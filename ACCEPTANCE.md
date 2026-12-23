@@ -59,3 +59,15 @@ sbmlsim-core 0.99.0, libroadrunner 2.12.0 (`.ref-env`). libroadrunner is the ref
 - A failed lane does not change the other lanes' results (bitwise for the native builds).
 - Thread count and seed: identical results (bitwise) for 1, 2, 4, 8 threads; same seed → same result.
 - A failed solve is reported and never scored.
+
+## Protocol details added after measuring (no tolerance changed)
+
+Each entry: what the text above left open, when it was fixed, and the measurement that showed the gap. The
+earlier measurement stays on record.
+
+- 2026-12-23, G2 Jacobian: the text fixes the Jacobian bound and the step-halving rule but not the tolerance of
+  the solves inside the central differences. Fixed as **rtol 1e-13, atol 1e-16** (the reference side, tighter
+  than the engines' 1e-10). Gap shown by: k1s10 at θ_start with FD solves at rtol 1e-12 / atol 1e-14 left 2 of
+  61 columns unconverged after 20 halvings (solver noise dominates at small h; counted as fails). At 1e-13 /
+  1e-16 the same 2 columns converge after one halving, with errors 4.4e-8 and 7.2e-8 against the bound of 1e-5.
+  `pktcore-fit jaccheck --fd-rtol --fd-atol` takes the values; the default stays 1e-12 / 1e-14.
