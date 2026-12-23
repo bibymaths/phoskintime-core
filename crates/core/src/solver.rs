@@ -224,6 +224,9 @@ pub(crate) struct TimeEvent {
 }
 
 /// A compiled model: registers, tapes, blocks.
+/// No tangent register (in `Compiled::tan`).
+pub(crate) const NO_TAN: u32 = u32::MAX;
+
 #[derive(Debug, Clone)]
 pub struct Compiled {
     pub regs: Regs,
@@ -253,7 +256,8 @@ pub struct Compiled {
     pub(crate) time_adj: Vec<Ins>,
     pub(crate) init_adj: Vec<Ins>,
     /// tangent register of a state, assignment, constant or rate register (forward sensitivities)
-    pub(crate) tan_of: HashMap<u32, u32>,
+    /// the tangent register of each register, as a table over all registers (`NO_TAN` where a register has no tangent)
+    pub(crate) tan: Vec<u32>,
     pub(crate) tan_regs: Vec<u32>,
     pub(crate) time_jvp: Vec<Ins>,
     pub(crate) init_jvp: Vec<Ins>,
@@ -899,6 +903,10 @@ impl Compiled {
 
         // every register index of every tape is inside the register file (the lane kernels rely on it)
         let nreg = regs.n;
+        let mut tan = vec![NO_TAN; regs.n as usize];
+        for (&r, &a) in &tan_of {
+            tan[r as usize] = a;
+        }
         let tapes_ok = [&init_tape, &const_tape, &time_tape, &all_tape].iter().all(|t| lanes::check_tape(t, nreg))
             && blocks.iter().all(|b| {
                 lanes::check_tape(&b.inner_jac, nreg)
@@ -946,7 +954,7 @@ impl Compiled {
             adj_regs,
             time_adj,
             init_adj,
-            tan_of,
+            tan,
             tan_regs,
             time_jvp,
             init_jvp,
