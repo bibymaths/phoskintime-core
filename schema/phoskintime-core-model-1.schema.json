@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/bibymaths/phoskintime-core/schema/phoskintime-core-model-1.schema.json",
+  "title": "phoskintime-core-model/1",
+  "description": "A model for phoskintime-core: states, constants, assignments, reactions, rate rules, initial assignments, events and observables, as plain data. Written from the SBML PhosKinTime writes from its plan (never by hand). No family name, no model_code.",
+  "type": "object",
+  "required": ["format", "id", "source", "constants", "discrete", "states", "assignments", "initial_assignments",
+               "reactions", "rate_rules", "events", "observables", "breakpoints"],
+  "additionalProperties": false,
+  "properties": {
+    "format": {"const": "phoskintime-core-model/1"},
+    "id": {"type": "string"},
+    "source": {
+      "type": "object",
+      "required": ["sbml_sha256"],
+      "properties": {
+        "sbml_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "sbml_level": {"type": "integer"},
+        "sbml_version": {"type": "integer"},
+        "phoskintime_version": {"type": "string"},
+        "phoskintime_commit": {"type": "string"},
+        "mechanism": {"type": "object"},
+        "exporter": {"type": "string"}
+      }
+    },
+    "constants": {"type": "array", "items": {"$ref": "#/$defs/valued"}},
+    "discrete": {"description": "Variables changed only by events.", "type": "array", "items": {"$ref": "#/$defs/valued"}},
+    "states": {
+      "type": "array",
+      "items": {
+        "type": "object", "required": ["id", "initial"], "additionalProperties": false,
+        "properties": {"id": {"$ref": "#/$defs/id"}, "initial": {"type": ["number", "null"]}}
+      }
+    },
+    "assignments": {"description": "Assignment rules, evaluated at every time.", "type": "array", "items": {"$ref": "#/$defs/assign"}},
+    "initial_assignments": {"type": "array", "items": {"$ref": "#/$defs/assign"}},
+    "reactions": {
+      "type": "array",
+      "items": {
+        "type": "object", "required": ["id", "rate", "stoichiometry"], "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string"},
+          "rate": {"$ref": "#/$defs/expr"},
+          "stoichiometry": {
+            "description": "[state, coefficient] pairs: d(state)/dt += coefficient * rate.",
+            "type": "array",
+            "items": {"type": "array", "prefixItems": [{"$ref": "#/$defs/id"}, {"type": "number"}], "items": false, "minItems": 2}
+          }
+        }
+      }
+    },
+    "rate_rules": {"type": "array", "items": {"$ref": "#/$defs/assign"}},
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "trigger", "persistent", "initial_value", "use_values_from_trigger_time", "assignments"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string"},
+          "trigger": {"$ref": "#/$defs/expr"},
+          "persistent": {"type": "boolean"},
+          "initial_value": {"type": "boolean"},
+          "use_values_from_trigger_time": {"type": "boolean"},
+          "assignments": {"type": "array", "items": {"$ref": "#/$defs/assign"}}
+        }
+      }
+    },
+    "observables": {
+      "type": "array",
+      "items": {
+        "type": "object", "required": ["id", "math"], "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string"},
+          "math": {"$ref": "#/$defs/expr"},
+          "transformation": {"enum": ["lin", "log", "log10"]},
+          "noise": {"$ref": "#/$defs/expr"},
+          "distribution": {"enum": ["normal", "laplace"]}
+        }
+      }
+    },
+    "breakpoints": {"description": "Times where an input is not smooth (drive knots); the integrator stops there.", "type": "array", "items": {"type": "number"}},
+    "state_order": {"description": "PhosKinTime's state order (the System's state_map), when exported from a plan.", "type": "array", "items": {"$ref": "#/$defs/id"}}
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "not": {"const": "time"}},
+    "valued": {
+      "type": "object", "required": ["id", "value"], "additionalProperties": false,
+      "properties": {"id": {"$ref": "#/$defs/id"}, "value": {"type": ["number", "null"]}}
+    },
+    "assign": {
+      "type": "object", "required": ["target", "math"], "additionalProperties": false,
+      "properties": {"target": {"$ref": "#/$defs/id"}, "math": {"$ref": "#/$defs/expr"}}
+    },
+    "expr": {
+      "description": "A number, a symbol ('time' is the model time), or [operator, argument, ...].",
+      "oneOf": [
+        {"type": "number"},
+        {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"},
+        {
+          "type": "array", "minItems": 2,
+          "prefixItems": [{"enum": ["+", "*", "-", "/", "neg", "pow", "exp", "ln", "log10", "sqrt", "abs", "floor",
+                                     "ceil", "sin", "cos", "tan", "sinh", "cosh", "tanh", "min", "max", "piecewise",
+                                     "lt", "leq", "gt", "geq", "eq", "neq", "and", "or", "xor", "not"]}],
+          "items": {"$ref": "#/$defs/expr"}
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,559 @@
+"""SBML -> ``phoskintime-core-model/1`` (plain data, see ``schema/phoskintime-core-model-1.schema.json``).
+
+The core model is always made from an SBML document that PhosKinTime wrote from its plan (``make_plan`` ->
+``write_sbml``, or the PEtab export of the fit), so there is one model definition: the plan. This module only
+translates; it adds no mathematics. Every SBML construct the format cannot express is refused by name
+(``Unsupported``), never approximated.
+
+Expressions are JSON trees: a number, a symbol (a string; ``"time"`` is the model time), or a list
+``[op, arg, ...]`` with ``op`` one of ``OPS``. Function definitions are inlined; local parameters are renamed
+``<reaction>__<id>``.
+
+The libsbml import is local: the core package itself never needs libsbml (LGPL); the exporter runs where
+PhosKinTime (which depends on libsbml) is installed.
+"""
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+from typing import Any
+
+FORMAT = "phoskintime-core-model/1"
+
+#: operators of the expression language: name -> arity (None: variadic, at least the given minimum in ``MIN_ARGS``)
+OPS = {
+    "+": None, "*": None, "-": 2, "/": 2, "neg": 1, "pow": 2,
+    "exp": 1, "ln": 1, "log10": 1, "sqrt": 1, "abs": 1, "floor": 1, "ceil": 1,
+    "sin": 1, "cos": 1, "tan": 1, "sinh": 1, "cosh": 1, "tanh": 1,
+    "min": None, "max": None, "piecewise": None,
+    "lt": 2, "leq": 2, "gt": 2, "geq": 2, "eq": 2, "neq": 2,
+    "and": None, "or": None, "xor": None, "not": 1,
+}
+MIN_ARGS = {"+": 1, "*": 1, "min": 1, "max": 1, "piecewise": 1, "and": 1, "or": 1, "xor": 1}
+
+
+class Unsupported(ValueError):
+    """A construct the format ``phoskintime-core-model/1`` cannot express, named by ``feature``."""
+
+    def __init__(self, feature: str, where: str = ""):
+        self.feature, self.where = feature, where
+        super().__init__(f"unsupported by {FORMAT}: {feature}" + (f" ({where})" if where else ""))
+
+
+def _libsbml():
+    import libsbml  # noqa: PLC0415 - optional, see the module docstring
+
+    return libsbml
+
+
+# --------------------------------------------------------------------------------------------------------------
+# expressions
+# --------------------------------------------------------------------------------------------------------------
+
+def _ast_types(ls) -> dict[int, str]:
+    names = {
+        "AST_PLUS": "+", "AST_TIMES": "*", "AST_DIVIDE": "/", "AST_POWER": "pow", "AST_FUNCTION_POWER": "pow",
+        "AST_FUNCTION_EXP": "exp", "AST_FUNCTION_LN": "ln", "AST_FUNCTION_ABS": "abs",
+        "AST_FUNCTION_FLOOR": "floor", "AST_FUNCTION_CEILING": "ceil", "AST_FUNCTION_SIN": "sin",
+        "AST_FUNCTION_COS": "cos", "AST_FUNCTION_TAN": "tan", "AST_FUNCTION_SINH": "sinh",
+        "AST_FUNCTION_COSH": "cosh", "AST_FUNCTION_TANH": "tanh", "AST_FUNCTION_PIECEWISE": "piecewise",
+        "AST_RELATIONAL_LT": "lt", "AST_RELATIONAL_LEQ": "leq", "AST_RELATIONAL_GT": "gt",
+        "AST_RELATIONAL_GEQ": "geq", "AST_RELATIONAL_EQ": "eq", "AST_RELATIONAL_NEQ": "neq",
+        "AST_LOGICAL_AND": "and", "AST_LOGICAL_OR": "or", "AST_LOGICAL_XOR": "xor", "AST_LOGICAL_NOT": "not",
+        "AST_FUNCTION_MAX": "max", "AST_FUNCTION_MIN": "min",
+    }
+    return {getattr(ls, k): v for k, v in names.items() if hasattr(ls, k)}
+
+
+def _rel_chain(op: str, args: list) -> Any:
+    """SBML relations are n-ary (a < b < c); the format's are binary: a chain becomes an ``and``."""
+    if len(args) == 2:
+        return [op, args[0], args[1]]
+    if len(args) < 2:
+        raise Unsupported(f"relation '{op}' with {len(args)} argument(s)")
+    return ["and", *[[op, args[i], args[i + 1]] for i in range(len(args) - 1)]]
+
+
+class Expr:
+    """libsbml ASTNode -> expression tree, with the model's function definitions inlined."""
+
+    def __init__(self, functions: dict[str, tuple[list[str], Any]] | None = None):
+        self.ls = _libsbml()
+        self.types = _ast_types(self.ls)
+        self.functions = functions or {}
+
+    def __call__(self, node, where: str, rename: dict[str, str] | None = None) -> Any:
+        if node is None:
+            raise Unsupported("missing math", where)
+        return self._walk(node, where, rename or {})
+
+    def _walk(self, n, where: str, rename: dict[str, str]) -> Any:
+        ls, t = self.ls, n.getType()
+        kids = [self._walk(n.getChild(i), where, rename) for i in range(n.getNumChildren())] \
+            if t != ls.AST_LAMBDA else []
+        if t in (ls.AST_INTEGER,):
+            return float(n.getInteger())
+        if t in (ls.AST_REAL, ls.AST_REAL_E, ls.AST_RATIONAL):
+            return float(n.getValue())
+        if t == ls.AST_NAME:
+            name = n.getName()
+            return rename.get(name, name)
+        if t == ls.AST_NAME_TIME:
+            return "time"
+        if t == ls.AST_CONSTANT_PI:
+            return 3.141592653589793
+        if t == ls.AST_CONSTANT_E:
+            return 2.718281828459045
+        if t == ls.AST_CONSTANT_TRUE:
+            return 1.0
+        if t == ls.AST_CONSTANT_FALSE:
+            return 0.0
+        if t == getattr(ls, "AST_NAME_AVOGADRO", -999):
+            raise Unsupported("csymbol avogadro", where)
+        if t == ls.AST_FUNCTION_DELAY:
+            raise Unsupported("delay()", where)
+        if t == getattr(ls, "AST_FUNCTION_RATE_OF", -999):
+            raise Unsupported("rateOf()", where)
+        if t == ls.AST_MINUS:
+            if len(kids) == 1:
+                return ["neg", kids[0]]
+            if len(kids) == 2:
+                return ["-", kids[0], kids[1]]
+            raise Unsupported(f"minus with {len(kids)} arguments", where)
+        if t == ls.AST_PLUS:
+            return 0.0 if not kids else (kids[0] if len(kids) == 1 else _flat("+", kids))
+        if t == ls.AST_TIMES:
+            return 1.0 if not kids else (kids[0] if len(kids) == 1 else _flat("*", kids))
+        if t == ls.AST_FUNCTION_LOG:
+            if len(kids) == 1:
+                return ["log10", kids[0]]
+            base, x = kids
+            return ["log10", x] if base == 10.0 else ["/", ["ln", x], ["ln", base]]
+        if t == ls.AST_FUNCTION_ROOT:
+            if len(kids) == 1:
+                return ["sqrt", kids[0]]
+            deg, x = kids
+            return ["sqrt", x] if deg == 2.0 else ["pow", x, ["/", 1.0, deg]]
+        if t == ls.AST_FUNCTION:
+            name = n.getName()
+            if name not in self.functions:
+                raise Unsupported(f"call of unknown function '{name}'", where)
+            args, body = self.functions[name]
+            if len(args) != len(kids):
+                raise Unsupported(f"function '{name}' called with {len(kids)} arguments, needs {len(args)}", where)
+            return _substitute(body, dict(zip(args, kids)))
+        op = self.types.get(t)
+        if op is None:
+            raise Unsupported(f"MathML element '{n.getName() or t}' (libsbml AST type {t})", where)
+        if op in ("lt", "leq", "gt", "geq", "eq"):
+            return _rel_chain(op, kids)
+        if op == "neq":
+            if len(kids) != 2:
+                raise Unsupported("neq with other than 2 arguments", where)
+        if op == "pow" and len(kids) != 2:
+            raise Unsupported(f"power with {len(kids)} arguments", where)
+        if op == "piecewise" and not kids:
+            raise Unsupported("empty piecewise", where)
+        if op in ("and", "or") and not kids:
+            return 1.0 if op == "and" else 0.0
+        return [op, *kids]
+
+
+def _flat(op: str, kids: list) -> list:
+    """``op`` over ``kids``, a nested left operand of the same ``op`` merged in: libsbml returns a long sum as a
+    left-nested binary tree; ``[op, [op, a, b], c]`` and ``[op, a, b, c]`` evaluate in the same order (left fold)."""
+    first = kids[0]
+    if isinstance(first, list) and first[0] == op:
+        return [op, *first[1:], *kids[1:]]
+    return [op, *kids]
+
+
+def _substitute(expr: Any, env: dict[str, Any]) -> Any:
+    if isinstance(expr, str):
+        return env.get(expr, expr)
+    if isinstance(expr, list):
+        return [expr[0], *[_substitute(e, env) for e in expr[1:]]]
+    return expr
+
+
+def symbols(expr: Any, out: set | None = None) -> set[str]:
+    """The symbols an expression reads."""
+    out = set() if out is None else out
+    if isinstance(expr, str):
+        out.add(expr)
+    elif isinstance(expr, list):
+        for e in expr[1:]:
+            symbols(e, out)
+    return out
+
+
+def _is_time(e: Any) -> bool:
+    return e == "time" or (isinstance(e, list) and e[0] in ("/", "*") and len(e) == 3 and e[1] == "time"
+                           and e[2] == 1.0)
+
+
+def time_breakpoints(expr: Any, out: set | None = None) -> set[float]:
+    """Times ``c`` of the comparisons ``time <op> c`` (or ``c <op> time``) in an expression: where a piecewise
+    input changes its piece, so the integrator can stop there."""
+    out = set() if out is None else out
+    if isinstance(expr, list):
+        if expr[0] in ("lt", "leq", "gt", "geq", "eq", "neq") and len(expr) == 3:
+            a, b = expr[1], expr[2]
+            if _is_time(a) and isinstance(b, float):
+                out.add(b)
+            elif _is_time(b) and isinstance(a, float):
+                out.add(a)
+        for e in expr[1:]:
+            time_breakpoints(e, out)
+    return out
+
+
+def check_expr(expr: Any, where: str = "") -> None:
+    """Raise ``Unsupported`` if ``expr`` is not a well-formed expression of the format."""
+    if isinstance(expr, bool) or not isinstance(expr, (int, float, str, list)):
+        raise Unsupported(f"expression node of type {type(expr).__name__}", where)
+    if isinstance(expr, list):
+        if not expr or expr[0] not in OPS:
+            raise Unsupported(f"operator {expr[0] if expr else '<empty>'!r}", where)
+        arity, n = OPS[expr[0]], len(expr) - 1
+        if (arity is not None and n != arity) or (arity is None and n < MIN_ARGS[expr[0]]):
+            raise Unsupported(f"operator {expr[0]!r} with {n} argument(s)", where)
+        for e in expr[1:]:
+            check_expr(e, where)
+
+
+# --------------------------------------------------------------------------------------------------------------
+# the model
+# --------------------------------------------------------------------------------------------------------------
+
+def sha256_text(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def read_document(sbml: str | Path):
+    """(libsbml document, its text) of an SBML file or text; raises on read errors."""
+    ls = _libsbml()
+    p = Path(sbml) if not str(sbml).lstrip().startswith("<") else None
+    text = p.read_text(encoding="utf-8") if p is not None else str(sbml)
+    doc = ls.readSBMLFromString(text)
+    errors = [doc.getError(i) for i in range(doc.getNumErrors())
+              if doc.getError(i).getSeverity() >= ls.LIBSBML_SEV_ERROR]
+    if errors or doc.getModel() is None:
+        msg = "; ".join(e.getMessage().strip() for e in errors[:3]) or "no model"
+        raise ValueError(f"cannot read the SBML document: {msg}")
+    return doc, text
+
+
+def from_sbml(sbml: str | Path, *, extras: dict | None = None) -> dict:
+    """The core model of an SBML document (file path or text). ``extras``: fields the plan adds
+    (``state_order``, ``breakpoints``, ``source``), copied as given."""
+    ls = _libsbml()
+    doc, text = read_document(sbml)
+    m = doc.getModel()
+    where = m.getId() or "model"
+
+    for i in range(doc.getNumPlugins()):
+        pkg = doc.getPlugin(i).getPackageName()
+        if pkg and doc.isPackageEnabled(pkg) and pkg not in ("core",):
+            if doc.getPkgRequired(pkg):
+                raise Unsupported(f"required SBML package '{pkg}'")
+    if m.getNumConstraints():
+        pass  # constraints do not change the mathematics; they are not checked by the core (recorded)
+    if m.isSetConversionFactor():
+        raise Unsupported("model conversionFactor")
+
+    # function definitions (inlined)
+    functions: dict[str, tuple[list[str], Any]] = {}
+    expr = Expr(functions)
+    for i in range(m.getNumFunctionDefinitions()):
+        fd = m.getFunctionDefinition(i)
+        lam = fd.getMath()
+        if lam is None or lam.getType() != ls.AST_LAMBDA:
+            raise Unsupported(f"function definition '{fd.getId()}' without lambda")
+        nargs = lam.getNumBvars()
+        args = [lam.getChild(k).getName() for k in range(nargs)]
+        body = Expr(functions)(lam.getChild(lam.getNumChildren() - 1), f"function {fd.getId()}")
+        functions[fd.getId()] = (args, body)
+
+    rules_assign, rules_rate = {}, {}
+    for i in range(m.getNumRules()):
+        r = m.getRule(i)
+        if r.isAlgebraic():
+            raise Unsupported("algebraic rule", f"rule {i}")
+        tgt = r.getVariable()
+        e = expr(r.getMath(), f"rule {tgt}")
+        (rules_assign if r.isAssignment() else rules_rate)[tgt] = e
+
+    event_targets: set[str] = set()
+    events = []
+    for i in range(m.getNumEvents()):
+        ev = m.getEvent(i)
+        eid = ev.getId() or f"event_{i}"
+        if ev.isSetDelay():
+            raise Unsupported("event delay", eid)
+        if ev.isSetPriority():
+            raise Unsupported("event priority", eid)
+        tr = ev.getTrigger()
+        if tr is None or tr.getMath() is None:
+            raise Unsupported("event without trigger", eid)
+        assigns = []
+        for k in range(ev.getNumEventAssignments()):
+            ea = ev.getEventAssignment(k)
+            event_targets.add(ea.getVariable())
+            assigns.append({"target": ea.getVariable(), "math": expr(ea.getMath(), f"event {eid}")})
+        events.append({
+            "id": eid, "trigger": expr(tr.getMath(), f"event {eid} trigger"),
+            "persistent": bool(tr.getPersistent()) if tr.isSetPersistent() else True,
+            "initial_value": bool(tr.getInitialValue()) if tr.isSetInitialValue() else True,
+            "use_values_from_trigger_time": bool(ev.getUseValuesFromTriggerTime())
+            if ev.isSetUseValuesFromTriggerTime() else True,
+            "assignments": assigns,
+        })
+
+    constants: dict[str, float] = {}
+    discrete: dict[str, float] = {}
+    states: list[dict] = []
+    assignments: dict[str, Any] = {}
+    sizes: dict[str, float] = {}
+
+    def value_or_nan(obj, getter="getValue"):
+        v = getattr(obj, getter)()
+        return float(v)
+
+    for i in range(m.getNumCompartments()):
+        c = m.getCompartment(i)
+        cid = c.getId()
+        if not c.getConstant() and (cid in rules_rate or cid in event_targets):
+            raise Unsupported("compartment of changing size", cid)
+        size = float(c.getSize()) if c.isSetSize() else float("nan")
+        sizes[cid] = size
+        if cid in rules_assign:
+            raise Unsupported("compartment size set by an assignment rule", cid)
+        constants[cid] = size
+
+    for i in range(m.getNumParameters()):
+        p = m.getParameter(i)
+        pid = p.getId()
+        val = float(p.getValue()) if p.isSetValue() else float("nan")
+        if pid in rules_assign:
+            continue
+        if pid in rules_rate:
+            states.append({"id": pid, "initial": val, "kind": "parameter"})
+        elif pid in event_targets or not p.getConstant():
+            discrete[pid] = val
+        else:
+            constants[pid] = val
+
+    species_scale: dict[str, float] = {}   # 1 / compartment size of a concentration species' rates, else 1
+    for i in range(m.getNumSpecies()):
+        s = m.getSpecies(i)
+        sid_ = s.getId()
+        if s.isSetConversionFactor():
+            raise Unsupported("species conversionFactor", sid_)
+        comp = s.getCompartment()
+        size = sizes.get(comp, float("nan"))
+        amount_only = bool(s.getHasOnlySubstanceUnits())
+        if s.isSetInitialAmount():
+            amount = float(s.getInitialAmount())
+            init = amount if amount_only else amount / size
+        elif s.isSetInitialConcentration():
+            conc = float(s.getInitialConcentration())
+            init = conc * size if amount_only else conc
+        else:
+            init = float("nan")
+        species_scale[sid_] = 1.0 if amount_only else 1.0 / size
+        if not amount_only and not (size == size):
+            raise Unsupported("concentration species in a compartment without size", sid_)
+        if sid_ in rules_assign:
+            continue
+        if sid_ in rules_rate:
+            states.append({"id": sid_, "initial": init, "kind": "species"})
+        elif s.getBoundaryCondition() or s.getConstant():
+            if sid_ in event_targets:
+                discrete[sid_] = init
+            else:
+                constants[sid_] = init
+        else:
+            states.append({"id": sid_, "initial": init, "kind": "species"})
+
+    state_ids = {s["id"] for s in states}
+    reactions = []
+    for i in range(m.getNumReactions()):
+        r = m.getReaction(i)
+        rid = r.getId()
+        if r.isSetFast() and r.getFast():
+            raise Unsupported("fast reaction", rid)
+        kl = r.getKineticLaw()
+        if kl is None or kl.getMath() is None:
+            raise Unsupported("reaction without kinetic law", rid)
+        rename = {}
+        local = [kl.getLocalParameter(k) for k in range(kl.getNumLocalParameters())] + \
+                [kl.getParameter(k) for k in range(kl.getNumParameters())]
+        for lp in local:
+            new = f"{rid}__{lp.getId()}"
+            rename[lp.getId()] = new
+            constants[new] = float(lp.getValue())
+        rate = expr(kl.getMath(), f"reaction {rid}", rename)
+        stoich: dict[str, float] = {}
+        for refs, sign in ((r.getListOfReactants(), -1.0), (r.getListOfProducts(), 1.0)):
+            for k in range(refs.size()):
+                sr = refs.get(k)
+                if sr.isSetStoichiometryMath() if hasattr(sr, "isSetStoichiometryMath") else False:
+                    raise Unsupported("stoichiometryMath", rid)
+                if sr.isSetId() and (sr.getId() in rules_assign or sr.getId() in rules_rate
+                                     or sr.getId() in event_targets):
+                    raise Unsupported("variable stoichiometry", rid)
+                st = float(sr.getStoichiometry()) if sr.isSetStoichiometry() else 1.0
+                sp = sr.getSpecies()
+                stoich[sp] = stoich.get(sp, 0.0) + sign * st
+        terms = []
+        for sp, st in stoich.items():
+            if st == 0.0:
+                continue
+            spec = m.getSpecies(sp)
+            if spec is None:
+                raise Unsupported(f"reaction on unknown species '{sp}'", rid)
+            if spec.getBoundaryCondition() or spec.getConstant():
+                continue
+            if sp in rules_rate or sp in rules_assign:
+                raise Unsupported("species changed by a reaction and a rule", sp)
+            terms.append([sp, st * species_scale[sp]])
+        reactions.append({"id": rid, "rate": rate, "stoichiometry": terms})
+
+    for tgt, e in rules_assign.items():
+        assignments[tgt] = e
+
+    initial_assignments = []
+    for i in range(m.getNumInitialAssignments()):
+        ia = m.getInitialAssignment(i)
+        tgt = ia.getSymbol()
+        e = expr(ia.getMath(), f"initial assignment {tgt}")
+        if tgt in sizes and tgt in constants:
+            pass
+        initial_assignments.append({"target": tgt, "math": e})
+
+    for ev in events:
+        for a in ev["assignments"]:
+            if a["target"] in assignments:
+                raise Unsupported("event assignment to a variable set by an assignment rule", a["target"])
+
+    def clean(v):
+        return None if v != v else v  # NaN -> null (allowed only where an initial assignment sets it)
+
+    model = {
+        "format": FORMAT,
+        "id": m.getId() or "model",
+        "source": {"sbml_sha256": sha256_text(text), "sbml_level": doc.getLevel(), "sbml_version": doc.getVersion()},
+        "constants": [{"id": k, "value": clean(v)} for k, v in constants.items()],
+        "discrete": [{"id": k, "value": clean(v)} for k, v in discrete.items()],
+        "states": [{"id": s["id"], "initial": clean(s["initial"])} for s in states],
+        "assignments": [{"target": k, "math": v} for k, v in assignments.items()],
+        "initial_assignments": initial_assignments,
+        "reactions": reactions,
+        "rate_rules": [{"target": k, "math": v} for k, v in rules_rate.items()],
+        "events": events,
+        "observables": [],
+        "breakpoints": [],
+    }
+    found: set[float] = set()
+    for a in model["assignments"] + model["rate_rules"]:
+        time_breakpoints(a["math"], found)
+    for r in model["reactions"]:
+        time_breakpoints(r["rate"], found)
+    model["breakpoints"] = sorted(found)
+    if extras:
+        for k, v in extras.items():
+            if k == "source":
+                model["source"].update(v)
+            elif k == "breakpoints":
+                model["breakpoints"] = sorted(set(model["breakpoints"]) | {float(t) for t in v})
+            else:
+                model[k] = v
+    validate(model)
+    return model
+
+
+# --------------------------------------------------------------------------------------------------------------
+# checks of the format (beyond the JSON Schema: names resolve, no cycles)
+# --------------------------------------------------------------------------------------------------------------
+
+def validate(model: dict) -> None:
+    """Raise ``Unsupported`` / ``ValueError`` if the model is not a valid, self-consistent core model."""
+    if model.get("format") != FORMAT:
+        raise ValueError(f"not a {FORMAT} document")
+    defined: dict[str, str] = {}
+
+    def define(name: str, kind: str):
+        if name == "time":
+            raise ValueError("'time' is reserved")
+        if name in defined:
+            raise ValueError(f"'{name}' defined twice ({defined[name]}, {kind})")
+        defined[name] = kind
+
+    for c in model["constants"]:
+        define(c["id"], "constant")
+    for c in model["discrete"]:
+        define(c["id"], "discrete")
+    for s in model["states"]:
+        define(s["id"], "state")
+    for a in model["assignments"]:
+        define(a["target"], "assignment")
+
+    def reads(e, where):
+        check_expr(e, where)
+        for s in symbols(e):
+            if s != "time" and s not in defined:
+                raise ValueError(f"{where}: unknown symbol '{s}'")
+
+    for a in model["assignments"]:
+        reads(a["math"], f"assignment {a['target']}")
+    for a in model["initial_assignments"]:
+        if a["target"] not in defined or defined[a["target"]] == "assignment":
+            raise ValueError(f"initial assignment to '{a['target']}', which is no constant, discrete or state")
+        reads(a["math"], f"initial assignment {a['target']}")
+    for r in model["reactions"]:
+        reads(r["rate"], f"reaction {r['id']}")
+        for sp, _st in r["stoichiometry"]:
+            if defined.get(sp) != "state":
+                raise ValueError(f"reaction {r['id']}: '{sp}' is no state")
+    for r in model["rate_rules"]:
+        if defined.get(r["target"]) != "state":
+            raise ValueError(f"rate rule of '{r['target']}', which is no state")
+        reads(r["math"], f"rate rule {r['target']}")
+    for ev in model["events"]:
+        reads(ev["trigger"], f"event {ev['id']}")
+        for a in ev["assignments"]:
+            if defined.get(a["target"]) not in ("state", "discrete", "constant"):
+                raise ValueError(f"event {ev['id']} assigns '{a['target']}', which is no state or variable")
+            reads(a["math"], f"event {ev['id']}")
+    for o in model.get("observables", []):
+        reads(o["math"], f"observable {o['id']}")
+        if o.get("noise") is not None:
+            reads(o["noise"], f"observable {o['id']} noise")
+    with_ia = {a["target"] for a in model["initial_assignments"]}
+    for kind, key in (("constants", "value"), ("discrete", "value"), ("states", "initial")):
+        for c in model[kind]:
+            if c[key] is None and c["id"] not in with_ia:
+                raise Unsupported("value not set and no initial assignment", c["id"])
+    order = model.get("state_order")
+    if order is not None:
+        missing = [s for s in order if defined.get(s) != "state"]
+        if missing:
+            raise ValueError(f"state_order names {len(missing)} non-states, e.g. {missing[:3]}")
+    # assignment rules must have no cycle
+    deps = {a["target"]: symbols(a["math"]) & {b["target"] for b in model["assignments"]}
+            for a in model["assignments"]}
+    seen: dict[str, int] = {}
+
+    def visit(n, stack):
+        if seen.get(n) == 2:
+            return
+        if seen.get(n) == 1:
+            raise Unsupported("cycle of assignment rules", " -> ".join(stack + [n]))
+        seen[n] = 1
+        for d in deps[n]:
+            visit(d, stack + [n])
+        seen[n] = 2
+
+    for n in deps:
+        visit(n, [])
