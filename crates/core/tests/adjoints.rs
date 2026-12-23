@@ -339,3 +339,35 @@ fn forward_sensitivities() {
         assert!(agree < 1e-10, "{}: {agree:e}", m.name());
     }
 }
+
+/// Directions on the lanes: one parameter set, W = 8 directions per sweep, equals the per-constant result.
+#[test]
+fn jacobian_on_lanes() {
+    let c = chain();
+    let p1: Vec<f64> = K.iter().map(|k| k.1).collect();
+    let ts = times();
+    let sl = sel(&c);
+    let o = SimOptions { method: Method::Kvaerno5, rtol: 1e-9, atol: 1e-11, newton_tol: 1e-4, ..Default::default() };
+    let which: Vec<usize> = (0..p1.len()).collect();
+    let (v8, d8) = c.jacobian_lanes::<8>(&p1, &which, &ts, &sl, &o).unwrap();
+    let single: Vec<[f64; 1]> = p1.iter().map(|&v| [v]).collect();
+    let s1 = c.sensitivities::<1>(Some(&single), &ts, &sl, &o).unwrap();
+    for t in 0..ts.len() {
+        for j in 0..sl.len() {
+            assert_eq!(v8[t][j], s1.values[t][j][0]);
+            for k in 0..p1.len() {
+                assert_eq!(d8[t][j][k], s1.dvalues[t][j][k][0], "t {t} sel {j} const {k}");
+            }
+        }
+    }
+    // a subset of directions, out of order
+    let sub = [5usize, 0, 3];
+    let (_, ds) = c.jacobian_lanes::<4>(&p1, &sub, &ts, &sl, &o).unwrap();
+    for t in 0..ts.len() {
+        for j in 0..sl.len() {
+            for (k, &cidx) in sub.iter().enumerate() {
+                assert_eq!(ds[t][j][k], s1.dvalues[t][j][cidx][0]);
+            }
+        }
+    }
+}

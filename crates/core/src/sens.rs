@@ -14,10 +14,14 @@ use crate::solver::{Compiled, SimOptions, Work};
 
 pub struct Sensitivity<const W: usize> {
     pub values: Vec<Vec<[f64; W]>>,
-    /// d values[t][j] / d constant[p]: `dvalues[t][j][p]`
+    /// d values[t][j] / d (direction b): `dvalues[t][j][b]`; with [`Compiled::sensitivities`] direction b is
+    /// constant b in every lane
     pub dvalues: Vec<Vec<Vec<[f64; W]>>>,
     pub forward_steps: usize,
 }
+
+/// Directions of one sweep: per lane, the constant whose unit tangent it carries (None: zero direction).
+pub type Seeds<const W: usize> = [Option<usize>; W];
 
 impl Compiled {
     fn zero_tan<const W: usize>(&self, w: &mut Work<W>) {
@@ -26,14 +30,30 @@ impl Compiled {
         }
     }
 
+    fn seed_tan<const W: usize>(&self, w: &mut Work<W>, dir: &Seeds<W>) {
+        self.zero_tan(w);
+        for (q, d) in dir.iter().enumerate() {
+            if let Some(d) = *d {
+                w.r[self.tan_of[&self.const_regs[d]] as usize][q] = 1.0;
+            }
+        }
+    }
+
     /// Output tangents at the registers of (t, y) for state tangents `s` per direction.
-    fn out_tan<const W: usize>(&self, w: &mut Work<W>, t: f64, y: &[[f64; W]], s: &[Vec<[f64; W]>], sel: &[u32]) -> Vec<Vec<[f64; W]>> {
+    fn out_tan<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        t: f64,
+        y: &[[f64; W]],
+        s: &[Vec<[f64; W]>],
+        sel: &[u32],
+        dirs: &[Seeds<W>],
+    ) -> Vec<Vec<[f64; W]>> {
         self.eval_at(w, t, y);
-        let np = self.const_regs.len();
+        let np = dirs.len();
         let mut out = vec![vec![[0.0; W]; np]; sel.len()];
         for d in 0..np {
-            self.zero_tan(w);
-            w.r[self.tan_of[&self.const_regs[d]] as usize] = [1.0; W];
+            self.seed_tan(w, &dirs[d]);
             for (i, &reg) in self.state_regs.iter().enumerate() {
                 w.r[self.tan_of[&reg] as usize] = s[d][i];
             }
@@ -50,13 +70,54 @@ impl Compiled {
         out
     }
 
-    /// Outputs and their derivatives with respect to every constant (RK methods).
+    /// Outputs and their derivatives with respect to every constant (RK methods); lanes are parameter sets.
     pub fn sensitivities<const W: usize>(
         &self,
         consts: Option<&[[f64; W]]>,
         times: &[f64],
         selections: &[u32],
         o: &SimOptions,
+    ) -> Result<Sensitivity<W>, CoreError> {
+        let dirs: Vec<Seeds<W>> = (0..self.const_regs.len()).map(|d| [Some(d); W]).collect();
+        self.sensitivities_seeded(consts, times, selections, o, &dirs)
+    }
+
+    /// Derivatives of one parameter set with respect to constants `which`, W directions per sweep: the set is
+    /// broadcast to the lanes and lane q of sweep b carries constant `which[b W + q]`. `dvalues[t][j][k]` (lane 0)
+    /// is d values[t][j] / d constant `which[k]`.
+    pub fn jacobian_lanes<const W: usize>(
+        &self,
+        consts: &[f64],
+        which: &[usize],
+        times: &[f64],
+        selections: &[u32],
+        o: &SimOptions,
+    ) -> Result<(Vec<Vec<f64>>, Vec<Vec<Vec<f64>>>), CoreError> {
+        let c: Vec<[f64; W]> = consts.iter().map(|&v| [v; W]).collect();
+        let dirs: Vec<Seeds<W>> =
+            which.chunks(W).map(|ch| std::array::from_fn(|q| ch.get(q).copied())).collect();
+        let sv = self.sensitivities_seeded(Some(&c), times, selections, o, &dirs)?;
+        let values = sv.values.iter().map(|row| row.iter().map(|v| v[0]).collect()).collect();
+        let d = sv
+            .dvalues
+            .iter()
+            .map(|row| {
+                row.iter()
+                    .map(|per_b| (0..which.len()).map(|k| per_b[k / W][k % W]).collect())
+                    .collect()
+            })
+            .collect();
+        Ok((values, d))
+    }
+
+    /// Outputs and their derivatives in the directions `dirs` (one sweep each).
+    pub fn sensitivities_seeded<const W: usize>(
+        &self,
+        consts: Option<&[[f64; W]]>,
+        times: &[f64],
+        selections: &[u32],
+        o: &SimOptions,
+        dirs: &[Seeds<W>],
     ) -> Result<Sensitivity<W>, CoreError> {
         if self.n_events() > 0 {
             return Err(CoreError::unsupported("forward sensitivities with events", "events"));
@@ -77,7 +138,7 @@ impl Compiled {
             return Err(CoreError::SolveFailed { lane: Some(q), reason: fwd.lane_errors[q].clone().unwrap(), time: 0.0 });
         }
         let ns = self.n_states();
-        let np = self.const_regs.len();
+        let np = dirs.len();
         let stored: std::collections::HashMap<usize, Vec<[f64; W]>> = fwd.step_y.iter().cloned().collect();
         let steps = &fwd.step_log;
         let n = steps.len();
@@ -86,8 +147,7 @@ impl Compiled {
         self.start(&mut w, Some(&c), o.t0)?;
         let mut s: Vec<Vec<[f64; W]>> = vec![vec![[0.0; W]; ns]; np];
         for d in 0..np {
-            self.zero_tan(&mut w);
-            w.r[self.tan_of[&self.const_regs[d]] as usize] = [1.0; W];
+            self.seed_tan(&mut w, &dirs[d]);
             lanes::eval::<W>(&self.init_jvp, &mut w.r);
             for (i, &reg) in self.state_regs.iter().enumerate() {
                 s[d][i] = w.r[self.tan_of[&reg] as usize];
@@ -97,7 +157,7 @@ impl Compiled {
         let mut next_out = 0;
         let y0 = stored.get(&0).cloned().ok_or_else(|| CoreError::Input("internal: start not recorded".into()))?;
         while next_out < times.len() && times[next_out] <= o.t0 {
-            dvalues.push(self.out_tan(&mut w, o.t0, &y0, &s, selections));
+            dvalues.push(self.out_tan(&mut w, o.t0, &y0, &s, selections, dirs));
             next_out += 1;
         }
         let mut lu: Vec<ShiftLu<W>> = self
@@ -153,8 +213,7 @@ impl Compiled {
                             }
                         }
                     }
-                    self.zero_tan(&mut w);
-                    w.r[self.tan_of[&self.const_regs[d]] as usize] = [1.0; W];
+                    self.seed_tan(&mut w, &dirs[d]);
                     lanes::eval::<W>(&self.time_jvp, &mut w.r);
                     for (bi, blk) in self.blocks.iter().enumerate() {
                         lanes::eval::<W>(&blk.val_jvp, &mut w.r);
@@ -195,7 +254,7 @@ impl Compiled {
             let tl = tk + 1e-14 * tk.abs();
             if next_out < times.len() && times[next_out] <= tl {
                 let y1 = &stored[&(k + 1)];
-                let ot = self.out_tan(&mut w, times[next_out], y1, &s, selections);
+                let ot = self.out_tan(&mut w, times[next_out], y1, &s, selections, dirs);
                 while next_out < times.len() && times[next_out] <= tl {
                     dvalues.push(ot.clone());
                     next_out += 1;
