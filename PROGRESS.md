@@ -99,6 +99,6 @@
 - G3 (owner suggestion): KinOpt/TFOpt weights for the TGF-β networks with their latest versions.
 
 ## Blockers
-- Decisions for the owner: (1) G1 reference tolerance on tiny trajectories; (2) G1 steady-state reference rest
-  state (PhosKinTime's tol 1e-8 vs a polished rest state); (3) v0.7.4 as G2/G3 reference for k1s10;
-  (4) G2 Jacobian FD convergence rule (1e-7) below the FD noise floor at θ_start of k1s10.
+- Owner decisions 2026-12-23: G1 reference tolerance unchanged for every trajectory (G1 fails stand); FD noise
+  floor <= 1e-6 allowed in the G2 Jacobian check (all k1s10 Jacobian checks pass); reference for the gates:
+  "v0.7.5" — no such release exists (PyPI and GitHub end at v0.7.4): asked the owner whether v0.7.4 is meant.
