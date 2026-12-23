@@ -12,7 +12,7 @@ For every golden model and every scenario of its experiments:
 
 Also reported, not gated: the reference against the suite's stored ``*.reference.csv`` (rtol 1e-10, atol 1e-12).
 
-Run: ``.ref-env/bin/python -I gates/g1_conformance.py`` (writes ``gates/results/g1_conformance.json``).
+Run: ``.ref-env-074/bin/python -I gates/g1_conformance.py`` (writes ``gates/results/g1_conformance.json``).
 """
 from __future__ import annotations
 

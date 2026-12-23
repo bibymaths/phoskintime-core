@@ -78,3 +78,7 @@ earlier measurement stays on record.
   4 unconverged columns of the four k1s10 families at θ_start, core within 6e-8..3e-7 of those columns.
 - 2026-12-23, G1, **owner decision**: the reference tolerance stays rtol = atol = 1e-10 for every trajectory,
   tiny or not, and for steady-state starts; the G1 tolerance stays 1e-6 of the trajectory's largest value.
+- 2026-12-23, **owner decisions**: the reference for every gate is PhosKinTime **v0.7.4** (`aed9450`, released;
+  `.ref-env-074` = the `.ref-env` pins with PhosKinTime v0.7.4), replacing v0.7.3 (`decf22d`); G1 and the G4 baseline
+  are rerun against it. G3 data sets: `tgfb_net_small_k1s10` (one site per protein) **and** one multi-site
+  subnetwork of `tgfb_net_small` (`tgfb_net_small_k1`), in place of the full `tgfb_net_small`.
