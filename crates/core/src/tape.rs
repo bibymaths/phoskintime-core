@@ -1,0 +1,618 @@
+//! Register tapes: the formulas of a model compiled to straight-line instructions over SIMD lanes.
+//!
+//! A register holds one value per lane (`[f64; W]`). The register file is shared by every tape of a compiled model;
+//! symbols (time, constants, discrete variables, states, assignments) and literals have fixed registers, each tape
+//! writes its own temporaries. Building a tape folds constants and shares common subexpressions. Forward-mode
+//! derivatives (`Builder::tangent`) are generated as further instructions, so a block Jacobian is exact.
+
+use crate::error::CoreError;
+use crate::expr::{Expr, Op};
+use std::collections::HashMap;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TOp {
+    Copy,
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Neg,
+    Pow,
+    Exp,
+    Ln,
+    Log10,
+    Sqrt,
+    Abs,
+    Sign,
+    Floor,
+    Ceil,
+    Sin,
+    Cos,
+    Tan,
+    Sinh,
+    Cosh,
+    Tanh,
+    Min,
+    Max,
+    Lt,
+    Leq,
+    Gt,
+    Geq,
+    Eq,
+    Neq,
+    And,
+    Or,
+    Xor,
+    Not,
+    /// d = if a != 0 { b } else { c }
+    Select,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Ins {
+    pub op: TOp,
+    pub d: u32,
+    pub a: u32,
+    pub b: u32,
+    pub c: u32,
+}
+
+/// Scalar semantics of every operation (used for constant folding and by the lane kernel).
+#[inline(always)]
+pub fn apply(op: TOp, a: f64, b: f64, c: f64) -> f64 {
+    use TOp::*;
+    let t = |x: bool| if x { 1.0 } else { 0.0 };
+    match op {
+        Copy => a,
+        Add => a + b,
+        Sub => a - b,
+        Mul => a * b,
+        Div => a / b,
+        Neg => -a,
+        Pow => pow(a, b),
+        Exp => libm::exp(a),
+        Ln => libm::log(a),
+        Log10 => libm::log10(a),
+        Sqrt => libm::sqrt(a),
+        Abs => a.abs(),
+        Sign => {
+            if a > 0.0 {
+                1.0
+            } else if a < 0.0 {
+                -1.0
+            } else {
+                0.0
+            }
+        }
+        Floor => libm::floor(a),
+        Ceil => libm::ceil(a),
+        Sin => libm::sin(a),
+        Cos => libm::cos(a),
+        Tan => libm::tan(a),
+        Sinh => libm::sinh(a),
+        Cosh => libm::cosh(a),
+        Tanh => libm::tanh(a),
+        // SBML min/max: NaN if an argument is NaN
+        Min => {
+            if a.is_nan() || b.is_nan() {
+                f64::NAN
+            } else if a <= b {
+                a
+            } else {
+                b
+            }
+        }
+        Max => {
+            if a.is_nan() || b.is_nan() {
+                f64::NAN
+            } else if a >= b {
+                a
+            } else {
+                b
+            }
+        }
+        Lt => t(a < b),
+        Leq => t(a <= b),
+        Gt => t(a > b),
+        Geq => t(a >= b),
+        Eq => t(a == b),
+        Neq => t(a != b),
+        And => t(a != 0.0 && b != 0.0),
+        Or => t(a != 0.0 || b != 0.0),
+        Xor => t((a != 0.0) != (b != 0.0)),
+        Not => t(a == 0.0),
+        Select => {
+            if a != 0.0 {
+                b
+            } else {
+                c
+            }
+        }
+    }
+}
+
+/// pow with the integer-exponent cases exact (x^2 = x*x), as the reference engines evaluate them.
+#[inline(always)]
+pub fn pow(a: f64, b: f64) -> f64 {
+    if b == 2.0 {
+        a * a
+    } else if b == 1.0 {
+        a
+    } else if b == 3.0 {
+        a * a * a
+    } else {
+        libm::pow(a, b)
+    }
+}
+
+/// Evaluate a tape on a register file of `W` lanes (portable body; see `lanes::eval` for the dispatch).
+#[inline(always)]
+pub fn eval_body<const W: usize>(ins: &[Ins], r: &mut [[f64; W]]) {
+    for i in ins {
+        let a = r[i.a as usize];
+        let b = r[i.b as usize];
+        let c = r[i.c as usize];
+        let mut o = [0.0f64; W];
+        match i.op {
+            TOp::Add => {
+                for l in 0..W {
+                    o[l] = a[l] + b[l];
+                }
+            }
+            TOp::Sub => {
+                for l in 0..W {
+                    o[l] = a[l] - b[l];
+                }
+            }
+            TOp::Mul => {
+                for l in 0..W {
+                    o[l] = a[l] * b[l];
+                }
+            }
+            TOp::Div => {
+                for l in 0..W {
+                    o[l] = a[l] / b[l];
+                }
+            }
+            TOp::Neg => {
+                for l in 0..W {
+                    o[l] = -a[l];
+                }
+            }
+            TOp::Copy => o = a,
+            TOp::Select => {
+                for l in 0..W {
+                    o[l] = if a[l] != 0.0 { b[l] } else { c[l] };
+                }
+            }
+            op => {
+                for l in 0..W {
+                    o[l] = apply(op, a[l], b[l], c[l]);
+                }
+            }
+        }
+        r[i.d as usize] = o;
+    }
+}
+
+/// Registers of a compiled model: named symbols and literals; temporaries are allocated by builders.
+#[derive(Debug, Clone, Default)]
+pub struct Regs {
+    pub n: u32,
+    pub names: HashMap<String, u32>,
+    pub literals: Vec<(u32, f64)>,
+    lit_index: HashMap<u64, u32>,
+}
+
+impl Regs {
+    pub fn named(&mut self, name: &str) -> u32 {
+        if let Some(&r) = self.names.get(name) {
+            return r;
+        }
+        let r = self.alloc();
+        self.names.insert(name.to_string(), r);
+        r
+    }
+    pub fn alloc(&mut self) -> u32 {
+        let r = self.n;
+        self.n += 1;
+        r
+    }
+    pub fn literal(&mut self, v: f64) -> u32 {
+        let key = v.to_bits();
+        if let Some(&r) = self.lit_index.get(&key) {
+            return r;
+        }
+        let r = self.alloc();
+        self.literals.push((r, v));
+        self.lit_index.insert(key, r);
+        r
+    }
+    pub fn literal_value(&self, r: u32) -> Option<f64> {
+        // literals are few per model; a linear scan of the index keeps Regs simple
+        self.lit_index.iter().find(|(_, &reg)| reg == r).map(|(&bits, _)| f64::from_bits(bits))
+    }
+    pub fn get(&self, name: &str) -> Option<u32> {
+        self.names.get(name).copied()
+    }
+}
+
+/// Builds one tape. `cache` shares subexpressions within the tape.
+pub struct Builder<'a> {
+    pub regs: &'a mut Regs,
+    pub ins: Vec<Ins>,
+    cache: HashMap<(TOp, u32, u32, u32), u32>,
+    lits: HashMap<u32, f64>,
+    /// symbols that may be read (others are an error); None: any named register
+    pub allowed: Option<&'a dyn Fn(&str) -> bool>,
+}
+
+impl<'a> Builder<'a> {
+    pub fn new(regs: &'a mut Regs) -> Self {
+        let lits = regs.literals.iter().map(|&(r, v)| (r, v)).collect();
+        Builder { regs, ins: Vec::new(), cache: HashMap::new(), lits, allowed: None }
+    }
+
+    pub fn lit(&mut self, v: f64) -> u32 {
+        let r = self.regs.literal(v);
+        self.lits.insert(r, v);
+        r
+    }
+
+    fn litv(&self, r: u32) -> Option<f64> {
+        self.lits.get(&r).copied()
+    }
+
+    /// Emit `op` (folding literals and trivial identities), returning the register of the result.
+    pub fn emit(&mut self, op: TOp, a: u32, b: u32, c: u32) -> u32 {
+        use TOp::*;
+        let unary = matches!(
+            op,
+            Copy | Neg | Exp | Ln | Log10 | Sqrt | Abs | Sign | Floor | Ceil | Sin | Cos | Tan | Sinh | Cosh | Tanh
+                | Not
+        );
+        let (la, lb, lc) = (self.litv(a), self.litv(b), self.litv(c));
+        // constant folding
+        let all_lit = match op {
+            Select => la.is_some() && lb.is_some() && lc.is_some(),
+            _ if unary => la.is_some(),
+            _ => la.is_some() && lb.is_some(),
+        };
+        if all_lit {
+            let v = apply(op, la.unwrap(), lb.unwrap_or(0.0), lc.unwrap_or(0.0));
+            return self.lit(v);
+        }
+        match op {
+            Copy => return a,
+            Add if la == Some(0.0) => return b,
+            Add | Sub if lb == Some(0.0) => return a,
+            Mul if la == Some(1.0) => return b,
+            Mul | Div if lb == Some(1.0) => return a,
+            Pow if lb == Some(1.0) => return a,
+            Select if la.is_some() => return if la.unwrap() != 0.0 { b } else { c },
+            Select if b == c => return b,
+            _ => {}
+        }
+        let (a, b, c) = if unary { (a, a, a) } else if op == Select { (a, b, c) } else { (a, b, b) };
+        // canonical order of commutative operations for sharing
+        let (a, b) = if matches!(op, Add | Mul | Min | Max | Eq | Neq | And | Or | Xor) && a > b { (b, a) } else { (a, b) };
+        let c = if op == Select { c } else { b };
+        if let Some(&r) = self.cache.get(&(op, a, b, c)) {
+            return r;
+        }
+        let d = self.regs.alloc();
+        self.ins.push(Ins { op, d, a, b, c });
+        self.cache.insert((op, a, b, c), d);
+        d
+    }
+
+    /// Store `src` into the fixed register `dst` (a symbol's register).
+    pub fn store(&mut self, dst: u32, src: u32) {
+        self.ins.push(Ins { op: TOp::Copy, d: dst, a: src, b: src, c: src });
+        // a later read of dst must see the store: drop cached entries that read dst
+        self.cache.retain(|k, _| k.1 != dst && k.2 != dst && k.3 != dst);
+    }
+
+    pub fn expr(&mut self, e: &Expr, at: &str) -> Result<u32, CoreError> {
+        Ok(match e {
+            Expr::Num(v) => self.lit(*v),
+            Expr::Sym(s) => {
+                if let Some(f) = self.allowed {
+                    if !f(s) {
+                        return Err(CoreError::Invalid(format!("{at}: symbol '{s}' cannot be read here")));
+                    }
+                }
+                self.regs.get(s).ok_or_else(|| CoreError::Invalid(format!("{at}: unknown symbol '{s}'")))?
+            }
+            Expr::Op(op, args) => {
+                let rs = args.iter().map(|a| self.expr(a, at)).collect::<Result<Vec<_>, _>>()?;
+                self.op(*op, &rs)
+            }
+        })
+    }
+
+    fn fold(&mut self, op: TOp, rs: &[u32]) -> u32 {
+        let mut acc = rs[0];
+        for &r in &rs[1..] {
+            acc = self.emit(op, acc, r, r);
+        }
+        acc
+    }
+
+    pub fn op(&mut self, op: Op, rs: &[u32]) -> u32 {
+        use Op::*;
+        match op {
+            Add => self.fold(TOp::Add, rs),
+            Mul => self.fold(TOp::Mul, rs),
+            Min => self.fold(TOp::Min, rs),
+            Max => self.fold(TOp::Max, rs),
+            And => self.fold(TOp::And, rs),
+            Or => self.fold(TOp::Or, rs),
+            Xor => self.fold(TOp::Xor, rs),
+            Sub => self.emit(TOp::Sub, rs[0], rs[1], rs[1]),
+            Div => self.emit(TOp::Div, rs[0], rs[1], rs[1]),
+            Pow => self.emit(TOp::Pow, rs[0], rs[1], rs[1]),
+            Lt => self.emit(TOp::Lt, rs[0], rs[1], rs[1]),
+            Leq => self.emit(TOp::Leq, rs[0], rs[1], rs[1]),
+            Gt => self.emit(TOp::Gt, rs[0], rs[1], rs[1]),
+            Geq => self.emit(TOp::Geq, rs[0], rs[1], rs[1]),
+            Eq => self.emit(TOp::Eq, rs[0], rs[1], rs[1]),
+            Neq => self.emit(TOp::Neq, rs[0], rs[1], rs[1]),
+            Neg => self.emit(TOp::Neg, rs[0], 0, 0),
+            Exp => self.emit(TOp::Exp, rs[0], 0, 0),
+            Ln => self.emit(TOp::Ln, rs[0], 0, 0),
+            Log10 => self.emit(TOp::Log10, rs[0], 0, 0),
+            Sqrt => self.emit(TOp::Sqrt, rs[0], 0, 0),
+            Abs => self.emit(TOp::Abs, rs[0], 0, 0),
+            Floor => self.emit(TOp::Floor, rs[0], 0, 0),
+            Ceil => self.emit(TOp::Ceil, rs[0], 0, 0),
+            Sin => self.emit(TOp::Sin, rs[0], 0, 0),
+            Cos => self.emit(TOp::Cos, rs[0], 0, 0),
+            Tan => self.emit(TOp::Tan, rs[0], 0, 0),
+            Sinh => self.emit(TOp::Sinh, rs[0], 0, 0),
+            Cosh => self.emit(TOp::Cosh, rs[0], 0, 0),
+            Tanh => self.emit(TOp::Tanh, rs[0], 0, 0),
+            Not => self.emit(TOp::Not, rs[0], 0, 0),
+            Piecewise => {
+                // piecewise(v1, c1, v2, c2, ..., [otherwise]); no otherwise and no condition true: NaN
+                let (pairs, other) = if rs.len() % 2 == 1 {
+                    (&rs[..rs.len() - 1], rs[rs.len() - 1])
+                } else {
+                    (rs, self.lit(f64::NAN))
+                };
+                let mut acc = other;
+                for k in (0..pairs.len() / 2).rev() {
+                    acc = self.emit(TOp::Select, pairs[2 * k + 1], pairs[2 * k], acc);
+                }
+                acc
+            }
+        }
+    }
+
+    /// Forward-mode derivative of the instructions `ins[primal]` of this builder in one
+    /// direction: `seed` maps registers to their tangent registers (a state's tangent: the literal 1). Returns the
+    /// tangent of every register that has one (absent: zero).
+    pub fn tangent(&mut self, primal: std::ops::Range<usize>, seed: &HashMap<u32, u32>) -> HashMap<u32, u32> {
+        use TOp::*;
+        let mut t: HashMap<u32, u32> = seed.clone();
+        let primal: Vec<Ins> = self.ins[primal].to_vec();
+        let zero = self.lit(0.0);
+        for i in primal {
+            if i.op == Copy {
+                // a store into a symbol register: the symbol's tangent is the source's
+                match t.get(&i.a).copied() {
+                    Some(ta) => {
+                        t.insert(i.d, ta);
+                    }
+                    None => {
+                        t.remove(&i.d);
+                    }
+                }
+                continue;
+            }
+            let ta = t.get(&i.a).copied();
+            let tb = t.get(&i.b).copied();
+            let tc = t.get(&i.c).copied();
+            let (a, b, d) = (i.a, i.b, i.d);
+            let out: Option<u32> = match i.op {
+                Add => match (ta, tb) {
+                    (None, None) => None,
+                    (Some(x), None) | (None, Some(x)) => Some(x),
+                    (Some(x), Some(y)) => Some(self.emit(Add, x, y, y)),
+                },
+                Sub => match (ta, tb) {
+                    (None, None) => None,
+                    (Some(x), None) => Some(x),
+                    (None, Some(y)) => Some(self.emit(Neg, y, 0, 0)),
+                    (Some(x), Some(y)) => Some(self.emit(Sub, x, y, y)),
+                },
+                Mul => {
+                    let p = ta.map(|x| self.emit(Mul, x, b, b));
+                    let q = tb.map(|y| self.emit(Mul, a, y, y));
+                    match (p, q) {
+                        (None, None) => None,
+                        (Some(x), None) | (None, Some(x)) => Some(x),
+                        (Some(x), Some(y)) => Some(self.emit(Add, x, y, y)),
+                    }
+                }
+                Div => {
+                    // d = a/b: dd = (da - d*db)/b
+                    let num = match (ta, tb) {
+                        (None, None) => None,
+                        (Some(x), None) => Some(x),
+                        (None, Some(y)) => {
+                            let m = self.emit(Mul, d, y, y);
+                            Some(self.emit(Neg, m, 0, 0))
+                        }
+                        (Some(x), Some(y)) => {
+                            let m = self.emit(Mul, d, y, y);
+                            Some(self.emit(Sub, x, m, m))
+                        }
+                    };
+                    num.map(|n| self.emit(Div, n, b, b))
+                }
+                Neg => ta.map(|x| self.emit(Neg, x, 0, 0)),
+                Pow => {
+                    let p = ta.map(|x| {
+                        // b * a^(b-1) * da
+                        let one = self.lit(1.0);
+                        let bm1 = self.emit(Sub, b, one, one);
+                        let pw = self.emit(Pow, a, bm1, bm1);
+                        let f = self.emit(Mul, b, pw, pw);
+                        self.emit(Mul, f, x, x)
+                    });
+                    let q = tb.map(|y| {
+                        // a^b * ln(a) * db
+                        let l = self.emit(Ln, a, 0, 0);
+                        let f = self.emit(Mul, d, l, l);
+                        self.emit(Mul, f, y, y)
+                    });
+                    match (p, q) {
+                        (None, None) => None,
+                        (Some(x), None) | (None, Some(x)) => Some(x),
+                        (Some(x), Some(y)) => Some(self.emit(Add, x, y, y)),
+                    }
+                }
+                Exp => ta.map(|x| self.emit(Mul, d, x, x)),
+                Ln => ta.map(|x| self.emit(Div, x, a, a)),
+                Log10 => ta.map(|x| {
+                    let l = self.lit(core::f64::consts::LN_10);
+                    let m = self.emit(Mul, a, l, l);
+                    self.emit(Div, x, m, m)
+                }),
+                Sqrt => ta.map(|x| {
+                    let two = self.lit(2.0);
+                    let m = self.emit(Mul, two, d, d);
+                    self.emit(Div, x, m, m)
+                }),
+                Abs => ta.map(|x| {
+                    let s = self.emit(Sign, a, 0, 0);
+                    self.emit(Mul, s, x, x)
+                }),
+                Sin => ta.map(|x| {
+                    let cs = self.emit(Cos, a, 0, 0);
+                    self.emit(Mul, cs, x, x)
+                }),
+                Cos => ta.map(|x| {
+                    let s = self.emit(Sin, a, 0, 0);
+                    let m = self.emit(Mul, s, x, x);
+                    self.emit(Neg, m, 0, 0)
+                }),
+                Tan => ta.map(|x| {
+                    let one = self.lit(1.0);
+                    let d2 = self.emit(Mul, d, d, d);
+                    let f = self.emit(Add, one, d2, d2);
+                    self.emit(Mul, f, x, x)
+                }),
+                Sinh => ta.map(|x| {
+                    let ch = self.emit(Cosh, a, 0, 0);
+                    self.emit(Mul, ch, x, x)
+                }),
+                Cosh => ta.map(|x| {
+                    let sh = self.emit(Sinh, a, 0, 0);
+                    self.emit(Mul, sh, x, x)
+                }),
+                Tanh => ta.map(|x| {
+                    let one = self.lit(1.0);
+                    let d2 = self.emit(Mul, d, d, d);
+                    let f = self.emit(Sub, one, d2, d2);
+                    self.emit(Mul, f, x, x)
+                }),
+                Min | Max => {
+                    if ta.is_none() && tb.is_none() {
+                        None
+                    } else {
+                        let cond = if i.op == Min { self.emit(Leq, a, b, b) } else { self.emit(Geq, a, b, b) };
+                        Some(self.emit(Select, cond, ta.unwrap_or(zero), tb.unwrap_or(zero)))
+                    }
+                }
+                Select => {
+                    // the condition's tangent is zero almost everywhere
+                    let _ = ta;
+                    if tb.is_none() && tc.is_none() {
+                        None
+                    } else {
+                        Some(self.emit(Select, i.a, tb.unwrap_or(zero), tc.unwrap_or(zero)))
+                    }
+                }
+                Sign | Floor | Ceil | Lt | Leq | Gt | Geq | Eq | Neq | And | Or | Xor | Not => None,
+                Copy => unreachable!(),
+            };
+            match out {
+                Some(o) => {
+                    t.insert(d, o);
+                }
+                None => {
+                    t.remove(&d);
+                }
+            }
+        }
+        t
+    }
+
+    pub fn finish(self) -> Vec<Ins> {
+        self.ins
+    }
+}
+
+/// Degree of every register in the variables `vars` over a tape: 0 constant, 1 affine, 2 anything else.
+pub fn degrees(ins: &[Ins], vars: &[u32], regs: &Regs) -> HashMap<u32, u8> {
+    use TOp::*;
+    let mut deg: HashMap<u32, u8> = vars.iter().map(|&v| (v, 1u8)).collect();
+    let g = |deg: &HashMap<u32, u8>, r: u32| deg.get(&r).copied().unwrap_or(0);
+    for i in ins {
+        let (da, db, dc) = (g(&deg, i.a), g(&deg, i.b), g(&deg, i.c));
+        let out = match i.op {
+            Copy | Neg => da,
+            Add | Sub => da.max(db),
+            Mul => (da + db).min(2),
+            Div => {
+                if db > 0 {
+                    2
+                } else {
+                    da
+                }
+            }
+            Pow => {
+                if db > 0 {
+                    2
+                } else if da == 0 {
+                    0
+                } else {
+                    match regs.literal_value(i.b) {
+                        Some(e) if e == 1.0 => da,
+                        Some(e) if e == 0.0 => 0,
+                        _ => 2,
+                    }
+                }
+            }
+            Select => {
+                if da > 0 {
+                    2
+                } else {
+                    db.max(dc)
+                }
+            }
+            Lt | Leq | Gt | Geq | Eq | Neq | And | Or | Xor | Min | Max => {
+                if da.max(db) > 0 {
+                    2
+                } else {
+                    0
+                }
+            }
+            _ => {
+                if da > 0 {
+                    2
+                } else {
+                    0
+                }
+            }
+        };
+        if out > 0 {
+            deg.insert(i.d, out);
+        } else {
+            deg.remove(&i.d);
+        }
+    }
+    deg
+}

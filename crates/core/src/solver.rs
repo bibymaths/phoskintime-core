@@ -1,0 +1,1100 @@
+//! Compilation of a model and its integration: blocks in topological order, an L-stable SDIRK method with error
+//! control over the worst lane, stops at outputs, breakpoints and event times.
+//!
+//! The method is the 5-stage, order-4 SDIRK of Hairer and Wanner (Solving ODEs II, Table 6.5; γ = 1/4,
+//! L-stable, stiffly accurate, embedded order 3), the one #110's prototype used. A stage `Y = r + g f(t_s, Y)`
+//! (g = hγ) is solved block by block: each block is the set of states of one strongly connected component, with the
+//! states of earlier blocks already known. Newton with the exact block Jacobian `M = I - g J`; a block that is
+//! linear in its own states converges in exactly one iteration, which is the direct solve.
+
+use crate::error::CoreError;
+use crate::expr::{Expr, Op};
+use crate::lanes;
+use crate::model::Model;
+use crate::structure::sccs;
+use crate::tape::{degrees, Builder, Ins, Regs};
+use std::collections::{HashMap, HashSet};
+
+// Hairer-Wanner SDIRK4 (5 stages), as in #110's prototype
+const NS: usize = 5;
+const GAMMA: f64 = 0.25;
+const C: [f64; NS] = [0.25, 0.75, 11.0 / 20.0, 0.5, 1.0];
+const A: [[f64; NS]; NS] = [
+    [0.25, 0.0, 0.0, 0.0, 0.0],
+    [0.5, 0.25, 0.0, 0.0, 0.0],
+    [17.0 / 50.0, -1.0 / 25.0, 0.25, 0.0, 0.0],
+    [371.0 / 1360.0, -137.0 / 2720.0, 15.0 / 544.0, 0.25, 0.0],
+    [25.0 / 24.0, -49.0 / 48.0, 125.0 / 16.0, -85.0 / 12.0, 0.25],
+];
+const BH: [f64; NS] = [59.0 / 48.0, -17.0 / 96.0, 225.0 / 32.0, -85.0 / 12.0, 0.0];
+
+#[derive(Debug, Clone)]
+pub struct SimOptions {
+    pub rtol: f64,
+    pub atol: f64,
+    /// First step; None: chosen from the rates at the start.
+    pub h0: Option<f64>,
+    pub max_steps: usize,
+    pub newton_max: usize,
+    /// Newton converged when the scaled correction is below this (in units of the error tolerance).
+    pub newton_tol: f64,
+    pub t0: f64,
+    /// Record the accepted steps (for a replay on the same discretisation).
+    pub record_steps: bool,
+}
+
+impl Default for SimOptions {
+    fn default() -> Self {
+        SimOptions {
+            rtol: 1e-8,
+            atol: 1e-10,
+            h0: None,
+            max_steps: 2_000_000,
+            newton_max: 12,
+            newton_tol: 1e-3,
+            t0: 0.0,
+            record_steps: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Block {
+    pub states: Vec<usize>,
+    pub linear: bool,
+    sreg: Vec<u32>,
+    freg: Vec<u32>,
+    jreg: Vec<u32>,
+    inner_jac: Vec<Ins>,
+    inner_val: Vec<Ins>,
+    post: Vec<Ins>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum TriggerKind {
+    /// becomes true when time reaches T (time >= T, time > T)
+    Rising,
+    /// true until T (time < T, time <= T): never becomes true again after the start
+    Falling,
+}
+
+#[derive(Debug, Clone)]
+struct TimeEvent {
+    id: String,
+    kind: TriggerKind,
+    time_tape: Vec<Ins>,
+    time_reg: u32,
+    initial_value: bool,
+    value_tape: Vec<Ins>,
+    /// (target register, value register)
+    assign: Vec<(u32, u32)>,
+}
+
+/// A compiled model: registers, tapes, blocks.
+#[derive(Debug, Clone)]
+pub struct Compiled {
+    pub regs: Regs,
+    pub const_ids: Vec<String>,
+    pub const_regs: Vec<u32>,
+    pub const_default: Vec<f64>,
+    pub discrete_ids: Vec<String>,
+    discrete_regs: Vec<u32>,
+    discrete_default: Vec<f64>,
+    pub state_ids: Vec<String>,
+    pub state_regs: Vec<u32>,
+    state_default: Vec<f64>,
+    pub assign_ids: Vec<String>,
+    pub assign_regs: Vec<u32>,
+    init_tape: Vec<Ins>,
+    time_tape: Vec<Ins>,
+    all_tape: Vec<Ins>,
+    pub blocks: Vec<Block>,
+    events: Vec<TimeEvent>,
+    pub breakpoints: Vec<f64>,
+    max_block: usize,
+    /// states each constant's value reaches through the rates, initial assignments included (for the Jacobian)
+    pub block_of_state: Vec<usize>,
+    pub const_reads_blocks: Vec<Vec<usize>>,
+    pub const_reads_init: Vec<bool>,
+}
+
+fn reads(e: &Expr) -> Vec<String> {
+    let mut v = Vec::new();
+    e.symbols(&mut v);
+    v.into_iter().map(|s| s.to_string()).collect()
+}
+
+/// Topological order of named items by the names they read (only names in `items` count). Err: a cycle.
+fn topo(items: &[(String, Vec<String>)]) -> Result<Vec<usize>, String> {
+    let idx: HashMap<&str, usize> = items.iter().enumerate().map(|(i, (n, _))| (n.as_str(), i)).collect();
+    let mut state = vec![0u8; items.len()];
+    let mut order = Vec::with_capacity(items.len());
+    for start in 0..items.len() {
+        if state[start] != 0 {
+            continue;
+        }
+        let mut stack: Vec<(usize, usize)> = vec![(start, 0)];
+        state[start] = 1;
+        while let Some(&mut (v, ref mut pos)) = stack.last_mut() {
+            let deps = &items[v].1;
+            if *pos < deps.len() {
+                let d = &deps[*pos];
+                *pos += 1;
+                if let Some(&w) = idx.get(d.as_str()) {
+                    if w == v {
+                        return Err(items[v].0.clone());
+                    }
+                    match state[w] {
+                        0 => {
+                            state[w] = 1;
+                            stack.push((w, 0));
+                        }
+                        1 => return Err(format!("{} -> {}", items[v].0, items[w].0)),
+                        _ => {}
+                    }
+                }
+            } else {
+                state[v] = 2;
+                order.push(v);
+                stack.pop();
+            }
+        }
+    }
+    Ok(order)
+}
+
+/// Is `e` free of `time` and of every name in `banned`?
+fn free_of(e: &Expr, banned: &HashSet<&str>) -> bool {
+    reads(e).iter().all(|s| s != "time" && !banned.contains(s.as_str()))
+}
+
+impl Compiled {
+    pub fn new(model: &Model) -> Result<Compiled, CoreError> {
+        let mut regs = Regs::default();
+        let time = regs.named("time");
+        debug_assert_eq!(time, 0);
+        let mut defined: HashSet<String> = HashSet::new();
+        let mut def = |n: &str, what: &str| -> Result<(), CoreError> {
+            if n == "time" || !defined.insert(n.to_string()) {
+                return Err(CoreError::Invalid(format!("{what} '{n}' defined twice or reserved")));
+            }
+            Ok(())
+        };
+        let ia_targets: HashSet<&str> = model.initial_assignments.iter().map(|a| a.target.as_str()).collect();
+        let val = |v: Option<f64>, id: &str| -> Result<f64, CoreError> {
+            match v {
+                Some(x) => Ok(x),
+                None if ia_targets.contains(id) => Ok(f64::NAN),
+                None => Err(CoreError::unsupported("value not set and no initial assignment", id)),
+            }
+        };
+        let mut const_ids = vec![];
+        let mut const_regs = vec![];
+        let mut const_default = vec![];
+        for c in &model.constants {
+            def(&c.id, "constant")?;
+            const_ids.push(c.id.clone());
+            const_regs.push(regs.named(&c.id));
+            const_default.push(val(c.value, &c.id)?);
+        }
+        let (mut discrete_ids, mut discrete_regs, mut discrete_default) = (vec![], vec![], vec![]);
+        for c in &model.discrete {
+            def(&c.id, "discrete")?;
+            discrete_ids.push(c.id.clone());
+            discrete_regs.push(regs.named(&c.id));
+            discrete_default.push(val(c.value, &c.id)?);
+        }
+        let (mut state_ids, mut state_regs, mut state_default) = (vec![], vec![], vec![]);
+        for s in &model.states {
+            def(&s.id, "state")?;
+            state_ids.push(s.id.clone());
+            state_regs.push(regs.named(&s.id));
+            state_default.push(val(s.initial, &s.id)?);
+        }
+        let ns = state_ids.len();
+        let state_index: HashMap<&str, usize> = state_ids.iter().enumerate().map(|(i, s)| (s.as_str(), i)).collect();
+        for a in &model.assignments {
+            def(&a.target, "assignment")?;
+            regs.named(&a.target);
+        }
+        let assign_ids: Vec<String> = model.assignments.iter().map(|a| a.target.clone()).collect();
+        let assign_regs: Vec<u32> = assign_ids.iter().map(|a| regs.get(a).unwrap()).collect();
+        // every symbol read must be defined
+        let names: HashSet<String> = regs.names.keys().cloned().collect();
+        let known = |s: &str| names.contains(s);
+        let check = |e: &Expr, at: &str| -> Result<(), CoreError> {
+            for s in reads(e) {
+                if !known(&s) {
+                    return Err(CoreError::Invalid(format!("{at}: unknown symbol '{s}'")));
+                }
+            }
+            Ok(())
+        };
+        for a in &model.assignments {
+            check(&a.math, &format!("assignment {}", a.target))?;
+        }
+
+        // assignments in dependency order
+        let a_items: Vec<(String, Vec<String>)> =
+            model.assignments.iter().map(|a| (a.target.clone(), reads(&a.math))).collect();
+        let a_order = topo(&a_items).map_err(|c| CoreError::unsupported("cycle of assignment rules", c))?;
+        let a_index: HashMap<&str, usize> = assign_ids.iter().enumerate().map(|(i, s)| (s.as_str(), i)).collect();
+        // states each assignment reads (transitively)
+        let mut a_states: Vec<Vec<usize>> = vec![vec![]; assign_ids.len()];
+        for &i in &a_order {
+            let mut set: Vec<usize> = Vec::new();
+            for s in &a_items[i].1 {
+                if let Some(&j) = state_index.get(s.as_str()) {
+                    set.push(j);
+                } else if let Some(&k) = a_index.get(s.as_str()) {
+                    set.extend_from_slice(&a_states[k]);
+                }
+            }
+            set.sort_unstable();
+            set.dedup();
+            a_states[i] = set;
+        }
+
+        // the rate of every state
+        let mut terms: Vec<Vec<Expr>> = vec![vec![]; ns];
+        for r in &model.reactions {
+            check(&r.rate, &format!("reaction {}", r.id))?;
+            for (sp, st) in &r.stoichiometry {
+                let &j = state_index
+                    .get(sp.as_str())
+                    .ok_or_else(|| CoreError::Invalid(format!("reaction {}: '{sp}' is no state", r.id)))?;
+                if *st == 0.0 {
+                    continue;
+                }
+                let term = if *st == 1.0 {
+                    r.rate.clone()
+                } else if *st == -1.0 {
+                    Expr::Op(Op::Neg, vec![r.rate.clone()])
+                } else {
+                    Expr::Op(Op::Mul, vec![Expr::Num(*st), r.rate.clone()])
+                };
+                terms[j].push(term);
+            }
+        }
+        let mut rate_rule_of: Vec<bool> = vec![false; ns];
+        for rr in &model.rate_rules {
+            check(&rr.math, &format!("rate rule {}", rr.target))?;
+            let &j = state_index
+                .get(rr.target.as_str())
+                .ok_or_else(|| CoreError::Invalid(format!("rate rule of '{}', which is no state", rr.target)))?;
+            if rate_rule_of[j] || !terms[j].is_empty() {
+                return Err(CoreError::unsupported("state with a rate rule and reactions or two rate rules", &rr.target));
+            }
+            rate_rule_of[j] = true;
+            terms[j].push(rr.math.clone());
+        }
+        let rhs: Vec<Expr> = terms
+            .into_iter()
+            .map(|t| match t.len() {
+                0 => Expr::Num(0.0),
+                1 => t.into_iter().next().unwrap(),
+                _ => Expr::Op(Op::Add, t),
+            })
+            .collect();
+        // state dependency graph
+        let mut adj: Vec<Vec<usize>> = vec![vec![]; ns];
+        for (i, e) in rhs.iter().enumerate() {
+            let mut set = Vec::new();
+            for s in reads(e) {
+                if let Some(&j) = state_index.get(s.as_str()) {
+                    set.push(j);
+                } else if let Some(&k) = a_index.get(s.as_str()) {
+                    set.extend_from_slice(&a_states[k]);
+                }
+            }
+            set.sort_unstable();
+            set.dedup();
+            adj[i] = set;
+        }
+        let comps = sccs(&adj);
+        let mut block_of_state = vec![0usize; ns];
+        for (b, comp) in comps.iter().enumerate() {
+            for &s in comp {
+                block_of_state[s] = b;
+            }
+        }
+        // home block of an assignment: the last block among the states it reads (None: no state)
+        let home: Vec<Option<usize>> =
+            a_states.iter().map(|st| st.iter().map(|&s| block_of_state[s]).max()).collect();
+
+        // time tape: assignments that read no state
+        let mut b = Builder::new(&mut regs);
+        for &i in &a_order {
+            if home[i].is_none() {
+                let r = b.expr(&model.assignments[i].math, &format!("assignment {}", assign_ids[i]))?;
+                b.store(assign_regs[i], r);
+            }
+        }
+        let time_tape = b.finish();
+
+        // all assignments (outputs, after events)
+        let mut b = Builder::new(&mut regs);
+        for &i in &a_order {
+            let r = b.expr(&model.assignments[i].math, &format!("assignment {}", assign_ids[i]))?;
+            b.store(assign_regs[i], r);
+        }
+        let all_tape = b.finish();
+
+        // derivative registers
+        let freg: Vec<u32> = (0..ns).map(|i| regs.named(&format!("__d_{}", state_ids[i]))).collect();
+
+        let mut blocks = Vec::with_capacity(comps.len());
+        let mut max_block = 1;
+        for (bp, comp) in comps.iter().enumerate() {
+            let n = comp.len();
+            max_block = max_block.max(n);
+            // assignments the block's rates need (transitively) whose home is this block
+            let mut need: HashSet<usize> = HashSet::new();
+            let mut stack: Vec<usize> = vec![];
+            for &s in comp {
+                for sym in reads(&rhs[s]) {
+                    if let Some(&k) = a_index.get(sym.as_str()) {
+                        stack.push(k);
+                    }
+                }
+            }
+            while let Some(k) = stack.pop() {
+                if home[k] == Some(bp) && need.insert(k) {
+                    for sym in &a_items[k].1 {
+                        if let Some(&k2) = a_index.get(sym.as_str()) {
+                            stack.push(k2);
+                        }
+                    }
+                }
+            }
+            let sreg: Vec<u32> = comp.iter().map(|&s| state_regs[s]).collect();
+            let bfreg: Vec<u32> = comp.iter().map(|&s| freg[s]).collect();
+            let jreg: Vec<u32> = (0..n * n).map(|_| regs.alloc()).collect();
+            // values
+            let mut b = Builder::new(&mut regs);
+            for &i in &a_order {
+                if need.contains(&i) {
+                    let r = b.expr(&model.assignments[i].math, &assign_ids[i])?;
+                    b.store(assign_regs[i], r);
+                }
+            }
+            for (k, &s) in comp.iter().enumerate() {
+                let r = b.expr(&rhs[s], &format!("rate of {}", state_ids[s]))?;
+                b.store(bfreg[k], r);
+            }
+            let inner_val = b.finish();
+            let deg = degrees(&inner_val, &sreg, &regs);
+            let linear = bfreg.iter().all(|r| deg.get(r).copied().unwrap_or(0) <= 1);
+            // values and the exact block Jacobian
+            let mut b = Builder::new(&mut regs);
+            for &i in &a_order {
+                if need.contains(&i) {
+                    let r = b.expr(&model.assignments[i].math, &assign_ids[i])?;
+                    b.store(assign_regs[i], r);
+                }
+            }
+            for (k, &s) in comp.iter().enumerate() {
+                let r = b.expr(&rhs[s], &format!("rate of {}", state_ids[s]))?;
+                b.store(bfreg[k], r);
+            }
+            let primal_end = b.ins.len();
+            let one = b.lit(1.0);
+            let zero = b.lit(0.0);
+            for (j, &sj) in sreg.iter().enumerate() {
+                let seed: HashMap<u32, u32> = [(sj, one)].into_iter().collect();
+                let t = b.tangent(0..primal_end, &seed);
+                for (i, &fi) in bfreg.iter().enumerate() {
+                    let src = t.get(&fi).copied().unwrap_or(zero);
+                    b.store(jreg[i * n + j], src);
+                }
+            }
+            let inner_jac = b.finish();
+            // post: every assignment whose home is this block, at the block's final values
+            let mut b = Builder::new(&mut regs);
+            for &i in &a_order {
+                if home[i] == Some(bp) {
+                    let r = b.expr(&model.assignments[i].math, &assign_ids[i])?;
+                    b.store(assign_regs[i], r);
+                }
+            }
+            let post = b.finish();
+            blocks.push(Block { states: comp.clone(), linear, sreg, freg: bfreg, jreg, inner_jac, inner_val, post });
+        }
+
+        // initial values: initial assignments and assignment rules at t0, in their joint dependency order
+        let mut items: Vec<(String, Vec<String>)> = Vec::new();
+        let mut item_expr: Vec<(u32, Expr)> = Vec::new();
+        let mut ia_seen = HashSet::new();
+        for ia in &model.initial_assignments {
+            check(&ia.math, &format!("initial assignment {}", ia.target))?;
+            let reg = regs
+                .get(&ia.target)
+                .filter(|_| !a_index.contains_key(ia.target.as_str()))
+                .ok_or_else(|| CoreError::Invalid(format!("initial assignment to '{}'", ia.target)))?;
+            if !ia_seen.insert(ia.target.clone()) {
+                return Err(CoreError::Invalid(format!("two initial assignments to '{}'", ia.target)));
+            }
+            items.push((ia.target.clone(), reads(&ia.math)));
+            item_expr.push((reg, ia.math.clone()));
+        }
+        for (i, a) in model.assignments.iter().enumerate() {
+            items.push((a.target.clone(), a_items[i].1.clone()));
+            item_expr.push((assign_regs[i], a.math.clone()));
+        }
+        let order = topo(&items).map_err(|c| CoreError::unsupported("cycle of initial assignments and rules", c))?;
+        let mut b = Builder::new(&mut regs);
+        for &k in &order {
+            let (reg, e) = &item_expr[k];
+            let r = b.expr(e, &items[k].0)?;
+            b.store(*reg, r);
+        }
+        let init_tape = b.finish();
+
+        // events: triggers that compare time with an expression of constants (time events)
+        let state_names: HashSet<&str> = state_ids.iter().map(|s| s.as_str()).collect();
+        let mut banned: HashSet<&str> = state_names.clone();
+        for (i, a) in assign_ids.iter().enumerate() {
+            if !a_states[i].is_empty() {
+                banned.insert(a.as_str());
+            }
+        }
+        let mut events = Vec::new();
+        for ev in &model.events {
+            check(&ev.trigger, &format!("event {}", ev.id))?;
+            let (kind, texpr) = match &ev.trigger {
+                Expr::Op(op @ (Op::Geq | Op::Gt | Op::Lt | Op::Leq), args) if args.len() == 2 => {
+                    let (l, r) = (&args[0], &args[1]);
+                    let lt = matches!(l, Expr::Sym(s) if s == "time");
+                    let rt = matches!(r, Expr::Sym(s) if s == "time");
+                    match (lt, rt, op) {
+                        (true, false, Op::Geq | Op::Gt) => (TriggerKind::Rising, r.clone()),
+                        (true, false, Op::Lt | Op::Leq) => (TriggerKind::Falling, r.clone()),
+                        (false, true, Op::Leq | Op::Lt) => (TriggerKind::Rising, l.clone()),
+                        (false, true, Op::Geq | Op::Gt) => (TriggerKind::Falling, l.clone()),
+                        _ => {
+                            return Err(CoreError::unsupported(
+                                "event trigger other than a comparison of time with a constant expression",
+                                &ev.id,
+                            ))
+                        }
+                    }
+                }
+                _ => {
+                    return Err(CoreError::unsupported(
+                        "event trigger other than a comparison of time with a constant expression",
+                        &ev.id,
+                    ))
+                }
+            };
+            if !free_of(&texpr, &banned) {
+                return Err(CoreError::unsupported("event trigger time that depends on states or time", &ev.id));
+            }
+            if !ev.use_values_from_trigger_time {
+                // without a delay the trigger time and the execution time are the same: no difference
+            }
+            let mut b = Builder::new(&mut regs);
+            let tr = b.expr(&texpr, &ev.id)?;
+            let time_reg = b.regs.alloc();
+            b.store(time_reg, tr);
+            let time_tape = b.finish();
+            let mut b = Builder::new(&mut regs);
+            let mut assign = Vec::new();
+            for a in &ev.assignments {
+                check(&a.math, &format!("event {}", ev.id))?;
+                let target = b
+                    .regs
+                    .get(&a.target)
+                    .filter(|_| !a_index.contains_key(a.target.as_str()))
+                    .ok_or_else(|| CoreError::Invalid(format!("event {} assigns '{}'", ev.id, a.target)))?;
+                let v = b.expr(&a.math, &ev.id)?;
+                let keep = b.regs.alloc();
+                b.store(keep, v);
+                assign.push((target, keep));
+            }
+            let value_tape = b.finish();
+            events.push(TimeEvent {
+                id: ev.id.clone(),
+                kind,
+                time_tape,
+                time_reg,
+                initial_value: ev.initial_value,
+                value_tape,
+                assign,
+            });
+        }
+
+        // which blocks a constant reaches (it is read by the rates of a block, or by an assignment they read), and
+        // whether it changes the initial values
+        let nc = const_ids.len();
+        let const_index: HashMap<&str, usize> = const_ids.iter().enumerate().map(|(i, s)| (s.as_str(), i)).collect();
+        let mut a_consts: Vec<Vec<usize>> = vec![vec![]; assign_ids.len()];
+        for &i in &a_order {
+            let mut set = Vec::new();
+            for s in &a_items[i].1 {
+                if let Some(&c) = const_index.get(s.as_str()) {
+                    set.push(c);
+                } else if let Some(&k) = a_index.get(s.as_str()) {
+                    set.extend_from_slice(&a_consts[k]);
+                }
+            }
+            set.sort_unstable();
+            set.dedup();
+            a_consts[i] = set;
+        }
+        let mut const_reads_blocks: Vec<Vec<usize>> = vec![vec![]; nc];
+        for (bp, blk) in blocks.iter().enumerate() {
+            let mut set: HashSet<usize> = HashSet::new();
+            for &s in &blk.states {
+                for sym in reads(&rhs[s]) {
+                    if let Some(&c) = const_index.get(sym.as_str()) {
+                        set.insert(c);
+                    } else if let Some(&k) = a_index.get(sym.as_str()) {
+                        set.extend(a_consts[k].iter().copied());
+                    }
+                }
+            }
+            for c in set {
+                const_reads_blocks[c].push(bp);
+            }
+        }
+        let mut const_reads_init = vec![false; nc];
+        for ia in &model.initial_assignments {
+            for sym in reads(&ia.math) {
+                if let Some(&c) = const_index.get(sym.as_str()) {
+                    const_reads_init[c] = true;
+                } else if let Some(&k) = a_index.get(sym.as_str()) {
+                    for &c in &a_consts[k] {
+                        const_reads_init[c] = true;
+                    }
+                }
+            }
+        }
+        for ev in &model.events {
+            for e in std::iter::once(&ev.trigger).chain(ev.assignments.iter().map(|a| &a.math)) {
+                for sym in reads(e) {
+                    if let Some(&c) = const_index.get(sym.as_str()) {
+                        const_reads_init[c] = true; // conservative: an event's constants change the run from t0
+                    }
+                }
+            }
+        }
+
+        let mut breakpoints = model.breakpoints.clone();
+        breakpoints.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        breakpoints.dedup();
+        Ok(Compiled {
+            regs,
+            const_ids,
+            const_regs,
+            const_default,
+            discrete_ids,
+            discrete_regs,
+            discrete_default,
+            state_ids,
+            state_regs,
+            state_default,
+            assign_ids,
+            assign_regs,
+            init_tape,
+            time_tape,
+            all_tape,
+            blocks,
+            events,
+            breakpoints,
+            max_block,
+            block_of_state,
+            const_reads_blocks,
+            const_reads_init,
+        })
+    }
+
+    pub fn from_json(text: &str) -> Result<Compiled, CoreError> {
+        Compiled::new(&Model::from_json(text)?)
+    }
+
+    /// Register of a symbol (state, assignment, constant, discrete variable, or "time").
+    pub fn reg_of(&self, name: &str) -> Option<u32> {
+        self.regs.get(name)
+    }
+
+    pub fn n_states(&self) -> usize {
+        self.state_ids.len()
+    }
+
+    /// Summary of the structure: (blocks, largest block, nonlinear blocks).
+    pub fn structure_summary(&self) -> (usize, usize, usize) {
+        (
+            self.blocks.len(),
+            self.blocks.iter().map(|b| b.states.len()).max().unwrap_or(0),
+            self.blocks.iter().filter(|b| !b.linear).count(),
+        )
+    }
+
+    pub fn tape_sizes(&self) -> HashMap<&'static str, usize> {
+        let mut m = HashMap::new();
+        m.insert("time", self.time_tape.len());
+        m.insert("all", self.all_tape.len());
+        m.insert("init", self.init_tape.len());
+        m.insert("blocks_jac", self.blocks.iter().map(|b| b.inner_jac.len()).sum());
+        m.insert("blocks_post", self.blocks.iter().map(|b| b.post.len()).sum());
+        m.insert("registers", self.regs.n as usize);
+        m
+    }
+}
+
+/// The result of one batch of `W` lanes: `values[t][k]` the selection `k` at output time `t`, per lane.
+#[derive(Debug, Clone)]
+pub struct SimResult<const W: usize> {
+    pub times: Vec<f64>,
+    pub values: Vec<Vec<[f64; W]>>,
+    pub steps: usize,
+    pub rejected: usize,
+    pub newton_failures: usize,
+    /// accepted steps (t, h) when recorded
+    pub step_log: Vec<(f64, f64)>,
+}
+
+struct Work<const W: usize> {
+    r: Vec<[f64; W]>,
+    y: Vec<[f64; W]>,
+    k: Vec<Vec<[f64; W]>>,
+    rr: Vec<[f64; W]>,
+    m: Vec<[f64; W]>,
+    rhs: Vec<[f64; W]>,
+    yb: Vec<[f64; W]>,
+}
+
+#[inline]
+fn splat<const W: usize>(v: f64) -> [f64; W] {
+    [v; W]
+}
+
+impl Compiled {
+    fn work<const W: usize>(&self) -> Work<W> {
+        let mut r = vec![[0.0; W]; self.regs.n as usize];
+        for &(reg, v) in &self.regs.literals {
+            r[reg as usize] = splat(v);
+        }
+        let ns = self.n_states();
+        let nb = self.max_block;
+        Work {
+            r,
+            y: vec![[0.0; W]; ns],
+            k: vec![vec![[0.0; W]; ns]; NS],
+            rr: vec![[0.0; W]; ns],
+            m: vec![[0.0; W]; nb * nb],
+            rhs: vec![[0.0; W]; nb],
+            yb: vec![[0.0; W]; nb],
+        }
+    }
+
+    /// Set the start: constants (per lane, in `const_ids` order; `None`: the model's values), the initial
+    /// assignments and rules at `t0`.
+    fn start<const W: usize>(&self, w: &mut Work<W>, consts: Option<&[[f64; W]]>, t0: f64) -> Result<(), CoreError> {
+        w.r[0] = splat(t0);
+        match consts {
+            Some(c) => {
+                if c.len() != self.const_regs.len() {
+                    return Err(CoreError::Input(format!(
+                        "{} constants given, the model has {}",
+                        c.len(),
+                        self.const_regs.len()
+                    )));
+                }
+                for (i, &reg) in self.const_regs.iter().enumerate() {
+                    w.r[reg as usize] = c[i];
+                }
+            }
+            None => {
+                for (i, &reg) in self.const_regs.iter().enumerate() {
+                    w.r[reg as usize] = splat(self.const_default[i]);
+                }
+            }
+        }
+        for (i, &reg) in self.discrete_regs.iter().enumerate() {
+            w.r[reg as usize] = splat(self.discrete_default[i]);
+        }
+        for (i, &reg) in self.state_regs.iter().enumerate() {
+            w.r[reg as usize] = splat(self.state_default[i]);
+        }
+        lanes::eval::<W>(&self.init_tape, &mut w.r);
+        for (i, &reg) in self.state_regs.iter().enumerate() {
+            w.y[i] = w.r[reg as usize];
+        }
+        Ok(())
+    }
+
+    /// All assignments at the current time and states (after the start or an event).
+    fn refresh<const W: usize>(&self, w: &mut Work<W>) {
+        lanes::eval::<W>(&self.all_tape, &mut w.r);
+    }
+
+    /// Rates of every state at the current registers (for the first step size).
+    fn rates<const W: usize>(&self, w: &mut Work<W>) -> Vec<[f64; W]> {
+        lanes::eval::<W>(&self.time_tape, &mut w.r);
+        let mut f = vec![[0.0; W]; self.n_states()];
+        for blk in &self.blocks {
+            lanes::eval::<W>(&blk.inner_val, &mut w.r);
+            for (k, &s) in blk.states.iter().enumerate() {
+                f[s] = w.r[blk.freg[k] as usize];
+            }
+            lanes::eval::<W>(&blk.post, &mut w.r);
+        }
+        f
+    }
+
+    /// One SDIRK step from `t` (states `w.y`) with step `h`. On return the state registers hold the new states
+    /// and every assignment is evaluated at `t + h`; returns the error per lane (in units of the tolerance), or
+    /// Err(lanes) where Newton failed.
+    fn try_step<const W: usize>(&self, w: &mut Work<W>, t: f64, h: f64, o: &SimOptions) -> Result<[f64; W], [bool; W]> {
+        let ns = self.n_states();
+        let g = h * GAMMA;
+        let gl = splat::<W>(g);
+        for s in 0..NS {
+            let ts = t + C[s] * h;
+            w.r[0] = splat(ts);
+            lanes::eval::<W>(&self.time_tape, &mut w.r);
+            for i in 0..ns {
+                let mut acc = w.y[i];
+                for l in 0..s {
+                    let a = h * A[s][l];
+                    let kl = w.k[l][i];
+                    for q in 0..W {
+                        acc[q] += a * kl[q];
+                    }
+                }
+                w.rr[i] = acc;
+            }
+            for blk in &self.blocks {
+                let n = blk.states.len();
+                // start of Newton: the explicit predictor r + g k_{s-1} (any start for a linear block)
+                for (k, &st) in blk.states.iter().enumerate() {
+                    let mut y0 = w.rr[st];
+                    if s > 0 {
+                        let kp = w.k[s - 1][st];
+                        for q in 0..W {
+                            y0[q] += g * kp[q];
+                        }
+                    }
+                    w.yb[k] = y0;
+                    w.r[blk.sreg[k] as usize] = y0;
+                }
+                let mut iter = 0;
+                loop {
+                    lanes::eval::<W>(&blk.inner_jac, &mut w.r);
+                    for i in 0..n {
+                        let f = w.r[blk.freg[i] as usize];
+                        let st = blk.states[i];
+                        let mut res = [0.0; W];
+                        for q in 0..W {
+                            res[q] = -(w.yb[i][q] - w.rr[st][q] - gl[q] * f[q]);
+                        }
+                        w.rhs[i] = res;
+                        for j in 0..n {
+                            let jv = w.r[blk.jreg[i * n + j] as usize];
+                            let mut mv = [0.0; W];
+                            for q in 0..W {
+                                mv[q] = -gl[q] * jv[q];
+                            }
+                            if i == j {
+                                for q in 0..W {
+                                    mv[q] += 1.0;
+                                }
+                            }
+                            w.m[i * n + j] = mv;
+                        }
+                    }
+                    let ok = lanes::solve::<W>(n, &mut w.m[..n * n], &mut w.rhs[..n]);
+                    let mut bad = [false; W];
+                    let mut norm = [0.0f64; W];
+                    for i in 0..n {
+                        let d = w.rhs[i];
+                        for q in 0..W {
+                            let ynew = w.yb[i][q] + d[q];
+                            w.yb[i][q] = ynew;
+                            let sc = o.atol + o.rtol * ynew.abs();
+                            norm[q] += (d[q] / sc) * (d[q] / sc);
+                            if !ynew.is_finite() {
+                                bad[q] = true;
+                            }
+                        }
+                    }
+                    for q in 0..W {
+                        if !ok[q] {
+                            bad[q] = true;
+                        }
+                    }
+                    for (k, &reg) in blk.sreg.iter().enumerate() {
+                        w.r[reg as usize] = w.yb[k];
+                    }
+                    if bad.iter().any(|&b| b) {
+                        return Err(bad);
+                    }
+                    if blk.linear {
+                        break;
+                    }
+                    iter += 1;
+                    let worst = norm.iter().map(|x| (x / n as f64).sqrt()).fold(0.0f64, f64::max);
+                    if worst <= o.newton_tol {
+                        break;
+                    }
+                    if iter >= o.newton_max {
+                        let mut lanes_bad = [false; W];
+                        for q in 0..W {
+                            lanes_bad[q] = (norm[q] / n as f64).sqrt() > o.newton_tol;
+                        }
+                        return Err(lanes_bad);
+                    }
+                }
+                lanes::eval::<W>(&blk.post, &mut w.r);
+            }
+            let ig = 1.0 / g;
+            for i in 0..ns {
+                let yv = w.r[self.state_regs[i] as usize];
+                let rv = w.rr[i];
+                let mut kk = [0.0; W];
+                for q in 0..W {
+                    kk[q] = (yv[q] - rv[q]) * ig;
+                }
+                w.k[s][i] = kk;
+            }
+        }
+        // error estimate
+        let mut e2 = [0.0f64; W];
+        for i in 0..ns {
+            let yn = w.r[self.state_regs[i] as usize];
+            for q in 0..W {
+                let mut e = 0.0;
+                for s in 0..NS {
+                    e += (A[NS - 1][s] - BH[s]) * w.k[s][i][q];
+                }
+                e *= h;
+                let sc = o.atol + o.rtol * w.y[i][q].abs().max(yn[q].abs());
+                let x = e / sc;
+                e2[q] += x * x;
+            }
+        }
+        let mut err = [0.0; W];
+        for q in 0..W {
+            err[q] = if ns > 0 { (e2[q] / ns as f64).sqrt() } else { 0.0 };
+            if !err[q].is_finite() {
+                err[q] = f64::INFINITY;
+            }
+        }
+        Ok(err)
+    }
+
+    /// Simulate `W` parameter sets (one per lane) and return the selections at the output `times` (sorted, at or
+    /// after `opts.t0`). `consts`: the constants per lane in `const_ids` order (None: the model's values).
+    pub fn simulate<const W: usize>(
+        &self,
+        consts: Option<&[[f64; W]]>,
+        times: &[f64],
+        selections: &[u32],
+        o: &SimOptions,
+    ) -> Result<SimResult<W>, CoreError> {
+        let mut w = self.work::<W>();
+        let t0 = o.t0;
+        if times.windows(2).any(|p| p[1] < p[0]) || times.first().is_some_and(|&t| t < t0) {
+            return Err(CoreError::Input("output times must be sorted and not before t0".into()));
+        }
+        self.start(&mut w, consts, t0)?;
+        // event times per lane
+        let mut ev_time: Vec<[f64; W]> = Vec::with_capacity(self.events.len());
+        for ev in &self.events {
+            lanes::eval::<W>(&ev.time_tape, &mut w.r);
+            ev_time.push(w.r[ev.time_reg as usize]);
+        }
+        let tend = times.last().copied().unwrap_or(t0);
+        let mut stops: Vec<f64> = times.iter().copied().filter(|&t| t > t0).collect();
+        stops.extend(self.breakpoints.iter().copied().filter(|&t| t > t0 && t < tend));
+        for (e, ev) in self.events.iter().enumerate() {
+            if ev.kind == TriggerKind::Rising {
+                for q in 0..W {
+                    let te = ev_time[e][q];
+                    if te.is_finite() && te > t0 && te <= tend {
+                        stops.push(te);
+                    }
+                }
+            }
+        }
+        stops.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        stops.dedup();
+
+        let mut res = SimResult { times: times.to_vec(), values: Vec::with_capacity(times.len()), steps: 0,
+            rejected: 0, newton_failures: 0, step_log: Vec::new() };
+        let mut fired = vec![[false; W]; self.events.len()];
+        // events at t0: a trigger true at t0 fires only when its initial value is false
+        self.events_at(&mut w, t0, &ev_time, &mut fired, true);
+        let mut next_out = 0;
+        let record = |w: &Work<W>, res: &mut SimResult<W>| {
+            res.values.push(selections.iter().map(|&reg| w.r[reg as usize]).collect());
+        };
+        while next_out < times.len() && times[next_out] <= t0 {
+            record(&w, &mut res);
+            next_out += 1;
+        }
+        if next_out == times.len() {
+            return Ok(res);
+        }
+        // first step
+        let mut h = match o.h0 {
+            Some(h) => h,
+            None => {
+                let f = self.rates(&mut w);
+                let ns = self.n_states().max(1);
+                let (mut d0, mut d1) = (0.0f64, 0.0f64);
+                for i in 0..self.n_states() {
+                    for q in 0..W {
+                        let sc = o.atol + o.rtol * w.y[i][q].abs();
+                        d0 = d0.max((w.y[i][q] / sc).abs());
+                        d1 = d1.max((f[i][q] / sc).abs());
+                    }
+                }
+                let _ = ns;
+                if d0 < 1e-5 || d1 < 1e-5 || !d1.is_finite() {
+                    1e-6
+                } else {
+                    (0.01 * d0 / d1).clamp(1e-10, 1.0)
+                }
+            }
+        };
+        let mut t = t0;
+        let mut last_rejected = false;
+        for &stop in &stops {
+            while t < stop {
+                let hmin = 1e-13 * t.abs().max(1.0);
+                let mut hh = h;
+                let mut last = false;
+                if t + hh >= stop * (1.0 - 1e-14) || t + hh >= stop {
+                    hh = stop - t;
+                    last = true;
+                } else if t + 2.0 * hh > stop {
+                    hh = (stop - t) / 2.0;
+                }
+                if res.steps + res.rejected > o.max_steps {
+                    return Err(CoreError::SolveFailed { lane: None, reason: "too many steps".into(), time: t });
+                }
+                match self.try_step(&mut w, t, hh, o) {
+                    Err(bad) => {
+                        res.newton_failures += 1;
+                        res.rejected += 1;
+                        h = hh * 0.25;
+                        last_rejected = true;
+                        if h < hmin {
+                            let lane = bad.iter().position(|&b| b);
+                            return Err(CoreError::SolveFailed {
+                                lane,
+                                reason: "Newton failed at the smallest step".into(),
+                                time: t,
+                            });
+                        }
+                    }
+                    Ok(err) => {
+                        let em = err.iter().copied().fold(0.0f64, f64::max);
+                        let mut fac = if em > 0.0 { 0.9 * em.powf(-0.25) } else { 5.0 };
+                        fac = fac.clamp(0.2, 5.0);
+                        if em <= 1.0 {
+                            for i in 0..self.n_states() {
+                                w.y[i] = w.r[self.state_regs[i] as usize];
+                            }
+                            if o.record_steps {
+                                res.step_log.push((t, hh));
+                            }
+                            t = if last { stop } else { t + hh };
+                            res.steps += 1;
+                            if last_rejected {
+                                fac = fac.min(1.0);
+                            }
+                            last_rejected = false;
+                            h = if last && fac >= 1.0 { h.max(hh * fac) } else { hh * fac };
+                        } else {
+                            res.rejected += 1;
+                            h = hh * fac;
+                            last_rejected = true;
+                            if h < hmin {
+                                let lane = err.iter().position(|&e| e > 1.0);
+                                return Err(CoreError::SolveFailed {
+                                    lane,
+                                    reason: "step size below its minimum (error test)".into(),
+                                    time: t,
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+            // at the stop: the registers hold the states at `stop` with their assignments
+            w.r[0] = splat(stop);
+            if self.events_at(&mut w, stop, &ev_time, &mut fired, false) {
+                for i in 0..self.n_states() {
+                    w.y[i] = w.r[self.state_regs[i] as usize];
+                }
+            }
+            while next_out < times.len() && times[next_out] <= stop {
+                record(&w, &mut res);
+                next_out += 1;
+            }
+        }
+        Ok(res)
+    }
+
+    /// Fire the events due at `t` (per lane); returns whether any fired. The registers then hold the new values
+    /// with every assignment re-evaluated.
+    fn events_at<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        t: f64,
+        ev_time: &[[f64; W]],
+        fired: &mut [[bool; W]],
+        at_start: bool,
+    ) -> bool {
+        if self.events.is_empty() {
+            return false;
+        }
+        let mut any = false;
+        let mut due: Vec<[bool; W]> = vec![[false; W]; self.events.len()];
+        for (e, ev) in self.events.iter().enumerate() {
+            for q in 0..W {
+                let te = ev_time[e][q];
+                let fire = if at_start {
+                    let true_now = match ev.kind {
+                        TriggerKind::Rising => te <= t,
+                        TriggerKind::Falling => t < te,
+                    };
+                    true_now && !ev.initial_value
+                } else {
+                    ev.kind == TriggerKind::Rising && te == t
+                };
+                if fire && !fired[e][q] {
+                    due[e][q] = true;
+                    fired[e][q] = true;
+                    any = true;
+                }
+            }
+        }
+        if !any {
+            return false;
+        }
+        // values of every due event from the state before any of them (use values from trigger time)
+        let mut vals: Vec<Vec<[f64; W]>> = Vec::new();
+        for ev in &self.events {
+            lanes::eval::<W>(&ev.value_tape, &mut w.r);
+            vals.push(ev.assign.iter().map(|&(_, v)| w.r[v as usize]).collect());
+        }
+        for (e, ev) in self.events.iter().enumerate() {
+            for (k, &(target, _)) in ev.assign.iter().enumerate() {
+                let mut cur = w.r[target as usize];
+                for q in 0..W {
+                    if due[e][q] {
+                        cur[q] = vals[e][k][q];
+                    }
+                }
+                w.r[target as usize] = cur;
+            }
+        }
+        self.refresh(w);
+        let _ = &self.events.iter().map(|e| &e.id).count();
+        true
+    }
+}
