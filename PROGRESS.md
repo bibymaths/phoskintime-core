@@ -76,33 +76,48 @@
   - `.ref-env-074` = `.ref-env` pins + PhosKinTime v0.7.4 (aed9450) for this case only.
 - `deny.toml` (permissive licences only; `cargo deny check licenses` ok), `docs/LICENCES.md` generated.
 
+- Fit speed (order item 1), k1s10, each change bit-identical fits (x, cost, iterations on starts 0 and 13),
+  side-by-side single measurements on a loaded machine (not G4 numbers):
+  - constant assignments out of the per-step tape (`f0cb0bb`): 46 -> 34 s per start (sdirk4);
+  - Jacobian primal on one lane, one factorisation per stage and block for all directions; tangent tapes without
+    the primal tape they differentiate (`15bb9f0`): 34 -> 13.7 s; tangent table, no per-stage allocation
+    (`a396b53`): 13.7 -> 12.1 s. callgrind (sdirk4, W = 16, one Jacobian + evals): 851M -> 428M instructions.
+  - Jacobian at the k1s10 best (W = 16): sdirk4 0.27 -> 0.062 s, kvaerno5 0.157 -> 0.036 s, kencarp4 0.141 ->
+    0.032 s.
+  - Solvers at 1e-8 with TRF, 20 starts, 8 threads, scored by PhosKinTime's objective: kencarp4 15.3 s,
+    kvaerno5 18.1 s, sdirk4 36.5 s wall; all G3 pass, best 7.5e-8 below the reference, 20/20 converged.
+- Optimizers (`9b8ca9b`): `--optimizer trf | blm | lbfgsb | tnc` (L-BFGS-B / TNC on ½Σr² with gradient Jᵀr).
+  Smoke (k1s10 start 13, kencarp4): BLM reaches 0.0357690017 in 9 s then basin stops with "non-finite damping"
+  (status failed); L-BFGS-B converged 0.0357690021 in 293 s; TNC reaches 0.0357690017 in 62 s then "line search
+  failed".
+- k1 (multi-site, 68 / 77 states, 132 / 141 parameters): distributive G2 objective 41/41 (3.7e-9), G3 pass
+  (best -5.9e-8, rate 0.45 vs 0.35); combinatorial G2 objective 41/41 (4.5e-9), G3 pass (best -7.9e-8, rate
+  0.35 vs 0.35), core multistart 112 s wall on 20 threads (reference 2001 s; not G4).
+
 ## Running
-- tmux `g1`: G1 random θ, default start (`gates/results/g1_random.json`, log `runs/g1_random/all.log`).
-  So far: most mechanisms pass (worst ~1e-7); combinatorial 3/101 and kinase_complex 8/101 fail at 1e-6..4e-6.
-  Diagnosis (`gates/g1_reference_check.py`): on the failing draws the **reference** at its fixed 1e-10 is
-  1e-6..3.5e-6 from its own converged solution (1e-14), the core at default 7e-8..6.7e-7. Gate stays **fail**
-  under ACCEPTANCE.md; amending the reference tolerance is the owner's decision.
-- tmux `g1ss`: G1 random θ, steady_state_all (`gates/results/g1_random_steady.json`). Fails at 1e-5..1e-4:
-  PhosKinTime's rest state is accepted at max |f| <= 1e-8 (measured 9e-9) with slow modes |λ| ~ 3e-4, so it is
-  resolved to ~3e-5 only; the core's rest state has max |f| <= 1e-12 (`gates/g1_steady_check.py`). Some draws:
-  PhosKinTime finds no accepted steady state (export_failed). Gate **fail** under the fixed protocol; owner's call.
-- Both runs started with binary from before commit a70fb1a (same numerics for the default method); rerun both
-  from the committed binary for the final result files.
+- tmux `fitmatrix`: `bench/fit_matrix.sh` on k1s10 -> `runs/fit_matrix/k1s10/` (stage 1: 19 adaptive RK methods
+  with TRF; stage 2: TRF / BLM / L-BFGS-B / TNC with kencarp4, sdirk4 and the fastest stage-1 solver). Euler
+  (constant step only) and Radau5 / BDF / LSODA (no forward sensitivities, #9) cannot run a gradient fit.
+- tmux `g23_k1`, `g23_k1c`: Jacobian checks (G2) of k1 distributive and combinatorial (`runs/g23/`).
+- tmux `g1v4`, `g1v4ss`: G1 under v0.7.4 (default / steady starts), 15 of the families done. Default: fails
+  combinatorial 3/101 (3.2e-6), kinase_complex 8/101 (3.8e-6). Steady: every family fails (mostly 1e-5..1e-4,
+  outliers sequential, kinase_complex, drug_inhibitor); diagnosis under v0.7.3 (`gates/g1_steady_check.py`):
+  PhosKinTime's rest state accepted at max|f| <= 1e-8 with slow modes ~3e-4. Rerun the diagnoses on v0.7.4
+  when done. The fails stand (owner, 2026-12-23).
+- PhosKinTime session: k1 sequential, then saturation baselines (v0.7.4).
 
 ## Next
-- Order (owner, 2026-12-23): (1) speed of the PhosKinTime fits (profile; SIMD gaps #8), (2) the gradient gaps the
-  fits hit (#9: steady-state starts, multistep sensitivities), (3) G4 measured; then general SBML as its own
-  milestone: native reader #1, state events #2, DAEs #3, delays #4, remaining features #5, SBML Test Suite #6,
-  benchmark vs libroadrunner / sbmlsim-core #7 (GitHub issues of bibymaths/phoskintime-core).
-- G2 order check and goldens; G3 on tgfb_net_measured and shape B; profiles, Laplace, MCMC.
-- Method comparison on all 25 mechanisms (accuracy vs reference, steps, time), PID settings.
-- Step 5: objective, PyO3 bindings, G2/G3. G3 reference: `tgfb_net_small_k1s10` fit by the PhosKinTime session
-  (best 0.035769008, 19/20 converged), `/home/abhinav/Documents/phoskintime-baselines/tgfb_net_small_k1s10-v0.7.4/`
-  — **v0.7.4** (aed9450), not the pinned v0.7.3; the session reports no change to objective, likelihood, priors,
-  bounds, sbmlsim settings, and v0.7.3 cannot run this subnetwork. Owner to confirm v0.7.4 as reference.
+- Order (owner, 2026-12-23): (1) speed of the PhosKinTime fits, (2) the gradient gaps the fits hit (#9:
+  steady-state starts, multistep sensitivities), (3) G4 measured; then general SBML as its own milestone: native
+  reader #1, state events #2, DAEs #3, delays #4, remaining features #5, SBML Test Suite #6, benchmark vs
+  libroadrunner / sbmlsim-core #7 (GitHub issues of bibymaths/phoskintime-core). SIMD gaps #8, JIT #10.
+- Speed: the forward run's accepted stages kept for the tangents (the recompute is ~27% of a Jacobian), bounds
+  checks in the tangent loops; default method from the fit benchmark.
+- G4: finished-run mode for `bench/baseline_scipy.py` under v0.7.4; >= 5 runs per side on an idle machine.
+- G2 order check and goldens; profiles, Laplace, MCMC; PyO3 bindings; G5; CI; wasm; docs.
 - G3 (owner suggestion): KinOpt/TFOpt weights for the TGF-β networks with their latest versions.
 
 ## Blockers
-- Owner decisions 2026-12-23: G1 reference tolerance unchanged for every trajectory (G1 fails stand); FD noise
-  floor <= 1e-6 allowed in the G2 Jacobian check (all k1s10 Jacobian checks pass); reference for the gates:
-  "v0.7.5" — no such release exists (PyPI and GitHub end at v0.7.4): asked the owner whether v0.7.4 is meant.
+- None open. Owner decisions 2026-12-23 (in `ACCEPTANCE.md`): reference PhosKinTime v0.7.4 (aed9450); G1
+  reference tolerance unchanged (G1 fails stand, so the core cannot be proposed while G1 fails); FD noise floor
+  <= 1e-6 allowed in the G2 Jacobian check; G3 on k1s10 and k1.
