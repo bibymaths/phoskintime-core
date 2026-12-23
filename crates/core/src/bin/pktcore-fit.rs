@@ -180,6 +180,9 @@ fn main() {
                 let mut prev = cd(h);
                 let mut converged = false;
                 let mut halvings = 0;
+                // owner, 2026-12-23: FD noise allowed; without agreement to 1e-7 the column at the smallest
+                // successive change is taken if that change is <= 1e-6 (ACCEPTANCE.md)
+                let mut floor: Option<(f64, Vec<f64>, f64)> = None;
                 // (h, relative change from the previous h, core vs this column)
                 let mut trace: Vec<(f64, f64, f64)> = vec![(h, f64::NAN, core_rel(&prev))];
                 while halvings < 20 {
@@ -190,10 +193,21 @@ fn main() {
                     let change = norm(&diff) / norm(&cur).max(1e-300);
                     trace.push((h, change, core_rel(&cur)));
                     let agree = change <= 1e-7;
+                    if floor.as_ref().is_none_or(|f| change < f.0) {
+                        floor = Some((change, cur.clone(), h));
+                    }
                     prev = cur;
                     if agree {
                         converged = true;
                         break;
+                    }
+                }
+                let mut noise_floor = None;
+                if !converged {
+                    if let Some((c, col, hf)) = floor.filter(|f| f.0 <= 1e-6) {
+                        noise_floor = Some((c, hf));
+                        prev = col;
+                        converged = true;
                     }
                 }
                 let diff: Vec<f64> = jc.iter().zip(&prev).map(|(a, b)| a - b).collect();
@@ -203,7 +217,8 @@ fn main() {
                 all_pass &= pass;
                 cols.push(json!({"id": p.params[p.est[k]].id, "error": err, "fd_norm": norm(&prev),
                                  "rel": err / norm(&prev).max(1e-12), "h": h, "halvings": halvings,
-                                 "fd_converged": converged, "pass": pass, "trace_h_change": trace}));
+                                 "fd_converged": converged, "pass": pass,
+                                 "fd_noise_floor": noise_floor.map(|(c, hf)| json!({"change": c, "h": hf})), "trace_h_change": trace}));
             }
             let worst = cols.iter().map(|c| c["rel"].as_f64().unwrap()).fold(0.0f64, f64::max);
             println!(

@@ -71,3 +71,10 @@ earlier measurement stays on record.
   61 columns unconverged after 20 halvings (solver noise dominates at small h; counted as fails). At 1e-13 /
   1e-16 the same 2 columns converge after one halving, with errors 4.4e-8 and 7.2e-8 against the bound of 1e-5.
   `pktcore-fit jaccheck --fd-rtol --fd-atol` takes the values; the default stays 1e-12 / 1e-14.
+- 2026-12-23, G2 Jacobian, **owner decision**: FD noise at the level measured on k1s10 is allowed. Rule: when the
+  successive FD columns never agree to 1e-7 within the 20 halvings, `J_fd` is the column at the halving with the
+  smallest successive change, provided that change is `<= 1e-6`; otherwise the column is not converged (a fail).
+  The bound on the core (1e-5) is unchanged. Measured before the decision: successive changes 1.1e-7..3.1e-7 on the
+  4 unconverged columns of the four k1s10 families at θ_start, core within 6e-8..3e-7 of those columns.
+- 2026-12-23, G1, **owner decision**: the reference tolerance stays rtol = atol = 1e-10 for every trajectory,
+  tiny or not, and for steady-state starts; the G1 tolerance stays 1e-6 of the trajectory's largest value.
