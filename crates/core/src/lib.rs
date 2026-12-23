@@ -9,6 +9,7 @@
 //! The crate knows no model family: what the format cannot express is refused by name at load time
 //! ([`CoreError::Unsupported`]).
 
+pub mod adjoint;
 pub mod error;
 pub mod expr;
 pub mod lanes;

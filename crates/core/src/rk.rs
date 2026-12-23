@@ -438,10 +438,18 @@ impl Compiled {
             }
             if tab.diag[s] == 0.0 {
                 self.rhs_at(w, ts, true, s);
+                if let Some(sv) = w.stage_save.as_mut() {
+                    sv[s].copy_from_slice(&w.rr);
+                }
                 continue;
             }
             let g = h * tab.diag[s];
             self.implicit_stage(w, ts, g, s, tab, o)?;
+            if let Some(sv) = w.stage_save.as_mut() {
+                for (i, &reg) in self.state_regs.iter().enumerate() {
+                    sv[s][i] = w.r[reg as usize];
+                }
+            }
         }
         // the new states
         if !tab.stiffly_accurate {

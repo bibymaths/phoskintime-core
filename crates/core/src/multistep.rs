@@ -64,7 +64,7 @@ fn too_many<const W: usize>(res: &SimResult<W>, o: &SimOptions, t: f64) -> Resul
 }
 
 /// Per-lane LU of a shifted block matrix: dense (lane-wise kernels) or one faer sparse LU per lane.
-struct ShiftLu<const W: usize> {
+pub(crate) struct ShiftLu<const W: usize> {
     n: usize,
     lu: Vec<[f64; W]>,
     piv: Vec<[f64; W]>,
@@ -74,7 +74,7 @@ struct ShiftLu<const W: usize> {
 
 impl<const W: usize> ShiftLu<W> {
     /// `entries`: (row, col) of the matrix's structural non-zeros other than the diagonal
-    fn new(n: usize, entries: &[(u32, u32)], dense: bool) -> Result<Self, CoreError> {
+    pub(crate) fn new(n: usize, entries: &[(u32, u32)], dense: bool) -> Result<Self, CoreError> {
         Ok(ShiftLu {
             n,
             lu: if dense { vec![[0.0; W]; n * n] } else { vec![] },
@@ -85,7 +85,7 @@ impl<const W: usize> ShiftLu<W> {
     }
 
     /// Factor the matrix with diagonal `diag[i]` (same for all lanes) plus `vals[e]` at `entries[e]`.
-    fn factor(&mut self, entries: &[(u32, u32)], diag: &[f64], vals: &[[f64; W]], scratch: &mut Vec<f64>) -> [bool; W] {
+    pub(crate) fn factor(&mut self, entries: &[(u32, u32)], diag: &[f64], vals: &[[f64; W]], scratch: &mut Vec<f64>) -> [bool; W] {
         let n = self.n;
         match &self.sp {
             None => {
@@ -130,7 +130,7 @@ impl<const W: usize> ShiftLu<W> {
         }
     }
 
-    fn solve(&self, rhs: &mut [[f64; W]], col: &mut Vec<f64>) {
+    pub(crate) fn solve(&self, rhs: &mut [[f64; W]], col: &mut Vec<f64>) {
         let n = self.n;
         match &self.sp {
             None => lanes::lu_solve::<W>(n, &self.lu, &self.piv, &mut rhs[..n]),
