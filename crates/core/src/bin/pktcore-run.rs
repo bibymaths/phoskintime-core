@@ -1,0 +1,152 @@
+//! Run simulation jobs from JSON (the G1 harness's interface until the Python bindings exist).
+//!
+//! Input (file or stdin): `{"model": <path of a core model>, "rtol": f, "atol": f, "lanes": 1|4|8|16|32,
+//! "cases": [{"name": s, "constants": {id: v}, "changes": [[t, {id: v}], ...], "times": [...],
+//! "selections": [id, ...]}]}`. Cases with the same times, change times and selections share a batch of lanes;
+//! a lane past the last case of a batch repeats the batch's first case and its result is dropped.
+//! Output (stdout): `{"model_sha256": s, "isa": s, "lanes": n, "rtol": f, "atol": f, "results": [{"name": s,
+//! "ok": bool, "error": s|null, "values": [[...per selection] per time], "steps": n, "rejected": n}]}`.
+use pktcore::{Compiled, SimOptions};
+use serde_json::{json, Map, Value};
+use std::collections::BTreeMap;
+
+fn sha256_hex(_b: &[u8]) -> String {
+    // the model file's hash is computed by the caller (Python); kept out of the core's dependencies
+    String::new()
+}
+
+struct Case {
+    name: String,
+    constants: Vec<(usize, f64)>,
+    changes: Vec<(f64, Vec<(usize, f64)>)>,
+    times: Vec<f64>,
+    sel: Vec<u32>,
+}
+
+fn run_batch<const W: usize>(c: &Compiled, cases: &[&Case], o: &SimOptions) -> Vec<Value> {
+    let n = cases.len();
+    let lane = |q: usize| cases[if q < n { q } else { 0 }];
+    let mut consts: Vec<[f64; W]> = c.const_default.iter().map(|&v| [v; W]).collect();
+    for q in 0..W {
+        for &(i, v) in &lane(q).constants {
+            consts[i][q] = v;
+        }
+    }
+    let first = cases[0];
+    let changes: Vec<(f64, Vec<(usize, [f64; W])>)> = first
+        .changes
+        .iter()
+        .enumerate()
+        .map(|(k, (t, list))| {
+            let ids: Vec<usize> = list.iter().map(|&(i, _)| i).collect();
+            let vals = ids
+                .iter()
+                .enumerate()
+                .map(|(j, &i)| (i, std::array::from_fn(|q| lane(q).changes[k].1[j].1)))
+                .collect();
+            (*t, vals)
+        })
+        .collect();
+    match c.simulate_changes::<W>(Some(&consts), &changes, &first.times, &first.sel, o) {
+        Ok(r) => (0..n)
+            .map(|q| {
+                let values: Vec<Vec<f64>> = r.values.iter().map(|row| row.iter().map(|v| v[q]).collect()).collect();
+                json!({"name": cases[q].name, "ok": true, "error": null, "values": values, "steps": r.steps,
+                       "rejected": r.rejected})
+            })
+            .collect(),
+        Err(e) => (0..n)
+            .map(|q| json!({"name": cases[q].name, "ok": false, "error": e.to_string(), "values": null}))
+            .collect(),
+    }
+}
+
+fn main() {
+    let text = match std::env::args().nth(1) {
+        Some(p) => std::fs::read_to_string(p).expect("job file"),
+        None => std::io::read_to_string(std::io::stdin()).expect("stdin"),
+    };
+    let job: Value = serde_json::from_str(&text).expect("job JSON");
+    let model_path = job["model"].as_str().expect("model path");
+    let model_text = std::fs::read_to_string(model_path).expect("model file");
+    let lanes = job["lanes"].as_u64().unwrap_or(4) as usize;
+    let o = SimOptions {
+        rtol: job["rtol"].as_f64().unwrap_or(1e-8),
+        atol: job["atol"].as_f64().unwrap_or(1e-10),
+        ..Default::default()
+    };
+    let c = match Compiled::from_json(&model_text) {
+        Ok(c) => c,
+        Err(e) => {
+            println!("{}", json!({"compile_error": e.to_string()}));
+            return;
+        }
+    };
+    let cidx: BTreeMap<&str, usize> = c.const_ids.iter().enumerate().map(|(i, s)| (s.as_str(), i)).collect();
+    let mut cases = Vec::new();
+    let mut input_errors = Vec::new();
+    for cj in job["cases"].as_array().expect("cases") {
+        let name = cj["name"].as_str().unwrap_or("").to_string();
+        let mut bad = None;
+        let mut map = |m: &Map<String, Value>| -> Vec<(usize, f64)> {
+            let mut v: Vec<(usize, f64)> = m
+                .iter()
+                .filter_map(|(k, x)| match cidx.get(k.as_str()) {
+                    Some(&i) => Some((i, x.as_f64().unwrap_or(f64::NAN))),
+                    None => {
+                        bad = Some(format!("unknown constant '{k}'"));
+                        None
+                    }
+                })
+                .collect();
+            v.sort_by_key(|p| p.0);
+            v
+        };
+        let constants = cj["constants"].as_object().map(|m| map(m)).unwrap_or_default();
+        let changes: Vec<(f64, Vec<(usize, f64)>)> = cj["changes"]
+            .as_array()
+            .map(|a| a.iter().map(|e| (e[0].as_f64().unwrap(), map(e[1].as_object().unwrap()))).collect())
+            .unwrap_or_default();
+        let times: Vec<f64> = cj["times"].as_array().unwrap().iter().map(|t| t.as_f64().unwrap()).collect();
+        let mut sel = Vec::new();
+        for s in cj["selections"].as_array().unwrap() {
+            match c.reg_of(s.as_str().unwrap()) {
+                Some(r) => sel.push(r),
+                None => bad = Some(format!("unknown selection '{}'", s.as_str().unwrap())),
+            }
+        }
+        match bad {
+            Some(e) => input_errors.push(json!({"name": name, "ok": false, "error": e, "values": null})),
+            None => cases.push(Case { name, constants, changes, times, sel }),
+        }
+    }
+    // batches: same times, change schedule (times and ids) and selections
+    let key = |c: &Case| {
+        let ch: Vec<(u64, Vec<usize>)> = c.changes.iter().map(|(t, l)| (t.to_bits(), l.iter().map(|p| p.0).collect())).collect();
+        (c.times.iter().map(|t| t.to_bits()).collect::<Vec<_>>(), ch, c.sel.clone())
+    };
+    let mut groups: BTreeMap<_, Vec<&Case>> = BTreeMap::new();
+    for cs in &cases {
+        groups.entry(key(cs)).or_default().push(cs);
+    }
+    let mut results = input_errors;
+    for (_, g) in groups {
+        for b in g.chunks(lanes) {
+            results.extend(match lanes {
+                1 => run_batch::<1>(&c, b, &o),
+                2 => run_batch::<2>(&c, b, &o),
+                4 => run_batch::<4>(&c, b, &o),
+                8 => run_batch::<8>(&c, b, &o),
+                16 => run_batch::<16>(&c, b, &o),
+                32 => run_batch::<32>(&c, b, &o),
+                _ => panic!("lanes must be 1, 2, 4, 8, 16 or 32"),
+            });
+        }
+    }
+    let _ = sha256_hex(model_text.as_bytes());
+    println!(
+        "{}",
+        json!({"isa": pktcore::lanes::isa_name(lanes), "lanes": lanes, "rtol": o.rtol, "atol": o.atol,
+               "core_version": pktcore::VERSION, "results": results})
+    );
+}
