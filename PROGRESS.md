@@ -40,6 +40,18 @@
   SciPy's RK23, RK45, DOP853, Radau, BDF, LSODA (re-implemented). Controllers: diffrax PID, SciPy I, classic I,
   constant. Tests: Butcher order conditions to order 8 (b and embedded), observed orders, Robertson for every
   implicit method, LSODE coefficients; the generic SDIRK4 step is bit-identical to the original one.
+- Gradients (`adjoint.rs`, `sens.rs`, reverse/forward-mode tapes in `tape.rs`), all on the lanes:
+  - discrete adjoint of every RK method (explicit and DIRK; implicit stages by transposed block solves in reverse
+    topological order) with checkpoints: every step, every K-th step, recursive bisection (O(log N) states);
+  - interpolated continuous adjoint (Hermite forward, implicit DIRK backward) for every method incl. Radau, BDF,
+    LSODA; BacksolveAdjoint (diffrax);
+  - forward sensitivities = tangent of the discrete RK map.
+  - Tests (`tests/adjoints.rs`, invented models): discrete adjoint vs central FD with constant steps ~1e-10 for
+    14 methods; schedules agree to 1e-12; adaptive (rtol 1e-10) vs FD of a tight solve: discrete 3e-10,
+    interpolated 3e-10..1.5e-9 (incl. Radau/BDF/LSODA), backsolve 9e-8; Robertson (stiff) for implicit discrete
+    and interpolated; forward sensitivities vs FD ~1e-10 and J^T seed = adjoint gradient to 1e-14.
+  - Measured, not asserted: backsolve after a BDF forward 2.8e-6 (inherits the forward end-state error).
+  - Not yet: gradients with events, timed changes, steady-state starts; forward sensitivities for multistep.
 
 ## Running
 - tmux `g1`: G1 random θ, default start (`gates/results/g1_random.json`, log `runs/g1_random/all.log`).
@@ -55,9 +67,10 @@
   from the committed binary for the final result files.
 
 ## Next
-- Adjoints and checkpointing: reverse-mode tapes (VJP), discrete adjoint of the RK steps with binomial
-  checkpoints, BacksolveAdjoint, forward sensitivities; compare gradients against FD and each other.
-- Optimizer via basin (owner, 2026-12-23): TrustRegionReflective on the core's residuals and Jacobian.
+- Problem layer: PEtab v1 (as PhosKinTime exports it for sbmlsim) -> `phoskintime-core-problem/1`; residuals,
+  PEtab NLL and PhosKinTime's objective (= ½Σr² data + prior for k1s10: fixed σ, normal priors on ln θ).
+- Optimizer via basin (owner, 2026-12-23): TrustRegionReflective on the core's residuals and the forward-
+  sensitivity Jacobian (directions on the lanes), multistart.
 - Method comparison on all 25 mechanisms (accuracy vs reference, steps, time), PID settings.
 - Step 5: objective, PyO3 bindings, G2/G3. G3 reference: `tgfb_net_small_k1s10` fit by the PhosKinTime session
   (best 0.035769008, 19/20 converged), `/home/abhinav/Documents/phoskintime-baselines/tgfb_net_small_k1s10-v0.7.4/`
