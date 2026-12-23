@@ -57,6 +57,9 @@ pub fn isa_name(w: usize) -> &'static str {
     if w == 8 && has_avx2() {
         return "avx2 (2 x f64x4)";
     }
+    if (w == 16 || w == 32) && has_avx2() {
+        return if w == 16 { "avx2 (4 x f64x4)" } else { "avx2 (8 x f64x4)" };
+    }
     #[cfg(target_arch = "aarch64")]
     if w == 4 && !portable_forced() {
         return "neon (2 x f64x2)";
@@ -351,6 +354,72 @@ mod avx2 {
         fn logic(self, op: TOp, a: Y2, b: Y2, c: Y2) -> Y2 {
             Y2(self.0.logic(op, a.0, b.0, c.0), self.0.logic(op, a.1, b.1, c.1))
         }
+    }
+
+    /// `K` registers of four lanes per value: 16 and 32 lanes.
+    macro_rules! wide {
+        ($name:ident, $w:literal, $k:literal, $eval:ident) => {
+            #[derive(Clone, Copy)]
+            pub struct $name(pub Avx2);
+            impl Lanes<$w> for $name {
+                type V = [__m256d; $k];
+                #[inline(always)]
+                fn load(self, x: &[f64; $w]) -> [__m256d; $k] {
+                    std::array::from_fn(|j| unsafe { _mm256_loadu_pd(x.as_ptr().add(4 * j)) })
+                }
+                #[inline(always)]
+                fn store(self, d: &mut [f64; $w], v: [__m256d; $k]) {
+                    for j in 0..$k {
+                        unsafe { _mm256_storeu_pd(d.as_mut_ptr().add(4 * j), v[j]) }
+                    }
+                }
+                #[inline(always)]
+                fn add(self, a: Self::V, b: Self::V) -> Self::V {
+                    std::array::from_fn(|j| self.0.add(a[j], b[j]))
+                }
+                #[inline(always)]
+                fn sub(self, a: Self::V, b: Self::V) -> Self::V {
+                    std::array::from_fn(|j| self.0.sub(a[j], b[j]))
+                }
+                #[inline(always)]
+                fn mul(self, a: Self::V, b: Self::V) -> Self::V {
+                    std::array::from_fn(|j| self.0.mul(a[j], b[j]))
+                }
+                #[inline(always)]
+                fn div(self, a: Self::V, b: Self::V) -> Self::V {
+                    std::array::from_fn(|j| self.0.div(a[j], b[j]))
+                }
+                #[inline(always)]
+                fn neg(self, a: Self::V) -> Self::V {
+                    std::array::from_fn(|j| self.0.neg(a[j]))
+                }
+                #[inline(always)]
+                fn abs(self, a: Self::V) -> Self::V {
+                    std::array::from_fn(|j| self.0.abs(a[j]))
+                }
+                #[inline(always)]
+                fn logic(self, op: TOp, a: Self::V, b: Self::V, c: Self::V) -> Self::V {
+                    std::array::from_fn(|j| self.0.logic(op, a[j], b[j], c[j]))
+                }
+            }
+            #[target_feature(enable = "avx2")]
+            pub unsafe fn $eval(tok: Avx2, ins: &[Ins], r: &mut [[f64; $w]]) {
+                super::eval_lanes::<$w, $name>($name(tok), ins, r)
+            }
+        };
+    }
+    wide!(Avx2x4, 16, 4, eval16);
+    wide!(Avx2x8, 32, 8, eval32);
+
+    /// Dense block LU compiled with AVX2 for any lane count.
+    #[target_feature(enable = "avx2")]
+    pub unsafe fn factor_w<const W: usize>(n: usize, m: &mut [[f64; W]], piv: &mut [[f64; W]]) -> [bool; W] {
+        crate::linalg::lu_factor_lanes::<W>(n, m, piv)
+    }
+
+    #[target_feature(enable = "avx2")]
+    pub unsafe fn lu_solve_w<const W: usize>(n: usize, m: &[[f64; W]], piv: &[[f64; W]], b: &mut [[f64; W]]) {
+        crate::linalg::lu_solve_lanes::<W>(n, m, piv, b)
     }
 
     #[target_feature(enable = "avx2")]
@@ -651,6 +720,20 @@ pub fn eval<const W: usize>(ins: &[Ins], r: &mut [[f64; W]]) {
             return;
         }
     }
+    #[cfg(target_arch = "x86_64")]
+    if W == 16 || W == 32 {
+        if let Some(tok) = Avx2::detect() {
+            // SAFETY: the token proves AVX2
+            unsafe {
+                if W == 16 {
+                    avx2::eval16(tok, ins, as_k::<W, 16>(r))
+                } else {
+                    avx2::eval32(tok, ins, as_k::<W, 32>(r))
+                }
+            };
+            return;
+        }
+    }
     #[cfg(target_arch = "aarch64")]
     if W == 4 {
         if let Some(tok) = Neon2x::detect() {
@@ -693,6 +776,11 @@ pub fn factor<const W: usize>(n: usize, m: &mut [[f64; W]], piv: &mut [[f64; W]]
         out.copy_from_slice(&ok[..W]);
         return out;
     }
+    #[cfg(target_arch = "x86_64")]
+    if W >= 16 && has_avx2() {
+        // SAFETY: AVX2 was detected at run time
+        return unsafe { avx2::factor_w::<W>(n, m, piv) };
+    }
     linalg::lu_factor_lanes::<W>(n, m, piv)
 }
 
@@ -709,6 +797,12 @@ pub fn lu_solve<const W: usize>(n: usize, m: &[[f64; W]], piv: &[[f64; W]], b: &
     if W == 8 && has_avx2() {
         // SAFETY: AVX2 was detected at run time
         unsafe { avx2::lu_solve8(n, as_k_ref::<W, 8>(m), as_k_ref::<W, 8>(piv), as_k::<W, 8>(b)) };
+        return;
+    }
+    #[cfg(target_arch = "x86_64")]
+    if W >= 16 && has_avx2() {
+        // SAFETY: AVX2 was detected at run time
+        unsafe { avx2::lu_solve_w::<W>(n, m, piv, b) };
         return;
     }
     linalg::lu_solve_lanes::<W>(n, m, piv, b)
