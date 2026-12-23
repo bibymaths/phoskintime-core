@@ -1,0 +1,61 @@
+# ACCEPTANCE — tolerances (fixed before any measurement)
+
+Written 2026-12-23, before any gate was measured. These values close the "Open decisions" of PhosKinTime #110 as
+decided by the owner. They are **never changed after a result has been seen**. A gate result is `pass`, `fail` or
+`not run`, always with the command and the result file (`GATES.md`).
+
+Reference stack: PhosKinTime v0.7.3 (`decf22d0e6ce5b899dcef7aa241d60da65dfbc07`) from git, sbmlsim 0.84.0,
+sbmlsim-core 0.99.0, libroadrunner 2.12.0 (`.ref-env`). libroadrunner is the reference for trajectories, sbmlsim for fits.
+
+## G1 — trajectories
+
+- Reference run: libroadrunner, CVODE, rtol = atol = 1e-10, on the SBML written from the same plan as the core model.
+- Pass per trajectory (one state or observable over the output times of one experiment):
+  `max_t |core(t) - ref(t)| <= 1e-6 * max_t |ref(t)|`.
+  A trajectory that is identically 0 in the reference passes only if the core's is `<= 1e-12` in absolute value.
+- A case passes if every trajectory passes; a family passes if every case passes.
+- The core runs at its default tolerance for this gate; the tolerance used is written in the result file.
+- Random θ: 100 draws, uniform inside the bounds in the parameter's own scale (log-uniform where the bounds are
+  log-scaled in PhosKinTime's layout), seed 20261223.
+- A mechanism the format cannot express passes only as a **refusal by name** (the feature is named in the error).
+
+## G2 — objective and derivatives
+
+- Objective, prior and each likelihood term: `|core - ref| <= 1e-8 * max(|ref|, 1e-300)` at the same θ, both engines at
+  rtol 1e-10 (and atol 1e-10).
+- Jacobian: each column `j` within `||J_core[:, j] - J_fd[:, j]||_2 <= 1e-5 * max(||J_fd[:, j]||_2, 1e-12)`,
+  where `J_fd` is a converged central difference: step `h` halved from `h0 = 1e-3 * max(|θ_j|, 1e-3)` until two
+  successive columns agree to 1e-7 relative (2-norm), at most 20 halvings; a column that does not converge is
+  reported as such and counts as a fail of the check, not a pass.
+- State, parameter and observable order: exactly equal (names and positions) to PhosKinTime's.
+- Goldens: PhosKinTime's goldens reproduced at the G2 tolerance.
+
+## G3 — fits
+
+- Multistart, same starts (same seeds), same bounds, same objective, both engines run to convergence.
+- Best objective: `best_core <= best_ref * (1 + 1e-6)` (no worse than the reference by more than 1e-6 relative).
+- Convergence rate (share of starts that report convergence and reach within 1e-6 relative of their own best):
+  core's rate `>=` reference's rate.
+- Fitted parameters: compared where identifiable (profile-likelihood or Laplace identifiable in the reference);
+  reported for the rest, not gated.
+- Data sets: shape B (synthetic), `tgfb_net_small`, `tgfb_net_measured`. TNBC only if provided.
+- Profiles, Laplace, MCMC: agree with the current stack within their own error (profile: the reference's profile
+  step; Laplace: covariance entries within 1e-4 relative of the reference at the same θ̂; MCMC: posterior means within
+  2 Monte-Carlo standard errors).
+- t = 0 in the TGF-β data is typed in (fold change 1), not measured (#112): it is never claimed as a measurement.
+
+## G4 — speed and memory
+
+- Baseline: `bench/baseline_scipy.py` (SciPy `least_squares`, TRF, PhosKinTime's own residuals and Jacobian, grouped
+  Jacobian of #110 E3) — not today's default engine.
+- Pass: time to the same converged objective (within 1e-6 relative of the baseline's) at least **2×** shorter.
+- Peak memory (max RSS) no higher than the baseline's.
+- At least 5 runs per side; median and range reported; CPU model, core count, load and versions recorded.
+
+## G5 — robustness
+
+- Builds (f64x4 native, scalar native, f64x2 wasm, scalar wasm): each passes G1; any two agree within the G1 tolerance.
+- Batch composition: a set's result stays within the G1 tolerance whichever sets share its batch.
+- A failed lane does not change the other lanes' results (bitwise for the native builds).
+- Thread count and seed: identical results (bitwise) for 1, 2, 4, 8 threads; same seed → same result.
+- A failed solve is reported and never scored.
