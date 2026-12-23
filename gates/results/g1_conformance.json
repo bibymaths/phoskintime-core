@@ -1,0 +1,2619 @@
+{
+ "gate": "G1 conformance",
+ "command": "python -I gates/g1_conformance.py",
+ "tolerance": {
+  "rel_of_max": 1e-06,
+  "zero_reference_abs": 1e-12
+ },
+ "reference": {
+  "engine": "libroadrunner",
+  "version": "2.12.0",
+  "rtol": 1e-10,
+  "atol": 1e-10
+ },
+ "phoskintime": "0.7.3",
+ "core_binary_sha256": "31061873df4d298f552c76776794523b24e64fa3b2f5d3a33ac9c87c7d5f281a",
+ "machine": {
+  "cpu": "x86_64"
+ },
+ "cases": [
+  {
+   "family": "distributive",
+   "scenario": "timecourse",
+   "reference_seconds": 0.13485310785472393,
+   "reference_vs_stored_golden_max_rel": 6.592309715381604e-10,
+   "core_seconds_incl_load": 0.008443471044301987,
+   "ok": true,
+   "steps": 329,
+   "rejected": 1,
+   "trajectories": 9,
+   "failed": [],
+   "worst_variable": "R_EGFR",
+   "worst_rel": 2.7124212989315515e-09,
+   "detail": [
+    {
+     "variable": "R_EGFR",
+     "max_abs_diff": 4.151973875821113e-09,
+     "max_rel_diff": 2.7124212989315515e-09,
+     "scale": 1.530726026025756,
+     "ok": true
+    },
+    {
+     "variable": "P_EGFR",
+     "max_abs_diff": 3.735915132807577e-09,
+     "max_rel_diff": 8.274764643959928e-10,
+     "scale": 4.514829476793115,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_T_693",
+     "max_abs_diff": 1.0209709189190619e-09,
+     "max_rel_diff": 1.6351686934804584e-09,
+     "scale": 0.6243826236337269,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_Y_1172",
+     "max_abs_diff": 3.381719904105296e-10,
+     "max_rel_diff": 1.5192837631032712e-09,
+     "scale": 0.22258645726574702,
+     "ok": true
+    },
+    {
+     "variable": "R_MAPK1",
+     "max_abs_diff": 1.0105852821240546e-09,
+     "max_rel_diff": 8.038053118847974e-10,
+     "scale": 1.25725131096035,
+     "ok": true
+    },
+    {
+     "variable": "P_MAPK1",
+     "max_abs_diff": 2.6045792189677286e-09,
+     "max_rel_diff": 6.301615450749867e-10,
+     "scale": 4.133192892082607,
+     "ok": true
+    },
+    {
+     "variable": "X_MAPK1_T_185",
+     "max_abs_diff": 7.148178438054487e-10,
+     "max_rel_diff": 7.230413484379842e-10,
+     "scale": 0.988626508497334,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_EGFR",
+     "max_abs_diff": 5.095058153159471e-09,
+     "max_rel_diff": 9.502516922888824e-10,
+     "scale": 5.361798557692588,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_MAPK1",
+     "max_abs_diff": 1.889761236384402e-09,
+     "max_rel_diff": 4.460136314415407e-10,
+     "scale": 4.237003318209331,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "family": "distributive",
+   "scenario": "knockout_MAPK1",
+   "reference_seconds": 0.02721895487047732,
+   "reference_vs_stored_golden_max_rel": 4.527652899934186e-10,
+   "core_seconds_incl_load": 0.008098205085843801,
+   "ok": true,
+   "steps": 317,
+   "rejected": 1,
+   "trajectories": 9,
+   "failed": [],
+   "worst_variable": "X_MAPK1_T_185",
+   "worst_rel": 2.094641459414593e-09,
+   "detail": [
+    {
+     "variable": "R_EGFR",
+     "max_abs_diff": 1.0003371464506472e-09,
+     "max_rel_diff": 8.522279120962515e-10,
+     "scale": 1.1737906401001192,
+     "ok": true
+    },
+    {
+     "variable": "P_EGFR",
+     "max_abs_diff": 3.650237445640414e-09,
+     "max_rel_diff": 6.954950518907906e-10,
+     "scale": 5.248401747383802,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_T_693",
+     "max_abs_diff": 5.314755163743357e-10,
+     "max_rel_diff": 1.952759075894691e-09,
+     "scale": 0.2721664556242458,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_Y_1172",
+     "max_abs_diff": 3.1772758035675253e-10,
+     "max_rel_diff": 1.2280330616618784e-09,
+     "scale": 0.2587288488200608,
+     "ok": true
+    },
+    {
+     "variable": "R_MAPK1",
+     "max_abs_diff": 1.4278171978077125e-09,
+     "max_rel_diff": 1.1356657061006172e-09,
+     "scale": 1.25725131096035,
+     "ok": true
+    },
+    {
+     "variable": "P_MAPK1",
+     "max_abs_diff": 2.3124924197759356e-09,
+     "max_rel_diff": 5.594929828234395e-10,
+     "scale": 4.133192892082605,
+     "ok": true
+    },
+    {
+     "variable": "X_MAPK1_T_185",
+     "max_abs_diff": 2.0708180725748093e-09,
+     "max_rel_diff": 2.094641459414593e-09,
+     "scale": 0.988626508497334,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_EGFR",
+     "max_abs_diff": 3.79709597098099e-09,
+     "max_rel_diff": 6.570169238454167e-10,
+     "scale": 5.7792970518281095,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_MAPK1",
+     "max_abs_diff": 1.6307022399075777e-09,
+     "max_rel_diff": 3.848715984949372e-10,
+     "scale": 4.23700331820933,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "family": "distributive",
+   "scenario": "washout_EGFR",
+   "reference_seconds": 0.028613879112526774,
+   "reference_vs_stored_golden_max_rel": 9.444674114218548e-10,
+   "core_seconds_incl_load": 0.010688790818676353,
+   "ok": true,
+   "steps": 493,
+   "rejected": 4,
+   "trajectories": 9,
+   "failed": [],
+   "worst_variable": "X_EGFR_T_693",
+   "worst_rel": 1.606229053128094e-09,
+   "detail": [
+    {
+     "variable": "R_EGFR",
+     "max_abs_diff": 1.7190115997323119e-09,
+     "max_rel_diff": 1.1230040984272821e-09,
+     "scale": 1.5307260250783696,
+     "ok": true
+    },
+    {
+     "variable": "P_EGFR",
+     "max_abs_diff": 4.636944161973133e-09,
+     "max_rel_diff": 1.0266685972266569e-09,
+     "scale": 4.516495560981339,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_T_693",
+     "max_abs_diff": 1.0032877861831935e-09,
+     "max_rel_diff": 1.606229053128094e-09,
+     "scale": 0.6246231097795882,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_Y_1172",
+     "max_abs_diff": 3.478065335738023e-10,
+     "max_rel_diff": 1.5619616643196335e-09,
+     "scale": 0.22267290005821078,
+     "ok": true
+    },
+    {
+     "variable": "R_MAPK1",
+     "max_abs_diff": 1.0105852821240546e-09,
+     "max_rel_diff": 8.038053118847974e-10,
+     "scale": 1.25725131096035,
+     "ok": true
+    },
+    {
+     "variable": "P_MAPK1",
+     "max_abs_diff": 2.6045792189677286e-09,
+     "max_rel_diff": 5.730937452635685e-10,
+     "scale": 4.54476992724789,
+     "ok": true
+    },
+    {
+     "variable": "X_MAPK1_T_185",
+     "max_abs_diff": 7.148178438054487e-10,
+     "max_rel_diff": 7.230413484379842e-10,
+     "scale": 0.988626508497334,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_EGFR",
+     "max_abs_diff": 5.959429394408744e-09,
+     "max_rel_diff": 1.111047906266545e-09,
+     "scale": 5.363791570819137,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_MAPK1",
+     "max_abs_diff": 2.429747070209487e-09,
+     "max_rel_diff": 5.319529313217136e-10,
+     "scale": 4.567597859029427,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "family": "distributive",
+   "scenario": "no_MAPK1_to_EGFR_T693",
+   "reference_seconds": 0.08769895415753126,
+   "reference_vs_stored_golden_max_rel": 1.3502717571325661e-09,
+   "core_seconds_incl_load": 0.008058581035584211,
+   "ok": true,
+   "steps": 314,
+   "rejected": 1,
+   "trajectories": 9,
+   "failed": [],
+   "worst_variable": "R_EGFR",
+   "worst_rel": 4.533996426887508e-09,
+   "detail": [
+    {
+     "variable": "R_EGFR",
+     "max_abs_diff": 6.9403063296391565e-09,
+     "max_rel_diff": 4.533996426887508e-09,
+     "scale": 1.5307260253849668,
+     "ok": true
+    },
+    {
+     "variable": "P_EGFR",
+     "max_abs_diff": 9.87735315760574e-09,
+     "max_rel_diff": 1.4515695200652533e-09,
+     "scale": 6.80460220545394,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_T_693",
+     "max_abs_diff": 6.557071552393268e-10,
+     "max_rel_diff": 1.8585588675457936e-09,
+     "scale": 0.3528040820709547,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_Y_1172",
+     "max_abs_diff": 4.911982487421085e-10,
+     "max_rel_diff": 1.4646295145292258e-09,
+     "scale": 0.33537372002229093,
+     "ok": true
+    },
+    {
+     "variable": "R_MAPK1",
+     "max_abs_diff": 1.411288863550908e-09,
+     "max_rel_diff": 1.122519301628643e-09,
+     "scale": 1.25725131096035,
+     "ok": true
+    },
+    {
+     "variable": "P_MAPK1",
+     "max_abs_diff": 3.216857002996676e-09,
+     "max_rel_diff": 7.782983003669568e-10,
+     "scale": 4.133192892082602,
+     "ok": true
+    },
+    {
+     "variable": "X_MAPK1_T_185",
+     "max_abs_diff": 1.8466334572586618e-09,
+     "max_rel_diff": 1.8678777489645288e-09,
+     "scale": 0.988626508497334,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_EGFR",
+     "max_abs_diff": 1.0568491859430651e-08,
+     "max_rel_diff": 1.4104900782867533e-09,
+     "scale": 7.492780007547186,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_MAPK1",
+     "max_abs_diff": 1.620236833588251e-09,
+     "max_rel_diff": 3.8240159657769814e-10,
+     "scale": 4.237003318209326,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "family": "distributive",
+   "scenario": "pulse_EGFR",
+   "reference_seconds": 0.09144086786545813,
+   "reference_vs_stored_golden_max_rel": 6.689868968727482e-10,
+   "core_seconds_incl_load": 0.010532638989388943,
+   "ok": true,
+   "steps": 478,
+   "rejected": 1,
+   "trajectories": 9,
+   "failed": [],
+   "worst_variable": "R_EGFR",
+   "worst_rel": 2.712421154146e-09,
+   "detail": [
+    {
+     "variable": "R_EGFR",
+     "max_abs_diff": 4.151973653776508e-09,
+     "max_rel_diff": 2.712421154146e-09,
+     "scale": 1.5307260258718003,
+     "ok": true
+    },
+    {
+     "variable": "P_EGFR",
+     "max_abs_diff": 8.180744082153524e-09,
+     "max_rel_diff": 1.740177078736602e-09,
+     "scale": 4.701098630774336,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_T_693",
+     "max_abs_diff": 1.19501347706219e-09,
+     "max_rel_diff": 1.960577189483151e-09,
+     "scale": 0.6095212590824952,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_Y_1172",
+     "max_abs_diff": 5.750411813387757e-10,
+     "max_rel_diff": 2.596287679484616e-09,
+     "scale": 0.221485926187088,
+     "ok": true
+    },
+    {
+     "variable": "R_MAPK1",
+     "max_abs_diff": 1.0105852821240546e-09,
+     "max_rel_diff": 8.038053118847974e-10,
+     "scale": 1.25725131096035,
+     "ok": true
+    },
+    {
+     "variable": "P_MAPK1",
+     "max_abs_diff": 7.1650676503054456e-09,
+     "max_rel_diff": 1.7012557613927624e-09,
+     "scale": 4.211634613034104,
+     "ok": true
+    },
+    {
+     "variable": "X_MAPK1_T_185",
+     "max_abs_diff": 7.148178438054487e-10,
+     "max_rel_diff": 7.230413484379842e-10,
+     "scale": 0.988626508497334,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_EGFR",
+     "max_abs_diff": 9.380082488519292e-09,
+     "max_rel_diff": 1.704298312340563e-09,
+     "scale": 5.5037797201344105,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_MAPK1",
+     "max_abs_diff": 6.988956968712046e-09,
+     "max_rel_diff": 1.625416246134793e-09,
+     "scale": 4.299795197280478,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "family": "distributive",
+   "scenario": "knockdown_dose_EGFR[0]",
+   "reference_seconds": 0.02788380696438253,
+   "reference_vs_stored_golden_max_rel": 6.592309715381604e-10,
+   "core_seconds_incl_load": 0.00834077806212008,
+   "ok": true,
+   "steps": 329,
+   "rejected": 1,
+   "trajectories": 9,
+   "failed": [],
+   "worst_variable": "R_EGFR",
+   "worst_rel": 2.7124212989315515e-09,
+   "detail": [
+    {
+     "variable": "R_EGFR",
+     "max_abs_diff": 4.151973875821113e-09,
+     "max_rel_diff": 2.7124212989315515e-09,
+     "scale": 1.530726026025756,
+     "ok": true
+    },
+    {
+     "variable": "P_EGFR",
+     "max_abs_diff": 3.735915132807577e-09,
+     "max_rel_diff": 8.274764643959928e-10,
+     "scale": 4.514829476793115,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_T_693",
+     "max_abs_diff": 1.0209709189190619e-09,
+     "max_rel_diff": 1.6351686934804584e-09,
+     "scale": 0.6243826236337269,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_Y_1172",
+     "max_abs_diff": 3.381719904105296e-10,
+     "max_rel_diff": 1.5192837631032712e-09,
+     "scale": 0.22258645726574702,
+     "ok": true
+    },
+    {
+     "variable": "R_MAPK1",
+     "max_abs_diff": 1.0105852821240546e-09,
+     "max_rel_diff": 8.038053118847974e-10,
+     "scale": 1.25725131096035,
+     "ok": true
+    },
+    {
+     "variable": "P_MAPK1",
+     "max_abs_diff": 2.6045792189677286e-09,
+     "max_rel_diff": 6.301615450749867e-10,
+     "scale": 4.133192892082607,
+     "ok": true
+    },
+    {
+     "variable": "X_MAPK1_T_185",
+     "max_abs_diff": 7.148178438054487e-10,
+     "max_rel_diff": 7.230413484379842e-10,
+     "scale": 0.988626508497334,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_EGFR",
+     "max_abs_diff": 5.095058153159471e-09,
+     "max_rel_diff": 9.502516922888824e-10,
+     "scale": 5.361798557692588,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_MAPK1",
+     "max_abs_diff": 1.889761236384402e-09,
+     "max_rel_diff": 4.460136314415407e-10,
+     "scale": 4.237003318209331,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "family": "distributive",
+   "scenario": "knockdown_dose_EGFR[0.5]",
+   "reference_seconds": 0.027849992970004678,
+   "reference_vs_stored_golden_max_rel": 6.942895960304784e-10,
+   "core_seconds_incl_load": 0.00842514494433999,
+   "ok": true,
+   "steps": 336,
+   "rejected": 1,
+   "trajectories": 9,
+   "failed": [],
+   "worst_variable": "X_EGFR_T_693",
+   "worst_rel": 2.5706440650045337e-09,
+   "detail": [
+    {
+     "variable": "R_EGFR",
+     "max_abs_diff": 2.34927288733644e-09,
+     "max_rel_diff": 2.2851733331204884e-09,
+     "scale": 1.02805019351789,
+     "ok": true
+    },
+    {
+     "variable": "P_EGFR",
+     "max_abs_diff": 5.10655207008881e-09,
+     "max_rel_diff": 2.1401173819229118e-09,
+     "scale": 2.3861084037832234,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_T_693",
+     "max_abs_diff": 8.87066975430173e-10,
+     "max_rel_diff": 2.5706440650045337e-09,
+     "scale": 0.345075768172755,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_Y_1172",
+     "max_abs_diff": 2.6130370089916255e-10,
+     "max_rel_diff": 1.1797756426222796e-09,
+     "scale": 0.221485926187088,
+     "ok": true
+    },
+    {
+     "variable": "R_MAPK1",
+     "max_abs_diff": 1.0368461644816307e-09,
+     "max_rel_diff": 8.246928481543097e-10,
+     "scale": 1.25725131096035,
+     "ok": true
+    },
+    {
+     "variable": "P_MAPK1",
+     "max_abs_diff": 2.4440183210572286e-09,
+     "max_rel_diff": 5.913148466259342e-10,
+     "scale": 4.133192892082608,
+     "ok": true
+    },
+    {
+     "variable": "X_MAPK1_T_185",
+     "max_abs_diff": 7.335012597309287e-10,
+     "max_rel_diff": 7.419397046573395e-10,
+     "scale": 0.988626508497334,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_EGFR",
+     "max_abs_diff": 6.095060900435101e-09,
+     "max_rel_diff": 2.1505947072137106e-09,
+     "scale": 2.8341281041892836,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_MAPK1",
+     "max_abs_diff": 1.7105170613262999e-09,
+     "max_rel_diff": 4.037091625524638e-10,
+     "scale": 4.237003318209332,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "family": "distributive",
+   "scenario": "knockdown_dose_EGFR[1]",
+   "reference_seconds": 0.027843269985169172,
+   "reference_vs_stored_golden_max_rel": 2.2471949781907498e-10,
+   "core_seconds_incl_load": 0.009003265062347054,
+   "ok": true,
+   "steps": 384,
+   "rejected": 1,
+   "trajectories": 9,
+   "failed": [],
+   "worst_variable": "X_EGFR_T_693",
+   "worst_rel": 2.866330503674319e-09,
+   "detail": [
+    {
+     "variable": "R_EGFR",
+     "max_abs_diff": 7.72304775686905e-10,
+     "max_rel_diff": 7.51232557083766e-10,
+     "scale": 1.02805019351789,
+     "ok": true
+    },
+    {
+     "variable": "P_EGFR",
+     "max_abs_diff": 1.332628674077796e-09,
+     "max_rel_diff": 8.581860004979708e-10,
+     "scale": 1.5528436414769353,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_T_693",
+     "max_abs_diff": 9.62254276259955e-10,
+     "max_rel_diff": 2.866330503674319e-09,
+     "scale": 0.3357094637294797,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_Y_1172",
+     "max_abs_diff": 2.1926825632956337e-10,
+     "max_rel_diff": 9.899873102742817e-10,
+     "scale": 0.221485926187088,
+     "ok": true
+    },
+    {
+     "variable": "R_MAPK1",
+     "max_abs_diff": 9.345728635423711e-10,
+     "max_rel_diff": 7.433461038338458e-10,
+     "scale": 1.25725131096035,
+     "ok": true
+    },
+    {
+     "variable": "P_MAPK1",
+     "max_abs_diff": 4.926009822270316e-09,
+     "max_rel_diff": 1.1918170651329624e-09,
+     "scale": 4.133192892082609,
+     "ok": true
+    },
+    {
+     "variable": "X_MAPK1_T_185",
+     "max_abs_diff": 1.0323814303436762e-09,
+     "max_rel_diff": 1.0442582931676066e-09,
+     "scale": 0.988626508497334,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_EGFR",
+     "max_abs_diff": 8.195315537307124e-10,
+     "max_rel_diff": 4.447192278703241e-10,
+     "scale": 1.8428066572594428,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_MAPK1",
+     "max_abs_diff": 5.0700137421699765e-09,
+     "max_rel_diff": 1.1966036751447944e-09,
+     "scale": 4.237003318209333,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "family": "sequential",
+   "scenario": "timecourse",
+   "reference_seconds": 0.08672501496039331,
+   "reference_vs_stored_golden_max_rel": 8.130816923378404e-10,
+   "core_seconds_incl_load": 0.008352670120075345,
+   "ok": true,
+   "steps": 341,
+   "rejected": 1,
+   "trajectories": 9,
+   "failed": [],
+   "worst_variable": "X_MAPK1_T_185",
+   "worst_rel": 2.3859222103304583e-09,
+   "detail": [
+    {
+     "variable": "R_EGFR",
+     "max_abs_diff": 2.8250615180525074e-09,
+     "max_rel_diff": 1.8455696643616572e-09,
+     "scale": 1.5307260260097715,
+     "ok": true
+    },
+    {
+     "variable": "P_EGFR",
+     "max_abs_diff": 6.571868826910077e-09,
+     "max_rel_diff": 1.4100916067776391e-09,
+     "scale": 4.660597081297578,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_T_693",
+     "max_abs_diff": 1.203290023177317e-09,
+     "max_rel_diff": 1.8700930125238567e-09,
+     "scale": 0.6434385964328962,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_Y_1172",
+     "max_abs_diff": 1.1843952207879482e-10,
+     "max_rel_diff": 5.347496525749884e-10,
+     "scale": 0.221485926187088,
+     "ok": true
+    },
+    {
+     "variable": "R_MAPK1",
+     "max_abs_diff": 1.2630987367145963e-09,
+     "max_rel_diff": 1.0046509601567085e-09,
+     "scale": 1.25725131096035,
+     "ok": true
+    },
+    {
+     "variable": "P_MAPK1",
+     "max_abs_diff": 4.202817649456847e-09,
+     "max_rel_diff": 1.0168452717286944e-09,
+     "scale": 4.133192892082607,
+     "ok": true
+    },
+    {
+     "variable": "X_MAPK1_T_185",
+     "max_abs_diff": 2.358785944345243e-09,
+     "max_rel_diff": 2.3859222103304583e-09,
+     "scale": 0.988626508497334,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_EGFR",
+     "max_abs_diff": 6.449094591687299e-09,
+     "max_rel_diff": 1.2086558004787477e-09,
+     "scale": 5.335757780778297,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_MAPK1",
+     "max_abs_diff": 4.3229064772276615e-09,
+     "max_rel_diff": 1.0202745083179767e-09,
+     "scale": 4.237003318209331,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "family": "sequential",
+   "scenario": "knockout_MAPK1",
+   "reference_seconds": 0.027764915022999048,
+   "reference_vs_stored_golden_max_rel": 2.4310370229594475e-10,
+   "core_seconds_incl_load": 0.008038203930482268,
+   "ok": true,
+   "steps": 325,
+   "rejected": 1,
+   "trajectories": 9,
+   "failed": [],
+   "worst_variable": "R_MAPK1",
+   "worst_rel": 9.011794301272279e-10,
+   "detail": [
+    {
+     "variable": "R_EGFR",
+     "max_abs_diff": 9.75609593112381e-10,
+     "max_rel_diff": 8.311615033784328e-10,
+     "scale": 1.1737906401425091,
+     "ok": true
+    },
+    {
+     "variable": "P_EGFR",
+     "max_abs_diff": 1.9388961547406325e-09,
+     "max_rel_diff": 3.506436760011263e-10,
+     "scale": 5.52953407531127,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_T_693",
+     "max_abs_diff": 2.251609454440029e-10,
+     "max_rel_diff": 7.865892533893801e-10,
+     "scale": 0.2862497097103651,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_Y_1172",
+     "max_abs_diff": 1.204784258468372e-10,
+     "max_rel_diff": 5.439552206358688e-10,
+     "scale": 0.221485926187088,
+     "ok": true
+    },
+    {
+     "variable": "R_MAPK1",
+     "max_abs_diff": 1.1330090199379583e-09,
+     "max_rel_diff": 9.011794301272279e-10,
+     "scale": 1.25725131096035,
+     "ok": true
+    },
+    {
+     "variable": "P_MAPK1",
+     "max_abs_diff": 2.5094508693257467e-09,
+     "max_rel_diff": 6.071458397532715e-10,
+     "scale": 4.133192892082606,
+     "ok": true
+    },
+    {
+     "variable": "X_MAPK1_T_185",
+     "max_abs_diff": 7.273958102516076e-10,
+     "max_rel_diff": 7.3576401603596e-10,
+     "scale": 0.988626508497334,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_EGFR",
+     "max_abs_diff": 1.8594530359905548e-09,
+     "max_rel_diff": 3.189513968754225e-10,
+     "scale": 5.82989463036222,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_MAPK1",
+     "max_abs_diff": 1.8951582525517097e-09,
+     "max_rel_diff": 4.4728741287666813e-10,
+     "scale": 4.2370033182093305,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "family": "sequential",
+   "scenario": "washout_EGFR",
+   "reference_seconds": 0.028662127908319235,
+   "reference_vs_stored_golden_max_rel": 6.594095781140919e-10,
+   "core_seconds_incl_load": 0.010388500988483429,
+   "ok": true,
+   "steps": 495,
+   "rejected": 4,
+   "trajectories": 9,
+   "failed": [],
+   "worst_variable": "X_MAPK1_T_185",
+   "worst_rel": 2.3859222103304583e-09,
+   "detail": [
+    {
+     "variable": "R_EGFR",
+     "max_abs_diff": 1.214128353410615e-09,
+     "max_rel_diff": 7.931715625553738e-10,
+     "scale": 1.5307260253998995,
+     "ok": true
+    },
+    {
+     "variable": "P_EGFR",
+     "max_abs_diff": 8.394708039816123e-09,
+     "max_rel_diff": 1.8005366684023405e-09,
+     "scale": 4.662336617262535,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_T_693",
+     "max_abs_diff": 1.203290023177317e-09,
+     "max_rel_diff": 1.8693630239691406e-09,
+     "scale": 0.6436898599943532,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_Y_1172",
+     "max_abs_diff": 1.1843952207879482e-10,
+     "max_rel_diff": 5.347496525749884e-10,
+     "scale": 0.221485926187088,
+     "ok": true
+    },
+    {
+     "variable": "R_MAPK1",
+     "max_abs_diff": 1.2630987367145963e-09,
+     "max_rel_diff": 1.0046509601567085e-09,
+     "scale": 1.25725131096035,
+     "ok": true
+    },
+    {
+     "variable": "P_MAPK1",
+     "max_abs_diff": 4.7729065144608285e-09,
+     "max_rel_diff": 1.0501976098007738e-09,
+     "scale": 4.54476992702951,
+     "ok": true
+    },
+    {
+     "variable": "X_MAPK1_T_185",
+     "max_abs_diff": 2.358785944345243e-09,
+     "max_rel_diff": 2.3859222103304583e-09,
+     "scale": 0.988626508497334,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_EGFR",
+     "max_abs_diff": 9.092196329163471e-09,
+     "max_rel_diff": 1.7033724946759079e-09,
+     "scale": 5.337761621478688,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_MAPK1",
+     "max_abs_diff": 4.802093833689014e-09,
+     "max_rel_diff": 1.05133901497632e-09,
+     "scale": 4.567597858809772,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "family": "sequential",
+   "scenario": "no_MAPK1_to_EGFR_T693",
+   "reference_seconds": 0.08661837596446276,
+   "reference_vs_stored_golden_max_rel": 1.499909741304085e-09,
+   "core_seconds_incl_load": 0.008284423034638166,
+   "ok": true,
+   "steps": 323,
+   "rejected": 1,
+   "trajectories": 9,
+   "failed": [],
+   "worst_variable": "R_EGFR",
+   "worst_rel": 3.973755948924242e-09,
+   "detail": [
+    {
+     "variable": "R_EGFR",
+     "max_abs_diff": 6.0827316517020336e-09,
+     "max_rel_diff": 3.973755948924242e-09,
+     "scale": 1.5307260259273658,
+     "ok": true
+    },
+    {
+     "variable": "P_EGFR",
+     "max_abs_diff": 1.0420830420798666e-08,
+     "max_rel_diff": 1.453715357175786e-09,
+     "scale": 7.168411869187235,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_T_693",
+     "max_abs_diff": 5.255818003035984e-10,
+     "max_rel_diff": 1.4165822423012886e-09,
+     "scale": 0.37102102836597184,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_Y_1172",
+     "max_abs_diff": 1.2020834327941543e-10,
+     "max_rel_diff": 5.42735808765908e-10,
+     "scale": 0.221485926187088,
+     "ok": true
+    },
+    {
+     "variable": "R_MAPK1",
+     "max_abs_diff": 1.134612181985517e-09,
+     "max_rel_diff": 9.024545626592703e-10,
+     "scale": 1.25725131096035,
+     "ok": true
+    },
+    {
+     "variable": "P_MAPK1",
+     "max_abs_diff": 2.528251386024749e-09,
+     "max_rel_diff": 6.116945064111998e-10,
+     "scale": 4.133192892082606,
+     "ok": true
+    },
+    {
+     "variable": "X_MAPK1_T_185",
+     "max_abs_diff": 7.262698220600328e-10,
+     "max_rel_diff": 7.34625074097931e-10,
+     "scale": 0.988626508497334,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_EGFR",
+     "max_abs_diff": 1.0407709361004436e-08,
+     "max_rel_diff": 1.3770966988799208e-09,
+     "scale": 7.557718618793929,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_MAPK1",
+     "max_abs_diff": 1.9046275667733426e-09,
+     "max_rel_diff": 4.4952232125659236e-10,
+     "scale": 4.2370033182093305,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "family": "sequential",
+   "scenario": "pulse_EGFR",
+   "reference_seconds": 0.09089635103009641,
+   "reference_vs_stored_golden_max_rel": 8.157020959140219e-10,
+   "core_seconds_incl_load": 0.01062993099913001,
+   "ok": true,
+   "steps": 485,
+   "rejected": 1,
+   "trajectories": 9,
+   "failed": [],
+   "worst_variable": "X_EGFR_T_693",
+   "worst_rel": 2.4194510388613003e-09,
+   "detail": [
+    {
+     "variable": "R_EGFR",
+     "max_abs_diff": 2.8250617400971123e-09,
+     "max_rel_diff": 1.8455698095226194e-09,
+     "scale": 1.5307260259246716,
+     "ok": true
+    },
+    {
+     "variable": "P_EGFR",
+     "max_abs_diff": 9.718071680708817e-09,
+     "max_rel_diff": 2.0106431432791734e-09,
+     "scale": 4.833315008281151,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_T_693",
+     "max_abs_diff": 1.514017855530625e-09,
+     "max_rel_diff": 2.4194510388613003e-09,
+     "scale": 0.6257691646627361,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_Y_1172",
+     "max_abs_diff": 1.1843952207879482e-10,
+     "max_rel_diff": 5.347496525749884e-10,
+     "scale": 0.221485926187088,
+     "ok": true
+    },
+    {
+     "variable": "R_MAPK1",
+     "max_abs_diff": 1.2630987367145963e-09,
+     "max_rel_diff": 1.0046509601567085e-09,
+     "scale": 1.25725131096035,
+     "ok": true
+    },
+    {
+     "variable": "P_MAPK1",
+     "max_abs_diff": 4.030289879608517e-09,
+     "max_rel_diff": 9.569419595737144e-10,
+     "scale": 4.211634613037426,
+     "ok": true
+    },
+    {
+     "variable": "X_MAPK1_T_185",
+     "max_abs_diff": 2.358785944345243e-09,
+     "max_rel_diff": 2.3859222103304583e-09,
+     "scale": 0.988626508497334,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_EGFR",
+     "max_abs_diff": 1.0715702103425429e-08,
+     "max_rel_diff": 1.9537103127052435e-09,
+     "scale": 5.484795792774273,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_MAPK1",
+     "max_abs_diff": 2.75713851749515e-09,
+     "max_rel_diff": 6.412255447042749e-10,
+     "scale": 4.2997951972838315,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "family": "sequential",
+   "scenario": "knockdown_dose_EGFR[0]",
+   "reference_seconds": 0.028175029903650284,
+   "reference_vs_stored_golden_max_rel": 8.130816923378404e-10,
+   "core_seconds_incl_load": 0.008557523135095835,
+   "ok": true,
+   "steps": 341,
+   "rejected": 1,
+   "trajectories": 9,
+   "failed": [],
+   "worst_variable": "X_MAPK1_T_185",
+   "worst_rel": 2.3859222103304583e-09,
+   "detail": [
+    {
+     "variable": "R_EGFR",
+     "max_abs_diff": 2.8250615180525074e-09,
+     "max_rel_diff": 1.8455696643616572e-09,
+     "scale": 1.5307260260097715,
+     "ok": true
+    },
+    {
+     "variable": "P_EGFR",
+     "max_abs_diff": 6.571868826910077e-09,
+     "max_rel_diff": 1.4100916067776391e-09,
+     "scale": 4.660597081297578,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_T_693",
+     "max_abs_diff": 1.203290023177317e-09,
+     "max_rel_diff": 1.8700930125238567e-09,
+     "scale": 0.6434385964328962,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_Y_1172",
+     "max_abs_diff": 1.1843952207879482e-10,
+     "max_rel_diff": 5.347496525749884e-10,
+     "scale": 0.221485926187088,
+     "ok": true
+    },
+    {
+     "variable": "R_MAPK1",
+     "max_abs_diff": 1.2630987367145963e-09,
+     "max_rel_diff": 1.0046509601567085e-09,
+     "scale": 1.25725131096035,
+     "ok": true
+    },
+    {
+     "variable": "P_MAPK1",
+     "max_abs_diff": 4.202817649456847e-09,
+     "max_rel_diff": 1.0168452717286944e-09,
+     "scale": 4.133192892082607,
+     "ok": true
+    },
+    {
+     "variable": "X_MAPK1_T_185",
+     "max_abs_diff": 2.358785944345243e-09,
+     "max_rel_diff": 2.3859222103304583e-09,
+     "scale": 0.988626508497334,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_EGFR",
+     "max_abs_diff": 6.449094591687299e-09,
+     "max_rel_diff": 1.2086558004787477e-09,
+     "scale": 5.335757780778297,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_MAPK1",
+     "max_abs_diff": 4.3229064772276615e-09,
+     "max_rel_diff": 1.0202745083179767e-09,
+     "scale": 4.237003318209331,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "family": "sequential",
+   "scenario": "knockdown_dose_EGFR[0.5]",
+   "reference_seconds": 0.02801421913318336,
+   "reference_vs_stored_golden_max_rel": 5.699155768898064e-10,
+   "core_seconds_incl_load": 0.008454971015453339,
+   "ok": true,
+   "steps": 346,
+   "rejected": 1,
+   "trajectories": 9,
+   "failed": [],
+   "worst_variable": "X_EGFR_T_693",
+   "worst_rel": 3.898572644704291e-09,
+   "detail": [
+    {
+     "variable": "R_EGFR",
+     "max_abs_diff": 1.7789196782302952e-09,
+     "max_rel_diff": 1.7303821247705825e-09,
+     "scale": 1.02805019351789,
+     "ok": true
+    },
+    {
+     "variable": "P_EGFR",
+     "max_abs_diff": 3.912175916553906e-09,
+     "max_rel_diff": 1.5884645029464224e-09,
+     "scale": 2.4628664407024905,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_T_693",
+     "max_abs_diff": 1.3838322154846594e-09,
+     "max_rel_diff": 3.898572644704291e-09,
+     "scale": 0.3549586840107795,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_Y_1172",
+     "max_abs_diff": 1.0865982419394626e-10,
+     "max_rel_diff": 4.905947121089846e-10,
+     "scale": 0.221485926187088,
+     "ok": true
+    },
+    {
+     "variable": "R_MAPK1",
+     "max_abs_diff": 1.2282596051349515e-09,
+     "max_rel_diff": 9.769404051738444e-10,
+     "scale": 1.25725131096035,
+     "ok": true
+    },
+    {
+     "variable": "P_MAPK1",
+     "max_abs_diff": 3.751202459767455e-09,
+     "max_rel_diff": 9.075798196965641e-10,
+     "scale": 4.13319289208261,
+     "ok": true
+    },
+    {
+     "variable": "X_MAPK1_T_185",
+     "max_abs_diff": 2.248192243481384e-09,
+     "max_rel_diff": 2.2740562023756887e-09,
+     "scale": 0.988626508497334,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_EGFR",
+     "max_abs_diff": 4.114978580105344e-09,
+     "max_rel_diff": 1.459223050223366e-09,
+     "scale": 2.8199791522450637,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_MAPK1",
+     "max_abs_diff": 2.6576882916629074e-09,
+     "max_rel_diff": 6.272565990781698e-10,
+     "scale": 4.237003318209334,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "family": "sequential",
+   "scenario": "knockdown_dose_EGFR[1]",
+   "reference_seconds": 0.02798000513575971,
+   "reference_vs_stored_golden_max_rel": 2.625367904444612e-10,
+   "core_seconds_incl_load": 0.008874765131622553,
+   "ok": true,
+   "steps": 396,
+   "rejected": 1,
+   "trajectories": 9,
+   "failed": [],
+   "worst_variable": "X_EGFR_T_693",
+   "worst_rel": 2.9597855660606562e-09,
+   "detail": [
+    {
+     "variable": "R_EGFR",
+     "max_abs_diff": 6.515183947897185e-10,
+     "max_rel_diff": 6.337418142593645e-10,
+     "scale": 1.02805019351789,
+     "ok": true
+    },
+    {
+     "variable": "P_EGFR",
+     "max_abs_diff": 8.454387190326429e-10,
+     "max_rel_diff": 5.301132181223045e-10,
+     "scale": 1.5948267089570827,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_T_693",
+     "max_abs_diff": 1.022330275990413e-09,
+     "max_rel_diff": 2.9597855660606562e-09,
+     "scale": 0.34540687261715697,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_Y_1172",
+     "max_abs_diff": 5.411028569657361e-11,
+     "max_rel_diff": 2.443057517382253e-10,
+     "scale": 0.221485926187088,
+     "ok": true
+    },
+    {
+     "variable": "R_MAPK1",
+     "max_abs_diff": 1.2467701315799218e-09,
+     "max_rel_diff": 9.916634174177777e-10,
+     "scale": 1.25725131096035,
+     "ok": true
+    },
+    {
+     "variable": "P_MAPK1",
+     "max_abs_diff": 2.8675097851760256e-09,
+     "max_rel_diff": 6.937759403072913e-10,
+     "scale": 4.133192892082611,
+     "ok": true
+    },
+    {
+     "variable": "X_MAPK1_T_185",
+     "max_abs_diff": 1.4307539319968754e-09,
+     "max_rel_diff": 1.4472138059210595e-09,
+     "scale": 0.988626508497334,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_EGFR",
+     "max_abs_diff": 6.289386789148921e-10,
+     "max_rel_diff": 3.4469625996943645e-10,
+     "scale": 1.8246170671264574,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_MAPK1",
+     "max_abs_diff": 2.949515298666938e-09,
+     "max_rel_diff": 6.961324023492807e-10,
+     "scale": 4.237003318209335,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "family": "combinatorial",
+   "scenario": "timecourse",
+   "reference_seconds": 0.09344377601519227,
+   "reference_vs_stored_golden_max_rel": 1.5081640107116522e-09,
+   "core_seconds_incl_load": 0.00960865500383079,
+   "ok": true,
+   "steps": 374,
+   "rejected": 1,
+   "trajectories": 10,
+   "failed": [],
+   "worst_variable": "R_EGFR",
+   "worst_rel": 3.396811422887267e-09,
+   "detail": [
+    {
+     "variable": "R_EGFR",
+     "max_abs_diff": 5.1995876493293736e-09,
+     "max_rel_diff": 3.396811422887267e-09,
+     "scale": 1.5307260256766797,
+     "ok": true
+    },
+    {
+     "variable": "M_EGFR_0",
+     "max_abs_diff": 4.6225698824287065e-09,
+     "max_rel_diff": 1.0509893111361542e-09,
+     "scale": 4.398303420832659,
+     "ok": true
+    },
+    {
+     "variable": "M_EGFR_1",
+     "max_abs_diff": 1.616518086056118e-09,
+     "max_rel_diff": 2.662422870105785e-09,
+     "scale": 0.6071605319375466,
+     "ok": true
+    },
+    {
+     "variable": "M_EGFR_2",
+     "max_abs_diff": 7.086682352053231e-10,
+     "max_rel_diff": 1.771020986681368e-09,
+     "scale": 0.4001467179297874,
+     "ok": true
+    },
+    {
+     "variable": "M_EGFR_3",
+     "max_abs_diff": 1.3782527896744057e-09,
+     "max_rel_diff": 1.0962428733692302e-09,
+     "scale": 1.25725131096035,
+     "ok": true
+    },
+    {
+     "variable": "R_MAPK1",
+     "max_abs_diff": 1.652730063916863e-09,
+     "max_rel_diff": 1.1919452043810086e-09,
+     "scale": 1.38658225046104,
+     "ok": true
+    },
+    {
+     "variable": "M_MAPK1_0",
+     "max_abs_diff": 2.1215043055633487e-09,
+     "max_rel_diff": 5.132846109426025e-10,
+     "scale": 4.133192892082603,
+     "ok": true
+    },
+    {
+     "variable": "M_MAPK1_1",
+     "max_abs_diff": 4.932221575604245e-10,
+     "max_rel_diff": 4.2950675122148386e-10,
+     "scale": 1.1483455292792,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_EGFR",
+     "max_abs_diff": 5.115861512194897e-09,
+     "max_rel_diff": 9.751716728203917e-10,
+     "scale": 5.246113740567137,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_MAPK1",
+     "max_abs_diff": 1.7045045375141399e-09,
+     "max_rel_diff": 4.0229011154858146e-10,
+     "scale": 4.237003318209327,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "family": "combinatorial",
+   "scenario": "knockout_MAPK1",
+   "reference_seconds": 0.031153119169175625,
+   "reference_vs_stored_golden_max_rel": 3.389371797106967e-10,
+   "core_seconds_incl_load": 0.009933440946042538,
+   "ok": true,
+   "steps": 373,
+   "rejected": 1,
+   "trajectories": 10,
+   "failed": [],
+   "worst_variable": "M_EGFR_1",
+   "worst_rel": 1.8314251635700502e-09,
+   "detail": [
+    {
+     "variable": "R_EGFR",
+     "max_abs_diff": 1.0716449949654816e-09,
+     "max_rel_diff": 9.129779693476774e-10,
+     "scale": 1.1737906400207792,
+     "ok": true
+    },
+    {
+     "variable": "M_EGFR_0",
+     "max_abs_diff": 4.317532997788476e-09,
+     "max_rel_diff": 8.340157076643325e-10,
+     "scale": 5.176800578348531,
+     "ok": true
+    },
+    {
+     "variable": "M_EGFR_1",
+     "max_abs_diff": 7.629852305512941e-10,
+     "max_rel_diff": 1.8314251635700502e-09,
+     "scale": 0.4166073753535115,
+     "ok": true
+    },
+    {
+     "variable": "M_EGFR_2",
+     "max_abs_diff": 7.166099935673742e-10,
+     "max_rel_diff": 1.695895692409032e-09,
+     "scale": 0.42255546539505895,
+     "ok": true
+    },
+    {
+     "variable": "M_EGFR_3",
+     "max_abs_diff": 1.041274011459592e-09,
+     "max_rel_diff": 8.282146953294612e-10,
+     "scale": 1.25725131096035,
+     "ok": true
+    },
+    {
+     "variable": "R_MAPK1",
+     "max_abs_diff": 8.767512271745659e-10,
+     "max_rel_diff": 6.323110128396965e-10,
+     "scale": 1.38658225046104,
+     "ok": true
+    },
+    {
+     "variable": "M_MAPK1_0",
+     "max_abs_diff": 2.9107702914643596e-09,
+     "max_rel_diff": 7.042425474601316e-10,
+     "scale": 4.133192892082601,
+     "ok": true
+    },
+    {
+     "variable": "M_MAPK1_1",
+     "max_abs_diff": 9.33527477542384e-10,
+     "max_rel_diff": 8.129325658004224e-10,
+     "scale": 1.1483455292792,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_EGFR",
+     "max_abs_diff": 4.396278896479089e-09,
+     "max_rel_diff": 7.698493463693122e-10,
+     "scale": 5.710570408629152,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_MAPK1",
+     "max_abs_diff": 2.4091968420236753e-09,
+     "max_rel_diff": 5.686086748315006e-10,
+     "scale": 4.237003318209325,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "family": "combinatorial",
+   "scenario": "washout_EGFR",
+   "reference_seconds": 0.031697645084932446,
+   "reference_vs_stored_golden_max_rel": 2.875975296924407e-10,
+   "core_seconds_incl_load": 0.012748694978654385,
+   "ok": true,
+   "steps": 542,
+   "rejected": 5,
+   "trajectories": 10,
+   "failed": [],
+   "worst_variable": "M_EGFR_0",
+   "worst_rel": 2.1572771792501174e-09,
+   "detail": [
+    {
+     "variable": "R_EGFR",
+     "max_abs_diff": 1.47839784858661e-09,
+     "max_rel_diff": 9.658147988940904e-10,
+     "scale": 1.5307260256101425,
+     "ok": true
+    },
+    {
+     "variable": "M_EGFR_0",
+     "max_abs_diff": 9.492286956458429e-09,
+     "max_rel_diff": 2.1572771792501174e-09,
+     "scale": 4.400123937600826,
+     "ok": true
+    },
+    {
+     "variable": "M_EGFR_1",
+     "max_abs_diff": 1.163261931225179e-09,
+     "max_rel_diff": 1.9150759306990783e-09,
+     "scale": 0.6074233990296889,
+     "ok": true
+    },
+    {
+     "variable": "M_EGFR_2",
+     "max_abs_diff": 7.086682352053231e-10,
+     "max_rel_diff": 1.771020986681368e-09,
+     "scale": 0.4001467179297874,
+     "ok": true
+    },
+    {
+     "variable": "M_EGFR_3",
+     "max_abs_diff": 1.3782527896744057e-09,
+     "max_rel_diff": 1.0962428733692302e-09,
+     "scale": 1.25725131096035,
+     "ok": true
+    },
+    {
+     "variable": "R_MAPK1",
+     "max_abs_diff": 1.652730063916863e-09,
+     "max_rel_diff": 1.1919452043810086e-09,
+     "scale": 1.38658225046104,
+     "ok": true
+    },
+    {
+     "variable": "M_MAPK1_0",
+     "max_abs_diff": 3.6021861049562176e-09,
+     "max_rel_diff": 7.926012179252574e-10,
+     "scale": 4.544764786490531,
+     "ok": true
+    },
+    {
+     "variable": "M_MAPK1_1",
+     "max_abs_diff": 4.932221575604245e-10,
+     "max_rel_diff": 4.2950675122148386e-10,
+     "scale": 1.1483455292792,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_EGFR",
+     "max_abs_diff": 1.1082128104078492e-08,
+     "max_rel_diff": 2.111564291157671e-09,
+     "scale": 5.2483024791078865,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_MAPK1",
+     "max_abs_diff": 3.62344554361016e-09,
+     "max_rel_diff": 7.932943655265034e-10,
+     "scale": 4.5675926882517395,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "family": "combinatorial",
+   "scenario": "no_MAPK1_to_EGFR_T693",
+   "reference_seconds": 0.09211407392285764,
+   "reference_vs_stored_golden_max_rel": 3.155211050426843e-10,
+   "core_seconds_incl_load": 0.009836670942604542,
+   "ok": true,
+   "steps": 371,
+   "rejected": 1,
+   "trajectories": 10,
+   "failed": [],
+   "worst_variable": "R_EGFR",
+   "worst_rel": 2.7575907323261745e-09,
+   "detail": [
+    {
+     "variable": "R_EGFR",
+     "max_abs_diff": 4.221115901259509e-09,
+     "max_rel_diff": 2.7575907323261745e-09,
+     "scale": 1.5307260253586554,
+     "ok": true
+    },
+    {
+     "variable": "M_EGFR_0",
+     "max_abs_diff": 7.405993152076462e-09,
+     "max_rel_diff": 1.1035631047187077e-09,
+     "scale": 6.710982924682146,
+     "ok": true
+    },
+    {
+     "variable": "M_EGFR_1",
+     "max_abs_diff": 8.078467617078644e-10,
+     "max_rel_diff": 1.939078044125779e-09,
+     "scale": 0.4166138460260257,
+     "ok": true
+    },
+    {
+     "variable": "M_EGFR_2",
+     "max_abs_diff": 8.75804900823951e-10,
+     "max_rel_diff": 2.072612982920359e-09,
+     "scale": 0.422560752075345,
+     "ok": true
+    },
+    {
+     "variable": "M_EGFR_3",
+     "max_abs_diff": 1.0414265561031755e-09,
+     "max_rel_diff": 8.283360271922746e-10,
+     "scale": 1.25725131096035,
+     "ok": true
+    },
+    {
+     "variable": "R_MAPK1",
+     "max_abs_diff": 8.766730674736323e-10,
+     "max_rel_diff": 6.322546442391986e-10,
+     "scale": 1.38658225046104,
+     "ok": true
+    },
+    {
+     "variable": "M_MAPK1_0",
+     "max_abs_diff": 2.9396742817766608e-09,
+     "max_rel_diff": 7.112356859530555e-10,
+     "scale": 4.133192892082599,
+     "ok": true
+    },
+    {
+     "variable": "M_MAPK1_1",
+     "max_abs_diff": 9.334203410205077e-10,
+     "max_rel_diff": 8.128392693847141e-10,
+     "scale": 1.1483455292792,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_EGFR",
+     "max_abs_diff": 8.223956626807194e-09,
+     "max_rel_diff": 1.110925579038749e-09,
+     "scale": 7.402797074780778,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_MAPK1",
+     "max_abs_diff": 2.423849565502678e-09,
+     "max_rel_diff": 5.720669500270925e-10,
+     "scale": 4.237003318209323,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "family": "combinatorial",
+   "scenario": "pulse_EGFR",
+   "reference_seconds": 0.09554747282527387,
+   "reference_vs_stored_golden_max_rel": 1.4845307603383573e-09,
+   "core_seconds_incl_load": 0.012700647115707397,
+   "ok": true,
+   "steps": 527,
+   "rejected": 1,
+   "trajectories": 10,
+   "failed": [],
+   "worst_variable": "R_EGFR",
+   "worst_rel": 3.396811423528516e-09,
+   "detail": [
+    {
+     "variable": "R_EGFR",
+     "max_abs_diff": 5.1995876493293736e-09,
+     "max_rel_diff": 3.396811423528516e-09,
+     "scale": 1.5307260253877097,
+     "ok": true
+    },
+    {
+     "variable": "M_EGFR_0",
+     "max_abs_diff": 5.757506471582019e-09,
+     "max_rel_diff": 1.2510853126504716e-09,
+     "scale": 4.60200948197891,
+     "ok": true
+    },
+    {
+     "variable": "M_EGFR_1",
+     "max_abs_diff": 1.163261931225179e-09,
+     "max_rel_diff": 1.952490872570231e-09,
+     "scale": 0.595783543763192,
+     "ok": true
+    },
+    {
+     "variable": "M_EGFR_2",
+     "max_abs_diff": 7.086682352053231e-10,
+     "max_rel_diff": 1.771020986681368e-09,
+     "scale": 0.4001467179297874,
+     "ok": true
+    },
+    {
+     "variable": "M_EGFR_3",
+     "max_abs_diff": 1.3782527896744057e-09,
+     "max_rel_diff": 1.0962428733692302e-09,
+     "scale": 1.25725131096035,
+     "ok": true
+    },
+    {
+     "variable": "R_MAPK1",
+     "max_abs_diff": 1.652730063916863e-09,
+     "max_rel_diff": 1.1919452043810086e-09,
+     "scale": 1.38658225046104,
+     "ok": true
+    },
+    {
+     "variable": "M_MAPK1_0",
+     "max_abs_diff": 8.396431994128761e-09,
+     "max_rel_diff": 1.9936278347078856e-09,
+     "scale": 4.211634613016447,
+     "ok": true
+    },
+    {
+     "variable": "M_MAPK1_1",
+     "max_abs_diff": 5.049591716987933e-10,
+     "max_rel_diff": 4.397275548377403e-10,
+     "scale": 1.1483455292792,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_EGFR",
+     "max_abs_diff": 6.45750386496502e-09,
+     "max_rel_diff": 1.1944298913716542e-09,
+     "scale": 5.40634817632484,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_MAPK1",
+     "max_abs_diff": 8.0840809602023e-09,
+     "max_rel_diff": 1.880108374777633e-09,
+     "scale": 4.299795197262728,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "family": "combinatorial",
+   "scenario": "knockdown_dose_EGFR[0]",
+   "reference_seconds": 0.030941442819312215,
+   "reference_vs_stored_golden_max_rel": 1.5081640107116522e-09,
+   "core_seconds_incl_load": 0.010040441062301397,
+   "ok": true,
+   "steps": 374,
+   "rejected": 1,
+   "trajectories": 10,
+   "failed": [],
+   "worst_variable": "R_EGFR",
+   "worst_rel": 3.396811422887267e-09,
+   "detail": [
+    {
+     "variable": "R_EGFR",
+     "max_abs_diff": 5.1995876493293736e-09,
+     "max_rel_diff": 3.396811422887267e-09,
+     "scale": 1.5307260256766797,
+     "ok": true
+    },
+    {
+     "variable": "M_EGFR_0",
+     "max_abs_diff": 4.6225698824287065e-09,
+     "max_rel_diff": 1.0509893111361542e-09,
+     "scale": 4.398303420832659,
+     "ok": true
+    },
+    {
+     "variable": "M_EGFR_1",
+     "max_abs_diff": 1.616518086056118e-09,
+     "max_rel_diff": 2.662422870105785e-09,
+     "scale": 0.6071605319375466,
+     "ok": true
+    },
+    {
+     "variable": "M_EGFR_2",
+     "max_abs_diff": 7.086682352053231e-10,
+     "max_rel_diff": 1.771020986681368e-09,
+     "scale": 0.4001467179297874,
+     "ok": true
+    },
+    {
+     "variable": "M_EGFR_3",
+     "max_abs_diff": 1.3782527896744057e-09,
+     "max_rel_diff": 1.0962428733692302e-09,
+     "scale": 1.25725131096035,
+     "ok": true
+    },
+    {
+     "variable": "R_MAPK1",
+     "max_abs_diff": 1.652730063916863e-09,
+     "max_rel_diff": 1.1919452043810086e-09,
+     "scale": 1.38658225046104,
+     "ok": true
+    },
+    {
+     "variable": "M_MAPK1_0",
+     "max_abs_diff": 2.1215043055633487e-09,
+     "max_rel_diff": 5.132846109426025e-10,
+     "scale": 4.133192892082603,
+     "ok": true
+    },
+    {
+     "variable": "M_MAPK1_1",
+     "max_abs_diff": 4.932221575604245e-10,
+     "max_rel_diff": 4.2950675122148386e-10,
+     "scale": 1.1483455292792,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_EGFR",
+     "max_abs_diff": 5.115861512194897e-09,
+     "max_rel_diff": 9.751716728203917e-10,
+     "scale": 5.246113740567137,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_MAPK1",
+     "max_abs_diff": 1.7045045375141399e-09,
+     "max_rel_diff": 4.0229011154858146e-10,
+     "scale": 4.237003318209327,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "family": "combinatorial",
+   "scenario": "knockdown_dose_EGFR[0.5]",
+   "reference_seconds": 0.031128943897783756,
+   "reference_vs_stored_golden_max_rel": 1.0689730392863706e-09,
+   "core_seconds_incl_load": 0.01012177299708128,
+   "ok": true,
+   "steps": 379,
+   "rejected": 1,
+   "trajectories": 10,
+   "failed": [],
+   "worst_variable": "R_EGFR",
+   "worst_rel": 3.21174452798452e-09,
+   "detail": [
+    {
+     "variable": "R_EGFR",
+     "max_abs_diff": 3.30183458352451e-09,
+     "max_rel_diff": 3.21174452798452e-09,
+     "scale": 1.02805019351789,
+     "ok": true
+    },
+    {
+     "variable": "M_EGFR_0",
+     "max_abs_diff": 5.161961524891012e-09,
+     "max_rel_diff": 2.1445898291030986e-09,
+     "scale": 2.4069691345360087,
+     "ok": true
+    },
+    {
+     "variable": "M_EGFR_1",
+     "max_abs_diff": 1.1048049142203809e-09,
+     "max_rel_diff": 2.0010994386378834e-09,
+     "scale": 0.5520989576472042,
+     "ok": true
+    },
+    {
+     "variable": "M_EGFR_2",
+     "max_abs_diff": 7.143857172486889e-10,
+     "max_rel_diff": 1.7853517859914901e-09,
+     "scale": 0.40013722945473,
+     "ok": true
+    },
+    {
+     "variable": "M_EGFR_3",
+     "max_abs_diff": 1.3500228157603544e-09,
+     "max_rel_diff": 1.0737891493858463e-09,
+     "scale": 1.25725131096035,
+     "ok": true
+    },
+    {
+     "variable": "R_MAPK1",
+     "max_abs_diff": 1.624673728883863e-09,
+     "max_rel_diff": 1.1717110386662295e-09,
+     "scale": 1.38658225046104,
+     "ok": true
+    },
+    {
+     "variable": "M_MAPK1_0",
+     "max_abs_diff": 2.039880708792907e-09,
+     "max_rel_diff": 4.935362955598875e-10,
+     "scale": 4.133192892082606,
+     "ok": true
+    },
+    {
+     "variable": "M_MAPK1_1",
+     "max_abs_diff": 4.946951737139216e-10,
+     "max_rel_diff": 4.3078948025724855e-10,
+     "scale": 1.1483455292792,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_EGFR",
+     "max_abs_diff": 6.086162240848125e-09,
+     "max_rel_diff": 2.1202656341115078e-09,
+     "scale": 2.8704715781513466,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_MAPK1",
+     "max_abs_diff": 1.7343957381399377e-09,
+     "max_rel_diff": 4.0934490909790914e-10,
+     "scale": 4.2370033182093305,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "family": "combinatorial",
+   "scenario": "knockdown_dose_EGFR[1]",
+   "reference_seconds": 0.03147517889738083,
+   "reference_vs_stored_golden_max_rel": 3.28928455266525e-10,
+   "core_seconds_incl_load": 0.01076287985779345,
+   "ok": true,
+   "steps": 429,
+   "rejected": 1,
+   "trajectories": 10,
+   "failed": [],
+   "worst_variable": "M_EGFR_1",
+   "worst_rel": 1.893725573791154e-09,
+   "detail": [
+    {
+     "variable": "R_EGFR",
+     "max_abs_diff": 7.538432100773207e-10,
+     "max_rel_diff": 7.332747124901955e-10,
+     "scale": 1.02805019351789,
+     "ok": true
+    },
+    {
+     "variable": "M_EGFR_0",
+     "max_abs_diff": 1.6170991212760555e-09,
+     "max_rel_diff": 8.823028449871053e-10,
+     "scale": 1.8328163968457896,
+     "ok": true
+    },
+    {
+     "variable": "M_EGFR_1",
+     "max_abs_diff": 1.0414578088813187e-09,
+     "max_rel_diff": 1.893725573791154e-09,
+     "scale": 0.549951811019992,
+     "ok": true
+    },
+    {
+     "variable": "M_EGFR_2",
+     "max_abs_diff": 7.19850234975894e-10,
+     "max_rel_diff": 1.7990510560776604e-09,
+     "scale": 0.4001277409799202,
+     "ok": true
+    },
+    {
+     "variable": "M_EGFR_3",
+     "max_abs_diff": 1.3227612893906837e-09,
+     "max_rel_diff": 1.0521057149507317e-09,
+     "scale": 1.25725131096035,
+     "ok": true
+    },
+    {
+     "variable": "R_MAPK1",
+     "max_abs_diff": 1.6455908857793133e-09,
+     "max_rel_diff": 1.186796445167355e-09,
+     "scale": 1.38658225046104,
+     "ok": true
+    },
+    {
+     "variable": "M_MAPK1_0",
+     "max_abs_diff": 2.0740618111858566e-09,
+     "max_rel_diff": 5.018061980990177e-10,
+     "scale": 4.133192892082607,
+     "ok": true
+    },
+    {
+     "variable": "M_MAPK1_1",
+     "max_abs_diff": 5.169452088615856e-10,
+     "max_rel_diff": 4.5016521219537873e-10,
+     "scale": 1.1483455292792,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_EGFR",
+     "max_abs_diff": 8.282381447344278e-10,
+     "max_rel_diff": 3.6282861342161295e-10,
+     "scale": 2.282725546157522,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_MAPK1",
+     "max_abs_diff": 1.7802337382022415e-09,
+     "max_rel_diff": 4.2016340429835086e-10,
+     "scale": 4.237003318209331,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "family": "saturation",
+   "scenario": "timecourse",
+   "reference_seconds": 0.0881230051163584,
+   "reference_vs_stored_golden_max_rel": 3.7117488608144383e-09,
+   "core_seconds_incl_load": 0.009931267006322742,
+   "ok": true,
+   "steps": 439,
+   "rejected": 2,
+   "trajectories": 9,
+   "failed": [],
+   "worst_variable": "X_MAPK1_T_185",
+   "worst_rel": 1.283814532759686e-08,
+   "detail": [
+    {
+     "variable": "R_EGFR",
+     "max_abs_diff": 5.462253316323995e-09,
+     "max_rel_diff": 3.5684069031813403e-09,
+     "scale": 1.5307260255141404,
+     "ok": true
+    },
+    {
+     "variable": "P_EGFR",
+     "max_abs_diff": 2.2119559517363996e-09,
+     "max_rel_diff": 7.012305593108234e-10,
+     "scale": 3.1543918364173016,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_T_693",
+     "max_abs_diff": 6.445903255603014e-10,
+     "max_rel_diff": 2.545116169032017e-09,
+     "scale": 0.253265581117053,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_Y_1172",
+     "max_abs_diff": 1.5719867074714955e-10,
+     "max_rel_diff": 7.097456414199639e-10,
+     "scale": 0.221485926187088,
+     "ok": true
+    },
+    {
+     "variable": "R_MAPK1",
+     "max_abs_diff": 3.0504740955450416e-09,
+     "max_rel_diff": 2.4263041676329134e-09,
+     "scale": 1.25725131096035,
+     "ok": true
+    },
+    {
+     "variable": "P_MAPK1",
+     "max_abs_diff": 1.213645672848429e-08,
+     "max_rel_diff": 4.969611107174518e-09,
+     "scale": 2.442134095958365,
+     "ok": true
+    },
+    {
+     "variable": "X_MAPK1_T_185",
+     "max_abs_diff": 1.2692130790803446e-08,
+     "max_rel_diff": 1.283814532759686e-08,
+     "scale": 0.988626508497334,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_EGFR",
+     "max_abs_diff": 2.031297352544925e-09,
+     "max_rel_diff": 6.161336397573054e-10,
+     "scale": 3.296845394361281,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_MAPK1",
+     "max_abs_diff": 3.7404652708517006e-09,
+     "max_rel_diff": 1.498494913812384e-09,
+     "scale": 2.4961481259455365,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "family": "saturation",
+   "scenario": "knockout_MAPK1",
+   "reference_seconds": 0.029054230079054832,
+   "reference_vs_stored_golden_max_rel": 3.2572781074860056e-09,
+   "core_seconds_incl_load": 0.009491415927186608,
+   "ok": true,
+   "steps": 416,
+   "rejected": 1,
+   "trajectories": 9,
+   "failed": [],
+   "worst_variable": "X_MAPK1_T_185",
+   "worst_rel": 1.2191993874154524e-08,
+   "detail": [
+    {
+     "variable": "R_EGFR",
+     "max_abs_diff": 4.3331715993133457e-10,
+     "max_rel_diff": 3.691605173822574e-10,
+     "scale": 1.1737906399200444,
+     "ok": true
+    },
+    {
+     "variable": "P_EGFR",
+     "max_abs_diff": 1.2817134020792764e-09,
+     "max_rel_diff": 3.863288077463839e-10,
+     "scale": 3.317674934872297,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_T_693",
+     "max_abs_diff": 7.21958992588867e-10,
+     "max_rel_diff": 2.8506005016733626e-09,
+     "scale": 0.253265581117053,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_Y_1172",
+     "max_abs_diff": 1.7527965190389239e-10,
+     "max_rel_diff": 7.913805401605273e-10,
+     "scale": 0.221485926187088,
+     "ok": true
+    },
+    {
+     "variable": "R_MAPK1",
+     "max_abs_diff": 2.9278226509887872e-09,
+     "max_rel_diff": 2.328748934652033e-09,
+     "scale": 1.25725131096035,
+     "ok": true
+    },
+    {
+     "variable": "P_MAPK1",
+     "max_abs_diff": 1.1524492027348288e-08,
+     "max_rel_diff": 4.719025071727578e-09,
+     "scale": 2.442134095958365,
+     "ok": true
+    },
+    {
+     "variable": "X_MAPK1_T_185",
+     "max_abs_diff": 1.2053328335426272e-08,
+     "max_rel_diff": 1.2191993874154524e-08,
+     "scale": 0.988626508497334,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_EGFR",
+     "max_abs_diff": 1.3700001133543083e-09,
+     "max_rel_diff": 4.03485193787092e-10,
+     "scale": 3.395416075855362,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_MAPK1",
+     "max_abs_diff": 1.1422400802985067e-09,
+     "max_rel_diff": 4.5760108082714634e-10,
+     "scale": 2.4961481258606883,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "family": "saturation",
+   "scenario": "washout_EGFR",
+   "reference_seconds": 0.03002518299035728,
+   "reference_vs_stored_golden_max_rel": 3.702966177132625e-09,
+   "core_seconds_incl_load": 0.01143024512566626,
+   "ok": true,
+   "steps": 549,
+   "rejected": 4,
+   "trajectories": 9,
+   "failed": [],
+   "worst_variable": "X_MAPK1_T_185",
+   "worst_rel": 1.283814532759686e-08,
+   "detail": [
+    {
+     "variable": "R_EGFR",
+     "max_abs_diff": 4.194183889083547e-09,
+     "max_rel_diff": 2.739996458604649e-09,
+     "scale": 1.5307260255436415,
+     "ok": true
+    },
+    {
+     "variable": "P_EGFR",
+     "max_abs_diff": 1.7252230755104847e-09,
+     "max_rel_diff": 5.455897207731975e-10,
+     "scale": 3.162125329387689,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_T_693",
+     "max_abs_diff": 6.445903255603014e-10,
+     "max_rel_diff": 2.545116169032017e-09,
+     "scale": 0.253265581117053,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_Y_1172",
+     "max_abs_diff": 1.5719867074714955e-10,
+     "max_rel_diff": 7.097456414199639e-10,
+     "scale": 0.221485926187088,
+     "ok": true
+    },
+    {
+     "variable": "R_MAPK1",
+     "max_abs_diff": 3.0504740955450416e-09,
+     "max_rel_diff": 2.4263041676329134e-09,
+     "scale": 1.25725131096035,
+     "ok": true
+    },
+    {
+     "variable": "P_MAPK1",
+     "max_abs_diff": 1.213645672848429e-08,
+     "max_rel_diff": 4.741498206127731e-09,
+     "scale": 2.55962486979318,
+     "ok": true
+    },
+    {
+     "variable": "X_MAPK1_T_185",
+     "max_abs_diff": 1.2692130790803446e-08,
+     "max_rel_diff": 1.283814532759686e-08,
+     "scale": 0.988626508497334,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_EGFR",
+     "max_abs_diff": 1.539820715379392e-09,
+     "max_rel_diff": 4.659536711492156e-10,
+     "scale": 3.304664842711979,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_MAPK1",
+     "max_abs_diff": 1.7863914791860225e-09,
+     "max_rel_diff": 6.969279576771192e-10,
+     "scale": 2.5632369307440563,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "family": "saturation",
+   "scenario": "no_MAPK1_to_EGFR_T693",
+   "reference_seconds": 0.08768762205727398,
+   "reference_vs_stored_golden_max_rel": 2.896701253723011e-09,
+   "core_seconds_incl_load": 0.009624664904549718,
+   "ok": true,
+   "steps": 426,
+   "rejected": 1,
+   "trajectories": 9,
+   "failed": [],
+   "worst_variable": "X_MAPK1_T_185",
+   "worst_rel": 1.2189903305911737e-08,
+   "detail": [
+    {
+     "variable": "R_EGFR",
+     "max_abs_diff": 7.3190089544539205e-09,
+     "max_rel_diff": 4.781397084441079e-09,
+     "scale": 1.5307260253013424,
+     "ok": true
+    },
+    {
+     "variable": "P_EGFR",
+     "max_abs_diff": 3.0882043589031127e-09,
+     "max_rel_diff": 8.265037379432564e-10,
+     "scale": 3.7364675041737483,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_T_693",
+     "max_abs_diff": 7.222755726843388e-10,
+     "max_rel_diff": 2.8518504942466747e-09,
+     "scale": 0.253265581117053,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_Y_1172",
+     "max_abs_diff": 1.756421397214325e-10,
+     "max_rel_diff": 7.930171579979692e-10,
+     "scale": 0.221485926187088,
+     "ok": true
+    },
+    {
+     "variable": "R_MAPK1",
+     "max_abs_diff": 2.928288722614525e-09,
+     "max_rel_diff": 2.3291196414643264e-09,
+     "scale": 1.25725131096035,
+     "ok": true
+    },
+    {
+     "variable": "P_MAPK1",
+     "max_abs_diff": 1.1522486964565815e-08,
+     "max_rel_diff": 4.71820404278171e-09,
+     "scale": 2.442134095958365,
+     "ok": true
+    },
+    {
+     "variable": "X_MAPK1_T_185",
+     "max_abs_diff": 1.205126154424363e-08,
+     "max_rel_diff": 1.2189903305911737e-08,
+     "scale": 0.988626508497334,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_EGFR",
+     "max_abs_diff": 2.9046089977669e-09,
+     "max_rel_diff": 7.611101527089086e-10,
+     "scale": 3.8162794011207812,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_MAPK1",
+     "max_abs_diff": 1.1421223966578964e-09,
+     "max_rel_diff": 4.5755393473059124e-10,
+     "scale": 2.4961481258605733,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "family": "saturation",
+   "scenario": "pulse_EGFR",
+   "reference_seconds": 0.09179602097719908,
+   "reference_vs_stored_golden_max_rel": 3.6545576782363854e-09,
+   "core_seconds_incl_load": 0.010771576082333922,
+   "ok": true,
+   "steps": 465,
+   "rejected": 1,
+   "trajectories": 9,
+   "failed": [],
+   "worst_variable": "X_MAPK1_T_185",
+   "worst_rel": 1.283814532759686e-08,
+   "detail": [
+    {
+     "variable": "R_EGFR",
+     "max_abs_diff": 5.46225309427939e-09,
+     "max_rel_diff": 3.568406759511814e-09,
+     "scale": 1.5307260249183783,
+     "ok": true
+    },
+    {
+     "variable": "P_EGFR",
+     "max_abs_diff": 2.236800966670671e-09,
+     "max_rel_diff": 6.95055932607347e-10,
+     "scale": 3.2181596641867545,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_T_693",
+     "max_abs_diff": 6.445903255603014e-10,
+     "max_rel_diff": 2.545116169032017e-09,
+     "scale": 0.253265581117053,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_Y_1172",
+     "max_abs_diff": 2.1104943487282313e-10,
+     "max_rel_diff": 9.528796637604448e-10,
+     "scale": 0.221485926187088,
+     "ok": true
+    },
+    {
+     "variable": "R_MAPK1",
+     "max_abs_diff": 3.0504740955450416e-09,
+     "max_rel_diff": 2.4263041676329134e-09,
+     "scale": 1.25725131096035,
+     "ok": true
+    },
+    {
+     "variable": "P_MAPK1",
+     "max_abs_diff": 1.213645672848429e-08,
+     "max_rel_diff": 4.923279821722826e-09,
+     "scale": 2.4651161761992486,
+     "ok": true
+    },
+    {
+     "variable": "X_MAPK1_T_185",
+     "max_abs_diff": 1.2692130790803446e-08,
+     "max_rel_diff": 1.283814532759686e-08,
+     "scale": 0.988626508497334,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_EGFR",
+     "max_abs_diff": 2.2435715507640452e-09,
+     "max_rel_diff": 6.700351398493998e-10,
+     "scale": 3.348438637514326,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_MAPK1",
+     "max_abs_diff": 1.0631735491983818e-09,
+     "max_rel_diff": 4.2592566448581793e-10,
+     "scale": 2.4961481259455365,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "family": "saturation",
+   "scenario": "knockdown_dose_EGFR[0]",
+   "reference_seconds": 0.029399444814771414,
+   "reference_vs_stored_golden_max_rel": 3.7117488608144383e-09,
+   "core_seconds_incl_load": 0.00976593792438507,
+   "ok": true,
+   "steps": 439,
+   "rejected": 2,
+   "trajectories": 9,
+   "failed": [],
+   "worst_variable": "X_MAPK1_T_185",
+   "worst_rel": 1.283814532759686e-08,
+   "detail": [
+    {
+     "variable": "R_EGFR",
+     "max_abs_diff": 5.462253316323995e-09,
+     "max_rel_diff": 3.5684069031813403e-09,
+     "scale": 1.5307260255141404,
+     "ok": true
+    },
+    {
+     "variable": "P_EGFR",
+     "max_abs_diff": 2.2119559517363996e-09,
+     "max_rel_diff": 7.012305593108234e-10,
+     "scale": 3.1543918364173016,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_T_693",
+     "max_abs_diff": 6.445903255603014e-10,
+     "max_rel_diff": 2.545116169032017e-09,
+     "scale": 0.253265581117053,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_Y_1172",
+     "max_abs_diff": 1.5719867074714955e-10,
+     "max_rel_diff": 7.097456414199639e-10,
+     "scale": 0.221485926187088,
+     "ok": true
+    },
+    {
+     "variable": "R_MAPK1",
+     "max_abs_diff": 3.0504740955450416e-09,
+     "max_rel_diff": 2.4263041676329134e-09,
+     "scale": 1.25725131096035,
+     "ok": true
+    },
+    {
+     "variable": "P_MAPK1",
+     "max_abs_diff": 1.213645672848429e-08,
+     "max_rel_diff": 4.969611107174518e-09,
+     "scale": 2.442134095958365,
+     "ok": true
+    },
+    {
+     "variable": "X_MAPK1_T_185",
+     "max_abs_diff": 1.2692130790803446e-08,
+     "max_rel_diff": 1.283814532759686e-08,
+     "scale": 0.988626508497334,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_EGFR",
+     "max_abs_diff": 2.031297352544925e-09,
+     "max_rel_diff": 6.161336397573054e-10,
+     "scale": 3.296845394361281,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_MAPK1",
+     "max_abs_diff": 3.7404652708517006e-09,
+     "max_rel_diff": 1.498494913812384e-09,
+     "scale": 2.4961481259455365,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "family": "saturation",
+   "scenario": "knockdown_dose_EGFR[0.5]",
+   "reference_seconds": 0.029184203129261732,
+   "reference_vs_stored_golden_max_rel": 4.900536848438913e-09,
+   "core_seconds_incl_load": 0.009286022977903485,
+   "ok": true,
+   "steps": 388,
+   "rejected": 2,
+   "trajectories": 9,
+   "failed": [],
+   "worst_variable": "X_MAPK1_T_185",
+   "worst_rel": 1.2839771817989232e-08,
+   "detail": [
+    {
+     "variable": "R_EGFR",
+     "max_abs_diff": 2.6828661514599617e-09,
+     "max_rel_diff": 2.609664555657004e-09,
+     "scale": 1.02805019351789,
+     "ok": true
+    },
+    {
+     "variable": "P_EGFR",
+     "max_abs_diff": 2.7201498831175286e-09,
+     "max_rel_diff": 1.2711135200994903e-09,
+     "scale": 2.139973999257456,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_T_693",
+     "max_abs_diff": 6.428775012334853e-10,
+     "max_rel_diff": 2.5383532116682033e-09,
+     "scale": 0.253265581117053,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_Y_1172",
+     "max_abs_diff": 1.554802120384835e-10,
+     "max_rel_diff": 7.019868698435952e-10,
+     "scale": 0.221485926187088,
+     "ok": true
+    },
+    {
+     "variable": "R_MAPK1",
+     "max_abs_diff": 3.051480179649957e-09,
+     "max_rel_diff": 2.4271043927717895e-09,
+     "scale": 1.25725131096035,
+     "ok": true
+    },
+    {
+     "variable": "P_MAPK1",
+     "max_abs_diff": 1.2137976401760397e-08,
+     "max_rel_diff": 4.970233379832936e-09,
+     "scale": 2.442134095958365,
+     "ok": true
+    },
+    {
+     "variable": "X_MAPK1_T_185",
+     "max_abs_diff": 1.2693738782321162e-08,
+     "max_rel_diff": 1.2839771817989232e-08,
+     "scale": 0.988626508497334,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_EGFR",
+     "max_abs_diff": 3.1039086856310405e-09,
+     "max_rel_diff": 1.3686537640051341e-09,
+     "scale": 2.2678552949344732,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_MAPK1",
+     "max_abs_diff": 3.440237428264936e-09,
+     "max_rel_diff": 1.3782184608757191e-09,
+     "scale": 2.4961481259502296,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "family": "saturation",
+   "scenario": "knockdown_dose_EGFR[1]",
+   "reference_seconds": 0.029078315943479538,
+   "reference_vs_stored_golden_max_rel": 4.898565185340398e-09,
+   "core_seconds_incl_load": 0.011495596962049603,
+   "ok": true,
+   "steps": 600,
+   "rejected": 1,
+   "trajectories": 9,
+   "failed": [],
+   "worst_variable": "X_MAPK1_T_185",
+   "worst_rel": 1.2841598313862934e-08,
+   "detail": [
+    {
+     "variable": "R_EGFR",
+     "max_abs_diff": 7.386519174090722e-10,
+     "max_rel_diff": 7.184979119370384e-10,
+     "scale": 1.02805019351789,
+     "ok": true
+    },
+    {
+     "variable": "P_EGFR",
+     "max_abs_diff": 1.8835044635068243e-09,
+     "max_rel_diff": 1.4518154865184829e-09,
+     "scale": 1.2973442431197304,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_T_693",
+     "max_abs_diff": 6.411867703448593e-10,
+     "max_rel_diff": 2.531677488574805e-09,
+     "scale": 0.253265581117053,
+     "ok": true
+    },
+    {
+     "variable": "X_EGFR_Y_1172",
+     "max_abs_diff": 1.5650788304233387e-10,
+     "max_rel_diff": 7.066267628676888e-10,
+     "scale": 0.221485926187088,
+     "ok": true
+    },
+    {
+     "variable": "R_MAPK1",
+     "max_abs_diff": 3.0525562078054236e-09,
+     "max_rel_diff": 2.427960250424183e-09,
+     "scale": 1.25725131096035,
+     "ok": true
+    },
+    {
+     "variable": "P_MAPK1",
+     "max_abs_diff": 1.2139654170795211e-08,
+     "max_rel_diff": 4.970920389214439e-09,
+     "scale": 2.4421340959583655,
+     "ok": true
+    },
+    {
+     "variable": "X_MAPK1_T_185",
+     "max_abs_diff": 1.2695544504559564e-08,
+     "max_rel_diff": 1.2841598313862934e-08,
+     "scale": 0.988626508497334,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_EGFR",
+     "max_abs_diff": 1.5589690649520094e-09,
+     "max_rel_diff": 1.1112428692044786e-09,
+     "scale": 1.4029057986829205,
+     "ok": true
+    },
+    {
+     "variable": "Ptotal_MAPK1",
+     "max_abs_diff": 1.2756218303877631e-09,
+     "max_rel_diff": 5.11036110846829e-10,
+     "scale": 2.496148125959147,
+     "ok": true
+    }
+   ]
+  }
+ ],
+ "core": {
+  "isa": "avx2 (f64x4)",
+  "lanes": 4,
+  "rtol": 1e-08,
+  "atol": 1e-10,
+  "core_version": "0.1.0"
+ },
+ "families": {
+  "distributive": true,
+  "sequential": true,
+  "combinatorial": true,
+  "saturation": true
+ },
+ "status": "pass"
+}
