@@ -239,6 +239,8 @@ pub struct Compiled {
     pub assign_ids: Vec<String>,
     pub assign_regs: Vec<u32>,
     init_tape: Vec<Ins>,
+    /// constant assignments (run at the start and at every refresh)
+    const_tape: Vec<Ins>,
     pub(crate) time_tape: Vec<Ins>,
     pub(crate) all_tape: Vec<Ins>,
     /// start from the rest state (model "steady_state")
@@ -503,12 +505,20 @@ impl Compiled {
         }
         // time tape: assignments that read no state; `time_tape` per step (without the constant ones), `time_tape_full`
         // for the derivative tapes (their tangents and adjoints are built from all of them)
+        // `const_tape`: the constant assignments alone, run at the start and at every refresh (its temporaries are
+        // read by the tangent tapes, which do not recompute the primal values)
         let mut time_tape = vec![];
         let mut time_tape_full = vec![];
-        for (full, tape) in [(false, &mut time_tape), (true, &mut time_tape_full)] {
+        let mut const_tape = vec![];
+        for (kind, tape) in [(0, &mut time_tape), (1, &mut time_tape_full), (2, &mut const_tape)] {
             let mut b = Builder::new(&mut regs);
             for &i in &a_order {
-                if home[i].is_none() && (full || !const_assign[i]) {
+                let take = match kind {
+                    0 => home[i].is_none() && !const_assign[i],
+                    1 => home[i].is_none(),
+                    _ => const_assign[i],
+                };
+                if take {
                     let r = b.expr(&model.assignments[i].math, &format!("assignment {}", assign_ids[i]))?;
                     b.store(assign_regs[i], r);
                 }
@@ -850,6 +860,8 @@ impl Compiled {
         }
         let inputs: Vec<u32> =
             state_regs.iter().chain(&assign_regs).chain(&const_regs).chain(&discrete_regs).copied().collect();
+        // forward-mode tapes: the tangent instructions only (the primal tape they differentiate is not repeated: every
+        // caller has evaluated it at the same registers first, see `sens.rs`)
         let jvp = |regs: &mut Regs, tape: &[Ins], skip: &HashSet<u32>, outs: &[u32]| -> Vec<Ins> {
             let mut b = Builder::new(regs);
             b.ins = tape.to_vec();
@@ -862,6 +874,7 @@ impl Compiled {
                 let src = t.get(&o).copied().unwrap_or(zero);
                 b.store(tan_of[&o], src);
             }
+            b.ins.drain(0..n);
             b.finish()
         };
         for (bp, blk) in blocks.iter_mut().enumerate() {
@@ -870,7 +883,8 @@ impl Compiled {
             let homed: Vec<u32> = a_order.iter().filter(|&&i| home[i] == Some(bp)).map(|&i| assign_regs[i]).collect();
             blk.post_jvp = jvp(&mut regs, &blk.post, &HashSet::new(), &homed);
         }
-        let time_jvp = jvp(&mut regs, &time_tape_full, &HashSet::new(), &time_assign);
+        let time_primal: Vec<Ins> = const_tape.iter().chain(&time_tape).copied().collect();
+        let time_jvp = jvp(&mut regs, &time_primal, &HashSet::new(), &time_assign);
         for ev in events.iter_mut() {
             let outs: Vec<u32> = ev.assign.iter().map(|&(_, v)| v).collect();
             ev.value_jvp = jvp(&mut regs, &ev.value_tape, &HashSet::new(), &outs);
@@ -885,7 +899,7 @@ impl Compiled {
 
         // every register index of every tape is inside the register file (the lane kernels rely on it)
         let nreg = regs.n;
-        let tapes_ok = [&init_tape, &time_tape, &all_tape].iter().all(|t| lanes::check_tape(t, nreg))
+        let tapes_ok = [&init_tape, &const_tape, &time_tape, &all_tape].iter().all(|t| lanes::check_tape(t, nreg))
             && blocks.iter().all(|b| {
                 lanes::check_tape(&b.inner_jac, nreg)
                     && lanes::check_tape(&b.inner_val, nreg)
@@ -921,6 +935,7 @@ impl Compiled {
             assign_ids,
             assign_regs,
             init_tape,
+            const_tape,
             time_tape,
             all_tape,
             blocks,
@@ -1117,6 +1132,7 @@ impl Compiled {
             w.r[reg as usize] = splat(self.state_default[i]);
         }
         lanes::eval::<W>(&self.init_tape, &mut w.r);
+        lanes::eval::<W>(&self.const_tape, &mut w.r);
         for (i, &reg) in self.state_regs.iter().enumerate() {
             w.y[i] = w.r[reg as usize];
         }
@@ -1126,6 +1142,7 @@ impl Compiled {
     /// All assignments at the current time and states (after the start or an event).
     pub(crate) fn refresh<const W: usize>(&self, w: &mut Work<W>) {
         lanes::eval::<W>(&self.all_tape, &mut w.r);
+        lanes::eval::<W>(&self.const_tape, &mut w.r);
     }
 
     /// Rates of every state at the current registers (for the first step size).

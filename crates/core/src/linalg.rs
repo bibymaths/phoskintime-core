@@ -232,6 +232,44 @@ pub fn lu_solve_lanes<const W: usize>(n: usize, m: &[[f64; W]], piv: &[[f64; W]]
     }
 }
 
+/// Solve with one scalar factorisation (`lu_factor_lanes::<1>`) for V right-hand sides on the lanes: the same
+/// operations in the same order as [`lu_solve_lanes`] with V lanes that all hold this matrix (bit-identical).
+#[inline(always)]
+pub fn lu_solve_bcast<const V: usize>(n: usize, m: &[[f64; 1]], piv: &[[f64; 1]], b: &mut [[f64; V]]) {
+    for k in 0..n {
+        let p = piv[k][0] as usize;
+        if p != k {
+            b.swap(k, p);
+        }
+    }
+    for i in 1..n {
+        let mut s = b[i];
+        for j in 0..i {
+            let f = m[i * n + j][0];
+            let x = b[j];
+            for l in 0..V {
+                s[l] -= f * x[l];
+            }
+        }
+        b[i] = s;
+    }
+    for k in (0..n).rev() {
+        let mut s = b[k];
+        for j in (k + 1)..n {
+            let u = m[k * n + j][0];
+            let x = b[j];
+            for l in 0..V {
+                s[l] -= u * x[l];
+            }
+        }
+        let p = m[k * n + k][0];
+        for l in 0..V {
+            s[l] /= p;
+        }
+        b[k] = s;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

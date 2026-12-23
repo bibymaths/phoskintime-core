@@ -5,6 +5,8 @@
 //! everything except the block's own states (earlier blocks' stage tangents, assignments, constants) by the
 //! block's forward-mode tape; `g = 0` for explicit stages. One factor of `I - g J_bb` per stage and block serves
 //! every direction. The residual Jacobian for least squares comes out in one forward sweep per direction.
+//! The forward-mode tapes hold the tangent instructions only: the primal registers they read are evaluated first
+//! (`eval_at`, the start, the value tapes of events).
 //! Not yet: events, timed changes, steady-state starts, the multistep methods (use the interpolated adjoint).
 
 use crate::error::CoreError;
@@ -60,6 +62,10 @@ impl Compiled {
             return Ok(());
         }
         self.eval_at(w, t, y);
+        // the value tapes' primal registers (their tangent tapes read them; the targets are written below)
+        for &e in due {
+            lanes::eval::<W>(&self.events[e].value_tape, &mut w.r);
+        }
         for d in 0..dirs.len() {
             self.seed_tan(w, &dirs[d], &sd[d]);
             for (i, &reg) in self.state_regs.iter().enumerate() {
@@ -160,7 +166,7 @@ impl Compiled {
         let c: Vec<[f64; W]> = consts.iter().map(|&v| [v; W]).collect();
         let dirs: Vec<Seeds<W>> =
             which.chunks(W).map(|ch| std::array::from_fn(|q| ch.get(q).copied())).collect();
-        let sv = self.sensitivities_seeded(Some(&c), times, selections, o, &dirs)?;
+        let sv = self.seeded_impl(Some(&c), times, selections, o, &dirs, true)?;
         let values = sv.values.iter().map(|row| row.iter().map(|v| v[0]).collect()).collect();
         let d = sv
             .dvalues
@@ -183,6 +189,43 @@ impl Compiled {
         o: &SimOptions,
         dirs: &[Seeds<W>],
     ) -> Result<Sensitivity<W>, CoreError> {
+        self.seeded_impl(consts, times, selections, o, dirs, false)
+    }
+
+    /// Registers the tangent tapes read that are not tangents (primal values, literals, temporaries).
+    fn tangent_reads(&self) -> Vec<u32> {
+        let tan: std::collections::HashSet<u32> = self.tan_regs.iter().copied().collect();
+        let mut seen = std::collections::HashSet::new();
+        let tapes = std::iter::once(&self.time_jvp)
+            .chain(self.blocks.iter().flat_map(|b| [&b.val_jvp, &b.post_jvp]))
+            .chain(self.events.iter().map(|e| &e.value_jvp));
+        for t in tapes {
+            for i in t {
+                for r in [i.a, i.b, i.c] {
+                    if !tan.contains(&r) {
+                        seen.insert(r);
+                    }
+                }
+            }
+        }
+        let mut v: Vec<u32> = seen.into_iter().collect();
+        v.sort_unstable();
+        v
+    }
+
+    /// `bcast`: every lane holds the same parameter set (`jacobian_lanes`). Then the primal work runs once, on one
+    /// lane: the forward run, the recomputed steps, the block Jacobians and one factorisation of I - g J_bb per stage
+    /// and block for all directions; the tangent tapes run on the W lanes with the primal registers they read copied
+    /// in. Bit-identical to the lane version (same operations on the same values).
+    fn seeded_impl<const W: usize>(
+        &self,
+        consts: Option<&[[f64; W]]>,
+        times: &[f64],
+        selections: &[u32],
+        o: &SimOptions,
+        dirs: &[Seeds<W>],
+        bcast: bool,
+    ) -> Result<Sensitivity<W>, CoreError> {
         if self.steady.is_some() {
             return Err(CoreError::unsupported("forward sensitivities from a steady-state start", "steady_state"));
         }
@@ -194,18 +237,43 @@ impl Compiled {
             None => self.const_default.iter().map(|&v| [v; W]).collect(),
         };
         let fo = SimOptions { record_steps: true, record_states: 1, ..o.clone() };
-        let fwd = self.simulate_changes::<W>(Some(&c), &[], times, selections, &fo)?;
-        if let Some(q) = fwd.lane_errors.iter().position(|e| e.is_some()) {
-            return Err(CoreError::SolveFailed { lane: Some(q), reason: fwd.lane_errors[q].clone().unwrap(), time: 0.0 });
-        }
+        let bc = |v: &[[f64; 1]]| -> Vec<[f64; W]> { v.iter().map(|x| [x[0]; W]).collect() };
+        // the forward run: on one lane (bcast) or on all
+        let c1: Vec<[f64; 1]> = c.iter().map(|v| [v[0]]).collect();
+        let (fwd_values, steps, stored, stored1, forward_steps) = if bcast {
+            let f = self.simulate_changes::<1>(Some(&c1), &[], times, selections, &fo)?;
+            if let Some(e) = &f.lane_errors[0] {
+                return Err(CoreError::SolveFailed { lane: Some(0), reason: e.clone(), time: 0.0 });
+            }
+            let st: std::collections::HashMap<usize, Vec<[f64; 1]>> = f.step_y.iter().cloned().collect();
+            let vals: Vec<Vec<[f64; W]>> = f.values.iter().map(|row| bc(row)).collect();
+            (vals, f.step_log, std::collections::HashMap::new(), st, f.steps)
+        } else {
+            let f = self.simulate_changes::<W>(Some(&c), &[], times, selections, &fo)?;
+            if let Some(q) = f.lane_errors.iter().position(|e| e.is_some()) {
+                return Err(CoreError::SolveFailed { lane: Some(q), reason: f.lane_errors[q].clone().unwrap(), time: 0.0 });
+            }
+            let st: std::collections::HashMap<usize, Vec<[f64; W]>> = f.step_y.iter().cloned().collect();
+            (f.values, f.step_log, st, std::collections::HashMap::new(), f.steps)
+        };
+        let state_at = |k: usize| -> Option<Vec<[f64; W]>> {
+            if bcast {
+                stored1.get(&k).map(|v| bc(v))
+            } else {
+                stored.get(&k).cloned()
+            }
+        };
         let ns = self.n_states();
         let np = dirs.len();
-        let stored: std::collections::HashMap<usize, Vec<[f64; W]>> = fwd.step_y.iter().cloned().collect();
-        let steps = &fwd.step_log;
         let n = steps.len();
         let mut w = self.work::<W>();
+        let mut w1 = self.work::<1>();
+        let reads = if bcast { self.tangent_reads() } else { vec![] };
         // initial tangents: through the initial assignments
         self.start(&mut w, Some(&c), o.t0)?;
+        if bcast {
+            self.start(&mut w1, Some(&c1), o.t0)?;
+        }
         let nd = self.discrete_regs.len();
         let mut sd: Vec<Vec<[f64; W]>> = vec![vec![[0.0; W]; nd]; np];
         let mut s: Vec<Vec<[f64; W]>> = vec![vec![[0.0; W]; ns]; np];
@@ -246,10 +314,15 @@ impl Compiled {
             .collect();
         let y_start: Vec<[f64; W]> = self.state_regs.iter().map(|&r| w.r[r as usize]).collect();
         self.fire_tan(&mut w, o.t0, &y_start, &t0_due, &mut s, &mut sd, dirs)?;
+        if bcast {
+            for &reg in &self.discrete_regs {
+                w1.r[reg as usize] = [w.r[reg as usize][0]];
+            }
+        }
         let mut fired: Vec<bool> = (0..self.events.len()).map(|e| t0_due.contains(&e)).collect();
         let mut dvalues: Vec<Vec<Vec<[f64; W]>>> = Vec::with_capacity(times.len());
         let mut next_out = 0;
-        let y0 = stored.get(&0).cloned().ok_or_else(|| CoreError::Input("internal: start not recorded".into()))?;
+        let y0 = state_at(0).ok_or_else(|| CoreError::Input("internal: start not recorded".into()))?;
         while next_out < times.len() && times[next_out] <= o.t0 {
             dvalues.push(self.out_tan(&mut w, o.t0, &y0, &s, selections, dirs, &sd));
             next_out += 1;
@@ -260,39 +333,86 @@ impl Compiled {
             .map(|b| ShiftLu::new(b.states.len(), &b.jent, b.states.len() <= crate::solver::DENSE_MAX))
             .collect::<Result<_, _>>()?;
         let mut vals: Vec<Vec<[f64; W]>> = self.blocks.iter().map(|b| vec![[0.0; W]; b.jent.len()]).collect();
+        let mut lu1: Vec<ShiftLu<1>> = if bcast {
+            self.blocks
+                .iter()
+                .map(|b| ShiftLu::new(b.states.len(), &b.jent, b.states.len() <= crate::solver::DENSE_MAX))
+                .collect::<Result<_, _>>()?
+        } else {
+            vec![]
+        };
+        let mut vals1: Vec<Vec<[f64; 1]>> = self.blocks.iter().map(|b| vec![[0.0; 1]; b.jent.len()]).collect();
         let (mut scratch, mut col) = (vec![], vec![]);
         let mut dk: Vec<Vec<Vec<[f64; W]>>> = vec![vec![vec![[0.0; W]; ns]; np]; tab.s];
+        let failed = |t: f64| CoreError::SolveFailed { lane: None, reason: "sensitivities: recomputed step failed".into(), time: t };
         for k in 0..n {
             let (t, h) = steps[k];
-            let yk = &stored[&k];
-            // the stages (the forward step recomputed)
-            self.eval_at(&mut w, t, yk);
-            w.y.copy_from_slice(yk);
-            w.have.iter_mut().for_each(|v| *v = false);
-            w.stage_save = Some(vec![vec![[0.0; W]; ns]; tab.s]);
-            let r = self.try_step_rk(&mut w, t, h, &fo, &tab);
-            let stages = w.stage_save.take().unwrap();
-            r.map_err(|_| CoreError::SolveFailed { lane: None, reason: "sensitivities: recomputed step failed".into(), time: t })?;
-            let y_end: Vec<[f64; W]> = self.state_regs.iter().map(|&r| w.r[r as usize]).collect();
+            // the stages (the forward step recomputed), on one lane or on all
+            let (stages, y_end): (Vec<Vec<[f64; W]>>, Vec<[f64; W]>);
+            let mut stages1: Vec<Vec<[f64; 1]>> = vec![];
+            if bcast {
+                let yk = &stored1[&k];
+                self.eval_at(&mut w1, t, yk);
+                w1.y.copy_from_slice(yk);
+                w1.have.iter_mut().for_each(|v| *v = false);
+                w1.stage_save = Some(vec![vec![[0.0; 1]; ns]; tab.s]);
+                let r = self.try_step_rk(&mut w1, t, h, &fo, &tab);
+                stages1 = w1.stage_save.take().unwrap();
+                r.map_err(|_| failed(t))?;
+                stages = vec![];
+                y_end = self.state_regs.iter().map(|&r| [w1.r[r as usize][0]; W]).collect();
+            } else {
+                let yk = &stored[&k];
+                self.eval_at(&mut w, t, yk);
+                w.y.copy_from_slice(yk);
+                w.have.iter_mut().for_each(|v| *v = false);
+                w.stage_save = Some(vec![vec![[0.0; W]; ns]; tab.s]);
+                let r = self.try_step_rk(&mut w, t, h, &fo, &tab);
+                stages = w.stage_save.take().unwrap();
+                r.map_err(|_| failed(t))?;
+                y_end = self.state_regs.iter().map(|&r| w.r[r as usize]).collect();
+            }
             for st in 0..tab.s {
                 let g = h * tab.diag[st];
-                self.eval_at(&mut w, t + tab.c[st] * h, &stages[st]);
-                // block Jacobians at the stage, and the factors of I - g J_bb
+                // block Jacobians at the stage, and the factors of I - g J_bb; `jac[bi][e]` per lane
                 let mut jac: Vec<Vec<[f64; W]>> = Vec::with_capacity(self.blocks.len());
-                for (bi, blk) in self.blocks.iter().enumerate() {
-                    lanes::eval::<W>(&blk.inner_jac, &mut w.r);
-                    let jv: Vec<[f64; W]> = blk.jreg.iter().map(|&r| w.r[r as usize]).collect();
-                    if g > 0.0 {
-                        for (e, v) in jv.iter().enumerate() {
-                            vals[bi][e] = v.map(|x| -g * x);
+                if bcast {
+                    self.eval_at(&mut w1, t + tab.c[st] * h, &stages1[st]);
+                    for (bi, blk) in self.blocks.iter().enumerate() {
+                        lanes::eval::<1>(&blk.inner_jac, &mut w1.r);
+                        let jv: Vec<[f64; W]> = blk.jreg.iter().map(|&r| [w1.r[r as usize][0]; W]).collect();
+                        if g > 0.0 {
+                            for (e, v) in jv.iter().enumerate() {
+                                vals1[bi][e] = [-g * v[0]];
+                            }
+                            let ones = vec![1.0; blk.states.len()];
+                            let ok = lu1[bi].factor(&blk.jent, &ones, &vals1[bi], &mut scratch);
+                            if !ok[0] {
+                                return Err(CoreError::SolveFailed { lane: Some(0), reason: "sensitivities: singular I - gJ".into(), time: t });
+                            }
                         }
-                        let ones = vec![1.0; blk.states.len()];
-                        let ok = lu[bi].factor(&blk.jent, &ones, &vals[bi], &mut scratch);
-                        if let Some(q) = ok.iter().position(|&o| !o) {
-                            return Err(CoreError::SolveFailed { lane: Some(q), reason: "sensitivities: singular I - gJ".into(), time: t });
-                        }
+                        jac.push(jv);
                     }
-                    jac.push(jv);
+                    for &r in &reads {
+                        w.r[r as usize] = [w1.r[r as usize][0]; W];
+                    }
+                } else {
+                    self.eval_at(&mut w, t + tab.c[st] * h, &stages[st]);
+                    for (bi, blk) in self.blocks.iter().enumerate() {
+                        lanes::eval::<W>(&blk.inner_jac, &mut w.r);
+                        let jv: Vec<[f64; W]> = blk.jreg.iter().map(|&r| w.r[r as usize]).collect();
+                        if g > 0.0 {
+                            for (e, v) in jv.iter().enumerate() {
+                                vals[bi][e] = v.map(|x| -g * x);
+                            }
+                            let ones = vec![1.0; blk.states.len()];
+                            let ok = lu[bi].factor(&blk.jent, &ones, &vals[bi], &mut scratch);
+                            if let Some(q) = ok.iter().position(|&o| !o) {
+                                return Err(CoreError::SolveFailed { lane: Some(q), reason: "sensitivities: singular I - gJ".into(), time: t });
+                            }
+                        }
+                        jac.push(jv);
+                    }
                 }
                 for d in 0..np {
                     // dr = S + h Σ a dk
@@ -321,7 +441,11 @@ impl Compiled {
                             }
                         }
                         if g > 0.0 {
-                            lu[bi].solve(&mut rhs, &mut col);
+                            if bcast {
+                                lu1[bi].solve_bcast(&mut rhs, &mut col);
+                            } else {
+                                lu[bi].solve(&mut rhs, &mut col);
+                            }
                         }
                         for (kk, &sidx) in blk.states.iter().enumerate() {
                             dk[st][d][sidx] = rhs[kk];
@@ -358,9 +482,14 @@ impl Compiled {
                 fired[e] = true;
             }
             self.fire_tan(&mut w, tk, &y_end, &due, &mut s, &mut sd, dirs)?;
+            if bcast && !due.is_empty() {
+                for &reg in &self.discrete_regs {
+                    w1.r[reg as usize] = [w.r[reg as usize][0]];
+                }
+            }
             if next_out < times.len() && times[next_out] <= tl {
-                let y1 = &stored[&(k + 1)];
-                let ot = self.out_tan(&mut w, times[next_out], y1, &s, selections, dirs, &sd);
+                let y1 = state_at(k + 1).ok_or_else(|| CoreError::Input("internal: state not recorded".into()))?;
+                let ot = self.out_tan(&mut w, times[next_out], &y1, &s, selections, dirs, &sd);
                 while next_out < times.len() && times[next_out] <= tl {
                     dvalues.push(ot.clone());
                     next_out += 1;
@@ -370,6 +499,6 @@ impl Compiled {
         if dvalues.len() != times.len() {
             return Err(CoreError::Input("internal: sensitivities at fewer times than outputs".into()));
         }
-        Ok(Sensitivity { values: fwd.values, dvalues, forward_steps: fwd.steps })
+        Ok(Sensitivity { values: fwd_values, dvalues, forward_steps })
     }
 }
