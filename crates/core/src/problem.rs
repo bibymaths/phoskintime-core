@@ -152,6 +152,7 @@ pub struct Problem {
     /// observable registers, then noise registers
     sel: Vec<u32>,
     transform: Vec<Scale>,
+    obs_ids: Vec<String>,
     meas: Vec<Meas>,
     base: Vec<f64>,
     pub reference: Option<serde_json::Value>,
@@ -167,6 +168,8 @@ pub struct Eval {
     pub prior_cost: f64,
     /// PEtab negative log-likelihood / posterior
     pub nll: f64,
+    /// ½ Σ r² per observable (in `Problem::observable_ids` order)
+    pub data_by_obs: Vec<f64>,
 }
 
 impl Eval {
@@ -263,7 +266,12 @@ impl Problem {
         for q in &params {
             base[q.constant] = q.scale.unscale(q.nominal);
         }
-        Ok(Problem { compiled, params, est, times, t0: p.t0, sel, transform, meas, base, reference: p.reference })
+        let obs_ids = p.model.observables.iter().map(|o| o.id.clone()).collect();
+        Ok(Problem { compiled, params, est, times, t0: p.t0, sel, transform, obs_ids, meas, base, reference: p.reference })
+    }
+
+    pub fn observable_ids(&self) -> &[String] {
+        &self.obs_ids
     }
 
     pub fn n_x(&self) -> usize {
@@ -313,6 +321,7 @@ impl Problem {
         let ln2pi = (2.0 * std::f64::consts::PI).ln();
         let mut r = Vec::with_capacity(self.n_residuals());
         let (mut data, mut prior, mut nll) = (0.0, 0.0, 0.0);
+        let mut by_obs = vec![0.0; nobs];
         for m in &self.meas {
             let h = out[m.time][m.obs];
             let sigma = out[m.time][nobs + m.obs];
@@ -320,6 +329,7 @@ impl Problem {
             let ri = (tr.apply(m.y) - tr.apply(h)) / sigma;
             r.push(ri);
             data += 0.5 * ri * ri;
+            by_obs[m.obs] += 0.5 * ri * ri;
             nll += 0.5 * ri * ri + sigma.ln() + 0.5 * ln2pi;
             nll += match tr {
                 Scale::Lin => 0.0,
@@ -342,7 +352,7 @@ impl Problem {
                 None => {}
             }
         }
-        Eval { residuals: r, data_cost: data, prior_cost: prior, nll }
+        Eval { residuals: r, data_cost: data, prior_cost: prior, nll, data_by_obs: by_obs }
     }
 
     /// parameters with a prior, in table order (estimated and fixed ones: a fixed one's prior is a constant term)

@@ -53,6 +53,25 @@
   - Measured, not asserted: backsolve after a BDF forward 2.8e-6 (inherits the forward end-state error).
   - Not yet: gradients with events, timed changes, steady-state starts; forward sensitivities for multistep.
 
+- Problem layer and fits (commit 26ea662 + this one):
+  - `python/phoskintime_core/petab_import.py`: PhosKinTime's PEtab v1 export -> `phoskintime-core-problem/1`;
+    refuses by name what the core does not implement (several conditions, non-normal noise, noise with θ,
+    placeholders, other priors).
+  - `problem.rs`: residuals (T(y)-T(h))/σ + normal-prior residuals, cost ½Σr², PEtab NLL, per-observable terms;
+    Jacobian from forward sensitivities (directions on the lanes, W = 16), now through time events.
+  - `fit.rs`: basin TrustRegionReflective, SciPy tolerances; status converged | xtol | limit | failed.
+  - `pktcore-fit eval | fit | jaccheck` (jaccheck = the ACCEPTANCE G2 protocol with its trace).
+  - Tests on invented problems: objective terms by hand, Jacobian vs FD ~6e-9, TRF recovers, event sensitivities
+    vs FD ~5e-10..8.5e-10.
+- k1s10 (tgfb_net_small subnetwork, 30 states, 61 estimated ln θ, 210 measurements), see `GATES.md`:
+  - G2 objective vs PhosKinTime v0.7.4 at 1e-10: 41/41 points pass, worst 5.9e-9.
+  - G2 Jacobian: pass at the reference best (worst 3.4e-8); fail at θ_start (one FD column does not converge,
+    FD noise floor 1.7e-7 > 1e-7; core within 1.3e-7 of the FD columns).
+  - G3 best + rate: pass (core best 7.5e-8 below the reference's, 20/20 vs 18/20); core multistart wall 72 s on
+    20 threads (not a G4 measurement).
+  - `.ref-env-074` = `.ref-env` pins + PhosKinTime v0.7.4 (aed9450) for this case only.
+- `deny.toml` (permissive licences only; `cargo deny check licenses` ok), `docs/LICENCES.md` generated.
+
 ## Running
 - tmux `g1`: G1 random θ, default start (`gates/results/g1_random.json`, log `runs/g1_random/all.log`).
   So far: most mechanisms pass (worst ~1e-7); combinatorial 3/101 and kinase_complex 8/101 fail at 1e-6..4e-6.
@@ -67,10 +86,7 @@
   from the committed binary for the final result files.
 
 ## Next
-- Problem layer: PEtab v1 (as PhosKinTime exports it for sbmlsim) -> `phoskintime-core-problem/1`; residuals,
-  PEtab NLL and PhosKinTime's objective (= ½Σr² data + prior for k1s10: fixed σ, normal priors on ln θ).
-- Optimizer via basin (owner, 2026-12-23): TrustRegionReflective on the core's residuals and the forward-
-  sensitivity Jacobian (directions on the lanes), multistart.
+- G2 order check and goldens; G3 on tgfb_net_measured and shape B; profiles, Laplace, MCMC.
 - Method comparison on all 25 mechanisms (accuracy vs reference, steps, time), PID settings.
 - Step 5: objective, PyO3 bindings, G2/G3. G3 reference: `tgfb_net_small_k1s10` fit by the PhosKinTime session
   (best 0.035769008, 19/20 converged), `/home/abhinav/Documents/phoskintime-baselines/tgfb_net_small_k1s10-v0.7.4/`
@@ -80,4 +96,5 @@
 
 ## Blockers
 - Decisions for the owner: (1) G1 reference tolerance on tiny trajectories; (2) G1 steady-state reference rest
-  state (PhosKinTime's tol 1e-8 vs a polished rest state); (3) v0.7.4 as G3 reference.
+  state (PhosKinTime's tol 1e-8 vs a polished rest state); (3) v0.7.4 as G2/G3 reference for k1s10;
+  (4) G2 Jacobian FD convergence rule (1e-7) below the FD noise floor at θ_start of k1s10.

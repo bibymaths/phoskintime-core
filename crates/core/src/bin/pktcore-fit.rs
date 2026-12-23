@@ -9,8 +9,10 @@
 //! (`*_run_<k>.json`, by parameter id): the same starts as the reference. Output (stdout): per start x0, x, cost
 //! terms, termination, evaluations, seconds.
 //!
-//! `pktcore-fit jaccheck <problem.json> [x options]`: the Jacobian against central differences of the residuals
-//! (step 1e-6 on the parameter scale, at rtol 1e-12), worst column relative error.
+//! `pktcore-fit jaccheck <problem.json> [x options] [--fd-rtol f --fd-atol f]`: the Jacobian (at --rtol/--atol)
+//! against converged central differences of the residuals (ACCEPTANCE.md G2): per column, h halved from
+//! h0 = 1e-3 max(|x_j|, 1e-3) until two successive columns agree to 1e-7 relative (2-norm), at most 20 halvings;
+//! then ||J_j - J_fd,j||_2 <= 1e-5 max(||J_fd,j||_2, 1e-12). Output: per column the error, the step, convergence.
 use pktcore::fit::{fit_starts, FitOptions};
 use pktcore::problem::Problem;
 use pktcore::rk::Method;
@@ -24,6 +26,15 @@ fn arg<'a>(args: &'a [String], k: &str) -> Option<&'a str> {
 fn x_of(p: &Problem, args: &[String]) -> Vec<f64> {
     if let Some(s) = arg(args, "--x") {
         return serde_json::from_str(s).expect("--x: a JSON list");
+    }
+    if let Some(f) = arg(args, "--x-named") {
+        // a JSON object {parameter id: value on its scale}, every estimated parameter named
+        let v: Value = serde_json::from_str(&std::fs::read_to_string(f).expect("read --x-named")).expect("JSON");
+        return p
+            .est
+            .iter()
+            .map(|&i| v[&p.params[i].id].as_f64().unwrap_or_else(|| panic!("--x-named: no {}", p.params[i].id)))
+            .collect();
     }
     if let Some(f) = arg(args, "--sbmlsim-run") {
         let v: Value = serde_json::from_str(&std::fs::read_to_string(f).expect("read run")).expect("run JSON");
@@ -77,10 +88,12 @@ fn main() {
             let t = std::time::Instant::now();
             let e = p.evaluate(&x, &o).expect("evaluate");
             let secs = t.elapsed().as_secs_f64();
+            let by_obs: serde_json::Map<String, Value> =
+                p.observable_ids().iter().zip(&e.data_by_obs).map(|(k, v)| (k.clone(), json!(v))).collect();
             println!(
                 "{}",
                 json!({"x": x, "data_cost": e.data_cost, "prior_cost": e.prior_cost, "cost": e.cost(), "nll": e.nll,
-                       "n_residuals": e.residuals.len(), "seconds": secs, "rtol": o.rtol, "atol": o.atol,
+                       "n_residuals": e.residuals.len(), "seconds": secs, "data_by_observable": by_obs, "rtol": o.rtol, "atol": o.atol,
                        "method": o.method.name(), "reference": p.reference})
             );
         }
@@ -139,31 +152,65 @@ fn main() {
             let secs = t.elapsed().as_secs_f64();
             let n = p.n_x();
             let m = e.residuals.len();
-            let tight = SimOptions { rtol: 1e-12, atol: 1e-14, ..o.clone() };
-            let mut worst = 0.0f64;
-            let mut worst_col = 0;
+            let f = |k: &str, d: f64| arg(&args, k).map(|s| s.parse().unwrap()).unwrap_or(d);
+            let fdo = SimOptions { rtol: f("--fd-rtol", 1e-12), atol: f("--fd-atol", 1e-14), ..o.clone() };
+            let norm = |v: &[f64]| v.iter().map(|a| a * a).sum::<f64>().sqrt();
+            let mut cols = vec![];
+            let mut all_pass = true;
+            let only: Option<Vec<String>> = arg(&args, "--cols").map(|c| c.split(',').map(String::from).collect());
             for k in 0..n {
-                let h = 1e-6;
-                let mut a = x.clone();
-                let mut b = x.clone();
-                a[k] += h;
-                b[k] -= h;
-                let ra = p.evaluate(&a, &tight).unwrap().residuals;
-                let rb = p.evaluate(&b, &tight).unwrap().residuals;
-                let col: Vec<f64> = (0..m).map(|i| (ra[i] - rb[i]) / (2.0 * h)).collect();
-                let scale = col.iter().fold(0.0f64, |s, v| s.max(v.abs()));
-                let err = (0..m).fold(0.0f64, |s, i| s.max((j[i * n + k] - col[i]).abs()));
-                let rel = if scale > 0.0 { err / scale } else { err };
-                if rel > worst {
-                    worst = rel;
-                    worst_col = k;
+                if only.as_ref().is_some_and(|o| !o.contains(&p.params[p.est[k]].id)) {
+                    continue;
                 }
+                let cd = |h: f64| -> Vec<f64> {
+                    let mut a = x.clone();
+                    let mut b = x.clone();
+                    a[k] += h;
+                    b[k] -= h;
+                    let ra = p.evaluate(&a, &fdo).unwrap().residuals;
+                    let rb = p.evaluate(&b, &fdo).unwrap().residuals;
+                    (0..m).map(|i| (ra[i] - rb[i]) / (2.0 * h)).collect()
+                };
+                let jc: Vec<f64> = (0..m).map(|i| j[i * n + k]).collect();
+                let core_rel = |fd: &[f64]| {
+                    let d: Vec<f64> = jc.iter().zip(fd).map(|(a, b)| a - b).collect();
+                    norm(&d) / norm(fd).max(1e-12)
+                };
+                let mut h = 1e-3 * x[k].abs().max(1e-3);
+                let mut prev = cd(h);
+                let mut converged = false;
+                let mut halvings = 0;
+                // (h, relative change from the previous h, core vs this column)
+                let mut trace: Vec<(f64, f64, f64)> = vec![(h, f64::NAN, core_rel(&prev))];
+                while halvings < 20 {
+                    h *= 0.5;
+                    halvings += 1;
+                    let cur = cd(h);
+                    let diff: Vec<f64> = cur.iter().zip(&prev).map(|(a, b)| a - b).collect();
+                    let change = norm(&diff) / norm(&cur).max(1e-300);
+                    trace.push((h, change, core_rel(&cur)));
+                    let agree = change <= 1e-7;
+                    prev = cur;
+                    if agree {
+                        converged = true;
+                        break;
+                    }
+                }
+                let diff: Vec<f64> = jc.iter().zip(&prev).map(|(a, b)| a - b).collect();
+                let err = norm(&diff);
+                let bound = 1e-5 * norm(&prev).max(1e-12);
+                let pass = converged && err <= bound;
+                all_pass &= pass;
+                cols.push(json!({"id": p.params[p.est[k]].id, "error": err, "fd_norm": norm(&prev),
+                                 "rel": err / norm(&prev).max(1e-12), "h": h, "halvings": halvings,
+                                 "fd_converged": converged, "pass": pass, "trace_h_change": trace}));
             }
+            let worst = cols.iter().map(|c| c["rel"].as_f64().unwrap()).fold(0.0f64, f64::max);
             println!(
                 "{}",
-                json!({"worst_column_rel": worst, "worst_column": p.params[p.est[worst_col]].id, "n_x": n,
-                       "n_residuals": m, "jacobian_seconds": secs, "rtol": o.rtol, "atol": o.atol,
-                       "method": o.method.name()})
+                json!({"pass": all_pass, "worst_rel": worst, "columns": cols, "n_x": n, "n_residuals": m,
+                       "jacobian_seconds": secs, "rtol": o.rtol, "atol": o.atol, "fd_rtol": fdo.rtol,
+                       "fd_atol": fdo.atol, "method": o.method.name()})
             );
         }
         _ => panic!("mode: eval | jaccheck"),
