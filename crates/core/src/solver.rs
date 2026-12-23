@@ -489,15 +489,32 @@ impl Compiled {
         let home: Vec<Option<usize>> =
             a_states.iter().map(|st| st.iter().map(|&s| block_of_state[s]).max()).collect();
 
-        // time tape: assignments that read no state
-        let mut b = Builder::new(&mut regs);
+        // constant assignments: read only constants (transitively through other constant assignments), no state, no
+        // time, no discrete variable. Their values are set by the init tape at the start and by `refresh` after timed
+        // changes and events (the only ways a constant changes), so the per-step time tape leaves them out; the same
+        // operations on the same inputs: the same bits.
+        let const_names: HashSet<&str> = const_ids.iter().map(|s| s.as_str()).collect();
+        let mut const_assign = vec![false; model.assignments.len()];
         for &i in &a_order {
-            if home[i].is_none() {
-                let r = b.expr(&model.assignments[i].math, &format!("assignment {}", assign_ids[i]))?;
-                b.store(assign_regs[i], r);
-            }
+            const_assign[i] = home[i].is_none()
+                && reads(&model.assignments[i].math).iter().all(|s| {
+                    const_names.contains(s.as_str()) || a_index.get(s.as_str()).is_some_and(|&k| const_assign[k])
+                });
         }
-        let time_tape = b.finish();
+        // time tape: assignments that read no state; `time_tape` per step (without the constant ones), `time_tape_full`
+        // for the derivative tapes (their tangents and adjoints are built from all of them)
+        let mut time_tape = vec![];
+        let mut time_tape_full = vec![];
+        for (full, tape) in [(false, &mut time_tape), (true, &mut time_tape_full)] {
+            let mut b = Builder::new(&mut regs);
+            for &i in &a_order {
+                if home[i].is_none() && (full || !const_assign[i]) {
+                    let r = b.expr(&model.assignments[i].math, &format!("assignment {}", assign_ids[i]))?;
+                    b.store(assign_regs[i], r);
+                }
+            }
+            *tape = b.finish();
+        }
 
         // all assignments (outputs, after events)
         let mut b = Builder::new(&mut regs);
@@ -810,7 +827,7 @@ impl Compiled {
             blk.post_adj = b.finish();
         }
         let mut b = Builder::new(&mut regs);
-        b.ins = time_tape.clone();
+        b.ins = time_tape_full.clone();
         let n = b.ins.len();
         let seeds: Vec<(u32, u32)> = time_assign.iter().map(|&r| (r, adj_of[&r])).collect();
         b.adjoint(0..n, &seeds, &|r| adj_of.get(&r).copied());
@@ -853,7 +870,7 @@ impl Compiled {
             let homed: Vec<u32> = a_order.iter().filter(|&&i| home[i] == Some(bp)).map(|&i| assign_regs[i]).collect();
             blk.post_jvp = jvp(&mut regs, &blk.post, &HashSet::new(), &homed);
         }
-        let time_jvp = jvp(&mut regs, &time_tape, &HashSet::new(), &time_assign);
+        let time_jvp = jvp(&mut regs, &time_tape_full, &HashSet::new(), &time_assign);
         for ev in events.iter_mut() {
             let outs: Vec<u32> = ev.assign.iter().map(|&(_, v)| v).collect();
             ev.value_jvp = jvp(&mut regs, &ev.value_tape, &HashSet::new(), &outs);
