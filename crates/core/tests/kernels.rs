@@ -82,6 +82,8 @@ fn check<const W: usize>(seed: u64) {
 #[test]
 fn simd_kernels_match_portable_bitwise() {
     for seed in 0..50 {
+        check::<32>(seed + 5000);
+        check::<16>(seed + 4000);
         check::<8>(seed + 3000);
         check::<4>(seed);
         check::<2>(seed + 1000);

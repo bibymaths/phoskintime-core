@@ -1161,6 +1161,27 @@ impl Compiled {
         selections: &[u32],
         o: &SimOptions,
     ) -> Result<SimResult<W>, CoreError> {
+        self.simulate_changes::<W>(consts, &[], times, selections, o)
+    }
+
+    /// [`Compiled::simulate`] with timed changes of constants: `changes[k] = (time, [(constant index, value per
+    /// lane)])`, sorted by time, after `opts.t0`. At a change the integration stops, the constants take their new
+    /// values, every assignment is evaluated again, and the outputs at that time show the new values (as a
+    /// segment-wise run of an SBML engine does).
+    pub fn simulate_changes<const W: usize>(
+        &self,
+        consts: Option<&[[f64; W]]>,
+        changes: &[(f64, Vec<(usize, [f64; W])>)],
+        times: &[f64],
+        selections: &[u32],
+        o: &SimOptions,
+    ) -> Result<SimResult<W>, CoreError> {
+        if changes.windows(2).any(|p| p[1].0 < p[0].0) || changes.iter().any(|c| !(c.0 > o.t0)) {
+            return Err(CoreError::Input("timed changes must be sorted and after t0".into()));
+        }
+        if changes.iter().flat_map(|c| &c.1).any(|&(i, _)| i >= self.const_regs.len()) {
+            return Err(CoreError::Input("timed change of an unknown constant".into()));
+        }
         let mut w = self.work::<W>();
         let t0 = o.t0;
         if times.windows(2).any(|p| p[1] < p[0]) || times.first().is_some_and(|&t| t < t0) {
@@ -1186,8 +1207,10 @@ impl Compiled {
                 }
             }
         }
+        stops.extend(changes.iter().map(|c| c.0).filter(|&t| t <= tend));
         stops.sort_by(|a, b| a.partial_cmp(b).unwrap());
         stops.dedup();
+        let mut next_change = 0;
 
         let mut res = SimResult { times: times.to_vec(), values: Vec::with_capacity(times.len()), steps: 0,
             rejected: 0, newton_failures: 0, jac_evals: 0, newton_iters: 0, factor_secs: 0.0, step_log: Vec::new() };
@@ -1294,6 +1317,18 @@ impl Compiled {
             }
             // at the stop: the registers hold the states at `stop` with their assignments
             w.r[0] = splat(stop);
+            let mut changed = false;
+            while next_change < changes.len() && changes[next_change].0 <= stop {
+                for &(i, v) in &changes[next_change].1 {
+                    w.r[self.const_regs[i] as usize] = v;
+                }
+                next_change += 1;
+                changed = true;
+            }
+            if changed {
+                self.refresh(&mut w);
+                w.have.iter_mut().for_each(|v| *v = false);
+            }
             if self.events_at(&mut w, stop, &ev_time, &mut fired, false) {
                 w.have.iter_mut().for_each(|v| *v = false);
                 for i in 0..self.n_states() {
