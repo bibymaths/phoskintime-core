@@ -1506,6 +1506,9 @@ impl Compiled {
             hard.push(tend);
             hard.sort_by(|a, b| a.partial_cmp(b).unwrap());
             hard.dedup();
+            if o.record_states > 0 {
+                res.step_y.push((0, w.y.clone()));
+            }
             let mut ctx = crate::multistep::Ctx {
                 times,
                 selections,

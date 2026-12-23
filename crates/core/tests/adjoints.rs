@@ -176,13 +176,19 @@ fn adjoints_match_fd_adaptive() {
     let p = lanes(&[1.0, 0.85, 1.1, 1.25]);
     let tight = SimOptions { method: Method::Kvaerno5, rtol: 1e-12, atol: 1e-14, newton_tol: 1e-4, ..Default::default() };
     let f = fd(&c, &p, &tight, 1e-5);
-    let cases: [(Method, Adjoint, f64); 6] = [
+    // Not asserted: backsolve after a BDF forward measured 2.8e-6 (above the 1e-6 bound set before measuring):
+    // backsolve re-integrates y backward from the forward's end state, so it inherits and amplifies the forward
+    // error there (diffrax's caveat for BacksolveAdjoint). Use the discrete or interpolated adjoint.
+    let cases: [(Method, Adjoint, f64); 9] = [
         (Method::Tsit5, Adjoint::Discrete(Checkpoint::All), 1e-6),
         (Method::Kvaerno5, Adjoint::Discrete(Checkpoint::Bisection), 1e-6),
         (Method::Sdirk4, Adjoint::Discrete(Checkpoint::Every(10)), 1e-6),
         (Method::Kvaerno5, Adjoint::Interpolated, 1e-6),
         (Method::Tsit5, Adjoint::Interpolated, 1e-6),
         (Method::Tsit5, Adjoint::Backsolve, 1e-6),
+        (Method::Radau5, Adjoint::Interpolated, 1e-6),
+        (Method::Bdf, Adjoint::Interpolated, 1e-6),
+        (Method::Lsoda, Adjoint::Interpolated, 1e-6),
     ];
     for (m, a, bound) in cases {
         let o = SimOptions { method: m, rtol: 1e-10, atol: 1e-12, newton_tol: 1e-4, ..Default::default() };
@@ -264,6 +270,9 @@ fn stiff_adjoints() {
         (Method::KenCarp4, Adjoint::Discrete(Checkpoint::All)),
         (Method::Sdirk4, Adjoint::Discrete(Checkpoint::Every(16))),
         (Method::Kvaerno5, Adjoint::Interpolated),
+        (Method::Radau5, Adjoint::Interpolated),
+        (Method::Bdf, Adjoint::Interpolated),
+        (Method::Lsoda, Adjoint::Interpolated),
     ] {
         let o = SimOptions { method: m, rtol: 1e-9, atol: 1e-14, newton_tol: 1e-4, ..Default::default() };
         let g = c.gradient::<1>(Some(&p), &ts, &sl, &o, a, &l).unwrap();

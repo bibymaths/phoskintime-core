@@ -345,6 +345,9 @@ impl Compiled {
                     w.y[i] = z[0][i];
                     w.r[self.state_regs[i] as usize] = z[0][i];
                 }
+                if o.record_states > 0 {
+                    res.step_y.push((res.steps, w.y.clone()));
+                }
                 lanes::eval::<W>(&self.all_tape, &mut w.r);
                 // outputs inside (t_old, t): the Nordsieck polynomial
                 while ctx.next_out < ctx.times.len() && ctx.times[ctx.next_out] < t && ctx.times[ctx.next_out] > t_old {
