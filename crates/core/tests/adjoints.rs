@@ -284,3 +284,58 @@ fn stiff_adjoints() {
         }
     }
 }
+
+/// Forward sensitivities: against central differences with constant steps (exact derivative of the discrete
+/// map), and Σ_t,j dL/dv_tj dv_tj/dp equals the discrete adjoint's gradient (both differentiate the same map).
+#[test]
+fn forward_sensitivities() {
+    let c = chain();
+    let p = lanes(&[1.0, 0.8, 1.15, 1.3]);
+    let ts = times();
+    let sl = sel(&c);
+    for m in [Method::Tsit5, Method::Dop853, Method::Sdirk4, Method::Kvaerno5, Method::KenCarp3] {
+        let o = constant(m, 0.05);
+        let sv = c.sensitivities::<4>(Some(&p), &ts, &sl, &o).unwrap();
+        // FD of every output
+        let mut worst = 0.0f64;
+        let mut scale = 0.0f64;
+        for i in 0..p.len() {
+            let mut a = p.clone();
+            let mut b = p.clone();
+            let mut hq = [0.0; 4];
+            for q in 0..4 {
+                hq[q] = 1e-5 * p[i][q].abs();
+                a[i][q] += hq[q];
+                b[i][q] -= hq[q];
+            }
+            let ra = c.simulate::<4>(Some(&a), &ts, &sl, &o).unwrap();
+            let rb = c.simulate::<4>(Some(&b), &ts, &sl, &o).unwrap();
+            for t in 0..ts.len() {
+                for j in 0..sl.len() {
+                    for q in 0..4 {
+                        let f = (ra.values[t][j][q] - rb.values[t][j][q]) / (2.0 * hq[q]);
+                        worst = worst.max((sv.dvalues[t][j][i][q] - f).abs());
+                        scale = scale.max(f.abs());
+                    }
+                }
+            }
+        }
+        let (_, seeds) = loss::<4>(&sv.values);
+        let g = c.gradient::<4>(Some(&p), &ts, &sl, &o, Adjoint::Discrete(Checkpoint::All), &loss::<4>).unwrap();
+        let mut agree = 0.0f64;
+        for i in 0..p.len() {
+            for q in 0..4 {
+                let mut x = 0.0;
+                for t in 0..ts.len() {
+                    for j in 0..sl.len() {
+                        x += seeds[t][j][q] * sv.dvalues[t][j][i][q];
+                    }
+                }
+                agree = agree.max((x - g.grad[i][q]).abs() / g.grad[i][q].abs().max(1e-3));
+            }
+        }
+        eprintln!("{}: sens vs FD rel {:.1e}; J^T seed vs adjoint rel {agree:.1e}", m.name(), worst / scale);
+        assert!(worst / scale < 1e-7, "{}: {:e}", m.name(), worst / scale);
+        assert!(agree < 1e-10, "{}: {agree:e}", m.name());
+    }
+}
