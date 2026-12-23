@@ -1,0 +1,484 @@
+//! LSODA-type integration (Petzold 1983): variable-order Adams-Moulton (orders 1-12, functional iteration) for
+//! non-stiff stretches, BDF (orders 1-5, block Newton on the exact Jacobian) for stiff ones, switching
+//! automatically. A re-implementation on the core's lanes in Nordsieck form with fixed-step coefficients and
+//! rescaling on step changes, as LSODE/LSODA do; not ODEPACK's code, so results agree with SciPy's LSODA to the
+//! tolerance, not bit for bit.
+//!
+//! Nordsieck history z_j = h^j y^(j) / j!, j = 0..q. Predict with the Pascal matrix; correct z = z_pred + ℓ e with
+//! the method's ℓ (ℓ_1 = 1): Adams ℓ from ∫_{-1}^{x} Π_{i<q} (1 + u/i) du, BDF ℓ from Π_{i<=q} (1 + x/i), each
+//! normalised by its x coefficient. Local error by Milne's device: Adams γ*_q / (γ_q - γ*_q) (AB/AM error
+//! constants), BDF 1 / (q + 2), times ℓ_0 e. Order and step selection as LSODE (factors 1.3, 1.2, 1.4).
+//! Stiffness switching: Adams -> BDF when BDF could take a step at least 5 times larger than Adams can (Adams is
+//! limited by accuracy and by convergence of functional iteration, |J| estimated from its contraction); BDF -> Adams
+//! when the reverse holds (|J| from the exact block Jacobians).
+
+use crate::error::CoreError;
+use crate::lanes;
+use crate::multistep::Ctx;
+use crate::rk::Tableau;
+use crate::solver::{Compiled, SimOptions, SimResult, Work};
+
+const MAX_ADAMS: usize = 12;
+const MAX_BDF: usize = 5;
+const MAXCOR: usize = 3;
+
+/// Polynomial coefficients (ascending) of a product of (1 + x / i).
+fn poly_prod(roots: impl Iterator<Item = usize>) -> Vec<f64> {
+    let mut p = vec![1.0];
+    for i in roots {
+        let mut n = vec![0.0; p.len() + 1];
+        for (k, &c) in p.iter().enumerate() {
+            n[k] += c;
+            n[k + 1] += c / i as f64;
+        }
+        p = n;
+    }
+    p
+}
+
+/// ℓ of order q (length q + 1), ℓ_1 = 1.
+pub fn ell(bdf: bool, q: usize) -> Vec<f64> {
+    if bdf {
+        let p = poly_prod(1..=q);
+        let s = p[1];
+        p.iter().map(|c| c / s).collect()
+    } else {
+        // Λ(x) = ∫_{-1}^{x} Π_{i<q} (1 + u/i) du
+        let p = poly_prod(1..q);
+        let mut l = vec![0.0; q + 1];
+        for (k, &c) in p.iter().enumerate() {
+            l[k + 1] = c / (k + 1) as f64;
+        }
+        // value at -1
+        let at = (1..=q).map(|k| l[k] * (-1.0f64).powi(k as i32)).sum::<f64>();
+        l[0] = -at;
+        let s = l[1];
+        l.iter().map(|c| c / s).collect()
+    }
+}
+
+/// Adams-Bashforth (γ) and Adams-Moulton (γ*) error constants of order k: γ_k from γ_0 = 1,
+/// Σ_{j<=k} γ_j / (k + 1 - j) = 1; γ*_k = γ_k - γ_{k-1}.
+pub fn adams_constants(kmax: usize) -> (Vec<f64>, Vec<f64>) {
+    let mut g = vec![1.0f64; kmax + 2];
+    for k in 1..=kmax + 1 {
+        let mut s = 0.0;
+        for j in 0..k {
+            s += g[j] / (k + 1 - j) as f64;
+        }
+        g[k] = 1.0 - s;
+    }
+    let gs: Vec<f64> = (0..=kmax + 1).map(|k| if k == 0 { 1.0 } else { g[k] - g[k - 1] }).collect();
+    (g, gs)
+}
+
+struct Fam {
+    bdf: bool,
+    /// error constant (LTE per h^{p+1} y^{(p+1)}) of order p, p = 1..=max
+    c: Vec<f64>,
+    /// Milne factor of order q: LTE ≈ milne[q] |ℓ_0 e|
+    milne: Vec<f64>,
+    ells: Vec<Vec<f64>>,
+    max: usize,
+}
+
+fn fam(bdf: bool) -> Fam {
+    let max = if bdf { MAX_BDF } else { MAX_ADAMS };
+    let (g, gs) = adams_constants(max + 2);
+    let mut c = vec![0.0; max + 3];
+    let mut milne = vec![0.0; max + 1];
+    for p in 1..=max + 2 {
+        c[p] = if bdf { 1.0 / (p + 1) as f64 } else { gs[p].abs() };
+    }
+    for q in 1..=max {
+        milne[q] = if bdf { 1.0 / (q + 2) as f64 } else { (gs[q] / (g[q] - gs[q])).abs() };
+    }
+    let ells = (0..=max).map(|q| if q == 0 { vec![] } else { ell(bdf, q) }).collect();
+    Fam { bdf, c, milne, ells, max }
+}
+
+fn factorial(n: usize) -> f64 {
+    (1..=n).map(|k| k as f64).product()
+}
+
+impl Compiled {
+    fn wnorm<const W: usize>(&self, v: &[[f64; W]], y: &[[f64; W]], o: &SimOptions) -> f64 {
+        let ns = v.len();
+        if ns == 0 {
+            return 0.0;
+        }
+        let mut m = 0.0f64;
+        for q in 0..W {
+            let mut s = 0.0;
+            for i in 0..ns {
+                let sc = o.atol + o.rtol * y[i][q].abs();
+                s += (v[i][q] / sc).powi(2);
+            }
+            let x = (s / ns as f64).sqrt();
+            m = m.max(if x.is_nan() { f64::INFINITY } else { x });
+        }
+        m
+    }
+
+    /// max over lanes and blocks of the block Jacobian's infinity norm, at the current registers
+    fn jac_norm<const W: usize>(&self, w: &mut Work<W>) -> f64 {
+        let mut m = 0.0f64;
+        for blk in &self.blocks {
+            lanes::eval::<W>(&blk.inner_jac, &mut w.r);
+            let n = blk.states.len();
+            let mut rows = vec![[0.0f64; W]; n];
+            for (e, &(i, _)) in blk.jent.iter().enumerate() {
+                let v = w.r[blk.jreg[e] as usize];
+                for q in 0..W {
+                    rows[i as usize][q] += v[q].abs();
+                }
+            }
+            for r in rows {
+                for x in r {
+                    m = m.max(x);
+                }
+            }
+        }
+        m
+    }
+
+    pub(crate) fn integrate_lsoda_impl<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        o: &SimOptions,
+        ctx: &mut Ctx<W>,
+        res: &mut SimResult<W>,
+    ) -> Result<(), CoreError> {
+        let ns = self.n_states();
+        let fams = [fam(false), fam(true)];
+        let mut mode = 0usize; // 0 Adams, 1 BDF
+        let mut q = 1usize;
+        let mut h = ctx.h0;
+        let mut t = o.t0;
+        let mut z: Vec<Vec<[f64; W]>> = vec![vec![[0.0; W]; ns]; MAX_ADAMS + 2];
+        let mut e = vec![[0.0f64; W]; ns];
+        let mut e_prev = vec![[0.0f64; W]; ns];
+        let mut have_prev = false;
+        let mut h_prev = h;
+        let mut since_change = 0usize;
+        let mut jnorm_ad = 0.0f64; // Adams' estimate of |J|
+        let mut since_switch_check = 0usize;
+        let mut scratch = w.r.clone();
+        let mut ypred = vec![[0.0f64; W]; ns];
+        // a tableau with one implicit stage and no predictor: the BDF corrector runs as an implicit stage
+        let stage_tab = Tableau::implicit_euler();
+        if w.k.len() < 2 {
+            w.k.resize(2, vec![[0.0; W]; ns]);
+        }
+        let init = |c: &Compiled, w: &mut Work<W>, z: &mut Vec<Vec<[f64; W]>>, h: f64| {
+            let f = c.rates(w);
+            for i in 0..ns {
+                z[0][i] = w.y[i];
+                z[1][i] = f[i].map(|x| x * h);
+            }
+        };
+        init(self, w, &mut z, h);
+        let rescale = |z: &mut Vec<Vec<[f64; W]>>, q: usize, r: f64| {
+            let mut f = 1.0;
+            for row in z.iter_mut().take(q + 1).skip(1) {
+                f *= r;
+                for v in row.iter_mut() {
+                    for x in v.iter_mut() {
+                        *x *= f;
+                    }
+                }
+            }
+        };
+        // z <- z P (Pascal), and its exact inverse (the additions undone in reverse order)
+        let predict = |z: &mut Vec<Vec<[f64; W]>>, q: usize, sign: f64| {
+            if sign > 0.0 {
+                for k in 0..q {
+                    for j in (k..q).rev() {
+                        for i in 0..ns {
+                            for l in 0..W {
+                                z[j][i][l] += z[j + 1][i][l];
+                            }
+                        }
+                    }
+                }
+            } else {
+                for k in (0..q).rev() {
+                    for j in k..q {
+                        for i in 0..ns {
+                            for l in 0..W {
+                                z[j][i][l] -= z[j + 1][i][l];
+                            }
+                        }
+                    }
+                }
+            }
+        };
+        let hard = ctx.hard.clone();
+        for &stop in &hard {
+            while t < stop {
+                if res.steps + res.rejected > o.max_steps {
+                    return Err(CoreError::SolveFailed { lane: None, reason: "too many steps".into(), time: t });
+                }
+                let hmin = 1e-13 * t.abs().max(1.0);
+                if t + h >= stop * (1.0 - 1e-14) {
+                    let hn = stop - t;
+                    rescale(&mut z, q, hn / h);
+                    h = hn;
+                    since_change = 0;
+                }
+                let t_old = t;
+                let f = &fams[mode];
+                // one accepted step
+                let est = loop {
+                    if h < hmin {
+                        return Err(CoreError::SolveFailed {
+                            lane: None,
+                            reason: format!("LSODA ({}): step size below its minimum", if f.bdf { "BDF" } else { "Adams" }),
+                            time: t,
+                        });
+                    }
+                    let tn = if (t + h - stop).abs() <= 1e-14 * stop.abs().max(1.0) { stop } else { t + h };
+                    predict(&mut z, q, 1.0);
+                    let l = &f.ells[q];
+                    let mut ok = true;
+                    for i in 0..ns {
+                        ypred[i] = z[0][i];
+                    }
+                    if !f.bdf {
+                        // functional iteration: e <- h f(y_pred + ℓ0 e) - z1
+                        for v in e.iter_mut() {
+                            *v = [0.0; W];
+                        }
+                        let mut old = f64::INFINITY;
+                        let mut conv = false;
+                        let mut rate_max = 0.0f64;
+                        for m in 0..MAXCOR {
+                            for i in 0..ns {
+                                w.rr[i] = std::array::from_fn(|k| ypred[i][k] + l[0] * e[i][k]);
+                            }
+                            self.rhs_at(w, tn, true, 0);
+                            w.newton_iters += 1;
+                            let mut delta = vec![[0.0f64; W]; ns];
+                            for i in 0..ns {
+                                for k in 0..W {
+                                    let en = h * w.k[0][i][k] - z[1][i][k];
+                                    delta[i][k] = l[0] * (en - e[i][k]);
+                                    e[i][k] = en;
+                                }
+                            }
+                            let dn = self.wnorm(&delta, &ypred, o);
+                            if m > 0 && old > 0.0 {
+                                rate_max = rate_max.max(dn / old);
+                            }
+                            if !dn.is_finite() {
+                                break;
+                            }
+                            if dn <= o.newton_tol || (m > 0 && dn / old < 0.9 && (dn / old) / (1.0 - dn / old) * dn <= o.newton_tol) {
+                                conv = true;
+                                break;
+                            }
+                            if m > 0 && dn > 2.0 * old {
+                                break;
+                            }
+                            old = dn;
+                        }
+                        if rate_max > 0.0 {
+                            jnorm_ad = jnorm_ad.max(rate_max / (h * l[0]));
+                        }
+                        ok = conv;
+                    } else {
+                        // Newton, block by block: Y - hℓ0 f(Y) = y_pred - ℓ0 z1, e = (Y - y_pred) / ℓ0
+                        let g = h * l[0];
+                        for i in 0..ns {
+                            w.rr[i] = std::array::from_fn(|k| ypred[i][k] - l[0] * z[1][i][k]);
+                            w.k[0][i] = z[1][i].map(|x| x / h);
+                        }
+                        if self.implicit_stage(w, tn, g, 1, &stage_tab, o).is_err() {
+                            ok = false;
+                        } else {
+                            for i in 0..ns {
+                                let y = w.r[self.state_regs[i] as usize];
+                                e[i] = std::array::from_fn(|k| (y[k] - ypred[i][k]) / l[0]);
+                            }
+                        }
+                    }
+                    if !ok {
+                        res.newton_failures += 1;
+                        res.rejected += 1;
+                        predict(&mut z, q, -1.0);
+                        rescale(&mut z, q, 0.25);
+                        h *= 0.25;
+                        since_change = 0;
+                        w.have.iter_mut().for_each(|v| *v = false);
+                        continue;
+                    }
+                    let le: Vec<[f64; W]> = e.iter().map(|v| v.map(|x| l[0] * x)).collect();
+                    let ynew: Vec<[f64; W]> = (0..ns).map(|i| std::array::from_fn(|k| ypred[i][k] + le[i][k])).collect();
+                    let est = f.milne[q] * self.wnorm(&le, &ynew, o);
+                    if est > 1.0 {
+                        res.rejected += 1;
+                        predict(&mut z, q, -1.0);
+                        let r = (0.9 * est.powf(-1.0 / (q as f64 + 1.0))).clamp(0.2, 0.9);
+                        rescale(&mut z, q, r);
+                        h *= r;
+                        since_change = 0;
+                        continue;
+                    }
+                    // accept: z = z_pred + ℓ e
+                    for j in 0..=q {
+                        for i in 0..ns {
+                            for k in 0..W {
+                                z[j][i][k] += l[j] * e[i][k];
+                            }
+                        }
+                    }
+                    t = tn;
+                    break est;
+                };
+                res.steps += 1;
+                if o.record_steps {
+                    res.step_log.push((t_old, t - t_old));
+                }
+                // registers and states at t
+                w.r[0] = [t; W];
+                for i in 0..ns {
+                    w.y[i] = z[0][i];
+                    w.r[self.state_regs[i] as usize] = z[0][i];
+                }
+                lanes::eval::<W>(&self.all_tape, &mut w.r);
+                // outputs inside (t_old, t): the Nordsieck polynomial
+                while ctx.next_out < ctx.times.len() && ctx.times[ctx.next_out] < t && ctx.times[ctx.next_out] > t_old {
+                    let to = ctx.times[ctx.next_out];
+                    let s = (to - t) / h;
+                    scratch.copy_from_slice(&w.r);
+                    for i in 0..ns {
+                        let mut y = [0.0f64; W];
+                        let mut p = 1.0;
+                        for zj in z.iter().take(q + 1) {
+                            for k in 0..W {
+                                y[k] += zj[i][k] * p;
+                            }
+                            p *= s;
+                        }
+                        scratch[self.state_regs[i] as usize] = y;
+                    }
+                    scratch[0] = [to; W];
+                    lanes::eval::<W>(&self.all_tape, &mut scratch);
+                    res.values.push(ctx.selections.iter().map(|&reg| scratch[reg as usize]).collect());
+                    ctx.next_out += 1;
+                }
+                if t < stop {
+                    while ctx.next_out < ctx.times.len() && ctx.times[ctx.next_out] == t {
+                        res.values.push(ctx.selections.iter().map(|&reg| w.r[reg as usize]).collect());
+                        ctx.next_out += 1;
+                    }
+                }
+                since_change += 1;
+                since_switch_check += 1;
+                // order and step selection (after q + 1 steps at this order and step)
+                let f = &fams[mode];
+                let mut rh = 1.0;
+                let mut newq = q;
+                if since_change > q {
+                    let rhsm = 1.0 / (1.2 * est.powf(1.0 / (q as f64 + 1.0)) + 1.2e-6);
+                    let mut best = rhsm;
+                    if q > 1 {
+                        let zq: Vec<[f64; W]> = z[q].clone();
+                        let ed = f.c[q - 1] * factorial(q) * self.wnorm(&zq, &w.y, o);
+                        let rhdn = 1.0 / (1.3 * ed.powf(1.0 / q as f64) + 1.3e-6);
+                        if rhdn > best {
+                            best = rhdn;
+                            newq = q - 1;
+                        }
+                    }
+                    if q < f.max && have_prev {
+                        let lq = f.ells[q][q];
+                        let r = (h / h_prev).powi(q as i32 + 1);
+                        let d: Vec<[f64; W]> = (0..ns)
+                            .map(|i| std::array::from_fn(|k| lq * (e[i][k] - r * e_prev[i][k]) / ((q + 1) as f64 * (q + 2) as f64)))
+                            .collect();
+                        let eu = f.c[q + 1] * factorial(q + 2) * self.wnorm(&d, &w.y, o);
+                        let rhup = 1.0 / (1.4 * eu.powf(1.0 / (q as f64 + 2.0)) + 1.4e-6);
+                        if rhup > best {
+                            best = rhup;
+                            newq = q + 1;
+                        }
+                    }
+                    rh = best.min(10.0);
+                    if rh < 1.1 && newq == q {
+                        rh = 1.0;
+                    }
+                }
+                if newq == q + 1 {
+                    let lq = f.ells[q][q];
+                    for i in 0..ns {
+                        z[q + 1][i] = e[i].map(|x| lq * x / (q + 1) as f64);
+                    }
+                } else if newq + 1 == q {
+                    for i in 0..ns {
+                        z[q][i] = [0.0; W];
+                    }
+                }
+                // stiffness switching, every 10 steps
+                let mut newmode = mode;
+                if since_switch_check >= 10 && rh >= 1.0 {
+                    since_switch_check = 0;
+                    let h_acc = h * rh.max(1.0);
+                    if mode == 0 && jnorm_ad > 0.0 {
+                        let qb = newq.min(MAX_BDF);
+                        let h_conv = 0.5 / (fams[0].ells[newq][0] * jnorm_ad);
+                        let h_ad = h_acc.min(h_conv);
+                        let ratio = fams[1].c[qb] / fams[0].c[newq];
+                        let h_bdf = h_acc * ratio.powf(-1.0 / (qb as f64 + 1.0));
+                        if h_bdf > 5.0 * h_ad {
+                            newmode = 1;
+                            newq = qb;
+                            rh = (h_bdf / h).min(10.0);
+                        } else if h_conv < h_acc {
+                            rh = (h_conv / h).min(rh);
+                        }
+                    } else if mode == 1 {
+                        let jn = self.jac_norm(w);
+                        let qa = newq;
+                        let h_conv = if jn > 0.0 { 0.5 / (fams[0].ells[qa][0] * jn) } else { f64::INFINITY };
+                        let ratio = fams[0].c[qa] / fams[1].c[qa];
+                        let h_ad = (h_acc * ratio.powf(-1.0 / (qa as f64 + 1.0))).min(h_conv);
+                        if h_ad > 5.0 * h_acc {
+                            newmode = 0;
+                            jnorm_ad = jn;
+                            rh = (h_ad / h).min(10.0);
+                        }
+                    }
+                }
+                e_prev.copy_from_slice(&e);
+                have_prev = true;
+                h_prev = h;
+                if newq != q || newmode != mode || rh != 1.0 {
+                    q = newq;
+                    mode = newmode;
+                    rescale(&mut z, q, rh);
+                    h *= rh;
+                    since_change = 0;
+                    have_prev = false;
+                    w.have.iter_mut().for_each(|v| *v = false);
+                }
+            }
+            if self.at_stop(w, stop, ctx.changes, &mut ctx.next_change, ctx.ev_time, ctx.fired) {
+                q = 1;
+                since_change = 0;
+                have_prev = false;
+                for row in z.iter_mut().skip(2) {
+                    for v in row.iter_mut() {
+                        *v = [0.0; W];
+                    }
+                }
+                init(self, w, &mut z, h);
+            }
+            while ctx.next_out < ctx.times.len() && ctx.times[ctx.next_out] <= stop {
+                res.values.push(ctx.selections.iter().map(|&reg| w.r[reg as usize]).collect());
+                ctx.next_out += 1;
+            }
+        }
+        Ok(())
+    }
+}

@@ -888,11 +888,11 @@ impl Compiled {
 
     pub(crate) fn integrate_lsoda<const W: usize>(
         &self,
-        _w: &mut Work<W>,
-        _o: &SimOptions,
-        _ctx: &mut Ctx<W>,
-        _res: &mut SimResult<W>,
+        w: &mut Work<W>,
+        o: &SimOptions,
+        ctx: &mut Ctx<W>,
+        res: &mut SimResult<W>,
     ) -> Result<(), CoreError> {
-        Err(CoreError::Input("method lsoda is not available yet".into()))
+        self.integrate_lsoda_impl(w, o, ctx, res)
     }
 }

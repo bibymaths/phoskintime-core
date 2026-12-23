@@ -211,7 +211,7 @@ fn butcher_order_conditions() {
 #[test]
 fn radau_bdf_accuracy_and_convergence() {
     let c = cycle();
-    for m in [Method::Radau5, Method::Bdf] {
+    for m in [Method::Radau5, Method::Bdf, Method::Lsoda] {
         let mut prev = f64::INFINITY;
         for (rtol, bound) in [(1e-6, 1e-3), (1e-8, 1e-5), (1e-10, 1e-7)] {
             let o = SimOptions { method: m, rtol, atol: rtol * 1e-2, ..Default::default() };
@@ -238,7 +238,7 @@ fn stiff_robertson_all_implicit() {
         "rate_rules":[],"events":[],"observables":[],"breakpoints":[]}"#;
     let c = Compiled::from_json(m).unwrap();
     let sel = [c.reg_of("A").unwrap(), c.reg_of("B").unwrap(), c.reg_of("C").unwrap()];
-    for meth in Method::ALL.iter().copied().filter(|m| m.implicit() && *m != Method::Lsoda) {
+    for meth in Method::ALL.iter().copied().filter(|m| m.implicit()) {
         let o = SimOptions { method: meth, rtol: 1e-8, atol: 1e-12, ..Default::default() };
         let r = c.simulate::<4>(None, &[0.0, 40.0], &sel, &o).unwrap_or_else(|e| panic!("{}: {e}", meth.name()));
         let (a, b, cc) = (r.values[1][0][0], r.values[1][1][0], r.values[1][2][0]);
@@ -250,4 +250,21 @@ fn stiff_robertson_all_implicit() {
         assert!((a - 0.7158270687).abs() < bound, "{}: A {a}", meth.name());
         assert!((cc - 0.2841637457).abs() < bound, "{}: C {cc}", meth.name());
     }
+}
+
+#[test]
+fn lsoda_coefficients() {
+    use pktcore::lsoda::{adams_constants, ell};
+    let close = |a: &[f64], b: &[f64]| a.len() == b.len() && a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-14);
+    // LSODE's fixed-step ℓ (Hindmarsh 1983)
+    assert!(close(&ell(false, 2), &[0.5, 1.0, 0.5]));
+    assert!(close(&ell(false, 3), &[5.0 / 12.0, 1.0, 0.75, 1.0 / 6.0]));
+    assert!(close(&ell(false, 4), &[3.0 / 8.0, 1.0, 11.0 / 12.0, 1.0 / 3.0, 1.0 / 24.0]));
+    assert!(close(&ell(true, 2), &[2.0 / 3.0, 1.0, 1.0 / 3.0]));
+    assert!(close(&ell(true, 3), &[6.0 / 11.0, 1.0, 6.0 / 11.0, 1.0 / 11.0]));
+    assert!(close(&ell(true, 5), &[60.0 / 137.0, 1.0, 225.0 / 274.0, 85.0 / 274.0, 15.0 / 274.0, 1.0 / 274.0]));
+    // Adams-Bashforth / -Moulton error constants
+    let (g, gs) = adams_constants(5);
+    assert!(close(&g[..6], &[1.0, 0.5, 5.0 / 12.0, 3.0 / 8.0, 251.0 / 720.0, 95.0 / 288.0]));
+    assert!(close(&gs[1..6], &[-0.5, -1.0 / 12.0, -1.0 / 24.0, -19.0 / 720.0, -3.0 / 160.0]));
 }
