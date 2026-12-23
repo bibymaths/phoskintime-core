@@ -44,6 +44,9 @@ pub struct SimOptions {
     /// Record the states at the start of every `record_states`-th accepted step and at the end (RK methods; for
     /// the adjoints); 0: none.
     pub record_states: usize,
+    /// Record the stage values of every accepted step (RK methods; the forward sensitivities read them instead of
+    /// recomputing the steps).
+    pub record_stages: bool,
     pub method: crate::rk::Method,
     pub controller: crate::rk::Controller,
     /// use the pre-generalisation SDIRK4 step (kept for the bit-identity test only)
@@ -63,6 +66,7 @@ impl Default for SimOptions {
             t0: 0.0,
             record_steps: false,
             record_states: 0,
+            record_stages: false,
             method: crate::rk::Method::Sdirk4,
             controller: crate::rk::Controller::default(),
             legacy_sdirk4: false,
@@ -1041,6 +1045,9 @@ pub struct SimResult<const W: usize> {
     pub step_log: Vec<(f64, f64)>,
     /// the states at the start of every accepted step, when recorded (RK methods)
     pub step_y: Vec<(usize, Vec<[f64; W]>)>,
+    /// the stage values of every accepted step and, last, its end state (before events), when recorded
+    /// (`record_stages`)
+    pub step_stages: Vec<Vec<Vec<[f64; W]>>>,
 }
 
 pub(crate) struct Work<const W: usize> {
@@ -1559,7 +1566,7 @@ impl Compiled {
         let mut next_change = 0;
 
         let mut res = SimResult { times: times.to_vec(), values: Vec::with_capacity(times.len()), steps: 0,
-            rejected: 0, newton_failures: 0, jac_evals: 0, newton_iters: 0, factor_secs: 0.0, steady: steady_info.clone(), lane_errors: vec![None; W], step_log: Vec::new(), step_y: Vec::new() };
+            rejected: 0, newton_failures: 0, jac_evals: 0, newton_iters: 0, factor_secs: 0.0, steady: steady_info.clone(), lane_errors: vec![None; W], step_log: Vec::new(), step_y: Vec::new(), step_stages: Vec::new() };
         let mut fired = vec![[false; W]; self.events.len()];
         // events at t0: a trigger true at t0 fires only when its initial value is false
         self.events_at(&mut w, t0, &ev_time, &mut fired, true);
@@ -1665,6 +1672,9 @@ impl Compiled {
                 if res.steps + res.rejected > o.max_steps {
                     return Err(CoreError::SolveFailed { lane: None, reason: "too many steps".into(), time: t });
                 }
+                if o.record_stages && !o.legacy_sdirk4 && w.stage_save.is_none() {
+                    w.stage_save = Some(vec![vec![[0.0; W]; self.n_states()]; tab.s]);
+                }
                 let step = if o.legacy_sdirk4 { self.try_step(&mut w, t, hh, o) } else { self.try_step_rk(&mut w, t, hh, o, &tab) };
                 match step {
                     Err(bad) => {
@@ -1698,6 +1708,12 @@ impl Compiled {
                             }
                             if o.record_steps {
                                 res.step_log.push((t, hh));
+                            }
+                            if let Some(sv) = w.stage_save.as_ref().filter(|_| o.record_stages) {
+                                // the stages, then the step's end state (before any event at the step's end)
+                                let mut st = sv.clone();
+                                st.push(w.y.clone());
+                                res.step_stages.push(st);
                             }
                             t = if last { stop } else { t + hh };
                             res.steps += 1;

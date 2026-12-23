@@ -237,12 +237,17 @@ impl Compiled {
             Some(c) => c.to_vec(),
             None => self.const_default.iter().map(|&v| [v; W]).collect(),
         };
-        let fo = SimOptions { record_steps: true, record_states: 1, ..o.clone() };
+        // the forward run records every accepted step, its start state, its stages and its end state: the tangents
+        // are those of the steps the forward run took (no recompute)
+        let fo = SimOptions { record_steps: true, record_states: 1, record_stages: true, ..o.clone() };
         let bc = |v: &[[f64; 1]]| -> Vec<[f64; W]> { v.iter().map(|x| [x[0]; W]).collect() };
         // the forward run: on one lane (bcast) or on all
         let c1: Vec<[f64; 1]> = c.iter().map(|v| [v[0]]).collect();
+        let mut fwd_stages1: Vec<Vec<Vec<[f64; 1]>>> = vec![];
+        let mut fwd_stages: Vec<Vec<Vec<[f64; W]>>> = vec![];
         let (fwd_values, steps, stored, stored1, forward_steps) = if bcast {
-            let f = self.simulate_changes::<1>(Some(&c1), &[], times, selections, &fo)?;
+            let mut f = self.simulate_changes::<1>(Some(&c1), &[], times, selections, &fo)?;
+            fwd_stages1 = std::mem::take(&mut f.step_stages);
             if let Some(e) = &f.lane_errors[0] {
                 return Err(CoreError::SolveFailed { lane: Some(0), reason: e.clone(), time: 0.0 });
             }
@@ -250,7 +255,8 @@ impl Compiled {
             let vals: Vec<Vec<[f64; W]>> = f.values.iter().map(|row| bc(row)).collect();
             (vals, f.step_log, std::collections::HashMap::new(), st, f.steps)
         } else {
-            let f = self.simulate_changes::<W>(Some(&c), &[], times, selections, &fo)?;
+            let mut f = self.simulate_changes::<W>(Some(&c), &[], times, selections, &fo)?;
+            fwd_stages = std::mem::take(&mut f.step_stages);
             if let Some(q) = f.lane_errors.iter().position(|e| e.is_some()) {
                 return Err(CoreError::SolveFailed { lane: Some(q), reason: f.lane_errors[q].clone().unwrap(), time: 0.0 });
             }
@@ -348,33 +354,20 @@ impl Compiled {
         let mut rhs_buf: Vec<[f64; W]> = vec![[0.0; W]; self.blocks.iter().map(|b| b.states.len()).max().unwrap_or(0)];
         let ones: Vec<Vec<f64>> = self.blocks.iter().map(|b| vec![1.0; b.states.len()]).collect();
         let mut dk: Vec<Vec<Vec<[f64; W]>>> = vec![vec![vec![[0.0; W]; ns]; np]; tab.s];
-        let failed = |t: f64| CoreError::SolveFailed { lane: None, reason: "sensitivities: recomputed step failed".into(), time: t };
+        let failed = |t: f64| CoreError::SolveFailed { lane: None, reason: "sensitivities: step not recorded".into(), time: t };
         for k in 0..n {
             let (t, h) = steps[k];
-            // the stages (the forward step recomputed), on one lane or on all
-            let (stages, y_end): (Vec<Vec<[f64; W]>>, Vec<[f64; W]>);
+            // the forward run's stages and end state (before events), on one lane or on all
+            let (mut stages, y_end): (Vec<Vec<[f64; W]>>, Vec<[f64; W]>);
             let mut stages1: Vec<Vec<[f64; 1]>> = vec![];
             if bcast {
-                let yk = &stored1[&k];
-                self.eval_at(&mut w1, t, yk);
-                w1.y.copy_from_slice(yk);
-                w1.have.iter_mut().for_each(|v| *v = false);
-                w1.stage_save = Some(vec![vec![[0.0; 1]; ns]; tab.s]);
-                let r = self.try_step_rk(&mut w1, t, h, &fo, &tab);
-                stages1 = w1.stage_save.take().unwrap();
-                r.map_err(|_| failed(t))?;
+                stages1 = std::mem::take(fwd_stages1.get_mut(k).ok_or_else(|| failed(t))?);
                 stages = vec![];
-                y_end = self.state_regs.iter().map(|&r| [w1.r[r as usize][0]; W]).collect();
+                let y1 = stages1.pop().ok_or_else(|| failed(t))?;
+                y_end = y1.iter().map(|v| [v[0]; W]).collect();
             } else {
-                let yk = &stored[&k];
-                self.eval_at(&mut w, t, yk);
-                w.y.copy_from_slice(yk);
-                w.have.iter_mut().for_each(|v| *v = false);
-                w.stage_save = Some(vec![vec![[0.0; W]; ns]; tab.s]);
-                let r = self.try_step_rk(&mut w, t, h, &fo, &tab);
-                stages = w.stage_save.take().unwrap();
-                r.map_err(|_| failed(t))?;
-                y_end = self.state_regs.iter().map(|&r| w.r[r as usize]).collect();
+                stages = std::mem::take(fwd_stages.get_mut(k).ok_or_else(|| failed(t))?);
+                y_end = stages.pop().ok_or_else(|| failed(t))?;
             }
             for st in 0..tab.s {
                 let g = h * tab.diag[st];

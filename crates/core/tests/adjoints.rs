@@ -425,5 +425,20 @@ fn forward_sensitivities_with_events() {
         }
         eprintln!("{} with events: sens vs FD rel {:.1e}", meth.name(), worst / scale);
         assert!(worst / scale < 1e-7, "{}: {:e}", meth.name(), worst / scale);
+        // directions on the lanes (one parameter set, its forward run on one lane) through the same events
+        let mut lw = 0.0f64;
+        for q in 0..2 {
+            let pq: Vec<f64> = p.iter().map(|v| v[q]).collect();
+            let (_, d) = c.jacobian_lanes::<4>(&pq, &[0, 1, 2], &ts, &sl, &o).unwrap();
+            for t in 0..ts.len() {
+                for j in 0..sl.len() {
+                    for i in 0..3 {
+                        lw = lw.max((d[t][j][i] - sv.dvalues[t][j][i][q]).abs());
+                    }
+                }
+            }
+        }
+        eprintln!("{} with events: lanes vs per-set rel {:.1e}", meth.name(), lw / scale);
+        assert!(lw / scale < 1e-9, "{}: {:e}", meth.name(), lw / scale);
     }
 }
