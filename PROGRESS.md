@@ -69,6 +69,10 @@
     FD noise floor 1.7e-7 > 1e-7; core within 1.3e-7 of the FD columns).
   - G3 best + rate: pass (core best 7.5e-8 below the reference's, 20/20 vs 18/20); core multistart wall 72 s on
     20 threads (not a G4 measurement).
+  - Same checks on the sequential, combinatorial and saturation runs (PhosKinTime v0.7.4 released): G2 objective
+    pass for all; Jacobian at the reference best pass for all; at θ_start sequential/combinatorial fail by FD
+    non-convergence (as distributive), saturation pass; G3 pass for all (saturation: core best 4.4e-7 lower,
+    rate 20/20 vs 3/20).
   - `.ref-env-074` = `.ref-env` pins + PhosKinTime v0.7.4 (aed9450) for this case only.
 - `deny.toml` (permissive licences only; `cargo deny check licenses` ok), `docs/LICENCES.md` generated.
 

@@ -5,8 +5,10 @@ a tolerance). Status is `pass`, `fail` or `not run`; each with its command and r
 not validation.
 
 Reference: PhosKinTime v0.7.3 (`decf22d`, `.ref-env`) where it can run the case. **tgfb_net_small_k1s10** cannot be
-built by v0.7.3; its reference is v0.7.4 (`aed9450`, `.ref-env-074`, same pins otherwise) — **pending owner
-confirmation**; until then the k1s10 results below are provisional.
+built by v0.7.3; its reference is v0.7.4 (`aed9450`, released 2026-12-23 on PyPI and GitHub; `.ref-env-074`, same
+pins otherwise) — **pending owner confirmation as the gate reference**; until then the k1s10 results are provisional.
+k1s10 = AKT1 and its 10 top sites (10 proteins, one site each, 30 states, 61 estimated ln θ, 210 measurements); four
+mechanism families, each its own PhosKinTime run (distributive = the rows without a family suffix).
 
 | Gate | Case | Status | Result file | Command |
 |---|---|---|---|---|
@@ -15,9 +17,13 @@ confirmation**; until then the k1s10 results below are provisional.
 | G2 objective | k1s10: θ_start, 20 sbmlsim fits, 20 core fits (41 points) | **pass** (41/41, worst 5.9e-9 vs 1e-8; objective, data, prior, per modality) | `gates/results/g2_objective_k1s10.json` | `.ref-env-074/bin/python gates/g2_objective.py ...` (in the file) |
 | G2 Jacobian | k1s10 at the reference best (start 13) | **pass** (61/61 columns, worst 3.4e-8 vs 1e-5) | `gates/results/g2_jacobian_k1s10.json` | `pktcore-fit jaccheck ...` (in the file) |
 | G2 Jacobian | k1s10 at θ_start | **fail** (60/61; one FD column does not converge: FD noise 1.7e-7 > the 1e-7 agreement rule; the core is within 1.3e-7 of each FD column) | `gates/results/g2_jacobian_k1s10.json` | same |
+| G2 objective | k1s10 sequential / combinatorial / saturation, 41 points each | **pass** (worst 5.9e-9 / 5.4e-9 / 6.6e-9) | `gates/results/g2_objective_k1s10_<family>.json` | in the files |
+| G2 Jacobian | same families, at the reference best | **pass** (61/61 each, worst 3.4e-8 / 3.4e-8 / 3.3e-8) | `gates/results/g2_jacobian_k1s10_<family>.json` | in the files |
+| G2 Jacobian | same families, at θ_start | sequential **fail** (60/61), combinatorial **fail** (59/61), saturation **pass** (61/61, 8.7e-8); every fail = an FD column that never converges (successive changes 1.1e-7..3.1e-7 > 1e-7), core within 6e-8..2.4e-7 of those FD columns | same | in the files |
 | G2 | state / parameter / observable order; PhosKinTime goldens | not run | — | — |
 | G3 | k1s10, 20 starts (the reference's own x0), best objective + convergence rate, both scored by PhosKinTime's objective at 1e-10 | **pass** (best: core 0.0357690009766 vs ref 0.0357690036716, −7.5e-8 rel; rate 20/20 vs 18/20) | `gates/results/g3_fit_k1s10.json` | `python3 gates/g3_fit.py ...` (in the file) |
-| G3 | k1s10 fitted parameters, profiles, Laplace, MCMC | not run | — | — |
+| G3 | k1s10 sequential / combinatorial / saturation, same protocol | **pass** (best rel −7.5e-8 / −7.7e-8 / −4.4e-7; rate 20/20 each vs 18/20 / 17/20 / 3/20) | `gates/results/g3_fit_k1s10_<family>.json` | in the files |
+| G3 | k1s10 fitted parameters, profiles, Laplace, MCMC | not run (no reference: the PhosKinTime uncertainty runs for k1s10 were cancelled by the owner) | — | — |
 | G3 | shape B, tgfb_net_measured, TNBC | not run | — | — |
 | G4 | speed / memory vs `bench/baseline_scipy.py` | not run | — | — |
 | G5 | robustness | not run | — | — |
@@ -26,6 +32,8 @@ confirmation**; until then the k1s10 results below are provisional.
 Notes
 - G3 k1s10: the core fit ran sdirk4 at rtol = atol = 1e-8 (the reference fit's tolerances), basin TRF with
   ftol = xtol = gtol = 1e-12 and 100·n_x evaluations, 20 threads, wall 72 s. The reference's start 10 exhausted its
-  budget and start 18 reports convergence 3.9e-6 above its best. This is **not** a speed comparison (G4).
+  budget and start 18 reports convergence 3.9e-6 above its best. Family fits: wall 79 / 75 / 57 s. These are
+  **not** speed comparisons (G4). Saturation: the reference reports 20/20 converged, but only 3 starts end within
+  1e-6 of its best. Distributive, sequential and combinatorial are one model here (one site per protein).
 - G2 Jacobian at θ_start: a fail under the fixed protocol; whether the protocol's FD convergence rule should allow
   for the FD noise floor is the owner's decision. The trace is in the result file.
