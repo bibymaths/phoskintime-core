@@ -41,6 +41,9 @@ pub struct SimOptions {
     pub t0: f64,
     /// Record the accepted steps (for a replay on the same discretisation).
     pub record_steps: bool,
+    /// Record the states at the start of every `record_states`-th accepted step and at the end (RK methods; for
+    /// the adjoints); 0: none.
+    pub record_states: usize,
     pub method: crate::rk::Method,
     pub controller: crate::rk::Controller,
     /// use the pre-generalisation SDIRK4 step (kept for the bit-identity test only)
@@ -59,6 +62,7 @@ impl Default for SimOptions {
             newton_tol: 1e-3,
             t0: 0.0,
             record_steps: false,
+            record_states: 0,
             method: crate::rk::Method::Sdirk4,
             controller: crate::rk::Controller::default(),
             legacy_sdirk4: false,
@@ -85,6 +89,11 @@ pub struct Block {
     /// block's states can move in (r < n: the block has n - r conservation laws)
     pub(crate) range_basis: Vec<f64>,
     pub(crate) range_rank: usize,
+    /// reverse mode: λ (in the adjoint registers of the block's rates) through the rates to everything they read
+    /// except the block's own states (whose part is the block Jacobian, J_bb^T λ)
+    pub(crate) val_adj: Vec<Ins>,
+    /// reverse mode: the adjoints of the assignments homed in the block to everything they read
+    pub(crate) post_adj: Vec<Ins>,
 }
 
 /// Blocks above this size are factored with faer's sparse LU, one lane at a time; smaller ones with the dense
@@ -228,6 +237,13 @@ pub struct Compiled {
     pub(crate) all_tape: Vec<Ins>,
     /// start from the rest state (model "steady_state")
     pub steady: Option<crate::model::SteadyStateSpec>,
+    /// adjoint register of a state, assignment, constant or rate register
+    pub(crate) adj_of: HashMap<u32, u32>,
+    /// every adjoint register (zeroed before a sweep)
+    pub(crate) adj_regs: Vec<u32>,
+    /// reverse mode of the time tape (drive assignments -> constants) and of the initial values (-> constants)
+    pub(crate) time_adj: Vec<Ins>,
+    pub(crate) init_adj: Vec<Ins>,
     pub blocks: Vec<Block>,
     events: Vec<TimeEvent>,
     pub breakpoints: Vec<f64>,
@@ -587,6 +603,8 @@ impl Compiled {
                 sparse,
                 range_basis,
                 range_rank,
+                val_adj: vec![],
+                post_adj: vec![],
             });
         }
 
@@ -748,6 +766,48 @@ impl Compiled {
             }
         }
 
+        // reverse-mode tapes (vector-Jacobian products over the blocks, for the adjoints)
+        let mut adj_of: HashMap<u32, u32> = HashMap::new();
+        let mut adj_regs = vec![];
+        for &r in state_regs.iter().chain(&assign_regs).chain(&const_regs).chain(&freg) {
+            let a = regs.named(&format!("__adj{r}"));
+            adj_of.insert(r, a);
+            adj_regs.push(a);
+        }
+        let const_set: HashSet<u32> = const_regs.iter().copied().collect();
+        let time_assign: Vec<u32> = a_order.iter().filter(|&&i| home[i].is_none()).map(|&i| assign_regs[i]).collect();
+        for (bp, blk) in blocks.iter_mut().enumerate() {
+            let own: HashSet<u32> = blk.sreg.iter().copied().collect();
+            let mut b = Builder::new(&mut regs);
+            b.ins = blk.inner_val.clone();
+            let n = b.ins.len();
+            let seeds: Vec<(u32, u32)> = blk.freg.iter().map(|&f| (f, adj_of[&f])).collect();
+            b.adjoint(0..n, &seeds, &|r| if own.contains(&r) { None } else { adj_of.get(&r).copied() });
+            blk.val_adj = b.finish();
+            let mut b = Builder::new(&mut regs);
+            b.ins = blk.post.clone();
+            let n = b.ins.len();
+            let seeds: Vec<(u32, u32)> = a_order
+                .iter()
+                .filter(|&&i| home[i] == Some(bp))
+                .map(|&i| (assign_regs[i], adj_of[&assign_regs[i]]))
+                .collect();
+            b.adjoint(0..n, &seeds, &|r| adj_of.get(&r).copied());
+            blk.post_adj = b.finish();
+        }
+        let mut b = Builder::new(&mut regs);
+        b.ins = time_tape.clone();
+        let n = b.ins.len();
+        let seeds: Vec<(u32, u32)> = time_assign.iter().map(|&r| (r, adj_of[&r])).collect();
+        b.adjoint(0..n, &seeds, &|r| adj_of.get(&r).copied());
+        let time_adj = b.finish();
+        let mut b = Builder::new(&mut regs);
+        b.ins = init_tape.clone();
+        let n = b.ins.len();
+        let seeds: Vec<(u32, u32)> = state_regs.iter().map(|&r| (r, adj_of[&r])).collect();
+        b.adjoint(0..n, &seeds, &|r| if const_set.contains(&r) { adj_of.get(&r).copied() } else { None });
+        let init_adj = b.finish();
+
         // every register index of every tape is inside the register file (the lane kernels rely on it)
         let nreg = regs.n;
         let tapes_ok = [&init_tape, &time_tape, &all_tape].iter().all(|t| lanes::check_tape(t, nreg))
@@ -755,7 +815,11 @@ impl Compiled {
                 lanes::check_tape(&b.inner_jac, nreg)
                     && lanes::check_tape(&b.inner_val, nreg)
                     && lanes::check_tape(&b.post, nreg)
+                    && lanes::check_tape(&b.val_adj, nreg)
+                    && lanes::check_tape(&b.post_adj, nreg)
             })
+            && lanes::check_tape(&time_adj, nreg)
+            && lanes::check_tape(&init_adj, nreg)
             && events.iter().all(|e| lanes::check_tape(&e.time_tape, nreg) && lanes::check_tape(&e.value_tape, nreg));
         if !tapes_ok {
             return Err(CoreError::Invalid("internal: a tape register is outside the register file".into()));
@@ -783,6 +847,10 @@ impl Compiled {
             events,
             breakpoints,
             steady: model.steady_state.clone(),
+            adj_of,
+            adj_regs,
+            time_adj,
+            init_adj,
             max_block,
             block_of_state,
             const_reads_blocks,
@@ -797,6 +865,10 @@ impl Compiled {
     /// Register of a symbol (state, assignment, constant, discrete variable, or "time").
     pub fn reg_of(&self, name: &str) -> Option<u32> {
         self.regs.get(name)
+    }
+
+    pub fn n_events(&self) -> usize {
+        self.events.len()
     }
 
     pub fn n_states(&self) -> usize {
@@ -860,6 +932,8 @@ pub struct SimResult<const W: usize> {
     pub steady: Option<crate::steady::SteadyInfo<W>>,
     /// accepted steps (t, h) when recorded
     pub step_log: Vec<(f64, f64)>,
+    /// the states at the start of every accepted step, when recorded (RK methods)
+    pub step_y: Vec<(usize, Vec<[f64; W]>)>,
 }
 
 pub(crate) struct Work<const W: usize> {
@@ -882,6 +956,8 @@ pub(crate) struct Work<const W: usize> {
     pub(crate) factor_secs: f64,
     pub(crate) col: Vec<f64>,
     pub(crate) vals: Vec<f64>,
+    /// when Some: the stage values Y_s of the last RK step (for the discrete adjoint)
+    pub(crate) stage_save: Option<Vec<Vec<[f64; W]>>>,
 }
 
 #[inline]
@@ -923,6 +999,7 @@ impl Compiled {
             factor_secs: 0.0,
             col: vec![0.0; nb],
             vals: vec![0.0; self.blocks.iter().filter_map(|b| b.sparse.as_ref()).map(|s| s.pattern.row_idx().len()).max().unwrap_or(0)],
+            stage_save: None,
         }
     }
 
@@ -1373,7 +1450,7 @@ impl Compiled {
         let mut next_change = 0;
 
         let mut res = SimResult { times: times.to_vec(), values: Vec::with_capacity(times.len()), steps: 0,
-            rejected: 0, newton_failures: 0, jac_evals: 0, newton_iters: 0, factor_secs: 0.0, steady: steady_info.clone(), lane_errors: vec![None; W], step_log: Vec::new() };
+            rejected: 0, newton_failures: 0, jac_evals: 0, newton_iters: 0, factor_secs: 0.0, steady: steady_info.clone(), lane_errors: vec![None; W], step_log: Vec::new(), step_y: Vec::new() };
         let mut fired = vec![[false; W]; self.events.len()];
         // events at t0: a trigger true at t0 fires only when its initial value is false
         self.events_at(&mut w, t0, &ev_time, &mut fired, true);
@@ -1501,6 +1578,9 @@ impl Compiled {
                             ctl.factor(em, prev_err, accept, last_rejected, tab.err_order)
                         };
                         if accept {
+                            if o.record_states > 0 && res.steps % o.record_states == 0 {
+                                res.step_y.push((res.steps, w.y.clone()));
+                            }
                             for i in 0..self.n_states() {
                                 w.y[i] = w.r[self.state_regs[i] as usize];
                             }
@@ -1545,6 +1625,9 @@ impl Compiled {
                 record(&w, &mut res);
                 next_out += 1;
             }
+        }
+        if o.record_states > 0 {
+            res.step_y.push((res.steps, w.y.clone()));
         }
         res.jac_evals = w.jac_evals;
         res.newton_iters = w.newton_iters;

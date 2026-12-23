@@ -1,0 +1,857 @@
+//! Gradients of a loss on the outputs with respect to the constants (parameters) and the initial states.
+//!
+//! - [`Adjoint::Discrete`]: the exact adjoint of the Runge-Kutta discretisation (discretise-then-optimise, as
+//!   diffrax's `RecursiveCheckpointAdjoint`): backward through every step and stage. Implicit stages need
+//!   `(I - g J)^T ν = k̄`, solved block by block in reverse topological order (transposed block factors, off-
+//!   diagonal couplings by the blocks' reverse-mode tapes); `J^T ν` then is `(ν - k̄) / g`. Checkpoints
+//!   ([`Checkpoint`]): every step stored, every K-th step stored (segments recomputed), or recursive bisection
+//!   (O(log N) stored states, O(N log N) recomputed steps).
+//! - [`Adjoint::Interpolated`]: the continuous adjoint `λ' = -J^T λ`, `μ' = -f_p^T λ` solved backward with an
+//!   implicit DIRK on the transposed block solves (stiff-capable), the forward solution from cubic Hermite
+//!   interpolation of the stored steps (as CVODES).
+//! - [`Adjoint::Backsolve`]: diffrax's `BacksolveAdjoint`: y, λ and μ integrated backward together with an
+//!   explicit method (no stored trajectory; unreliable for stiff or dissipative systems, as diffrax warns).
+//!
+//! Vector-Jacobian products run on the reverse-mode tapes over the lanes: every parameter set of the batch gets
+//! its gradient in the same sweep. Step sizes are not differentiated (as diffrax). Not yet: events, timed
+//! changes and steady-state starts with adjoints (refused by name).
+
+use crate::error::CoreError;
+use crate::lanes;
+use crate::multistep::ShiftLu;
+use crate::rk::{Method, Tableau};
+use crate::solver::{Compiled, SimOptions, Work};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Checkpoint {
+    /// the state at the start of every step
+    All,
+    /// every K-th step; the steps between are recomputed once
+    Every(usize),
+    /// only the start: recursive bisection
+    Bisection,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Adjoint {
+    Discrete(Checkpoint),
+    Interpolated,
+    Backsolve,
+}
+
+pub struct Gradient<const W: usize> {
+    /// forward outputs (times x selections)
+    pub values: Vec<Vec<[f64; W]>>,
+    pub loss: [f64; W],
+    /// dL / d constant, in `const_ids` order
+    pub grad: Vec<[f64; W]>,
+    /// dL / d y0 (the states after the initial assignments)
+    pub grad_y0: Vec<[f64; W]>,
+    pub forward_steps: usize,
+    pub backward_steps: usize,
+    /// forward steps recomputed by the checkpoint schedule (stage recomputation of each backward step excluded)
+    pub recomputed_steps: usize,
+    /// largest number of states held at once by the checkpoint schedule
+    pub stored_states: usize,
+}
+
+/// Per-block transposed factors for the backward implicit solves.
+struct TBlocks<const W: usize> {
+    lu: Vec<ShiftLu<W>>,
+    tent: Vec<Vec<(u32, u32)>>,
+    vals: Vec<Vec<[f64; W]>>,
+    scratch: Vec<f64>,
+    col: Vec<f64>,
+}
+
+/// The loss: outputs (times x selections) -> (loss per lane, dL/d output).
+pub type Loss<'a, const W: usize> = &'a dyn Fn(&[Vec<[f64; W]>]) -> ([f64; W], Vec<Vec<[f64; W]>>);
+
+impl Compiled {
+    /// Registers at (t, y): states, every assignment, every rate (in the rate registers).
+    pub(crate) fn eval_at<const W: usize>(&self, w: &mut Work<W>, t: f64, y: &[[f64; W]]) {
+        w.r[0] = [t; W];
+        for (i, &reg) in self.state_regs.iter().enumerate() {
+            w.r[reg as usize] = y[i];
+        }
+        lanes::eval::<W>(&self.time_tape, &mut w.r);
+        for blk in &self.blocks {
+            lanes::eval::<W>(&blk.inner_val, &mut w.r);
+            lanes::eval::<W>(&blk.post, &mut w.r);
+        }
+    }
+
+    fn rates_now<const W: usize>(&self, w: &Work<W>, f: &mut [[f64; W]]) {
+        for blk in &self.blocks {
+            for (k, &s) in blk.states.iter().enumerate() {
+                f[s] = w.r[blk.freg[k] as usize];
+            }
+        }
+    }
+
+    fn zero_adj<const W: usize>(&self, w: &mut Work<W>) {
+        for &a in &self.adj_regs {
+            w.r[a as usize] = [0.0; W];
+        }
+    }
+
+    fn adj<const W: usize>(&self, w: &Work<W>, reg: u32) -> [f64; W] {
+        w.r[self.adj_of[&reg] as usize]
+    }
+
+    fn collect<const W: usize>(&self, w: &Work<W>, ybar: Option<&mut [[f64; W]]>, pbar: &mut [[f64; W]]) {
+        if let Some(yb) = ybar {
+            for (i, &reg) in self.state_regs.iter().enumerate() {
+                let a = self.adj(w, reg);
+                for q in 0..W {
+                    yb[i][q] += a[q];
+                }
+            }
+        }
+        for (c, &reg) in self.const_regs.iter().enumerate() {
+            let a = self.adj(w, reg);
+            for q in 0..W {
+                pbar[c][q] += a[q];
+            }
+        }
+    }
+
+    /// ybar += J^T λ, pbar += f_p^T λ at the current registers (see `eval_at`).
+    pub(crate) fn vjp<const W: usize>(&self, w: &mut Work<W>, lam: &[[f64; W]], ybar: &mut [[f64; W]], pbar: &mut [[f64; W]]) {
+        self.zero_adj(w);
+        for blk in &self.blocks {
+            for (k, &s) in blk.states.iter().enumerate() {
+                w.r[self.adj_of[&blk.freg[k]] as usize] = lam[s];
+            }
+        }
+        for blk in self.blocks.iter().rev() {
+            lanes::eval::<W>(&blk.post_adj, &mut w.r);
+            lanes::eval::<W>(&blk.val_adj, &mut w.r);
+            // the block's own part: J_bb^T λ_b
+            lanes::eval::<W>(&blk.inner_jac, &mut w.r);
+            for (e, &(i, j)) in blk.jent.iter().enumerate() {
+                let jv = w.r[blk.jreg[e] as usize];
+                let li = lam[blk.states[i as usize]];
+                let a = self.adj_of[&blk.sreg[j as usize]] as usize;
+                for q in 0..W {
+                    w.r[a][q] += jv[q] * li[q];
+                }
+            }
+        }
+        lanes::eval::<W>(&self.time_adj, &mut w.r);
+        self.collect(w, Some(ybar), pbar);
+    }
+
+    /// Adjoint of the outputs at the current registers: ybar += d(seed . selections)/dy, pbar += .../dp.
+    fn out_adj<const W: usize>(&self, w: &mut Work<W>, sel: &[u32], seed: &[[f64; W]], ybar: &mut [[f64; W]], pbar: &mut [[f64; W]]) {
+        self.zero_adj(w);
+        let mut direct_p: Vec<(usize, [f64; W])> = vec![];
+        for (j, &reg) in sel.iter().enumerate() {
+            if let Some(c) = self.const_regs.iter().position(|&r| r == reg) {
+                direct_p.push((c, seed[j]));
+                continue;
+            }
+            if let Some(&a) = self.adj_of.get(&reg) {
+                for q in 0..W {
+                    w.r[a as usize][q] += seed[j][q];
+                }
+            }
+        }
+        // constants selected directly are not propagated twice
+        for &(c, _) in &direct_p {
+            w.r[self.adj_of[&self.const_regs[c]] as usize] = [0.0; W];
+        }
+        for blk in self.blocks.iter().rev() {
+            lanes::eval::<W>(&blk.post_adj, &mut w.r);
+        }
+        lanes::eval::<W>(&self.time_adj, &mut w.r);
+        self.collect(w, Some(ybar), pbar);
+        for (c, v) in direct_p {
+            for q in 0..W {
+                pbar[c][q] += v[q];
+            }
+        }
+    }
+
+    fn tblocks<const W: usize>(&self) -> Result<TBlocks<W>, CoreError> {
+        let mut lu = vec![];
+        let mut tent = vec![];
+        let mut vals = vec![];
+        for blk in &self.blocks {
+            let t: Vec<(u32, u32)> = blk.jent.iter().map(|&(i, j)| (j, i)).collect();
+            let n = blk.states.len();
+            lu.push(ShiftLu::new(n, &t, n <= crate::solver::DENSE_MAX)?);
+            vals.push(vec![[0.0; W]; t.len()]);
+            tent.push(t);
+        }
+        Ok(TBlocks { lu, tent, vals, scratch: vec![], col: vec![] })
+    }
+
+    /// Solve (I - g J)^T ν = k̄ at the current registers; rbar = J^T ν = (ν - k̄) / g; pbar += f_p^T ν.
+    fn tsolve<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        tb: &mut TBlocks<W>,
+        g: f64,
+        kbar: &[[f64; W]],
+        nu: &mut [[f64; W]],
+        rbar: &mut [[f64; W]],
+        pbar: &mut [[f64; W]],
+    ) -> Result<(), CoreError> {
+        self.zero_adj(w);
+        for (bi, blk) in self.blocks.iter().enumerate().rev() {
+            let n = blk.states.len();
+            lanes::eval::<W>(&blk.post_adj, &mut w.r);
+            lanes::eval::<W>(&blk.inner_jac, &mut w.r);
+            for e in 0..blk.jent.len() {
+                let jv = w.r[blk.jreg[e] as usize];
+                tb.vals[bi][e] = jv.map(|x| -g * x);
+            }
+            let ones = vec![1.0; n];
+            let ok = tb.lu[bi].factor(&tb.tent[bi], &ones, &tb.vals[bi], &mut tb.scratch);
+            if let Some(q) = ok.iter().position(|&o| !o) {
+                return Err(CoreError::SolveFailed { lane: Some(q), reason: "adjoint: singular I - gJ".into(), time: w.r[0][0] });
+            }
+            let mut rhs: Vec<[f64; W]> = blk
+                .states
+                .iter()
+                .enumerate()
+                .map(|(k, &s)| {
+                    let a = w.r[self.adj_of[&blk.sreg[k]] as usize];
+                    std::array::from_fn(|q| kbar[s][q] + g * a[q])
+                })
+                .collect();
+            tb.lu[bi].solve(&mut rhs, &mut tb.col);
+            for (k, &s) in blk.states.iter().enumerate() {
+                nu[s] = rhs[k];
+                w.r[self.adj_of[&blk.freg[k]] as usize] = rhs[k];
+            }
+            // J_bb^T ν_b into the block's own states, then ν through the rates to everything else they read
+            for (e, &(i, j)) in blk.jent.iter().enumerate() {
+                let jv = w.r[blk.jreg[e] as usize];
+                let ni = rhs[i as usize];
+                let a = self.adj_of[&blk.sreg[j as usize]] as usize;
+                for q in 0..W {
+                    w.r[a][q] += jv[q] * ni[q];
+                }
+            }
+            lanes::eval::<W>(&blk.val_adj, &mut w.r);
+        }
+        lanes::eval::<W>(&self.time_adj, &mut w.r);
+        self.collect(w, None, pbar);
+        // rbar = J^T ν (= (ν - k̄) / g, without the cancellation)
+        for (i, &reg) in self.state_regs.iter().enumerate() {
+            rbar[i] = self.adj(w, reg);
+        }
+        Ok(())
+    }
+
+    /// dL/dp of the initial values: pbar += (dy0/dp)^T ȳ0.
+    fn init_adj_into<const W: usize>(&self, w: &mut Work<W>, consts: &[[f64; W]], ybar0: &[[f64; W]], pbar: &mut [[f64; W]], t0: f64) -> Result<(), CoreError> {
+        self.start(w, Some(consts), t0)?;
+        self.zero_adj(w);
+        for (i, &reg) in self.state_regs.iter().enumerate() {
+            w.r[self.adj_of[&reg] as usize] = ybar0[i];
+        }
+        lanes::eval::<W>(&self.init_adj, &mut w.r);
+        for (c, &reg) in self.const_regs.iter().enumerate() {
+            let a = self.adj(w, reg);
+            for q in 0..W {
+                pbar[c][q] += a[q];
+            }
+        }
+        Ok(())
+    }
+
+    /// Gradient of `loss(outputs)` with respect to the constants and the initial states.
+    pub fn gradient<const W: usize>(
+        &self,
+        consts: Option<&[[f64; W]]>,
+        times: &[f64],
+        selections: &[u32],
+        o: &SimOptions,
+        method: Adjoint,
+        loss: Loss<'_, W>,
+    ) -> Result<Gradient<W>, CoreError> {
+        if self.n_events() > 0 {
+            return Err(CoreError::unsupported("gradient (adjoint) with events", "events"));
+        }
+        if self.steady.is_some() {
+            return Err(CoreError::unsupported("gradient (adjoint) from a steady-state start", "steady_state"));
+        }
+        let c: Vec<[f64; W]> = match consts {
+            Some(c) => c.to_vec(),
+            None => self.const_default.iter().map(|&v| [v; W]).collect(),
+        };
+        let tab = match method {
+            Adjoint::Backsolve => None,
+            _ => Some(o.method.tableau().ok_or_else(|| {
+                CoreError::Input(format!("the discrete/interpolated adjoint needs a Runge-Kutta method, not {}", o.method.name()))
+            })?),
+        };
+        let stride = match method {
+            Adjoint::Discrete(Checkpoint::All) | Adjoint::Interpolated => 1,
+            Adjoint::Discrete(Checkpoint::Every(k)) => k.max(1),
+            Adjoint::Discrete(Checkpoint::Bisection) => usize::MAX,
+            Adjoint::Backsolve => usize::MAX,
+        };
+        let fo = SimOptions { record_steps: true, record_states: stride, ..o.clone() };
+        let fwd = self.simulate_changes::<W>(Some(&c), &[], times, selections, &fo)?;
+        if let Some(q) = fwd.lane_errors.iter().position(|e| e.is_some()) {
+            return Err(CoreError::SolveFailed { lane: Some(q), reason: fwd.lane_errors[q].clone().unwrap(), time: 0.0 });
+        }
+        let (lval, seeds) = loss(&fwd.values);
+        if seeds.len() != times.len() || seeds.iter().any(|s| s.len() != selections.len()) {
+            return Err(CoreError::Input("loss gradient must have one row per time and one entry per selection".into()));
+        }
+        let ns = self.n_states();
+        let np = self.const_regs.len();
+        let mut g = Gradient {
+            values: fwd.values.clone(),
+            loss: lval,
+            grad: vec![[0.0; W]; np],
+            grad_y0: vec![[0.0; W]; ns],
+            forward_steps: fwd.steps,
+            backward_steps: 0,
+            recomputed_steps: 0,
+            stored_states: fwd.step_y.len(),
+        };
+        let mut w = self.work::<W>();
+        self.start(&mut w, Some(&c), o.t0)?;
+        let steps: Vec<(f64, f64)> = fwd.step_log.clone();
+        let n = steps.len();
+        let t_end = steps.last().map(|s| s.0 + s.1).unwrap_or(o.t0);
+        // outputs per step end (index of the step ending there; n_steps for none: before the first step = t0)
+        let mut outs_at: Vec<Vec<usize>> = vec![vec![]; n + 1];
+        for (k, &t) in times.iter().enumerate() {
+            if t <= o.t0 {
+                outs_at[0].push(k);
+            } else {
+                let tl = t - 1e-14 * t.abs();
+                let idx = steps.partition_point(|s| s.0 + s.1 < tl);
+                outs_at[(idx + 1).min(n)].push(k);
+            }
+        }
+        let stored: std::collections::HashMap<usize, Vec<[f64; W]>> = fwd.step_y.iter().cloned().collect();
+        let mut ybar = vec![[0.0f64; W]; ns];
+        match method {
+            Adjoint::Discrete(cp) => {
+                let tab = tab.unwrap();
+                let mut tb = self.tblocks::<W>()?;
+                let mut ctx = Disc { tab: &tab, steps: &steps, o, outs_at: &outs_at, seeds: &seeds, sel: selections };
+                let yn = stored.get(&n).cloned().ok_or_else(|| CoreError::Input("internal: final state not recorded".into()))?;
+                self.add_outputs(&mut w, &ctx, n, &yn, &mut ybar, &mut g.grad);
+                let y0 = stored[&0].clone();
+                match cp {
+                    Checkpoint::All => {
+                        for k in (0..n).rev() {
+                            self.back_step(&mut w, &mut tb, &mut ctx, k, &stored[&k], &mut ybar, &mut g)?;
+                        }
+                    }
+                    Checkpoint::Every(kk) => {
+                        let kk = kk.max(1);
+                        let mut seg_end = n;
+                        let mut start = ((n - usize::from(n > 0)) / kk) * kk;
+                        loop {
+                            // states of [start, seg_end) from the checkpoint at start
+                            let mut seg = vec![stored[&start].clone()];
+                            for k in start..seg_end.saturating_sub(1) {
+                                let y = self.advance(&mut w, &ctx, k, seg.last().unwrap())?;
+                                g.recomputed_steps += 1;
+                                seg.push(y);
+                            }
+                            g.stored_states = g.stored_states.max(stored.len() + seg.len());
+                            for k in (start..seg_end).rev() {
+                                self.back_step(&mut w, &mut tb, &mut ctx, k, &seg[k - start], &mut ybar, &mut g)?;
+                            }
+                            if start == 0 {
+                                break;
+                            }
+                            seg_end = start;
+                            start -= kk;
+                        }
+                    }
+                    Checkpoint::Bisection => {
+                        let mut depth = 0usize;
+                        self.bisect(&mut w, &mut tb, &mut ctx, 0, n, y0.clone(), &mut ybar, &mut g, 1, &mut depth)?;
+                        g.stored_states = depth + 1;
+                    }
+                }
+                if n > 0 {
+                    self.add_outputs(&mut w, &ctx, 0, &y0, &mut ybar, &mut g.grad);
+                }
+            }
+            Adjoint::Interpolated => {
+                let tab = tab.unwrap();
+                ybar = self.interpolated(&mut w, &tab, &steps, &stored, times, selections, &seeds, o, t_end, &mut g)?;
+            }
+            Adjoint::Backsolve => {
+                let yn = stored.get(&n).cloned().ok_or_else(|| CoreError::Input("internal: final state not recorded".into()))?;
+                ybar = self.backsolve(&mut w, &yn, times, selections, &seeds, o, t_end, &mut g)?;
+            }
+        }
+        g.grad_y0 = ybar.clone();
+        self.init_adj_into(&mut w, &c, &ybar, &mut g.grad, o.t0)?;
+        Ok(g)
+    }
+
+    fn add_outputs<const W: usize>(&self, w: &mut Work<W>, d: &Disc<W>, at: usize, y: &[[f64; W]], ybar: &mut [[f64; W]], pbar: &mut [[f64; W]]) {
+        if d.outs_at[at].is_empty() {
+            return;
+        }
+        let t = if at == 0 { d.o.t0 } else { d.steps[at - 1].0 + d.steps[at - 1].1 };
+        self.eval_at(w, t, y);
+        for &k in &d.outs_at[at] {
+            self.out_adj(w, d.sel, &d.seeds[k], ybar, pbar);
+        }
+    }
+
+    /// The state after step k from its start y (the step recomputed with the forward step size, fresh factors).
+    fn advance<const W: usize>(&self, w: &mut Work<W>, d: &Disc<W>, k: usize, y: &[[f64; W]]) -> Result<Vec<[f64; W]>, CoreError> {
+        let (t, h) = d.steps[k];
+        self.eval_at(w, t, y);
+        w.y.copy_from_slice(y);
+        w.have.iter_mut().for_each(|v| *v = false);
+        w.stage_save = None;
+        self.try_step_rk(w, t, h, d.o, d.tab)
+            .map_err(|_| CoreError::SolveFailed { lane: None, reason: "adjoint: recomputed step failed".into(), time: t })?;
+        Ok(self.state_regs.iter().map(|&r| w.r[r as usize]).collect())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn bisect<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        tb: &mut TBlocks<W>,
+        d: &mut Disc<W>,
+        a: usize,
+        b: usize,
+        ya: Vec<[f64; W]>,
+        ybar: &mut [[f64; W]],
+        g: &mut Gradient<W>,
+        level: usize,
+        depth: &mut usize,
+    ) -> Result<(), CoreError> {
+        *depth = (*depth).max(level);
+        if b <= a {
+            return Ok(());
+        }
+        if b - a == 1 {
+            return self.back_step(w, tb, d, a, &ya, ybar, g);
+        }
+        let m = (a + b) / 2;
+        let mut y = ya.clone();
+        for k in a..m {
+            y = self.advance(w, d, k, &y)?;
+            g.recomputed_steps += 1;
+        }
+        self.bisect(w, tb, d, m, b, y, ybar, g, level + 1, depth)?;
+        self.bisect(w, tb, d, a, m, ya, ybar, g, level + 1, depth)
+    }
+
+    /// Backward through step k (from y_k): ybar (adjoint of y_{k+1}) becomes the adjoint of y_k; the outputs at
+    /// y_k (the step's start) are added.
+    #[allow(clippy::too_many_arguments)]
+    fn back_step<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        tb: &mut TBlocks<W>,
+        d: &mut Disc<W>,
+        k: usize,
+        yk: &[[f64; W]],
+        ybar: &mut [[f64; W]],
+        g: &mut Gradient<W>,
+    ) -> Result<(), CoreError> {
+        let tab = d.tab;
+        let (t, h) = d.steps[k];
+        let ns = self.n_states();
+        // recompute the stages
+        self.eval_at(w, t, yk);
+        w.y.copy_from_slice(yk);
+        w.have.iter_mut().for_each(|v| *v = false);
+        w.stage_save = Some(vec![vec![[0.0; W]; ns]; tab.s]);
+        let r = self.try_step_rk(w, t, h, d.o, tab);
+        let stages = w.stage_save.take().unwrap();
+        r.map_err(|_| CoreError::SolveFailed { lane: None, reason: "adjoint: recomputed step failed".into(), time: t })?;
+        let mut kbar: Vec<Vec<[f64; W]>> = (0..tab.s).map(|s| ybar.iter().map(|v| v.map(|x| h * tab.b[s] * x)).collect()).collect();
+        let mut rbar = vec![[0.0f64; W]; ns];
+        let mut nu = vec![[0.0f64; W]; ns];
+        for s in (0..tab.s).rev() {
+            self.eval_at(w, t + tab.c[s] * h, &stages[s]);
+            for v in rbar.iter_mut() {
+                *v = [0.0; W];
+            }
+            if tab.diag[s] == 0.0 {
+                let ks = kbar[s].clone();
+                self.vjp(w, &ks, &mut rbar, &mut g.grad);
+            } else {
+                let gg = h * tab.diag[s];
+                let ks = kbar[s].clone();
+                self.tsolve(w, tb, gg, &ks, &mut nu, &mut rbar, &mut g.grad)?;
+            }
+            for i in 0..ns {
+                for q in 0..W {
+                    ybar[i][q] += rbar[i][q];
+                }
+            }
+            for l in 0..s {
+                let a = tab.a[s][l];
+                if a == 0.0 {
+                    continue;
+                }
+                for i in 0..ns {
+                    for q in 0..W {
+                        kbar[l][i][q] += h * a * rbar[i][q];
+                    }
+                }
+            }
+        }
+        g.backward_steps += 1;
+        if k > 0 {
+            self.add_outputs(w, d, k, yk, ybar, &mut g.grad);
+        }
+        Ok(())
+    }
+}
+
+struct Disc<'a, const W: usize> {
+    tab: &'a Tableau,
+    steps: &'a [(f64, f64)],
+    o: &'a SimOptions,
+    outs_at: &'a [Vec<usize>],
+    seeds: &'a [Vec<[f64; W]>],
+    sel: &'a [u32],
+}
+
+/// cubic Hermite on [t0, t0 + h]
+fn hermite<const W: usize>(th: f64, h: f64, y0: &[f64; W], f0: &[f64; W], y1: &[f64; W], f1: &[f64; W]) -> [f64; W] {
+    let (t2, t3) = (th * th, th * th * th);
+    let h00 = 2.0 * t3 - 3.0 * t2 + 1.0;
+    let h10 = t3 - 2.0 * t2 + th;
+    let h01 = -2.0 * t3 + 3.0 * t2;
+    let h11 = t3 - t2;
+    std::array::from_fn(|q| h00 * y0[q] + h10 * h * f0[q] + h01 * y1[q] + h11 * h * f1[q])
+}
+
+impl Compiled {
+    /// Backward stops: outputs, knots, t0 (descending, from t_end).
+    fn back_stops(&self, times: &[f64], t0: f64, t_end: f64) -> Vec<f64> {
+        let mut s: Vec<f64> = times.iter().copied().filter(|&t| t > t0 && t < t_end).collect();
+        s.extend(self.breakpoints.iter().copied().filter(|&t| t > t0 && t < t_end));
+        s.push(t0);
+        s.sort_by(|a, b| b.partial_cmp(a).unwrap());
+        s.dedup();
+        s
+    }
+
+    fn out_seeds_at<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        t: f64,
+        y: &[[f64; W]],
+        times: &[f64],
+        sel: &[u32],
+        seeds: &[Vec<[f64; W]>],
+        lam: &mut [[f64; W]],
+        pbar: &mut [[f64; W]],
+    ) {
+        let ks: Vec<usize> = (0..times.len()).filter(|&k| times[k] == t).collect();
+        if ks.is_empty() {
+            return;
+        }
+        self.eval_at(w, t, y);
+        for k in ks {
+            self.out_adj(w, sel, &seeds[k], lam, pbar);
+        }
+    }
+
+    /// Continuous adjoint with the forward solution interpolated (cubic Hermite on the stored steps), λ by an
+    /// implicit DIRK (the forward method's tableau if it is implicit, else SDIRK4) with error control.
+    #[allow(clippy::too_many_arguments)]
+    fn interpolated<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        tab_fwd: &Tableau,
+        steps: &[(f64, f64)],
+        stored: &std::collections::HashMap<usize, Vec<[f64; W]>>,
+        times: &[f64],
+        sel: &[u32],
+        seeds: &[Vec<[f64; W]>],
+        o: &SimOptions,
+        t_end: f64,
+        g: &mut Gradient<W>,
+    ) -> Result<Vec<[f64; W]>, CoreError> {
+        let tab = if tab_fwd.diag.iter().any(|&d| d > 0.0) && !tab_fwd.err.is_empty() { tab_fwd.clone() } else { Method::Sdirk4.tableau().unwrap() };
+        let ns = self.n_states();
+        let np = self.const_regs.len();
+        let n = steps.len();
+        let mut tb = self.tblocks::<W>()?;
+        let mut fcache: std::collections::HashMap<usize, Vec<[f64; W]>> = Default::default();
+        let mut y_at = |c: &Compiled, w: &mut Work<W>, t: f64| -> Vec<[f64; W]> {
+            if n == 0 {
+                return stored[&0].clone();
+            }
+            let k = steps.partition_point(|s| s.0 + s.1 < t).min(n - 1);
+            let (tk, hk) = steps[k];
+            for idx in [k, k + 1] {
+                if !fcache.contains_key(&idx) {
+                    let ti = if idx == 0 { steps[0].0 } else { steps[idx - 1].0 + steps[idx - 1].1 };
+                    c.eval_at(w, ti, &stored[&idx]);
+                    let mut f = vec![[0.0; W]; ns];
+                    c.rates_now(w, &mut f);
+                    fcache.insert(idx, f);
+                }
+            }
+            let th = ((t - tk) / hk).clamp(0.0, 1.0);
+            let (y0, y1, f0, f1) = (&stored[&k], &stored[&(k + 1)], &fcache[&k], &fcache[&(k + 1)]);
+            (0..ns).map(|i| hermite(th, hk, &y0[i], &f0[i], &y1[i], &f1[i])).collect()
+        };
+        let mut lam = vec![[0.0f64; W]; ns];
+        let mut mu = vec![[0.0f64; W]; np];
+        let yend = stored[&n].clone();
+        self.out_seeds_at(w, t_end, &yend, times, sel, seeds, &mut lam, &mut mu);
+        let mut t = t_end;
+        let mut h = (t_end - o.t0).abs().max(1e-12) * 1e-3;
+        let mut kst: Vec<Vec<[f64; W]>> = vec![vec![[0.0; W]; ns]; tab.s];
+        let mut kp: Vec<Vec<[f64; W]>> = vec![vec![[0.0; W]; np]; tab.s];
+        let mut nu = vec![[0.0f64; W]; ns];
+        let mut rb = vec![[0.0f64; W]; ns];
+        let ctl = crate::rk::Controller::default();
+        for stop in self.back_stops(times, o.t0, t_end) {
+            while t > stop {
+                if g.backward_steps > o.max_steps {
+                    return Err(CoreError::SolveFailed { lane: None, reason: "adjoint: too many steps".into(), time: t });
+                }
+                let mut hh = h;
+                let mut last = false;
+                if t - hh <= stop {
+                    hh = t - stop;
+                    last = true;
+                }
+                // one DIRK step in reversed time: dλ/dτ = J^T λ, dμ/dτ = f_p^T λ
+                for s in 0..tab.s {
+                    let ts = t - tab.c[s] * hh;
+                    let ys = y_at(self, w, ts);
+                    self.eval_at(w, ts, &ys);
+                    let r: Vec<[f64; W]> = (0..ns)
+                        .map(|i| {
+                            let mut acc = lam[i];
+                            for l in 0..s {
+                                let a = hh * tab.a[s][l];
+                                for q in 0..W {
+                                    acc[q] += a * kst[l][i][q];
+                                }
+                            }
+                            acc
+                        })
+                        .collect();
+                    for v in kp[s].iter_mut() {
+                        *v = [0.0; W];
+                    }
+                    if tab.diag[s] == 0.0 {
+                        for v in rb.iter_mut() {
+                            *v = [0.0; W];
+                        }
+                        let mut pb = vec![[0.0; W]; np];
+                        self.vjp(w, &r, &mut rb, &mut pb);
+                        kst[s].copy_from_slice(&rb);
+                        kp[s] = pb;
+                    } else {
+                        let gg = hh * tab.diag[s];
+                        let mut pb = vec![[0.0; W]; np];
+                        self.tsolve(w, &mut tb, gg, &r, &mut nu, &mut rb, &mut pb)?;
+                        // Λ_s = ν, K_s = (Λ_s - r) / g = J^T ν
+                        kst[s].copy_from_slice(&rb);
+                        kp[s] = pb;
+                    }
+                }
+                let mut lnew = lam.clone();
+                for s in 0..tab.s {
+                    for i in 0..ns {
+                        for q in 0..W {
+                            lnew[i][q] += hh * tab.b[s] * kst[s][i][q];
+                        }
+                    }
+                }
+                // error on λ, scale-free: atol relative to the largest |λ|
+                let mut em = 0.0f64;
+                for q in 0..W {
+                    let lmax = lam.iter().chain(&lnew).map(|v| v[q].abs()).fold(0.0f64, f64::max);
+                    let mut e2 = 0.0;
+                    for i in 0..ns {
+                        let mut e = 0.0;
+                        for s in 0..tab.s.min(tab.err.len()) {
+                            e += tab.err[s] * kst[s][i][q];
+                        }
+                        e *= hh;
+                        let sc = o.rtol * lam[i][q].abs().max(lnew[i][q].abs()) + o.atol.max(o.rtol * 1e-3 * lmax) + 1e-300;
+                        e2 += (e / sc).powi(2);
+                    }
+                    let v = if ns > 0 { (e2 / ns as f64).sqrt() } else { 0.0 };
+                    em = em.max(if v.is_nan() { f64::INFINITY } else { v });
+                }
+                let fac = ctl.factor(em, [1.0, 1.0], em <= 1.0, false, tab.err_order);
+                if em <= 1.0 {
+                    for s in 0..tab.s {
+                        for c in 0..np {
+                            for q in 0..W {
+                                mu[c][q] += hh * tab.b[s] * kp[s][c][q];
+                            }
+                        }
+                    }
+                    lam = lnew;
+                    t = if last { stop } else { t - hh };
+                    g.backward_steps += 1;
+                    h = if last { h.max(hh * fac) } else { hh * fac };
+                } else {
+                    h = hh * fac;
+                    if h < 1e-14 * t.abs().max(1.0) {
+                        return Err(CoreError::SolveFailed { lane: None, reason: "adjoint: step size below its minimum".into(), time: t });
+                    }
+                }
+            }
+            if stop > o.t0 {
+                let ys = y_at(self, w, stop);
+                self.out_seeds_at(w, stop, &ys, times, sel, seeds, &mut lam, &mut mu);
+            }
+        }
+        let y0 = stored[&0].clone();
+        self.out_seeds_at(w, o.t0, &y0, times, sel, seeds, &mut lam, &mut mu);
+        for c in 0..np {
+            for q in 0..W {
+                g.grad[c][q] += mu[c][q];
+            }
+        }
+        Ok(lam)
+    }
+
+    /// diffrax BacksolveAdjoint: (y, λ, μ) backward together with Tsit5 (explicit), error on y and λ.
+    #[allow(clippy::too_many_arguments)]
+    fn backsolve<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        yend: &[[f64; W]],
+        times: &[f64],
+        sel: &[u32],
+        seeds: &[Vec<[f64; W]>],
+        o: &SimOptions,
+        t_end: f64,
+        g: &mut Gradient<W>,
+    ) -> Result<Vec<[f64; W]>, CoreError> {
+        let tab = Method::Tsit5.tableau().unwrap();
+        let ns = self.n_states();
+        let np = self.const_regs.len();
+        let mut y = yend.to_vec();
+        let mut lam = vec![[0.0f64; W]; ns];
+        let mut mu = vec![[0.0f64; W]; np];
+        self.out_seeds_at(w, t_end, &y, times, sel, seeds, &mut lam, &mut mu);
+        let mut t = t_end;
+        let mut h = (t_end - o.t0).abs().max(1e-12) * 1e-4;
+        let ctl = crate::rk::Controller::default();
+        let mut ky = vec![vec![[0.0f64; W]; ns]; tab.s];
+        let mut kl = vec![vec![[0.0f64; W]; ns]; tab.s];
+        let mut kp = vec![vec![[0.0f64; W]; np]; tab.s];
+        let mut f = vec![[0.0f64; W]; ns];
+        for stop in self.back_stops(times, o.t0, t_end) {
+            while t > stop {
+                if g.backward_steps > o.max_steps {
+                    return Err(CoreError::SolveFailed { lane: None, reason: "backsolve: too many steps".into(), time: t });
+                }
+                let mut hh = h;
+                let mut last = false;
+                if t - hh <= stop {
+                    hh = t - stop;
+                    last = true;
+                }
+                for s in 0..tab.s {
+                    let ts = t - tab.c[s] * hh;
+                    let mut ys = y.clone();
+                    let mut ls = lam.clone();
+                    for l in 0..s {
+                        let a = hh * tab.a[s][l];
+                        if a == 0.0 {
+                            continue;
+                        }
+                        for i in 0..ns {
+                            for q in 0..W {
+                                ys[i][q] += a * ky[l][i][q];
+                                ls[i][q] += a * kl[l][i][q];
+                            }
+                        }
+                    }
+                    self.eval_at(w, ts, &ys);
+                    self.rates_now(w, &mut f);
+                    for i in 0..ns {
+                        ky[s][i] = f[i].map(|x| -x);
+                    }
+                    let mut rb = vec![[0.0; W]; ns];
+                    let mut pb = vec![[0.0; W]; np];
+                    self.vjp(w, &ls, &mut rb, &mut pb);
+                    kl[s] = rb;
+                    kp[s] = pb;
+                }
+                let mut ynew = y.clone();
+                let mut lnew = lam.clone();
+                for s in 0..tab.s {
+                    let b = hh * tab.b[s];
+                    for i in 0..ns {
+                        for q in 0..W {
+                            ynew[i][q] += b * ky[s][i][q];
+                            lnew[i][q] += b * kl[s][i][q];
+                        }
+                    }
+                }
+                let mut em = 0.0f64;
+                for q in 0..W {
+                    let lmax = lam.iter().chain(&lnew).map(|v| v[q].abs()).fold(0.0f64, f64::max);
+                    let mut e2 = 0.0;
+                    for i in 0..ns {
+                        let (mut ey, mut el) = (0.0, 0.0);
+                        for s in 0..tab.err.len().min(tab.s) {
+                            ey += tab.err[s] * ky[s][i][q];
+                            el += tab.err[s] * kl[s][i][q];
+                        }
+                        let scy = o.atol + o.rtol * y[i][q].abs().max(ynew[i][q].abs());
+                        let scl = o.rtol * lam[i][q].abs().max(lnew[i][q].abs()) + o.atol.max(o.rtol * 1e-3 * lmax) + 1e-300;
+                        e2 += (hh * ey / scy).powi(2) + (hh * el / scl).powi(2);
+                    }
+                    let v = if ns > 0 { (e2 / (2 * ns) as f64).sqrt() } else { 0.0 };
+                    em = em.max(if v.is_nan() { f64::INFINITY } else { v });
+                }
+                let fac = ctl.factor(em, [1.0, 1.0], em <= 1.0, false, tab.err_order);
+                if em <= 1.0 {
+                    for s in 0..tab.s {
+                        let b = hh * tab.b[s];
+                        for c in 0..np {
+                            for q in 0..W {
+                                mu[c][q] += b * kp[s][c][q];
+                            }
+                        }
+                    }
+                    y = ynew;
+                    lam = lnew;
+                    t = if last { stop } else { t - hh };
+                    g.backward_steps += 1;
+                    h = if last { h.max(hh * fac) } else { hh * fac };
+                } else {
+                    h = hh * fac;
+                    if h < 1e-14 * t.abs().max(1.0) {
+                        return Err(CoreError::SolveFailed { lane: None, reason: "backsolve: step size below its minimum".into(), time: t });
+                    }
+                }
+            }
+            if stop > o.t0 {
+                let yc = y.clone();
+                self.out_seeds_at(w, stop, &yc, times, sel, seeds, &mut lam, &mut mu);
+            }
+        }
+        let yc = y.clone();
+        self.out_seeds_at(w, o.t0, &yc, times, sel, seeds, &mut lam, &mut mu);
+        for c in 0..np {
+            for q in 0..W {
+                g.grad[c][q] += mu[c][q];
+            }
+        }
+        Ok(lam)
+    }
+}

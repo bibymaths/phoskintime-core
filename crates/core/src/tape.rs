@@ -592,6 +592,187 @@ impl<'a> Builder<'a> {
         t
     }
 
+    /// Reverse mode over the instructions `primal` (already emitted, straight-line, each register written once):
+    /// `seeds` gives the adjoint register of some of the primal's results. For every register the primal reads
+    /// but does not write, other than literals, the adjoint is accumulated into `acc(r)` (a register, read and
+    /// written once: `acc(r) = acc(r) + Σ contributions`) when `acc(r)` is Some. Returns nothing; the emitted
+    /// instructions do the accumulation.
+    pub fn adjoint(
+        &mut self,
+        primal: std::ops::Range<usize>,
+        seeds: &[(u32, u32)],
+        acc: &dyn Fn(u32) -> Option<u32>,
+    ) {
+        use TOp::*;
+        let prim: Vec<Ins> = self.ins[primal].to_vec();
+        let defined: std::collections::HashSet<u32> = prim.iter().map(|i| i.d).collect();
+        let mut adj: HashMap<u32, u32> = HashMap::new();
+        let add = |b: &mut Builder, r: u32, v: u32, adj: &mut HashMap<u32, u32>| {
+            if b.regs.literal_value(r).is_some() {
+                return;
+            }
+            let n = match adj.get(&r) {
+                Some(&o) => b.emit(Add, o, v, v),
+                None => v,
+            };
+            adj.insert(r, n);
+        };
+        for &(r, s) in seeds {
+            add(self, r, s, &mut adj);
+        }
+        for i in prim.iter().rev() {
+            let Some(ad) = adj.remove(&i.d) else { continue };
+            let (a, b, c, d) = (i.a, i.b, i.c, i.d);
+            let lit_b = self.regs.literal_value(b).is_some();
+            match i.op {
+                Copy => add(self, a, ad, &mut adj),
+                Add => {
+                    add(self, a, ad, &mut adj);
+                    add(self, b, ad, &mut adj);
+                }
+                Sub => {
+                    add(self, a, ad, &mut adj);
+                    if !lit_b {
+                        let n = self.emit(Neg, ad, 0, 0);
+                        add(self, b, n, &mut adj);
+                    }
+                }
+                Mul => {
+                    if self.regs.literal_value(a).is_none() {
+                        let x = self.emit(Mul, ad, b, b);
+                        add(self, a, x, &mut adj);
+                    }
+                    if !lit_b {
+                        let y = self.emit(Mul, ad, a, a);
+                        add(self, b, y, &mut adj);
+                    }
+                }
+                Div => {
+                    if self.regs.literal_value(a).is_none() {
+                        let x = self.emit(Div, ad, b, b);
+                        add(self, a, x, &mut adj);
+                    }
+                    if !lit_b {
+                        // -ad d / b
+                        let m = self.emit(Mul, ad, d, d);
+                        let q = self.emit(Div, m, b, b);
+                        let n = self.emit(Neg, q, 0, 0);
+                        add(self, b, n, &mut adj);
+                    }
+                }
+                Neg => {
+                    let n = self.emit(Neg, ad, 0, 0);
+                    add(self, a, n, &mut adj);
+                }
+                Pow => {
+                    if self.regs.literal_value(a).is_none() {
+                        let one = self.lit(1.0);
+                        let bm1 = self.emit(Sub, b, one, one);
+                        let pw = self.emit(Pow, a, bm1, bm1);
+                        let f = self.emit(Mul, b, pw, pw);
+                        let x = self.emit(Mul, ad, f, f);
+                        add(self, a, x, &mut adj);
+                    }
+                    if !lit_b {
+                        let l = self.emit(Ln, a, 0, 0);
+                        let f = self.emit(Mul, d, l, l);
+                        let y = self.emit(Mul, ad, f, f);
+                        add(self, b, y, &mut adj);
+                    }
+                }
+                Exp => {
+                    let x = self.emit(Mul, ad, d, d);
+                    add(self, a, x, &mut adj);
+                }
+                Ln => {
+                    let x = self.emit(Div, ad, a, a);
+                    add(self, a, x, &mut adj);
+                }
+                Log10 => {
+                    let l = self.lit(core::f64::consts::LN_10);
+                    let m = self.emit(Mul, a, l, l);
+                    let x = self.emit(Div, ad, m, m);
+                    add(self, a, x, &mut adj);
+                }
+                Sqrt => {
+                    let two = self.lit(2.0);
+                    let m = self.emit(Mul, two, d, d);
+                    let x = self.emit(Div, ad, m, m);
+                    add(self, a, x, &mut adj);
+                }
+                Abs => {
+                    let s = self.emit(Sign, a, 0, 0);
+                    let x = self.emit(Mul, ad, s, s);
+                    add(self, a, x, &mut adj);
+                }
+                Sin => {
+                    let cs = self.emit(Cos, a, 0, 0);
+                    let x = self.emit(Mul, ad, cs, cs);
+                    add(self, a, x, &mut adj);
+                }
+                Cos => {
+                    let sn = self.emit(Sin, a, 0, 0);
+                    let m = self.emit(Mul, ad, sn, sn);
+                    let x = self.emit(Neg, m, 0, 0);
+                    add(self, a, x, &mut adj);
+                }
+                Tan => {
+                    let one = self.lit(1.0);
+                    let d2 = self.emit(Mul, d, d, d);
+                    let f = self.emit(Add, one, d2, d2);
+                    let x = self.emit(Mul, ad, f, f);
+                    add(self, a, x, &mut adj);
+                }
+                Sinh => {
+                    let ch = self.emit(Cosh, a, 0, 0);
+                    let x = self.emit(Mul, ad, ch, ch);
+                    add(self, a, x, &mut adj);
+                }
+                Cosh => {
+                    let sh = self.emit(Sinh, a, 0, 0);
+                    let x = self.emit(Mul, ad, sh, sh);
+                    add(self, a, x, &mut adj);
+                }
+                Tanh => {
+                    let one = self.lit(1.0);
+                    let d2 = self.emit(Mul, d, d, d);
+                    let f = self.emit(Sub, one, d2, d2);
+                    let x = self.emit(Mul, ad, f, f);
+                    add(self, a, x, &mut adj);
+                }
+                Min | Max => {
+                    let zero = self.lit(0.0);
+                    let cond = if i.op == Min { self.emit(Leq, a, b, b) } else { self.emit(Geq, a, b, b) };
+                    let x = self.emit(Select, cond, ad, zero);
+                    add(self, a, x, &mut adj);
+                    if !lit_b {
+                        let y = self.emit(Select, cond, zero, ad);
+                        add(self, b, y, &mut adj);
+                    }
+                }
+                Select => {
+                    let zero = self.lit(0.0);
+                    let x = self.emit(Select, a, ad, zero);
+                    add(self, b, x, &mut adj);
+                    if self.regs.literal_value(c).is_none() {
+                        let y = self.emit(Select, a, zero, ad);
+                        add(self, c, y, &mut adj);
+                    }
+                }
+                Sign | Floor | Ceil | Lt | Leq | Gt | Geq | Eq | Neq | And | Or | Xor | Not => {}
+            }
+        }
+        // inputs: accumulate into their registers
+        let mut inputs: Vec<(u32, u32)> = adj.into_iter().filter(|(r, _)| !defined.contains(r)).collect();
+        inputs.sort_unstable();
+        for (r, v) in inputs {
+            if let Some(dst) = acc(r) {
+                let s = self.emit(Add, dst, v, v);
+                self.store(dst, s);
+            }
+        }
+    }
+
     /// The tape, without instructions whose temporary result nothing reads (stores to symbol registers stay).
     pub fn finish(self) -> Vec<Ins> {
         let mut live: std::collections::HashSet<u32> = Default::default();
