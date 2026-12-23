@@ -524,7 +524,7 @@ impl Compiled {
     }
 
     /// Solve the implicit stage `s`: Y = r + g f(ts, Y), block by block; k_s = (Y - r) / g. `w.rr` holds r.
-    fn implicit_stage<const W: usize>(
+    pub(crate) fn implicit_stage<const W: usize>(
         &self,
         w: &mut Work<W>,
         ts: f64,

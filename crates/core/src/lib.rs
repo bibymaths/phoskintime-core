@@ -12,6 +12,7 @@
 pub mod error;
 pub mod expr;
 pub mod lanes;
+pub mod lsoda;
 pub mod model;
 pub mod multistep;
 pub mod rk;
