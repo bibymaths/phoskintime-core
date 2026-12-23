@@ -92,7 +92,7 @@ pub struct Block {
 pub const DENSE_MAX: usize = 16;
 
 #[derive(Debug, Clone)]
-pub(crate) struct SparseBlock {
+pub struct SparseBlock {
     pub(crate) pattern: faer::sparse::SymbolicSparseColMat<usize>,
     pub(crate) symbolic: faer::sparse::linalg::solvers::SymbolicLu<usize>,
     pub(crate) diag_slot: Vec<usize>,
@@ -100,7 +100,7 @@ pub(crate) struct SparseBlock {
 }
 
 impl SparseBlock {
-    fn new(n: usize, jent: &[(u32, u32)]) -> Result<SparseBlock, CoreError> {
+    pub(crate) fn new(n: usize, jent: &[(u32, u32)]) -> Result<SparseBlock, CoreError> {
         // pattern: the Jacobian entries and the diagonal, column-major with sorted rows
         let mut cols: Vec<Vec<usize>> = vec![vec![]; n];
         for &(i, j) in jent {
@@ -1413,7 +1413,44 @@ impl Compiled {
         let tab = o.method.tableau();
         crate::rk::check(o.method, tab.as_ref(), &o.controller)?;
         let Some(tab) = tab else {
-            return Err(CoreError::Input(format!("method {} is not available yet", o.method.name())));
+            // hard stops: knots, events, changes and the end (outputs come from the method's interpolant if it has one)
+            let mut hard: Vec<f64> = self.breakpoints.iter().copied().filter(|&t| t > t0 && t < tend).collect();
+            for (e, ev) in self.events.iter().enumerate() {
+                if ev.kind == TriggerKind::Rising {
+                    for q in 0..W {
+                        let te = ev_time[e][q];
+                        if te.is_finite() && te > t0 && te <= tend {
+                            hard.push(te);
+                        }
+                    }
+                }
+            }
+            hard.extend(changes.iter().map(|c| c.0).filter(|&t| t <= tend));
+            hard.push(tend);
+            hard.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            hard.dedup();
+            let mut ctx = crate::multistep::Ctx {
+                times,
+                selections,
+                stops: &stops,
+                hard,
+                changes,
+                ev_time: &ev_time,
+                fired: &mut fired,
+                next_out,
+                h0: h,
+                next_change: 0,
+            };
+            match o.method {
+                crate::rk::Method::Radau5 => self.integrate_radau(&mut w, o, &mut ctx, &mut res)?,
+                crate::rk::Method::Bdf => self.integrate_bdf(&mut w, o, &mut ctx, &mut res)?,
+                crate::rk::Method::Lsoda => self.integrate_lsoda(&mut w, o, &mut ctx, &mut res)?,
+                _ => unreachable!(),
+            }
+            res.jac_evals = w.jac_evals;
+            res.newton_iters = w.newton_iters;
+            res.factor_secs = w.factor_secs;
+            return Ok(res);
         };
         let ctl = o.controller;
         if let Some(hc) = ctl.constant {
@@ -1503,26 +1540,7 @@ impl Compiled {
                     }
                 }
             }
-            // at the stop: the registers hold the states at `stop` with their assignments
-            w.r[0] = splat(stop);
-            let mut changed = false;
-            while next_change < changes.len() && changes[next_change].0 <= stop {
-                for &(i, v) in &changes[next_change].1 {
-                    w.r[self.const_regs[i] as usize] = v;
-                }
-                next_change += 1;
-                changed = true;
-            }
-            if changed {
-                self.refresh(&mut w);
-                w.have.iter_mut().for_each(|v| *v = false);
-            }
-            if self.events_at(&mut w, stop, &ev_time, &mut fired, false) {
-                w.have.iter_mut().for_each(|v| *v = false);
-                for i in 0..self.n_states() {
-                    w.y[i] = w.r[self.state_regs[i] as usize];
-                }
-            }
+            self.at_stop(&mut w, stop, changes, &mut next_change, &ev_time, &mut fired);
             while next_out < times.len() && times[next_out] <= stop {
                 record(&w, &mut res);
                 next_out += 1;
@@ -1532,6 +1550,40 @@ impl Compiled {
         res.newton_iters = w.newton_iters;
         res.factor_secs = w.factor_secs;
         Ok(res)
+    }
+
+    /// At a stop (the registers hold the states at `stop` with their assignments): apply the timed changes due and
+    /// fire the events due. Returns whether anything changed (a discontinuity: factors are dropped, `w.y` updated).
+    pub(crate) fn at_stop<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        stop: f64,
+        changes: &[(f64, Vec<(usize, [f64; W])>)],
+        next_change: &mut usize,
+        ev_time: &[[f64; W]],
+        fired: &mut [[bool; W]],
+    ) -> bool {
+        w.r[0] = splat(stop);
+        let mut changed = false;
+        while *next_change < changes.len() && changes[*next_change].0 <= stop {
+            for &(i, v) in &changes[*next_change].1 {
+                w.r[self.const_regs[i] as usize] = v;
+            }
+            *next_change += 1;
+            changed = true;
+        }
+        if changed {
+            self.refresh(w);
+            w.have.iter_mut().for_each(|v| *v = false);
+        }
+        if self.events_at(w, stop, ev_time, fired, false) {
+            w.have.iter_mut().for_each(|v| *v = false);
+            for i in 0..self.n_states() {
+                w.y[i] = w.r[self.state_regs[i] as usize];
+            }
+            changed = true;
+        }
+        changed
     }
 
     /// Fire the events due at `t` (per lane); returns whether any fired. The registers then hold the new values

@@ -207,3 +207,47 @@ fn butcher_order_conditions() {
         }
     }
 }
+
+#[test]
+fn radau_bdf_accuracy_and_convergence() {
+    let c = cycle();
+    for m in [Method::Radau5, Method::Bdf] {
+        let mut prev = f64::INFINITY;
+        for (rtol, bound) in [(1e-6, 1e-3), (1e-8, 1e-5), (1e-10, 1e-7)] {
+            let o = SimOptions { method: m, rtol, atol: rtol * 1e-2, ..Default::default() };
+            let e = err_at(&c, &o, 5.0);
+            println!("{} rtol {rtol:e}: error {e:.3e}", m.name());
+            assert!(e < bound, "{} rtol {rtol:e}: error {e:e}", m.name());
+            assert!(e < prev, "{}: error does not fall with the tolerance", m.name());
+            prev = e;
+        }
+    }
+}
+
+/// Robertson's stiff chemical kinetics (Hairer & Wanner II, IV.1): mass is conserved; reference values at t = 40
+/// from the literature (y1 = 0.7158270687, y3 = 0.2841637457).
+#[test]
+fn stiff_robertson_all_implicit() {
+    let m = r#"{"format":"phoskintime-core-model/1","id":"rob","source":{"sbml_sha256":"0"},
+        "constants":[{"id":"k1","value":0.04},{"id":"k2","value":3e7},{"id":"k3","value":1e4}],"discrete":[],
+        "states":[{"id":"A","initial":1.0},{"id":"B","initial":0.0},{"id":"C","initial":0.0}],"assignments":[],
+        "initial_assignments":[],
+        "reactions":[{"id":"r1","rate":["*","k1","A"],"stoichiometry":[["A",-1],["B",1]]},
+                     {"id":"r2","rate":["*","k2","B","B"],"stoichiometry":[["B",-1],["C",1]]},
+                     {"id":"r3","rate":["*","k3","B","C"],"stoichiometry":[["B",-1],["C",-1],["A",1],["C",1]]}],
+        "rate_rules":[],"events":[],"observables":[],"breakpoints":[]}"#;
+    let c = Compiled::from_json(m).unwrap();
+    let sel = [c.reg_of("A").unwrap(), c.reg_of("B").unwrap(), c.reg_of("C").unwrap()];
+    for meth in Method::ALL.iter().copied().filter(|m| m.implicit() && *m != Method::Lsoda) {
+        let o = SimOptions { method: meth, rtol: 1e-8, atol: 1e-12, ..Default::default() };
+        let r = c.simulate::<4>(None, &[0.0, 40.0], &sel, &o).unwrap_or_else(|e| panic!("{}: {e}", meth.name()));
+        let (a, b, cc) = (r.values[1][0][0], r.values[1][1][0], r.values[1][2][0]);
+        println!("{:15} steps {:6} rejected {:4} A {a:.10} C {cc:.10}", meth.name(), r.steps, r.rejected);
+        assert!((a + b + cc - 1.0).abs() < 1e-9, "{}: mass {}", meth.name(), a + b + cc);
+        // global error of an order-p method at tol: about tol^(p/(p+1)) (Radau 5, BDF up to 5)
+        let p = meth.tableau().map(|t| t.order as f64).unwrap_or(5.0);
+        let bound = (100.0 * 1e-8f64.powf(p / (p + 1.0))).max(1e-6);
+        assert!((a - 0.7158270687).abs() < bound, "{}: A {a}", meth.name());
+        assert!((cc - 0.2841637457).abs() < bound, "{}: C {cc}", meth.name());
+    }
+}
