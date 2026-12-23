@@ -1,0 +1,45 @@
+# Real data never enters git (CLAUDE.md rule 3)
+/data/
+*.zip
+
+# Reference environment and run outputs
+/.ref-env/
+/.venv/
+/runs/
+/bench/out/
+/results*/
+
+# Rust / build outputs
+/target/
+**/target/
+Cargo.lock.bak
+*.so
+*.dylib
+*.dll
+*.pyd
+
+# Wheels and Python build outputs
+*.whl
+/dist/
+/build/
+*.egg-info/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# WebAssembly artefacts
+*.wasm
+/wasm/pkg/
+/wasm/node_modules/
+node_modules/
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+*.swp
+
+# Local notes
+*.local.md
