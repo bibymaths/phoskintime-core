@@ -508,6 +508,9 @@ impl Compiled {
                 }
                 t = if last { stop } else { t + h };
                 res.steps += 1;
+                if o.record_states > 0 {
+                    res.step_y.push((res.steps, w.y.clone()));
+                }
                 let recompute_jac = n_iter > 2 && rate > 1e-3;
                 let safety = 0.9 * (2 * RADAU_NEWTON_MAXITER + 1) as f64 / (2 * RADAU_NEWTON_MAXITER + n_iter) as f64;
                 let mut fac = MAX_FACTOR.min(safety * predict_factor(h, h_old, err, err_old));
@@ -797,6 +800,9 @@ impl Compiled {
                 t = t_new;
                 for i in 0..ns {
                     w.y[i] = w.r[self.state_regs[i] as usize];
+                }
+                if o.record_states > 0 {
+                    res.step_y.push((res.steps, w.y.clone()));
                 }
                 // differences: D[order+2] = d - D[order+1], D[order+1] = d, D[i] += D[i+1]
                 for i in 0..ns {

@@ -284,10 +284,14 @@ impl Compiled {
             None => self.const_default.iter().map(|&v| [v; W]).collect(),
         };
         let tab = match method {
-            Adjoint::Backsolve => None,
-            _ => Some(o.method.tableau().ok_or_else(|| {
-                CoreError::Input(format!("the discrete/interpolated adjoint needs a Runge-Kutta method, not {}", o.method.name()))
+            Adjoint::Discrete(_) => Some(o.method.tableau().ok_or_else(|| {
+                CoreError::Input(format!(
+                    "the discrete adjoint needs a Runge-Kutta method, not {} (use the interpolated adjoint)",
+                    o.method.name()
+                ))
             })?),
+            // the forward method may be any (Radau, BDF, LSODA too); the backward DIRK is its own if implicit
+            _ => o.method.tableau(),
         };
         let stride = match method {
             Adjoint::Discrete(Checkpoint::All) | Adjoint::Interpolated => 1,
@@ -382,7 +386,7 @@ impl Compiled {
                 }
             }
             Adjoint::Interpolated => {
-                let tab = tab.unwrap();
+                let tab = tab.unwrap_or_else(|| Method::Sdirk4.tableau().unwrap());
                 ybar = self.interpolated(&mut w, &tab, &steps, &stored, times, selections, &seeds, o, t_end, &mut g)?;
             }
             Adjoint::Backsolve => {
