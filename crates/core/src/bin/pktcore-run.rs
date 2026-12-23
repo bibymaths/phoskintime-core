@@ -1,18 +1,34 @@
 //! Run simulation jobs from JSON (the G1 harness's interface until the Python bindings exist).
 //!
 //! Input (file or stdin): `{"model": <path of a core model>, "rtol": f, "atol": f, "lanes": 1|4|8|16|32,
+//! "method": name (Method::from_name; default sdirk4), "controller": {"preset": "classic"|"diffrax"|"scipy",
+//! "pcoeff", "icoeff", "dcoeff", "safety", "factormin", "factormax", "dtmax", "constant"} (all optional),
 //! "cases": [{"name": s, "constants": {id: v}, "changes": [[t, {id: v}], ...], "times": [...],
 //! "selections": [id, ...]}]}`. Cases with the same times, change times and selections share a batch of lanes;
 //! a lane past the last case of a batch repeats the batch's first case and its result is dropped.
-//! Output (stdout): `{"model_sha256": s, "isa": s, "lanes": n, "rtol": f, "atol": f, "results": [{"name": s,
+//! Output (stdout): `{"isa": s, "method": s, "controller": s, "lanes": n, "rtol": f, "atol": f, "results": [{"name": s,
 //! "ok": bool, "error": s|null, "values": [[...per selection] per time], "steps": n, "rejected": n}]}`.
+use pktcore::rk::{Controller, Method};
 use pktcore::{Compiled, SimOptions};
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 
-fn sha256_hex(_b: &[u8]) -> String {
-    // the model file's hash is computed by the caller (Python); kept out of the core's dependencies
-    String::new()
+fn controller(v: &Value) -> Controller {
+    let mut c = match v["preset"].as_str() {
+        Some("diffrax") => Controller::pid(0.0, 1.0, 0.0),
+        Some("scipy") => Controller::scipy(),
+        _ => Controller::default(),
+    };
+    let f = |k: &str, d: f64| v[k].as_f64().unwrap_or(d);
+    c.pcoeff = f("pcoeff", c.pcoeff);
+    c.icoeff = f("icoeff", c.icoeff);
+    c.dcoeff = f("dcoeff", c.dcoeff);
+    c.safety = f("safety", c.safety);
+    c.factormin = f("factormin", c.factormin);
+    c.factormax = f("factormax", c.factormax);
+    c.dtmax = v["dtmax"].as_f64().or(c.dtmax);
+    c.constant = v["constant"].as_f64().or(c.constant);
+    c
 }
 
 struct Case {
@@ -50,9 +66,13 @@ fn run_batch<const W: usize>(c: &Compiled, cases: &[&Case], o: &SimOptions) -> V
     match c.simulate_changes::<W>(Some(&consts), &changes, &first.times, &first.sel, o) {
         Ok(r) => (0..n)
             .map(|q| {
+                if let Some(e) = &r.lane_errors[q] {
+                    return json!({"name": cases[q].name, "ok": false, "error": e, "values": null});
+                }
                 let values: Vec<Vec<f64>> = r.values.iter().map(|row| row.iter().map(|v| v[q]).collect()).collect();
                 json!({"name": cases[q].name, "ok": true, "error": null, "values": values, "steps": r.steps,
-                       "rejected": r.rejected})
+                       "rejected": r.rejected,
+                       "steady_max_abs_rate": r.steady.as_ref().map(|s| s.max_abs_rate[q])})
             })
             .collect(),
         Err(e) => (0..n)
@@ -70,9 +90,21 @@ fn main() {
     let model_path = job["model"].as_str().expect("model path");
     let model_text = std::fs::read_to_string(model_path).expect("model file");
     let lanes = job["lanes"].as_u64().unwrap_or(4) as usize;
+    let method = match job["method"].as_str() {
+        None => Method::Sdirk4,
+        Some(n) => match Method::from_name(n) {
+            Some(m) => m,
+            None => {
+                println!("{}", json!({"compile_error": format!("unknown method {n:?}")}));
+                return;
+            }
+        },
+    };
     let o = SimOptions {
         rtol: job["rtol"].as_f64().unwrap_or(1e-8),
         atol: job["atol"].as_f64().unwrap_or(1e-10),
+        method,
+        controller: controller(&job["controller"]),
         ..Default::default()
     };
     let c = match Compiled::from_json(&model_text) {
@@ -143,10 +175,10 @@ fn main() {
             });
         }
     }
-    let _ = sha256_hex(model_text.as_bytes());
     println!(
         "{}",
         json!({"isa": pktcore::lanes::isa_name(lanes), "lanes": lanes, "rtol": o.rtol, "atol": o.atol,
+               "method": o.method.name(), "controller": format!("{:?}", o.controller),
                "core_version": pktcore::VERSION, "results": results})
     );
 }

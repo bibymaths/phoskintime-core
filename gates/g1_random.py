@@ -87,7 +87,7 @@ def strip_values(m: dict) -> str:
     return json.dumps(m, sort_keys=True)
 
 
-def one(path: Path | None, family: str | None, work: Path, n_draws: int, lanes: int) -> dict:
+def one(path: Path | None, family: str | None, work: Path, n_draws: int, lanes: int, policy: str = "") -> dict:
     from phoskintime_core import export as ex
     from phoskintime_core.sbml_import import Unsupported
 
@@ -97,12 +97,14 @@ def one(path: Path | None, family: str | None, work: Path, n_draws: int, lanes: 
     extra_settings, knobs = exm.NEEDS.get(path.stem if path else "", ({}, {}))
     paths = gen.write_network(work / "data", 8, 0, **knobs)
     settings = {} if family else {"mechanism": str(path), **extra_settings}
+    if policy:
+        settings["initial_condition_policy"] = policy
     conf = gen.write_network_config(work, paths, family or "distributive", settings=settings)
     os.environ["PHOSKINTIME_NETWORKMODEL_CONFIG"] = str(conf)
     from phoskintime.networkmodel.run import api
 
     name = family or path.stem
-    rec = {"mechanism": name, "draws": n_draws, "seed": SEED}
+    rec = {"mechanism": name, "draws": n_draws, "seed": SEED, "policy": policy or "default"}
     try:
         prob = api.problem(str(conf), [], work_dir=work / "work")
         eff = api._problem_settings(prob)
@@ -220,6 +222,7 @@ def main() -> int:
     ap.add_argument("--draws", type=int, default=100)
     ap.add_argument("--lanes", type=int, default=4)
     ap.add_argument("--only", nargs="*", default=None)
+    ap.add_argument("--policy", default="", help="initial_condition_policy for every problem (default: the config's)")
     args = ap.parse_args()
     subprocess.run(["cargo", "build", "--release", "-q", "-p", "phoskintime-core", "--bin", "pktcore-run"],
                    cwd=ROOT, check=True)
@@ -233,7 +236,7 @@ def main() -> int:
         name = fam or path.stem
         t0 = time.perf_counter()
         r = subprocess.run([sys.executable, "-I", __file__, "--_one", str(path) if path else "", fam or "",
-                            str(Path(args.work) / name), str(args.draws), str(args.lanes)],
+                            str((Path(args.work) / name).resolve()), str(args.draws), str(args.lanes), args.policy],
                            capture_output=True, text=True)
         try:
             rec = json.loads(r.stdout.strip().splitlines()[-1])
@@ -246,7 +249,9 @@ def main() -> int:
         Path(args.out).write_text(json.dumps({"partial": True, "results": results}, indent=1))
     status = "pass" if all(r["outcome"] in ("pass", "refused") for r in results) else "fail"
     out = {"gate": "G1 random θ",
-           "command": "python -I gates/g1_random.py" + (f" --draws {args.draws}" if args.draws != 100 else ""),
+           "command": "python -I gates/g1_random.py" + (f" --draws {args.draws}" if args.draws != 100 else "")
+                      + (f" --policy {args.policy}" if args.policy else ""),
+           "policy": args.policy or "default",
            "tolerance": {"rel_of_max": TOL_REL, "zero_reference_abs": TOL_ZERO},
            "reference": {"engine": "libroadrunner", "rtol": REF_RTOL, "atol": REF_ATOL},
            "seed": SEED, "status": status,
@@ -260,8 +265,9 @@ def main() -> int:
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--_one":
         p, fam, work, n, lanes = sys.argv[2:7]
+        policy = sys.argv[7] if len(sys.argv) > 7 else ""
         try:
-            rec = one(Path(p) if p else None, fam or None, Path(work), int(n), int(lanes))
+            rec = one(Path(p) if p else None, fam or None, Path(work), int(n), int(lanes), policy)
         except Exception as exc:  # noqa: BLE001
             rec = {"mechanism": fam or Path(p).stem, "outcome": "harness_error",
                    "error": f"{type(exc).__name__}: {exc}", "trace": traceback.format_exc()[-3000:]}
