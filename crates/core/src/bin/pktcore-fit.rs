@@ -146,6 +146,71 @@ fn main() {
                        "ids": p.est.iter().map(|&i| p.params[i].id.clone()).collect::<Vec<_>>()})
             );
         }
+        "timing" => {
+            // per method: one evaluation (W = 1) and the Jacobian at W = 1, 4, 8, 16, 32 lanes; median of --reps
+            let reps: usize = arg(&args, "--reps").map(|s| s.parse().unwrap()).unwrap_or(5);
+            let methods: Vec<String> = arg(&args, "--methods")
+                .unwrap_or("sdirk4,kvaerno5,kencarp4,tsit5,dopri5,dop853,radau,bdf,lsoda")
+                .split(',')
+                .map(String::from)
+                .collect();
+            let widths: Vec<usize> = arg(&args, "--widths")
+                .unwrap_or("1,4,8,16,32")
+                .split(',')
+                .map(|s| s.parse().unwrap())
+                .collect();
+            let med = |mut v: Vec<f64>| {
+                v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+                (v[v.len() / 2], v[0], v[v.len() - 1])
+            };
+            let mut rows = vec![];
+            for m in &methods {
+                let mo = SimOptions { method: Method::from_name(m).expect("method"), ..o.clone() };
+                let mut ts = vec![];
+                let mut stats = Value::Null;
+                for _ in 0..reps {
+                    let t = std::time::Instant::now();
+                    let r = p.simulate_x(&x, &mo);
+                    ts.push(t.elapsed().as_secs_f64());
+                    stats = match r {
+                        Ok(r) => json!({"steps": r.steps, "rejected": r.rejected, "newton_iters": r.newton_iters,
+                                        "jac_evals": r.jac_evals, "factor_secs": r.factor_secs,
+                                        "error": r.lane_errors[0]}),
+                        Err(e) => json!({"error": format!("{e:?}")}),
+                    };
+                }
+                let (e_med, e_min, e_max) = med(ts);
+                let cost = p.evaluate(&x, &mo).map(|e| e.cost()).ok();
+                let mut jac = serde_json::Map::new();
+                for &wd in &widths {
+                    let mut ts = vec![];
+                    let mut err = None;
+                    for _ in 0..reps.min(3) {
+                        let t = std::time::Instant::now();
+                        let r = match wd {
+                            1 => p.jacobian::<1>(&x, &mo).map(|_| ()),
+                            4 => p.jacobian::<4>(&x, &mo).map(|_| ()),
+                            8 => p.jacobian::<8>(&x, &mo).map(|_| ()),
+                            16 => p.jacobian::<16>(&x, &mo).map(|_| ()),
+                            32 => p.jacobian::<32>(&x, &mo).map(|_| ()),
+                            _ => panic!("width"),
+                        };
+                        ts.push(t.elapsed().as_secs_f64());
+                        if let Err(e) = r {
+                            err = Some(format!("{e:?}"));
+                            break;
+                        }
+                    }
+                    let (j_med, j_min, j_max) = med(ts);
+                    jac.insert(wd.to_string(), json!({"median": j_med, "min": j_min, "max": j_max, "error": err}));
+                }
+                eprintln!("{m}: eval {e_med:.4} s, jacobian {:?}", jac.iter().map(|(k, v)| (k.clone(), v["median"].as_f64().unwrap())).collect::<Vec<_>>());
+                rows.push(json!({"method": m, "eval": {"median": e_med, "min": e_min, "max": e_max, "stats": stats,
+                                 "cost": cost}, "jacobian": jac}));
+            }
+            println!("{}", json!({"rtol": o.rtol, "atol": o.atol, "reps": reps, "n_x": p.n_x(), "isa": pktcore::lanes::isa_name(16),
+                                  "rows": rows}));
+        }
         "jaccheck" => {
             let t = std::time::Instant::now();
             let (e, j) = p.jacobian::<16>(&x, &o).expect("jacobian");
