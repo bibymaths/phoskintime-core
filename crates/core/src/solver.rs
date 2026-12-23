@@ -94,6 +94,10 @@ pub struct Block {
     pub(crate) val_adj: Vec<Ins>,
     /// reverse mode: the adjoints of the assignments homed in the block to everything they read
     pub(crate) post_adj: Vec<Ins>,
+    /// forward mode: the rates' tangents from the tangents of everything they read except the block's own states
+    pub(crate) val_jvp: Vec<Ins>,
+    /// forward mode: the tangents of the assignments homed in the block
+    pub(crate) post_jvp: Vec<Ins>,
 }
 
 /// Blocks above this size are factored with faer's sparse LU, one lane at a time; smaller ones with the dense
@@ -244,6 +248,11 @@ pub struct Compiled {
     /// reverse mode of the time tape (drive assignments -> constants) and of the initial values (-> constants)
     pub(crate) time_adj: Vec<Ins>,
     pub(crate) init_adj: Vec<Ins>,
+    /// tangent register of a state, assignment, constant or rate register (forward sensitivities)
+    pub(crate) tan_of: HashMap<u32, u32>,
+    pub(crate) tan_regs: Vec<u32>,
+    pub(crate) time_jvp: Vec<Ins>,
+    pub(crate) init_jvp: Vec<Ins>,
     pub blocks: Vec<Block>,
     events: Vec<TimeEvent>,
     pub breakpoints: Vec<f64>,
@@ -605,6 +614,8 @@ impl Compiled {
                 range_rank,
                 val_adj: vec![],
                 post_adj: vec![],
+                val_jvp: vec![],
+                post_jvp: vec![],
             });
         }
 
@@ -808,6 +819,44 @@ impl Compiled {
         b.adjoint(0..n, &seeds, &|r| if const_set.contains(&r) { adj_of.get(&r).copied() } else { None });
         let init_adj = b.finish();
 
+        // forward-mode tapes (Jacobian-vector products, for the forward sensitivities)
+        let mut tan_of: HashMap<u32, u32> = HashMap::new();
+        let mut tan_regs = vec![];
+        for &r in state_regs.iter().chain(&assign_regs).chain(&const_regs).chain(&freg) {
+            let a = regs.named(&format!("__tan{r}"));
+            tan_of.insert(r, a);
+            tan_regs.push(a);
+        }
+        let inputs: Vec<u32> = state_regs.iter().chain(&assign_regs).chain(&const_regs).copied().collect();
+        let jvp = |regs: &mut Regs, tape: &[Ins], skip: &HashSet<u32>, outs: &[u32]| -> Vec<Ins> {
+            let mut b = Builder::new(regs);
+            b.ins = tape.to_vec();
+            let n = b.ins.len();
+            let seed: HashMap<u32, u32> =
+                inputs.iter().filter(|r| !skip.contains(r)).map(|&r| (r, tan_of[&r])).collect();
+            let t = b.tangent(0..n, &seed);
+            let zero = b.lit(0.0);
+            for &o in outs {
+                let src = t.get(&o).copied().unwrap_or(zero);
+                b.store(tan_of[&o], src);
+            }
+            b.finish()
+        };
+        for (bp, blk) in blocks.iter_mut().enumerate() {
+            let own: HashSet<u32> = blk.sreg.iter().copied().collect();
+            blk.val_jvp = jvp(&mut regs, &blk.inner_val, &own, &blk.freg);
+            let homed: Vec<u32> = a_order.iter().filter(|&&i| home[i] == Some(bp)).map(|&i| assign_regs[i]).collect();
+            blk.post_jvp = jvp(&mut regs, &blk.post, &HashSet::new(), &homed);
+        }
+        let time_jvp = jvp(&mut regs, &time_tape, &HashSet::new(), &time_assign);
+        // initial values: only the constants carry tangents (states and rules read here are the t0 values)
+        let not_const: HashSet<u32> = state_regs.iter().chain(&assign_regs).copied().collect();
+        let ia_states: Vec<u32> = {
+            let written: HashSet<u32> = init_tape.iter().map(|i| i.d).collect();
+            state_regs.iter().copied().filter(|r| written.contains(r)).collect()
+        };
+        let init_jvp = jvp(&mut regs, &init_tape, &not_const, &ia_states);
+
         // every register index of every tape is inside the register file (the lane kernels rely on it)
         let nreg = regs.n;
         let tapes_ok = [&init_tape, &time_tape, &all_tape].iter().all(|t| lanes::check_tape(t, nreg))
@@ -817,7 +866,11 @@ impl Compiled {
                     && lanes::check_tape(&b.post, nreg)
                     && lanes::check_tape(&b.val_adj, nreg)
                     && lanes::check_tape(&b.post_adj, nreg)
+                    && lanes::check_tape(&b.val_jvp, nreg)
+                    && lanes::check_tape(&b.post_jvp, nreg)
             })
+            && lanes::check_tape(&time_jvp, nreg)
+            && lanes::check_tape(&init_jvp, nreg)
             && lanes::check_tape(&time_adj, nreg)
             && lanes::check_tape(&init_adj, nreg)
             && events.iter().all(|e| lanes::check_tape(&e.time_tape, nreg) && lanes::check_tape(&e.value_tape, nreg));
@@ -851,6 +904,10 @@ impl Compiled {
             adj_regs,
             time_adj,
             init_adj,
+            tan_of,
+            tan_regs,
+            time_jvp,
+            init_jvp,
             max_block,
             block_of_state,
             const_reads_blocks,

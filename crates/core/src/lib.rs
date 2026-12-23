@@ -17,6 +17,7 @@ pub mod lsoda;
 pub mod model;
 pub mod multistep;
 pub mod rk;
+pub mod sens;
 pub mod solver;
 pub mod tableaux;
 pub mod steady;
