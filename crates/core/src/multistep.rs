@@ -157,6 +157,36 @@ impl<const W: usize> ShiftLu<W> {
     }
 }
 
+impl ShiftLu<1> {
+    /// Solve with this one factorisation for V right-hand sides on the lanes (bit-identical to a `ShiftLu<V>`
+    /// whose lanes all hold the same matrix).
+    pub(crate) fn solve_bcast<const V: usize>(&self, rhs: &mut [[f64; V]], col: &mut Vec<f64>) {
+        let n = self.n;
+        match &self.sp {
+            None => crate::linalg::lu_solve_bcast::<V>(n, &self.lu, &self.piv, &mut rhs[..n]),
+            Some(_) => {
+                use faer::linalg::solvers::Solve;
+                col.resize(n.max(col.len()), 0.0);
+                for q in 0..V {
+                    let Some(lu) = self.splu[0].as_ref() else {
+                        for r in rhs.iter_mut().take(n) {
+                            r[q] = f64::NAN;
+                        }
+                        continue;
+                    };
+                    for i in 0..n {
+                        col[i] = rhs[i][q];
+                    }
+                    lu.solve_in_place(faer::MatMut::from_column_major_slice_mut(&mut col[..n], n, 1));
+                    for i in 0..n {
+                        rhs[i][q] = col[i];
+                    }
+                }
+            }
+        }
+    }
+}
+
 struct RadauBlock<const W: usize> {
     /// -J entries (the block's Jacobian, negated) at the last Jacobian evaluation
     neg_j: Vec<[f64; W]>,
