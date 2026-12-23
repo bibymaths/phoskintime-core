@@ -116,6 +116,9 @@ fn main() {
             let starts: Vec<Vec<f64>> = runs.iter().map(|(_, f)| run_x(&p, f, "x0")).collect();
             let f = |k: &str, d: f64| arg(&args, k).map(|s| s.parse().unwrap()).unwrap_or(d);
             let fo = FitOptions {
+                optimizer: arg(&args, "--optimizer")
+                    .map(|m| pktcore::fit::Optimizer::from_name(m).expect("optimizer: trf | blm | lbfgsb | tnc"))
+                    .unwrap_or(pktcore::fit::Optimizer::Trf),
                 sim: o.clone(),
                 ftol: f("--ftol", 1e-12),
                 xtol: f("--xtol", 1e-12),
@@ -141,7 +144,7 @@ fn main() {
             println!(
                 "{}",
                 json!({"starts": rows, "wall_seconds": wall, "threads": threads, "rtol": o.rtol, "atol": o.atol,
-                       "method": o.method.name(), "ftol": fo.ftol, "xtol": fo.xtol, "gtol": fo.gtol,
+                       "method": o.method.name(), "optimizer": fo.optimizer.name(), "ftol": fo.ftol, "xtol": fo.xtol, "gtol": fo.gtol,
                        "max_nfev": if fo.max_nfev > 0 { fo.max_nfev } else { 100 * p.n_x() as u64 },
                        "ids": p.est.iter().map(|&i| p.params[i].id.clone()).collect::<Vec<_>>()})
             );
