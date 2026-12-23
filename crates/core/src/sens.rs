@@ -37,11 +37,11 @@ impl Compiled {
         self.zero_tan(w);
         for (q, d) in dir.iter().enumerate() {
             if let Some(d) = *d {
-                w.r[self.tan_of[&self.const_regs[d]] as usize][q] = 1.0;
+                w.r[self.tan[self.const_regs[d] as usize] as usize][q] = 1.0;
             }
         }
         for (j, &reg) in self.discrete_regs.iter().enumerate() {
-            w.r[self.tan_of[&reg] as usize] = sd[j];
+            w.r[self.tan[reg as usize] as usize] = sd[j];
         }
     }
 
@@ -69,7 +69,7 @@ impl Compiled {
         for d in 0..dirs.len() {
             self.seed_tan(w, &dirs[d], &sd[d]);
             for (i, &reg) in self.state_regs.iter().enumerate() {
-                w.r[self.tan_of[&reg] as usize] = s[d][i];
+                w.r[self.tan[reg as usize] as usize] = s[d][i];
             }
             lanes::eval::<W>(&self.time_jvp, &mut w.r);
             for blk in &self.blocks {
@@ -80,7 +80,7 @@ impl Compiled {
                 let ev = &self.events[e];
                 lanes::eval::<W>(&ev.value_jvp, &mut w.r);
                 for &(target, v) in &ev.assign {
-                    new.push((target, w.r[self.tan_of[&v] as usize]));
+                    new.push((target, w.r[self.tan[v as usize] as usize]));
                 }
             }
             for (target, tv) in new {
@@ -125,14 +125,15 @@ impl Compiled {
         for d in 0..np {
             self.seed_tan(w, &dirs[d], &sd[d]);
             for (i, &reg) in self.state_regs.iter().enumerate() {
-                w.r[self.tan_of[&reg] as usize] = s[d][i];
+                w.r[self.tan[reg as usize] as usize] = s[d][i];
             }
             lanes::eval::<W>(&self.time_jvp, &mut w.r);
             for blk in &self.blocks {
                 lanes::eval::<W>(&blk.post_jvp, &mut w.r);
             }
             for (j, &reg) in sel.iter().enumerate() {
-                if let Some(&tr) = self.tan_of.get(&reg) {
+                let tr = self.tan[reg as usize];
+                if tr != crate::solver::NO_TAN {
                     out[j][d] = w.r[tr as usize];
                 }
             }
@@ -281,7 +282,7 @@ impl Compiled {
             self.seed_tan(&mut w, &dirs[d], &sd[d]);
             lanes::eval::<W>(&self.init_jvp, &mut w.r);
             for (i, &reg) in self.state_regs.iter().enumerate() {
-                s[d][i] = w.r[self.tan_of[&reg] as usize];
+                s[d][i] = w.r[self.tan[reg as usize] as usize];
             }
         }
         // events: times the same in every lane, not depending on a differentiated constant
@@ -343,6 +344,9 @@ impl Compiled {
         };
         let mut vals1: Vec<Vec<[f64; 1]>> = self.blocks.iter().map(|b| vec![[0.0; 1]; b.jent.len()]).collect();
         let (mut scratch, mut col) = (vec![], vec![]);
+        let mut dr: Vec<[f64; W]> = vec![[0.0; W]; ns];
+        let mut rhs_buf: Vec<[f64; W]> = vec![[0.0; W]; self.blocks.iter().map(|b| b.states.len()).max().unwrap_or(0)];
+        let ones: Vec<Vec<f64>> = self.blocks.iter().map(|b| vec![1.0; b.states.len()]).collect();
         let mut dk: Vec<Vec<Vec<[f64; W]>>> = vec![vec![vec![[0.0; W]; ns]; np]; tab.s];
         let failed = |t: f64| CoreError::SolveFailed { lane: None, reason: "sensitivities: recomputed step failed".into(), time: t };
         for k in 0..n {
@@ -385,8 +389,7 @@ impl Compiled {
                             for (e, v) in jv.iter().enumerate() {
                                 vals1[bi][e] = [-g * v[0]];
                             }
-                            let ones = vec![1.0; blk.states.len()];
-                            let ok = lu1[bi].factor(&blk.jent, &ones, &vals1[bi], &mut scratch);
+                            let ok = lu1[bi].factor(&blk.jent, &ones[bi], &vals1[bi], &mut scratch);
                             if !ok[0] {
                                 return Err(CoreError::SolveFailed { lane: Some(0), reason: "sensitivities: singular I - gJ".into(), time: t });
                             }
@@ -405,8 +408,7 @@ impl Compiled {
                             for (e, v) in jv.iter().enumerate() {
                                 vals[bi][e] = v.map(|x| -g * x);
                             }
-                            let ones = vec![1.0; blk.states.len()];
-                            let ok = lu[bi].factor(&blk.jent, &ones, &vals[bi], &mut scratch);
+                            let ok = lu[bi].factor(&blk.jent, &ones[bi], &vals[bi], &mut scratch);
                             if let Some(q) = ok.iter().position(|&o| !o) {
                                 return Err(CoreError::SolveFailed { lane: Some(q), reason: "sensitivities: singular I - gJ".into(), time: t });
                             }
@@ -416,7 +418,7 @@ impl Compiled {
                 }
                 for d in 0..np {
                     // dr = S + h Σ a dk
-                    let mut dr = s[d].clone();
+                    dr.copy_from_slice(&s[d]);
                     for l in 0..st {
                         let a = h * tab.a[st][l];
                         if a == 0.0 {
@@ -432,7 +434,10 @@ impl Compiled {
                     lanes::eval::<W>(&self.time_jvp, &mut w.r);
                     for (bi, blk) in self.blocks.iter().enumerate() {
                         lanes::eval::<W>(&blk.val_jvp, &mut w.r);
-                        let mut rhs: Vec<[f64; W]> = blk.freg.iter().map(|&f| w.r[self.tan_of[&f] as usize]).collect();
+                        let rhs = &mut rhs_buf[..blk.freg.len()];
+                        for (x, &f) in rhs.iter_mut().zip(&blk.freg) {
+                            *x = w.r[self.tan[f as usize] as usize];
+                        }
                         for (e, &(i, j)) in blk.jent.iter().enumerate() {
                             let jv = jac[bi][e];
                             let x = dr[blk.states[j as usize]];
@@ -442,15 +447,15 @@ impl Compiled {
                         }
                         if g > 0.0 {
                             if bcast {
-                                lu1[bi].solve_bcast(&mut rhs, &mut col);
+                                lu1[bi].solve_bcast(rhs, &mut col);
                             } else {
-                                lu[bi].solve(&mut rhs, &mut col);
+                                lu[bi].solve(rhs, &mut col);
                             }
                         }
                         for (kk, &sidx) in blk.states.iter().enumerate() {
                             dk[st][d][sidx] = rhs[kk];
                             let dy: [f64; W] = std::array::from_fn(|q| dr[sidx][q] + g * rhs[kk][q]);
-                            w.r[self.tan_of[&blk.sreg[kk]] as usize] = dy;
+                            w.r[self.tan[blk.sreg[kk] as usize] as usize] = dy;
                         }
                         lanes::eval::<W>(&blk.post_jvp, &mut w.r);
                     }
