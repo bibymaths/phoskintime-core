@@ -41,6 +41,11 @@ pub struct SimOptions {
     pub t0: f64,
     /// Record the accepted steps (for a replay on the same discretisation).
     pub record_steps: bool,
+    pub method: crate::rk::Method,
+    pub controller: crate::rk::Controller,
+    /// use the pre-generalisation SDIRK4 step (kept for the bit-identity test only)
+    #[doc(hidden)]
+    pub legacy_sdirk4: bool,
 }
 
 impl Default for SimOptions {
@@ -54,6 +59,9 @@ impl Default for SimOptions {
             newton_tol: 1e-3,
             t0: 0.0,
             record_steps: false,
+            method: crate::rk::Method::Sdirk4,
+            controller: crate::rk::Controller::default(),
+            legacy_sdirk4: false,
         }
     }
 }
@@ -64,15 +72,19 @@ pub struct Block {
     pub linear: bool,
     /// the block Jacobian depends on constants only (not on time, states or assignments)
     pub jac_const: bool,
-    sreg: Vec<u32>,
-    freg: Vec<u32>,
+    pub(crate) sreg: Vec<u32>,
+    pub(crate) freg: Vec<u32>,
     /// structurally non-zero Jacobian entries (row, column) within the block, and their registers
-    jent: Vec<(u32, u32)>,
-    jreg: Vec<u32>,
-    inner_jac: Vec<Ins>,
-    inner_val: Vec<Ins>,
-    post: Vec<Ins>,
-    sparse: Option<SparseBlock>,
+    pub(crate) jent: Vec<(u32, u32)>,
+    pub(crate) jreg: Vec<u32>,
+    pub(crate) inner_jac: Vec<Ins>,
+    pub(crate) inner_val: Vec<Ins>,
+    pub(crate) post: Vec<Ins>,
+    pub(crate) sparse: Option<SparseBlock>,
+    /// orthonormal basis (n x r, column-major) of the range of the block's stoichiometry: the subspace the
+    /// block's states can move in (r < n: the block has n - r conservation laws)
+    pub(crate) range_basis: Vec<f64>,
+    pub(crate) range_rank: usize,
 }
 
 /// Blocks above this size are factored with faer's sparse LU, one lane at a time; smaller ones with the dense
@@ -80,11 +92,11 @@ pub struct Block {
 pub const DENSE_MAX: usize = 16;
 
 #[derive(Debug, Clone)]
-struct SparseBlock {
-    pattern: faer::sparse::SymbolicSparseColMat<usize>,
-    symbolic: faer::sparse::linalg::solvers::SymbolicLu<usize>,
-    diag_slot: Vec<usize>,
-    ent_slot: Vec<usize>,
+pub(crate) struct SparseBlock {
+    pub(crate) pattern: faer::sparse::SymbolicSparseColMat<usize>,
+    pub(crate) symbolic: faer::sparse::linalg::solvers::SymbolicLu<usize>,
+    pub(crate) diag_slot: Vec<usize>,
+    pub(crate) ent_slot: Vec<usize>,
 }
 
 impl SparseBlock {
@@ -115,7 +127,59 @@ impl SparseBlock {
     }
 }
 
+/// Orthonormal basis of the range of the block's stoichiometry (rows: the block's states, columns: every reaction or
+/// rate rule that changes one of them), column-major n x r, and its rank r.
+fn range_of(cols: &[Vec<(usize, f64)>], comp: &[usize]) -> (Vec<f64>, usize) {
+    let n = comp.len();
+    let pos: HashMap<usize, usize> = comp.iter().enumerate().map(|(i, &s)| (s, i)).collect();
+    let local: Vec<Vec<(usize, f64)>> = cols
+        .iter()
+        .map(|c| c.iter().filter_map(|&(s, v)| pos.get(&s).map(|&i| (i, v))).collect::<Vec<_>>())
+        .filter(|c: &Vec<(usize, f64)>| !c.is_empty())
+        .collect();
+    if local.is_empty() {
+        return (vec![], 0);
+    }
+    let m = local.len();
+    let mut a = faer::Mat::<f64>::zeros(n, m);
+    for (j, c) in local.iter().enumerate() {
+        for &(i, v) in c {
+            a[(i, j)] += v;
+        }
+    }
+    let svd = match a.thin_svd() {
+        Ok(s) => s,
+        Err(_) => return (identity(n), n),
+    };
+    let sv = svd.S().column_vector();
+    let smax = (0..sv.nrows()).map(|i| sv[i]).fold(0.0f64, f64::max);
+    let tol = smax * (n.max(m) as f64) * f64::EPSILON * 16.0;
+    let r = (0..sv.nrows()).filter(|&i| sv[i] > tol).count();
+    if r == n {
+        return (identity(n), n);
+    }
+    let u = svd.U();
+    let mut basis = vec![0.0; n * r];
+    for j in 0..r {
+        for i in 0..n {
+            basis[j * n + i] = u[(i, j)];
+        }
+    }
+    (basis, r)
+}
+
+fn identity(n: usize) -> Vec<f64> {
+    let mut b = vec![0.0; n * n];
+    for i in 0..n {
+        b[i * n + i] = 1.0;
+    }
+    b
+}
+
 impl Block {
+    pub fn range_rank(&self) -> usize {
+        self.range_rank
+    }
     pub fn jac_len(&self) -> usize {
         self.inner_jac.len()
     }
@@ -160,12 +224,14 @@ pub struct Compiled {
     pub assign_ids: Vec<String>,
     pub assign_regs: Vec<u32>,
     init_tape: Vec<Ins>,
-    time_tape: Vec<Ins>,
-    all_tape: Vec<Ins>,
+    pub(crate) time_tape: Vec<Ins>,
+    pub(crate) all_tape: Vec<Ins>,
+    /// start from the rest state (model "steady_state")
+    pub steady: Option<crate::model::SteadyStateSpec>,
     pub blocks: Vec<Block>,
     events: Vec<TimeEvent>,
     pub breakpoints: Vec<f64>,
-    max_block: usize,
+    pub(crate) max_block: usize,
     /// states each constant's value reaches through the rates, initial assignments included (for the Jacobian)
     pub block_of_state: Vec<usize>,
     pub const_reads_blocks: Vec<Vec<usize>>,
@@ -344,6 +410,24 @@ impl Compiled {
             rate_rule_of[j] = true;
             terms[j].push(rr.math.clone());
         }
+        // stoichiometry columns: one per reaction (its coefficients per state), one per rate rule (a unit column)
+        let mut stoich_cols: Vec<Vec<(usize, f64)>> = Vec::new();
+        for r in &model.reactions {
+            let col: Vec<(usize, f64)> = r
+                .stoichiometry
+                .iter()
+                .filter(|(_, st)| *st != 0.0)
+                .filter_map(|(sp, st)| state_index.get(sp.as_str()).map(|&j| (j, *st)))
+                .collect();
+            if !col.is_empty() {
+                stoich_cols.push(col);
+            }
+        }
+        for (j, &rr) in rate_rule_of.iter().enumerate() {
+            if rr {
+                stoich_cols.push(vec![(j, 1.0)]);
+            }
+        }
         let rhs: Vec<Expr> = terms
             .into_iter()
             .map(|t| match t.len() {
@@ -479,6 +563,7 @@ impl Compiled {
             let jdeg = degrees(&inner_jac, &vars, &regs);
             let jac_const = jreg.iter().all(|r| jdeg.get(r).copied().unwrap_or(0) == 0);
             let sparse = if n > DENSE_MAX { Some(SparseBlock::new(n, &jent)?) } else { None };
+            let (range_basis, range_rank) = range_of(&stoich_cols, comp);
             // post: every assignment whose home is this block, at the block's final values
             let mut b = Builder::new(&mut regs);
             for &i in &a_order {
@@ -500,6 +585,8 @@ impl Compiled {
                 inner_val,
                 post,
                 sparse,
+                range_basis,
+                range_rank,
             });
         }
 
@@ -695,6 +782,7 @@ impl Compiled {
             blocks,
             events,
             breakpoints,
+            steady: model.steady_state.clone(),
             max_block,
             block_of_state,
             const_reads_blocks,
@@ -766,30 +854,34 @@ pub struct SimResult<const W: usize> {
     /// Newton iterations (block solves) and the time spent making factors (native builds)
     pub newton_iters: usize,
     pub factor_secs: f64,
+    /// per lane: why its solve failed (its values are NaN), None for a lane that was solved
+    pub lane_errors: Vec<Option<String>>,
+    /// the rest state's record when the model starts from it
+    pub steady: Option<crate::steady::SteadyInfo<W>>,
     /// accepted steps (t, h) when recorded
     pub step_log: Vec<(f64, f64)>,
 }
 
-struct Work<const W: usize> {
-    r: Vec<[f64; W]>,
-    y: Vec<[f64; W]>,
-    k: Vec<Vec<[f64; W]>>,
-    rr: Vec<[f64; W]>,
-    rhs: Vec<[f64; W]>,
-    yb: Vec<[f64; W]>,
+pub(crate) struct Work<const W: usize> {
+    pub(crate) r: Vec<[f64; W]>,
+    pub(crate) y: Vec<[f64; W]>,
+    pub(crate) k: Vec<Vec<[f64; W]>>,
+    pub(crate) rr: Vec<[f64; W]>,
+    pub(crate) rhs: Vec<[f64; W]>,
+    pub(crate) yb: Vec<[f64; W]>,
     /// per block: dense factors and pivots (dense blocks), or one sparse factorisation per lane
-    lu: Vec<Vec<[f64; W]>>,
-    piv: Vec<Vec<[f64; W]>>,
-    splu: Vec<Vec<Option<faer::sparse::linalg::solvers::Lu<usize, f64>>>>,
+    pub(crate) lu: Vec<Vec<[f64; W]>>,
+    pub(crate) piv: Vec<Vec<[f64; W]>>,
+    pub(crate) splu: Vec<Vec<Option<faer::sparse::linalg::solvers::Lu<usize, f64>>>>,
     /// the block has factors, made at `g_fact` and used for `age` steps since
-    have: Vec<bool>,
-    g_fact: Vec<f64>,
-    age: Vec<usize>,
-    jac_evals: usize,
-    newton_iters: usize,
-    factor_secs: f64,
-    col: Vec<f64>,
-    vals: Vec<f64>,
+    pub(crate) have: Vec<bool>,
+    pub(crate) g_fact: Vec<f64>,
+    pub(crate) age: Vec<usize>,
+    pub(crate) jac_evals: usize,
+    pub(crate) newton_iters: usize,
+    pub(crate) factor_secs: f64,
+    pub(crate) col: Vec<f64>,
+    pub(crate) vals: Vec<f64>,
 }
 
 #[inline]
@@ -798,7 +890,7 @@ fn splat<const W: usize>(v: f64) -> [f64; W] {
 }
 
 impl Compiled {
-    fn work<const W: usize>(&self) -> Work<W> {
+    pub(crate) fn work<const W: usize>(&self) -> Work<W> {
         let mut r = vec![[0.0; W]; self.regs.n as usize];
         for &(reg, v) in &self.regs.literals {
             r[reg as usize] = splat(v);
@@ -836,7 +928,7 @@ impl Compiled {
 
     /// Set the start: constants (per lane, in `const_ids` order; `None`: the model's values), the initial
     /// assignments and rules at `t0`.
-    fn start<const W: usize>(&self, w: &mut Work<W>, consts: Option<&[[f64; W]]>, t0: f64) -> Result<(), CoreError> {
+    pub(crate) fn start<const W: usize>(&self, w: &mut Work<W>, consts: Option<&[[f64; W]]>, t0: f64) -> Result<(), CoreError> {
         w.r[0] = splat(t0);
         match consts {
             Some(c) => {
@@ -871,12 +963,12 @@ impl Compiled {
     }
 
     /// All assignments at the current time and states (after the start or an event).
-    fn refresh<const W: usize>(&self, w: &mut Work<W>) {
+    pub(crate) fn refresh<const W: usize>(&self, w: &mut Work<W>) {
         lanes::eval::<W>(&self.all_tape, &mut w.r);
     }
 
     /// Rates of every state at the current registers (for the first step size).
-    fn rates<const W: usize>(&self, w: &mut Work<W>) -> Vec<[f64; W]> {
+    pub(crate) fn rates<const W: usize>(&self, w: &mut Work<W>) -> Vec<[f64; W]> {
         lanes::eval::<W>(&self.time_tape, &mut w.r);
         let mut f = vec![[0.0; W]; self.n_states()];
         for blk in &self.blocks {
@@ -893,7 +985,7 @@ impl Compiled {
     /// and every assignment is evaluated at `t + h`; returns the error per lane (in units of the tolerance), or
     /// Err(lanes) where Newton failed.
     /// Evaluate block `bi`'s Jacobian at the current registers and factor `I - g J` per lane.
-    fn factor<const W: usize>(&self, w: &mut Work<W>, bi: usize, g: f64) -> Result<(), [bool; W]> {
+    pub(crate) fn factor<const W: usize>(&self, w: &mut Work<W>, bi: usize, g: f64) -> Result<(), [bool; W]> {
         #[cfg(not(target_arch = "wasm32"))]
         let t0 = std::time::Instant::now();
         let r = self.factor_inner(w, bi, g);
@@ -966,7 +1058,7 @@ impl Compiled {
     }
 
     /// Solve with block `bi`'s factors; `w.rhs[..n]` becomes the solution.
-    fn solve_block<const W: usize>(&self, w: &mut Work<W>, bi: usize) {
+    pub(crate) fn solve_block<const W: usize>(&self, w: &mut Work<W>, bi: usize) {
         let blk = &self.blocks[bi];
         let n = blk.states.len();
         match &blk.sparse {
@@ -1168,7 +1260,60 @@ impl Compiled {
     /// lane)])`, sorted by time, after `opts.t0`. At a change the integration stops, the constants take their new
     /// values, every assignment is evaluated again, and the outputs at that time show the new values (as a
     /// segment-wise run of an SBML engine does).
+    ///
+    /// A lane whose solve fails is reported in `lane_errors` and the batch is solved again with that lane replaced
+    /// by a copy of a lane that has not failed; a copy does not change the shared step control, so the other lanes'
+    /// results are those of the batch without the failed set. The failed lane's values are NaN. Err only when every
+    /// lane fails or the input is invalid.
     pub fn simulate_changes<const W: usize>(
+        &self,
+        consts: Option<&[[f64; W]]>,
+        changes: &[(f64, Vec<(usize, [f64; W])>)],
+        times: &[f64],
+        selections: &[u32],
+        o: &SimOptions,
+    ) -> Result<SimResult<W>, CoreError> {
+        let mut c: Vec<[f64; W]> = match consts {
+            Some(c) => c.to_vec(),
+            None => self.const_default.iter().map(|&v| [v; W]).collect(),
+        };
+        let mut ch: Vec<(f64, Vec<(usize, [f64; W])>)> = changes.to_vec();
+        let mut errors: Vec<Option<String>> = vec![None; W];
+        loop {
+            match self.simulate_batch::<W>(Some(&c), &ch, times, selections, o) {
+                Ok(mut r) => {
+                    for (q, e) in errors.iter().enumerate() {
+                        if e.is_some() {
+                            for row in r.values.iter_mut() {
+                                for v in row.iter_mut() {
+                                    v[q] = f64::NAN;
+                                }
+                            }
+                        }
+                    }
+                    r.lane_errors = errors;
+                    return Ok(r);
+                }
+                Err(CoreError::SolveFailed { lane: Some(q), reason, time }) if W > 1 && errors[q].is_none() => {
+                    errors[q] = Some(format!("solve failed at t = {time}: {reason}"));
+                    let Some(good) = (0..W).find(|&k| errors[k].is_none()) else {
+                        return Err(CoreError::SolveFailed { lane: Some(q), reason, time });
+                    };
+                    for v in c.iter_mut() {
+                        v[q] = v[good];
+                    }
+                    for (_, list) in ch.iter_mut() {
+                        for (_, v) in list.iter_mut() {
+                            v[q] = v[good];
+                        }
+                    }
+                }
+                Err(e) => return Err(e),
+            }
+        }
+    }
+
+    fn simulate_batch<const W: usize>(
         &self,
         consts: Option<&[[f64; W]]>,
         changes: &[(f64, Vec<(usize, [f64; W])>)],
@@ -1188,6 +1333,21 @@ impl Compiled {
             return Err(CoreError::Input("output times must be sorted and not before t0".into()));
         }
         self.start(&mut w, consts, t0)?;
+        let mut steady_info = None;
+        if let Some(spec) = &self.steady {
+            let info = self.rest_state(&mut w, spec.t_hold, spec.tol);
+            if let Some(q) = info.accepted.iter().position(|&a| !a) {
+                return Err(CoreError::SolveFailed {
+                    lane: Some(q),
+                    reason: format!(
+                        "no accepted steady state (initial_condition_policy steady_state_all): {}",
+                        info.reason[q].clone().unwrap_or_default()
+                    ),
+                    time: spec.t_hold,
+                });
+            }
+            steady_info = Some(info);
+        }
         // event times per lane
         let mut ev_time: Vec<[f64; W]> = Vec::with_capacity(self.events.len());
         for ev in &self.events {
@@ -1213,7 +1373,7 @@ impl Compiled {
         let mut next_change = 0;
 
         let mut res = SimResult { times: times.to_vec(), values: Vec::with_capacity(times.len()), steps: 0,
-            rejected: 0, newton_failures: 0, jac_evals: 0, newton_iters: 0, factor_secs: 0.0, step_log: Vec::new() };
+            rejected: 0, newton_failures: 0, jac_evals: 0, newton_iters: 0, factor_secs: 0.0, steady: steady_info.clone(), lane_errors: vec![None; W], step_log: Vec::new() };
         let mut fired = vec![[false; W]; self.events.len()];
         // events at t0: a trigger true at t0 fires only when its initial value is false
         self.events_at(&mut w, t0, &ev_time, &mut fired, true);
@@ -1250,6 +1410,19 @@ impl Compiled {
                 }
             }
         };
+        let tab = o.method.tableau();
+        crate::rk::check(o.method, tab.as_ref(), &o.controller)?;
+        let Some(tab) = tab else {
+            return Err(CoreError::Input(format!("method {} is not available yet", o.method.name())));
+        };
+        let ctl = o.controller;
+        if let Some(hc) = ctl.constant {
+            h = hc;
+        }
+        if let Some(dm) = ctl.dtmax {
+            h = h.min(dm);
+        }
+        let mut prev_err = [1.0f64; 2];
         let mut t = t0;
         let mut last_rejected = false;
         for &stop in &stops {
@@ -1266,13 +1439,14 @@ impl Compiled {
                 if res.steps + res.rejected > o.max_steps {
                     return Err(CoreError::SolveFailed { lane: None, reason: "too many steps".into(), time: t });
                 }
-                match self.try_step(&mut w, t, hh, o) {
+                let step = if o.legacy_sdirk4 { self.try_step(&mut w, t, hh, o) } else { self.try_step_rk(&mut w, t, hh, o, &tab) };
+                match step {
                     Err(bad) => {
                         res.newton_failures += 1;
                         res.rejected += 1;
                         h = hh * 0.25;
                         last_rejected = true;
-                        if h < hmin {
+                        if h < hmin || ctl.constant.is_some() {
                             let lane = bad.iter().position(|&b| b);
                             return Err(CoreError::SolveFailed {
                                 lane,
@@ -1282,10 +1456,14 @@ impl Compiled {
                         }
                     }
                     Ok(err) => {
-                        let em = err.iter().copied().fold(0.0f64, f64::max);
-                        let mut fac = if em > 0.0 { 0.9 * em.powf(-0.25) } else { 5.0 };
-                        fac = fac.clamp(0.2, 5.0);
-                        if em <= 1.0 {
+                        let em = if ctl.constant.is_some() { 0.0 } else { err.iter().copied().fold(0.0f64, f64::max) };
+                        let accept = em <= 1.0;
+                        let mut fac = if ctl.constant.is_some() {
+                            1.0
+                        } else {
+                            ctl.factor(em, prev_err, accept, last_rejected, tab.err_order)
+                        };
+                        if accept {
                             for i in 0..self.n_states() {
                                 w.y[i] = w.r[self.state_regs[i] as usize];
                             }
@@ -1294,11 +1472,21 @@ impl Compiled {
                             }
                             t = if last { stop } else { t + hh };
                             res.steps += 1;
-                            if last_rejected {
-                                fac = fac.min(1.0);
+                            if ctl.constant.is_none() {
+                                prev_err = [if em > 0.0 && em.is_finite() { em } else { 1.0 }, prev_err[0]];
                             }
+                            let _ = &mut fac;
                             last_rejected = false;
-                            h = if last && fac >= 1.0 { h.max(hh * fac) } else { hh * fac };
+                            h = if let Some(hc) = ctl.constant {
+                                hc
+                            } else if last && fac >= 1.0 {
+                                h.max(hh * fac)
+                            } else {
+                                hh * fac
+                            };
+                            if let Some(dm) = ctl.dtmax {
+                                h = h.min(dm);
+                            }
                         } else {
                             res.rejected += 1;
                             h = hh * fac;

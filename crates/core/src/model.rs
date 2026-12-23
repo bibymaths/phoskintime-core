@@ -77,6 +77,19 @@ pub struct Model {
     pub breakpoints: Vec<f64>,
     #[serde(default)]
     pub state_order: Option<Vec<String>>,
+    /// Start from the rest state (PhosKinTime's initial_condition_policy "steady_state_all"): the states' initial
+    /// values are the guess, every reference to time is read at `t_hold`.
+    #[serde(default)]
+    pub steady_state: Option<SteadyStateSpec>,
+}
+
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct SteadyStateSpec {
+    /// model time the rest state is computed at (time held there)
+    pub t_hold: f64,
+    /// accepted when max |dy/dt| <= tol and every state >= -tol (and the Jacobian is stable)
+    pub tol: f64,
 }
 
 impl Model {
