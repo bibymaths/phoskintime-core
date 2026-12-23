@@ -30,13 +30,76 @@ impl Compiled {
         }
     }
 
-    fn seed_tan<const W: usize>(&self, w: &mut Work<W>, dir: &Seeds<W>) {
+    /// Zero every tangent, then: the unit tangents of the direction's constants, the discrete variables' tangents
+    fn seed_tan<const W: usize>(&self, w: &mut Work<W>, dir: &Seeds<W>, sd: &[[f64; W]]) {
         self.zero_tan(w);
         for (q, d) in dir.iter().enumerate() {
             if let Some(d) = *d {
                 w.r[self.tan_of[&self.const_regs[d]] as usize][q] = 1.0;
             }
         }
+        for (j, &reg) in self.discrete_regs.iter().enumerate() {
+            w.r[self.tan_of[&reg] as usize] = sd[j];
+        }
+    }
+
+    /// Fire the events `due` at t (registers: the states before them, see `eval_at`): the targets' tangents become
+    /// the values' tangents (states: `s`, discrete variables: `sd`), then the discrete targets get their values.
+    #[allow(clippy::too_many_arguments)]
+    fn fire_tan<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        t: f64,
+        y: &[[f64; W]],
+        due: &[usize],
+        s: &mut [Vec<[f64; W]>],
+        sd: &mut [Vec<[f64; W]>],
+        dirs: &[Seeds<W>],
+    ) -> Result<(), CoreError> {
+        if due.is_empty() {
+            return Ok(());
+        }
+        self.eval_at(w, t, y);
+        for d in 0..dirs.len() {
+            self.seed_tan(w, &dirs[d], &sd[d]);
+            for (i, &reg) in self.state_regs.iter().enumerate() {
+                w.r[self.tan_of[&reg] as usize] = s[d][i];
+            }
+            lanes::eval::<W>(&self.time_jvp, &mut w.r);
+            for blk in &self.blocks {
+                lanes::eval::<W>(&blk.post_jvp, &mut w.r);
+            }
+            let mut new: Vec<(u32, [f64; W])> = vec![];
+            for &e in due {
+                let ev = &self.events[e];
+                lanes::eval::<W>(&ev.value_jvp, &mut w.r);
+                for &(target, v) in &ev.assign {
+                    new.push((target, w.r[self.tan_of[&v] as usize]));
+                }
+            }
+            for (target, tv) in new {
+                if let Some(i) = self.state_regs.iter().position(|&r| r == target) {
+                    s[d][i] = tv;
+                } else if let Some(j) = self.discrete_regs.iter().position(|&r| r == target) {
+                    sd[d][j] = tv;
+                } else {
+                    return Err(CoreError::unsupported("forward sensitivities: an event assigns a constant", "events"));
+                }
+            }
+        }
+        // the values (discrete targets persist in the registers; state targets are in the recorded states)
+        let mut vals: Vec<(u32, [f64; W])> = vec![];
+        for &e in due {
+            let ev = &self.events[e];
+            lanes::eval::<W>(&ev.value_tape, &mut w.r);
+            for &(target, v) in &ev.assign {
+                vals.push((target, w.r[v as usize]));
+            }
+        }
+        for (target, v) in vals {
+            w.r[target as usize] = v;
+        }
+        Ok(())
     }
 
     /// Output tangents at the registers of (t, y) for state tangents `s` per direction.
@@ -48,12 +111,13 @@ impl Compiled {
         s: &[Vec<[f64; W]>],
         sel: &[u32],
         dirs: &[Seeds<W>],
+        sd: &[Vec<[f64; W]>],
     ) -> Vec<Vec<[f64; W]>> {
         self.eval_at(w, t, y);
         let np = dirs.len();
         let mut out = vec![vec![[0.0; W]; np]; sel.len()];
         for d in 0..np {
-            self.seed_tan(w, &dirs[d]);
+            self.seed_tan(w, &dirs[d], &sd[d]);
             for (i, &reg) in self.state_regs.iter().enumerate() {
                 w.r[self.tan_of[&reg] as usize] = s[d][i];
             }
@@ -119,9 +183,6 @@ impl Compiled {
         o: &SimOptions,
         dirs: &[Seeds<W>],
     ) -> Result<Sensitivity<W>, CoreError> {
-        if self.n_events() > 0 {
-            return Err(CoreError::unsupported("forward sensitivities with events", "events"));
-        }
         if self.steady.is_some() {
             return Err(CoreError::unsupported("forward sensitivities from a steady-state start", "steady_state"));
         }
@@ -145,19 +206,52 @@ impl Compiled {
         let mut w = self.work::<W>();
         // initial tangents: through the initial assignments
         self.start(&mut w, Some(&c), o.t0)?;
+        let nd = self.discrete_regs.len();
+        let mut sd: Vec<Vec<[f64; W]>> = vec![vec![[0.0; W]; nd]; np];
         let mut s: Vec<Vec<[f64; W]>> = vec![vec![[0.0; W]; ns]; np];
         for d in 0..np {
-            self.seed_tan(&mut w, &dirs[d]);
+            self.seed_tan(&mut w, &dirs[d], &sd[d]);
             lanes::eval::<W>(&self.init_jvp, &mut w.r);
             for (i, &reg) in self.state_regs.iter().enumerate() {
                 s[d][i] = w.r[self.tan_of[&reg] as usize];
             }
         }
+        // events: times the same in every lane, not depending on a differentiated constant
+        let dconst: std::collections::HashSet<u32> =
+            dirs.iter().flat_map(|d| d.iter().flatten().map(|&c| self.const_regs[c])).collect();
+        let mut ev_t: Vec<f64> = Vec::with_capacity(self.events.len());
+        for ev in &self.events {
+            if ev.time_tape.iter().any(|i| dconst.contains(&i.a) || dconst.contains(&i.b) || dconst.contains(&i.c)) {
+                return Err(CoreError::unsupported(
+                    "forward sensitivities: an event time that depends on a differentiated constant",
+                    &ev.id,
+                ));
+            }
+            lanes::eval::<W>(&ev.time_tape, &mut w.r);
+            let te = w.r[ev.time_reg as usize];
+            if te.iter().any(|&x| x.to_bits() != te[0].to_bits()) {
+                return Err(CoreError::unsupported("forward sensitivities: event times that differ between lanes", &ev.id));
+            }
+            ev_t.push(te[0]);
+        }
+        let t0_due: Vec<usize> = (0..self.events.len())
+            .filter(|&e| {
+                let ev = &self.events[e];
+                let true_now = match ev.kind {
+                    crate::solver::TriggerKind::Rising => ev_t[e] <= o.t0,
+                    crate::solver::TriggerKind::Falling => o.t0 < ev_t[e],
+                };
+                true_now && !ev.initial_value
+            })
+            .collect();
+        let y_start: Vec<[f64; W]> = self.state_regs.iter().map(|&r| w.r[r as usize]).collect();
+        self.fire_tan(&mut w, o.t0, &y_start, &t0_due, &mut s, &mut sd, dirs)?;
+        let mut fired: Vec<bool> = (0..self.events.len()).map(|e| t0_due.contains(&e)).collect();
         let mut dvalues: Vec<Vec<Vec<[f64; W]>>> = Vec::with_capacity(times.len());
         let mut next_out = 0;
         let y0 = stored.get(&0).cloned().ok_or_else(|| CoreError::Input("internal: start not recorded".into()))?;
         while next_out < times.len() && times[next_out] <= o.t0 {
-            dvalues.push(self.out_tan(&mut w, o.t0, &y0, &s, selections, dirs));
+            dvalues.push(self.out_tan(&mut w, o.t0, &y0, &s, selections, dirs, &sd));
             next_out += 1;
         }
         let mut lu: Vec<ShiftLu<W>> = self
@@ -179,6 +273,7 @@ impl Compiled {
             let r = self.try_step_rk(&mut w, t, h, &fo, &tab);
             let stages = w.stage_save.take().unwrap();
             r.map_err(|_| CoreError::SolveFailed { lane: None, reason: "sensitivities: recomputed step failed".into(), time: t })?;
+            let y_end: Vec<[f64; W]> = self.state_regs.iter().map(|&r| w.r[r as usize]).collect();
             for st in 0..tab.s {
                 let g = h * tab.diag[st];
                 self.eval_at(&mut w, t + tab.c[st] * h, &stages[st]);
@@ -213,7 +308,7 @@ impl Compiled {
                             }
                         }
                     }
-                    self.seed_tan(&mut w, &dirs[d]);
+                    self.seed_tan(&mut w, &dirs[d], &sd[d]);
                     lanes::eval::<W>(&self.time_jvp, &mut w.r);
                     for (bi, blk) in self.blocks.iter().enumerate() {
                         lanes::eval::<W>(&blk.val_jvp, &mut w.r);
@@ -252,9 +347,20 @@ impl Compiled {
             }
             let tk = t + h;
             let tl = tk + 1e-14 * tk.abs();
+            // rising events due at the step's end (a stop of the forward run)
+            let due: Vec<usize> = (0..self.events.len())
+                .filter(|&e| {
+                    !fired[e] && self.events[e].kind == crate::solver::TriggerKind::Rising && ev_t[e] > o.t0 && ev_t[e] <= tl
+                        && ev_t[e] >= tk - 1e-14 * tk.abs()
+                })
+                .collect();
+            for &e in &due {
+                fired[e] = true;
+            }
+            self.fire_tan(&mut w, tk, &y_end, &due, &mut s, &mut sd, dirs)?;
             if next_out < times.len() && times[next_out] <= tl {
                 let y1 = &stored[&(k + 1)];
-                let ot = self.out_tan(&mut w, times[next_out], y1, &s, selections, dirs);
+                let ot = self.out_tan(&mut w, times[next_out], y1, &s, selections, dirs, &sd);
                 while next_out < times.len() && times[next_out] <= tl {
                     dvalues.push(ot.clone());
                     next_out += 1;
