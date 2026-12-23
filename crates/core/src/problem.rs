@@ -372,6 +372,13 @@ impl Problem {
         Ok(self.terms(&out, x))
     }
 
+    /// The simulation behind `evaluate` (statistics: steps, rejections, Newton iterations, factor time).
+    pub fn simulate_x(&self, x: &[f64], o: &SimOptions) -> Result<crate::SimResult<1>, CoreError> {
+        let c: Vec<[f64; 1]> = self.constants(x).iter().map(|&v| [v]).collect();
+        let o = SimOptions { t0: self.t0, ..o.clone() };
+        self.compiled.simulate::<1>(Some(&c), &self.times, &self.sel, &o)
+    }
+
     /// Residuals at W parameter vectors in one batch (lanes): `xs[k][q]` is x_k of lane q. Failed lanes: None.
     pub fn evaluate_lanes<const W: usize>(&self, xs: &[[f64; W]], o: &SimOptions) -> Result<Vec<Option<Eval>>, CoreError> {
         let mut c: Vec<[f64; W]> = self.base.iter().map(|&v| [v; W]).collect();
