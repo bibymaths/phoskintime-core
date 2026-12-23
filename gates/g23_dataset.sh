@@ -10,13 +10,14 @@
 #      core fit (gates/g2_objective.py)
 #   4. G3 best objective + convergence rate (gates/g3_fit.py)
 #   5. G2 Jacobian at θ_start and at the reference's best start (pktcore-fit jaccheck, ACCEPTANCE.md G2 protocol)
-# The binary is copied to runs/g23/<name>/ first so a rebuild during the run changes nothing.
+# The binary (PKTCORE_FIT, default target/release/pktcore-fit) is copied to runs/g23/<name>/ first, so a rebuild
+# during the run changes nothing.
 set -u
 RUN=$(realpath "$1"); NAME=$2; THREADS=${3:-20}
 ROOT=$(cd "$(dirname "$0")/.." && pwd); cd "$ROOT"
 W=runs/g23/$NAME; mkdir -p "$W" runs/problems
 P=runs/problems/$NAME.problem.json
-cp target/release/pktcore-fit "$W/pktcore-fit"; BIN=$W/pktcore-fit
+cp "${PKTCORE_FIT:-target/release/pktcore-fit}" "$W/pktcore-fit"; BIN=$W/pktcore-fit
 git rev-parse --short HEAD > "$W/commit"
 log() { echo "$(date +%T) $*" >> "$W/log"; }
 log "start $RUN"
