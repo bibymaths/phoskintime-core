@@ -6,7 +6,7 @@ t_hold), their largest difference, and the slowest eigenvalues of the full Jacob
 state accepted at max |f| <= tol is only resolved to about tol / |λ_slowest| along the slowest mode.
 This does not change the gate's outcome.
 
-    .ref-env/bin/python -I gates/g1_steady_check.py  ->  gates/results/g1_steady_check.json
+    .ref-env-074/bin/python -I gates/g1_steady_check.py  ->  gates/results/g1_steady_check.json
 """
 from __future__ import annotations
 

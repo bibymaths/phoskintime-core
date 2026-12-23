@@ -2,14 +2,14 @@
 PhosKinTime's own residuals and Jacobian, with the grouped Jacobian of #110 E3.
 
 This is the "best Python-only engine" G4 compares against. It is built here, outside PhosKinTime (which is never
-changed): it imports the pinned PhosKinTime v0.7.3 (``decf22d``) and its own tools read-only.
+changed): it imports the reference PhosKinTime v0.7.4 (``aed9450``; owner, 2026-12-23) and its own tools read-only.
 
-    .ref-env/bin/python -I bench/baseline_scipy.py --shape B --starts 0 --out runs/baseline/B.json
-    .ref-env/bin/python -I bench/baseline_scipy.py --shape A --starts 0 --jac grouped --out runs/baseline/A.json
+    .ref-env-074/bin/python -I bench/baseline_scipy.py --shape B --starts 0 --out runs/baseline/B.json
+    .ref-env-074/bin/python -I bench/baseline_scipy.py --shape A --starts 0 --jac grouped --out runs/baseline/A.json
 
 What it runs, all on the problem the shipped fit runs on:
 
-1. The problem: ``tools/bench_jacobian.py``'s ``prepare`` (pinned source, ``.ref-env/src-phoskintime``): the synthetic
+1. The problem: ``tools/bench_jacobian.py``'s ``prepare`` (reference source, ``.ref-env-074/src-phoskintime``): the synthetic
    network of ``tests/synthetic_network.py`` at shape A or B, the shipped config, the run's PEtab problem
    (``fit_sbmlsim.write_problem``) and sbmlsim's ``OptimizationProblem`` initialised as ``fit_sbmlsim.fit`` does
    (posterior objective when the prior is active, the solver tolerances of ``[networkmodel.solver]``), the start
@@ -50,8 +50,8 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-SRC = ROOT / ".ref-env" / "src-phoskintime"   # pinned PhosKinTime source, decf22d (read-only)
-PINNED = "decf22d0e6ce5b899dcef7aa241d60da65dfbc07"
+SRC = ROOT / ".ref-env-074" / "src-phoskintime"   # reference PhosKinTime source, aed9450 (read-only)
+PINNED = "aed9450c3abeb8f4272445bb9ee40ba76b8a51b7"
 
 
 def _load(name: str, path: Path):

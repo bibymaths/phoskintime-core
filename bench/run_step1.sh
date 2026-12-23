@@ -3,7 +3,7 @@
 # same start (shape A capped at 600 s). Sequential so the timings do not share the machine. Output: runs/baseline/.
 set -u
 cd "$(dirname "$0")/.."
-PY=".ref-env/bin/python -I"
+PY=".ref-env-074/bin/python -I"
 mkdir -p runs/baseline
 $PY bench/baseline_scipy.py --shape B --starts 0 --jac grouped --reference-seconds 0 \
     --work-dir runs/baseline/work_B --out runs/baseline/B_grouped.json > runs/baseline/B_grouped.log 2>&1

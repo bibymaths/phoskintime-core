@@ -13,7 +13,7 @@ Per mechanism (one subprocess each; PhosKinTime keeps module state between probl
 
 A draw whose reference run fails is reported (``reference_failed``) and is not a pass.
 
-Run: ``.ref-env/bin/python -I gates/g1_random.py [--draws 100] [--only NAME ...]``
+Run: ``.ref-env-074/bin/python -I gates/g1_random.py [--draws 100] [--only NAME ...]``
 (writes ``gates/results/g1_random.json``; work under ``runs/g1_random/``).
 """
 from __future__ import annotations
@@ -32,7 +32,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / ".ref-env" / "src-phoskintime"
+SRC = ROOT / ".ref-env-074" / "src-phoskintime"
 sys.path.insert(0, str(ROOT / "python"))
 sys.path.insert(0, str(ROOT / "gates"))
 

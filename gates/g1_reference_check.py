@@ -5,7 +5,7 @@ rtol 1e-12 and 1e-14 (atol = rtol * 1e-6) and with the core at its default and a
 Report each one's distance to the tightest reference, relative to that trajectory's largest value.
 This does not change the gate's outcome: G1's reference is fixed at 1e-10 in ACCEPTANCE.md.
 
-    .ref-env/bin/python -I gates/g1_reference_check.py   ->  gates/results/g1_reference_check.json
+    .ref-env-074/bin/python -I gates/g1_reference_check.py   ->  gates/results/g1_reference_check.json
 """
 from __future__ import annotations
 

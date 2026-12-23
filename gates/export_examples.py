@@ -1,6 +1,6 @@
 """Export every mechanism of PhosKinTime's ``models/examples`` and the four shipped families to the core format.
 
-    .ref-env/bin/python -I gates/export_examples.py --out gates/results/export_examples.json
+    .ref-env-074/bin/python -I gates/export_examples.py --out gates/results/export_examples.json
 
 For each mechanism file: a small synthetic network (PhosKinTime's ``tests/synthetic_network.py``, pinned source,
 8 proteins, seed 0), the shipped config with ``mechanism`` set to the file, ``api.problem``, then
@@ -21,7 +21,7 @@ import traceback
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / ".ref-env" / "src-phoskintime"
+SRC = ROOT / ".ref-env-074" / "src-phoskintime"
 sys.path.insert(0, str(ROOT / "python"))
 
 
