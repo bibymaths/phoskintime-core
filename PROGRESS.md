@@ -32,14 +32,39 @@
     Interpreter dispatch (~4-10 ns/instruction) dominates, so more lanes per instruction is the lever; AVX2 vs
     SSE2 matters only for compare/select/min/max.
 
+- G1 conformance (4 families x 8 scenarios): pass, worst 1.3e-8 (`gates/results/g1_conformance.json`).
+- Steady-state start (`steady_state_all`) in the core (`steady.rs`): block-wise pseudo-transient continuation,
+  PhosKinTime's acceptance rule, max |f| <= 1e-12 reached.
+- Methods (`rk.rs`, `multistep.rs`, `lsoda.rs`), all on the lane/block machinery: SDIRK4 (default), diffrax's
+  Euler, Heun, Midpoint, Ralston, Bosh3, Tsit5, Dopri5, Dopri8, ImplicitEuler, Kvaerno3/4/5, KenCarp3/4/5, Sil3;
+  SciPy's RK23, RK45, DOP853, Radau, BDF, LSODA (re-implemented). Controllers: diffrax PID, SciPy I, classic I,
+  constant. Tests: Butcher order conditions to order 8 (b and embedded), observed orders, Robertson for every
+  implicit method, LSODE coefficients; the generic SDIRK4 step is bit-identical to the original one.
+
 ## Running
-- (none)
+- tmux `g1`: G1 random θ, default start (`gates/results/g1_random.json`, log `runs/g1_random/all.log`).
+  So far: most mechanisms pass (worst ~1e-7); combinatorial 3/101 and kinase_complex 8/101 fail at 1e-6..4e-6.
+  Diagnosis (`gates/g1_reference_check.py`): on the failing draws the **reference** at its fixed 1e-10 is
+  1e-6..3.5e-6 from its own converged solution (1e-14), the core at default 7e-8..6.7e-7. Gate stays **fail**
+  under ACCEPTANCE.md; amending the reference tolerance is the owner's decision.
+- tmux `g1ss`: G1 random θ, steady_state_all (`gates/results/g1_random_steady.json`). Fails at 1e-5..1e-4:
+  PhosKinTime's rest state is accepted at max |f| <= 1e-8 (measured 9e-9) with slow modes |λ| ~ 3e-4, so it is
+  resolved to ~3e-5 only; the core's rest state has max |f| <= 1e-12 (`gates/g1_steady_check.py`). Some draws:
+  PhosKinTime finds no accepted steady state (export_failed). Gate **fail** under the fixed protocol; owner's call.
+- Both runs started with binary from before commit a70fb1a (same numerics for the default method); rerun both
+  from the committed binary for the final result files.
 
 ## Next
-- G1 harness: conformance suite (4 goldens + experiments) and roadrunner at rtol 1e-10 vs core; random θ (100 draws).
-- Step 4: steady-state start, more events; G1 complete.
-- Step 5: objective, replayed grouped Jacobian, TRF on faer QR/SVD, PyO3 bindings, G2/G3.
-- G3 (owner suggestion 2026-12-23): KinOpt/TFOpt weights for the TGF-β networks with their latest versions.
+- Adjoints and checkpointing: reverse-mode tapes (VJP), discrete adjoint of the RK steps with binomial
+  checkpoints, BacksolveAdjoint, forward sensitivities; compare gradients against FD and each other.
+- Optimizer via basin (owner, 2026-12-23): TrustRegionReflective on the core's residuals and Jacobian.
+- Method comparison on all 25 mechanisms (accuracy vs reference, steps, time), PID settings.
+- Step 5: objective, PyO3 bindings, G2/G3. G3 reference: `tgfb_net_small_k1s10` fit by the PhosKinTime session
+  (best 0.035769008, 19/20 converged), `/home/abhinav/Documents/phoskintime-baselines/tgfb_net_small_k1s10-v0.7.4/`
+  — **v0.7.4** (aed9450), not the pinned v0.7.3; the session reports no change to objective, likelihood, priors,
+  bounds, sbmlsim settings, and v0.7.3 cannot run this subnetwork. Owner to confirm v0.7.4 as reference.
+- G3 (owner suggestion): KinOpt/TFOpt weights for the TGF-β networks with their latest versions.
 
 ## Blockers
-- (none)
+- Decisions for the owner: (1) G1 reference tolerance on tiny trajectories; (2) G1 steady-state reference rest
+  state (PhosKinTime's tol 1e-8 vs a polished rest state); (3) v0.7.4 as G3 reference.
