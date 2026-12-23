@@ -243,6 +243,10 @@ pub struct Builder<'a> {
     pub ins: Vec<Ins>,
     cache: HashMap<(TOp, u32, u32, u32), u32>,
     lits: HashMap<u32, f64>,
+    /// registers holding the negation of another (d -> operand), for a + (-b) = a - b
+    neg_of: HashMap<u32, u32>,
+    /// temporaries made by this builder (dead-code elimination drops the unread ones)
+    temps: std::collections::HashSet<u32>,
     /// symbols that may be read (others are an error); None: any named register
     pub allowed: Option<&'a dyn Fn(&str) -> bool>,
 }
@@ -250,7 +254,15 @@ pub struct Builder<'a> {
 impl<'a> Builder<'a> {
     pub fn new(regs: &'a mut Regs) -> Self {
         let lits = regs.literals.iter().map(|&(r, v)| (r, v)).collect();
-        Builder { regs, ins: Vec::new(), cache: HashMap::new(), lits, allowed: None }
+        Builder {
+            regs,
+            ins: Vec::new(),
+            cache: HashMap::new(),
+            lits,
+            neg_of: HashMap::new(),
+            temps: Default::default(),
+            allowed: None,
+        }
     }
 
     pub fn lit(&mut self, v: f64) -> u32 {
@@ -293,6 +305,32 @@ impl<'a> Builder<'a> {
             Select if b == c => return b,
             _ => {}
         }
+        // exact rewrites: IEEE defines a - b as a + (-b); pow(x, 2) and pow(x, 3) are x*x and x*x*x in `pow`
+        if op == Neg {
+            if let Some(&x) = self.neg_of.get(&a) {
+                return x;
+            }
+        }
+        if op == Add {
+            if let Some(&y) = self.neg_of.get(&b) {
+                return self.emit(Sub, a, y, y);
+            }
+            if let Some(&x) = self.neg_of.get(&a) {
+                return self.emit(Sub, b, x, x);
+            }
+        }
+        if op == Sub {
+            if let Some(&y) = self.neg_of.get(&b) {
+                return self.emit(Add, a, y, y);
+            }
+        }
+        if op == Pow && lb == Some(2.0) {
+            return self.emit(Mul, a, a, a);
+        }
+        if op == Pow && lb == Some(3.0) {
+            let sq = self.emit(Mul, a, a, a);
+            return self.emit(Mul, sq, a, a);
+        }
         let (a, b, c) = if unary { (a, a, a) } else if op == Select { (a, b, c) } else { (a, b, b) };
         // canonical order of commutative operations for sharing
         let (a, b) = if matches!(op, Add | Mul | Min | Max | Eq | Neq | And | Or | Xor) && a > b { (b, a) } else { (a, b) };
@@ -303,6 +341,10 @@ impl<'a> Builder<'a> {
         let d = self.regs.alloc();
         self.ins.push(Ins { op, d, a, b, c });
         self.cache.insert((op, a, b, c), d);
+        self.temps.insert(d);
+        if op == Neg {
+            self.neg_of.insert(d, a);
+        }
         d
     }
 
@@ -550,8 +592,19 @@ impl<'a> Builder<'a> {
         t
     }
 
+    /// The tape, without instructions whose temporary result nothing reads (stores to symbol registers stay).
     pub fn finish(self) -> Vec<Ins> {
-        self.ins
+        let mut live: std::collections::HashSet<u32> = Default::default();
+        let mut keep = vec![false; self.ins.len()];
+        for (k, i) in self.ins.iter().enumerate().rev() {
+            if !self.temps.contains(&i.d) || live.contains(&i.d) {
+                keep[k] = true;
+                live.insert(i.a);
+                live.insert(i.b);
+                live.insert(i.c);
+            }
+        }
+        self.ins.into_iter().zip(keep).filter(|(_, k)| *k).map(|(i, _)| i).collect()
     }
 }
 

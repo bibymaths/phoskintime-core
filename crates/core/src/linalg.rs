@@ -114,6 +114,124 @@ pub fn solve_lanes<const W: usize>(n: usize, m: &mut [[f64; W]], rhs: &mut [[f64
     ok
 }
 
+/// LU factorisation in place with partial pivoting per lane (branch-free row swaps). `m` row-major `n x n` becomes
+/// the factors (unit-lower multipliers below the diagonal, U on and above); `piv[k]` holds per lane the row swapped
+/// with row `k` (as f64). Returns per lane whether every pivot was non-zero and finite.
+#[inline(always)]
+pub fn lu_factor_lanes<const W: usize>(n: usize, m: &mut [[f64; W]], piv: &mut [[f64; W]]) -> [bool; W] {
+    let mut ok = [true; W];
+    for k in 0..n {
+        let mut best = [0.0f64; W];
+        let mut pk = [k as f64; W];
+        for l in 0..W {
+            best[l] = m[k * n + k][l].abs();
+        }
+        for i in (k + 1)..n {
+            let v = m[i * n + k];
+            for l in 0..W {
+                let a = v[l].abs();
+                if a > best[l] {
+                    best[l] = a;
+                    pk[l] = i as f64;
+                }
+            }
+        }
+        piv[k] = pk;
+        for i in (k + 1)..n {
+            let fi = i as f64;
+            if !pk.iter().any(|&p| p == fi) {
+                continue;
+            }
+            for j in 0..n {
+                let (rk, ri) = (m[k * n + j], m[i * n + j]);
+                let (mut nk, mut ni) = (rk, ri);
+                for l in 0..W {
+                    if pk[l] == fi {
+                        nk[l] = ri[l];
+                        ni[l] = rk[l];
+                    }
+                }
+                m[k * n + j] = nk;
+                m[i * n + j] = ni;
+            }
+        }
+        let p = m[k * n + k];
+        let mut inv = [0.0f64; W];
+        for l in 0..W {
+            if !(p[l] != 0.0 && p[l].is_finite()) {
+                ok[l] = false;
+            }
+            inv[l] = 1.0 / p[l];
+        }
+        for i in (k + 1)..n {
+            let mut f = m[i * n + k];
+            for l in 0..W {
+                f[l] *= inv[l];
+            }
+            m[i * n + k] = f;
+            for j in (k + 1)..n {
+                let mk = m[k * n + j];
+                let mut mi = m[i * n + j];
+                for l in 0..W {
+                    mi[l] -= f[l] * mk[l];
+                }
+                m[i * n + j] = mi;
+            }
+        }
+    }
+    ok
+}
+
+/// Solve with the factors of [`lu_factor_lanes`]; `b` (n entries) becomes the solution.
+#[inline(always)]
+pub fn lu_solve_lanes<const W: usize>(n: usize, m: &[[f64; W]], piv: &[[f64; W]], b: &mut [[f64; W]]) {
+    for k in 0..n {
+        let pk = piv[k];
+        for i in (k + 1)..n {
+            let fi = i as f64;
+            if !pk.iter().any(|&p| p == fi) {
+                continue;
+            }
+            let (bk, bi) = (b[k], b[i]);
+            let (mut nk, mut ni) = (bk, bi);
+            for l in 0..W {
+                if pk[l] == fi {
+                    nk[l] = bi[l];
+                    ni[l] = bk[l];
+                }
+            }
+            b[k] = nk;
+            b[i] = ni;
+        }
+    }
+    for i in 1..n {
+        let mut s = b[i];
+        for j in 0..i {
+            let f = m[i * n + j];
+            let x = b[j];
+            for l in 0..W {
+                s[l] -= f[l] * x[l];
+            }
+        }
+        b[i] = s;
+    }
+    for k in (0..n).rev() {
+        let mut s = b[k];
+        for j in (k + 1)..n {
+            let u = m[k * n + j];
+            let x = b[j];
+            for l in 0..W {
+                s[l] -= u[l] * x[l];
+            }
+        }
+        let p = m[k * n + k];
+        for l in 0..W {
+            s[l] /= p[l];
+        }
+        b[k] = s;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -129,5 +247,29 @@ mod tests {
         assert!((b[0][0] + 1.0).abs() < 1e-15 && (b[1][0] - 1.0).abs() < 1e-15);
         // lane 1: [[2,1],[1,4]] x = [3,7] -> x = [5/7, 11/7]
         assert!((b[0][1] - 5.0 / 7.0).abs() < 1e-15 && (b[1][1] - 11.0 / 7.0).abs() < 1e-15);
+    }
+
+    #[test]
+    fn factor_then_solve_matches_direct() {
+        // 3x3, lane 0 needs swaps at every column, lane 1 none
+        let a0 = [[0.0, 1.0, 2.0], [1.0, 0.0, 3.0], [4.0, -2.0, 1.0]];
+        let a1 = [[5.0, 1.0, 0.0], [1.0, 6.0, 1.0], [0.0, 1.0, 7.0]];
+        let mut m = vec![[0.0; 2]; 9];
+        for i in 0..3 {
+            for j in 0..3 {
+                m[i * 3 + j] = [a0[i][j], a1[i][j]];
+            }
+        }
+        let mut piv = vec![[0.0; 2]; 3];
+        assert_eq!(lu_factor_lanes::<2>(3, &mut m, &mut piv), [true, true]);
+        let rhs = [[1.0, 2.0], [2.0, -1.0], [3.0, 0.5]];
+        let mut b = rhs.to_vec();
+        lu_solve_lanes::<2>(3, &m, &piv, &mut b);
+        for (l, a) in [a0, a1].iter().enumerate() {
+            for i in 0..3 {
+                let r: f64 = (0..3).map(|j| a[i][j] * b[j][l]).sum();
+                assert!((r - rhs[i][l]).abs() < 1e-14, "lane {l} row {i}: {r}");
+            }
+        }
     }
 }

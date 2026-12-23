@@ -62,12 +62,66 @@ impl Default for SimOptions {
 pub struct Block {
     pub states: Vec<usize>,
     pub linear: bool,
+    /// the block Jacobian depends on constants only (not on time, states or assignments)
+    pub jac_const: bool,
     sreg: Vec<u32>,
     freg: Vec<u32>,
+    /// structurally non-zero Jacobian entries (row, column) within the block, and their registers
+    jent: Vec<(u32, u32)>,
     jreg: Vec<u32>,
     inner_jac: Vec<Ins>,
     inner_val: Vec<Ins>,
     post: Vec<Ins>,
+    sparse: Option<SparseBlock>,
+}
+
+/// Blocks above this size are factored with faer's sparse LU, one lane at a time; smaller ones with the dense
+/// lane-wise LU.
+pub const DENSE_MAX: usize = 16;
+
+#[derive(Debug, Clone)]
+struct SparseBlock {
+    pattern: faer::sparse::SymbolicSparseColMat<usize>,
+    symbolic: faer::sparse::linalg::solvers::SymbolicLu<usize>,
+    diag_slot: Vec<usize>,
+    ent_slot: Vec<usize>,
+}
+
+impl SparseBlock {
+    fn new(n: usize, jent: &[(u32, u32)]) -> Result<SparseBlock, CoreError> {
+        // pattern: the Jacobian entries and the diagonal, column-major with sorted rows
+        let mut cols: Vec<Vec<usize>> = vec![vec![]; n];
+        for &(i, j) in jent {
+            cols[j as usize].push(i as usize);
+        }
+        for (j, c) in cols.iter_mut().enumerate() {
+            c.push(j);
+            c.sort_unstable();
+            c.dedup();
+        }
+        let mut col_ptr = vec![0usize];
+        let mut row_idx = vec![];
+        for c in &cols {
+            row_idx.extend_from_slice(c);
+            col_ptr.push(row_idx.len());
+        }
+        let slot = |i: usize, j: usize| -> usize { col_ptr[j] + cols[j].binary_search(&i).unwrap() };
+        let diag_slot = (0..n).map(|i| slot(i, i)).collect();
+        let ent_slot = jent.iter().map(|&(i, j)| slot(i as usize, j as usize)).collect();
+        let pattern = faer::sparse::SymbolicSparseColMat::new_checked(n, n, col_ptr, None, row_idx);
+        let symbolic = faer::sparse::linalg::solvers::SymbolicLu::try_new(pattern.as_ref())
+            .map_err(|e| CoreError::Invalid(format!("sparse LU analysis: {e:?}")))?;
+        Ok(SparseBlock { pattern, symbolic, diag_slot, ent_slot })
+    }
+}
+
+impl Block {
+    pub fn jac_len(&self) -> usize {
+        self.inner_jac.len()
+    }
+    pub fn val_len(&self) -> usize {
+        self.inner_val.len()
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -170,6 +224,8 @@ fn free_of(e: &Expr, banned: &HashSet<&str>) -> bool {
 
 impl Compiled {
     pub fn new(model: &Model) -> Result<Compiled, CoreError> {
+        // faer runs sequentially inside a solve: parallelism is across batches, so results do not depend on threads
+        faer::set_global_parallelism(faer::Par::Seq);
         let mut regs = Regs::default();
         let time = regs.named("time");
         debug_assert_eq!(time, 0);
@@ -369,7 +425,6 @@ impl Compiled {
             }
             let sreg: Vec<u32> = comp.iter().map(|&s| state_regs[s]).collect();
             let bfreg: Vec<u32> = comp.iter().map(|&s| freg[s]).collect();
-            let jreg: Vec<u32> = (0..n * n).map(|_| regs.alloc()).collect();
             // values
             let mut b = Builder::new(&mut regs);
             for &i in &a_order {
@@ -399,16 +454,31 @@ impl Compiled {
             }
             let primal_end = b.ins.len();
             let one = b.lit(1.0);
-            let zero = b.lit(0.0);
+            let mut jent: Vec<(u32, u32)> = Vec::new();
+            let mut jreg: Vec<u32> = Vec::new();
             for (j, &sj) in sreg.iter().enumerate() {
                 let seed: HashMap<u32, u32> = [(sj, one)].into_iter().collect();
                 let t = b.tangent(0..primal_end, &seed);
                 for (i, &fi) in bfreg.iter().enumerate() {
-                    let src = t.get(&fi).copied().unwrap_or(zero);
-                    b.store(jreg[i * n + j], src);
+                    if let Some(&src) = t.get(&fi) {
+                        // an entry that folded to the literal 0 is structurally zero
+                        if b.regs.literal_value(src) == Some(0.0) {
+                            continue;
+                        }
+                        let dst = b.regs.alloc();
+                        b.store(dst, src);
+                        jent.push((i as u32, j as u32));
+                        jreg.push(dst);
+                    }
                 }
             }
             let inner_jac = b.finish();
+            let mut vars: Vec<u32> = vec![0];
+            vars.extend_from_slice(&state_regs);
+            vars.extend_from_slice(&assign_regs);
+            let jdeg = degrees(&inner_jac, &vars, &regs);
+            let jac_const = jreg.iter().all(|r| jdeg.get(r).copied().unwrap_or(0) == 0);
+            let sparse = if n > DENSE_MAX { Some(SparseBlock::new(n, &jent)?) } else { None };
             // post: every assignment whose home is this block, at the block's final values
             let mut b = Builder::new(&mut regs);
             for &i in &a_order {
@@ -418,7 +488,19 @@ impl Compiled {
                 }
             }
             let post = b.finish();
-            blocks.push(Block { states: comp.clone(), linear, sreg, freg: bfreg, jreg, inner_jac, inner_val, post });
+            blocks.push(Block {
+                states: comp.clone(),
+                linear,
+                jac_const,
+                sreg,
+                freg: bfreg,
+                jent,
+                jreg,
+                inner_jac,
+                inner_val,
+                post,
+                sparse,
+            });
         }
 
         // initial values: initial assignments and assignment rules at t0, in their joint dependency order
@@ -579,6 +661,18 @@ impl Compiled {
             }
         }
 
+        // every register index of every tape is inside the register file (the lane kernels rely on it)
+        let nreg = regs.n;
+        let tapes_ok = [&init_tape, &time_tape, &all_tape].iter().all(|t| lanes::check_tape(t, nreg))
+            && blocks.iter().all(|b| {
+                lanes::check_tape(&b.inner_jac, nreg)
+                    && lanes::check_tape(&b.inner_val, nreg)
+                    && lanes::check_tape(&b.post, nreg)
+            })
+            && events.iter().all(|e| lanes::check_tape(&e.time_tape, nreg) && lanes::check_tape(&e.value_tape, nreg));
+        if !tapes_ok {
+            return Err(CoreError::Invalid("internal: a tape register is outside the register file".into()));
+        }
         let mut breakpoints = model.breakpoints.clone();
         breakpoints.sort_by(|a, b| a.partial_cmp(b).unwrap());
         breakpoints.dedup();
@@ -630,6 +724,23 @@ impl Compiled {
         )
     }
 
+    /// Operations per tape kind, as counted over the time tape, every block's value tape and post tape (what one
+    /// Newton iteration and one stage run).
+    pub fn op_histogram(&self) -> Vec<(String, usize, usize)> {
+        let mut m: HashMap<String, (usize, usize)> = HashMap::new();
+        for i in &self.time_tape {
+            m.entry(format!("{:?}", i.op)).or_default().0 += 1;
+        }
+        for b in &self.blocks {
+            for i in b.inner_val.iter().chain(&b.post) {
+                m.entry(format!("{:?}", i.op)).or_default().1 += 1;
+            }
+        }
+        let mut v: Vec<_> = m.into_iter().map(|(k, (a, b))| (k, a, b)).collect();
+        v.sort_by(|x, y| (y.1 + y.2).cmp(&(x.1 + x.2)));
+        v
+    }
+
     pub fn tape_sizes(&self) -> HashMap<&'static str, usize> {
         let mut m = HashMap::new();
         m.insert("time", self.time_tape.len());
@@ -650,6 +761,11 @@ pub struct SimResult<const W: usize> {
     pub steps: usize,
     pub rejected: usize,
     pub newton_failures: usize,
+    /// block factorisations (Jacobian evaluations)
+    pub jac_evals: usize,
+    /// Newton iterations (block solves) and the time spent making factors (native builds)
+    pub newton_iters: usize,
+    pub factor_secs: f64,
     /// accepted steps (t, h) when recorded
     pub step_log: Vec<(f64, f64)>,
 }
@@ -659,9 +775,21 @@ struct Work<const W: usize> {
     y: Vec<[f64; W]>,
     k: Vec<Vec<[f64; W]>>,
     rr: Vec<[f64; W]>,
-    m: Vec<[f64; W]>,
     rhs: Vec<[f64; W]>,
     yb: Vec<[f64; W]>,
+    /// per block: dense factors and pivots (dense blocks), or one sparse factorisation per lane
+    lu: Vec<Vec<[f64; W]>>,
+    piv: Vec<Vec<[f64; W]>>,
+    splu: Vec<Vec<Option<faer::sparse::linalg::solvers::Lu<usize, f64>>>>,
+    /// the block has factors, made at `g_fact` and used for `age` steps since
+    have: Vec<bool>,
+    g_fact: Vec<f64>,
+    age: Vec<usize>,
+    jac_evals: usize,
+    newton_iters: usize,
+    factor_secs: f64,
+    col: Vec<f64>,
+    vals: Vec<f64>,
 }
 
 #[inline]
@@ -682,9 +810,27 @@ impl Compiled {
             y: vec![[0.0; W]; ns],
             k: vec![vec![[0.0; W]; ns]; NS],
             rr: vec![[0.0; W]; ns],
-            m: vec![[0.0; W]; nb * nb],
             rhs: vec![[0.0; W]; nb],
             yb: vec![[0.0; W]; nb],
+            lu: self
+                .blocks
+                .iter()
+                .map(|b| if b.sparse.is_none() { vec![[0.0; W]; b.states.len().pow(2)] } else { vec![] })
+                .collect(),
+            piv: self
+                .blocks
+                .iter()
+                .map(|b| if b.sparse.is_none() { vec![[0.0; W]; b.states.len()] } else { vec![] })
+                .collect(),
+            splu: self.blocks.iter().map(|_| (0..W).map(|_| None).collect()).collect(),
+            have: vec![false; self.blocks.len()],
+            g_fact: vec![0.0; self.blocks.len()],
+            age: vec![0; self.blocks.len()],
+            jac_evals: 0,
+            newton_iters: 0,
+            factor_secs: 0.0,
+            col: vec![0.0; nb],
+            vals: vec![0.0; self.blocks.iter().filter_map(|b| b.sparse.as_ref()).map(|s| s.pattern.row_idx().len()).max().unwrap_or(0)],
         }
     }
 
@@ -746,9 +892,116 @@ impl Compiled {
     /// One SDIRK step from `t` (states `w.y`) with step `h`. On return the state registers hold the new states
     /// and every assignment is evaluated at `t + h`; returns the error per lane (in units of the tolerance), or
     /// Err(lanes) where Newton failed.
+    /// Evaluate block `bi`'s Jacobian at the current registers and factor `I - g J` per lane.
+    fn factor<const W: usize>(&self, w: &mut Work<W>, bi: usize, g: f64) -> Result<(), [bool; W]> {
+        #[cfg(not(target_arch = "wasm32"))]
+        let t0 = std::time::Instant::now();
+        let r = self.factor_inner(w, bi, g);
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            w.factor_secs += t0.elapsed().as_secs_f64();
+        }
+        r
+    }
+
+    fn factor_inner<const W: usize>(&self, w: &mut Work<W>, bi: usize, g: f64) -> Result<(), [bool; W]> {
+        let blk = &self.blocks[bi];
+        let n = blk.states.len();
+        lanes::eval::<W>(&blk.inner_jac, &mut w.r);
+        w.jac_evals += 1;
+        w.have[bi] = true;
+        w.g_fact[bi] = g;
+        w.age[bi] = 0;
+        match &blk.sparse {
+            None => {
+                let m = &mut w.lu[bi];
+                for v in m.iter_mut() {
+                    *v = [0.0; W];
+                }
+                for i in 0..n {
+                    m[i * n + i] = [1.0; W];
+                }
+                for (e, &(i, j)) in blk.jent.iter().enumerate() {
+                    let jv = w.r[blk.jreg[e] as usize];
+                    let x = &mut m[i as usize * n + j as usize];
+                    for q in 0..W {
+                        x[q] -= g * jv[q];
+                    }
+                }
+                let ok = lanes::factor::<W>(n, m, &mut w.piv[bi]);
+                if ok.iter().all(|&o| o) {
+                    Ok(())
+                } else {
+                    Err(ok.map(|o| !o))
+                }
+            }
+            Some(sp) => {
+                let nnz = sp.pattern.row_idx().len();
+                let mut bad = [false; W];
+                for q in 0..W {
+                    let vals = &mut w.vals[..nnz];
+                    vals.fill(0.0);
+                    for &d in &sp.diag_slot {
+                        vals[d] = 1.0;
+                    }
+                    for (e, &slot) in sp.ent_slot.iter().enumerate() {
+                        vals[slot] -= g * w.r[blk.jreg[e] as usize][q];
+                    }
+                    let mat = faer::sparse::SparseColMatRef::new(sp.pattern.as_ref(), vals);
+                    match faer::sparse::linalg::solvers::Lu::try_new_with_symbolic(sp.symbolic.clone(), mat) {
+                        Ok(lu) => w.splu[bi][q] = Some(lu),
+                        Err(_) => {
+                            w.splu[bi][q] = None;
+                            bad[q] = true;
+                        }
+                    }
+                }
+                if bad.iter().any(|&b| b) {
+                    Err(bad)
+                } else {
+                    Ok(())
+                }
+            }
+        }
+    }
+
+    /// Solve with block `bi`'s factors; `w.rhs[..n]` becomes the solution.
+    fn solve_block<const W: usize>(&self, w: &mut Work<W>, bi: usize) {
+        let blk = &self.blocks[bi];
+        let n = blk.states.len();
+        match &blk.sparse {
+            None => lanes::lu_solve::<W>(n, &w.lu[bi], &w.piv[bi], &mut w.rhs[..n]),
+            Some(_) => {
+                use faer::linalg::solvers::Solve;
+                for q in 0..W {
+                    for i in 0..n {
+                        w.col[i] = w.rhs[i][q];
+                    }
+                    let lu = w.splu[bi][q].as_ref().expect("factored");
+                    lu.solve_in_place(faer::MatMut::from_column_major_slice_mut(&mut w.col[..n], n, 1));
+                    for i in 0..n {
+                        w.rhs[i][q] = w.col[i];
+                    }
+                }
+            }
+        }
+    }
+
     fn try_step<const W: usize>(&self, w: &mut Work<W>, t: f64, h: f64, o: &SimOptions) -> Result<[f64; W], [bool; W]> {
-        let ns = self.n_states();
+        // factors are kept across steps (as CVODE does) while g = h gamma stays within 30 % of the value they were
+        // made at and for at most 20 steps; Newton makes new ones when it converges slowly
         let g = h * GAMMA;
+        for bi in 0..self.blocks.len() {
+            if w.have[bi] {
+                let blk = &self.blocks[bi];
+                let exact_kept = blk.linear && blk.jac_const && g == w.g_fact[bi];
+                if !exact_kept && ((g / w.g_fact[bi] - 1.0).abs() > 0.3 || w.age[bi] >= 20) {
+                    w.have[bi] = false;
+                }
+                w.age[bi] += 1;
+            }
+        }
+        let ns = self.n_states();
         let gl = splat::<W>(g);
         for s in 0..NS {
             let ts = t + C[s] * h;
@@ -765,9 +1018,9 @@ impl Compiled {
                 }
                 w.rr[i] = acc;
             }
-            for blk in &self.blocks {
+            for (bi, blk) in self.blocks.iter().enumerate() {
                 let n = blk.states.len();
-                // start of Newton: the explicit predictor r + g k_{s-1} (any start for a linear block)
+                // start of Newton: the explicit predictor r + g k_{s-1}
                 for (k, &st) in blk.states.iter().enumerate() {
                     let mut y0 = w.rr[st];
                     if s > 0 {
@@ -779,9 +1032,18 @@ impl Compiled {
                     w.yb[k] = y0;
                     w.r[blk.sreg[k] as usize] = y0;
                 }
+                // simplified Newton: the factors of I - g J are made once per step and kept for every stage; they are
+                // made again at the current iterate when Newton converges slowly
+                let mut fresh = false;
+                if !w.have[bi] {
+                    self.factor(w, bi, g)?;
+                    fresh = true;
+                }
                 let mut iter = 0;
+                let mut prev = f64::INFINITY;
                 loop {
-                    lanes::eval::<W>(&blk.inner_jac, &mut w.r);
+                    w.newton_iters += 1;
+                    lanes::eval::<W>(&blk.inner_val, &mut w.r);
                     for i in 0..n {
                         let f = w.r[blk.freg[i] as usize];
                         let st = blk.states[i];
@@ -790,21 +1052,8 @@ impl Compiled {
                             res[q] = -(w.yb[i][q] - w.rr[st][q] - gl[q] * f[q]);
                         }
                         w.rhs[i] = res;
-                        for j in 0..n {
-                            let jv = w.r[blk.jreg[i * n + j] as usize];
-                            let mut mv = [0.0; W];
-                            for q in 0..W {
-                                mv[q] = -gl[q] * jv[q];
-                            }
-                            if i == j {
-                                for q in 0..W {
-                                    mv[q] += 1.0;
-                                }
-                            }
-                            w.m[i * n + j] = mv;
-                        }
                     }
-                    let ok = lanes::solve::<W>(n, &mut w.m[..n * n], &mut w.rhs[..n]);
+                    self.solve_block(w, bi);
                     let mut bad = [false; W];
                     let mut norm = [0.0f64; W];
                     for i in 0..n {
@@ -819,31 +1068,50 @@ impl Compiled {
                             }
                         }
                     }
-                    for q in 0..W {
-                        if !ok[q] {
-                            bad[q] = true;
-                        }
-                    }
                     for (k, &reg) in blk.sreg.iter().enumerate() {
                         w.r[reg as usize] = w.yb[k];
                     }
+                    let worst = norm.iter().map(|x| (x / n as f64).sqrt()).fold(0.0f64, f64::max);
+                    let exact = blk.linear && blk.jac_const && w.g_fact[bi] == g;
                     if bad.iter().any(|&b| b) {
-                        return Err(bad);
-                    }
-                    if blk.linear {
+                        if fresh {
+                            return Err(bad);
+                        }
+                    } else if exact || worst <= o.newton_tol {
                         break;
+                    } else if iter >= 1 && prev.is_finite() && worst < prev {
+                        // the iteration contracts at rate theta: the error left in the iterate is at most
+                        // theta / (1 - theta) times the last correction (Hairer & Wanner, IV.8)
+                        let theta = worst / prev;
+                        if theta < 0.9 && theta / (1.0 - theta) * worst <= o.newton_tol {
+                            break;
+                        }
                     }
                     iter += 1;
-                    let worst = norm.iter().map(|x| (x / n as f64).sqrt()).fold(0.0f64, f64::max);
-                    if worst <= o.newton_tol {
-                        break;
-                    }
-                    if iter >= o.newton_max {
-                        let mut lanes_bad = [false; W];
-                        for q in 0..W {
-                            lanes_bad[q] = (norm[q] / n as f64).sqrt() > o.newton_tol;
+                    let slow = bad.iter().any(|&b| b)
+                        || iter >= o.newton_max
+                        || (iter >= 2 && worst > 0.9 * prev)
+                        || !worst.is_finite();
+                    prev = worst;
+                    if slow {
+                        if fresh {
+                            let mut lanes_bad = [false; W];
+                            for q in 0..W {
+                                lanes_bad[q] = bad[q] || !((norm[q] / n as f64).sqrt() <= o.newton_tol);
+                            }
+                            return Err(lanes_bad);
                         }
-                        return Err(lanes_bad);
+                        // new factors at the current iterate (or at the predictor if the iterate is not finite)
+                        if bad.iter().any(|&b| b) {
+                            for (k, &st) in blk.states.iter().enumerate() {
+                                w.yb[k] = w.rr[st];
+                                w.r[blk.sreg[k] as usize] = w.rr[st];
+                            }
+                        }
+                        self.factor(w, bi, g)?;
+                        fresh = true;
+                        iter = 0;
+                        prev = f64::INFINITY;
                     }
                 }
                 lanes::eval::<W>(&blk.post, &mut w.r);
@@ -922,7 +1190,7 @@ impl Compiled {
         stops.dedup();
 
         let mut res = SimResult { times: times.to_vec(), values: Vec::with_capacity(times.len()), steps: 0,
-            rejected: 0, newton_failures: 0, step_log: Vec::new() };
+            rejected: 0, newton_failures: 0, jac_evals: 0, newton_iters: 0, factor_secs: 0.0, step_log: Vec::new() };
         let mut fired = vec![[false; W]; self.events.len()];
         // events at t0: a trigger true at t0 fires only when its initial value is false
         self.events_at(&mut w, t0, &ev_time, &mut fired, true);
@@ -1027,6 +1295,7 @@ impl Compiled {
             // at the stop: the registers hold the states at `stop` with their assignments
             w.r[0] = splat(stop);
             if self.events_at(&mut w, stop, &ev_time, &mut fired, false) {
+                w.have.iter_mut().for_each(|v| *v = false);
                 for i in 0..self.n_states() {
                     w.y[i] = w.r[self.state_regs[i] as usize];
                 }
@@ -1036,6 +1305,9 @@ impl Compiled {
                 next_out += 1;
             }
         }
+        res.jac_evals = w.jac_evals;
+        res.newton_iters = w.newton_iters;
+        res.factor_secs = w.factor_secs;
         Ok(res)
     }
 
