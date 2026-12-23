@@ -202,7 +202,7 @@ impl Block {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-enum TriggerKind {
+pub(crate) enum TriggerKind {
     /// becomes true when time reaches T (time >= T, time > T)
     Rising,
     /// true until T (time < T, time <= T): never becomes true again after the start
@@ -210,15 +210,17 @@ enum TriggerKind {
 }
 
 #[derive(Debug, Clone)]
-struct TimeEvent {
-    id: String,
-    kind: TriggerKind,
-    time_tape: Vec<Ins>,
-    time_reg: u32,
-    initial_value: bool,
-    value_tape: Vec<Ins>,
+pub(crate) struct TimeEvent {
+    pub(crate) id: String,
+    pub(crate) kind: TriggerKind,
+    pub(crate) time_tape: Vec<Ins>,
+    pub(crate) time_reg: u32,
+    pub(crate) initial_value: bool,
+    pub(crate) value_tape: Vec<Ins>,
     /// (target register, value register)
-    assign: Vec<(u32, u32)>,
+    pub(crate) assign: Vec<(u32, u32)>,
+    /// forward mode: the values' tangents (into `tan_of[value register]`)
+    pub(crate) value_jvp: Vec<Ins>,
 }
 
 /// A compiled model: registers, tapes, blocks.
@@ -229,8 +231,8 @@ pub struct Compiled {
     pub const_regs: Vec<u32>,
     pub const_default: Vec<f64>,
     pub discrete_ids: Vec<String>,
-    discrete_regs: Vec<u32>,
-    discrete_default: Vec<f64>,
+    pub(crate) discrete_regs: Vec<u32>,
+    pub(crate) discrete_default: Vec<f64>,
     pub state_ids: Vec<String>,
     pub state_regs: Vec<u32>,
     state_default: Vec<f64>,
@@ -254,7 +256,7 @@ pub struct Compiled {
     pub(crate) time_jvp: Vec<Ins>,
     pub(crate) init_jvp: Vec<Ins>,
     pub blocks: Vec<Block>,
-    events: Vec<TimeEvent>,
+    pub(crate) events: Vec<TimeEvent>,
     pub breakpoints: Vec<f64>,
     pub(crate) max_block: usize,
     /// states each constant's value reaches through the rates, initial assignments included (for the Jacobian)
@@ -718,6 +720,7 @@ impl Compiled {
                 initial_value: ev.initial_value,
                 value_tape,
                 assign,
+                value_jvp: vec![],
             });
         }
 
@@ -822,12 +825,14 @@ impl Compiled {
         // forward-mode tapes (Jacobian-vector products, for the forward sensitivities)
         let mut tan_of: HashMap<u32, u32> = HashMap::new();
         let mut tan_regs = vec![];
-        for &r in state_regs.iter().chain(&assign_regs).chain(&const_regs).chain(&freg) {
+        let event_values: Vec<u32> = events.iter().flat_map(|e| e.assign.iter().map(|&(_, v)| v)).collect();
+        for &r in state_regs.iter().chain(&assign_regs).chain(&const_regs).chain(&freg).chain(&discrete_regs).chain(&event_values) {
             let a = regs.named(&format!("__tan{r}"));
             tan_of.insert(r, a);
             tan_regs.push(a);
         }
-        let inputs: Vec<u32> = state_regs.iter().chain(&assign_regs).chain(&const_regs).copied().collect();
+        let inputs: Vec<u32> =
+            state_regs.iter().chain(&assign_regs).chain(&const_regs).chain(&discrete_regs).copied().collect();
         let jvp = |regs: &mut Regs, tape: &[Ins], skip: &HashSet<u32>, outs: &[u32]| -> Vec<Ins> {
             let mut b = Builder::new(regs);
             b.ins = tape.to_vec();
@@ -849,8 +854,12 @@ impl Compiled {
             blk.post_jvp = jvp(&mut regs, &blk.post, &HashSet::new(), &homed);
         }
         let time_jvp = jvp(&mut regs, &time_tape, &HashSet::new(), &time_assign);
+        for ev in events.iter_mut() {
+            let outs: Vec<u32> = ev.assign.iter().map(|&(_, v)| v).collect();
+            ev.value_jvp = jvp(&mut regs, &ev.value_tape, &HashSet::new(), &outs);
+        }
         // initial values: only the constants carry tangents (states and rules read here are the t0 values)
-        let not_const: HashSet<u32> = state_regs.iter().chain(&assign_regs).copied().collect();
+        let not_const: HashSet<u32> = state_regs.iter().chain(&assign_regs).chain(&discrete_regs).copied().collect();
         let ia_states: Vec<u32> = {
             let written: HashSet<u32> = init_tape.iter().map(|i| i.d).collect();
             state_regs.iter().copied().filter(|r| written.contains(r)).collect()
@@ -870,6 +879,7 @@ impl Compiled {
                     && lanes::check_tape(&b.post_jvp, nreg)
             })
             && lanes::check_tape(&time_jvp, nreg)
+            && events.iter().all(|e| lanes::check_tape(&e.value_jvp, nreg))
             && lanes::check_tape(&init_jvp, nreg)
             && lanes::check_tape(&time_adj, nreg)
             && lanes::check_tape(&init_adj, nreg)

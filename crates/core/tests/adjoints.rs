@@ -371,3 +371,59 @@ fn jacobian_on_lanes() {
         }
     }
 }
+
+/// Forward sensitivities through events: at t0 a discrete reference takes a state's value (as PhosKinTime's RNA
+/// reference), at t = 2 a state jumps by an expression of a constant and a discrete variable changes; against
+/// central differences with constant steps (exact derivative of the discrete map).
+#[test]
+fn forward_sensitivities_with_events() {
+    let m = r#"{"format":"phoskintime-core-model/1","id":"t","source":{"sbml_sha256":"0"},
+        "constants":[{"id":"k","value":0.7},{"id":"a","value":1.3},{"id":"b","value":0.4}],
+        "discrete":[{"id":"R4","value":1.0},{"id":"g","value":1.0}],
+        "states":[{"id":"R","initial":null},{"id":"X","initial":0.5}],
+        "assignments":[{"target":"fc","math":["/","R","R4"]}],
+        "initial_assignments":[{"target":"R","math":["*","a","b"]}],
+        "reactions":[{"id":"r1","rate":["*","k","R"],"stoichiometry":[["R",-1]]},
+                     {"id":"r2","rate":["*","g","b","R"],"stoichiometry":[["X",1]]},
+                     {"id":"r3","rate":["*","k","X","X"],"stoichiometry":[["X",-1]]}],
+        "rate_rules":[],
+        "events":[{"id":"ref","trigger":["geq","time",0.0],"persistent":true,"initial_value":false,
+                   "use_values_from_trigger_time":true,"assignments":[{"target":"R4","math":"R"}]},
+                  {"id":"kick","trigger":["geq","time",2.0],"persistent":true,"initial_value":true,
+                   "use_values_from_trigger_time":true,
+                   "assignments":[{"target":"X","math":["+","X",["*","a","R"]]},{"target":"g","math":["*","a","a"]}]}],
+        "observables":[],"breakpoints":[2.0]}"#;
+    let c = Compiled::from_json(m).unwrap();
+    let ts = [0.0, 0.5, 1.0, 2.0, 2.5, 4.0];
+    let sl: Vec<u32> = ["R", "X", "fc"].iter().map(|s| c.reg_of(s).unwrap()).collect();
+    let p: Vec<[f64; 2]> = vec![[0.7, 0.9], [1.3, 1.1], [0.4, 0.6]];
+    for meth in [Method::Tsit5, Method::Kvaerno5] {
+        let o = constant(meth, 0.05);
+        let sv = c.sensitivities::<2>(Some(&p), &ts, &sl, &o).unwrap();
+        let mut worst = 0.0f64;
+        let mut scale = 0.0f64;
+        for i in 0..3 {
+            let mut a = p.clone();
+            let mut b = p.clone();
+            let mut hq = [0.0; 2];
+            for q in 0..2 {
+                hq[q] = 1e-6 * p[i][q];
+                a[i][q] += hq[q];
+                b[i][q] -= hq[q];
+            }
+            let ra = c.simulate::<2>(Some(&a), &ts, &sl, &o).unwrap();
+            let rb = c.simulate::<2>(Some(&b), &ts, &sl, &o).unwrap();
+            for t in 0..ts.len() {
+                for j in 0..sl.len() {
+                    for q in 0..2 {
+                        let f = (ra.values[t][j][q] - rb.values[t][j][q]) / (2.0 * hq[q]);
+                        worst = worst.max((sv.dvalues[t][j][i][q] - f).abs());
+                        scale = scale.max(f.abs());
+                    }
+                }
+            }
+        }
+        eprintln!("{} with events: sens vs FD rel {:.1e}", meth.name(), worst / scale);
+        assert!(worst / scale < 1e-7, "{}: {:e}", meth.name(), worst / scale);
+    }
+}

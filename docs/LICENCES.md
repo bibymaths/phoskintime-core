@@ -1,0 +1,109 @@
+# Licences
+
+phoskintime-core is BSD-3-Clause. Its Rust dependencies (normal and build, all features; generated from
+`cargo metadata`, checked by `cargo deny check licenses` with `deny.toml`) are all permissive:
+
+| crate | version | licence |
+|---|---|---|
+| autocfg | 1.5.2 | Apache-2.0 OR MIT |
+| basin | 4.2.0 | MIT OR Apache-2.0 |
+| bitflags | 2.13.2 | MIT OR Apache-2.0 |
+| bumpalo | 3.20.4 | MIT OR Apache-2.0 |
+| bytemuck | 1.25.2 | Zlib OR Apache-2.0 OR MIT |
+| bytemuck_derive | 1.12.1 | Zlib OR Apache-2.0 OR MIT |
+| byteorder | 1.5.1 | Unlicense OR MIT |
+| cfg-if | 1.0.5 | MIT OR Apache-2.0 |
+| crossbeam-deque | 0.8.8 | MIT OR Apache-2.0 |
+| crossbeam-epoch | 0.9.21 | MIT OR Apache-2.0 |
+| crossbeam-utils | 0.8.23 | MIT OR Apache-2.0 |
+| crunchy | 0.2.4 | MIT |
+| defer | 0.2.1 | MIT/Apache-2.0 |
+| dyn-stack | 0.13.2 | MIT |
+| dyn-stack-macros | 0.1.3 | MIT |
+| either | 1.19.0 | MIT OR Apache-2.0 |
+| enum-as-inner | 0.6.1 | MIT/Apache-2.0 |
+| equator | 0.2.2 | MIT |
+| equator | 0.6.0 | MIT |
+| equator-macro | 0.2.1 | MIT |
+| equator-macro | 0.6.0 | MIT |
+| faer | 0.24.4 | MIT |
+| faer-traits | 0.24.0 | MIT |
+| futures-core | 0.3.34 | MIT OR Apache-2.0 |
+| futures-task | 0.3.34 | MIT OR Apache-2.0 |
+| futures-util | 0.3.34 | MIT OR Apache-2.0 |
+| gemm | 0.19.0 | MIT |
+| gemm-c32 | 0.19.0 | MIT |
+| gemm-c64 | 0.19.0 | MIT |
+| gemm-common | 0.19.0 | MIT |
+| gemm-f16 | 0.19.0 | MIT |
+| gemm-f32 | 0.19.0 | MIT |
+| gemm-f64 | 0.19.0 | MIT |
+| generativity | 1.2.1 | MIT OR Apache-2.0 |
+| half | 2.7.1 | MIT OR Apache-2.0 |
+| heck | 0.5.0 | MIT OR Apache-2.0 |
+| hermit-abi | 0.5.3 | MIT OR Apache-2.0 |
+| interpol | 0.2.1 | MIT |
+| itoa | 1.0.19 | MIT OR Apache-2.0 |
+| js-sys | 0.3.107 | MIT OR Apache-2.0 |
+| libc | 0.2.192 | MIT OR Apache-2.0 |
+| libm | 0.2.16 | MIT |
+| memchr | 2.8.4 | Unlicense OR MIT |
+| nano-gemm | 0.2.2 | MIT |
+| nano-gemm-c32 | 0.2.1 | MIT |
+| nano-gemm-c64 | 0.2.1 | MIT |
+| nano-gemm-codegen | 0.2.1 | MIT |
+| nano-gemm-core | 0.2.1 | MIT |
+| nano-gemm-f32 | 0.2.1 | MIT |
+| nano-gemm-f64 | 0.2.1 | MIT |
+| num-complex | 0.4.6 | MIT OR Apache-2.0 |
+| num-traits | 0.2.19 | MIT OR Apache-2.0 |
+| num_cpus | 1.17.0 | MIT OR Apache-2.0 |
+| once_cell | 1.21.4 | MIT OR Apache-2.0 |
+| paste | 1.0.15 | MIT OR Apache-2.0 |
+| pin-project-lite | 0.2.19 | Apache-2.0 OR MIT |
+| ppv-lite86 | 0.2.21 | MIT OR Apache-2.0 |
+| private-gemm-x86 | 0.1.22 | MIT |
+| proc-macro2 | 1.0.107 | MIT OR Apache-2.0 |
+| pulp | 0.22.3 | MIT |
+| pulp-wasm-simd-flag | 0.1.1 | MIT |
+| qd | 0.8.0 | MIT |
+| quote | 1.0.47 | MIT OR Apache-2.0 |
+| rand | 0.10.5 | MIT OR Apache-2.0 |
+| rand_chacha | 0.10.1 | MIT OR Apache-2.0 |
+| rand_core | 0.10.1 | MIT OR Apache-2.0 |
+| rand_distr | 0.6.0 | MIT OR Apache-2.0 |
+| raw-cpuid | 11.6.0 | MIT |
+| rayon | 1.12.0 | MIT OR Apache-2.0 |
+| rayon-core | 1.13.0 | MIT OR Apache-2.0 |
+| reborrow | 0.5.5 | MIT |
+| rustversion | 1.0.23 | MIT OR Apache-2.0 |
+| same-file | 1.0.6 | Unlicense/MIT |
+| seq-macro | 0.3.6 | MIT OR Apache-2.0 |
+| serde | 1.0.230 | MIT OR Apache-2.0 |
+| serde_core | 1.0.230 | MIT OR Apache-2.0 |
+| serde_derive | 1.0.230 | MIT OR Apache-2.0 |
+| serde_json | 1.0.157 | MIT OR Apache-2.0 |
+| slab | 0.4.12 | MIT |
+| syn | 1.0.109 | MIT OR Apache-2.0 |
+| syn | 2.0.119 | MIT OR Apache-2.0 |
+| syn | 3.0.10 | MIT OR Apache-2.0 |
+| sysctl | 0.6.0 | MIT |
+| thiserror | 1.0.69 | MIT OR Apache-2.0 |
+| thiserror-impl | 1.0.69 | MIT OR Apache-2.0 |
+| unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 |
+| version_check | 0.9.5 | MIT/Apache-2.0 |
+| walkdir | 2.5.1 | Unlicense/MIT |
+| wasm-bindgen | 0.2.130 | MIT OR Apache-2.0 |
+| wasm-bindgen-macro | 0.2.130 | MIT OR Apache-2.0 |
+| wasm-bindgen-macro-support | 0.2.130 | MIT OR Apache-2.0 |
+| wasm-bindgen-shared | 0.2.130 | MIT OR Apache-2.0 |
+| web-time | 1.1.0 | MIT OR Apache-2.0 |
+| winapi-util | 0.1.11 | Unlicense OR MIT |
+| windows-link | 0.2.1 | MIT OR Apache-2.0 |
+| windows-sys | 0.61.2 | MIT OR Apache-2.0 |
+| zerocopy | 0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT |
+| zerocopy-derive | 0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT |
+| zmij | 1.0.23 | MIT |
+
+Not used and never packaged: libsbml (LGPL; the exporter imports it only where PhosKinTime is installed),
+Kinase Library data (CC BY-NC-SA), DoRothEA (GPL-3).

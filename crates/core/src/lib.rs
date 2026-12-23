@@ -12,10 +12,12 @@
 pub mod adjoint;
 pub mod error;
 pub mod expr;
+pub mod fit;
 pub mod lanes;
 pub mod lsoda;
 pub mod model;
 pub mod multistep;
+pub mod problem;
 pub mod rk;
 pub mod sens;
 pub mod solver;
