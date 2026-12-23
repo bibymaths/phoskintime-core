@@ -90,6 +90,10 @@
   from the committed binary for the final result files.
 
 ## Next
+- Order (owner, 2026-12-23): (1) speed of the PhosKinTime fits (profile; SIMD gaps #8), (2) the gradient gaps the
+  fits hit (#9: steady-state starts, multistep sensitivities), (3) G4 measured; then general SBML as its own
+  milestone: native reader #1, state events #2, DAEs #3, delays #4, remaining features #5, SBML Test Suite #6,
+  benchmark vs libroadrunner / sbmlsim-core #7 (GitHub issues of bibymaths/phoskintime-core).
 - G2 order check and goldens; G3 on tgfb_net_measured and shape B; profiles, Laplace, MCMC.
 - Method comparison on all 25 mechanisms (accuracy vs reference, steps, time), PID settings.
 - Step 5: objective, PyO3 bindings, G2/G3. G3 reference: `tgfb_net_small_k1s10` fit by the PhosKinTime session
