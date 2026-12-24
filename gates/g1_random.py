@@ -224,7 +224,7 @@ def main() -> int:
     ap.add_argument("--only", nargs="*", default=None)
     ap.add_argument("--policy", default="", help="initial_condition_policy for every problem (default: the config's)")
     args = ap.parse_args()
-    subprocess.run(["cargo", "build", "--release", "-q", "-p", "phoskintime-core", "--bin", "pktcore-run"],
+    subprocess.run(["cargo", "build", "--release", "-q", "-p", "pkt-cli", "--bin", "pktcore-run"],
                    cwd=ROOT, check=True)
     examples = sorted((SRC / "models" / "examples").glob("*.toml"))
     jobs = [(None, f) for f in ("distributive", "sequential", "combinatorial", "saturation")]

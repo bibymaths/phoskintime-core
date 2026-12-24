@@ -472,13 +472,15 @@ impl Compiled {
         // assignments to states; empty when no initial assignment sets a constant
         let state_set: HashSet<u32> = state_regs.iter().copied().collect();
         let const_set_all: HashSet<u32> = const_regs.iter().copied().collect();
-        let mut ia_const_regs: Vec<u32> = Vec::new();
+        // the targets of initial assignments other than states: constants and discrete variables (start order)
+        let mut ia_target_regs: Vec<u32> = Vec::new();
         for &k in &order {
-            if k < model.initial_assignments.len() && const_set_all.contains(&item_expr[k].0) {
-                ia_const_regs.push(item_expr[k].0);
+            if k < model.initial_assignments.len() && !state_set.contains(&item_expr[k].0) {
+                ia_target_regs.push(item_expr[k].0);
             }
         }
-        let rest_ia_tape = if ia_const_regs.is_empty() {
+        let ia_const_regs: Vec<u32> = ia_target_regs.iter().copied().filter(|r| const_set_all.contains(r)).collect();
+        let rest_ia_tape = if ia_target_regs.is_empty() {
             vec![]
         } else {
             let mut b = Builder::new(&mut regs);
@@ -769,15 +771,15 @@ impl Compiled {
             let written: HashSet<u32> = init_tape.iter().map(|i| i.d).collect();
             state_regs.iter().copied().filter(|r| written.contains(r)).collect()
         };
-        // the tangents of the states and of the constants the initial assignments set
-        let init_outs: Vec<u32> = ia_states.iter().chain(&ia_const_regs).copied().collect();
+        // the tangents of the states and of the constants and discrete variables the initial assignments set
+        let init_outs: Vec<u32> = ia_states.iter().chain(&ia_target_regs).copied().collect();
         let init_jvp = jvp(&mut regs, &init_tape, &not_const, &init_outs);
         // the tangents of the constants the initial assignments set, from the states' tangents (the rest iteration)
         let rest_ia_jvp = if rest_ia_tape.is_empty() {
             vec![]
         } else {
             let skip: HashSet<u32> = assign_regs.iter().chain(&discrete_regs).copied().collect();
-            jvp(&mut regs, &rest_ia_tape, &skip, &ia_const_regs)
+            jvp(&mut regs, &rest_ia_tape, &skip, &ia_target_regs)
         };
 
         // reaction rates as outputs: one register per reaction, named by its id, written by `flux_tape` only when an
@@ -896,6 +898,7 @@ impl Compiled {
             time_jvp,
             init_jvp,
             ia_const_regs,
+            ia_target_regs,
             rest_ia_tape,
             rest_ia_jvp,
             max_block,

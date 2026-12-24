@@ -183,12 +183,24 @@ impl Compiled {
             }
             lanes::eval::<W>(&blk.post, &mut w.r);
         }
-        // acceptance on the whole system at the final point
+        self.accept(w, tol, eig, checked, bad, iters, t_save)
+    }
+
+    /// Acceptance on the whole system at the current states (time held, the registers as set), the states clamped
+    /// at 0, then time back to `t_save` and every assignment refreshed.
+    #[allow(clippy::too_many_arguments)]
+    fn accept<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        tol: f64,
+        eig: [f64; W],
+        checked: bool,
+        bad: Vec<Option<String>>,
+        iters: usize,
+        t_save: [f64; W],
+    ) -> SteadyInfo<W> {
         let ns = self.n_states();
-        let f = {
-            let fl = self.rates_frozen(w);
-            fl
-        };
+        let f = self.rates_frozen(w);
         let mut info = SteadyInfo {
             accepted: [false; W],
             max_abs_rate: [0.0; W],
@@ -244,14 +256,46 @@ impl Compiled {
         info
     }
 
+    /// The acceptance of `rest_state` at the current states, which do not move: residual, smallest state and
+    /// stability (the eigenvalues block by block), time held at `t_hold`.
+    fn rest_check<const W: usize>(&self, w: &mut Work<W>, t_hold: f64, tol: f64) -> SteadyInfo<W> {
+        let t_save = w.r[0];
+        w.r[0] = [t_hold; W];
+        lanes::eval::<W>(&self.time_tape, &mut w.r);
+        let mut eig = [f64::NEG_INFINITY; W];
+        let mut checked = true;
+        let mut bad: Vec<Option<String>> = vec![None; W];
+        for (bi, blk) in self.blocks.iter().enumerate() {
+            if blk.states.len() > EIGEN_MAX_STATES {
+                checked = false;
+            } else {
+                lanes::eval::<W>(&blk.inner_jac, &mut w.r);
+                for q in 0..W {
+                    match self.block_max_real_eig::<W>(w, bi, q) {
+                        Some(l) => eig[q] = eig[q].max(l),
+                        None => {
+                            eig[q] = f64::NAN;
+                            bad[q].get_or_insert_with(|| format!("block {bi}: eigenvalues not computed"));
+                        }
+                    }
+                }
+            }
+            lanes::eval::<W>(&blk.inner_val, &mut w.r);
+            lanes::eval::<W>(&blk.post, &mut w.r);
+        }
+        self.accept(w, tol, eig, checked, bad, 0, t_save)
+    }
+
     /// The rest state of a model whose initial assignments set constants (x0 := X, Ptotal0 := P + ΣX, ...), as
     /// PhosKinTime's `SbmlModel._simulate_solve`: the rest state is solved, the initial assignments to constants are
     /// evaluated again from it (the states keep their values: `start(..., keep_state=True)`), and the rest state is
-    /// solved again from there, at most `REST_ITERATIONS` times. A lane is settled when a round changes no state by
-    /// more than `tol` (PhosKinTime's rule); the iteration goes on to `1e-4 tol + 1e-12 |y|` (the precision of the
-    /// rest state itself) while it may. Each lane keeps the round it settled at (lanes stay independent); the
-    /// constants are then those of the accepted state's own initial assignments, at `t0` as at the start.
-    /// Without initial assignments to constants: `rest_state`.
+    /// solved again from there, at most `REST_ITERATIONS` times. Each round must reach the residual `tol` (as each
+    /// of PhosKinTime's simulations must converge). A lane is settled when a round changes no state by more than
+    /// `tol` (PhosKinTime's rule); the iteration goes on to `1e-4 tol + 1e-12 |y|` (the precision of the rest state
+    /// itself) while it may. Each lane keeps the round it settled at (lanes stay independent); the targets are then
+    /// those of the accepted state's own initial assignments (at `t0`, as at the start), and the acceptance
+    /// (residual, smallest state, stability) is that of the accepted state with them, as PhosKinTime checks it.
+    /// Targets: constants and discrete variables. Without such initial assignments: `rest_state`.
     pub(crate) fn rest_state_settled<const W: usize>(
         &self,
         w: &mut Work<W>,
@@ -262,10 +306,12 @@ impl Compiled {
         if self.rest_ia_tape.is_empty() {
             return self.rest_state(w, t_hold, tol);
         }
+        let debug = std::env::var_os("PKTCORE_DEBUG_STEADY").is_some();
         let ns = self.n_states();
         let mut kept = w.r.clone();
-        let mut out: Option<SteadyInfo<W>> = None;
         let mut frozen = [false; W];
+        // per lane, once frozen: the reason it was not settled (a round's residual, or no settling), None: settled
+        let mut failed: Vec<Option<String>> = vec![None; W];
         let mut iters = 0;
         for k in 0..REST_ITERATIONS {
             let y_prev = w.y.clone();
@@ -279,7 +325,6 @@ impl Compiled {
             }
             let info = self.rest_state(w, t_hold, tol);
             iters += info.iterations;
-            let o = out.get_or_insert_with(|| info.clone());
             for q in 0..W {
                 if frozen[q] {
                     continue;
@@ -290,25 +335,24 @@ impl Compiled {
                     delta = delta.max(if d.is_nan() { f64::INFINITY } else { d });
                     fine &= d <= 1e-4 * tol + 1e-12 * w.y[i][q].abs();
                 }
-                if std::env::var_os("PKTCORE_DEBUG_STEADY").is_some() {
-                    eprintln!("rest round {k} lane {q}: max change {delta:.3e}, accepted {}", info.accepted[q]);
+                if debug {
+                    eprintln!("rest round {k} lane {q}: max change {delta:.3e}, max |dy/dt| {:.3e}", info.max_abs_rate[q]);
                 }
+                // a round must reach the residual (as each of PhosKinTime's simulations must converge); the smallest
+                // state and the stability are judged at the end
+                let converged = info.max_abs_rate[q] <= tol;
                 let last = k + 1 == REST_ITERATIONS;
-                if !((fine && delta <= tol) || last || !info.accepted[q]) {
+                if converged && !(fine && delta <= tol) && !last {
                     continue;
                 }
                 frozen[q] = true;
                 for (dst, src) in kept.iter_mut().zip(&w.r) {
                     dst[q] = src[q];
                 }
-                o.accepted[q] = info.accepted[q];
-                o.max_abs_rate[q] = info.max_abs_rate[q];
-                o.min_state[q] = info.min_state[q];
-                o.max_real_eigenvalue[q] = info.max_real_eigenvalue[q];
-                o.reason[q] = info.reason[q].clone();
-                if info.accepted[q] && delta > tol {
-                    o.accepted[q] = false;
-                    o.reason[q] = Some(format!(
+                if !converged {
+                    failed[q] = Some(info.reason[q].clone().unwrap_or_else(|| "no rest state".into()));
+                } else if delta > tol {
+                    failed[q] = Some(format!(
                         "the initial amounts did not settle in {REST_ITERATIONS} solves (the initial assignments \
                          evaluated again from the rest state; last change {delta:.3e} > {tol:e})"
                     ));
@@ -318,7 +362,8 @@ impl Compiled {
                 break;
             }
         }
-        // every lane at the round it settled; the constants of its own initial assignments
+        // every lane at the round it settled; the constants of its own initial assignments; accepted there (as
+        // PhosKinTime checks the accepted state at its own initial assignments)
         w.r = kept;
         for (i, &reg) in self.state_regs.iter().enumerate() {
             w.y[i] = w.r[reg as usize];
@@ -329,8 +374,14 @@ impl Compiled {
         lanes::eval::<W>(&self.const_tape, &mut w.r);
         w.r[0] = t_save;
         self.refresh(w);
-        let mut o = out.expect("at least one round");
+        let mut o = self.rest_check(w, t_hold, tol);
         o.iterations = iters;
+        for q in 0..W {
+            if let Some(why) = failed[q].take() {
+                o.accepted[q] = false;
+                o.reason[q] = Some(why);
+            }
+        }
         o
     }
 

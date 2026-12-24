@@ -28,8 +28,8 @@ pub struct Sensitivity<const W: usize> {
 /// Directions of one sweep: per lane, the constant whose unit tangent it carries (None: zero direction).
 pub type Seeds<const W: usize> = [Option<usize>; W];
 
-/// Rounds of the tangent iteration of a rest state whose initial assignments set constants (`steady_tan`).
-const STEADY_TAN_ROUNDS: usize = 2000;
+/// A block's reduced matrix Zᵀ J Z of one lane, LU-factored (factors, pivots).
+type RedLu = (Vec<[f64; 1]>, Vec<[f64; 1]>);
 
 impl Compiled {
     fn zero_tan<const W: usize>(&self, w: &mut Work<W>) {
@@ -211,11 +211,11 @@ impl Compiled {
     /// `t_hold`). Zᵀ J_bb Z is the matrix whose eigenvalues the acceptance requires to be stable (non-singular).
     /// A state at 0 (clamped by the rest start) gets tangent 0. `s` holds ẏ0 on entry and ẏ* on return.
     ///
-    /// `settle` (`t0`): the rest state of `rest_state_settled`, where the constants an initial assignment sets are
-    /// those of the rest state itself. The primal iteration is followed on the tangents: the block solve above given
-    /// ċ, then ċ from the new ẏ (the initial assignments' tangents at the rest state, at `t0`), until neither changes
-    /// (relative 1e-13); the limit solves the implicit function theorem of the coupled rest state. `sd` carries ċ
-    /// after the discrete variables' tangents and holds the limit on return.
+    /// `settle` (`t0`): the rest state of `rest_state_settled`, where the constants and discrete variables an
+    /// initial assignment sets are those of the rest state itself: ċ = C(ẏ*, θ̇), their tangents at the rest state
+    /// (at `t0`). For a given ċ the pass above is exact and affine in ċ, so ċ solves (I − H) ċ = g, with g the ċ of
+    /// one pass at ċ = 0 and H the ċ of one pass per unit ċ (seeds and ẏ0 zero; the same for every direction); one
+    /// more pass at that ċ gives ẏ*. Solved per lane (no lane reads another). `sd` holds ċ on return.
     #[allow(clippy::too_many_arguments)]
     fn steady_tan<const W: usize>(
         &self,
@@ -229,7 +229,7 @@ impl Compiled {
     ) -> Result<(), CoreError> {
         self.eval_at(w, t_hold, y);
         // per block and lane: the reduced matrix Zᵀ J Z, factored
-        let mut red: Vec<Vec<(Vec<[f64; 1]>, Vec<[f64; 1]>)>> = Vec::with_capacity(self.blocks.len());
+        let mut red: Vec<Vec<RedLu>> = Vec::with_capacity(self.blocks.len());
         let mut jac: Vec<Vec<[f64; W]>> = Vec::with_capacity(self.blocks.len());
         for (bi, blk) in self.blocks.iter().enumerate() {
             lanes::eval::<W>(&blk.inner_jac, &mut w.r);
@@ -268,79 +268,139 @@ impl Compiled {
             red.push(per_lane);
             jac.push(jv);
         }
-        let nd = self.discrete_regs.len();
-        for d in 0..dirs.len() {
-          let mut round = 0usize;
-          loop {
-            let s_before = s[d].clone();
-            self.seed_tan(w, &dirs[d], &sd[d]);
-            for (i, &reg) in self.state_regs.iter().enumerate() {
-                w.r[self.tan[reg as usize] as usize] = s[d][i];
+        let Some(t0) = settle else {
+            for d in 0..dirs.len() {
+                self.steady_pass(w, y, &red, &jac, &mut s[d], &dirs[d], &sd[d]);
             }
-            lanes::eval::<W>(&self.time_jvp, &mut w.r);
-            for (bi, blk) in self.blocks.iter().enumerate() {
-                lanes::eval::<W>(&blk.val_jvp, &mut w.r);
-                let (n, r) = (blk.states.len(), blk.range_rank);
-                // ḟ_b = tan(f_b) from everything else + J_bb ẏ0_b
-                let mut fd: Vec<[f64; W]> = blk.freg.iter().map(|&f| w.r[self.tan[f as usize] as usize]).collect();
-                for (e, &(a, b)) in blk.jent.iter().enumerate() {
-                    let x = s[d][blk.states[b as usize]];
-                    for q in 0..W {
-                        fd[a as usize][q] += jac[bi][e][q] * x[q];
-                    }
+            return Ok(());
+        };
+        let slots = self.ia_slots();
+        let m = slots.len();
+        let ns = self.n_states();
+        let none: Seeds<W> = [None; W];
+        // H, column by column: the ċ a pass gives from a unit ċ (no seed, ẏ0 = 0)
+        let mut h: Vec<Vec<[f64; W]>> = Vec::with_capacity(m);
+        for &slot in &slots {
+            let mut sdj = vec![[0.0; W]; sd.first().map_or(0, |v| v.len())];
+            sdj[slot] = [1.0; W];
+            let mut sj = vec![[0.0; W]; ns];
+            self.steady_pass(w, y, &red, &jac, &mut sj, &none, &sdj);
+            h.push(self.ia_tangents(w, t0, t_hold, y, &sj));
+        }
+        // I - H per lane, factored
+        let mut lus: Vec<(Vec<[f64; 1]>, Vec<[f64; 1]>)> = Vec::with_capacity(W);
+        for q in 0..W {
+            let mut a = vec![[0.0f64; 1]; m * m];
+            for i in 0..m {
+                for (j, col) in h.iter().enumerate() {
+                    a[i * m + j] = [f64::from(u8::from(i == j)) - col[i][q]];
                 }
-                let z = &blk.range_basis;
-                for q in 0..W {
-                    let mut v: Vec<[f64; 1]> = (0..r).map(|c| [-(0..n).map(|k| z[c * n + k] * fd[k][q]).sum::<f64>()]).collect();
-                    let (m, piv) = &red[bi][q];
-                    pkt_linalg::linalg::lu_solve_lanes::<1>(r, m, piv, &mut v);
-                    for (k, &st) in blk.states.iter().enumerate() {
-                        let dy: f64 = (0..r).map(|c| z[c * n + k] * v[c][0]).sum();
-                        s[d][st][q] = if y[st][q] == 0.0 { 0.0 } else { s[d][st][q] + dy };
-                    }
-                }
-                for (k, &st) in blk.states.iter().enumerate() {
-                    w.r[self.tan[blk.sreg[k] as usize] as usize] = s[d][st];
-                }
-                lanes::eval::<W>(&blk.post_jvp, &mut w.r);
             }
-            let Some(t0) = settle else { break };
-            // ċ from ẏ: the initial assignments' primal at the rest state (t0), then their tangents
-            w.r[0] = [t0; W];
-            for (i, &reg) in self.state_regs.iter().enumerate() {
-                w.r[reg as usize] = y[i];
-                w.r[self.tan[reg as usize] as usize] = s[d][i];
-            }
-            lanes::eval::<W>(&self.rest_ia_tape, &mut w.r);
-            lanes::eval::<W>(&self.rest_ia_jvp, &mut w.r);
-            let close = |new: &[[f64; W]], old: &[[f64; W]]| {
-                (0..W).all(|q| {
-                    let scale = new.iter().map(|v| v[q].abs()).fold(0.0f64, f64::max);
-                    new.iter().zip(old).all(|(a, b)| (a[q] - b[q]).abs() <= 1e-13 * scale)
-                })
-            };
-            let c_new: Vec<[f64; W]> = self.ia_const_regs.iter().map(|&r| w.r[self.tan[r as usize] as usize]).collect();
-            let settled = close(&s[d], &s_before) && close(&c_new, &sd[d][nd..]);
-            sd[d][nd..].copy_from_slice(&c_new);
-            // the primal back at t_hold for the next round
-            self.eval_at(w, t_hold, y);
-            if settled {
-                break;
-            }
-            round += 1;
-            if round >= STEADY_TAN_ROUNDS {
+            let mut piv = vec![[0.0f64; 1]; m];
+            if !pkt_linalg::linalg::lu_factor_lanes::<1>(m, &mut a, &mut piv)[0] {
                 return Err(CoreError::SolveFailed {
-                    lane: None,
-                    reason: format!(
-                        "steady-state sensitivities: the tangents of the rest state and of its initial assignments did \
-                         not settle in {STEADY_TAN_ROUNDS} rounds"
-                    ),
+                    lane: Some(q),
+                    reason: "steady-state sensitivities: the rest state and its initial assignments are singular \
+                             (I - dC/dc)"
+                        .into(),
                     time: t_hold,
                 });
             }
-          }
+            lus.push((a, piv));
+        }
+        for d in 0..dirs.len() {
+            let mut sdd = sd[d].clone();
+            for &slot in &slots {
+                sdd[slot] = [0.0; W];
+            }
+            let mut sa = s[d].clone();
+            self.steady_pass(w, y, &red, &jac, &mut sa, &dirs[d], &sdd);
+            let g = self.ia_tangents(w, t0, t_hold, y, &sa);
+            for (q, (a, piv)) in lus.iter().enumerate() {
+                let mut v: Vec<[f64; 1]> = g.iter().map(|x| [x[q]]).collect();
+                pkt_linalg::linalg::lu_solve_lanes::<1>(m, a, piv, &mut v);
+                for (i, &slot) in slots.iter().enumerate() {
+                    sdd[slot][q] = v[i][0];
+                }
+            }
+            self.steady_pass(w, y, &red, &jac, &mut s[d], &dirs[d], &sdd);
+            sd[d] = sdd;
         }
         Ok(())
+    }
+
+    /// One pass of `steady_tan` for one direction: `s_d` (ẏ0 on entry, ẏ* given the tangents in `sd_d` on return).
+    #[allow(clippy::too_many_arguments)]
+    fn steady_pass<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        y: &[[f64; W]],
+        red: &[Vec<RedLu>],
+        jac: &[Vec<[f64; W]>],
+        s_d: &mut [[f64; W]],
+        dir: &Seeds<W>,
+        sd_d: &[[f64; W]],
+    ) {
+        self.seed_tan(w, dir, sd_d);
+        for (i, &reg) in self.state_regs.iter().enumerate() {
+            w.r[self.tan[reg as usize] as usize] = s_d[i];
+        }
+        lanes::eval::<W>(&self.time_jvp, &mut w.r);
+        for (bi, blk) in self.blocks.iter().enumerate() {
+            lanes::eval::<W>(&blk.val_jvp, &mut w.r);
+            let (n, r) = (blk.states.len(), blk.range_rank);
+            // ḟ_b = tan(f_b) from everything else + J_bb ẏ0_b
+            let mut fd: Vec<[f64; W]> = blk.freg.iter().map(|&f| w.r[self.tan[f as usize] as usize]).collect();
+            for (e, &(a, b)) in blk.jent.iter().enumerate() {
+                let x = s_d[blk.states[b as usize]];
+                for q in 0..W {
+                    fd[a as usize][q] += jac[bi][e][q] * x[q];
+                }
+            }
+            let z = &blk.range_basis;
+            for q in 0..W {
+                let mut v: Vec<[f64; 1]> = (0..r).map(|c| [-(0..n).map(|k| z[c * n + k] * fd[k][q]).sum::<f64>()]).collect();
+                let (m, piv) = &red[bi][q];
+                pkt_linalg::linalg::lu_solve_lanes::<1>(r, m, piv, &mut v);
+                for (k, &st) in blk.states.iter().enumerate() {
+                    let dy: f64 = (0..r).map(|c| z[c * n + k] * v[c][0]).sum();
+                    s_d[st][q] = if y[st][q] == 0.0 { 0.0 } else { s_d[st][q] + dy };
+                }
+            }
+            for (k, &st) in blk.states.iter().enumerate() {
+                w.r[self.tan[blk.sreg[k] as usize] as usize] = s_d[st];
+            }
+            lanes::eval::<W>(&blk.post_jvp, &mut w.r);
+        }
+    }
+
+    /// The tangents of the initial assignments' targets (constants, discrete variables; `ia_target_regs` order) at
+    /// the rest state `y` (time `t0`) from the states' tangents `s_d` and the seeds in the registers; the primal is
+    /// then back at `t_hold`.
+    fn ia_tangents<const W: usize>(&self, w: &mut Work<W>, t0: f64, t_hold: f64, y: &[[f64; W]], s_d: &[[f64; W]]) -> Vec<[f64; W]> {
+        w.r[0] = [t0; W];
+        for (i, &reg) in self.state_regs.iter().enumerate() {
+            w.r[reg as usize] = y[i];
+            w.r[self.tan[reg as usize] as usize] = s_d[i];
+        }
+        lanes::eval::<W>(&self.rest_ia_tape, &mut w.r);
+        lanes::eval::<W>(&self.rest_ia_jvp, &mut w.r);
+        let c: Vec<[f64; W]> = self.ia_target_regs.iter().map(|&r| w.r[self.tan[r as usize] as usize]).collect();
+        self.eval_at(w, t_hold, y);
+        c
+    }
+
+    /// Where each target of `ia_target_regs` keeps its tangent in a direction's `sd`: a discrete variable at its
+    /// own index, a constant after the discrete variables (`seed_tan`).
+    fn ia_slots(&self) -> Vec<usize> {
+        let nd = self.discrete_regs.len();
+        self.ia_target_regs
+            .iter()
+            .map(|r| match self.discrete_regs.iter().position(|d| d == r) {
+                Some(j) => j,
+                None => nd + self.ia_const_regs.iter().position(|c| c == r).expect("a constant target"),
+            })
+            .collect()
     }
 
     /// Registers the tangent tapes read that are not tangents (primal values, literals, temporaries).
@@ -393,7 +453,7 @@ impl Compiled {
         let c1: Vec<[f64; 1]> = c.iter().map(|v| [v[0]]).collect();
         let mut fwd_stages1: Vec<Vec<Vec<[f64; 1]>>> = vec![];
         let mut fwd_stages: Vec<Vec<Vec<[f64; W]>>> = vec![];
-        let (fwd_values, steps, stored, stored1, forward_steps) = if bcast {
+        let (fwd_values, steps, stored, stored1, forward_steps, start_y) = if bcast {
             let mut f = self.simulate_changes::<1>(Some(&c1), &[], times, selections, &fo)?;
             fwd_stages1 = std::mem::take(&mut f.step_stages);
             if let Some(e) = &f.lane_errors[0] {
@@ -401,7 +461,8 @@ impl Compiled {
             }
             let st: std::collections::HashMap<usize, Vec<[f64; 1]>> = f.step_y.iter().cloned().collect();
             let vals: Vec<Vec<[f64; W]>> = f.values.iter().map(|row| bc(row)).collect();
-            (vals, f.step_log, std::collections::HashMap::new(), st, f.steps)
+            let sy: Vec<[f64; W]> = bc(&f.start_y);
+            (vals, f.step_log, std::collections::HashMap::new(), st, f.steps, sy)
         } else {
             let mut f = self.simulate_changes::<W>(Some(&c), &[], times, selections, &fo)?;
             fwd_stages = std::mem::take(&mut f.step_stages);
@@ -409,7 +470,8 @@ impl Compiled {
                 return Err(CoreError::SolveFailed { lane: Some(q), reason: f.lane_errors[q].clone().unwrap(), time: 0.0 });
             }
             let st: std::collections::HashMap<usize, Vec<[f64; W]>> = f.step_y.iter().cloned().collect();
-            (f.values, f.step_log, st, std::collections::HashMap::new(), f.steps)
+            let sy = std::mem::take(&mut f.start_y);
+            (f.values, f.step_log, st, std::collections::HashMap::new(), f.steps, sy)
         };
         let state_at = |k: usize| -> Option<Vec<[f64; W]>> {
             if bcast {
@@ -444,22 +506,28 @@ impl Compiled {
             }
         }
         let nd = self.discrete_regs.len();
-        // per direction: the discrete variables' tangents, then those of the constants an initial assignment sets
+        // per direction: the discrete variables' tangents, then those of the constants an initial assignment sets (an
+        // initial assignment to a discrete variable: its tangent at its own index)
         let mut sd: Vec<Vec<[f64; W]>> = vec![vec![[0.0; W]; nd + self.ia_const_regs.len()]; np];
         let mut s: Vec<Vec<[f64; W]>> = vec![vec![[0.0; W]; ns]; np];
+        let ia_slots = self.ia_slots();
         for d in 0..np {
             self.seed_tan(&mut w, &dirs[d], &sd[d]);
             lanes::eval::<W>(&self.init_jvp, &mut w.r);
             for (i, &reg) in self.state_regs.iter().enumerate() {
                 s[d][i] = w.r[self.tan[reg as usize] as usize];
             }
-            for (k, &reg) in self.ia_const_regs.iter().enumerate() {
-                sd[d][nd + k] = w.r[self.tan[reg as usize] as usize];
+            for (&reg, &slot) in self.ia_target_regs.iter().zip(&ia_slots) {
+                sd[d][slot] = w.r[self.tan[reg as usize] as usize];
             }
         }
         // a steady-state start: the tangents of the rest state the forward run started from
         if let Some((t_hold, _)) = rest {
-            let y_rest = state_at(0).ok_or_else(|| CoreError::Input("internal: start not recorded".into()))?;
+            // the rest state itself: before the events at t0 (state_at(0) is after them)
+            let y_rest = start_y.clone();
+            if y_rest.len() != ns {
+                return Err(CoreError::Input("internal: rest state not recorded".into()));
+            }
             // a model's own steady-state start with initial assignments to constants: those of the rest state
             let settle = (o.preequilibration.is_none() && !self.rest_ia_tape.is_empty()).then_some(o.t0);
             if let Some(t0) = settle {

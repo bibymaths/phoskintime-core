@@ -248,8 +248,11 @@ pub struct Compiled {
     /// the registers of the constants an initial assignment sets (in the start's order); their tangents follow the
     /// discrete variables' in the forward sensitivities
     pub(crate) ia_const_regs: Vec<u32>,
+    /// the registers of every target of an initial assignment that is not a state (constants and discrete
+    /// variables, the start's order): what the rest iteration evaluates again (`rest_ia_tape`, `rest_ia_jvp`)
+    pub(crate) ia_target_regs: Vec<u32>,
     /// those initial assignments (and the rules they read) evaluated again from the current states, and its tangent
-    /// tape (the constants' tangents from the states' tangents): the rest iteration of a steady-state start
+    /// tape (the targets' tangents from the states' tangents): the rest iteration of a steady-state start
     pub(crate) rest_ia_tape: Vec<Ins>,
     pub(crate) rest_ia_jvp: Vec<Ins>,
     pub blocks: Vec<Block>,
@@ -346,5 +349,7 @@ pub struct SimResult<const W: usize> {
     /// the stage values of every accepted step and, last, its end state (before events), when recorded
     /// (`record_stages`)
     pub step_stages: Vec<Vec<Vec<[f64; W]>>>,
+    /// the start state before the events at t0 (the rest state of a steady-state start), when states are recorded
+    pub start_y: Vec<[f64; W]>,
 }
 
