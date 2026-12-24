@@ -442,3 +442,76 @@ fn forward_sensitivities_with_events() {
         assert!(lw / scale < 1e-9, "{}: {:e}", meth.name(), lw / scale);
     }
 }
+
+/// Forward sensitivities from a steady-state start: a phosphorylation cycle A <-> Ap (conserved total A + Ap = A0,
+/// so J is singular) feeding X (production from Ap, degradation), at rest at t_hold = 0 and then driven by a rate
+/// that grows with time. Against central differences of the whole run (rest state + constant steps), and the
+/// directions-on-lanes path against the per-set path.
+#[test]
+fn forward_sensitivities_from_steady_state() {
+    let m = r#"{"format":"phoskintime-core-model/1","id":"ss","source":{"sbml_sha256":"0"},
+        "constants":[{"id":"k1","value":0.8},{"id":"k2","value":0.5},{"id":"s","value":1.2},{"id":"d","value":0.3},
+                     {"id":"A0","value":2.0}],
+        "discrete":[],
+        "states":[{"id":"A","initial":null},{"id":"Ap","initial":0.1},{"id":"X","initial":1.0}],
+        "assignments":[{"target":"u","math":["+",1.0,"time"]}],
+        "initial_assignments":[{"target":"A","math":["-","A0",0.1]}],
+        "reactions":[{"id":"r1","rate":["*","k1",["*","u","A"]],"stoichiometry":[["A",-1],["Ap",1]]},
+                     {"id":"r2","rate":["*","k2","Ap"],"stoichiometry":[["Ap",-1],["A",1]]},
+                     {"id":"r3","rate":["*","s","Ap"],"stoichiometry":[["X",1]]},
+                     {"id":"r4","rate":["*","d","X"],"stoichiometry":[["X",-1]]}],
+        "rate_rules":[],"events":[],"observables":[],"breakpoints":[],
+        "steady_state":{"t_hold":0.0,"tol":1e-12}}"#;
+    let c = Compiled::from_json(m).unwrap();
+    let ts = [0.0, 0.5, 1.0, 2.0, 4.0];
+    let sl: Vec<u32> = ["A", "Ap", "X", "u"].iter().map(|s| c.reg_of(s).unwrap()).collect();
+    let p: Vec<[f64; 2]> = vec![[0.8, 0.6], [0.5, 0.7], [1.2, 0.9], [0.3, 0.4], [2.0, 1.5]];
+    // the rest state itself, by hand: Ap* = A0 k1 / (k1 + k2), X* = s Ap* / d
+    let r0 = c.simulate::<2>(Some(&p), &ts, &sl, &SimOptions::default()).unwrap();
+    for q in 0..2 {
+        let ap = p[4][q] * p[0][q] / (p[0][q] + p[1][q]);
+        assert!((r0.values[0][1][q] - ap).abs() < 1e-10, "Ap* {} vs {ap}", r0.values[0][1][q]);
+        assert!((r0.values[0][2][q] - p[2][q] * ap / p[3][q]).abs() < 1e-9);
+    }
+    for meth in [Method::Kvaerno5, Method::KenCarp5, Method::Tsit5] {
+        let o = constant(meth, 0.05);
+        let sv = c.sensitivities::<2>(Some(&p), &ts, &sl, &o).unwrap();
+        let (mut worst, mut scale) = (0.0f64, 0.0f64);
+        for i in 0..p.len() {
+            let (mut a, mut b) = (p.clone(), p.clone());
+            let mut hq = [0.0; 2];
+            for q in 0..2 {
+                hq[q] = 1e-6 * p[i][q];
+                a[i][q] += hq[q];
+                b[i][q] -= hq[q];
+            }
+            let ra = c.simulate::<2>(Some(&a), &ts, &sl, &o).unwrap();
+            let rb = c.simulate::<2>(Some(&b), &ts, &sl, &o).unwrap();
+            for t in 0..ts.len() {
+                for j in 0..sl.len() {
+                    for q in 0..2 {
+                        let f = (ra.values[t][j][q] - rb.values[t][j][q]) / (2.0 * hq[q]);
+                        worst = worst.max((sv.dvalues[t][j][i][q] - f).abs());
+                        scale = scale.max(f.abs());
+                    }
+                }
+            }
+        }
+        eprintln!("{} from steady state: sens vs FD rel {:.1e}", meth.name(), worst / scale);
+        assert!(worst / scale < 1e-7, "{}: {:e}", meth.name(), worst / scale);
+        let mut lw = 0.0f64;
+        for q in 0..2 {
+            let pq: Vec<f64> = p.iter().map(|v| v[q]).collect();
+            let (_, d) = c.jacobian_lanes::<4>(&pq, &[0, 1, 2, 3, 4], &ts, &sl, &o).unwrap();
+            for t in 0..ts.len() {
+                for j in 0..sl.len() {
+                    for i in 0..p.len() {
+                        lw = lw.max((d[t][j][i] - sv.dvalues[t][j][i][q]).abs());
+                    }
+                }
+            }
+        }
+        eprintln!("{} from steady state: lanes vs per-set rel {:.1e}", meth.name(), lw / scale);
+        assert!(lw / scale < 1e-9, "{}: {:e}", meth.name(), lw / scale);
+    }
+}
