@@ -21,7 +21,8 @@ sbmlsim-core 0.99.0, libroadrunner 2.12.0 (`.ref-env`). libroadrunner is the ref
 
 ## G2 — objective and derivatives
 
-- Objective, prior and each likelihood term: `|core - ref| <= 1e-8 * max(|ref|, 1e-300)` at the same θ, both engines at
+- Objective, prior and each likelihood term: `|core - ref| <= 1e-6 * max(|ref|, 1e-300)` (1e-8 until the owner decision of
+  2026-12-24 below) at the same θ, both engines at
   rtol 1e-10 (and atol 1e-10).
 - Jacobian: each column `j` within `||J_core[:, j] - J_fd[:, j]||_2 <= 1e-5 * max(||J_fd[:, j]||_2, 1e-12)`,
   where `J_fd` is a converged central difference: step `h` halved from `h0 = 1e-3 * max(|θ_j|, 1e-3)` until two
@@ -90,3 +91,13 @@ earlier measurement stays on record.
   stretches (measured, issue #9).
 - 2026-12-24, **owner decision**: just before the release, simulation without a fit (`SimOptions`, `pktcore-run`)
   defaults to KenCarp5 as well; G1 is then rerun with that default for the release's result files.
+- 2026-12-24, **owner decision**: every core-versus-reference agreement tolerance is **1e-6 relative**.
+  - G2 objective, prior and likelihood terms change from 1e-8 to 1e-6.
+  - G1 (1e-6 of each trajectory's largest value) and G3/G4 (1e-6) were already 1e-6.
+  - Unchanged: the solver tolerances of both engines (rtol = atol = 1e-10 for G1/G2), the G2 Jacobian check against
+    finite differences (1e-5, FD floor 1e-6), and G1's absolute bound for an identically zero reference (1e-12).
+  - Measured before the decision (`gates/g2_reference_check.py`, `runs/g2diag/`): three G2 objective rows of
+    `tgfb_net_small_k1_saturation` failed at 1.1e-8..2.5e-8. At 1e-12 the reference agrees with the core to about
+    1e-12 relative, while at the gate's 1e-10 the reference is off by 1.1e-8. So the difference is the reference's
+    own integration error.
+
