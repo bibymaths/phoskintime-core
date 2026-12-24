@@ -41,6 +41,8 @@ impl Compiled {
         };
         let mut ch: Vec<(f64, Vec<(usize, [f64; W])>)> = changes.to_vec();
         let mut errors: Vec<Option<String>> = vec![None; W];
+        // src[q]: the lane whose inputs lane q holds (itself, or the good lane a failed one was replaced with)
+        let mut src: [usize; W] = std::array::from_fn(|q| q);
         loop {
             match self.simulate_batch::<W>(Some(&c), &ch, times, selections, o) {
                 Ok(mut r) => {
@@ -56,17 +58,23 @@ impl Compiled {
                     r.lane_errors = errors;
                     return Ok(r);
                 }
-                Err(CoreError::SolveFailed { lane: Some(q), reason, time }) if W > 1 && errors[q].is_none() => {
-                    errors[q] = Some(format!("solve failed at t = {time}: {reason}"));
+                Err(CoreError::SolveFailed { lane: Some(q), reason, time }) if W > 1 && errors[src[q]].is_none() => {
+                    // the failing inputs are those of src[q] (q itself, or a copy of the lane it was replaced with:
+                    // a copy fails as its source does); every failed lane then takes the inputs of a good one
+                    let s = src[q];
+                    errors[s] = Some(format!("solve failed at t = {time}: {reason}"));
                     let Some(good) = (0..W).find(|&k| errors[k].is_none()) else {
                         return Err(CoreError::SolveFailed { lane: Some(q), reason, time });
                     };
-                    for v in c.iter_mut() {
-                        v[q] = v[good];
-                    }
-                    for (_, list) in ch.iter_mut() {
-                        for (_, v) in list.iter_mut() {
-                            v[q] = v[good];
+                    for l in (0..W).filter(|&l| errors[l].is_some()) {
+                        src[l] = good;
+                        for v in c.iter_mut() {
+                            v[l] = v[good];
+                        }
+                        for (_, list) in ch.iter_mut() {
+                            for (_, v) in list.iter_mut() {
+                                v[l] = v[good];
+                            }
                         }
                     }
                 }

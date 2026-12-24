@@ -5,6 +5,7 @@
 pub mod grad;
 pub mod integrate;
 pub mod solver;
+pub mod scan;
 pub mod steady;
 pub mod structure;
 
