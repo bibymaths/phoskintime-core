@@ -1,10 +1,10 @@
-"""Generate crates/core/src/tableaux.rs: the Butcher tableaux of diffrax's Runge-Kutta solvers and SciPy's RK23,
+"""Generate crates/pkt-sim/src/integrate/tableaux.rs: the Butcher tableaux of diffrax's Runge-Kutta solvers and SciPy's RK23,
 RK45 and DOP853, read from their source files (published coefficients; diffrax Apache-2.0, SciPy BSD-3-Clause).
 
 diffrax's sources are parsed, never run: module-level numeric assignments and the keyword arguments of each
 `ButcherTableau(...)` are evaluated by a small evaluator (numbers, names, + - * / **, np.array, np.sqrt, tuples).
 
-    .ref-env/bin/python -I tools/gen_tableaux.py <diffrax package dir> - > crates/core/src/tableaux.rs
+    .ref-env/bin/python -I tools/gen_tableaux.py <diffrax package dir> - > crates/pkt-sim/src/integrate/tableaux.rs
 
 SciPy's tableaux are read from the installed SciPy (the reference environment), diffrax's from its source.
 """
