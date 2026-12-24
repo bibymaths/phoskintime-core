@@ -154,3 +154,32 @@ fn refusals() {
     bad(conds(), &|_| json!({"condition":"c1","preequilibration":"c9"}), "not in the conditions");
     bad(json!([]), &|_| json!({"condition":"c1"}), "no conditions");
 }
+
+#[test]
+fn conditions_and_initial_assignments_to_constants() {
+    // u := 7 by an initial assignment: a condition setting u would be overwritten at the start (refused); with
+    // v := u, a pre-equilibration changing u would leave v at its pre value (refused at the first simulation)
+    let with_ia = |ia: Value, conds: Value, m: Value| {
+        let mut md = model();
+        md["constants"].as_array_mut().unwrap().push(json!({"id":"v","value":0.0}));
+        md["initial_assignments"] = ia;
+        let meas = vec![json!({"observable":"oA","time":1.0,"value":1.0,"condition":m["c"],"preequilibration":m["p"]})];
+        let par = |id: &str| json!({"id":id,"scale":"log","lower":1e-3,"upper":1e2,"nominal":0.5,"estimate":true,"prior":null,"init_prior":null});
+        let p = json!({"format":"phoskintime-core-problem/1","source":{},"model":md,"parameters":[par("kin"), par("k")],
+            "measurements":meas,"t0":0.0,"conditions":conds});
+        Problem::from_json(&p.to_string()).map_err(|e| format!("{e}"))
+    };
+    let Err(e) = with_ia(json!([{"target":"u","math":7.0}]), json!([{"id":"c1","constants":{"u":5.0}}]), json!({"c":"c1","p":null}))
+    else {
+        panic!("accepted a condition on a constant an initial assignment sets")
+    };
+    assert!(e.contains("initial assignment"), "{e}");
+    let p = with_ia(
+        json!([{"target":"v","math":"u"}]),
+        json!([{"id":"c_pre","constants":{"u":1.0}},{"id":"c1","constants":{"u":3.0}}]),
+        json!({"c":"c1","p":"c_pre"}),
+    )
+    .unwrap();
+    let Err(e) = p.evaluate(&[0.5f64.ln(), 0.5f64.ln()], &opts()) else { panic!("evaluated") };
+    assert!(format!("{e}").contains("initial assignment"), "{e}");
+}

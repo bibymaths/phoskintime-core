@@ -120,7 +120,13 @@ impl Compiled {
                 return Err(CoreError::SolveFailed {
                     lane: Some(q),
                     reason: format!(
-                        "no accepted steady state (initial_condition_policy steady_state_all): {}",
+                        "no accepted {}: {}",
+                        if o.preequilibration.is_some() {
+                            "pre-equilibration (a stable rest state: residual within the tolerance, every eigenvalue \
+                             of the Jacobian negative, no negative state)"
+                        } else {
+                            "steady state (initial_condition_policy steady_state_all)"
+                        },
                         info.reason[q].clone().unwrap_or_default()
                     ),
                     time: t_hold,
@@ -175,6 +181,10 @@ impl Compiled {
             next_out += 1;
         }
         if next_out == times.len() {
+            // no output after t0: no step; the start state is still recorded (the sensitivities start from it)
+            if o.record_states > 0 {
+                res.step_y.push((0, w.y.clone()));
+            }
             return Ok(res);
         }
         // first step
@@ -469,10 +479,29 @@ impl Compiled {
                 if pre.constants.iter().any(|&(i, v)| i >= self.const_regs.len() || !v.is_finite()) {
                     return Err(CoreError::Input("pre-equilibration: an unknown constant or a value not finite".into()));
                 }
+                // a constant set by an initial assignment: the start overwrites an override of it, and after the
+                // switch it would keep its value from the overrides
+                for (t, deps) in &self.ia_const_deps {
+                    if let Some(&(i, _)) = pre.constants.iter().find(|&&(i, _)| deps.contains(&i)) {
+                        return Err(CoreError::unsupported(
+                            &format!(
+                                "pre-equilibration overriding '{}', which the initial assignment of the constant '{}' reads or sets",
+                                self.const_ids[i], self.const_ids[*t]
+                            ),
+                            &self.const_ids[*t],
+                        ));
+                    }
+                }
                 Ok(Some((o.t0, pre.tol)))
             }
             (None, None) => Ok(None),
         }
+    }
+
+    /// Constants set by an initial assignment and the constants their values read (the target included): a value
+    /// given for such a target is overwritten at the start.
+    pub fn initial_assignment_constants(&self) -> &[(usize, Vec<usize>)] {
+        &self.ia_const_deps
     }
 
     pub(crate) fn consts_or_default<const W: usize>(&self, consts: Option<&[[f64; W]]>) -> Vec<[f64; W]> {

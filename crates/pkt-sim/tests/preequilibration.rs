@@ -125,3 +125,53 @@ fn refusals() {
     let loss = |v: &[Vec<[f64; 1]>]| ([v.iter().map(|r| r[0][0]).sum::<f64>()], v.iter().map(|_| vec![[1.0]]).collect());
     assert!(c.gradient::<1>(None, &TIMES, &[a], &o, Adjoint::Discrete(Checkpoint::All), &loss).is_err());
 }
+
+#[test]
+fn sensitivities_with_outputs_at_t0_only() {
+    // no output after t0: no step is taken; the tangents are those of the (pre-equilibrated) start
+    let c = model(false);
+    let a = c.reg_of("A").unwrap();
+    for pre in [None, pre()] {
+        for m in [Method::KenCarp5, Method::Tsit5] {
+            let o = SimOptions { preequilibration: pre.clone(), ..opts(m) };
+            let (out, d) = c.jacobian_lanes::<2>(&[0.6, 0.4, 2.0], &[0, 1], &[0.0], &[a], &o).unwrap();
+            if pre.is_some() {
+                // A(0) = A* = kin/k: d/dkin = 1/k, d/dk = −kin/k²
+                assert!((out[0][0] - 1.5).abs() < 1e-10);
+                assert!((d[0][0][0] - 2.5).abs() < 1e-8 && (d[0][0][1] + 3.75).abs() < 1e-8, "{:?}", d[0][0]);
+            } else {
+                assert_eq!((out[0][0], d[0][0][0], d[0][0][1]), (0.3, 0.0, 0.0));
+            }
+        }
+    }
+}
+
+#[test]
+fn initial_assignments_to_constants_with_preequilibration_are_refused() {
+    // v := u (an initial assignment to a constant): overriding u in the pre phase would leave v at its pre value
+    let m = r#"{"format":"phoskintime-core-model/1","id":"ia","source":{"sbml_sha256":"0"},
+        "constants":[{"id":"u","value":1.0},{"id":"v","value":0.0},{"id":"k","value":0.5}],"discrete":[],
+        "states":[{"id":"A","initial":0.0}],"assignments":[],
+        "initial_assignments":[{"target":"v","math":"u"}],
+        "reactions":[{"id":"r","rate":["-","v",["*","k","A"]],"stoichiometry":[["A",1]]}],
+        "rate_rules":[],"events":[],"observables":[],"breakpoints":[]}"#;
+    let c = Compiled::from_json(m).unwrap();
+    let ci = |n: &str| c.const_ids.iter().position(|x| x == n).unwrap();
+    let (u, v) = (ci("u"), ci("v"));
+    assert_eq!(c.initial_assignment_constants(), &[(v, vec![u, v])]);
+    for i in [u, v] {
+        let o = SimOptions {
+            preequilibration: Some(PreEquilibration { constants: vec![(i, 3.0)], tol: 1e-10 }),
+            ..opts(Method::KenCarp5)
+        };
+        let e = c.simulate::<1>(None, &[0.0, 1.0], &[], &o).unwrap_err();
+        assert!(format!("{e:?}").contains("initial assignment"), "{e:?}");
+    }
+    // a constant the initial assignment does not read is fine
+    let k = ci("k");
+    let o = SimOptions { preequilibration: Some(PreEquilibration { constants: vec![(k, 0.25)], tol: 1e-10 }), ..opts(Method::KenCarp5) };
+    let a = c.reg_of("A").unwrap();
+    let r = c.simulate::<1>(None, &[0.0, 1.0], &[a], &o).unwrap();
+    // pre: A* = v / 0.25 = 4; run: A(t) = 2 + 2 e^{−t/2}
+    assert!((r.values[0][0][0] - 4.0).abs() < 1e-8 && (r.values[1][0][0] - (2.0 + 2.0 * (-0.5f64).exp())).abs() < 1e-7);
+}

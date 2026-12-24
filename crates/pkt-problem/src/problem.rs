@@ -800,6 +800,12 @@ fn experiments(
             if !v.is_finite() {
                 return Err(CoreError::Invalid(format!("condition '{}': '{id}' = {v} is not finite", c.id)));
             }
+            if compiled.initial_assignment_constants().iter().any(|(t, _)| *t == i) {
+                return Err(CoreError::unsupported(
+                    &format!("condition '{}' setting '{id}', which an initial assignment sets", c.id),
+                    id,
+                ));
+            }
             ov.push((i, v));
         }
         if conds.insert(c.id.as_str(), ov).is_some() {

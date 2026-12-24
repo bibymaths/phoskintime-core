@@ -737,7 +737,39 @@ impl Compiled {
         let mut breakpoints = model.breakpoints.clone();
         breakpoints.sort_by(|a, b| a.partial_cmp(b).unwrap());
         breakpoints.dedup();
+        // constants set by initial assignments, and the constants their values read (through other initial
+        // assignments and rules; the target itself included)
+        let ia_const_deps: Vec<(usize, Vec<usize>)> = {
+            let ci: HashMap<&str, usize> = const_ids.iter().enumerate().map(|(i, s)| (s.as_str(), i)).collect();
+            let item_of: HashMap<&str, usize> = items.iter().enumerate().map(|(k, (n, _))| (n.as_str(), k)).collect();
+            let nia = model.initial_assignments.len();
+            let mut out = vec![];
+            for (k, (name, _)) in items.iter().enumerate().take(nia) {
+                let Some(&target) = ci.get(name.as_str()) else { continue };
+                let mut seen = HashSet::new();
+                let mut stack = vec![k];
+                let mut deps = vec![target];
+                while let Some(j) = stack.pop() {
+                    if !seen.insert(j) {
+                        continue;
+                    }
+                    for r in &items[j].1 {
+                        if let Some(&c) = ci.get(r.as_str()) {
+                            deps.push(c);
+                        }
+                        if let Some(&m) = item_of.get(r.as_str()) {
+                            stack.push(m);
+                        }
+                    }
+                }
+                deps.sort_unstable();
+                deps.dedup();
+                out.push((target, deps));
+            }
+            out
+        };
         Ok(Compiled {
+            ia_const_deps,
             regs,
             const_ids,
             const_regs,
