@@ -372,3 +372,49 @@ fn correlated_priors_closed_form_jacobian_hessian_refusals() {
         assert!(e.contains(why), "{e}");
     }
 }
+
+#[test]
+fn correlated_sets_interleaved_and_a_large_pool() {
+    // two disjoint pairs interleaved in table order (s0–q, k1–w): the dense closed form
+    let p = correlated(vec![], json!([["s0", "q", 0.5], ["k1", "w", -0.4]])).unwrap();
+    let x = vec![0.6f64.ln(), 0.4, 0.5f64.log10(), 0.1, -0.2];
+    let z = [0.0, (0.6 - 0.9) / 0.4, (0.5 - 0.7) / 0.3, (0.1 - 0.2) / 0.5]; // s0, k1, q, w
+    let mut r = [[0.0; 4]; 4];
+    for (i, row) in r.iter_mut().enumerate() {
+        row[i] = 1.0;
+    }
+    (r[0][2], r[2][0], r[1][3], r[3][1]) = (0.5, 0.5, -0.4, -0.4);
+    let (y, _) = solve(&r, &z);
+    let want = 0.5 * z.iter().zip(&y).map(|(a, b)| a * b).sum::<f64>() + 0.5 * (0.4f64 - 0.25).powi(2);
+    let got = p.evaluate(&x, &opts()).unwrap().prior_cost;
+    assert!((got - want).abs() < 1e-14 * want, "{got} {want}");
+    // a pool of 400 lin parameters, every pair at rho = 0.3: loads quickly; the cost is the closed form of the
+    // equicorrelation, R⁻¹ = (I − ρ / (1 + (K − 1) ρ) 1 1') / (1 − ρ)
+    let k = 400;
+    let rho = 0.3;
+    let consts: Vec<Value> = (0..k).map(|i| json!({"id": format!("p{i}"), "value": 1.0})).collect();
+    let model = json!({"format":"phoskintime-core-model/1","id":"pool","source":{"sbml_sha256":"0"},
+        "constants":consts,"discrete":[],"states":[{"id":"X","initial":1.0}],"assignments":[],"initial_assignments":[],
+        "reactions":[{"id":"r","rate":["*",0.0,"X"],"stoichiometry":[["X",-1]]}],"rate_rules":[],"events":[],
+        "observables":[],"breakpoints":[]});
+    let params: Vec<Value> = (0..k).map(|i| par(&format!("p{i}"), "lin", -10.0, 10.0, 1.0, true, Some(("normal", 0.0, 2.0)))).collect();
+    let mut pairs = vec![];
+    for a in 0..k {
+        for b in a + 1..k {
+            pairs.push(json!([format!("p{a}"), format!("p{b}"), rho]));
+        }
+    }
+    let pj = json!({"format":"phoskintime-core-problem/1","source":{},"model":model,"parameters":params,
+        "measurements":[],"t0":0.0,"prior_correlation":pairs});
+    let t = std::time::Instant::now();
+    let p = Problem::from_json(&pj.to_string()).unwrap();
+    let secs = t.elapsed().as_secs_f64();
+    eprintln!("400-member pool ({} pairs): loaded in {secs:.2} s", pairs.len());
+    assert!(secs < 30.0);
+    let x: Vec<f64> = (0..k).map(|i| ((i as f64) * 0.37).sin()).collect();
+    let z: Vec<f64> = x.iter().map(|v| v / 2.0).collect();
+    let (s1, s2): (f64, f64) = (z.iter().sum(), z.iter().map(|v| v * v).sum());
+    let want = 0.5 * (s2 - rho / (1.0 + (k as f64 - 1.0) * rho) * s1 * s1) / (1.0 - rho);
+    let got = p.evaluate(&x, &opts()).unwrap().prior_cost;
+    assert!((got - want).abs() < 1e-11 * want, "{got} {want}");
+}

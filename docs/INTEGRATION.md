@@ -113,19 +113,19 @@ against this repository at `2b51f06`.
 |---|---|
 | RHS at (t, y) (`rates`, `rhs_value`) | Internal only (`Compiled::rates`, `pub(crate)`). A public `rhs(t, y, θ)` is needed. |
 | Assignment rules as outputs (`values`, Ptotal_*, synth_*) | **Available**: any assignment id is a selection (`reg_of`); tested in `forward_sensitivities_from_steady_state`. |
-| Reaction rates as outputs (`time_resolved.py`, posterior ensembles) | **Missing**: reaction rates are inlined into the state rates and have no registers. They need named registers. |
-| Initial state under per_layer (initial assignments at θ) | **Available**: `initial_assignments` are evaluated at the start. A call that returns only the start state is needed. |
+| Reaction rates as outputs (`time_resolved.py`, posterior ensembles) | **Available** (`d039b17`): every reaction id is a selection (its kinetic law, after the run); no sensitivities of rates yet. |
+| Initial state under per_layer (initial assignments at θ) | **Available**: `initial_state(consts, t0)` and `rest_state_at` (`c7f70bd`). |
 | Newton polish with conservation laws | **Available** in another form: `steady.rs` does pseudo-transient continuation and switches to Newton with the exact block Jacobian. Conserved totals are kept exactly. |
-| State Jacobian and stability check | **Available** inside the steady start: exact block Jacobians and conservation-reduced eigenvalues. A public `jacobian(t, y)` is needed. |
+| State Jacobian and stability check | **Available**: `rhs`, `values_at`, `state_jacobian(consts, t0, t, y)` (`c7f70bd`); conservation-reduced eigenvalues inside the steady start. |
 | Several conditions, each with its own rest state | **Missing**: the PEtab importer and the problem take one condition. Each lane can carry its own constants and rest state, so the problem format needs per-condition rows. |
 | Adjoints with events | **Missing** (issue #9). Forward sensitivities cover time events. |
 | `ref_*` rate rule under steady_state_all (`petab.py:495-499`) | To verify against a real `steady_state_all` problem (G2/G3 on such a data set). |
-| Correlated `fixed_tau` prior (`petab.py:717-722`) | **Missing**: the problem has independent PEtab v1 priors only. |
+| Correlated `fixed_tau` prior (`petab.py:717-722`) | **Available** as the exported PEtab problem defines it (`037db0b`): `prior_correlation` pairs, the multivariate normal of the members' scores (sbmlsim's `prior_correlation`). Limit: PhosKinTime's own `fixed_tau` term (`fit/priors.py` `_pooled`) fits mu and adds `Σ log Z_k(mu)`, the truncation of each member's prior to its bounds; the export integrates mu out without the truncation (`fixed_tau_marginals`, `petab_correlation`). The two agree where the bounds are far from the members' priors (a reviewer's probe: 2e-16 with bounds 1e-12..1e12) and differ otherwise (5 % on an invented pool with bounds 0.05..20), so a G2 comparison of a `fixed_tau` run against `objective_at_theta_hat` holds only far from the bounds and at the conditional optimum of mu. |
 | differential_evolution; losses other than the default | **Missing**. basin's robust losses could be wired up as an opt-in. |
-| Fisher information (p × p, ln θ) | **Missing** as a call, but small: JᵀJ (plus prior terms) from the exact Jacobian. |
-| Laplace posterior | **Missing**. It builds on the Fisher matrix and the fit. |
-| Legacy profile_likelihood walk | **Missing**. PhosKinTime's own walk only needs residuals and refits, which are drop-in. |
-| Morris / Sobol designs and indices | **Missing**: the designs and the indices themselves. The many runs they need fit the batched lanes. |
+| Fisher information (p × p, ln θ) | **Available**: `pkt_fit::laplace` (`fae93dd`): Fisher JᵀJ and the precision with the exact prior Hessian. |
+| Laplace posterior | **Available**: `pkt_fit::laplace` (covariance, sd, undetermined and negative-curvature directions, rank). Not yet: the posterior.json writer (quantiles, contraction). |
+| Legacy profile_likelihood walk | **Available**: `pkt_fit::profile` (`29a656e`), PhosKinTime's restart walk with held-parameter refits (`fit_start_held`). |
+| Morris / Sobol designs and indices | **Partly**: the batched runs are `Compiled::scan` (`43a45c0`: per-selection and pooled reductions, failure flags, bands); the designs and the indices themselves are missing. |
 | Backend switch in PhosKinTime | PhosKinTime side: a new config key. |
 
 ### Keep in roadrunner or sbmlsim
@@ -208,3 +208,14 @@ For the core to take them over, either:
 - the browser engine;
 - steady states;
 - reaction-rate outputs, when a caller needs them.
+
+## Upstream observations (from reviews of the core's correlated priors, 2026-12-24; PhosKinTime is read-only here)
+
+- `exchange/petab.py` writes `prior_correlation.json` only when the prior has `n_hyper` or `laplacian`. A run
+  whose only correlated term is the latent TFs' RW2 would export its marginals without the correlation, and
+  neither sbmlsim nor the core could tell.
+- With `aggregation = "mean"`, `_sigma_eff` / `_kappa` divide by `n` while `term()` divides by `n_free`; they differ
+  when some parameters are fixed.
+- A `parameterScaleNormal` prior on a log-scale parameter is PhosKinTime's density on ln θ (no Jacobian); sbmlsim
+  reads it as log-normal in the linear value, whose cost has an extra `Σ ln θ`. The core follows PhosKinTime. The
+  `log_parameters` export (priors normal on ℓ = ln θ) has no such difference.

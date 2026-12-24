@@ -115,7 +115,7 @@ pub fn laplace(p: &Problem, x: &[f64], o: &SimOptions, rank_tolerance: f64) -> R
     for (j, pr) in rows.iter().enumerate() {
         let r = ev.residuals[nm + j];
         for &(i, w) in &pr.terms {
-            if let Some(k) = p.est.iter().position(|&e| e == i) {
+            if let Some(k) = p.column_of(i) {
                 let (_, _, d2) = p.prior_score(i, x).unwrap();
                 precision[k * n + k] += r * w * d2;
             }
