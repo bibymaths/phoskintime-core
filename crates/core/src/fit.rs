@@ -70,7 +70,11 @@ pub struct FitOptions {
 
 impl Default for FitOptions {
     fn default() -> Self {
-        FitOptions { optimizer: Optimizer::Trf, sim: SimOptions::default(), ftol: 1e-8, xtol: 1e-8, gtol: 1e-8, max_nfev: 0, max_iter: 100_000 }
+        // owner decision 2026-12-24 (fit benchmark on k1s10, bench/fit_matrix.sh): KenCarp5 + TRF
+        FitOptions {
+            optimizer: Optimizer::Trf,
+            sim: SimOptions { method: crate::rk::Method::KenCarp5, ..SimOptions::default() },
+            ftol: 1e-8, xtol: 1e-8, gtol: 1e-8, max_nfev: 0, max_iter: 100_000 }
     }
 }
 

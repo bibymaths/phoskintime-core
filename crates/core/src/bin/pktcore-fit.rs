@@ -71,7 +71,7 @@ fn options(args: &[String]) -> SimOptions {
     SimOptions {
         rtol: f("--rtol", 1e-8),
         atol: f("--atol", 1e-8),
-        method: arg(args, "--method").map(|m| Method::from_name(m).expect("method")).unwrap_or(Method::Sdirk4),
+        method: arg(args, "--method").map(|m| Method::from_name(m).expect("method")).unwrap_or(Method::KenCarp5), // fit default (owner, 2026-12-24)
         ..Default::default()
     }
 }
