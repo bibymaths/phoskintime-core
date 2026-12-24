@@ -176,7 +176,10 @@ def from_petab(petab_dir: str | Path) -> dict:
     # load_sbmlsim); the core checks the members (normal priors) and the correlation
     corr = d / "prior_correlation.json"
     if corr.is_file():
-        pairs = json.loads(corr.read_text(encoding="utf-8"))["prior_correlation"]
+        doc = json.loads(corr.read_text(encoding="utf-8"))
+        pairs = doc.get("prior_correlation") if isinstance(doc, dict) else None
+        if not isinstance(pairs, list) or any(not isinstance(p, list) or len(p) != 3 for p in pairs):
+            raise Unsupported(f"{corr.name}: expected {{\"prior_correlation\": [[a, b, rho], ...]}}")
         out["prior_correlation"] = [[str(a), str(b), float(rho)] for a, b, rho in pairs]
         files.append(corr)
         out["source"]["sha256"][corr.name] = _sha(corr)

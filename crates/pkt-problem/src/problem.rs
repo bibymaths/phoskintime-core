@@ -13,7 +13,9 @@
 //! `z = (v - mu) / sd` with the correlation `R = L L'` (a Gaussian copula of the marginals). Their rows are the
 //! whitened scores `w = L⁻¹ z`, after the independent prior rows (sbmlsim's `JointPrior` order), so `½ Σ w² =
 //! ½ z' R⁻¹ z`; `nll` adds `Σ ln(sd √(2π)) + ln det L` of the members. Without a correlation the rows are those
-//! above.
+//! above. This is the problem PhosKinTime exports for pooling `fixed_tau` (mu integrated out); PhosKinTime's own
+//! objective keeps mu and the truncation of the members' priors to their bounds, so the two agree only where the
+//! bounds are far from the priors (`docs/INTEGRATION.md`). A fixed member is accepted (its score is a constant).
 //!
 //! The estimated parameters `x` are on their parameter scale (lin, log = ln, log10), as the optimizer sees them.
 //! Observables and noise compile as assignments of the model (`__obs<i>`, `__noise<i>`), so their derivatives come
@@ -122,13 +124,14 @@ struct ProblemJson {
     prior_correlation: Vec<(String, String, f64)>,
 }
 
-/// The correlated normal priors of a problem: the members (indices into `params`, table order) and the inverse of
-/// the lower Cholesky factor of their correlation.
+/// The correlated normal priors of a problem: the members (indices into `params`, table order), the rows of the
+/// inverse of the lower Cholesky factor of their correlation (one per member, its nonzero entries `(param,
+/// weight)` in table order: the correlation is factored per connected set of members, which in table order gives
+/// the same L, without fill-in between the sets) and ln det L.
 #[derive(Debug, Clone)]
 pub struct Correlated {
     pub members: Vec<usize>,
-    /// L⁻¹ (k × k, row-major, lower triangular)
-    pub linv: Vec<f64>,
+    pub rows: Vec<PriorRow>,
     /// ln det L = Σ ln L_ii
     pub log_det_l: f64,
 }
@@ -185,6 +188,11 @@ pub struct Problem {
     base: Vec<f64>,
     pub reference: Option<serde_json::Value>,
     pub correlated: Option<Correlated>,
+    /// per parameter: its column in x (None when fixed)
+    col: Vec<Option<usize>>,
+    /// per parameter: a member of the correlated block
+    member: Vec<bool>,
+    prior_rows: Vec<PriorRow>,
 }
 
 /// Residuals and the objective terms of one parameter vector.
@@ -297,31 +305,42 @@ impl Problem {
         }
         let obs_ids = p.model.observables.iter().map(|o| o.id.clone()).collect();
         let correlated = correlation(&params, &p.prior_correlation)?;
+        let mut col = vec![None; params.len()];
+        for (k, &i) in est.iter().enumerate() {
+            col[i] = Some(k);
+        }
+        let mut member = vec![false; params.len()];
+        if let Some(c) = &correlated {
+            for &i in &c.members {
+                member[i] = true;
+            }
+        }
+        let mut prior_rows: Vec<PriorRow> = (0..params.len())
+            .filter(|&i| matches!(params[i].prior, Some(Prior::Normal { .. })) && !member[i])
+            .map(|i| PriorRow { terms: vec![(i, 1.0)] })
+            .collect();
+        if let Some(c) = &correlated {
+            prior_rows.extend(c.rows.iter().cloned());
+        }
         Ok(Problem {
             compiled, params, est, times, t0: p.t0, sel, transform, obs_ids, meas, base, reference: p.reference, correlated,
+            col, member, prior_rows,
         })
     }
 
     fn is_member(&self, i: usize) -> bool {
-        self.correlated.as_ref().is_some_and(|c| c.members.contains(&i))
+        self.member[i]
     }
 
     /// The prior residual rows after the data rows, in their order: one per independent normal prior (table order,
     /// fixed parameters included), then the correlated block.
-    pub fn prior_rows(&self) -> Vec<PriorRow> {
-        let mut rows: Vec<PriorRow> = self
-            .prior_order()
-            .into_iter()
-            .filter(|&i| matches!(self.params[i].prior, Some(Prior::Normal { .. })) && !self.is_member(i))
-            .map(|i| PriorRow { terms: vec![(i, 1.0)] })
-            .collect();
-        if let Some(c) = &self.correlated {
-            let k = c.members.len();
-            for a in 0..k {
-                rows.push(PriorRow { terms: (0..=a).map(|b| (c.members[b], c.linv[a * k + b])).collect() });
-            }
-        }
-        rows
+    pub fn prior_rows(&self) -> &[PriorRow] {
+        &self.prior_rows
+    }
+
+    /// The column of parameter `i` in x (None when it is fixed).
+    pub fn column_of(&self, i: usize) -> Option<usize> {
+        self.col[i]
     }
 
     /// The score `z = (v - mu) / sd` of parameter `i`'s normal prior at x and its first and second derivatives in
@@ -330,7 +349,7 @@ impl Problem {
         let p = &self.params[i];
         let Some(Prior::Normal { mu, sd, on_scale }) = p.prior else { return None };
         let v = self.scaled(i, x);
-        let estimated = self.est.contains(&i);
+        let estimated = self.col[i].is_some();
         if on_scale {
             return Some(((v - mu) / sd, if estimated { 1.0 / sd } else { 0.0 }, 0.0));
         }
@@ -380,7 +399,7 @@ impl Problem {
 
     /// value of parameter `i` on its scale at x
     fn scaled(&self, i: usize, x: &[f64]) -> f64 {
-        match self.est.iter().position(|&e| e == i) {
+        match self.col[i] {
             Some(k) => x[k],
             None => self.params[i].nominal,
         }
@@ -426,13 +445,16 @@ impl Problem {
             }
         }
         if let Some(c) = &self.correlated {
-            // w = L⁻¹ z, the sum over b ascending from 0 (as sbmlsim's `_Correlated.whitened`)
-            let k = c.members.len();
-            let z: Vec<f64> = c.members.iter().map(|&i| self.prior_score(i, x).unwrap().0).collect();
-            for a in 0..k {
+            // w = L⁻¹ z, the sum over the row's entries in table order from 0 (as sbmlsim's
+            // `_Correlated.whitened`, whose other terms are exact zeros)
+            let mut z = vec![0.0; self.params.len()];
+            for &i in &c.members {
+                z[i] = self.prior_score(i, x).unwrap().0;
+            }
+            for row in &c.rows {
                 let mut w = 0.0;
-                for b in 0..=a {
-                    w += c.linv[a * k + b] * z[b];
+                for &(i, l) in &row.terms {
+                    w += l * z[i];
                 }
                 r.push(w);
                 prior += 0.5 * w * w;
@@ -522,7 +544,7 @@ impl Problem {
         for (j, pr) in self.prior_rows().iter().enumerate() {
             let row = self.meas.len() + j;
             for &(i, w) in &pr.terms {
-                if let Some(k) = self.est.iter().position(|&e| e == i) {
+                if let Some(k) = self.col[i] {
                     let p = &self.params[i];
                     let Some(Prior::Normal { sd, on_scale, .. }) = p.prior else { unreachable!() };
                     let d = if on_scale { 1.0 / sd } else { p.scale.dunscale(x[k]) / sd };
@@ -537,13 +559,14 @@ impl Problem {
 /// The correlated block of `pairs` (None without pairs): every name a parameter with a normal prior, no pair of a
 /// name with itself or twice, |ρ| < 1, and the correlation positive definite.
 fn correlation(params: &[Param], pairs: &[(String, String, f64)]) -> Result<Option<Correlated>, CoreError> {
+    use std::collections::{HashMap, HashSet};
     if pairs.is_empty() {
         return Ok(None);
     }
+    let index: HashMap<&str, usize> = params.iter().enumerate().map(|(i, p)| (p.id.as_str(), i)).collect();
     let pos = |id: &str| -> Result<usize, CoreError> {
-        let i = params
-            .iter()
-            .position(|p| p.id == id)
+        let i = *index
+            .get(id)
             .ok_or_else(|| CoreError::Invalid(format!("prior_correlation: '{id}' is not a parameter")))?;
         if !matches!(params[i].prior, Some(Prior::Normal { .. })) {
             return Err(CoreError::Invalid(format!(
@@ -553,6 +576,7 @@ fn correlation(params: &[Param], pairs: &[(String, String, f64)]) -> Result<Opti
         }
         Ok(i)
     };
+    let mut seen = HashSet::with_capacity(pairs.len());
     let mut idx = Vec::with_capacity(pairs.len());
     for (a, b, rho) in pairs {
         let (ia, ib) = (pos(a)?, pos(b)?);
@@ -563,7 +587,7 @@ fn correlation(params: &[Param], pairs: &[(String, String, f64)]) -> Result<Opti
             return Err(CoreError::Invalid(format!("prior_correlation: rho({a}, {b}) = {rho} is not in (-1, 1)")));
         }
         let key = (ia.min(ib), ia.max(ib));
-        if idx.iter().any(|&(k, _)| k == key) {
+        if !seen.insert(key) {
             return Err(CoreError::Invalid(format!("prior_correlation: the pair ({a}, {b}) is listed twice")));
         }
         idx.push((key, *rho));
@@ -571,49 +595,80 @@ fn correlation(params: &[Param], pairs: &[(String, String, f64)]) -> Result<Opti
     let mut members: Vec<usize> = idx.iter().flat_map(|&((a, b), _)| [a, b]).collect();
     members.sort_unstable();
     members.dedup();
-    let k = members.len();
-    let at = |i: usize| members.binary_search(&i).unwrap();
-    let mut r = vec![0.0; k * k];
-    for a in 0..k {
-        r[a * k + a] = 1.0;
+    let at: HashMap<usize, usize> = members.iter().enumerate().map(|(m, &i)| (i, m)).collect();
+    // connected sets of members (union-find over the pairs, rho = 0 included)
+    let mut parent: Vec<usize> = (0..members.len()).collect();
+    fn find(p: &mut [usize], mut a: usize) -> usize {
+        while p[a] != a {
+            p[a] = p[p[a]];
+            a = p[a];
+        }
+        a
     }
-    for &((a, b), rho) in &idx {
-        let (a, b) = (at(a), at(b));
-        r[a * k + b] = rho;
-        r[b * k + a] = rho;
+    for &((a, b), _) in &idx {
+        let (ra, rb) = (find(&mut parent, at[&a]), find(&mut parent, at[&b]));
+        if ra != rb {
+            parent[ra.max(rb)] = ra.min(rb);
+        }
     }
-    // Cholesky R = L L'
-    let mut l = vec![0.0; k * k];
-    for a in 0..k {
-        for b in 0..=a {
-            let mut s = r[a * k + b];
-            for c in 0..b {
-                s -= l[a * k + c] * l[b * k + c];
+    let mut sets: HashMap<usize, Vec<usize>> = HashMap::new();
+    for m in 0..members.len() {
+        let root = find(&mut parent, m);
+        sets.entry(root).or_default().push(m); // ascending member order = table order
+    }
+    let mut row_of: Vec<PriorRow> = vec![PriorRow { terms: vec![] }; members.len()];
+    let mut log_det_l = vec![0.0; members.len()];
+    for set in sets.values() {
+        let k = set.len();
+        let local: HashMap<usize, usize> = set.iter().enumerate().map(|(l, &m)| (m, l)).collect();
+        let mut r = vec![0.0; k * k];
+        for a in 0..k {
+            r[a * k + a] = 1.0;
+        }
+        for &((a, b), rho) in &idx {
+            if let (Some(&la), Some(&lb)) = (local.get(&at[&a]), local.get(&at[&b])) {
+                r[la * k + lb] = rho;
+                r[lb * k + la] = rho;
             }
-            if a == b {
-                if !(s > 0.0) {
-                    let ids: Vec<&str> = members.iter().map(|&i| params[i].id.as_str()).collect();
-                    return Err(CoreError::Invalid(format!(
-                        "prior_correlation of {ids:?} is not positive definite"
-                    )));
+        }
+        // Cholesky R = L L'
+        let mut l = vec![0.0; k * k];
+        for a in 0..k {
+            for b in 0..=a {
+                let mut s = r[a * k + b];
+                for c in 0..b {
+                    s -= l[a * k + c] * l[b * k + c];
                 }
-                l[a * k + a] = s.sqrt();
-            } else {
-                l[a * k + b] = s / l[b * k + b];
+                if a == b {
+                    if !(s > 0.0) {
+                        let ids: Vec<&str> = set.iter().map(|&m| params[members[m]].id.as_str()).collect();
+                        return Err(CoreError::Invalid(format!("prior_correlation of {ids:?} is not positive definite")));
+                    }
+                    l[a * k + a] = s.sqrt();
+                } else {
+                    l[a * k + b] = s / l[b * k + b];
+                }
             }
         }
-    }
-    // L⁻¹ by forward substitution, column by column
-    let mut linv = vec![0.0; k * k];
-    for c in 0..k {
-        for a in c..k {
-            let mut s = if a == c { 1.0 } else { 0.0 };
-            for b in c..a {
-                s -= l[a * k + b] * linv[b * k + c];
+        // L⁻¹ by forward substitution, column by column
+        let mut linv = vec![0.0; k * k];
+        for c in 0..k {
+            for a in c..k {
+                let mut s = if a == c { 1.0 } else { 0.0 };
+                for b in c..a {
+                    s -= l[a * k + b] * linv[b * k + c];
+                }
+                linv[a * k + c] = s / l[a * k + a];
             }
-            linv[a * k + c] = s / l[a * k + a];
+        }
+        for a in 0..k {
+            log_det_l[set[a]] = l[a * k + a].ln();
+            row_of[set[a]] = PriorRow {
+                terms: (0..=a).filter(|&b| linv[a * k + b] != 0.0).map(|b| (members[set[b]], linv[a * k + b])).collect(),
+            };
         }
     }
-    let log_det_l = (0..k).map(|a| l[a * k + a].ln()).sum();
-    Ok(Some(Correlated { members, linv, log_det_l }))
+    // Σ ln L_ii in table order
+    let log_det_l = log_det_l.iter().sum();
+    Ok(Some(Correlated { members, rows: row_of, log_det_l }))
 }
