@@ -212,8 +212,14 @@ the method choice needs it; then the queue in "Next".
   reader #1, state events #2, DAEs #3, delays #4, remaining features #5, SBML Test Suite #6, benchmark vs
   libroadrunner / sbmlsim-core #7, PEtab benchmark collection #11 (GitHub issues of bibymaths/phoskintime-core).
   SIMD gaps #8, JIT #10.
-- Speed: the forward run's accepted stages kept for the tangents (the recompute is ~27% of a Jacobian), bounds
-  checks in the tangent loops; default method from the fit benchmark.
+- Speed: ~~the forward run's accepted stages kept for the tangents~~ (done, `945f3bd`). Profile 2026-12-25
+  (callgrind, k1s10 start 0, KenCarp5 + TRF, 130 iterations): Jacobians 69% of a fit, basin's dense SVD in TRF
+  18.5%, residual evaluations 8%. ~~Constant-assignment tangents per stage, per-stage allocations, bounds checks~~
+  (done 2026-12-25: Jacobian 97.3M -> 71.4M instructions, 19.7 -> 15.8 ms; fit starts 0 + 13 7.7 -> 6.6 s, bit-identical).
+  Left in the Jacobian: the tangent tapes (interpreter), the LU solves, `seed_tan` zeroing every tangent register.
+- Lane naming, from review (predates `b17433a`): `implicit_stage` flags every lane above the Newton tolerance and
+  its callers name the first flagged one, not the worst. The adjoint's backward failures name no lane; the adjoint
+  gradient has no production caller yet (scans and fits use forward sensitivities), so this waits for the bindings.
 - G4: finished-run mode for `bench/baseline_scipy.py` under v0.7.4; >= 5 runs per side on an idle machine.
 - G2 order check and goldens; profiles, Laplace, MCMC; PyO3 bindings; G5; CI; wasm; docs.
 - G3 (owner suggestion): KinOpt/TFOpt weights for the TGF-β networks with their latest versions.
