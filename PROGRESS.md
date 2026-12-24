@@ -126,6 +126,10 @@
     export shape loads; timed changes of constants an event time reads are refused. Under review.
 
 ## Running
+- tmux `g1bdf`: G1 default start with the core on BDF (`gates/g1_random.py --method bdf --work runs/g1_074_bdf --out
+  gates/results/g1_random_bdf.json`, log `runs/g1_074_bdf.log`), then `bench/sim_methods.py` (sdirk4, kencarp5, bdf,
+  lsoda; 7 interleaved rounds; `runs/bench/sim_methods.json`). For the release choice of the simulation default.
+  Early: BDF at rtol 1e-8 fails sequential (10 of 101 draws, 1.8e-5), which passes on the default method.
 - tmux `g1ss2`: G1 steady_state_all rerun after `706ceaf` + review fixes `2740fe2` (rest state of its own initial
   assignments; exact tangent solve; acceptance at its own initial assignments), work
   `runs/g1_074_steady_v2`, log `runs/g1_074_steady_v2.log`, result `gates/results/g1_random_steady.json`.
