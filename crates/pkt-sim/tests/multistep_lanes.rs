@@ -1,0 +1,48 @@
+//! A failing lane of a multistep method (Radau5, BDF, LSODA) is named, so the batch is solved again without it:
+//! the other lanes' results are bit-identical to the batch with the failing set replaced by a good one (ACCEPTANCE
+//! G5, a failed lane does not change the others). Invented model: y' = k y^2, y(0) = 1, which blows up at t = 1/k.
+use pkt_sim::rk::Method;
+use pkt_sim::solver::{Compiled, SimOptions};
+
+fn blowup() -> Compiled {
+    Compiled::from_json(
+        r#"{"format":"phoskintime-core-model/1","id":"b","source":{"sbml_sha256":"0"},
+        "constants":[{"id":"k","value":0.1}],"discrete":[],"states":[{"id":"y","initial":1.0}],"assignments":[],
+        "initial_assignments":[],"reactions":[{"id":"r","rate":["*","k",["*","y","y"]],"stoichiometry":[["y",1]]}],
+        "rate_rules":[],"events":[],"observables":[],"breakpoints":[]}"#,
+    )
+    .unwrap()
+}
+
+#[test]
+fn a_failing_lane_is_named_and_the_others_are_unchanged() {
+    let c = blowup();
+    let y = c.reg_of("y").unwrap();
+    let times = [0.0, 0.25, 0.5, 1.0];
+    for m in [Method::Radau5, Method::Bdf, Method::Lsoda] {
+        let o = SimOptions { method: m, ..Default::default() };
+        // lane 2 blows up at t = 0.5 (k = 2); the others stay finite to t = 1
+        let bad = [[0.1, 0.3, 2.0, 0.2]];
+        let r = c.simulate_changes::<4>(Some(&bad), &[], &times, &[y], &o).unwrap_or_else(|e| panic!("{m:?}: {e:?}"));
+        assert!(r.lane_errors[2].is_some(), "{m:?}: {:?}", r.lane_errors);
+        for q in [0, 1, 3] {
+            assert!(r.lane_errors[q].is_none(), "{m:?} lane {q}: {:?}", r.lane_errors[q]);
+        }
+        assert!(r.values.iter().all(|v| v[0][2].is_nan()), "{m:?}: the failed lane is NaN");
+        // the batch with lane 2 replaced by a copy of lane 0 (what the retry does): the same bits
+        let good = [[0.1, 0.3, 0.1, 0.2]];
+        let g = c.simulate_changes::<4>(Some(&good), &[], &times, &[y], &o).unwrap();
+        for (a, b) in r.values.iter().zip(&g.values) {
+            for q in [0, 1, 3] {
+                assert_eq!(a[0][q].to_bits(), b[0][q].to_bits(), "{m:?} lane {q}");
+            }
+        }
+        // and a lane alone gives the same values within tolerance (y = 1 / (1 - k t))
+        for (i, &t) in times.iter().enumerate() {
+            for q in [0, 1, 3] {
+                let k = bad[0][q];
+                assert!((r.values[i][0][q] - 1.0 / (1.0 - k * t)).abs() <= 1e-5, "{m:?} lane {q} t {t}");
+            }
+        }
+    }
+}

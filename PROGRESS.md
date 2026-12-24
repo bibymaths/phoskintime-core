@@ -166,8 +166,8 @@
   - ~~correlated priors~~ (done);
   - ~~several conditions~~ (done);
   - ~~reaction-rate outputs~~ (done; their sensitivities not yet).
-  - multistep (Radau5 / BDF / LSODA) failures carry no lane, so one failing set fails the whole batch in
-    `simulate_changes` (the scan works around it per sample).
+  - ~~multistep (Radau5 / BDF / LSODA) failures carry no lane~~ (done: the lane that limited the step is named; the
+    scan's per-sample workaround can go). "too many steps" still names no lane (RK and multistep).
   Then the wasm host and exporter, then the native SBML reader (#1).
 - Web/serve (owner 2026-12-24): OPFS, cross-origin isolation (COOP/COEP/CORP), parallel Web Workers with SIMD, following
   `~/Documents/alignwave` (`cmd_serve.rs`, `alignwave-wasm`, `web/src/lib/{scheduler,opfs,isolation}.ts`, `docs/worker-protocol.md`).
@@ -192,8 +192,6 @@
 - G3 (owner suggestion): KinOpt/TFOpt weights for the TGF-β networks with their latest versions.
 
 ## Blockers
-- Owner decision: `crates/pkt-fit/LICENSE-sobol-directions` (the BSD licence of the Sobol' direction numbers, which
-  requires its copyright notice with the authors' names) vs the rule of no person names. Uncommitted until decided.
 - None open. Owner decisions 2026-12-23 (in `ACCEPTANCE.md`): reference PhosKinTime v0.7.4 (aed9450); G1
   reference tolerance unchanged (G1 fails stand, so the core cannot be proposed while G1 fails); FD noise floor
   <= 1e-6 allowed in the G2 Jacobian check; G3 on k1s10 and k1.
