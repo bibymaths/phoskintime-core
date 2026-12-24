@@ -16,8 +16,8 @@
 //! its gradient in the same sweep. Step sizes are not differentiated (as diffrax). Not yet: events, timed
 //! changes and steady-state starts with adjoints (refused by name).
 
-use crate::error::CoreError;
-use crate::lanes;
+use pkt_model::error::CoreError;
+use pkt_kernels::lanes;
 use crate::multistep::ShiftLu;
 use crate::rk::{Method, Tableau};
 use crate::solver::{Compiled, SimOptions, Work};

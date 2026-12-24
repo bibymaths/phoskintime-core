@@ -12,9 +12,9 @@
 //! Observables and noise compile as assignments of the model (`__obs<i>`, `__noise<i>`), so their derivatives come
 //! from the same tapes as the states'.
 
-use crate::error::CoreError;
-use crate::model::{Assign, Model};
-use crate::solver::{Compiled, SimOptions};
+use pkt_model::error::CoreError;
+use pkt_model::model::{Assign, Model};
+use pkt_sim::solver::{Compiled, SimOptions};
 use serde::Deserialize;
 
 pub const FORMAT: &str = "phoskintime-core-problem/1";
@@ -373,7 +373,7 @@ impl Problem {
     }
 
     /// The simulation behind `evaluate` (statistics: steps, rejections, Newton iterations, factor time).
-    pub fn simulate_x(&self, x: &[f64], o: &SimOptions) -> Result<crate::SimResult<1>, CoreError> {
+    pub fn simulate_x(&self, x: &[f64], o: &SimOptions) -> Result<pkt_sim::solver::SimResult<1>, CoreError> {
         let c: Vec<[f64; 1]> = self.constants(x).iter().map(|&v| [v]).collect();
         let o = SimOptions { t0: self.t0, ..o.clone() };
         self.compiled.simulate::<1>(Some(&c), &self.times, &self.sel, &o)

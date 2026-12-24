@@ -10,8 +10,8 @@
 //! with the block-diagonal part of `MU_REAL / h - J` (each block's own Jacobian); the collocation Newton starts at
 //! zero increments (SciPy: the previous step's collocation polynomial).
 
-use crate::error::CoreError;
-use crate::lanes;
+use pkt_model::error::CoreError;
+use pkt_kernels::lanes;
 use crate::solver::{Compiled, SimOptions, SimResult, SparseBlock, Work};
 
 /// SciPy radau.py
@@ -163,7 +163,7 @@ impl ShiftLu<1> {
     pub(crate) fn solve_bcast<const V: usize>(&self, rhs: &mut [[f64; V]], col: &mut Vec<f64>) {
         let n = self.n;
         match &self.sp {
-            None => crate::linalg::lu_solve_bcast::<V>(n, &self.lu, &self.piv, &mut rhs[..n]),
+            None => pkt_linalg::linalg::lu_solve_bcast::<V>(n, &self.lu, &self.piv, &mut rhs[..n]),
             Some(_) => {
                 use faer::linalg::solvers::Solve;
                 col.resize(n.max(col.len()), 0.0);

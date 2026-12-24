@@ -14,7 +14,7 @@
 //! exact here; above `EIGEN_MAX_STATES` states in one block the check is skipped and reported. The accepted state
 //! is clamped at 0 (as PhosKinTime's `_RestStart` does: an amount cannot be negative).
 
-use crate::lanes;
+use pkt_kernels::lanes;
 use crate::solver::{Compiled, Work};
 
 /// As PhosKinTime's `sim.steady.EIGEN_MAX_STATES`.

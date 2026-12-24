@@ -9,14 +9,13 @@ repository.workspace = true
 [lib]
 name = "pktcore"
 
-[features]
-default = ["parallel"]
-parallel = ["dep:rayon"]
-
 [dependencies]
-serde = { version = "1", features = ["derive"] }
+pkt-model = { path = "../pkt-model" }
+pkt-linalg = { path = "../pkt-linalg" }
+pkt-kernels = { path = "../pkt-kernels" }
+pkt-sim = { path = "../pkt-sim" }
+pkt-problem = { path = "../pkt-problem" }
+pkt-fit = { path = "../pkt-fit" }
+
+[dev-dependencies]
 serde_json = { version = "1", features = ["float_roundtrip"] }
-libm = "0.2"
-rayon = { version = "1", optional = true }
-basin = { version = "4.2", default-features = false }
-faer = { version = "0.24", default-features = false, features = ["std", "linalg"] }

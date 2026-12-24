@@ -1,6 +1,15 @@
 [workspace]
 resolver = "2"
-members = ["crates/core"]
+members = [
+    "crates/pkt-model",
+    "crates/pkt-linalg",
+    "crates/pkt-kernels",
+    "crates/pkt-sim",
+    "crates/pkt-problem",
+    "crates/pkt-fit",
+    "crates/core",
+    "crates/pkt-cli",
+]
 
 [workspace.package]
 version = "0.1.0"

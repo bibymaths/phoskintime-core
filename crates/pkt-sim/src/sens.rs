@@ -9,8 +9,8 @@
 //! (`eval_at`, the start, the value tapes of events).
 //! Not yet: events, timed changes, steady-state starts, the multistep methods (use the interpolated adjoint).
 
-use crate::error::CoreError;
-use crate::lanes;
+use pkt_model::error::CoreError;
+use pkt_kernels::lanes;
 use crate::multistep::ShiftLu;
 use crate::solver::{Compiled, SimOptions, Work};
 
@@ -237,7 +237,7 @@ impl Compiled {
                     }
                 }
                 let mut piv = vec![[0.0f64; 1]; r];
-                if !crate::linalg::lu_factor_lanes::<1>(r, &mut m, &mut piv)[0] {
+                if !pkt_linalg::linalg::lu_factor_lanes::<1>(r, &mut m, &mut piv)[0] {
                     return Err(CoreError::SolveFailed {
                         lane: Some(q),
                         reason: format!("steady-state sensitivities: singular reduced Jacobian in block {bi}"),
@@ -270,7 +270,7 @@ impl Compiled {
                 for q in 0..W {
                     let mut v: Vec<[f64; 1]> = (0..r).map(|c| [-(0..n).map(|k| z[c * n + k] * fd[k][q]).sum::<f64>()]).collect();
                     let (m, piv) = &red[bi][q];
-                    crate::linalg::lu_solve_lanes::<1>(r, m, piv, &mut v);
+                    pkt_linalg::linalg::lu_solve_lanes::<1>(r, m, piv, &mut v);
                     for (k, &st) in blk.states.iter().enumerate() {
                         let dy: f64 = (0..r).map(|c| z[c * n + k] * v[c][0]).sum();
                         s[d][st][q] = if y[st][q] == 0.0 { 0.0 } else { s[d][st][q] + dy };

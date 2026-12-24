@@ -14,7 +14,7 @@
 //! add/sub/mul/div (no fused multiply-add), comparisons and selections are exact, and the transcendental functions
 //! run per lane through `libm` in every build. `tests/kernels.rs` checks this on random tapes.
 
-use crate::linalg;
+use pkt_linalg::linalg;
 use crate::tape::{apply, Ins, TOp};
 use std::sync::atomic::{AtomicU8, Ordering};
 
@@ -414,12 +414,12 @@ mod avx2 {
     /// Dense block LU compiled with AVX2 for any lane count.
     #[target_feature(enable = "avx2")]
     pub unsafe fn factor_w<const W: usize>(n: usize, m: &mut [[f64; W]], piv: &mut [[f64; W]]) -> [bool; W] {
-        crate::linalg::lu_factor_lanes::<W>(n, m, piv)
+        pkt_linalg::linalg::lu_factor_lanes::<W>(n, m, piv)
     }
 
     #[target_feature(enable = "avx2")]
     pub unsafe fn lu_solve_w<const W: usize>(n: usize, m: &[[f64; W]], piv: &[[f64; W]], b: &mut [[f64; W]]) {
-        crate::linalg::lu_solve_lanes::<W>(n, m, piv, b)
+        pkt_linalg::linalg::lu_solve_lanes::<W>(n, m, piv, b)
     }
 
     #[target_feature(enable = "avx2")]
@@ -429,12 +429,12 @@ mod avx2 {
 
     #[target_feature(enable = "avx2")]
     pub unsafe fn factor8(n: usize, m: &mut [[f64; 8]], piv: &mut [[f64; 8]]) -> [bool; 8] {
-        crate::linalg::lu_factor_lanes::<8>(n, m, piv)
+        pkt_linalg::linalg::lu_factor_lanes::<8>(n, m, piv)
     }
 
     #[target_feature(enable = "avx2")]
     pub unsafe fn lu_solve8(n: usize, m: &[[f64; 8]], piv: &[[f64; 8]], b: &mut [[f64; 8]]) {
-        crate::linalg::lu_solve_lanes::<8>(n, m, piv, b)
+        pkt_linalg::linalg::lu_solve_lanes::<8>(n, m, piv, b)
     }
 
     /// Compiled with AVX2 enabled so the lane operations inline into it.
@@ -445,12 +445,12 @@ mod avx2 {
 
     #[target_feature(enable = "avx2")]
     pub unsafe fn factor(n: usize, m: &mut [[f64; 4]], piv: &mut [[f64; 4]]) -> [bool; 4] {
-        crate::linalg::lu_factor_lanes::<4>(n, m, piv)
+        pkt_linalg::linalg::lu_factor_lanes::<4>(n, m, piv)
     }
 
     #[target_feature(enable = "avx2")]
     pub unsafe fn lu_solve(n: usize, m: &[[f64; 4]], piv: &[[f64; 4]], b: &mut [[f64; 4]]) {
-        crate::linalg::lu_solve_lanes::<4>(n, m, piv, b)
+        pkt_linalg::linalg::lu_solve_lanes::<4>(n, m, piv, b)
     }
 }
 #[cfg(target_arch = "x86_64")]
