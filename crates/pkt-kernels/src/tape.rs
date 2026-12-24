@@ -265,6 +265,15 @@ impl<'a> Builder<'a> {
         }
     }
 
+    /// `v` where `t != 0`, else 0: a derivative term whose tangent (adjoint) `t` is zero at run time is zero,
+    /// even where its factor is not finite (`ln 0`, `1/sqrt 0`, `0^(b-1)` for b < 1). Without it a state at 0 or
+    /// a constant exponent with no direction on it gives `0 * inf = NaN` in every direction. Where `t != 0` the
+    /// value is `v`, bit for bit.
+    pub fn zero_if_zero(&mut self, t: u32, v: u32) -> u32 {
+        let zero = self.lit(0.0);
+        self.emit(TOp::Select, t, v, zero)
+    }
+
     pub fn lit(&mut self, v: f64) -> u32 {
         let r = self.regs.literal(v);
         self.lits.insert(r, v);
@@ -501,13 +510,16 @@ impl<'a> Builder<'a> {
                         let bm1 = self.emit(Sub, b, one, one);
                         let pw = self.emit(Pow, a, bm1, bm1);
                         let f = self.emit(Mul, b, pw, pw);
-                        self.emit(Mul, f, x, x)
+                        let m = self.emit(Mul, f, x, x);
+                        self.zero_if_zero(x, m)
                     });
                     let q = tb.map(|y| {
-                        // a^b * ln(a) * db
+                        // a^b * ln(a) * db (a^b ln a = 0 where a^b = 0, as its limit at a -> 0+)
                         let l = self.emit(Ln, a, 0, 0);
                         let f = self.emit(Mul, d, l, l);
-                        self.emit(Mul, f, y, y)
+                        let f = self.zero_if_zero(d, f);
+                        let m = self.emit(Mul, f, y, y);
+                        self.zero_if_zero(y, m)
                     });
                     match (p, q) {
                         (None, None) => None,
@@ -516,16 +528,21 @@ impl<'a> Builder<'a> {
                     }
                 }
                 Exp => ta.map(|x| self.emit(Mul, d, x, x)),
-                Ln => ta.map(|x| self.emit(Div, x, a, a)),
+                Ln => ta.map(|x| {
+                    let q = self.emit(Div, x, a, a);
+                    self.zero_if_zero(x, q)
+                }),
                 Log10 => ta.map(|x| {
                     let l = self.lit(core::f64::consts::LN_10);
                     let m = self.emit(Mul, a, l, l);
-                    self.emit(Div, x, m, m)
+                    let q = self.emit(Div, x, m, m);
+                    self.zero_if_zero(x, q)
                 }),
                 Sqrt => ta.map(|x| {
                     let two = self.lit(2.0);
                     let m = self.emit(Mul, two, d, d);
-                    self.emit(Div, x, m, m)
+                    let q = self.emit(Div, x, m, m);
+                    self.zero_if_zero(x, q)
                 }),
                 Abs => ta.map(|x| {
                     let s = self.emit(Sign, a, 0, 0);
@@ -671,12 +688,15 @@ impl<'a> Builder<'a> {
                         let pw = self.emit(Pow, a, bm1, bm1);
                         let f = self.emit(Mul, b, pw, pw);
                         let x = self.emit(Mul, ad, f, f);
+                        let x = self.zero_if_zero(ad, x);
                         add(self, a, x, &mut adj);
                     }
                     if !lit_b {
                         let l = self.emit(Ln, a, 0, 0);
                         let f = self.emit(Mul, d, l, l);
+                        let f = self.zero_if_zero(d, f);
                         let y = self.emit(Mul, ad, f, f);
+                        let y = self.zero_if_zero(ad, y);
                         add(self, b, y, &mut adj);
                     }
                 }
@@ -686,18 +706,21 @@ impl<'a> Builder<'a> {
                 }
                 Ln => {
                     let x = self.emit(Div, ad, a, a);
+                    let x = self.zero_if_zero(ad, x);
                     add(self, a, x, &mut adj);
                 }
                 Log10 => {
                     let l = self.lit(core::f64::consts::LN_10);
                     let m = self.emit(Mul, a, l, l);
                     let x = self.emit(Div, ad, m, m);
+                    let x = self.zero_if_zero(ad, x);
                     add(self, a, x, &mut adj);
                 }
                 Sqrt => {
                     let two = self.lit(2.0);
                     let m = self.emit(Mul, two, d, d);
                     let x = self.emit(Div, ad, m, m);
+                    let x = self.zero_if_zero(ad, x);
                     add(self, a, x, &mut adj);
                 }
                 Abs => {
