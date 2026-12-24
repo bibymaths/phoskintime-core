@@ -353,3 +353,29 @@ fn reaction_rate_outputs_refusals_and_failed_lanes() {
     assert!(c.jacobian_lanes::<1>(&[0.1], &[0], &[1.0], &z, &o).is_err());
     assert!(c.sensitivities::<1>(None, &[1.0], &z, &o).is_err());
 }
+
+
+#[test]
+fn an_event_at_t0_that_assigns_a_state() {
+    use pkt_sim::integrate::rk::Method;
+    use pkt_sim::solver::SimOptions;
+    // A' = -A; at t0 (trigger time >= 0, initial value false) A := 5: A(t) = 5 e^-t for every method
+    let c = Compiled::from_json(
+        r#"{"format":"phoskintime-core-model/1","id":"e0","source":{"sbml_sha256":"0"},"constants":[],"discrete":[],
+        "states":[{"id":"A","initial":1.0}],"assignments":[],"initial_assignments":[],
+        "reactions":[{"id":"d","rate":"A","stoichiometry":[["A",-1]]}],"rate_rules":[],
+        "events":[{"id":"e","trigger":["geq","time",0.0],"persistent":true,"initial_value":false,
+                   "use_values_from_trigger_time":true,"assignments":[{"target":"A","math":5.0}]}],
+        "observables":[],"breakpoints":[]}"#,
+    )
+    .unwrap();
+    let a = c.reg_of("A").unwrap();
+    for m in [Method::Sdirk4, Method::KenCarp5, Method::Tsit5, Method::Radau5, Method::Bdf, Method::Lsoda] {
+        let o = SimOptions { method: m, rtol: 1e-10, atol: 1e-12, ..Default::default() };
+        let r = c.simulate::<1>(None, &[0.0, 1.0, 2.0], &[a], &o).unwrap();
+        for (k, t) in [0.0f64, 1.0, 2.0].iter().enumerate() {
+            let exact = 5.0 * (-t).exp();
+            assert!((r.values[k][0][0] - exact).abs() < 1e-8, "{}: A({t}) = {} vs {exact}", m.name(), r.values[k][0][0]);
+        }
+    }
+}
