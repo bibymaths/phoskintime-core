@@ -11,8 +11,9 @@
 //!
 //! Failures: a sample whose solve fails is reported in `failed`, its values and reductions NaN. A failure that
 //! names its lane is handled by [`Compiled::simulate_changes`] (the lane is replaced by a good one and the batch
-//! solved again, so the others' results are those of the batch without it). A failure that names no lane (the
-//! multistep methods, a step limit of the whole batch) makes the scan solve each sample of the batch alone to find
+//! solved again, so the others' results are those of the batch without it). A failure that names no lane (a step
+//! limit of the whole batch, "too many steps"; a multistep failure on the first step of a stop interval) makes the
+//! scan solve each sample of the batch alone to find
 //! the failing ones and then the batch without them; if that batch still fails, every sample of the batch takes
 //! its result alone. Input errors (sizes, times, options) are errors of the whole scan.
 //!
