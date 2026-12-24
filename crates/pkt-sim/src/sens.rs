@@ -7,7 +7,10 @@
 //! every direction. The residual Jacobian for least squares comes out in one forward sweep per direction.
 //! The forward-mode tapes hold the tangent instructions only: the primal registers they read are evaluated first
 //! (`eval_at`, the start, the value tapes of events).
-//! Not yet: events, timed changes, steady-state starts, the multistep methods (use the interpolated adjoint).
+//! Covered: time-triggered events (times equal in every lane and not depending on a differentiated constant; no event
+//! that assigns a constant) and steady-state starts (`steady_tan`, implicit function theorem on the
+//! conservation-reduced blocks). Not yet: timed changes, events whose time depends on a differentiated constant,
+//! the multistep methods Radau5/BDF/LSODA (use the interpolated adjoint).
 
 use pkt_model::error::CoreError;
 use pkt_kernels::lanes;

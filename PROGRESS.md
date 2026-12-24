@@ -107,6 +107,9 @@
 - PhosKinTime session: k1 sequential, then saturation baselines (v0.7.4).
 
 ## Next
+- wasm (from the web study, `runs/study/web_capabilities.md`): `pkt-fit` traps in wasm32 (`Instant::now()` in
+  `fit_start`, `std::thread::scope` in `fit_starts`): make both optional. simd128 serves W = 2 only; the fit's W = 16
+  Jacobian falls back to portable kernels. G5 needs G1 to pass on the wasm build.
 - After the queued work (owner, 2026-12-24): (a) docs: crate-level and item docstrings for every crate, reviewed
   for accuracy against the code (`cargo doc` without warnings); (b) PyO3 + maturin bindings with an
   sbmlsim-compatible surface, so PhosKinTime can use phoskintime-core as its default backend while sbmlsim stays
