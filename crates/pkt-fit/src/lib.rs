@@ -4,6 +4,7 @@
 
 pub mod bands;
 pub mod fit;
+pub mod gsa;
 pub mod laplace;
 pub mod profile;
 mod rng;
