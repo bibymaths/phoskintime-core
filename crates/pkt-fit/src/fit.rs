@@ -26,7 +26,9 @@ use basin::{
     Executor, Gradient, Jacobian, Lbfgsb, Residual, Tnc, TrustRegionReflective,
 };
 use std::convert::Infallible;
-use std::time::Instant;
+// std::time::Instant panics on wasm32-unknown-unknown; web-time is std's Instant natively and performance.now()
+// in a browser (basin already depends on it).
+use web_time::Instant;
 
 /// The optimizer of a fit (see the module docs).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -348,22 +350,32 @@ pub fn fit_start(p: &Problem, x0: &[f64], o: &FitOptions) -> StartResult {
     }
 }
 
-/// Fits from every start on `threads` threads (each fit runs on one thread; the lanes carry its Jacobian).
+/// Fits from every start on `threads` threads (each fit runs on one thread; the lanes carry its Jacobian). On
+/// wasm32 the starts run one after another on the calling thread.
 pub fn fit_starts(p: &Problem, starts: &[Vec<f64>], o: &FitOptions, threads: usize) -> Vec<StartResult> {
-    let threads = threads.max(1).min(starts.len().max(1));
-    let next = std::sync::atomic::AtomicUsize::new(0);
-    let out: std::sync::Mutex<Vec<Option<StartResult>>> = std::sync::Mutex::new(vec![None; starts.len()]);
-    std::thread::scope(|s| {
-        for _ in 0..threads {
-            s.spawn(|| loop {
-                let k = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                if k >= starts.len() {
-                    break;
-                }
-                let r = fit_start(p, &starts[k], o);
-                out.lock().unwrap()[k] = Some(r);
-            });
-        }
-    });
-    out.into_inner().unwrap().into_iter().map(|r| r.unwrap()).collect()
+    // wasm32 has no threads in std: one start after another (a browser can run starts in parallel workers)
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = threads;
+        starts.iter().map(|x0| fit_start(p, x0, o)).collect()
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let threads = threads.max(1).min(starts.len().max(1));
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        let out: std::sync::Mutex<Vec<Option<StartResult>>> = std::sync::Mutex::new(vec![None; starts.len()]);
+        std::thread::scope(|s| {
+            for _ in 0..threads {
+                s.spawn(|| loop {
+                    let k = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    if k >= starts.len() {
+                        break;
+                    }
+                    let r = fit_start(p, &starts[k], o);
+                    out.lock().unwrap()[k] = Some(r);
+                });
+            }
+        });
+        out.into_inner().unwrap().into_iter().map(|r| r.unwrap()).collect()
+    }
 }
