@@ -10,7 +10,9 @@
 //! contracted trial changes no parameter in floating point: SciPy's `xtol` test `‖dx‖ < xtol (xtol + ‖x‖)`, which
 //! SciPy applies to trial steps, holds for such a step at any xtol >= 1e-15, so SciPy reports success there; basin
 //! applies its step test to accepted iterates only and calls it a stall); `limit` (evaluation or iteration
-//! budget); `failed` (anything else). `success` = converged or xtol, as SciPy's statuses 1-4.
+//! budget); `failed` (anything else). `success` = converged or xtol, as SciPy's statuses 1-4. basin reaches the
+//! same condition on a second path: a trial model whose step, rounded to the coordinates, is zero
+//! (`invalid_trial_model`, then no step published); read from the TRF diagnostics, that is `xtol` too.
 //!
 //! Other basin optimizers on the same bounded problem ([`Optimizer`], for benchmarks): bounded Levenberg–Marquardt
 //! (residuals and Jacobian; `gtol` its scaled-gradient test), and L-BFGS-B and TNC on the cost ½Σr² with gradient
@@ -112,7 +114,14 @@ impl Residual for Fit<'_> {
     type Error = Infallible;
     fn residual(&self, x: &Vec<f64>) -> Result<Vec<f64>, Infallible> {
         Ok(match self.p.evaluate(x, self.o) {
-            Ok(e) => e.residuals,
+            Ok(e) => {
+                if std::env::var_os("PKTCORE_TRACE_NONFINITE").is_some() {
+                    let bad: Vec<usize> = (0..e.residuals.len()).filter(|&i| !e.residuals[i].is_finite()).collect();
+                    let c = 0.5 * e.residuals.iter().map(|r| r * r).sum::<f64>();
+                    eprintln!("residual: cost {c:.6e}, {} non-finite (first rows {:?})", bad.len(), &bad[..bad.len().min(8)]);
+                }
+                e.residuals
+            }
             Err(_) => self.nan(),
         })
     }
@@ -127,7 +136,19 @@ impl Jacobian for Fit<'_> {
         let n = self.p.n_x();
         let m = self.p.n_residuals();
         Ok(match self.p.jacobian::<16>(x, self.o) {
-            Ok((e, j)) => (e.residuals, DenseMatrix::from_row_slice(m, n, &j)),
+            Ok((e, j)) => {
+                if std::env::var_os("PKTCORE_TRACE_NONFINITE").is_some() {
+                    trace_nonfinite(x, &e.residuals, &j, n);
+                    let mx = j.iter().fold(0.0f64, |a, v| a.max(v.abs()));
+                    let g: f64 = (0..n)
+                        .map(|k| e.residuals.iter().enumerate().map(|(i, r)| j[i * n + k] * r).sum::<f64>().powi(2))
+                        .sum::<f64>()
+                        .sqrt();
+                    let c = 0.5 * e.residuals.iter().map(|r| r * r).sum::<f64>();
+                    eprintln!("jacobian: cost {c:.6e} max|J| {mx:.3e} |J^T r| {g:.3e}");
+                }
+                (e.residuals, DenseMatrix::from_row_slice(m, n, &j))
+            }
             Err(_) => (self.nan(), DenseMatrix::from_row_slice(m, n, &vec![f64::NAN; m * n])),
         })
     }
@@ -174,6 +195,23 @@ impl Gradient for Fit<'_> {
     }
 }
 
+/// Diagnosis (env `PKTCORE_TRACE_NONFINITE`): report a Jacobian with non-finite entries (rows, columns, the
+/// residuals there) on stderr.
+fn trace_nonfinite(x: &[f64], r: &[f64], j: &[f64], n: usize) {
+    let bad: Vec<(usize, usize, f64)> =
+        j.iter().enumerate().filter(|(_, v)| !v.is_finite()).map(|(k, &v)| (k / n, k % n, v)).collect();
+    if !bad.is_empty() {
+        let rows: std::collections::BTreeSet<usize> = bad.iter().map(|b| b.0).collect();
+        let cols: std::collections::BTreeSet<usize> = bad.iter().map(|b| b.1).collect();
+        let rv: Vec<f64> = rows.iter().take(8).map(|&i| r[i]).collect();
+        eprintln!(
+            "nonfinite jacobian: {} entries, rows {:?}, cols {:?}, residuals there {:?}, max|x| {:.3}",
+            bad.len(), rows.iter().take(8).collect::<Vec<_>>(), cols.iter().take(8).collect::<Vec<_>>(), rv,
+            x.iter().fold(0.0f64, |m, v| m.max(v.abs()))
+        );
+    }
+}
+
 /// One least-squares fit from x0 (on the parameter scale, inside the bounds).
 pub fn fit_start(p: &Problem, x0: &[f64], o: &FitOptions) -> StartResult {
     let t = Instant::now();
@@ -183,17 +221,43 @@ pub fn fit_start(p: &Problem, x0: &[f64], o: &FitOptions) -> StartResult {
     let fit = Fit { p, o: &o.sim, failed: &failed };
     let problem = Constrained::new(fit, ConstraintSet::new().with_bounds(BoxBounds::new(Some(lo), Some(hi))));
     // (x, termination, iterations, evaluations, gradient/Jacobian evaluations) or an error
-    let res: Result<(Vec<f64>, basin::Termination<f64>, u64, u64, u64), String> = match o.optimizer {
+    // (x, termination, iterations, evaluations, gradient/Jacobian evaluations, TRF stopped on a step that changes
+    // no coordinate) or an error
+    let res: Result<(Vec<f64>, basin::Termination<f64>, u64, u64, u64, bool), String> = match o.optimizer {
         Optimizer::Trf => {
+            let trace = std::env::var_os("PKTCORE_TRACE_NONFINITE").is_some();
+            // diagnostics always on (allocations only, no evaluations): they tell a roundoff stop from a failure
             let solver = TrustRegionReflective::new()
+                .with_trial_diagnostics(true)
                 .with_absolute_scaled_gradient_tolerance(o.gtol)
                 .with_relative_iterate_change_tolerance::<Vec<f64>, f64>(o.xtol)
                 .with_relative_cost_change_tolerance(o.ftol);
             Executor::from_start(problem, solver, x0.to_vec())
                 .max_iter(o.max_iter)
                 .max_evaluations(EvaluationKind::Residual, max_nfev)
-                .run()
-                .map(|r| (r.param().clone(), r.report.termination.clone(), r.report.iteration, r.counts.residual_evals, r.counts.jacobian_evals))
+                .run_with_solver()
+                .map(|r| {
+                    use basin::solver::least_squares_diagnostics::LeastSquaresDiagnostics;
+                    let obs = r.solver.solver().least_squares_observations();
+                    // the last trial model was invalid because its step, rounded to the coordinates, is zero
+                    let roundoff = obs.iter().rev().find(|ob| ob.event == "selection").is_some_and(|ob| {
+                        ob.outcome == Some("invalid_trial_model")
+                            && ob.step_norm == Some(0.0)
+                            && ob.arithmetic.iter().any(|(k, _)| *k == "coordinate_roundoff")
+                    }) && obs.last().is_some_and(|ob| ob.outcome == Some("no_step_published"));
+                    if trace {
+                        for ob in obs {
+                            let gn = ob.gradient.iter().map(|g| g * g).sum::<f64>().sqrt();
+                            let sc = ob.coordinate_scale.iter().fold(f64::INFINITY, |m: f64, &v| m.min(v));
+                            eprintln!(
+                                "trf: {} {:?} base {:.6e} trial {:?} step {:?} ratio {:?} radius {:?} -> {:?} |g| {gn:.3e} min scale {sc:.3e} {:?}",
+                                ob.event, ob.outcome, ob.base_cost, ob.trial_cost, ob.step_norm, ob.gain_ratio,
+                                ob.radius_before, ob.radius_after, ob.arithmetic
+                            );
+                        }
+                    }
+                    (basin::State::param(&r.state).clone(), r.report.termination.clone(), r.report.iteration, r.counts.residual_evals, r.counts.jacobian_evals, roundoff)
+                })
                 .map_err(|e| format!("{e:?}"))
         }
         Optimizer::Blm => {
@@ -202,7 +266,7 @@ pub fn fit_start(p: &Problem, x0: &[f64], o: &FitOptions) -> StartResult {
                 .max_iter(o.max_iter)
                 .max_evaluations(EvaluationKind::Residual, max_nfev)
                 .run()
-                .map(|r| (r.param().clone(), r.report.termination.clone(), r.report.iteration, r.counts.residual_evals, r.counts.jacobian_evals))
+                .map(|r| (r.param().clone(), r.report.termination.clone(), r.report.iteration, r.counts.residual_evals, r.counts.jacobian_evals, false))
                 .map_err(|e| format!("{e:?}"))
         }
         Optimizer::Lbfgsb => {
@@ -213,7 +277,7 @@ pub fn fit_start(p: &Problem, x0: &[f64], o: &FitOptions) -> StartResult {
                 .max_iter(o.max_iter)
                 .max_evaluations(EvaluationKind::Cost, max_nfev)
                 .run()
-                .map(|r| (r.param().clone(), r.report.termination.clone(), r.report.iteration, r.counts.cost_evals, r.counts.gradient_evals))
+                .map(|r| (r.param().clone(), r.report.termination.clone(), r.report.iteration, r.counts.cost_evals, r.counts.gradient_evals, false))
                 .map_err(|e| format!("{e:?}"))
         }
         Optimizer::Tnc => {
@@ -222,13 +286,13 @@ pub fn fit_start(p: &Problem, x0: &[f64], o: &FitOptions) -> StartResult {
                 .max_iter(o.max_iter)
                 .max_evaluations(EvaluationKind::Cost, max_nfev)
                 .run()
-                .map(|r| (r.param().clone(), r.report.termination.clone(), r.report.iteration, r.counts.cost_evals, r.counts.gradient_evals))
+                .map(|r| (r.param().clone(), r.report.termination.clone(), r.report.iteration, r.counts.cost_evals, r.counts.gradient_evals, false))
                 .map_err(|e| format!("{e:?}"))
         }
     };
     let secs = t.elapsed().as_secs_f64();
     match res {
-        Ok((x, termination, iterations, nfev, njev)) => {
+        Ok((x, termination, iterations, nfev, njev, roundoff)) => {
             let term = format!("{termination:?}");
             let status = match &termination {
                 basin::Termination::Converged(_) => "converged",
@@ -237,6 +301,7 @@ pub fn fit_start(p: &Problem, x0: &[f64], o: &FitOptions) -> StartResult {
                 {
                     "xtol"
                 }
+                basin::Termination::Failed(_) if roundoff => "xtol",
                 basin::Termination::Stalled(_) if o.optimizer != Optimizer::Trf => "stalled",
                 basin::Termination::Limit(_) => "limit",
                 _ => "failed",

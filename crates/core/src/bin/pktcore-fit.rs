@@ -96,6 +96,18 @@ fn main() {
                        "n_residuals": e.residuals.len(), "seconds": secs, "data_by_observable": by_obs, "rtol": o.rtol, "atol": o.atol,
                        "method": o.method.name(), "reference": p.reference})
             );
+            if args.iter().any(|a| a == "--jacobian") {
+                // diagnosis: non-finite residuals / Jacobian entries (per column) and the largest |entry|
+                let (e2, j) = p.jacobian::<16>(&x, &o).expect("jacobian");
+                let n = p.n_x();
+                let bad_r = e2.residuals.iter().filter(|v| !v.is_finite()).count();
+                let bad_cols: Vec<(usize, usize)> = (0..n)
+                    .map(|k| (k, (0..e2.residuals.len()).filter(|&i| !j[i * n + k].is_finite()).count()))
+                    .filter(|&(_, c)| c > 0)
+                    .collect();
+                let max = j.iter().filter(|v| v.is_finite()).fold(0.0f64, |m, v| m.max(v.abs()));
+                println!("{}", json!({"nonfinite_residuals": bad_r, "nonfinite_jacobian_columns": bad_cols, "max_abs_jacobian": max}));
+            }
         }
         "fit" => {
             let dir = arg(&args, "--sbmlsim-runs").expect("--sbmlsim-runs <dir>");

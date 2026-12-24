@@ -110,7 +110,8 @@
 - Order (owner, 2026-12-23): (1) speed of the PhosKinTime fits, (2) the gradient gaps the fits hit (#9:
   steady-state starts, multistep sensitivities), (3) G4 measured; then general SBML as its own milestone: native
   reader #1, state events #2, DAEs #3, delays #4, remaining features #5, SBML Test Suite #6, benchmark vs
-  libroadrunner / sbmlsim-core #7 (GitHub issues of bibymaths/phoskintime-core). SIMD gaps #8, JIT #10.
+  libroadrunner / sbmlsim-core #7, PEtab benchmark collection #11 (GitHub issues of bibymaths/phoskintime-core).
+  SIMD gaps #8, JIT #10.
 - Speed: the forward run's accepted stages kept for the tangents (the recompute is ~27% of a Jacobian), bounds
   checks in the tangent loops; default method from the fit benchmark.
 - G4: finished-run mode for `bench/baseline_scipy.py` under v0.7.4; >= 5 runs per side on an idle machine.

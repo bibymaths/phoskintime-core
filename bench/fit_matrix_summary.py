@@ -42,7 +42,7 @@ def main():
         ok = [r for r in rows if r["optimizer"] == "trf" and r["g3"] == "pass" and r["start_s_sum"]]
         print(min(ok, key=lambda r: r["start_s_sum"])["method"] if ok else "kencarp4")
         return
-    json.dump({"commit": open(os.path.join(o, "commit")).read().strip(), "cells": rows}, open(os.path.join(o, "summary.json"), "w"), indent=1)
+    json.dump({"commit": open(os.path.join(o, "commit")).read().split(), "cells": rows}, open(os.path.join(o, "summary.json"), "w"), indent=1)
     print(f"{'method':15s} {'opt':7s} {'G3':5s} {'best rel':>10s} {'rate':>9s} {'near':>5s} {'statuses':32s} {'sum start s':>11s} {'med s':>7s} {'wall':>7s} {'it':>5s} {'nfev':>6s} {'njev':>6s}")
     for r in sorted(rows, key=lambda r: (r["optimizer"] != "trf", r["optimizer"], r["start_s_sum"])):
         sc = ",".join(f"{k}:{v}" for k, v in (r["status_counts"] or {}).items())
