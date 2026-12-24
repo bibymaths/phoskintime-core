@@ -105,12 +105,41 @@ struct Fit<'a> {
     p: &'a Problem,
     o: &'a SimOptions,
     failed: &'a std::cell::Cell<u64>,
+    /// held parameters: the free coordinates of x (the optimizer sees only those) and the full x the held ones
+    /// keep their values in; None: every parameter is free (x is the optimizer's vector itself)
+    hold: Option<(Vec<usize>, Vec<f64>)>,
 }
 
 impl Fit<'_> {
     fn nan(&self) -> Vec<f64> {
         self.failed.set(self.failed.get() + 1);
         vec![f64::NAN; self.p.n_residuals()]
+    }
+
+    /// The problem's x for the optimizer's vector z.
+    fn full<'z>(&self, z: &'z [f64]) -> std::borrow::Cow<'z, [f64]> {
+        match &self.hold {
+            None => std::borrow::Cow::Borrowed(z),
+            Some((free, base)) => {
+                let mut x = base.clone();
+                for (k, &i) in free.iter().enumerate() {
+                    x[i] = z[k];
+                }
+                std::borrow::Cow::Owned(x)
+            }
+        }
+    }
+
+    /// The columns of the free coordinates of a row-major Jacobian over every parameter.
+    fn free_columns(&self, j: Vec<f64>, n: usize) -> Vec<f64> {
+        match &self.hold {
+            None => j,
+            Some((free, _)) => j.chunks(n).flat_map(|row| free.iter().map(move |&i| row[i])).collect(),
+        }
+    }
+
+    fn n_free(&self) -> usize {
+        self.hold.as_ref().map_or(self.p.n_x(), |(f, _)| f.len())
     }
 }
 
@@ -119,7 +148,7 @@ impl Residual for Fit<'_> {
     type Output = Vec<f64>;
     type Error = Infallible;
     fn residual(&self, x: &Vec<f64>) -> Result<Vec<f64>, Infallible> {
-        Ok(match self.p.evaluate(x, self.o) {
+        Ok(match self.p.evaluate(&self.full(x), self.o) {
             Ok(e) => {
                 if std::env::var_os("PKTCORE_TRACE_NONFINITE").is_some() {
                     let bad: Vec<usize> = (0..e.residuals.len()).filter(|&i| !e.residuals[i].is_finite()).collect();
@@ -139,10 +168,11 @@ impl Jacobian for Fit<'_> {
         Ok(self.residual_and_jacobian(x)?.1)
     }
     fn residual_and_jacobian(&self, x: &Vec<f64>) -> Result<(Vec<f64>, DenseMatrix), Infallible> {
-        let n = self.p.n_x();
+        let (nx, n) = (self.p.n_x(), self.n_free());
         let m = self.p.n_residuals();
-        Ok(match self.p.jacobian::<16>(x, self.o) {
+        Ok(match self.p.jacobian::<16>(&self.full(x), self.o) {
             Ok((e, j)) => {
+                let j = self.free_columns(j, nx);
                 if std::env::var_os("PKTCORE_TRACE_NONFINITE").is_some() {
                     trace_nonfinite(x, &e.residuals, &j, n);
                     let mx = j.iter().fold(0.0f64, |a, v| a.max(v.abs()));
@@ -165,7 +195,7 @@ impl CostFunction for Fit<'_> {
     type Output = f64;
     type Error = Infallible;
     fn cost(&self, x: &Vec<f64>) -> Result<f64, Infallible> {
-        Ok(match self.p.evaluate(x, self.o) {
+        Ok(match self.p.evaluate(&self.full(x), self.o) {
             Ok(e) => 0.5 * e.residuals.iter().map(|r| r * r).sum::<f64>(),
             Err(_) => {
                 self.failed.set(self.failed.get() + 1);
@@ -181,9 +211,10 @@ impl Gradient for Fit<'_> {
         Ok(self.cost_and_gradient(x)?.1)
     }
     fn cost_and_gradient(&self, x: &Vec<f64>) -> Result<(f64, Vec<f64>), Infallible> {
-        let n = self.p.n_x();
-        Ok(match self.p.jacobian::<16>(x, self.o) {
+        let (nx, n) = (self.p.n_x(), self.n_free());
+        Ok(match self.p.jacobian::<16>(&self.full(x), self.o) {
             Ok((e, j)) => {
+                let j = self.free_columns(j, nx);
                 let r = &e.residuals;
                 let mut g = vec![0.0; n];
                 for (i, ri) in r.iter().enumerate() {
@@ -220,11 +251,55 @@ fn trace_nonfinite(x: &[f64], r: &[f64], j: &[f64], n: usize) {
 
 /// One least-squares fit from x0 (on the parameter scale, inside the bounds).
 pub fn fit_start(p: &Problem, x0: &[f64], o: &FitOptions) -> StartResult {
+    fit_start_held(p, x0, &[], o)
+}
+
+/// [`fit_start`] with the parameters `held` (indices into x) kept at their values in `x0`: the optimizer moves
+/// the others only (a profile likelihood's refit). The result's `x` and `x0` are full vectors; its
+/// `max_nfev` default is 100 × the number of free parameters. With `held` empty this is `fit_start`.
+pub fn fit_start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions) -> StartResult {
     let t = Instant::now();
-    let (lo, hi) = p.bounds();
-    let max_nfev = if o.max_nfev > 0 { o.max_nfev } else { 100 * p.n_x() as u64 };
+    let refuse = |why: String| StartResult {
+        x0: x0.to_vec(), x: x0.to_vec(), cost: f64::NAN, data_cost: f64::NAN, prior_cost: f64::NAN, nll: f64::NAN,
+        termination: format!("error: {why}"), status: "failed", converged: false, iterations: 0, residual_evals: 0,
+        jacobian_evals: 0, failed_simulations: 0, seconds: t.elapsed().as_secs_f64(),
+    };
+    if x0.len() != p.n_x() {
+        return refuse(format!("x0 has {} values, the problem estimates {}", x0.len(), p.n_x()));
+    }
+    if let Some(&i) = held.iter().find(|&&i| i >= p.n_x()) {
+        return refuse(format!("held index {i} is outside x (n = {})", p.n_x()));
+    }
+    if !held.is_empty() && (0..p.n_x()).all(|i| held.contains(&i)) {
+        // nothing to optimize: the point itself
+        let ev = p.evaluate(x0, &o.sim);
+        return match ev {
+            Ok(e) => StartResult {
+                x0: x0.to_vec(), x: x0.to_vec(), cost: e.cost(), data_cost: e.data_cost, prior_cost: e.prior_cost,
+                nll: e.nll, termination: "every parameter held".into(), status: "converged", converged: true,
+                iterations: 0, residual_evals: 1, jacobian_evals: 0, failed_simulations: 0,
+                seconds: t.elapsed().as_secs_f64(),
+            },
+            Err(e) => refuse(format!("{e}")),
+        };
+    }
+    let (lo_all, hi_all) = p.bounds();
+    let hold = if held.is_empty() {
+        None
+    } else {
+        Some(((0..p.n_x()).filter(|i| !held.contains(i)).collect::<Vec<usize>>(), x0.to_vec()))
+    };
+    let pick = |v: &[f64]| match &hold {
+        None => v.to_vec(),
+        Some((free, _)) => free.iter().map(|&i| v[i]).collect(),
+    };
+    let (lo, hi, z0) = (pick(&lo_all), pick(&hi_all), pick(x0));
+    let n_free = lo.len();
+    let max_nfev = if o.max_nfev > 0 { o.max_nfev } else { 100 * n_free as u64 };
     let failed = std::cell::Cell::new(0u64);
-    let fit = Fit { p, o: &o.sim, failed: &failed };
+    let fit = Fit { p, o: &o.sim, failed: &failed, hold: hold.clone() };
+    let x0_full = x0;
+    let x0: &[f64] = &z0;
     let problem = Constrained::new(fit, ConstraintSet::new().with_bounds(BoxBounds::new(Some(lo), Some(hi))));
     // (x, termination, iterations, evaluations, gradient/Jacobian evaluations) or an error
     // (x, termination, iterations, evaluations, gradient/Jacobian evaluations, TRF stopped on a step that changes
@@ -297,8 +372,21 @@ pub fn fit_start(p: &Problem, x0: &[f64], o: &FitOptions) -> StartResult {
         }
     };
     let secs = t.elapsed().as_secs_f64();
+    let full = |z: &[f64]| -> Vec<f64> {
+        match &hold {
+            None => z.to_vec(),
+            Some((free, base)) => {
+                let mut x = base.clone();
+                for (k, &i) in free.iter().enumerate() {
+                    x[i] = z[k];
+                }
+                x
+            }
+        }
+    };
     match res {
         Ok((x, termination, iterations, nfev, njev, roundoff)) => {
+            let x = full(&x);
             let term = format!("{termination:?}");
             let status = match &termination {
                 basin::Termination::Converged(_) => "converged",
@@ -315,7 +403,7 @@ pub fn fit_start(p: &Problem, x0: &[f64], o: &FitOptions) -> StartResult {
             let converged = status == "converged" || status == "xtol";
             let ev = p.evaluate(&x, &o.sim).ok();
             StartResult {
-                x0: x0.to_vec(),
+                x0: x0_full.to_vec(),
                 cost: ev.as_ref().map(|e| e.cost()).unwrap_or(f64::NAN),
                 data_cost: ev.as_ref().map(|e| e.data_cost).unwrap_or(f64::NAN),
                 prior_cost: ev.as_ref().map(|e| e.prior_cost).unwrap_or(f64::NAN),
@@ -332,8 +420,8 @@ pub fn fit_start(p: &Problem, x0: &[f64], o: &FitOptions) -> StartResult {
             }
         }
         Err(e) => StartResult {
-            x0: x0.to_vec(),
-            x: x0.to_vec(),
+            x0: x0_full.to_vec(),
+            x: x0_full.to_vec(),
             cost: f64::NAN,
             data_cost: f64::NAN,
             prior_cost: f64::NAN,
