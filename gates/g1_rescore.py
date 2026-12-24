@@ -5,8 +5,9 @@ atol_ref the reference run's absolute tolerance (read from the file). The earlie
 `<= 1e-12` for an identically 0 reference) are stricter at every trajectory, so a trajectory that passed then
 passes now, and every one that failed is in the file with its largest difference and its scale
 (`max_abs_diff / max_rel_diff`; for an identically 0 reference the difference is the core's largest value): the
-rescoring is exact. Except where the file cut a case's list of failed trajectories at 20 (`failed[:20]`, before
-`n_failed` was recorded): if those 20 pass now, the rest is unknown and the case is `undetermined` (not a pass).
+rescoring is exact. Except where the run cut a case's list of failed trajectories at 20 (`failed[:20]`): if those
+pass now, the rest is unknown and the case is `undetermined` (not a pass; the gate's status is then `not run` if
+nothing fails). The stored records stay, each with `ok` under the current rule: running it again changes nothing.
 
     python3 gates/g1_rescore.py gates/results/g1_random.json [--out FILE]   (default: in place)
 """
@@ -37,6 +38,8 @@ def trajectory_ok(d: dict, atol: float) -> tuple[bool, float]:
 
 
 def rescore(doc: dict) -> dict:
+    """Idempotent: every stored record is kept (with `ok` and `of_bound` under the current rule), and whether a
+    case's list was cut is decided once, from the list as the run wrote it, and kept in `truncated`."""
     atol = float(doc["reference"]["atol"])
     for rec in doc["results"]:
         cases = rec.get("cases")
@@ -45,24 +48,25 @@ def rescore(doc: dict) -> dict:
         for c in cases:
             if c.get("outcome") not in ("compared", "undetermined"):
                 continue
-            kept = []
-            for d in c.get("failed", []):
+            stored = c.get("failed", [])
+            if "truncated" not in c:
+                c["truncated"] = c["n_failed"] > len(stored) if "n_failed" in c else len(stored) >= CAP
+            n_now = 0
+            for d in stored:
                 ok, ratio = trajectory_ok(d, atol)
                 d["of_bound"] = ratio
                 d["ok"] = ok
-                if not ok:
-                    kept.append(d)
-            stored = len(c.get("failed", []))
-            known_all = c["n_failed"] == stored if "n_failed" in c else stored < CAP
-            c["failed"] = kept
-            c["n_failed_known"] = len(kept)
-            if kept:
+                n_now += not ok
+            c["n_failed_now"] = n_now
+            if n_now:
                 c.update(ok=False, outcome="compared")
-            elif known_all:
+                c.pop("note", None)
+            elif not c["truncated"]:
                 c.update(ok=True, outcome="compared")
+                c.pop("note", None)
             else:
                 c.update(ok=False, outcome="undetermined",
-                         note=f"the file kept only the first {CAP} failed trajectories; they pass now, the rest unknown")
+                         note=f"the run kept only the first {len(stored)} failed trajectories; they pass now, the rest unknown")
         counts = {}
         for c in cases:
             k = "pass" if c["ok"] else c["outcome"] if c["outcome"] != "compared" else "fail"
@@ -72,10 +76,11 @@ def rescore(doc: dict) -> dict:
             others = len(cases) - counts.get("pass", 0) - counts.get("undetermined", 0)
             rec["outcome"] = "pass" if counts.get("pass", 0) == len(cases) else (
                 "undetermined" if others == 0 else "fail")
+    # the gate's status: pass / fail / not run (CLAUDE.md); a mechanism left undetermined is not a pass
     statuses = [r["outcome"] for r in doc["results"]]
     if "status" in doc:
-        doc["status"] = "pass" if all(s in ("pass", "refused") for s in statuses) else (
-            "undetermined" if all(s in ("pass", "refused", "undetermined") for s in statuses) else "fail")
+        doc["status"] = "pass" if all(x in ("pass", "refused") for x in statuses) else (
+            "not run" if all(x in ("pass", "refused", "undetermined") for x in statuses) else "fail")
     if "summary" in doc:
         doc["summary"] = {r["mechanism"]: r["outcome"] for r in doc["results"]}
     doc["tolerance"] = {"rel_of_max": TOL_REL, "abs": atol,
