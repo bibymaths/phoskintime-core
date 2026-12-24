@@ -63,12 +63,22 @@ fn newton_tol(rtol: f64) -> f64 {
     (10.0 * f64::EPSILON / rtol).max(0.03f64.min(rtol.sqrt()))
 }
 
-/// Record the lane that limited a step (a rejection's cause, or the largest error of an accepted step): named for
-/// the current stop interval (`culprit`) and counted over the run (`limits`).
+/// Record the lane that limited a step at its error test (a rejection's cause, or the largest error of an accepted
+/// step): named for the current stop interval (`culprit`) and counted over the run (`limits`), once per attempt.
 #[inline]
 pub(crate) fn limited_by<const W: usize>(culprit: &mut Option<usize>, limits: &mut [usize; W], lane: Option<usize>) {
     *culprit = lane;
     if let Some(q) = lane {
+        limits[q] += 1;
+    }
+}
+
+/// Count one failed attempt (a factorization or Newton failure) for the lane named last in it: the Newton loops
+/// only name their worst lane, an attempt adds one count however many blocks and iterations it ran (a block whose
+/// lanes are identical would otherwise outvote the lane the steps are spent on).
+#[inline]
+pub(crate) fn count_attempt<const W: usize>(limits: &mut [usize; W], culprit: Option<usize>) {
+    if let Some(q) = culprit {
         limits[q] += 1;
     }
 }
@@ -338,7 +348,7 @@ impl Compiled {
                             let ar = vec![MU_REAL / h; n];
                             let fr = b.real.factor(&blk.jent, &ar, &b.neg_j, &mut scratch);
                             if let Some(q) = fr.iter().position(|&x| !x) {
-                                limited_by(&mut culprit, &mut limits, Some(q));
+                                culprit = Some(q);
                             }
                             ok &= fr.iter().all(|&x| x);
                             let ne = blk.jent.len();
@@ -353,7 +363,7 @@ impl Compiled {
                             let ac = vec![MU_CRE / h; 2 * n];
                             let fc = b.cplx.factor(&b.cent, &ac, &b.cvals, &mut scratch);
                             if let Some(q) = fc.iter().position(|&x| !x) {
-                                limited_by(&mut culprit, &mut limits, Some(q));
+                                culprit = Some(q);
                             }
                             ok &= fc.iter().all(|&x| x);
                         }
@@ -363,6 +373,7 @@ impl Compiled {
                         }
                         lu_h = h;
                         if !ok {
+                            count_attempt(&mut limits, culprit);
                             lu_h = f64::NAN;
                             h *= 0.5;
                             res.rejected += 1;
@@ -410,7 +421,7 @@ impl Compiled {
                                 }
                             }
                             if let Some(q) = fin.iter().position(|&x| !x) {
-                                limited_by(&mut culprit, &mut limits, Some(q));
+                                culprit = Some(q);
                                 break;
                             }
                             for kk in 0..n {
@@ -444,7 +455,7 @@ impl Compiled {
                                 }
                             }
                             let dwn = nrm.iter().map(|x| (x / (3 * n) as f64).sqrt()).fold(0.0f64, |a, b| if b.is_nan() { f64::INFINITY } else { a.max(b) });
-                            limited_by(&mut culprit, &mut limits, Some(worst_lane(&nrm)));
+                            culprit = Some(worst_lane(&nrm));
                             if let Some(od) = old {
                                 rate = dwn / od;
                             }
@@ -488,6 +499,7 @@ impl Compiled {
                         }
                     }
                     if !converged {
+                        count_attempt(&mut limits, culprit);
                         res.newton_failures += 1;
                         if !jac_current {
                             eval_jac(self, w, &mut rb);
@@ -797,7 +809,7 @@ impl Compiled {
                                     dd[st] = [0.0; W];
                                 }
                                 if let Err(bad) = self.factor(w, bi, c) {
-                                    limited_by(&mut culprit, &mut limits, bad.iter().position(|&b| b));
+                                    culprit = bad.iter().position(|&b| b);
                                     converged = false;
                                     break 'blocks;
                                 }
@@ -818,7 +830,7 @@ impl Compiled {
                                     }
                                 }
                                 if let Some(q) = fin.iter().position(|&x| !x) {
-                                    limited_by(&mut culprit, &mut limits, Some(q));
+                                    culprit = Some(q);
                                     break;
                                 }
                                 self.solve_block(w, bi);
@@ -830,7 +842,7 @@ impl Compiled {
                                     }
                                 }
                                 let dyn_ = nrm.iter().map(|x| (x / n as f64).sqrt()).fold(0.0f64, |a, b| if b.is_nan() { f64::INFINITY } else { a.max(b) });
-                                limited_by(&mut culprit, &mut limits, Some(worst_lane(&nrm)));
+                                culprit = Some(worst_lane(&nrm));
                                 let rate = old.map(|od| dyn_ / od);
                                 if let Some(r) = rate {
                                     if r >= 1.0 || r.powi((BDF_NEWTON_MAXITER - k) as i32) / (1.0 - r) * dyn_ > tol {
@@ -862,6 +874,7 @@ impl Compiled {
                         lanes::eval::<W>(&blk.post, &mut w.r);
                     }
                     if !converged {
+                        count_attempt(&mut limits, culprit);
                         res.newton_failures += 1;
                         res.rejected += 1;
                         h_abs *= 0.5;

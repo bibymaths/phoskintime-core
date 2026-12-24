@@ -279,7 +279,7 @@ impl Compiled {
                                 }
                             }
                             let dl = self.wnorm_lanes(&delta, &ypred, o);
-                            crate::multistep::limited_by(&mut culprit, &mut limits, Some(crate::multistep::worst_lane(&dl)));
+                            culprit = Some(crate::multistep::worst_lane(&dl));
                             let dn = dl.iter().fold(0.0f64, |m, &x| m.max(if x.is_nan() { f64::INFINITY } else { x }));
                             if m > 0 && old > 0.0 {
                                 rate_max = rate_max.max(dn / old);
@@ -308,7 +308,7 @@ impl Compiled {
                             w.k[0][i] = z[1][i].map(|x| x / h);
                         }
                         if let Err(bad) = self.implicit_stage(w, tn, g, 1, &stage_tab, o) {
-                            crate::multistep::limited_by(&mut culprit, &mut limits, bad.iter().position(|&b| b));
+                            culprit = bad.iter().position(|&b| b);
                             ok = false;
                         } else {
                             for i in 0..ns {
@@ -318,6 +318,7 @@ impl Compiled {
                         }
                     }
                     if !ok {
+                        crate::multistep::count_attempt(&mut limits, culprit);
                         res.newton_failures += 1;
                         res.rejected += 1;
                         predict(&mut z, q, -1.0);
