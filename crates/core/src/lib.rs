@@ -10,6 +10,7 @@
 //! ([`CoreError::Unsupported`]).
 
 pub use pkt_sim::adjoint;
+pub use pkt_fit::bands;
 pub use pkt_model::error;
 pub use pkt_model::expr;
 pub use pkt_fit::fit;

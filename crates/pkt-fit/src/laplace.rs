@@ -45,6 +45,8 @@ pub struct Laplace {
     pub rank_tolerance: f64,
     /// the pseudo-inverse of the precision (n × n, row-major)
     pub covariance: Vec<f64>,
+    /// a square root of the covariance, `C = F F'` (n × rank, row-major): the kept directions `D u / sqrt(λ)`
+    pub factor: Vec<f64>,
     /// standard deviation per parameter (`sqrt(C_jj)`; +∞ where undetermined)
     pub sd: Vec<f64>,
     /// the parameter has weight in a direction the data and priors do not determine
@@ -141,6 +143,14 @@ pub fn laplace(p: &Problem, x: &[f64], o: &SimOptions, rank_tolerance: f64) -> R
     let keep: Vec<bool> = lam.iter().map(|&l| l > cut && l > 0.0).collect();
     let negative: Vec<bool> = lam.iter().map(|&l| l < -cut).collect();
     let mut covariance = vec![0.0; n * n];
+    let kept: Vec<usize> = (0..n).filter(|&c| keep[c]).collect();
+    let mut factor = vec![0.0; n * kept.len()];
+    for (j, &c) in kept.iter().enumerate() {
+        let s = 1.0 / lam[c].sqrt();
+        for a in 0..n {
+            factor[a * kept.len() + j] = u[(a, c)] * dsc[a] * s;
+        }
+    }
     for (c, &k) in keep.iter().enumerate() {
         if !k {
             continue;
@@ -183,6 +193,7 @@ pub fn laplace(p: &Problem, x: &[f64], o: &SimOptions, rank_tolerance: f64) -> R
         eigenvalues: lam,
         rank_tolerance,
         covariance,
+        factor,
         at_bound: at_bound.collect(),
     })
 }
