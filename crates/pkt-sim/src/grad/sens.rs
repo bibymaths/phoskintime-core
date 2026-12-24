@@ -407,7 +407,8 @@ impl Compiled {
     fn tangent_reads(&self) -> Vec<u32> {
         let tan: std::collections::HashSet<u32> = self.tan_regs.iter().copied().collect();
         let mut seen = std::collections::HashSet::new();
-        let tapes = std::iter::once(&self.time_jvp)
+        let tapes = [&self.time_jvp, &self.const_jvp, &self.time_var_jvp]
+            .into_iter()
             .chain(self.blocks.iter().flat_map(|b| [&b.val_jvp, &b.post_jvp]))
             .chain(self.events.iter().map(|e| &e.value_jvp));
         for t in tapes {
@@ -632,6 +633,24 @@ impl Compiled {
         let mut rhs_buf: Vec<[f64; W]> = vec![[0.0; W]; self.blocks.iter().map(|b| b.states.len()).max().unwrap_or(0)];
         let ones: Vec<Vec<f64>> = self.blocks.iter().map(|b| vec![1.0; b.states.len()]).collect();
         let mut dk: Vec<Vec<Vec<[f64; W]>>> = vec![vec![vec![[0.0; W]; ns]; np]; tab.s];
+        // the block Jacobians at a stage, `jac[bi][e]` per lane (filled at every stage)
+        let mut jac: Vec<Vec<[f64; W]>> = self.blocks.iter().map(|b| vec![[0.0; W]; b.jreg.len()]).collect();
+        // per direction, the tangents of the constant assignments: they read only constants, which a run does not
+        // change (an event assigning a constant is refused in `fire_tan`; no timed changes here), so they are the
+        // same at every stage. Computed once; restored after each stage's seeding (`time_jvp` = `const_jvp` then
+        // `time_var_jvp`: the same operations on the same values)
+        if bcast {
+            for &r in &reads {
+                w.r[r as usize] = [w1.r[r as usize][0]; W];
+            }
+        }
+        let const_tan: Vec<Vec<[f64; W]>> = (0..np)
+            .map(|d| {
+                self.seed_tan(&mut w, &dirs[d], &sd[d]);
+                lanes::eval::<W>(&self.const_jvp, &mut w.r);
+                self.const_tan_regs.iter().map(|&r| w.r[r as usize]).collect()
+            })
+            .collect();
         let failed = |t: f64| CoreError::SolveFailed { lane: None, reason: "sensitivities: step not recorded".into(), time: t };
         for k in 0..n {
             let (t, h) = steps[k];
@@ -649,13 +668,15 @@ impl Compiled {
             }
             for st in 0..tab.s {
                 let g = h * tab.diag[st];
-                // block Jacobians at the stage, and the factors of I - g J_bb; `jac[bi][e]` per lane
-                let mut jac: Vec<Vec<[f64; W]>> = Vec::with_capacity(self.blocks.len());
+                // block Jacobians at the stage, and the factors of I - g J_bb
                 if bcast {
                     self.eval_at(&mut w1, t + tab.c[st] * h, &stages1[st]);
                     for (bi, blk) in self.blocks.iter().enumerate() {
                         lanes::eval::<1>(&blk.inner_jac, &mut w1.r);
-                        let jv: Vec<[f64; W]> = blk.jreg.iter().map(|&r| [w1.r[r as usize][0]; W]).collect();
+                        let jv = &mut jac[bi];
+                        for (x, &r) in jv.iter_mut().zip(&blk.jreg) {
+                            *x = [w1.r[r as usize][0]; W];
+                        }
                         if g > 0.0 {
                             for (e, v) in jv.iter().enumerate() {
                                 vals1[bi][e] = [-g * v[0]];
@@ -665,7 +686,6 @@ impl Compiled {
                                 return Err(CoreError::SolveFailed { lane: Some(0), reason: "sensitivities: singular I - gJ".into(), time: t });
                             }
                         }
-                        jac.push(jv);
                     }
                     for &r in &reads {
                         w.r[r as usize] = [w1.r[r as usize][0]; W];
@@ -674,7 +694,10 @@ impl Compiled {
                     self.eval_at(&mut w, t + tab.c[st] * h, &stages[st]);
                     for (bi, blk) in self.blocks.iter().enumerate() {
                         lanes::eval::<W>(&blk.inner_jac, &mut w.r);
-                        let jv: Vec<[f64; W]> = blk.jreg.iter().map(|&r| w.r[r as usize]).collect();
+                        let jv = &mut jac[bi];
+                        for (x, &r) in jv.iter_mut().zip(&blk.jreg) {
+                            *x = w.r[r as usize];
+                        }
                         if g > 0.0 {
                             for (e, v) in jv.iter().enumerate() {
                                 vals[bi][e] = v.map(|x| -g * x);
@@ -684,7 +707,6 @@ impl Compiled {
                                 return Err(CoreError::SolveFailed { lane: Some(q), reason: "sensitivities: singular I - gJ".into(), time: t });
                             }
                         }
-                        jac.push(jv);
                     }
                 }
                 for d in 0..np {
@@ -695,14 +717,17 @@ impl Compiled {
                         if a == 0.0 {
                             continue;
                         }
-                        for i in 0..ns {
+                        for (x, y) in dr.iter_mut().zip(&dk[l][d]) {
                             for q in 0..W {
-                                dr[i][q] += a * dk[l][d][i][q];
+                                x[q] += a * y[q];
                             }
                         }
                     }
                     self.seed_tan(&mut w, &dirs[d], &sd[d]);
-                    lanes::eval::<W>(&self.time_jvp, &mut w.r);
+                    for (&r, v) in self.const_tan_regs.iter().zip(&const_tan[d]) {
+                        w.r[r as usize] = *v;
+                    }
+                    lanes::eval::<W>(&self.time_var_jvp, &mut w.r);
                     for (bi, blk) in self.blocks.iter().enumerate() {
                         lanes::eval::<W>(&blk.val_jvp, &mut w.r);
                         let rhs = &mut rhs_buf[..blk.freg.len()];
@@ -738,9 +763,9 @@ impl Compiled {
                     if b == 0.0 {
                         continue;
                     }
-                    for i in 0..ns {
+                    for (x, y) in s[d].iter_mut().zip(&dk[st][d]) {
                         for q in 0..W {
-                            s[d][i][q] += b * dk[st][d][i][q];
+                            x[q] += b * y[q];
                         }
                     }
                 }

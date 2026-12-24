@@ -761,6 +761,15 @@ impl Compiled {
         }
         let time_primal: Vec<Ins> = const_tape.iter().chain(&time_tape).copied().collect();
         let time_jvp = jvp(&mut regs, &time_primal, &HashSet::new(), &time_assign);
+        // the same tangents in two parts, for the forward sensitivities' stage loop: the constant assignments' (they
+        // read only constants, so per direction they are fixed for a run: computed once, `const_jvp`) and the
+        // time-varying assignments' with those as inputs (`time_var_jvp`, per stage)
+        let const_assign_regs: Vec<u32> = a_order.iter().filter(|&&i| const_assign[i]).map(|&i| assign_regs[i]).collect();
+        let time_var_assign: Vec<u32> =
+            a_order.iter().filter(|&&i| home[i].is_none() && !const_assign[i]).map(|&i| assign_regs[i]).collect();
+        let const_jvp = jvp(&mut regs, &const_tape, &HashSet::new(), &const_assign_regs);
+        let time_var_jvp = jvp(&mut regs, &time_tape, &HashSet::new(), &time_var_assign);
+        let const_tan_regs: Vec<u32> = const_assign_regs.iter().map(|r| tan_of[r]).collect();
         for ev in events.iter_mut() {
             let outs: Vec<u32> = ev.assign.iter().map(|&(_, v)| v).collect();
             ev.value_jvp = jvp(&mut regs, &ev.value_tape, &HashSet::new(), &outs);
@@ -820,6 +829,8 @@ impl Compiled {
                     && lanes::check_tape(&b.post_jvp, nreg)
             })
             && lanes::check_tape(&time_jvp, nreg)
+            && lanes::check_tape(&const_jvp, nreg)
+            && lanes::check_tape(&time_var_jvp, nreg)
             && events.iter().all(|e| lanes::check_tape(&e.value_jvp, nreg))
             && lanes::check_tape(&init_jvp, nreg)
             && lanes::check_tape(&rest_ia_tape, nreg)
@@ -896,6 +907,9 @@ impl Compiled {
             tan,
             tan_regs,
             time_jvp,
+            const_jvp,
+            time_var_jvp,
+            const_tan_regs,
             init_jvp,
             ia_const_regs,
             ia_target_regs,

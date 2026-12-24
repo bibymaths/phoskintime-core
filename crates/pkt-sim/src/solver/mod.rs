@@ -244,6 +244,11 @@ pub struct Compiled {
     pub(crate) tan: Vec<u32>,
     pub(crate) tan_regs: Vec<u32>,
     pub(crate) time_jvp: Vec<Ins>,
+    /// `time_jvp` in two parts: the constant assignments' tangents (`const_jvp`, into `const_tan_regs`) and the
+    /// time-varying assignments' with those as inputs (`time_var_jvp`)
+    pub(crate) const_jvp: Vec<Ins>,
+    pub(crate) time_var_jvp: Vec<Ins>,
+    pub(crate) const_tan_regs: Vec<u32>,
     pub(crate) init_jvp: Vec<Ins>,
     /// the registers of the constants an initial assignment sets (in the start's order); their tangents follow the
     /// discrete variables' in the forward sensitivities
@@ -320,6 +325,11 @@ impl Compiled {
         m.insert("init", self.init_tape.len());
         m.insert("blocks_jac", self.blocks.iter().map(|b| b.inner_jac.len()).sum());
         m.insert("blocks_post", self.blocks.iter().map(|b| b.post.len()).sum());
+        m.insert("const", self.const_tape.len());
+        m.insert("time_jvp", self.time_jvp.len());
+        m.insert("blocks_val_jvp", self.blocks.iter().map(|b| b.val_jvp.len()).sum());
+        m.insert("blocks_post_jvp", self.blocks.iter().map(|b| b.post_jvp.len()).sum());
+        m.insert("tangent_registers", self.tan_regs.len());
         m.insert("registers", self.regs.n as usize);
         m
     }
