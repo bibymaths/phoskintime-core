@@ -1,7 +1,8 @@
 """Score a G1 result file again under the current G1 rule (ACCEPTANCE.md), from the differences it stores.
 
-The rule (owner amendment 2026-12-24): a trajectory passes when `max_t |core - ref| <= 1e-6 max_t |ref| + atol_ref`,
-atol_ref the reference run's absolute tolerance (read from the file). The earlier rules (1e-6 of the largest value;
+The rule (owner amendments 2026-12-24): a trajectory passes when `max_t |core - ref| <= 1e-6 max_t |ref| + floor`,
+floor the larger of the reference's and the core's absolute tolerances (read from the file: `reference.atol` and
+`core_atol`; a file without `core_atol` predates the second amendment, its reference and core both ran at 1e-10). The earlier rules (1e-6 of the largest value;
 `<= 1e-12` for an identically 0 reference) are stricter at every trajectory, so a trajectory that passed then
 passes now, and every one that failed is in the file with its largest difference and its scale
 (`max_abs_diff / max_rel_diff`; for an identically 0 reference the difference is the core's largest value): the
@@ -40,7 +41,7 @@ def trajectory_ok(d: dict, atol: float) -> tuple[bool, float]:
 def rescore(doc: dict) -> dict:
     """Idempotent: every stored record is kept (with `ok` and `of_bound` under the current rule), and whether a
     case's list was cut is decided once, from the list as the run wrote it, and kept in `truncated`."""
-    atol = float(doc["reference"]["atol"])
+    atol = max(float(doc["reference"]["atol"]), float(doc.get("core_atol", doc["reference"]["atol"])))
     for rec in doc["results"]:
         cases = rec.get("cases")
         if not cases:

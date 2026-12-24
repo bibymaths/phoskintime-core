@@ -136,8 +136,9 @@ earlier measurement stays on record.
   1e-20, relative to each trajectory's largest value):
   - reference at rtol = atol = 1e-10: 1.0e-6 .. 3.8e-6 on every trajectory, so G1 at 1e-6 could not be decided
     against it; the core at its default (rtol 1e-8, atol 1e-10): 3.8e-9 .. 7.5e-7;
-  - the error is atol's: rtol 1e-12 with atol 1e-10 is still 6.4e-6 off; rtol = atol = 1e-12: 4.4e-8 (23 times below
-    the bound); rtol 1e-12 / atol 1e-14: 5.1e-10.
+  - the error is atol's (the reference alone on the same 32 trajectories, `--atol-sweep`,
+    `gates/results/g1_reference_atol.json`): rtol 1e-12 with atol 1e-10 is still 6.4e-6 off; rtol = atol = 1e-12:
+    4.4e-8 (23 times below the bound); rtol 1e-12 / atol 1e-14: 5.1e-10.
   Every G1 result file made at the 1e-10 reference stays as recorded and is superseded by the rerun at 1e-12; it is
   not rescored (the reference values changed).
 - 2026-12-24, **solver fix that affects the G2 finite-difference reference side** (not a gate tolerance):
