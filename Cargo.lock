@@ -542,6 +542,7 @@ name = "pkt-fit"
 version = "0.1.0"
 dependencies = [
  "basin",
+ "faer",
  "pkt-kernels",
  "pkt-model",
  "pkt-problem",
