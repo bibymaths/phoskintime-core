@@ -8,9 +8,15 @@
 //!   where the curve is positive.
 //!
 //! Both are in the coordinates the optimizer searched (x on its parameter scale), as PhosKinTime's
-//! `posterior_covariance`. A Laplace band is only as wide as the directions the data and priors determine: an
-//! undetermined parameter gets no spread from the draws (reported in [`Draws::undetermined`]), and a point with
-//! negative curvature is refused.
+//! `posterior_covariance`. A Laplace band is only as wide as the directions the data and priors determine: the
+//! draws (and the covariance of [`delta_band`]) have no spread along an undetermined direction (the pseudo-inverse
+//! drops it). A parameter with weight in such a direction ([`Draws::undetermined`]) can still move along the
+//! determined ones, so a curve that depends on it alone gets a band that is too narrow, not one that is honest;
+//! only a parameter lying wholly in the undetermined directions stays at x̂. A point with negative curvature is
+//! refused.
+//!
+//! Draws without bounds can leave the bounds (a linear parameter can turn negative): pass the problem's bounds to
+//! [`laplace_draws`] when the model needs them.
 
 use crate::laplace::Laplace;
 use crate::rng::SplitMix;
@@ -22,8 +28,18 @@ pub const LEVEL: f64 = 0.9;
 
 /// `(low, middle, high)`, one value per time.
 pub type Band = (Vec<f64>, Vec<f64>, Vec<f64>);
-/// `(base constants, the estimated parameters' constant indices, their linear values per vector)`.
-pub type ScanSamples = (Vec<f64>, Vec<usize>, Vec<Vec<f64>>);
+/// The inputs of a scan of parameter vectors (see [`scan_samples`]).
+#[derive(Debug, Clone)]
+pub struct ScanSamples {
+    /// the constants at the nominal values (the fixed parameters' values)
+    pub base: Vec<f64>,
+    /// the constants of the estimated parameters
+    pub which: Vec<usize>,
+    /// their linear values, one row per vector
+    pub samples: Vec<Vec<f64>>,
+    /// the problem's start time: set `ScanOptions::sim.t0` to it
+    pub t0: f64,
+}
 
 #[derive(Debug, Clone)]
 pub struct Draws {
@@ -31,7 +47,7 @@ pub struct Draws {
     pub x: Vec<Vec<f64>>,
     /// draws made (with rejection: more than kept)
     pub tried: usize,
-    /// parameters the draws do not move (undetermined directions)
+    /// parameters with weight in an undetermined direction, along which the draws have no spread
     pub undetermined: Vec<usize>,
 }
 
@@ -49,10 +65,13 @@ pub fn laplace_draws(l: &Laplace, n: usize, seed: u64, bounds: Option<(&[f64], &
         if lo.len() != k || hi.len() != k {
             return Err(CoreError::Input("bounds do not match the parameters".into()));
         }
+        if (0..k).any(|a| lo[a].is_nan() || hi[a].is_nan() || lo[a] > hi[a]) {
+            return Err(CoreError::Input("bounds must not be NaN, lower ≤ upper".into()));
+        }
     }
     let r = l.rank;
-    let max_tries = 100 * n + 1000;
-    let mut out = Vec::with_capacity(n);
+    let max_tries = n.saturating_mul(100).saturating_add(1000);
+    let mut out = Vec::with_capacity(n.min(1 << 16));
     let mut tried = 0;
     let mut rng = SplitMix::new(seed, [0x6c61_706c, 0, 0, 0]);
     while out.len() < n {
@@ -87,7 +106,7 @@ pub fn scan_samples(p: &Problem, xs: &[Vec<f64>]) -> Result<ScanSamples, CoreErr
     }
     let which: Vec<usize> = p.est.iter().map(|&i| p.params[i].constant).collect();
     let samples = xs.iter().map(|x| p.est.iter().zip(x).map(|(&i, &v)| p.params[i].scale.unscale(v)).collect()).collect();
-    Ok((p.constants(&p.x_nominal()), which, samples))
+    Ok(ScanSamples { base: p.constants(&p.x_nominal()), which, samples, t0: p.t0 })
 }
 
 /// The two-sided normal quantile of `level` (0.9 → 1.6449), Φ⁻¹((1 + level) / 2).
@@ -95,10 +114,11 @@ pub fn z_for(level: f64) -> Result<f64, CoreError> {
     if !(level > 0.0 && level < 1.0) {
         return Err(CoreError::Input(format!("a level is a probability strictly between 0 and 1, not {level}")));
     }
-    Ok(normal_quantile(0.5 * (1.0 + level)))
+    // the lower tail keeps a level near 1 finite ((1 + level) / 2 rounds to 1)
+    Ok(-normal_quantile(0.5 * (1.0 - level)))
 }
 
-/// Φ⁻¹(p) for p in (0, 1): Wichura's algorithm AS 241 (PPND16, about 1e-16 relative).
+/// Φ⁻¹(p) for p in (0, 1): algorithm AS 241 (PPND16, about 1e-16 relative).
 #[allow(clippy::excessive_precision)] // the published coefficients, as printed
 pub fn normal_quantile(p: f64) -> f64 {
     let q = p - 0.5;
@@ -212,6 +232,7 @@ pub fn percentile_band(curves: &[Vec<f64>], level: f64) -> Result<Band, CoreErro
 /// Method B's reduction (PhosKinTime's `delta_band`): `sd(t) = sqrt(S(t) Σ S(t)')` of one curve `y` from its
 /// sensitivities `jac` (`[time][k]`, in the coordinates of `cov`, k × k row-major); the band `y ± z sd`, or with
 /// `log_state` `y e^{± z sd / y}` where y > 0 (the symmetric band elsewhere); NaN sd where a row or y is not finite.
+/// A variance that is not positive (also NaN, from a NaN in `cov`) gives sd 0, as PhosKinTime's.
 pub fn delta_band(
     y: &[f64],
     jac: &[Vec<f64>],
@@ -219,6 +240,10 @@ pub fn delta_band(
     level: f64,
     log_state: bool,
 ) -> Result<Band, CoreError> {
+    if y.is_empty() && jac.is_empty() {
+        z_for(level)?;
+        return Ok((vec![], vec![], vec![]));
+    }
     let k = jac.first().map_or(0, |r| r.len());
     if jac.len() != y.len() || jac.iter().any(|r| r.len() != k) {
         return Err(CoreError::Input(format!("a jacobian of {} rows does not match a curve of {}", jac.len(), y.len())));
@@ -247,35 +272,18 @@ pub fn delta_band(
     Ok((low, y.to_vec(), high))
 }
 
-/// What the fit minimized, as sbmlsim's `ObjectiveType` names it (it decides what the curvature contains).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Objective {
-    /// the likelihood and the priors (the MAP)
-    Posterior,
-    /// the likelihood alone
-    Likelihood,
-    /// weighted least squares
-    LeastSquares,
-}
-
-impl Objective {
-    pub fn name(self) -> &'static str {
-        match self {
-            Objective::Posterior => "posterior",
-            Objective::Likelihood => "likelihood",
-            Objective::LeastSquares => "least_squares",
-        }
-    }
-}
-
-/// The posterior of `l` as sbmlsim writes it (`sbmlsim.fit.posterior.ParameterPosterior.to_dict`, the
+/// The posterior of `l` as sbmlsim writes it, with the objective `posterior` (the curvature holds the data and
+/// the priors; without priors it is the likelihood's with the uniform priors of the bounds) (`sbmlsim.fit.posterior.ParameterPosterior.to_dict`, the
 /// `posterior.json` of a fit), so `ParameterPosterior.read` and PhosKinTime's `posterior_covariance` take it:
 /// values and bounds in the model's units, the covariance on the parameter scale, `units` null (the model's),
 /// `targets` the model constants, `sigma2` 1 (a likelihood), `step` 0 (the Jacobian is from forward
 /// sensitivities, not differences). `problems` names the parameters at a bound and those whose 95 % interval
-/// reaches past one. Like sbmlsim, refuses a direction the data and priors do not determine and a point with
-/// negative curvature, naming the parameters.
-pub fn posterior_json(p: &Problem, l: &Laplace, opid: &str, sid: &str, objective: Objective) -> Result<serde_json::Value, CoreError> {
+/// reaches past one, in sbmlsim-core's words. Refuses, naming the parameters, a direction the data and priors do
+/// not determine (as sbmlsim does; the rank decision here is the Laplace's, on the equilibrated precision with its
+/// tolerance, sbmlsim's is on the precision with 1e-8, so a badly scaled problem sbmlsim refuses can pass here) and a
+/// point with negative curvature. PhosKinTime's MCMC start (`posterior_zeus`) reads the covariance as one in ln θ:
+/// for it, every parameter should be on the `log` scale.
+pub fn posterior_json(p: &Problem, l: &Laplace, opid: &str, sid: &str) -> Result<serde_json::Value, CoreError> {
     let n = l.x.len();
     if n != p.n_x() {
         return Err(CoreError::Input(format!("a Laplace approximation of {n} parameters, the problem estimates {}", p.n_x())));
@@ -306,9 +314,9 @@ pub fn posterior_json(p: &Problem, l: &Laplace, opid: &str, sid: &str, objective
     for k in 0..n {
         let (lo, hi) = (par(k).lower, par(k).upper);
         if l.at_bound[k] {
-            problems.push(format!("the parameter '{}' is at a bound, where the posterior is cut off", name(k)));
+            problems.push(format!("the parameter '{}' is at a bound, the posterior is cut off there and is no normal", name(k)));
         } else if l.x[k] - z * l.sd[k] < lo || l.x[k] + z * l.sd[k] > hi {
-            problems.push(format!("the 95 % interval of the parameter '{}' reaches past a bound", name(k)));
+            problems.push(format!("the 95 % interval of the parameter '{}' reaches past a bound, which cuts off the posterior", name(k)));
         }
     }
     let covariance: Vec<Vec<f64>> = (0..n).map(|a| (0..n).map(|b| 0.5 * (l.covariance[a * n + b] + l.covariance[b * n + a])).collect()).collect();
@@ -316,7 +324,7 @@ pub fn posterior_json(p: &Problem, l: &Laplace, opid: &str, sid: &str, objective
         "opid": opid,
         "sid": sid,
         "method": "laplace",
-        "objective": objective.name(),
+        "objective": "posterior",
         "pids": (0..n).map(name).collect::<Vec<_>>(),
         "targets": (0..n).map(|k| p.compiled.const_ids[par(k).constant].clone()).collect::<Vec<_>>(),
         "values": (0..n).map(|k| par(k).scale.unscale(l.x[k])).collect::<Vec<_>>(),
@@ -333,15 +341,18 @@ pub fn posterior_json(p: &Problem, l: &Laplace, opid: &str, sid: &str, objective
     }))
 }
 
-/// The posterior contraction of every parameter with a normal prior on its scaled value (`parameterScaleNormal`),
+/// The posterior contraction of every parameter with a normal prior on its scaled value (`parameterScaleNormal`, or
+/// `normal` on a linear parameter),
 /// `1 − C_jj / sd_prior²`: 0 where the data add nothing to the prior, towards 1 where they determine the
-/// parameter (Schad, Betancourt and Vasishth's definition). `None` for a parameter without such a prior and for one
+/// parameter. `None` for a parameter without such a prior and for one
 /// whose variance is not finite.
 pub fn contraction(p: &Problem, l: &Laplace) -> Vec<Option<f64>> {
     let n = l.x.len();
     (0..n)
         .map(|k| match p.params[p.est[k]].prior {
-            Some(pkt_problem::problem::Prior::Normal { sd, on_scale: true, .. }) if l.sd[k].is_finite() => {
+            Some(pkt_problem::problem::Prior::Normal { sd, on_scale, .. })
+                if l.sd[k].is_finite() && (on_scale || p.params[p.est[k]].scale == pkt_problem::problem::Scale::Lin) =>
+            {
                 Some(1.0 - l.covariance[k * n + k] / (sd * sd))
             }
             _ => None,

@@ -28,6 +28,9 @@ fn normal_quantile_against_scipy() {
         assert!((got - z).abs() <= 2e-15 * z.abs().max(1.0), "{p}: {got} vs {z}");
     }
     assert!((z_for(0.9).unwrap() - 1.6448536269514722).abs() < 1e-15);
+    // a level next to 1 stays finite ((1 + level) / 2 rounds to 1)
+    let z = z_for(0.9999999999999999).unwrap();
+    assert!(z.is_finite() && z > 8.0, "{z}");
     assert!(z_for(1.0).is_err() && z_for(0.0).is_err());
 }
 
@@ -159,10 +162,11 @@ fn draws_through_a_scan_to_a_band() {
     let x = vec![0.1, 0.1, 0.1];
     let l = laplace(&p, &x, &sim(), DEFAULT_RANK_TOLERANCE).unwrap();
     let d = laplace_draws(&l, 400, 11, None).unwrap();
-    let (base, which, samples) = scan_samples(&p, &d.x).unwrap();
+    let ss = scan_samples(&p, &d.x).unwrap();
+    let (base, which, samples) = (ss.base, ss.which, ss.samples);
     let times = [0.0, 0.5, 1.0, 2.0];
     let xr = p.compiled.reg_of("X").unwrap();
-    let o = ScanOptions { sim: sim(), threads: 2, ..ScanOptions::default() };
+    let o = ScanOptions { sim: SimOptions { t0: ss.t0, ..sim() }, threads: 2, ..ScanOptions::default() };
     let r = p.compiled.scan::<4>(Some(&base), &which, &samples, &[], &times, &[xr], &o).unwrap();
     let curves: Vec<Vec<f64>> = r.trajectories.unwrap().iter().map(|t| t.iter().map(|v| v[0]).collect()).collect();
     let (lo, mid, hi) = percentile_band(&curves, LEVEL).unwrap();
@@ -187,11 +191,11 @@ fn draws_through_a_scan_to_a_band() {
 
 #[test]
 fn posterior_json_as_sbmlsim_writes_it() {
-    use pkt_fit::bands::{contraction, posterior_json, Objective};
+    use pkt_fit::bands::{contraction, posterior_json};
     let p = prior_only(false);
     let x = vec![0.1, 0.1, 0.1];
     let l = laplace(&p, &x, &sim(), DEFAULT_RANK_TOLERANCE).unwrap();
-    let j = posterior_json(&p, &l, "po", "map", Objective::Posterior).unwrap();
+    let j = posterior_json(&p, &l, "po", "map").unwrap();
     assert_eq!(j["pids"], json!(["a", "b", "c"]));
     assert_eq!(j["scales"], json!(["LOG", "LOG", "LOG"]));
     assert_eq!(j["objective"], "posterior");
@@ -209,7 +213,68 @@ fn posterior_json_as_sbmlsim_writes_it() {
     // an undetermined parameter is refused by name, as sbmlsim does
     let p4 = prior_only(true);
     let l4 = laplace(&p4, &[0.1, 0.1, 0.1, 1.0], &sim(), DEFAULT_RANK_TOLERANCE).unwrap();
-    let e = posterior_json(&p4, &l4, "po", "map", Objective::Posterior).unwrap_err();
+    let e = posterior_json(&p4, &l4, "po", "map").unwrap_err();
     assert!(format!("{e}").contains("determine a direction of d"), "{e}");
     assert_eq!(contraction(&p4, &l4)[3], None);
+}
+
+/// k (lin, bounds [0, 2], normal prior on the value 0.5 ± 0.2) and the start x0 = 1 (fixed) of X' = −k X, data X(t)
+/// at t0 = −1 .. 2 (t0 = −1)
+fn decay(k_hat: f64) -> Problem {
+    let model = json!({"format":"phoskintime-core-model/1","id":"dc","source":{"sbml_sha256":"0"},
+        "constants":[{"id":"k","value":0.5},{"id":"x0","value":1.0}],"discrete":[],
+        "states":[{"id":"X","initial":1.0}],"assignments":[],"initial_assignments":[{"target":"X","math":"x0"}],
+        "reactions":[{"id":"r","rate":["*","k","X"],"stoichiometry":[["X",-1]]}],"rate_rules":[],"events":[],
+        "observables":[{"id":"oX","math":"X","transformation":"lin","noise":0.05,"distribution":"normal"}],
+        "breakpoints":[]});
+    let meas: Vec<Value> = [-0.5, 0.0, 0.5, 1.0, 2.0]
+        .iter()
+        .map(|&t: &f64| json!({"observable":"oX","time":t,"value":(-k_hat * (t + 1.0)).exp()}))
+        .collect();
+    let p = json!({"format":"phoskintime-core-problem/1","source":{},"model":model,
+        "parameters":[{"id":"k","scale":"lin","lower":0.0,"upper":2.0,"nominal":0.5,"estimate":true,
+                       "prior":{"type":"normal","parameters":[0.5, 0.2]},"init_prior":null},
+                      {"id":"x0","scale":"lin","lower":0.0,"upper":5.0,"nominal":1.0,"estimate":false,"prior":null,"init_prior":null}],
+        "measurements":meas,"t0":-1.0});
+    Problem::from_json(&p.to_string()).unwrap()
+}
+
+#[test]
+fn contraction_export_on_a_linear_scale_and_scan_inputs() {
+    use pkt_fit::bands::{contraction, posterior_json};
+    let p = decay(0.5);
+    let l = laplace(&p, &[0.5], &sim(), DEFAULT_RANK_TOLERANCE).unwrap();
+    // posterior variance 1 / (F + 1 / 0.2²) with F = Σ (dX/dk)² / σ² = Σ ((t + 1) e^{−k(t + 1)})² / 0.05²
+    let f: f64 = [-0.5f64, 0.0, 0.5, 1.0, 2.0].iter().map(|&t| ((t + 1.0) * (-0.5 * (t + 1.0)).exp() / 0.05).powi(2)).sum();
+    let var = 1.0 / (f + 25.0);
+    assert!((l.covariance[0] - var).abs() < 1e-6 * var, "{} vs {var}", l.covariance[0]);
+    let c = contraction(&p, &l)[0].unwrap();
+    assert!((c - (1.0 - var / 0.04)).abs() < 1e-6 && c > 0.9, "{c}");
+    let j = posterior_json(&p, &l, "dc", "map").unwrap();
+    assert_eq!((j["scales"].clone(), j["objective"].clone(), j["n"].clone()), (json!(["LINEAR"]), json!("posterior"), json!(5)));
+    assert_eq!(j["targets"], json!(["k"]));
+    assert_eq!(j["problems"], json!([]));
+    // at a bound, and with an interval past a bound
+    let at = laplace(&decay(0.0), &[0.0], &sim(), DEFAULT_RANK_TOLERANCE).unwrap();
+    let ja = posterior_json(&decay(0.0), &at, "dc", "map").unwrap();
+    assert!(ja["problems"][0].as_str().unwrap().contains("is at a bound"), "{}", ja["problems"]);
+    let near = laplace(&decay(0.01), &[0.01], &sim(), DEFAULT_RANK_TOLERANCE).unwrap();
+    let jn = posterior_json(&decay(0.01), &near, "dc", "map").unwrap();
+    assert!(jn["problems"][0].as_str().unwrap().contains("reaches past a bound"), "{}", jn["problems"]);
+    // scan inputs: the fixed start at its nominal value in the base, the problem's t0; the scan from them gives
+    // the problem's own curve
+    let ss = scan_samples(&p, &[vec![0.7]]).unwrap();
+    assert_eq!(ss.t0, -1.0);
+    assert_eq!(ss.which, vec![p.compiled.const_ids.iter().position(|c| c == "k").unwrap()]);
+    assert_eq!(ss.samples, vec![vec![0.7]]);
+    let xr = p.compiled.reg_of("X").unwrap();
+    let o = ScanOptions { sim: SimOptions { t0: ss.t0, ..sim() }, threads: 1, ..ScanOptions::default() };
+    let r = p.compiled.scan::<4>(Some(&ss.base), &ss.which, &ss.samples, &[], &[0.0, 1.0], &[xr], &o).unwrap();
+    let tr = &r.trajectories.unwrap()[0];
+    for (i, t) in [0.0f64, 1.0].iter().enumerate() {
+        assert!((tr[i][0] - (-0.7 * (t + 1.0)).exp()).abs() < 1e-8, "{t}: {}", tr[i][0]);
+    }
+    assert!(laplace_draws(&l, 3, 1, Some((&[f64::NAN], &[1.0]))).is_err());
+    // empty curves
+    assert_eq!(delta_band(&[], &[], &[1.0], 0.9, true).unwrap().0.len(), 0);
 }

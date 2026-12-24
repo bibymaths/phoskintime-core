@@ -1,6 +1,6 @@
 //! A small, dependency-free random number generator (deterministic streams from a seed and a key).
 
-/// SplitMix64 (Steele, Lea, Flood 2014) seeded from (seed, key): a small, dependency-free generator (the profiles' restarts, the posterior draws).
+/// SplitMix64 seeded from (seed, key): a small, dependency-free generator (the profiles' restarts, the posterior draws).
 pub(crate) struct SplitMix(u64);
 
 impl SplitMix {
