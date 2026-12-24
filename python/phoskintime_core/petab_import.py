@@ -22,7 +22,7 @@ import math
 from pathlib import Path
 from typing import Any
 
-from .sbml_import import Expr, Unsupported, from_sbml, symbols, validate
+from .sbml_import import Expr, Unsupported, from_sbml, read_document, symbols, validate
 
 FORMAT = "phoskintime-core-problem/1"
 
@@ -77,6 +77,10 @@ def from_petab(petab_dir: str | Path) -> dict:
             raise Unsupported(f"several {key}")
     sbml = d / pr["sbml_files"][0]
     model = from_sbml(sbml)
+    # compartment sizes are folded into the rates at import (1 / V of concentration species): not settable
+    doc = read_document(sbml)[0]  # held: the model belongs to the document
+    compartments = {c.getId() for c in doc.getModel().getListOfCompartments()}
+    del doc
 
     # conditions: numeric values of model constants (not of species, not naming parameters)
     conds = _tsv(d / pr["condition_files"][0])
@@ -84,16 +88,23 @@ def from_petab(petab_dir: str | Path) -> dict:
         raise Unsupported("an empty condition table")
     cond_values: dict[str, dict[str, float]] = {}
     for c in conds:
+        if c["conditionId"] in cond_values:
+            raise Unsupported(f"condition {c['conditionId']!r} is listed twice")
         vals = {}
         for k, v in c.items():
             if k in ("conditionId", "conditionName"):
                 continue
-            if _empty(v):
-                raise Unsupported(f"condition {c['conditionId']!r}: an empty value of {k!r}")
+            if _empty(v):  # not set by this condition (PEtab's NaN: keep)
+                continue
             try:
-                vals[k] = float(v)
+                f = float(v)
             except ValueError:
                 raise Unsupported(f"condition {c['conditionId']!r}: {k} = {v!r} names a parameter (not yet)") from None
+            if math.isnan(f):
+                continue
+            if k in compartments:
+                raise Unsupported(f"condition {c['conditionId']!r} sets the size of compartment {k!r} (not yet)")
+            vals[k] = f
         cond_values[c["conditionId"]] = vals
 
     # parameters
@@ -117,6 +128,8 @@ def from_petab(petab_dir: str | Path) -> dict:
             if key == "prior" and t not in PRIORS:
                 raise Unsupported(f"objective prior {t!r}", pid)
             p[key] = {"type": t, "parameters": pars}
+        if pid in compartments:
+            raise Unsupported("a compartment size in the parameter table (sizes are folded into the rates)", pid)
         if any(pid in vals for vals in cond_values.values()):
             raise Unsupported("a parameter of the table that a condition also sets", pid)
         if pid in model_ids and pid not in const_ids:

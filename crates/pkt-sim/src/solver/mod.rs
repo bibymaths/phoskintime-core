@@ -215,6 +215,9 @@ pub struct Compiled {
     pub assign_ids: Vec<String>,
     pub assign_regs: Vec<u32>,
     init_tape: Vec<Ins>,
+    /// constants set by an initial assignment (they overwrite a given value at the start) and the constants their
+    /// values read, the target included; see [`Compiled::initial_assignment_constants`]
+    pub(crate) ia_const_deps: Vec<(usize, Vec<usize>)>,
     /// constant assignments (run at the start and at every refresh)
     pub(crate) const_tape: Vec<Ins>,
     pub(crate) time_tape: Vec<Ins>,
