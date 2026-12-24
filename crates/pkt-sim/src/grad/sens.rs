@@ -44,6 +44,22 @@ impl Compiled {
     /// Zero every tangent, then: the unit tangents of the direction's constants, the discrete variables' tangents
     fn seed_tan<const W: usize>(&self, w: &mut Work<W>, dir: &Seeds<W>, sd: &[[f64; W]]) {
         self.zero_tan(w);
+        self.seed_only(w, dir, sd);
+    }
+
+    /// `seed_tan` for a stage of the forward sensitivities: zeroes only the tangent registers the stage reads before
+    /// it writes them (`stage_tan_zero`, from the tapes); every other one the stage writes before reading, so the
+    /// values the stage computes are the ones after `seed_tan`. The registers it leaves are not read after the stage
+    /// without a `seed_tan` first.
+    fn seed_tan_stage<const W: usize>(&self, w: &mut Work<W>, dir: &Seeds<W>, sd: &[[f64; W]]) {
+        for &a in &self.stage_tan_zero {
+            w.r[a as usize] = [0.0; W];
+        }
+        self.seed_only(w, dir, sd);
+    }
+
+    /// The seeds of `seed_tan`, written over the registers as they are.
+    fn seed_only<const W: usize>(&self, w: &mut Work<W>, dir: &Seeds<W>, sd: &[[f64; W]]) {
         for (q, d) in dir.iter().enumerate() {
             if let Some(d) = *d {
                 w.r[self.tan[self.const_regs[d] as usize] as usize][q] = 1.0;
@@ -726,7 +742,7 @@ impl Compiled {
                             }
                         }
                     }
-                    self.seed_tan(&mut w, &dirs[d], &sd[d]);
+                    self.seed_tan_stage(&mut w, &dirs[d], &sd[d]);
                     for (&r, v) in self.const_tan_regs.iter().zip(&const_tan[d]) {
                         w.r[r as usize] = *v;
                     }

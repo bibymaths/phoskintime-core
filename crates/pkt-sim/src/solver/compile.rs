@@ -844,6 +844,37 @@ impl Compiled {
         for (&r, &a) in &tan_of {
             tan[r as usize] = a;
         }
+        // the tangent registers the forward sensitivities' stage (time_var_jvp, then per block: val_jvp, the rates'
+        // tangents read, the states' tangents written, post_jvp) reads before it writes them: the only ones a stage
+        // must zero before seeding. The others are written first, so what they held does not matter there.
+        let stage_tan_zero: Vec<u32> = {
+            let is_tan: HashSet<u32> = tan_regs.iter().copied().collect();
+            let mut written: HashSet<u32> = HashSet::new();
+            let mut first: std::collections::BTreeSet<u32> = std::collections::BTreeSet::new();
+            let mut read = |r: u32, written: &HashSet<u32>| {
+                if is_tan.contains(&r) && !written.contains(&r) {
+                    first.insert(r);
+                }
+            };
+            let run = |tape: &[Ins], written: &mut HashSet<u32>, read: &mut dyn FnMut(u32, &HashSet<u32>)| {
+                for i in tape {
+                    for r in [i.a, i.b, i.c] {
+                        read(r, written);
+                    }
+                    written.insert(i.d);
+                }
+            };
+            run(&time_var_jvp, &mut written, &mut read);
+            for blk in &blocks {
+                run(&blk.val_jvp, &mut written, &mut read);
+                for f in &blk.freg {
+                    read(tan_of[f], &written);
+                }
+                written.extend(blk.sreg.iter().map(|s| tan_of[s]));
+                run(&blk.post_jvp, &mut written, &mut read);
+            }
+            first.into_iter().collect()
+        };
         let tapes_ok = [&init_tape, &const_tape, &time_tape, &all_tape, &flux_tape].iter().all(|t| lanes::check_tape(t, nreg))
             && blocks.iter().all(|b| {
                 lanes::check_tape(&b.inner_jac, nreg)
@@ -936,6 +967,7 @@ impl Compiled {
             const_jvp,
             time_var_jvp,
             const_tan_regs,
+            stage_tan_zero,
             init_jvp,
             ia_const_regs,
             ia_target_regs,

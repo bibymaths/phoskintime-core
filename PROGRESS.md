@@ -222,7 +222,9 @@ the method choice needs it; then the queue in "Next".
   (callgrind, k1s10 start 0, KenCarp5 + TRF, 130 iterations): Jacobians 69% of a fit, basin's dense SVD in TRF
   18.5%, residual evaluations 8%. ~~Constant-assignment tangents per stage, per-stage allocations, bounds checks~~
   (done 2026-12-25: Jacobian 97.3M -> 71.4M instructions, 19.7 -> 15.8 ms; fit starts 0 + 13 7.7 -> 6.6 s, bit-identical).
-  Left in the Jacobian: the tangent tapes (interpreter), the LU solves, `seed_tan` zeroing every tangent register.
+  ~~`seed_tan` zeroing every tangent register per stage~~ (done 2026-12-25: a stage zeroes only the 71 of 316 it
+  reads before writing; 71.4M -> 67.4M, 15.9 -> 14.7 ms). Left in the Jacobian: the tangent tapes (interpreter),
+  the LU solves.
 - From the docs pass (2026-12-25, read, not yet tested): Radau5, BDF and LSODA ignore `SimOptions::controller`
   (`dtmax`, `constant`, the PID coefficients) without an error: honour `dtmax` (SciPy's `max_step` applies to all
   methods) and refuse the rest, with tests. LSODA compares Newton against the raw `newton_tol`, without the RK
