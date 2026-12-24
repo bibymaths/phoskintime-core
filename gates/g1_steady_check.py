@@ -10,6 +10,7 @@ This does not change the gate's outcome.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import subprocess
 from pathlib import Path
@@ -21,10 +22,14 @@ CORE_RUN = ROOT / "target" / "release" / "pktcore-run"
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--work", default=str(ROOT / "runs" / "g1_random_steady"),
+                    help="the --work folder of the gate run whose results are diagnosed")
+    args = ap.parse_args()
     import roadrunner
 
     res = json.loads((ROOT / "gates/results/g1_random_steady.json").read_text())
-    work = ROOT / "runs" / "g1_random_steady"
+    work = Path(args.work)
     rows = []
     for mech in res["results"]:
         bad = [c for c in mech.get("cases", []) if c.get("outcome") == "compared" and not c["ok"]]
@@ -68,7 +73,7 @@ def main():
                    "slowest_eigenvalues_real": [float(x) for x in slow]}
             rows.append(row)
             print(json.dumps(row))
-    doc = {"command": "python -I gates/g1_steady_check.py", "rows": rows,
+    doc = {"command": "python -I gates/g1_steady_check.py --work " + work.relative_to(ROOT).as_posix(), "rows": rows,
            "note": "diagnosis only; the gate's reference stays PhosKinTime's rest state"}
     (ROOT / "gates/results/g1_steady_check.json").write_text(json.dumps(doc, indent=1) + "\n")
 

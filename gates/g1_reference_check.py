@@ -9,6 +9,7 @@ This does not change the gate's outcome: G1's reference is fixed at 1e-10 in ACC
 """
 from __future__ import annotations
 
+import argparse
 import json
 import subprocess
 from pathlib import Path
@@ -30,8 +31,12 @@ def ref(sbml, times, var, rtol, atol):
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--work", default=str(ROOT / "runs" / "g1_random"),
+                    help="the --work folder of the gate run whose results are diagnosed")
+    args = ap.parse_args()
     res = json.loads((ROOT / "gates/results/g1_random.json").read_text())
-    work = ROOT / "runs" / "g1_random"
+    work = Path(args.work)
     out = []
     for mech in res["results"]:
         bad = [c for c in mech.get("cases", []) if c.get("outcome") == "compared" and not c["ok"]]
@@ -64,7 +69,7 @@ def main():
                                         if r["ok"] else None)
                 out.append(row)
                 print(json.dumps(row))
-    doc = {"command": "python -I gates/g1_reference_check.py",
+    doc = {"command": "python -I gates/g1_reference_check.py --work " + work.relative_to(ROOT).as_posix(),
            "note": "distance of each solve to the tightest reference (roadrunner rtol 1e-14, atol 1e-20), relative "
                    "to the trajectory's largest value; diagnosis only, the gate's reference stays at 1e-10",
            "rows": out}

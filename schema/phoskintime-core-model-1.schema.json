@@ -81,7 +81,7 @@
     },
     "breakpoints": {"description": "Times where an input is not smooth (drive knots); the integrator stops there.", "type": "array", "items": {"type": "number"}},
     "state_order": {"description": "PhosKinTime's state order (the System's state_map), when exported from a plan.", "type": "array", "items": {"$ref": "#/$defs/id"}},
-    "steady_state": {"description": "Start from the rest state: the states' initial values are the guess; time is held at t_hold; accepted when max |dy/dt| <= tol, every state >= -tol and the Jacobian (conservation-reduced) is stable.", "type": "object", "required": ["t_hold", "tol"], "additionalProperties": false, "properties": {"t_hold": {"type": "number"}, "tol": {"type": "number", "exclusiveMinimum": 0}}}
+    "steady_state": {"description": "Start from the rest state: the states' initial values are the guess; time is held at t_hold; accepted when max |dy/dt| <= tol, every state >= -tol and the Jacobian (conservation-reduced) is stable. Initial assignments to constants are evaluated again from the rest state and the rest state solved again, until a solve changes no state by more than tol (at most 50 solves).", "type": "object", "required": ["t_hold", "tol"], "additionalProperties": false, "properties": {"t_hold": {"type": "number"}, "tol": {"type": "number", "exclusiveMinimum": 0}}}
   },
   "$defs": {
     "id": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "not": {"const": "time"}},

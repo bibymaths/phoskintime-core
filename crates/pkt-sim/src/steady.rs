@@ -1,8 +1,8 @@
 //! The rest state of a model (PhosKinTime's initial_condition_policy "steady_state_all").
 //!
 //! Time is held at `t_hold` (every reference to time reads it). The blocks are solved in their topological order:
-//! a block's rest state given the rest states of the blocks before it. Each block uses pseudo-transient continuation
-//! (Kelley & Keyes 1998), `(I/h - J) dy = f(y)` with the exact block Jacobian, and the step `h` grows by switched
+//! a block's rest state given the rest states of the blocks before it. Each block uses pseudo-transient continuation,
+//! `(I/h - J) dy = f(y)` with the exact block Jacobian, and the step `h` grows by switched
 //! evolution relaxation (`h <- h * |f_old| / |f_new|`, at least doubled after an accepted step; quartered after a
 //! rejected one) until the iteration is Newton's. A step is a backward-Euler
 //! step of the block's own dynamics, so it keeps every conserved total of the block exactly (the increment lies in
@@ -13,6 +13,11 @@
 //! system is block triangular in the block order, so its eigenvalues are those of the blocks' Jacobians, which are
 //! exact here; above `EIGEN_MAX_STATES` states in one block the check is skipped and reported. The accepted state
 //! is clamped at 0 (as PhosKinTime's `_RestStart` does: an amount cannot be negative).
+//!
+//! A model whose initial assignments set constants (x0 := X, Ptotal0 := P + ΣX) has the rest state of its own
+//! initial assignments (`rest_state_settled`, as PhosKinTime v0.7.4's `SbmlModel._simulate_solve`): the initial
+//! assignments are evaluated again from each rest state and the rest state solved again, until a solve changes no
+//! state by more than `tol`, at most `REST_ITERATIONS` times. A pre-equilibration keeps them from the start (PEtab).
 
 use pkt_kernels::lanes;
 use crate::solver::{Compiled, Work};
@@ -22,6 +27,8 @@ pub const EIGEN_MAX_STATES: usize = 1000;
 const MAX_ITER: usize = 5000;
 const H0: f64 = 1e-2;
 const H_MAX: f64 = 1e15;
+/// As PhosKinTime's `SbmlModel.REST_ITERATIONS`: the rest solves of a model whose initial assignments set constants.
+pub const REST_ITERATIONS: usize = 50;
 
 #[derive(Debug, Clone)]
 pub struct SteadyInfo<const W: usize> {
@@ -235,6 +242,96 @@ impl Compiled {
         w.r[0] = t_save;
         self.refresh(w);
         info
+    }
+
+    /// The rest state of a model whose initial assignments set constants (x0 := X, Ptotal0 := P + ΣX, ...), as
+    /// PhosKinTime's `SbmlModel._simulate_solve`: the rest state is solved, the initial assignments to constants are
+    /// evaluated again from it (the states keep their values: `start(..., keep_state=True)`), and the rest state is
+    /// solved again from there, at most `REST_ITERATIONS` times. A lane is settled when a round changes no state by
+    /// more than `tol` (PhosKinTime's rule); the iteration goes on to `1e-4 tol + 1e-12 |y|` (the precision of the
+    /// rest state itself) while it may. Each lane keeps the round it settled at (lanes stay independent); the
+    /// constants are then those of the accepted state's own initial assignments, at `t0` as at the start.
+    /// Without initial assignments to constants: `rest_state`.
+    pub(crate) fn rest_state_settled<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        t_hold: f64,
+        tol: f64,
+        t0: f64,
+    ) -> SteadyInfo<W> {
+        if self.rest_ia_tape.is_empty() {
+            return self.rest_state(w, t_hold, tol);
+        }
+        let ns = self.n_states();
+        let mut kept = w.r.clone();
+        let mut out: Option<SteadyInfo<W>> = None;
+        let mut frozen = [false; W];
+        let mut iters = 0;
+        for k in 0..REST_ITERATIONS {
+            let y_prev = w.y.clone();
+            if k > 0 {
+                let t_save = w.r[0];
+                w.r[0] = [t0; W];
+                lanes::eval::<W>(&self.rest_ia_tape, &mut w.r);
+                lanes::eval::<W>(&self.const_tape, &mut w.r);
+                w.r[0] = t_save;
+                self.refresh(w);
+            }
+            let info = self.rest_state(w, t_hold, tol);
+            iters += info.iterations;
+            let o = out.get_or_insert_with(|| info.clone());
+            for q in 0..W {
+                if frozen[q] {
+                    continue;
+                }
+                let (mut delta, mut fine) = (0.0f64, true);
+                for i in 0..ns {
+                    let d = (w.y[i][q] - y_prev[i][q]).abs();
+                    delta = delta.max(if d.is_nan() { f64::INFINITY } else { d });
+                    fine &= d <= 1e-4 * tol + 1e-12 * w.y[i][q].abs();
+                }
+                if std::env::var_os("PKTCORE_DEBUG_STEADY").is_some() {
+                    eprintln!("rest round {k} lane {q}: max change {delta:.3e}, accepted {}", info.accepted[q]);
+                }
+                let last = k + 1 == REST_ITERATIONS;
+                if !((fine && delta <= tol) || last || !info.accepted[q]) {
+                    continue;
+                }
+                frozen[q] = true;
+                for (dst, src) in kept.iter_mut().zip(&w.r) {
+                    dst[q] = src[q];
+                }
+                o.accepted[q] = info.accepted[q];
+                o.max_abs_rate[q] = info.max_abs_rate[q];
+                o.min_state[q] = info.min_state[q];
+                o.max_real_eigenvalue[q] = info.max_real_eigenvalue[q];
+                o.reason[q] = info.reason[q].clone();
+                if info.accepted[q] && delta > tol {
+                    o.accepted[q] = false;
+                    o.reason[q] = Some(format!(
+                        "the initial amounts did not settle in {REST_ITERATIONS} solves (the initial assignments \
+                         evaluated again from the rest state; last change {delta:.3e} > {tol:e})"
+                    ));
+                }
+            }
+            if frozen.iter().all(|&f| f) {
+                break;
+            }
+        }
+        // every lane at the round it settled; the constants of its own initial assignments
+        w.r = kept;
+        for (i, &reg) in self.state_regs.iter().enumerate() {
+            w.y[i] = w.r[reg as usize];
+        }
+        let t_save = w.r[0];
+        w.r[0] = [t0; W];
+        lanes::eval::<W>(&self.rest_ia_tape, &mut w.r);
+        lanes::eval::<W>(&self.const_tape, &mut w.r);
+        w.r[0] = t_save;
+        self.refresh(w);
+        let mut o = out.expect("at least one round");
+        o.iterations = iters;
+        o
     }
 
     /// Rates of every state with time held (the time register as set); block by block.

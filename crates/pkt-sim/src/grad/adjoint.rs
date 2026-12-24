@@ -246,15 +246,29 @@ impl Compiled {
         Ok(())
     }
 
-    /// dL/dp of the initial values: pbar += (dy0/dp)^T ȳ0.
+    /// dL/dp of the initial values: pbar += (dy0/dp)^T ȳ0, and the adjoint of each constant an initial assignment
+    /// sets (pbar of it, what the run read) carried to the constants its value reads. The given value of such a
+    /// constant is overwritten at the start: its own entry becomes 0 (as its forward tangent).
     fn init_adj_into<const W: usize>(&self, w: &mut Work<W>, consts: &[[f64; W]], ybar0: &[[f64; W]], pbar: &mut [[f64; W]], t0: f64) -> Result<(), CoreError> {
         self.start(w, Some(consts), t0)?;
         self.zero_adj(w);
         for (i, &reg) in self.state_regs.iter().enumerate() {
             w.r[self.adj_of[&reg] as usize] = ybar0[i];
         }
+        let ia: Vec<usize> = self
+            .ia_const_regs
+            .iter()
+            .map(|r| self.const_regs.iter().position(|c| c == r).expect("an initial assignment's constant"))
+            .collect();
+        for (&c, &reg) in ia.iter().zip(&self.ia_const_regs) {
+            w.r[self.adj_of[&reg] as usize] = pbar[c];
+        }
         lanes::eval::<W>(&self.init_adj, &mut w.r);
         for (c, &reg) in self.const_regs.iter().enumerate() {
+            if ia.contains(&c) {
+                pbar[c] = [0.0; W];
+                continue;
+            }
             let a = self.adj(w, reg);
             for q in 0..W {
                 pbar[c][q] += a[q];

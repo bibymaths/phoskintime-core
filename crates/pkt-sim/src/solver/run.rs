@@ -127,7 +127,13 @@ impl Compiled {
             (None, c) => self.start(&mut w, c, t0)?,
         }
         if let Some((t_hold, tol)) = rest {
-            let info = self.rest_state(&mut w, t_hold, tol);
+            // with a pre-equilibration the initial assignments keep their values from the start (PEtab); a model's own
+            // steady-state start evaluates them again from the rest state (PhosKinTime's steady_state_all)
+            let info = if o.preequilibration.is_some() {
+                self.rest_state(&mut w, t_hold, tol)
+            } else {
+                self.rest_state_settled(&mut w, t_hold, tol, t0)
+            };
             if let Some(q) = info.accepted.iter().position(|&a| !a) {
                 return Err(CoreError::SolveFailed {
                     lane: Some(q),

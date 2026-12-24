@@ -250,7 +250,9 @@ def main() -> int:
     status = "pass" if all(r["outcome"] in ("pass", "refused") for r in results) else "fail"
     out = {"gate": "G1 random θ",
            "command": "python -I gates/g1_random.py" + (f" --draws {args.draws}" if args.draws != 100 else "")
-                      + (f" --policy {args.policy}" if args.policy else ""),
+                      + (f" --policy {args.policy}" if args.policy else "")
+                      + (f" --work {Path(args.work).resolve().relative_to(ROOT).as_posix()}"
+                         if Path(args.work).resolve() != (ROOT / "runs" / "g1_random").resolve() else ""),
            "policy": args.policy or "default",
            "tolerance": {"rel_of_max": TOL_REL, "zero_reference_abs": TOL_ZERO},
            "reference": {"engine": "libroadrunner", "rtol": REF_RTOL, "atol": REF_ATOL},
