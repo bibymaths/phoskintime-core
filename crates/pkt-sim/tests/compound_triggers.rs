@@ -1,0 +1,143 @@
+//! Event triggers `and(<comparison of time>, <conditions of constants>)` (PhosKinTime's steady export:
+//! `and(geq(time, t_rna), lt(preeq_flag, 0.5))`): the conditions gate the event time. Model: A' = kin u − k A,
+//! R' = preeq_flag (A − R) (PhosKinTime's reference state: follows A in the rest phase, frozen in the run), an event at t ≥ t_rna (gated by preeq_flag < 0.5) setting R := A. Checks against the closed form with and
+//! without pre-equilibration (preeq_flag 1 in the rest phase, 0 in the run), a gate that is false (no event), a
+//! falling trigger, lanes with different gates, sensitivities, and the refusals.
+use pkt_sim::integrate::rk::Method;
+use pkt_sim::solver::{Compiled, PreEquilibration, SimOptions};
+
+fn model(trigger: &str) -> Compiled {
+    Compiled::from_json(&format!(
+        r#"{{"format":"phoskintime-core-model/1","id":"ct","source":{{"sbml_sha256":"0"}},
+        "constants":[{{"id":"kin","value":0.6}},{{"id":"k","value":0.4}},{{"id":"u","value":2.0}},
+                     {{"id":"t_rna","value":1.5}},{{"id":"preeq_flag","value":0.0}}],"discrete":[],
+        "states":[{{"id":"A","initial":0.3}},{{"id":"R","initial":0.5}}],"assignments":[],"initial_assignments":[],
+        "reactions":[{{"id":"r_in","rate":["*","kin","u"],"stoichiometry":[["A",1]]}},
+                     {{"id":"r_out","rate":["*","k","A"],"stoichiometry":[["A",-1]]}}],
+        "rate_rules":[{{"target":"R","math":["*","preeq_flag",["-","A","R"]]}}],
+        "events":[{{"id":"ev","trigger":{trigger},"persistent":true,"initial_value":true,"use_values_from_trigger_time":true,
+                    "assignments":[{{"target":"R","math":"A"}}]}}],
+        "observables":[],"breakpoints":[]}}"#
+    ))
+    .unwrap()
+}
+
+const GATED: &str = r#"["and",["geq","time","t_rna"],["lt","preeq_flag",0.5]]"#;
+
+fn opts(m: Method) -> SimOptions {
+    SimOptions { rtol: 1e-10, atol: 1e-12, method: m, ..Default::default() }
+}
+
+fn ci(c: &Compiled, n: &str) -> usize {
+    c.const_ids.iter().position(|x| x == n).unwrap()
+}
+
+#[test]
+fn gated_event_with_and_without_preequilibration() {
+    let c = model(GATED);
+    let (a, r) = (c.reg_of("A").unwrap(), c.reg_of("R").unwrap());
+    let times = [0.0, 1.0, 1.5, 2.0, 4.0];
+    let (kin, k, u) = (0.6f64, 0.4f64, 2.0f64);
+    let a_free = |t: f64| kin * u / k + (0.3 - kin * u / k) * (-k * t).exp();
+    // pre-equilibration in u = 1 with preeq_flag = 1: A(0) = kin/k; then A = (kin/k)(2 − e^{−kt})
+    let a_pre = |t: f64| kin / k * (2.0 - (-k * t).exp());
+    let pre = Some(PreEquilibration { constants: vec![(ci(&c, "u"), 1.0), (ci(&c, "preeq_flag"), 1.0)], tol: 1e-12 });
+    for m in [Method::KenCarp5, Method::Tsit5, Method::Radau5, Method::Bdf, Method::Lsoda] {
+        for (p, af) in [(None, &a_free as &dyn Fn(f64) -> f64), (pre.clone(), &a_pre)] {
+            let o = SimOptions { preequilibration: p.clone(), ..opts(m) };
+            let res = c.simulate::<2>(None, &times, &[a, r], &o).unwrap();
+            for (i, &t) in times.iter().enumerate() {
+                let before = if p.is_some() { kin / k } else { 0.5 };
+                let want_r = if t >= 1.5 { af(1.5) } else { before };
+                for q in 0..2 {
+                    assert!((res.values[i][0][q] - af(t)).abs() < 1e-7, "{m:?} {p:?} A({t})");
+                    assert!((res.values[i][1][q] - want_r).abs() < 1e-7, "{m:?} pre {} R({t}) = {}", p.is_some(), res.values[i][1][q]);
+                }
+            }
+        }
+    }
+    // the flag set in the run (a lane each): no event in the lane with preeq_flag = 1
+    let mut consts: Vec<[f64; 2]> = c.const_default.iter().map(|&v| [v, v]).collect();
+    consts[ci(&c, "preeq_flag")] = [0.0, 1.0];
+    let res = c.simulate::<2>(Some(&consts), &times, &[r], &opts(Method::KenCarp5)).unwrap();
+    assert!((res.values[4][0][0] - a_free(1.5)).abs() < 1e-7);
+    // lane 1 is the model whose event never fires (R follows A by its rate rule)
+    let never = model(r#"["and",["geq","time","t_rna"],["lt","preeq_flag",-1.0]]"#);
+    let alone = never.simulate::<2>(Some(&consts), &times, &[r], &opts(Method::KenCarp5)).unwrap();
+    for i in 0..times.len() {
+        assert!((res.values[i][0][1] - alone.values[i][0][1]).abs() < 1e-12, "{i}");
+    }
+    assert!((res.values[4][0][1] - a_free(1.5)).abs() > 1e-3);
+}
+
+#[test]
+fn gated_falling_trigger_and_several_conditions() {
+    // R := A while time < t_rna (initial value false: fires at t0) and both conditions hold
+    let c = model(r#"["and",["lt","time","t_rna"],["lt","preeq_flag",0.5],["gt","u",1.0]]"#);
+    let r = c.reg_of("R").unwrap();
+    let mut consts: Vec<[f64; 2]> = c.const_default.iter().map(|&v| [v, v]).collect();
+    consts[ci(&c, "u")] = [2.0, 0.5];
+    // initial_value true in the model: a trigger true at t0 does not fire; make one with initial_value false
+    let c0 = Compiled::from_json(
+        &serde_json_free(r#"["and",["lt","time","t_rna"],["lt","preeq_flag",0.5],["gt","u",1.0]]"#),
+    )
+    .unwrap();
+    let res = c0.simulate::<2>(Some(&consts), &[0.0, 1.0], &[r], &opts(Method::KenCarp5)).unwrap();
+    assert_eq!(res.values[0][0][0], 0.3, "fires at t0 where both conditions hold");
+    assert_eq!(res.values[0][0][1], 0.5, "u = 0.5: the gate is false");
+    let res = c.simulate::<2>(Some(&consts), &[0.0, 1.0], &[r], &opts(Method::KenCarp5)).unwrap();
+    assert_eq!(res.values[1][0], [0.5, 0.5], "initial value true: no event");
+}
+
+/// the model with initial_value false
+fn serde_json_free(trigger: &str) -> String {
+    format!(
+        r#"{{"format":"phoskintime-core-model/1","id":"ct","source":{{"sbml_sha256":"0"}},
+        "constants":[{{"id":"kin","value":0.6}},{{"id":"k","value":0.4}},{{"id":"u","value":2.0}},
+                     {{"id":"t_rna","value":1.5}},{{"id":"preeq_flag","value":0.0}}],"discrete":[],
+        "states":[{{"id":"A","initial":0.3}},{{"id":"R","initial":0.5}}],"assignments":[],"initial_assignments":[],
+        "reactions":[{{"id":"r_in","rate":["*","kin","u"],"stoichiometry":[["A",1]]}},
+                     {{"id":"r_out","rate":["*","k","A"],"stoichiometry":[["A",-1]]}}],
+        "rate_rules":[{{"target":"R","math":["*","preeq_flag",["-","A","R"]]}}],
+        "events":[{{"id":"ev","trigger":{trigger},"persistent":true,"initial_value":false,"use_values_from_trigger_time":true,
+                    "assignments":[{{"target":"R","math":"A"}}]}}],
+        "observables":[],"breakpoints":[]}}"#
+    )
+}
+
+#[test]
+fn gated_event_sensitivities() {
+    // dR(t ≥ 1.5)/dkin, dk = those of A(1.5): A = kin u/k + (0.3 − kin u/k) e^{−kt}
+    let c = model(GATED);
+    let r = c.reg_of("R").unwrap();
+    let (kin, k, u, t) = (0.6f64, 0.4f64, 2.0f64, 1.5f64);
+    let x = (-k * t).exp();
+    let d_kin = u / k * (1.0 - x);
+    let d_k = -kin * u / (k * k) * (1.0 - x) - (0.3 - kin * u / k) * t * x;
+    for m in [Method::KenCarp5, Method::Tsit5] {
+        let (_, d) = c.jacobian_lanes::<2>(&[kin, k, u, 1.5, 0.0], &[0, 1], &[0.0, 3.0], &[r], &opts(m)).unwrap();
+        assert!((d[1][0][0] - d_kin).abs() < 1e-7 && (d[1][0][1] - d_k).abs() < 1e-7, "{m:?}: {:?}", d[1][0]);
+        assert_eq!((d[0][0][0], d[0][0][1]), (0.0, 0.0));
+    }
+}
+
+#[test]
+fn refusals() {
+    let bad = |t: &str, why: &str| {
+        let e = Compiled::from_json(&serde_json_free(t)).err().unwrap_or_else(|| panic!("accepted {t}"));
+        assert!(format!("{e:?}").contains(why), "{e:?}");
+    };
+    bad(r#"["and",["geq","time",1.0],["lt","time",2.0]]"#, "other than one comparison of time");
+    bad(r#"["and",["gt","A",1.0],["lt","preeq_flag",0.5]]"#, "other than one comparison of time");
+    bad(r#"["and",["geq","time",1.0],["gt","A",0.5]]"#, "depends on states or time");
+    // a timed change of a constant the gate (or the time) reads
+    let c = model(GATED);
+    for n in ["preeq_flag", "t_rna"] {
+        let e = c
+            .simulate_changes::<1>(None, &[(0.5, vec![(ci(&c, n), [1.0])])], &[0.0, 2.0], &[], &opts(Method::KenCarp5))
+            .unwrap_err();
+        assert!(format!("{e:?}").contains("which the time or trigger of event 'ev' reads"), "{e:?}");
+    }
+    // other constants still change
+    c.simulate_changes::<1>(None, &[(0.5, vec![(ci(&c, "u"), [1.0])])], &[0.0, 2.0], &[], &opts(Method::KenCarp5)).unwrap();
+}

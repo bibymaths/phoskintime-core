@@ -194,6 +194,9 @@ pub(crate) struct TimeEvent {
     pub(crate) assign: Vec<(u32, u32)>,
     /// forward mode: the values' tangents (into `tan_of[value register]`)
     pub(crate) value_jvp: Vec<Ins>,
+    /// the constants the event time reads (its trigger's conditions included): computed once per run, so a timed
+    /// change of one of them is refused
+    pub(crate) consts: Vec<usize>,
 }
 
 /// A compiled model: registers, tapes, blocks.

@@ -97,6 +97,16 @@ impl Compiled {
         if changes.iter().flat_map(|c| &c.1).any(|&(i, _)| i >= self.const_regs.len()) {
             return Err(CoreError::Input("timed change of an unknown constant".into()));
         }
+        if let Some((ev, i)) = changes
+            .iter()
+            .flat_map(|c| &c.1)
+            .find_map(|&(i, _)| self.events.iter().find(|ev| ev.consts.contains(&i)).map(|ev| (ev, i)))
+        {
+            return Err(CoreError::unsupported(
+                format!("a timed change of '{}', which the time or trigger of event '{}' reads", self.const_ids[i], ev.id),
+                &ev.id,
+            ));
+        }
         let mut w = self.work::<W>();
         let t0 = o.t0;
         if !(o.rtol > 0.0 && o.rtol.is_finite()) || !(o.atol >= 0.0 && o.atol.is_finite()) {

@@ -477,9 +477,35 @@ impl Compiled {
             }
         }
         let mut events = Vec::new();
+        let mut ev_reads: Vec<Vec<String>> = Vec::new();
         for ev in &model.events {
             check(&ev.trigger, &format!("event {}", ev.id))?;
-            let (kind, texpr) = match &ev.trigger {
+            // and(a comparison of time, conditions of constants): the conditions do not change during a run (timed
+            // changes of the constants they read are refused), so they gate the event time: T where they hold, and
+            // a time never reached where they do not (+inf rising, -inf falling)
+            let (time_cmp, gate) = match &ev.trigger {
+                Expr::Op(Op::And, args) if args.len() >= 2 => {
+                    let is_time = |a: &Expr| matches!(a, Expr::Op(Op::Geq | Op::Gt | Op::Lt | Op::Leq, x) if x.len() == 2 && x.iter().any(|y| matches!(y, Expr::Sym(s) if s == "time")));
+                    let k: Vec<usize> = (0..args.len()).filter(|&i| is_time(&args[i])).collect();
+                    if k.len() != 1 {
+                        return Err(CoreError::unsupported(
+                            "event trigger 'and' with other than one comparison of time",
+                            &ev.id,
+                        ));
+                    }
+                    let rest: Vec<Expr> = (0..args.len()).filter(|&i| i != k[0]).map(|i| args[i].clone()).collect();
+                    let g = if rest.len() == 1 { rest[0].clone() } else { Expr::Op(Op::And, rest) };
+                    if !free_of(&g, &banned) {
+                        return Err(CoreError::unsupported(
+                            "event trigger condition (besides its time comparison) that depends on states or time",
+                            &ev.id,
+                        ));
+                    }
+                    (&args[k[0]], Some(g))
+                }
+                t => (t, None),
+            };
+            let (kind, texpr) = match time_cmp {
                 Expr::Op(op @ (Op::Geq | Op::Gt | Op::Lt | Op::Leq), args) if args.len() == 2 => {
                     let (l, r) = (&args[0], &args[1]);
                     let lt = matches!(l, Expr::Sym(s) if s == "time");
@@ -507,6 +533,14 @@ impl Compiled {
             if !free_of(&texpr, &banned) {
                 return Err(CoreError::unsupported("event trigger time that depends on states or time", &ev.id));
             }
+            let texpr = match gate {
+                None => texpr,
+                Some(g) => {
+                    let never = if kind == TriggerKind::Rising { f64::INFINITY } else { f64::NEG_INFINITY };
+                    Expr::Op(Op::Piecewise, vec![texpr, g, Expr::Num(never)])
+                }
+            };
+            ev_reads.push(reads(&texpr));
             if !ev.use_values_from_trigger_time {
                 // without a delay the trigger time and the execution time are the same: no difference
             }
@@ -539,6 +573,7 @@ impl Compiled {
                 value_tape,
                 assign,
                 value_jvp: vec![],
+                consts: vec![],
             });
         }
 
@@ -559,6 +594,20 @@ impl Compiled {
             set.sort_unstable();
             set.dedup();
             a_consts[i] = set;
+        }
+        // the constants each event time reads (directly or through assignments)
+        for (ev, rd) in events.iter_mut().zip(&ev_reads) {
+            let mut set = Vec::new();
+            for s in rd {
+                if let Some(&c) = const_index.get(s.as_str()) {
+                    set.push(c);
+                } else if let Some(&k) = a_index.get(s.as_str()) {
+                    set.extend_from_slice(&a_consts[k]);
+                }
+            }
+            set.sort_unstable();
+            set.dedup();
+            ev.consts = set;
         }
         let mut const_reads_blocks: Vec<Vec<usize>> = vec![vec![]; nc];
         for (bp, blk) in blocks.iter().enumerate() {
