@@ -7,7 +7,8 @@ Rust block solver + optimizer for PhosKinTime models. Contract: PhosKinTime issu
 
 1. Never change phoskintime, phoskintime-vis, phoskintime-models, sbmlsim, sbmlsim-core, ptmweave, ptmlink,
    KinOpt, TFOpt, chronosptm. PhosKinTime (gate reference v0.7.4, `aed9450`) is a read-only reference. Needs → `docs/INTEGRATION.md`.
-2. Never push, tag, publish or deploy. Work on `build/v0.1`, commit often.
+2. Never push, tag, publish or deploy unless the owner asks. Work on `develop` (from `main`; `build/v0.1` was
+   fast-forwarded into it and removed, owner 2026-12-24), commit often.
 3. **No data in git.** Nothing from `data/` is committed, packaged, copied into `tests/fixtures/` or uploaded.
    Fixtures are small and invented. `python3 tools/check_no_data.py --staged` before every commit (also CI).
 4. Do not change equations, objective, likelihood, priors, bounds, state/parameter/observable order.
