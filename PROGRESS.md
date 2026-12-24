@@ -126,7 +126,8 @@
     export shape loads; timed changes of constants an event time reads are refused. Under review.
 
 ## Running
-- tmux `g1ss2`: G1 steady_state_all rerun after `706ceaf` (rest state of its own initial assignments), work
+- tmux `g1ss2`: G1 steady_state_all rerun after `706ceaf` + review fixes `2740fe2` (rest state of its own initial
+  assignments; exact tangent solve; acceptance at its own initial assignments), work
   `runs/g1_074_steady_v2`, log `runs/g1_074_steady_v2.log`, result `gates/results/g1_random_steady.json`.
   Before: fail on 25 of 25. Probes on the old exports: site_weighted_activity, two_site_groups, drug_inhibitor rest
   states now agree with PhosKinTime's to every printed digit. Expected to remain failing (reference side, not to be
