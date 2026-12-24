@@ -6,7 +6,11 @@
 //! evolution relaxation (`h <- h * |f_old| / |f_new|`, at least doubled after an accepted step; quartered after a
 //! rejected one) until the iteration is Newton's. A step is a backward-Euler
 //! step of the block's own dynamics, so it keeps every conserved total of the block exactly (the increment lies in
-//! the range of the stoichiometry) and it is drawn to a stable rest point, as a simulation to rest is.
+//! the range of the stoichiometry) and it is drawn to a stable rest point, as a simulation to rest is. Each step is
+//! projected onto that range (the block's orthonormal basis), so the rounding of f along a conservation law is not
+//! multiplied by a large `h`. A block stops when max |f| <= 1e-4 `tol`, after at most `POLISH` further steps that keep
+//! it there: the residual alone does not place a state that only decays (y' = -k y stops at y = 1e-4 tol / k; each
+//! further step divides it by 1 + h k).
 //!
 //! Accepted per lane by PhosKinTime's rule (`System.steady_state_y0` in `model/network.py`): max |dy/dt| <= `tol`, every state >= -`tol`,
 //! and every eigenvalue of the Jacobian, conservation-reduced, with a negative real part. The Jacobian of the whole
@@ -27,6 +31,8 @@ pub const EIGEN_MAX_STATES: usize = 1000;
 const MAX_ITER: usize = 5000;
 const H0: f64 = 1e-2;
 const H_MAX: f64 = 1e15;
+/// Newton steps after the residual met its stop tolerance (see `rest_state`)
+const POLISH: usize = 2;
 /// As PhosKinTime's `SbmlModel.REST_ITERATIONS`: the rest solves of a model whose initial assignments set constants.
 pub const REST_ITERATIONS: usize = 50;
 
@@ -63,6 +69,8 @@ impl Compiled {
             let mut best = [f64::INFINITY; W];
             let mut since_best = [0usize; W];
             let mut fnorm = [f64::INFINITY; W];
+            // Newton steps taken after the residual met `stop_tol` (at most `POLISH`)
+            let mut polish = [0usize; W];
             let mut it = 0;
             loop {
                 // f and J at the current states
@@ -72,9 +80,16 @@ impl Compiled {
                     for i in 0..n {
                         m = m.max(w.r[blk.freg[i] as usize][q].abs());
                     }
-                    // converged four orders of magnitude below the acceptance tolerance
-                    if m <= stop_tol {
-                        done[q] = true;
+                    // converged: the residual four orders of magnitude below the acceptance tolerance, then up to
+                    // `POLISH` more steps. The residual alone does not place every state: one that only decays
+                    // (y' = -k y) stops at y = stop_tol / k, not at its rest state 0; each further step divides
+                    // it by 1 + h k. A step that would leave the residual above `stop_tol` is undone
+                    if m <= stop_tol && !done[q] {
+                        if m == 0.0 || polish[q] >= POLISH {
+                            done[q] = true;
+                        } else {
+                            polish[q] += 1;
+                        }
                     }
                     fnorm[q] = if m.is_nan() { f64::INFINITY } else { m };
                 }
@@ -89,6 +104,23 @@ impl Compiled {
                 }
                 let ok = self.factor_shifted(w, bi, &h);
                 self.solve_shifted(w, bi);
+                // onto the range of the block's stoichiometry (dy <- Z Z^T dy): the step lies there in exact
+                // arithmetic; at a large h the rounding of f along a conservation law would be multiplied by h
+                let r = blk.range_rank;
+                if r < n {
+                    let z = &blk.range_basis;
+                    for q in 0..W {
+                        let mut c = [0.0f64; 64];
+                        let mut cv = Vec::new();
+                        let cs: &mut [f64] = if r <= 64 { &mut c[..r] } else { cv.resize(r, 0.0); &mut cv };
+                        for (k, ck) in cs.iter_mut().enumerate() {
+                            *ck = (0..n).map(|i| z[k * n + i] * w.rhs[i][q]).sum();
+                        }
+                        for i in 0..n {
+                            w.rhs[i][q] = (0..r).map(|k| z[k * n + i] * cs[k]).sum();
+                        }
+                    }
+                }
                 // trial point
                 let mut step_rel = [0.0f64; W];
                 for i in 0..n {
@@ -112,6 +144,12 @@ impl Compiled {
                         let v = w.r[blk.freg[i] as usize][q];
                         m = m.max(v.abs());
                         finite &= v.is_finite() && w.r[blk.sreg[i] as usize][q].is_finite();
+                    }
+                    if polish[q] > 0 && !(finite && m <= stop_tol) {
+                        // a polishing step that lost the residual: undone, and the block is done
+                        restore[q] = true;
+                        done[q] = true;
+                        continue;
                     }
                     // a residual at rounding level is noise: never a reason to reject
                     if !finite || (m > 2.0 * fnorm[q] && m > 100.0 * stop_tol) {

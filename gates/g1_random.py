@@ -40,7 +40,9 @@ SEED = 20261223
 REF_RTOL = REF_ATOL = 1e-10
 TOL_REL = 1e-6
 TOL_ZERO = 1e-12
-CORE_RUN = ROOT / "target" / "release" / "pktcore-run"
+CORE_RUN_DEFAULT = ROOT / "target" / "release" / "pktcore-run"
+# PKTCORE_GATE_BIN: another pktcore-run (a diagnosis next to a running gate); then nothing is built
+CORE_RUN = Path(os.environ.get("PKTCORE_GATE_BIN") or CORE_RUN_DEFAULT)
 
 
 def _examples():
@@ -228,8 +230,9 @@ def main() -> int:
     ap.add_argument("--policy", default="", help="initial_condition_policy for every problem (default: the config's)")
     ap.add_argument("--method", default="", help="the core's method (default: pktcore-run's)")
     args = ap.parse_args()
-    subprocess.run(["cargo", "build", "--release", "-q", "-p", "pkt-cli", "--bin", "pktcore-run"],
-                   cwd=ROOT, check=True)
+    if not os.environ.get("PKTCORE_GATE_BIN"):
+        subprocess.run(["cargo", "build", "--release", "-q", "-p", "pkt-cli", "--bin", "pktcore-run"],
+                       cwd=ROOT, check=True)
     examples = sorted((SRC / "models" / "examples").glob("*.toml"))
     jobs = [(None, f) for f in ("distributive", "sequential", "combinatorial", "saturation")]
     jobs += [(p, None) for p in examples]
