@@ -7,7 +7,7 @@ Per mechanism (one subprocess each; PhosKinTime keeps module state between probl
   search space: ln of the physical value under the log parameterisation, so this is log-uniform there), seed
   20261223 (ACCEPTANCE.md G1); a parameter with an infinite bound keeps its start value (recorded);
 - each θ: ``export_plan`` writes the SBML from the plan at θ and the core model from that SBML;
-- reference: libroadrunner at rtol = atol = 1e-10 on that SBML; core: its default tolerances, 4 lanes, the draws of
+- reference: libroadrunner at rtol = atol = 1e-12 on that SBML; core: its default tolerances, 4 lanes, the draws of
   one mechanism batched (their models differ only in constant values; checked, else run one by one);
 - outputs: every state and every assignment at ``problem.solver_times``; pass per trajectory as in part 1.
 
@@ -37,11 +37,13 @@ sys.path.insert(0, str(ROOT / "python"))
 sys.path.insert(0, str(ROOT / "gates"))
 
 SEED = 20261223
-REF_RTOL = REF_ATOL = 1e-10
+# ACCEPTANCE.md G1 (owner amendments 2026-12-24): reference at rtol = atol = 1e-12 (at 1e-10 it was 1-4e-6 off on
+# kinase_complex); max_t |core - ref| <= TOL_REL max_t |ref| + TOL_ABS, TOL_ABS the larger of the two runs'
+# absolute tolerances (below it one of them does not resolve a difference)
+REF_RTOL = REF_ATOL = 1e-12
+CORE_ATOL = 1e-10  # the core's default atol, which this gate runs at; a run reporting another atol is a core_error
 TOL_REL = 1e-6
-# ACCEPTANCE.md G1 (owner amendment 2026-12-24): max_t |core - ref| <= TOL_REL max_t |ref| + TOL_ABS, TOL_ABS the
-# reference's absolute tolerance (what it resolves); replaces the bound 1e-12 for an identically zero reference
-TOL_ABS = REF_ATOL
+TOL_ABS = max(REF_ATOL, CORE_ATOL)
 CORE_RUN_DEFAULT = ROOT / "target" / "release" / "pktcore-run"
 # PKTCORE_GATE_BIN: another pktcore-run (a diagnosis next to a running gate); then nothing is built
 CORE_RUN = Path(os.environ.get("PKTCORE_GATE_BIN") or CORE_RUN_DEFAULT)
@@ -60,7 +62,7 @@ def reference(sbml: Path, times, variables) -> np.ndarray:
     rr = roadrunner.RoadRunner(str(sbml))
     rr.integrator.relative_tolerance = REF_RTOL
     rr.integrator.absolute_tolerance = REF_ATOL
-    rr.integrator.maximum_num_steps = 1000000
+    rr.integrator.maximum_num_steps = 10**7
     res = np.asarray(rr.simulate(times=list(times), selections=["time", *variables]))
     return res[:, 1:]
 
@@ -190,6 +192,8 @@ def one(path: Path | None, family: str | None, work: Path, n_draws: int, lanes: 
                           [{"name": label, "times": times, "selections": variables}])
                 core_results[label] = out["results"][0]
         rec["core"] = {k: out.get(k) for k in ("isa", "method", "lanes", "rtol", "atol", "core_version")}
+        if out.get("atol") != CORE_ATOL:
+            raise RuntimeError(f"core ran at atol {out.get('atol')}, the gate's floor assumes {CORE_ATOL}")
     except RuntimeError as exc:
         rec.update(outcome="core_error", error=str(exc))
         return rec
@@ -266,7 +270,7 @@ def main() -> int:
            "method": args.method or "default",
            "tolerance": {"rel_of_max": TOL_REL, "abs": TOL_ABS,
                          "rule": "max_t |core - ref| <= rel_of_max * max_t |ref| + abs"},
-           "reference": {"engine": "libroadrunner", "rtol": REF_RTOL, "atol": REF_ATOL},
+           "reference": {"engine": "libroadrunner", "rtol": REF_RTOL, "atol": REF_ATOL}, "core_atol": CORE_ATOL,
            "seed": SEED, "status": status,
            "core_binary_sha256": hashlib.sha256(CORE_RUN.read_bytes()).hexdigest(),
            "summary": {r["mechanism"]: r["outcome"] for r in results}, "results": results}

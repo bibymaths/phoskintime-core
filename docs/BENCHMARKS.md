@@ -8,8 +8,8 @@ None of these timings is G4. G4 needs at least 5 runs per side on an idle machin
 - **What each cell is:** one `pktcore-run` call on one G1 batch (the 101 random-θ draws of one mechanism, 4 lanes,
   rtol = atol = 1e-10), wall time in seconds, median of 7 runs. Methods ran interleaved, the order rotated each
   round. Bold: the fastest method on that row. "lanes solved" is the same for every method on every row.
-- **Binary:** sha256 `a30529518aa1…` = `target/release/pktcore-run` built at `2740fe2` (rest state before
-  `76740e6`/`854a8d4`; default-start runs do not use the rest solve). Results file recorded at `ed01a51`.
+- **Binary:** sha256 `a30529518aa1…` = `target/release/pktcore-run` built by the script at its start from `854a8d4`
+  (the rest solve that projects only its polishing steps). Results file recorded at `ed01a51`.
 - **Machine:** AMD EPYC 7451 24-Core Processor (96 threads), shared with other sessions (load 7.3 before,
   2.0 after). Not G4.
 - **Accuracy is not in this table.** G1 accuracy per method: SDIRK4 (the default) is `gates/results/g1_random.json`
@@ -76,8 +76,8 @@ None of these timings is G4. G4 needs at least 5 runs per side on an idle machin
 | site_weighted_activity_fit_beta | 26/45 | 0.899 | 0.903 | **0.897** | 0.905 |
 | two_site_groups | 95/96 | 4.78 | 0.857 | **0.359** | 1.11 |
 
-Steady-start rows use the `runs/g1_074_steady` batches; their lanes-solved counts are for that binary's rest solve, not the
-current one (`854a8d4`).
+Steady-start rows use the `runs/g1_074_steady` batches; their lanes-solved counts are those of `854a8d4`'s rest solve
+(kinase_complex 94 of 98, where `76740e6` found 59).
 
 ### BDF accuracy (G1, default start, v0.7.4, amended rule)
 

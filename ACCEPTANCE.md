@@ -9,11 +9,13 @@ sbmlsim-core 0.99.0, libroadrunner 2.12.0 (`.ref-env`). libroadrunner is the ref
 
 ## G1 — trajectories
 
-- Reference run: libroadrunner, CVODE, rtol = atol = 1e-10, on the SBML written from the same plan as the core model.
+- Reference run: libroadrunner, CVODE, rtol = atol = 1e-12, on the SBML written from the same plan as the core model
+  (owner amendment 2026-12-24; before it rtol = atol = 1e-10).
 - Pass per trajectory (one state or observable over the output times of one experiment):
-  `max_t |core(t) - ref(t)| <= 1e-6 * max_t |ref(t)| + atol_ref`, `atol_ref` the reference run's absolute
-  tolerance (1e-10 here). An identically 0 reference trajectory is the case `max_t |ref| = 0`. (Owner amendment
-  2026-12-24; before it: 1e-6 of the largest value, and `<= 1e-12` for an identically 0 reference.)
+  `max_t |core(t) - ref(t)| <= 1e-6 * max_t |ref(t)| + atol_floor`, `atol_floor` the larger of the two runs' absolute
+  tolerances (reference 1e-12, core default 1e-10: 1e-10 here). An identically 0 reference trajectory is the case
+  `max_t |ref| = 0`. (Owner amendments 2026-12-24; before them: 1e-6 of the largest value, and `<= 1e-12` for an
+  identically 0 reference; then `atol_floor` = the reference's atol.)
 - A case passes if every trajectory passes; a family passes if every case passes.
 - The core runs at its default tolerance for this gate; the tolerance used is written in the result file.
 - Random θ: 100 draws, uniform inside the bounds in the parameter's own scale (log-uniform where the bounds are
@@ -123,6 +125,21 @@ earlier measurement stays on record.
   The same rule serves `gates/g1_conformance.py`. Earlier result files are rescored from their stored differences
   (`gates/g1_rescore.py`, exact where the list was not cut); a draw whose cut list passes is `undetermined` and its
   mechanism needs a rerun (default start: methylation_chain, 3 draws).
+- 2026-12-24, G1, **owner amendment** (reference tolerance and floor; made after measuring):
+  - The reference runs at rtol = atol = 1e-12 (was 1e-10). The floor `atol_floor` is the larger of the two runs'
+    absolute tolerances (was the reference's): with the reference at 1e-12 and the core at its default 1e-10 the
+    floor stays 1e-10, the value of the earlier amendment. Below the core's own atol its run does not resolve a
+    difference, as below the reference's atol the reference does not.
+  - Not a looser test: the 1e-6 relative bound and the 1e-10 floor are unchanged; the reference is more accurate.
+  Known before the decision (`gates/g1_reference_check.py`, `gates/results/g1_reference_check.json`, the 32
+  trajectories of kinase_complex's 8 failing default-start draws; distance to libroadrunner at rtol 1e-14 / atol
+  1e-20, relative to each trajectory's largest value):
+  - reference at rtol = atol = 1e-10: 1.0e-6 .. 3.8e-6 on every trajectory, so G1 at 1e-6 could not be decided
+    against it; the core at its default (rtol 1e-8, atol 1e-10): 3.8e-9 .. 7.5e-7;
+  - the error is atol's: rtol 1e-12 with atol 1e-10 is still 6.4e-6 off; rtol = atol = 1e-12: 4.4e-8 (23 times below
+    the bound); rtol 1e-12 / atol 1e-14: 5.1e-10.
+  Every G1 result file made at the 1e-10 reference stays as recorded and is superseded by the rerun at 1e-12; it is
+  not rescored (the reference values changed).
 - 2026-12-24, **solver fix that affects the G2 finite-difference reference side** (not a gate tolerance):
   - The implicit RK methods now floor Newton's convergence test at 10 eps / rtol (`rk::newton_tol`, as in SciPy's
     Radau). Without it, the FD reference runs at rtol 1e-13 / atol 1e-16 failed with KenCarp5 at the reference best
