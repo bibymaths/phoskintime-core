@@ -100,4 +100,13 @@ earlier measurement stays on record.
     `tgfb_net_small_k1_saturation` failed at 1.1e-8..2.5e-8. At 1e-12 the reference agrees with the core to about
     1e-12 relative, while at the gate's 1e-10 the reference is off by 1.1e-8. So the difference is the reference's
     own integration error.
+- 2026-12-24, **solver fix that affects the G2 finite-difference reference side** (not a gate tolerance):
+  - The implicit RK methods now floor Newton's convergence test at 10 eps / rtol (`rk::newton_tol`, as in SciPy's
+    Radau). Without it, the FD reference runs at rtol 1e-13 / atol 1e-16 failed with KenCarp5 at the reference best
+    of the k1 combinatorial, sequential and saturation sets ("Newton failed at the smallest step"): corrections of
+    1e-16 cannot change states near 1.
+  - The floor is inactive at rtol >= 2.2e-12 (default newton_tol), so every engine-side run at 1e-10 or 1e-8 is
+    bitwise unchanged.
+  - The FD columns of G2 Jacobian checks made before this fix do not reproduce bitwise. Those result files stay as
+    recorded, and the checks are rerun with the fix before they are cited for this code.
 

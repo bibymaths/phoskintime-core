@@ -582,6 +582,7 @@ impl Compiled {
             }
             let mut iter = 0;
             let mut prev = f64::INFINITY;
+            let ntol = newton_tol(o);
             loop {
                 w.newton_iters += 1;
                 lanes::eval::<W>(&blk.inner_val, &mut w.r);
@@ -618,13 +619,13 @@ impl Compiled {
                     if fresh {
                         return Err(bad);
                     }
-                } else if exact || worst <= o.newton_tol {
+                } else if exact || worst <= ntol {
                     break;
                 } else if iter >= 1 && prev.is_finite() && worst < prev {
                     // contraction at rate theta: the error left is at most theta / (1 - theta) times the last
                     // correction (Hairer & Wanner, IV.8)
                     let theta = worst / prev;
-                    if theta < 0.9 && theta / (1.0 - theta) * worst <= o.newton_tol {
+                    if theta < 0.9 && theta / (1.0 - theta) * worst <= ntol {
                         break;
                     }
                 }
@@ -638,7 +639,7 @@ impl Compiled {
                     if fresh {
                         let mut lanes_bad = [false; W];
                         for q in 0..W {
-                            lanes_bad[q] = bad[q] || !((norm[q] / n as f64).sqrt() <= o.newton_tol);
+                            lanes_bad[q] = bad[q] || !((norm[q] / n as f64).sqrt() <= ntol);
                         }
                         return Err(lanes_bad);
                     }
@@ -686,4 +687,13 @@ pub(crate) fn check(method: Method, tab: Option<&Tableau>, c: &Controller) -> Re
         }
     }
     Ok(())
+}
+
+/// Newton's tolerance on the scaled correction: `newton_tol`, but at least `10 eps / rtol` (the floor of SciPy's
+/// Radau, `scipy/integrate/_ivp/radau.py`: `max(10 * EPS / rtol, ...)`, which `multistep.rs` uses too). Below it
+/// the test asks for a correction under the roundoff of the state (rtol 1e-13 with newton_tol 1e-3 asks for 1e-16
+/// relative, less than half an ulp near 1) and cannot be met. The floor is active only for
+/// rtol < 10 eps / newton_tol (2.2e-12 at the default newton_tol 1e-3); above that the result is unchanged.
+pub(crate) fn newton_tol(o: &SimOptions) -> f64 {
+    o.newton_tol.max(10.0 * f64::EPSILON / o.rtol)
 }

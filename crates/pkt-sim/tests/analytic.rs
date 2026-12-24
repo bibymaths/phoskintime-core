@@ -61,3 +61,38 @@ fn logistic_nonlinear_lanes() {
         assert!((r1.values[i][0][0] - r.values[i][0][0]).abs() < 1e-9);
     }
 }
+
+/// Very tight tolerances (rtol 1e-13, atol 1e-16, as the G2 finite-difference reference uses) on one-state nonlinear
+/// blocks with states just above 1: a Newton correction of ~1e-16 cannot change such a state (below half an ulp), so
+/// the scaled correction stays at ~1.02e-3 against newton_tol 1e-3 and the step fails at every size, unless the test
+/// is floored at 10 eps / rtol (`rk::newton_tol`). Without the floor KenCarp5 fails here ("too many steps"), KenCarp3,
+/// Kvaerno4 and SDIRK4 take 10^4..4*10^4 Newton failures, KenCarp4 and Kvaerno5 are unaffected; with it none fails.
+#[test]
+fn implicit_methods_at_very_tight_tolerances() {
+    use pkt_sim::rk::Method;
+    let n = 12;
+    let states: Vec<String> = (0..n).map(|i| format!(r#"{{"id":"X{i}","initial":1.0}}"#)).collect();
+    let mut consts: Vec<String> = (0..n).map(|i| format!(r#"{{"id":"a{i}","value":{}}}"#, 0.3 + 0.17 * i as f64)).collect();
+    consts.push(r#"{"id":"K","value":1.0000005}"#.into());
+    let reactions: Vec<String> = (0..n)
+        .map(|i| format!(r#"{{"id":"r{i}","rate":["*","a{i}",["*","X{i}",["-",1,["/","X{i}","K"]]]],"stoichiometry":[["X{i}",1]]}}"#))
+        .collect();
+    let c = Compiled::from_json(&model(&states.join(","), &consts.join(","), &reactions.join(","))).unwrap();
+    let times = [0.01, 0.1, 1.0, 10.0];
+    let sel: Vec<u32> = (0..n).map(|i| c.reg_of(&format!("X{i}")).unwrap()).collect();
+    for meth in [Method::KenCarp5, Method::KenCarp4, Method::KenCarp3, Method::Kvaerno5, Method::Kvaerno4, Method::Sdirk4] {
+        let o = SimOptions { rtol: 1e-13, atol: 1e-16, method: meth, ..Default::default() };
+        let r = c.simulate::<1>(None, &times, &sel, &o).unwrap_or_else(|e| panic!("{}: {e:?}", meth.name()));
+        let mut worst = 0.0f64;
+        for (ti, &t) in times.iter().enumerate() {
+            for i in 0..n {
+                let (a, k) = (0.3 + 0.17 * i as f64, 1.0000005f64);
+                let exact = k / (1.0 + (k - 1.0) * (-a * t).exp());
+                worst = worst.max(((r.values[ti][i][0] - exact) / exact).abs());
+            }
+        }
+        eprintln!("{}: worst rel {worst:.1e}", meth.name());
+        assert_eq!(r.newton_failures, 0, "{}: Newton failures", meth.name());
+        assert!(worst < 1e-11, "{}: {worst:e}", meth.name()); // global error, 100 x the local rtol
+    }
+}
