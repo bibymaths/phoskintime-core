@@ -280,6 +280,9 @@ impl Compiled {
         if self.steady.is_some() {
             return Err(CoreError::unsupported("gradient (adjoint) from a steady-state start", "steady_state"));
         }
+        if o.preequilibration.is_some() {
+            return Err(CoreError::unsupported("gradient (adjoint) from a pre-equilibrated start", "preequilibration"));
+        }
         let c: Vec<[f64; W]> = match consts {
             Some(c) => c.to_vec(),
             None => self.const_default.iter().map(|&v| [v; W]).collect(),

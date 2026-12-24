@@ -188,9 +188,13 @@ pub fn main(args: Vec<String>) {
                     let r = p.simulate_x(&x, &mo);
                     ts.push(t.elapsed().as_secs_f64());
                     stats = match r {
-                        Ok(r) => json!({"steps": r.steps, "rejected": r.rejected, "newton_iters": r.newton_iters,
-                                        "jac_evals": r.jac_evals, "factor_secs": r.factor_secs,
-                                        "error": r.lane_errors[0]}),
+                        // summed over the experiments
+                        Ok(rs) => json!({"steps": rs.iter().map(|r| r.steps).sum::<usize>(),
+                                         "rejected": rs.iter().map(|r| r.rejected).sum::<usize>(),
+                                         "newton_iters": rs.iter().map(|r| r.newton_iters).sum::<usize>(),
+                                         "jac_evals": rs.iter().map(|r| r.jac_evals).sum::<usize>(),
+                                         "factor_secs": rs.iter().map(|r| r.factor_secs).sum::<f64>(),
+                                         "error": rs.iter().find_map(|r| r.lane_errors[0].clone())}),
                         Err(e) => json!({"error": format!("{e:?}")}),
                     };
                 }

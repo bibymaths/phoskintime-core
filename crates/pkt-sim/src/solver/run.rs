@@ -105,10 +105,17 @@ impl Compiled {
         if times.windows(2).any(|p| p[1] < p[0]) || times.first().is_some_and(|&t| t < t0) {
             return Err(CoreError::Input("output times must be sorted and not before t0".into()));
         }
-        self.start(&mut w, consts, t0)?;
         let mut steady_info = None;
-        if let Some(spec) = &self.steady {
-            let info = self.rest_state(&mut w, spec.t_hold, spec.tol);
+        let rest = self.rest_phase(o)?;
+        match (&o.preequilibration, consts) {
+            (Some(pre), _) => {
+                let c_run = self.consts_or_default::<W>(consts);
+                self.start(&mut w, Some(&self.pre_consts(&c_run, pre)), t0)?;
+            }
+            (None, c) => self.start(&mut w, c, t0)?,
+        }
+        if let Some((t_hold, tol)) = rest {
+            let info = self.rest_state(&mut w, t_hold, tol);
             if let Some(q) = info.accepted.iter().position(|&a| !a) {
                 return Err(CoreError::SolveFailed {
                     lane: Some(q),
@@ -116,10 +123,13 @@ impl Compiled {
                         "no accepted steady state (initial_condition_policy steady_state_all): {}",
                         info.reason[q].clone().unwrap_or_default()
                     ),
-                    time: spec.t_hold,
+                    time: t_hold,
                 });
             }
             steady_info = Some(info);
+            if let Some(pre) = &o.preequilibration {
+                self.end_preequilibration(&mut w, &self.consts_or_default::<W>(consts), pre);
+            }
         }
         // event times per lane
         let mut ev_time: Vec<[f64; W]> = Vec::with_capacity(self.events.len());
@@ -440,5 +450,56 @@ impl Compiled {
         self.refresh(w);
         let _ = &self.events.iter().map(|e| &e.id).count();
         true
+    }
+}
+
+impl Compiled {
+    /// The rest phase of a run: (time held, acceptance tolerance) of the model's steady-state start or of the
+    /// options' pre-equilibration; both is refused, as are bad overrides.
+    pub(crate) fn rest_phase(&self, o: &SimOptions) -> Result<Option<(f64, f64)>, CoreError> {
+        match (&self.steady, &o.preequilibration) {
+            (Some(_), Some(_)) => Err(CoreError::Input(
+                "pre-equilibration of a model with its own steady_state start (use one of them)".into(),
+            )),
+            (Some(spec), None) => Ok(Some((spec.t_hold, spec.tol))),
+            (None, Some(pre)) => {
+                if !(pre.tol > 0.0 && pre.tol.is_finite()) {
+                    return Err(CoreError::Input(format!("pre-equilibration tolerance {} must be > 0", pre.tol)));
+                }
+                if pre.constants.iter().any(|&(i, v)| i >= self.const_regs.len() || !v.is_finite()) {
+                    return Err(CoreError::Input("pre-equilibration: an unknown constant or a value not finite".into()));
+                }
+                Ok(Some((o.t0, pre.tol)))
+            }
+            (None, None) => Ok(None),
+        }
+    }
+
+    pub(crate) fn consts_or_default<const W: usize>(&self, consts: Option<&[[f64; W]]>) -> Vec<[f64; W]> {
+        match consts {
+            Some(c) => c.to_vec(),
+            None => self.const_default.iter().map(|&v| [v; W]).collect(),
+        }
+    }
+
+    /// The constants of the pre-equilibration phase: the run's with the overrides.
+    pub(crate) fn pre_consts<const W: usize>(&self, c_run: &[[f64; W]], pre: &PreEquilibration) -> Vec<[f64; W]> {
+        let mut c = c_run.to_vec();
+        if c.len() == self.const_regs.len() {
+            for &(i, v) in &pre.constants {
+                c[i] = [v; W];
+            }
+        }
+        c
+    }
+
+    /// After the rest phase: the overridden constants take the run's values, the constants' dependents and the
+    /// assignments are evaluated again at the time and the (rest) states in the registers.
+    pub(crate) fn end_preequilibration<const W: usize>(&self, w: &mut Work<W>, c_run: &[[f64; W]], pre: &PreEquilibration) {
+        for &(i, _) in &pre.constants {
+            w.r[self.const_regs[i] as usize] = c_run[i];
+        }
+        lanes::eval::<W>(&self.const_tape, &mut w.r);
+        self.refresh(w);
     }
 }

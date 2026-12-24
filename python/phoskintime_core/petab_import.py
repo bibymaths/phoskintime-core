@@ -78,14 +78,23 @@ def from_petab(petab_dir: str | Path) -> dict:
     sbml = d / pr["sbml_files"][0]
     model = from_sbml(sbml)
 
-    # conditions: one, without overrides
+    # conditions: numeric values of model constants (not of species, not naming parameters)
     conds = _tsv(d / pr["condition_files"][0])
-    if len(conds) != 1:
-        raise Unsupported(f"{len(conds)} conditions (the core problem takes one)")
-    extra = [k for k, v in conds[0].items() if k not in ("conditionId", "conditionName") and not _empty(v)]
-    if extra:
-        raise Unsupported(f"condition overrides {extra}")
-    cid = conds[0]["conditionId"]
+    if not conds:
+        raise Unsupported("an empty condition table")
+    cond_values: dict[str, dict[str, float]] = {}
+    for c in conds:
+        vals = {}
+        for k, v in c.items():
+            if k in ("conditionId", "conditionName"):
+                continue
+            if _empty(v):
+                raise Unsupported(f"condition {c['conditionId']!r}: an empty value of {k!r}")
+            try:
+                vals[k] = float(v)
+            except ValueError:
+                raise Unsupported(f"condition {c['conditionId']!r}: {k} = {v!r} names a parameter (not yet)") from None
+        cond_values[c["conditionId"]] = vals
 
     # parameters
     par_rows = _tsv(d / spec["parameter_file"])
@@ -108,6 +117,8 @@ def from_petab(petab_dir: str | Path) -> dict:
             if key == "prior" and t not in PRIORS:
                 raise Unsupported(f"objective prior {t!r}", pid)
             p[key] = {"type": t, "parameters": pars}
+        if any(pid in vals for vals in cond_values.values()):
+            raise Unsupported("a parameter of the table that a condition also sets", pid)
         if pid in model_ids and pid not in const_ids:
             raise Unsupported("an estimated or tabled parameter that is not a constant of the model", pid)
         if pid not in model_ids:
@@ -120,6 +131,14 @@ def from_petab(petab_dir: str | Path) -> dict:
     for c in model["constants"]:
         if c["id"] in nominal:
             c["value"] = nominal[c["id"]]
+
+    state_ids = {s["id"] for s in model["states"]}
+    for cid_, vals in cond_values.items():
+        for k in vals:
+            if k in state_ids:
+                raise Unsupported(f"condition {cid_!r} sets the initial value of species {k!r} (not yet)")
+            if k not in const_ids:
+                raise Unsupported(f"condition {cid_!r} sets {k!r}, which is not a constant of the model")
 
     # observables
     obs_rows = _tsv(d / pr["observable_files"][0])
@@ -149,18 +168,32 @@ def from_petab(petab_dir: str | Path) -> dict:
     # measurements
     obs_ids = {o["id"] for o in observables}
     meas = []
+    used = set()
     for r in _tsv(d / pr["measurement_files"][0]):
-        for col in ("observableParameters", "noiseParameters", "preequilibrationConditionId"):
+        for col in ("observableParameters", "noiseParameters"):
             if not _empty(r.get(col)):
                 raise Unsupported(f"measurement column {col}", r["observableId"])
-        if r["simulationConditionId"] != cid:
-            raise Unsupported("measurement of another condition", r["observableId"])
+        sim, pre = r["simulationConditionId"], r.get("preequilibrationConditionId")
+        pre = None if _empty(pre) else pre
+        for c in (sim, pre):
+            if c is not None and c not in cond_values:
+                raise Unsupported(f"measurement of unknown condition {c!r}", r["observableId"])
+        used.add((sim, pre))
         if r["observableId"] not in obs_ids:
             raise Unsupported("measurement of an unknown observable", r["observableId"])
         t = _float(r["time"])
         if not math.isfinite(t):
             raise Unsupported("measurement at infinite time (steady-state data)", r["observableId"])
-        meas.append({"observable": r["observableId"], "time": t, "value": _float(r["measurement"])})
+        m = {"observable": r["observableId"], "time": t, "value": _float(r["measurement"])}
+        m["condition"] = sim
+        if pre is not None:
+            m["preequilibration"] = pre
+        meas.append(m)
+    # one condition without values and no pre-equilibration: the problem without conditions (as before)
+    plain = len(used) <= 1 and all(p is None and not cond_values[s] for s, p in used)
+    if plain:
+        for m in meas:
+            del m["condition"]
 
     files = [sbml, d / spec["parameter_file"], d / pr["condition_files"][0], d / pr["measurement_files"][0],
              d / pr["observable_files"][0]]
@@ -172,6 +205,8 @@ def from_petab(petab_dir: str | Path) -> dict:
         "measurements": meas,
         "t0": 0.0,
     }
+    if not plain:
+        out["conditions"] = [{"id": c, "constants": v} for c, v in cond_values.items()]
     # correlated priors (PhosKinTime pooling fixed_tau: prior_correlation.json beside problem.yaml, read by its
     # load_sbmlsim); the core checks the members (normal priors) and the correlation
     corr = d / "prior_correlation.json"

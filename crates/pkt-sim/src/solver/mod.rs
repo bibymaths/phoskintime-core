@@ -54,6 +54,21 @@ pub struct SimOptions {
     /// bit-identical to `Method::Sdirk4` only while the floor is inactive, rtol >= 10 eps / newton_tol)
     #[doc(hidden)]
     pub legacy_sdirk4: bool,
+    /// Start from a pre-equilibrated state (PEtab's `preequilibrationConditionId`); see [`PreEquilibration`].
+    pub preequilibration: Option<PreEquilibration>,
+}
+
+/// Pre-equilibration: the run starts at the rest state of the model with `constants` overridden (constant index,
+/// value; the same in every lane), its initial assignments evaluated under the overrides, the rest state computed
+/// at `t0` with time held there and accepted at `tol` as the model's steady-state start is ([`crate::steady`]:
+/// max |dy/dt| <= tol, states >= -tol, a stable Jacobian; states clamped at 0). Then the overridden constants take
+/// the run's values and the states keep the rest state. Not with a model that has its own `steady_state` start.
+/// Forward sensitivities take it (the rest state's tangents by the implicit function theorem, under the
+/// overrides); an overridden constant cannot be differentiated; adjoints refuse it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PreEquilibration {
+    pub constants: Vec<(usize, f64)>,
+    pub tol: f64,
 }
 
 impl Default for SimOptions {
@@ -72,6 +87,7 @@ impl Default for SimOptions {
             method: crate::rk::Method::Sdirk4,
             controller: crate::rk::Controller::default(),
             legacy_sdirk4: false,
+            preequilibration: None,
         }
     }
 }
@@ -200,7 +216,7 @@ pub struct Compiled {
     pub assign_regs: Vec<u32>,
     init_tape: Vec<Ins>,
     /// constant assignments (run at the start and at every refresh)
-    const_tape: Vec<Ins>,
+    pub(crate) const_tape: Vec<Ins>,
     pub(crate) time_tape: Vec<Ins>,
     pub(crate) all_tape: Vec<Ins>,
     /// reaction ids (model order) and their rate registers: outputs only (`reg_of(id)`), see `flux_tape`
