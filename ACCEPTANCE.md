@@ -11,8 +11,9 @@ sbmlsim-core 0.99.0, libroadrunner 2.12.0 (`.ref-env`). libroadrunner is the ref
 
 - Reference run: libroadrunner, CVODE, rtol = atol = 1e-10, on the SBML written from the same plan as the core model.
 - Pass per trajectory (one state or observable over the output times of one experiment):
-  `max_t |core(t) - ref(t)| <= 1e-6 * max_t |ref(t)|`.
-  A trajectory that is identically 0 in the reference passes only if the core's is `<= 1e-12` in absolute value.
+  `max_t |core(t) - ref(t)| <= 1e-6 * max_t |ref(t)| + atol_ref`, `atol_ref` the reference run's absolute
+  tolerance (1e-10 here). An identically 0 reference trajectory is the case `max_t |ref| = 0`. (Owner amendment
+  2026-12-24; before it: 1e-6 of the largest value, and `<= 1e-12` for an identically 0 reference.)
 - A case passes if every trajectory passes; a family passes if every case passes.
 - The core runs at its default tolerance for this gate; the tolerance used is written in the result file.
 - Random θ: 100 draws, uniform inside the bounds in the parameter's own scale (log-uniform where the bounds are
@@ -100,6 +101,21 @@ earlier measurement stays on record.
     `tgfb_net_small_k1_saturation` failed at 1.1e-8..2.5e-8. At 1e-12 the reference agrees with the core to about
     1e-12 relative, while at the gate's 1e-10 the reference is off by 1.1e-8. So the difference is the reference's
     own integration error.
+- 2026-12-24, G1, **owner amendment** (a tolerance change, made after measuring; recorded here with what was
+  known): a trajectory passes when `max_t |core - ref| <= 1e-6 max_t |ref| + atol_ref`, `atol_ref` the reference run's
+  absolute tolerance (1e-10 for G1). It replaces the bound `<= 1e-12` for an identically 0 reference and the purely
+  relative test for every other trajectory. The floor is chosen by principle, not from the fails:
+  - it is what the reference resolves: CVODE controls the error of a component to about `atol + rtol |y|`, so near
+    0 a difference below `atol_ref` cannot be confirmed against it;
+  - it comes from the reference's own settings, not from these models: a model in other units, run at another
+    atol, gets that atol (the long-term goal, a general SBML engine);
+  - it is the SBML Test Suite's form (`|expected - actual| <= absolute + relative |expected|`);
+  - additive, no threshold: a trajectory just above a "zero" threshold would still be asked 1e-16 absolute.
+  Known before the decision: G1 default start (v0.7.4) failed 5 of 25 mechanisms on trajectories whose largest
+  values are tiny (absolute differences 1e-12 .. 1e-29; methylation_chain 0.13 relative on values ~1e-24);
+  drug_inhibitor, steady start: the inhibitor's exact rest state is 0, the reference's 8.7e-165 .. 1.1e-7 (44 draws;
+  6 of them above 1e-10, which still fail under the floor). The same rule serves `gates/g1_conformance.py`.
+  Earlier result files are rescored from their stored differences (`gates/g1_rescore.py`) where that is exact.
 - 2026-12-24, **solver fix that affects the G2 finite-difference reference side** (not a gate tolerance):
   - The implicit RK methods now floor Newton's convergence test at 10 eps / rtol (`rk::newton_tol`, as in SciPy's
     Radau). Without it, the FD reference runs at rtol 1e-13 / atol 1e-16 failed with KenCarp5 at the reference best
