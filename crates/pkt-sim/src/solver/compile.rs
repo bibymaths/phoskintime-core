@@ -1,0 +1,748 @@
+//! Compiling a model: tapes, blocks (strongly connected components), events, sensitivity tapes.
+
+use super::*;
+
+/// Orthonormal basis of the range of the block's stoichiometry (rows: the block's states, columns: every reaction or
+/// rate rule that changes one of them), column-major n x r, and its rank r.
+pub(crate) fn range_of(cols: &[Vec<(usize, f64)>], comp: &[usize]) -> (Vec<f64>, usize) {
+    let n = comp.len();
+    let pos: HashMap<usize, usize> = comp.iter().enumerate().map(|(i, &s)| (s, i)).collect();
+    let local: Vec<Vec<(usize, f64)>> = cols
+        .iter()
+        .map(|c| c.iter().filter_map(|&(s, v)| pos.get(&s).map(|&i| (i, v))).collect::<Vec<_>>())
+        .filter(|c: &Vec<(usize, f64)>| !c.is_empty())
+        .collect();
+    if local.is_empty() {
+        return (vec![], 0);
+    }
+    let m = local.len();
+    let mut a = faer::Mat::<f64>::zeros(n, m);
+    for (j, c) in local.iter().enumerate() {
+        for &(i, v) in c {
+            a[(i, j)] += v;
+        }
+    }
+    let svd = match a.thin_svd() {
+        Ok(s) => s,
+        Err(_) => return (identity(n), n),
+    };
+    let sv = svd.S().column_vector();
+    let smax = (0..sv.nrows()).map(|i| sv[i]).fold(0.0f64, f64::max);
+    let tol = smax * (n.max(m) as f64) * f64::EPSILON * 16.0;
+    let r = (0..sv.nrows()).filter(|&i| sv[i] > tol).count();
+    if r == n {
+        return (identity(n), n);
+    }
+    let u = svd.U();
+    let mut basis = vec![0.0; n * r];
+    for j in 0..r {
+        for i in 0..n {
+            basis[j * n + i] = u[(i, j)];
+        }
+    }
+    (basis, r)
+}
+
+pub(crate) fn identity(n: usize) -> Vec<f64> {
+    let mut b = vec![0.0; n * n];
+    for i in 0..n {
+        b[i * n + i] = 1.0;
+    }
+    b
+}
+
+pub(crate) fn reads(e: &Expr) -> Vec<String> {
+    let mut v = Vec::new();
+    e.symbols(&mut v);
+    v.into_iter().map(|s| s.to_string()).collect()
+}
+
+/// Topological order of named items by the names they read (only names in `items` count). Err: a cycle.
+pub(crate) fn topo(items: &[(String, Vec<String>)]) -> Result<Vec<usize>, String> {
+    let idx: HashMap<&str, usize> = items.iter().enumerate().map(|(i, (n, _))| (n.as_str(), i)).collect();
+    let mut state = vec![0u8; items.len()];
+    let mut order = Vec::with_capacity(items.len());
+    for start in 0..items.len() {
+        if state[start] != 0 {
+            continue;
+        }
+        let mut stack: Vec<(usize, usize)> = vec![(start, 0)];
+        state[start] = 1;
+        while let Some(&mut (v, ref mut pos)) = stack.last_mut() {
+            let deps = &items[v].1;
+            if *pos < deps.len() {
+                let d = &deps[*pos];
+                *pos += 1;
+                if let Some(&w) = idx.get(d.as_str()) {
+                    if w == v {
+                        return Err(items[v].0.clone());
+                    }
+                    match state[w] {
+                        0 => {
+                            state[w] = 1;
+                            stack.push((w, 0));
+                        }
+                        1 => return Err(format!("{} -> {}", items[v].0, items[w].0)),
+                        _ => {}
+                    }
+                }
+            } else {
+                state[v] = 2;
+                order.push(v);
+                stack.pop();
+            }
+        }
+    }
+    Ok(order)
+}
+
+/// Is `e` free of `time` and of every name in `banned`?
+pub(crate) fn free_of(e: &Expr, banned: &HashSet<&str>) -> bool {
+    reads(e).iter().all(|s| s != "time" && !banned.contains(s.as_str()))
+}
+
+impl Compiled {
+    pub fn new(model: &Model) -> Result<Compiled, CoreError> {
+        // faer runs sequentially inside a solve: parallelism is across batches, so results do not depend on threads
+        faer::set_global_parallelism(faer::Par::Seq);
+        let mut regs = Regs::default();
+        let time = regs.named("time");
+        debug_assert_eq!(time, 0);
+        let mut defined: HashSet<String> = HashSet::new();
+        let mut def = |n: &str, what: &str| -> Result<(), CoreError> {
+            if n == "time" || !defined.insert(n.to_string()) {
+                return Err(CoreError::Invalid(format!("{what} '{n}' defined twice or reserved")));
+            }
+            Ok(())
+        };
+        let ia_targets: HashSet<&str> = model.initial_assignments.iter().map(|a| a.target.as_str()).collect();
+        let val = |v: Option<f64>, id: &str| -> Result<f64, CoreError> {
+            match v {
+                Some(x) => Ok(x),
+                None if ia_targets.contains(id) => Ok(f64::NAN),
+                None => Err(CoreError::unsupported("value not set and no initial assignment", id)),
+            }
+        };
+        let mut const_ids = vec![];
+        let mut const_regs = vec![];
+        let mut const_default = vec![];
+        for c in &model.constants {
+            def(&c.id, "constant")?;
+            const_ids.push(c.id.clone());
+            const_regs.push(regs.named(&c.id));
+            const_default.push(val(c.value, &c.id)?);
+        }
+        let (mut discrete_ids, mut discrete_regs, mut discrete_default) = (vec![], vec![], vec![]);
+        for c in &model.discrete {
+            def(&c.id, "discrete")?;
+            discrete_ids.push(c.id.clone());
+            discrete_regs.push(regs.named(&c.id));
+            discrete_default.push(val(c.value, &c.id)?);
+        }
+        let (mut state_ids, mut state_regs, mut state_default) = (vec![], vec![], vec![]);
+        for s in &model.states {
+            def(&s.id, "state")?;
+            state_ids.push(s.id.clone());
+            state_regs.push(regs.named(&s.id));
+            state_default.push(val(s.initial, &s.id)?);
+        }
+        let ns = state_ids.len();
+        let state_index: HashMap<&str, usize> = state_ids.iter().enumerate().map(|(i, s)| (s.as_str(), i)).collect();
+        for a in &model.assignments {
+            def(&a.target, "assignment")?;
+            regs.named(&a.target);
+        }
+        let assign_ids: Vec<String> = model.assignments.iter().map(|a| a.target.clone()).collect();
+        let assign_regs: Vec<u32> = assign_ids.iter().map(|a| regs.get(a).unwrap()).collect();
+        // every symbol read must be defined
+        let names: HashSet<String> = regs.names.keys().cloned().collect();
+        let known = |s: &str| names.contains(s);
+        let check = |e: &Expr, at: &str| -> Result<(), CoreError> {
+            for s in reads(e) {
+                if !known(&s) {
+                    return Err(CoreError::Invalid(format!("{at}: unknown symbol '{s}'")));
+                }
+            }
+            Ok(())
+        };
+        for a in &model.assignments {
+            check(&a.math, &format!("assignment {}", a.target))?;
+        }
+
+        // assignments in dependency order
+        let a_items: Vec<(String, Vec<String>)> =
+            model.assignments.iter().map(|a| (a.target.clone(), reads(&a.math))).collect();
+        let a_order = topo(&a_items).map_err(|c| CoreError::unsupported("cycle of assignment rules", c))?;
+        let a_index: HashMap<&str, usize> = assign_ids.iter().enumerate().map(|(i, s)| (s.as_str(), i)).collect();
+        // states each assignment reads (transitively)
+        let mut a_states: Vec<Vec<usize>> = vec![vec![]; assign_ids.len()];
+        for &i in &a_order {
+            let mut set: Vec<usize> = Vec::new();
+            for s in &a_items[i].1 {
+                if let Some(&j) = state_index.get(s.as_str()) {
+                    set.push(j);
+                } else if let Some(&k) = a_index.get(s.as_str()) {
+                    set.extend_from_slice(&a_states[k]);
+                }
+            }
+            set.sort_unstable();
+            set.dedup();
+            a_states[i] = set;
+        }
+
+        // the rate of every state
+        let mut terms: Vec<Vec<Expr>> = vec![vec![]; ns];
+        for r in &model.reactions {
+            check(&r.rate, &format!("reaction {}", r.id))?;
+            for (sp, st) in &r.stoichiometry {
+                let &j = state_index
+                    .get(sp.as_str())
+                    .ok_or_else(|| CoreError::Invalid(format!("reaction {}: '{sp}' is no state", r.id)))?;
+                if *st == 0.0 {
+                    continue;
+                }
+                let term = if *st == 1.0 {
+                    r.rate.clone()
+                } else if *st == -1.0 {
+                    Expr::Op(Op::Neg, vec![r.rate.clone()])
+                } else {
+                    Expr::Op(Op::Mul, vec![Expr::Num(*st), r.rate.clone()])
+                };
+                terms[j].push(term);
+            }
+        }
+        let mut rate_rule_of: Vec<bool> = vec![false; ns];
+        for rr in &model.rate_rules {
+            check(&rr.math, &format!("rate rule {}", rr.target))?;
+            let &j = state_index
+                .get(rr.target.as_str())
+                .ok_or_else(|| CoreError::Invalid(format!("rate rule of '{}', which is no state", rr.target)))?;
+            if rate_rule_of[j] || !terms[j].is_empty() {
+                return Err(CoreError::unsupported("state with a rate rule and reactions or two rate rules", &rr.target));
+            }
+            rate_rule_of[j] = true;
+            terms[j].push(rr.math.clone());
+        }
+        // stoichiometry columns: one per reaction (its coefficients per state), one per rate rule (a unit column)
+        let mut stoich_cols: Vec<Vec<(usize, f64)>> = Vec::new();
+        for r in &model.reactions {
+            let col: Vec<(usize, f64)> = r
+                .stoichiometry
+                .iter()
+                .filter(|(_, st)| *st != 0.0)
+                .filter_map(|(sp, st)| state_index.get(sp.as_str()).map(|&j| (j, *st)))
+                .collect();
+            if !col.is_empty() {
+                stoich_cols.push(col);
+            }
+        }
+        for (j, &rr) in rate_rule_of.iter().enumerate() {
+            if rr {
+                stoich_cols.push(vec![(j, 1.0)]);
+            }
+        }
+        let rhs: Vec<Expr> = terms
+            .into_iter()
+            .map(|t| match t.len() {
+                0 => Expr::Num(0.0),
+                1 => t.into_iter().next().unwrap(),
+                _ => Expr::Op(Op::Add, t),
+            })
+            .collect();
+        // state dependency graph
+        let mut adj: Vec<Vec<usize>> = vec![vec![]; ns];
+        for (i, e) in rhs.iter().enumerate() {
+            let mut set = Vec::new();
+            for s in reads(e) {
+                if let Some(&j) = state_index.get(s.as_str()) {
+                    set.push(j);
+                } else if let Some(&k) = a_index.get(s.as_str()) {
+                    set.extend_from_slice(&a_states[k]);
+                }
+            }
+            set.sort_unstable();
+            set.dedup();
+            adj[i] = set;
+        }
+        let comps = sccs(&adj);
+        let mut block_of_state = vec![0usize; ns];
+        for (b, comp) in comps.iter().enumerate() {
+            for &s in comp {
+                block_of_state[s] = b;
+            }
+        }
+        // home block of an assignment: the last block among the states it reads (None: no state)
+        let home: Vec<Option<usize>> =
+            a_states.iter().map(|st| st.iter().map(|&s| block_of_state[s]).max()).collect();
+
+        // constant assignments: read only constants (transitively through other constant assignments), no state, no
+        // time, no discrete variable. Their values are set by the init tape at the start and by `refresh` after timed
+        // changes and events (the only ways a constant changes), so the per-step time tape leaves them out; the same
+        // operations on the same inputs: the same bits.
+        let const_names: HashSet<&str> = const_ids.iter().map(|s| s.as_str()).collect();
+        let mut const_assign = vec![false; model.assignments.len()];
+        for &i in &a_order {
+            const_assign[i] = home[i].is_none()
+                && reads(&model.assignments[i].math).iter().all(|s| {
+                    const_names.contains(s.as_str()) || a_index.get(s.as_str()).is_some_and(|&k| const_assign[k])
+                });
+        }
+        // time tape: assignments that read no state; `time_tape` per step (without the constant ones), `time_tape_full`
+        // for the derivative tapes (their tangents and adjoints are built from all of them)
+        // `const_tape`: the constant assignments alone, run at the start and at every refresh (its temporaries are
+        // read by the tangent tapes, which do not recompute the primal values)
+        let mut time_tape = vec![];
+        let mut time_tape_full = vec![];
+        let mut const_tape = vec![];
+        for (kind, tape) in [(0, &mut time_tape), (1, &mut time_tape_full), (2, &mut const_tape)] {
+            let mut b = Builder::new(&mut regs);
+            for &i in &a_order {
+                let take = match kind {
+                    0 => home[i].is_none() && !const_assign[i],
+                    1 => home[i].is_none(),
+                    _ => const_assign[i],
+                };
+                if take {
+                    let r = b.expr(&model.assignments[i].math, &format!("assignment {}", assign_ids[i]))?;
+                    b.store(assign_regs[i], r);
+                }
+            }
+            *tape = b.finish();
+        }
+
+        // all assignments (outputs, after events)
+        let mut b = Builder::new(&mut regs);
+        for &i in &a_order {
+            let r = b.expr(&model.assignments[i].math, &format!("assignment {}", assign_ids[i]))?;
+            b.store(assign_regs[i], r);
+        }
+        let all_tape = b.finish();
+
+        // derivative registers
+        let freg: Vec<u32> = (0..ns).map(|i| regs.named(&format!("__d_{}", state_ids[i]))).collect();
+
+        let mut blocks = Vec::with_capacity(comps.len());
+        let mut max_block = 1;
+        for (bp, comp) in comps.iter().enumerate() {
+            let n = comp.len();
+            max_block = max_block.max(n);
+            // assignments the block's rates need (transitively) whose home is this block
+            let mut need: HashSet<usize> = HashSet::new();
+            let mut stack: Vec<usize> = vec![];
+            for &s in comp {
+                for sym in reads(&rhs[s]) {
+                    if let Some(&k) = a_index.get(sym.as_str()) {
+                        stack.push(k);
+                    }
+                }
+            }
+            while let Some(k) = stack.pop() {
+                if home[k] == Some(bp) && need.insert(k) {
+                    for sym in &a_items[k].1 {
+                        if let Some(&k2) = a_index.get(sym.as_str()) {
+                            stack.push(k2);
+                        }
+                    }
+                }
+            }
+            let sreg: Vec<u32> = comp.iter().map(|&s| state_regs[s]).collect();
+            let bfreg: Vec<u32> = comp.iter().map(|&s| freg[s]).collect();
+            // values
+            let mut b = Builder::new(&mut regs);
+            for &i in &a_order {
+                if need.contains(&i) {
+                    let r = b.expr(&model.assignments[i].math, &assign_ids[i])?;
+                    b.store(assign_regs[i], r);
+                }
+            }
+            for (k, &s) in comp.iter().enumerate() {
+                let r = b.expr(&rhs[s], &format!("rate of {}", state_ids[s]))?;
+                b.store(bfreg[k], r);
+            }
+            let inner_val = b.finish();
+            let deg = degrees(&inner_val, &sreg, &regs);
+            let linear = bfreg.iter().all(|r| deg.get(r).copied().unwrap_or(0) <= 1);
+            // values and the exact block Jacobian
+            let mut b = Builder::new(&mut regs);
+            for &i in &a_order {
+                if need.contains(&i) {
+                    let r = b.expr(&model.assignments[i].math, &assign_ids[i])?;
+                    b.store(assign_regs[i], r);
+                }
+            }
+            for (k, &s) in comp.iter().enumerate() {
+                let r = b.expr(&rhs[s], &format!("rate of {}", state_ids[s]))?;
+                b.store(bfreg[k], r);
+            }
+            let primal_end = b.ins.len();
+            let one = b.lit(1.0);
+            let mut jent: Vec<(u32, u32)> = Vec::new();
+            let mut jreg: Vec<u32> = Vec::new();
+            for (j, &sj) in sreg.iter().enumerate() {
+                let seed: HashMap<u32, u32> = [(sj, one)].into_iter().collect();
+                let t = b.tangent(0..primal_end, &seed);
+                for (i, &fi) in bfreg.iter().enumerate() {
+                    if let Some(&src) = t.get(&fi) {
+                        // an entry that folded to the literal 0 is structurally zero
+                        if b.regs.literal_value(src) == Some(0.0) {
+                            continue;
+                        }
+                        let dst = b.regs.alloc();
+                        b.store(dst, src);
+                        jent.push((i as u32, j as u32));
+                        jreg.push(dst);
+                    }
+                }
+            }
+            let inner_jac = b.finish();
+            let mut vars: Vec<u32> = vec![0];
+            vars.extend_from_slice(&state_regs);
+            vars.extend_from_slice(&assign_regs);
+            let jdeg = degrees(&inner_jac, &vars, &regs);
+            let jac_const = jreg.iter().all(|r| jdeg.get(r).copied().unwrap_or(0) == 0);
+            let sparse = if n > DENSE_MAX { Some(SparseBlock::new(n, &jent)?) } else { None };
+            let (range_basis, range_rank) = range_of(&stoich_cols, comp);
+            // post: every assignment whose home is this block, at the block's final values
+            let mut b = Builder::new(&mut regs);
+            for &i in &a_order {
+                if home[i] == Some(bp) {
+                    let r = b.expr(&model.assignments[i].math, &assign_ids[i])?;
+                    b.store(assign_regs[i], r);
+                }
+            }
+            let post = b.finish();
+            blocks.push(Block {
+                states: comp.clone(),
+                linear,
+                jac_const,
+                sreg,
+                freg: bfreg,
+                jent,
+                jreg,
+                inner_jac,
+                inner_val,
+                post,
+                sparse,
+                range_basis,
+                range_rank,
+                val_adj: vec![],
+                post_adj: vec![],
+                val_jvp: vec![],
+                post_jvp: vec![],
+            });
+        }
+
+        // initial values: initial assignments and assignment rules at t0, in their joint dependency order
+        let mut items: Vec<(String, Vec<String>)> = Vec::new();
+        let mut item_expr: Vec<(u32, Expr)> = Vec::new();
+        let mut ia_seen = HashSet::new();
+        for ia in &model.initial_assignments {
+            check(&ia.math, &format!("initial assignment {}", ia.target))?;
+            let reg = regs
+                .get(&ia.target)
+                .filter(|_| !a_index.contains_key(ia.target.as_str()))
+                .ok_or_else(|| CoreError::Invalid(format!("initial assignment to '{}'", ia.target)))?;
+            if !ia_seen.insert(ia.target.clone()) {
+                return Err(CoreError::Invalid(format!("two initial assignments to '{}'", ia.target)));
+            }
+            items.push((ia.target.clone(), reads(&ia.math)));
+            item_expr.push((reg, ia.math.clone()));
+        }
+        for (i, a) in model.assignments.iter().enumerate() {
+            items.push((a.target.clone(), a_items[i].1.clone()));
+            item_expr.push((assign_regs[i], a.math.clone()));
+        }
+        let order = topo(&items).map_err(|c| CoreError::unsupported("cycle of initial assignments and rules", c))?;
+        let mut b = Builder::new(&mut regs);
+        for &k in &order {
+            let (reg, e) = &item_expr[k];
+            let r = b.expr(e, &items[k].0)?;
+            b.store(*reg, r);
+        }
+        let init_tape = b.finish();
+
+        // events: triggers that compare time with an expression of constants (time events)
+        let state_names: HashSet<&str> = state_ids.iter().map(|s| s.as_str()).collect();
+        let mut banned: HashSet<&str> = state_names.clone();
+        for (i, a) in assign_ids.iter().enumerate() {
+            if !a_states[i].is_empty() {
+                banned.insert(a.as_str());
+            }
+        }
+        let mut events = Vec::new();
+        for ev in &model.events {
+            check(&ev.trigger, &format!("event {}", ev.id))?;
+            let (kind, texpr) = match &ev.trigger {
+                Expr::Op(op @ (Op::Geq | Op::Gt | Op::Lt | Op::Leq), args) if args.len() == 2 => {
+                    let (l, r) = (&args[0], &args[1]);
+                    let lt = matches!(l, Expr::Sym(s) if s == "time");
+                    let rt = matches!(r, Expr::Sym(s) if s == "time");
+                    match (lt, rt, op) {
+                        (true, false, Op::Geq | Op::Gt) => (TriggerKind::Rising, r.clone()),
+                        (true, false, Op::Lt | Op::Leq) => (TriggerKind::Falling, r.clone()),
+                        (false, true, Op::Leq | Op::Lt) => (TriggerKind::Rising, l.clone()),
+                        (false, true, Op::Geq | Op::Gt) => (TriggerKind::Falling, l.clone()),
+                        _ => {
+                            return Err(CoreError::unsupported(
+                                "event trigger other than a comparison of time with a constant expression",
+                                &ev.id,
+                            ))
+                        }
+                    }
+                }
+                _ => {
+                    return Err(CoreError::unsupported(
+                        "event trigger other than a comparison of time with a constant expression",
+                        &ev.id,
+                    ))
+                }
+            };
+            if !free_of(&texpr, &banned) {
+                return Err(CoreError::unsupported("event trigger time that depends on states or time", &ev.id));
+            }
+            if !ev.use_values_from_trigger_time {
+                // without a delay the trigger time and the execution time are the same: no difference
+            }
+            let mut b = Builder::new(&mut regs);
+            let tr = b.expr(&texpr, &ev.id)?;
+            let time_reg = b.regs.alloc();
+            b.store(time_reg, tr);
+            let time_tape = b.finish();
+            let mut b = Builder::new(&mut regs);
+            let mut assign = Vec::new();
+            for a in &ev.assignments {
+                check(&a.math, &format!("event {}", ev.id))?;
+                let target = b
+                    .regs
+                    .get(&a.target)
+                    .filter(|_| !a_index.contains_key(a.target.as_str()))
+                    .ok_or_else(|| CoreError::Invalid(format!("event {} assigns '{}'", ev.id, a.target)))?;
+                let v = b.expr(&a.math, &ev.id)?;
+                let keep = b.regs.alloc();
+                b.store(keep, v);
+                assign.push((target, keep));
+            }
+            let value_tape = b.finish();
+            events.push(TimeEvent {
+                id: ev.id.clone(),
+                kind,
+                time_tape,
+                time_reg,
+                initial_value: ev.initial_value,
+                value_tape,
+                assign,
+                value_jvp: vec![],
+            });
+        }
+
+        // which blocks a constant reaches (it is read by the rates of a block, or by an assignment they read), and
+        // whether it changes the initial values
+        let nc = const_ids.len();
+        let const_index: HashMap<&str, usize> = const_ids.iter().enumerate().map(|(i, s)| (s.as_str(), i)).collect();
+        let mut a_consts: Vec<Vec<usize>> = vec![vec![]; assign_ids.len()];
+        for &i in &a_order {
+            let mut set = Vec::new();
+            for s in &a_items[i].1 {
+                if let Some(&c) = const_index.get(s.as_str()) {
+                    set.push(c);
+                } else if let Some(&k) = a_index.get(s.as_str()) {
+                    set.extend_from_slice(&a_consts[k]);
+                }
+            }
+            set.sort_unstable();
+            set.dedup();
+            a_consts[i] = set;
+        }
+        let mut const_reads_blocks: Vec<Vec<usize>> = vec![vec![]; nc];
+        for (bp, blk) in blocks.iter().enumerate() {
+            let mut set: HashSet<usize> = HashSet::new();
+            for &s in &blk.states {
+                for sym in reads(&rhs[s]) {
+                    if let Some(&c) = const_index.get(sym.as_str()) {
+                        set.insert(c);
+                    } else if let Some(&k) = a_index.get(sym.as_str()) {
+                        set.extend(a_consts[k].iter().copied());
+                    }
+                }
+            }
+            for c in set {
+                const_reads_blocks[c].push(bp);
+            }
+        }
+        let mut const_reads_init = vec![false; nc];
+        for ia in &model.initial_assignments {
+            for sym in reads(&ia.math) {
+                if let Some(&c) = const_index.get(sym.as_str()) {
+                    const_reads_init[c] = true;
+                } else if let Some(&k) = a_index.get(sym.as_str()) {
+                    for &c in &a_consts[k] {
+                        const_reads_init[c] = true;
+                    }
+                }
+            }
+        }
+        for ev in &model.events {
+            for e in std::iter::once(&ev.trigger).chain(ev.assignments.iter().map(|a| &a.math)) {
+                for sym in reads(e) {
+                    if let Some(&c) = const_index.get(sym.as_str()) {
+                        const_reads_init[c] = true; // conservative: an event's constants change the run from t0
+                    }
+                }
+            }
+        }
+
+        // reverse-mode tapes (vector-Jacobian products over the blocks, for the adjoints)
+        let mut adj_of: HashMap<u32, u32> = HashMap::new();
+        let mut adj_regs = vec![];
+        for &r in state_regs.iter().chain(&assign_regs).chain(&const_regs).chain(&freg) {
+            let a = regs.named(&format!("__adj{r}"));
+            adj_of.insert(r, a);
+            adj_regs.push(a);
+        }
+        let const_set: HashSet<u32> = const_regs.iter().copied().collect();
+        let time_assign: Vec<u32> = a_order.iter().filter(|&&i| home[i].is_none()).map(|&i| assign_regs[i]).collect();
+        for (bp, blk) in blocks.iter_mut().enumerate() {
+            let own: HashSet<u32> = blk.sreg.iter().copied().collect();
+            let mut b = Builder::new(&mut regs);
+            b.ins = blk.inner_val.clone();
+            let n = b.ins.len();
+            let seeds: Vec<(u32, u32)> = blk.freg.iter().map(|&f| (f, adj_of[&f])).collect();
+            b.adjoint(0..n, &seeds, &|r| if own.contains(&r) { None } else { adj_of.get(&r).copied() });
+            blk.val_adj = b.finish();
+            let mut b = Builder::new(&mut regs);
+            b.ins = blk.post.clone();
+            let n = b.ins.len();
+            let seeds: Vec<(u32, u32)> = a_order
+                .iter()
+                .filter(|&&i| home[i] == Some(bp))
+                .map(|&i| (assign_regs[i], adj_of[&assign_regs[i]]))
+                .collect();
+            b.adjoint(0..n, &seeds, &|r| adj_of.get(&r).copied());
+            blk.post_adj = b.finish();
+        }
+        let mut b = Builder::new(&mut regs);
+        b.ins = time_tape_full.clone();
+        let n = b.ins.len();
+        let seeds: Vec<(u32, u32)> = time_assign.iter().map(|&r| (r, adj_of[&r])).collect();
+        b.adjoint(0..n, &seeds, &|r| adj_of.get(&r).copied());
+        let time_adj = b.finish();
+        let mut b = Builder::new(&mut regs);
+        b.ins = init_tape.clone();
+        let n = b.ins.len();
+        let seeds: Vec<(u32, u32)> = state_regs.iter().map(|&r| (r, adj_of[&r])).collect();
+        b.adjoint(0..n, &seeds, &|r| if const_set.contains(&r) { adj_of.get(&r).copied() } else { None });
+        let init_adj = b.finish();
+
+        // forward-mode tapes (Jacobian-vector products, for the forward sensitivities)
+        let mut tan_of: HashMap<u32, u32> = HashMap::new();
+        let mut tan_regs = vec![];
+        let event_values: Vec<u32> = events.iter().flat_map(|e| e.assign.iter().map(|&(_, v)| v)).collect();
+        for &r in state_regs.iter().chain(&assign_regs).chain(&const_regs).chain(&freg).chain(&discrete_regs).chain(&event_values) {
+            let a = regs.named(&format!("__tan{r}"));
+            tan_of.insert(r, a);
+            tan_regs.push(a);
+        }
+        let inputs: Vec<u32> =
+            state_regs.iter().chain(&assign_regs).chain(&const_regs).chain(&discrete_regs).copied().collect();
+        // forward-mode tapes: the tangent instructions only (the primal tape they differentiate is not repeated: every
+        // caller has evaluated it at the same registers first, see `sens.rs`)
+        let jvp = |regs: &mut Regs, tape: &[Ins], skip: &HashSet<u32>, outs: &[u32]| -> Vec<Ins> {
+            let mut b = Builder::new(regs);
+            b.ins = tape.to_vec();
+            let n = b.ins.len();
+            let seed: HashMap<u32, u32> =
+                inputs.iter().filter(|r| !skip.contains(r)).map(|&r| (r, tan_of[&r])).collect();
+            let t = b.tangent(0..n, &seed);
+            let zero = b.lit(0.0);
+            for &o in outs {
+                let src = t.get(&o).copied().unwrap_or(zero);
+                b.store(tan_of[&o], src);
+            }
+            b.ins.drain(0..n);
+            b.finish()
+        };
+        for (bp, blk) in blocks.iter_mut().enumerate() {
+            let own: HashSet<u32> = blk.sreg.iter().copied().collect();
+            blk.val_jvp = jvp(&mut regs, &blk.inner_val, &own, &blk.freg);
+            let homed: Vec<u32> = a_order.iter().filter(|&&i| home[i] == Some(bp)).map(|&i| assign_regs[i]).collect();
+            blk.post_jvp = jvp(&mut regs, &blk.post, &HashSet::new(), &homed);
+        }
+        let time_primal: Vec<Ins> = const_tape.iter().chain(&time_tape).copied().collect();
+        let time_jvp = jvp(&mut regs, &time_primal, &HashSet::new(), &time_assign);
+        for ev in events.iter_mut() {
+            let outs: Vec<u32> = ev.assign.iter().map(|&(_, v)| v).collect();
+            ev.value_jvp = jvp(&mut regs, &ev.value_tape, &HashSet::new(), &outs);
+        }
+        // initial values: only the constants carry tangents (states and rules read here are the t0 values)
+        let not_const: HashSet<u32> = state_regs.iter().chain(&assign_regs).chain(&discrete_regs).copied().collect();
+        let ia_states: Vec<u32> = {
+            let written: HashSet<u32> = init_tape.iter().map(|i| i.d).collect();
+            state_regs.iter().copied().filter(|r| written.contains(r)).collect()
+        };
+        let init_jvp = jvp(&mut regs, &init_tape, &not_const, &ia_states);
+
+        // every register index of every tape is inside the register file (the lane kernels rely on it)
+        let nreg = regs.n;
+        let mut tan = vec![NO_TAN; regs.n as usize];
+        for (&r, &a) in &tan_of {
+            tan[r as usize] = a;
+        }
+        let tapes_ok = [&init_tape, &const_tape, &time_tape, &all_tape].iter().all(|t| lanes::check_tape(t, nreg))
+            && blocks.iter().all(|b| {
+                lanes::check_tape(&b.inner_jac, nreg)
+                    && lanes::check_tape(&b.inner_val, nreg)
+                    && lanes::check_tape(&b.post, nreg)
+                    && lanes::check_tape(&b.val_adj, nreg)
+                    && lanes::check_tape(&b.post_adj, nreg)
+                    && lanes::check_tape(&b.val_jvp, nreg)
+                    && lanes::check_tape(&b.post_jvp, nreg)
+            })
+            && lanes::check_tape(&time_jvp, nreg)
+            && events.iter().all(|e| lanes::check_tape(&e.value_jvp, nreg))
+            && lanes::check_tape(&init_jvp, nreg)
+            && lanes::check_tape(&time_adj, nreg)
+            && lanes::check_tape(&init_adj, nreg)
+            && events.iter().all(|e| lanes::check_tape(&e.time_tape, nreg) && lanes::check_tape(&e.value_tape, nreg));
+        if !tapes_ok {
+            return Err(CoreError::Invalid("internal: a tape register is outside the register file".into()));
+        }
+        let mut breakpoints = model.breakpoints.clone();
+        breakpoints.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        breakpoints.dedup();
+        Ok(Compiled {
+            regs,
+            const_ids,
+            const_regs,
+            const_default,
+            discrete_ids,
+            discrete_regs,
+            discrete_default,
+            state_ids,
+            state_regs,
+            state_default,
+            assign_ids,
+            assign_regs,
+            init_tape,
+            const_tape,
+            time_tape,
+            all_tape,
+            blocks,
+            events,
+            breakpoints,
+            steady: model.steady_state.clone(),
+            adj_of,
+            adj_regs,
+            time_adj,
+            init_adj,
+            tan,
+            tan_regs,
+            time_jvp,
+            init_jvp,
+            max_block,
+            block_of_state,
+            const_reads_blocks,
+            const_reads_init,
+        })
+    }
+
+}

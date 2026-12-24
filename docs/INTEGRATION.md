@@ -27,9 +27,61 @@ These come from that session's reading of the code and git history. It ran nothi
   - It is unchanged from v0.7.4 to v0.7.5 and in the v0.7.6 work.
 - **Gradients through the steady start.**
   - The pyPESTO engine uses AMICI pre-equilibration with forward or adjoint sensitivities (`fit/fit_pypesto.py:115-118`).
-  - The sbmlsim and SciPy engines take the Jacobian from sbmlsim-core `optimizer_jacobian`. Whether that is finite differences or sensitivities is **not verified**.
+  - The sbmlsim and SciPy engines take the Jacobian from sbmlsim-core `optimizer_jacobian`. By the evidence it is a difference quotient, not confirmed in sbmlsim-core (see the call-site map below). With finite differences, each perturbed residual re-runs the pre-equilibration.
 
 ## Needs: phoskintime-core as PhosKinTime's default backend (owner direction 2026-12-24)
 
 - PyO3 + maturin bindings, with a surface that matches the sbmlsim / sbmlsim-core calls PhosKinTime makes. sbmlsim stays available as the fallback.
-- The call-site map (module:function, arguments, return shapes, any backend switch) is pending from the PhosKinTime session.
+- Call-site map: below. A per-site replaceability list for roadrunner, AMICI and pyPESTO (drop-in / needs-feature / keep) has been asked of the PhosKinTime session (2026-12-24).
+
+## Where PhosKinTime calls its numerical stacks (PhosKinTime session, HEAD `274f7cb`, from reading code only)
+
+Paths are under `phoskintime/networkmodel/`. There are three stacks:
+- libroadrunner: PhosKinTime's own simulation, steady states, objective scoring and exports.
+- sbmlsim / sbmlsim-core: fit, profiles, Laplace, empirical Bayes, scans and the Explorer.
+- AMICI/pyPESTO: optional, fit only.
+
+A fit is optimised in sbmlsim-core or AMICI, then re-scored in roadrunner (`fit/fit_sbmlsim.py:333-339`).
+
+- **Simulation.** Everything goes through `sim/simulate_sbml.py` `SbmlModel`, one per System, cached by `model_of`.
+  - `new_roadrunner(sbml)` (:34).
+  - `set_parameters` (:191) takes ids from `table.sbml_ids_of`.
+  - `start` (:204).
+  - `simulate(sys, t_eval, rtol, atol, max_steps, y0)` (:247), on CVODE; returns `(n_times, n_states)` in `plan.state_map` order.
+  - `rates` (:546) and `values(ids)` (:556).
+  - Default tolerances: `[networkmodel.solver]` 1e-8 / 1e-8, 200000 steps.
+  - Direct `.rr` uses to cover:
+    - `sim/time_resolved.py:316-362`;
+    - `run/export.py:579-610` and `export_S_rates`;
+    - `analysis/mechanistic_insights.py:60-80`;
+    - `analysis/posterior_ensemble.py:321-331`;
+    - `exchange/sbml.py:1329` `verify_rhs`;
+    - `sim/experiments.py:479`.
+  - Acceptance harness: `sim/conformance.py`, which compares runtimes against golden files at relative 1e-6.
+- **Steady state.** Roadrunner only.
+  - Entry: `model/network.py:774` `System.steady_state_y0` calls `SbmlModel.steady_state` (`simulate_sbml.py:264`).
+  - Method: simulate to rest on a frozen-time copy (`sim/steady.py:140-239`, `rr.oneStep`), optionally polished by Newton with central differences.
+  - Eigenvalue check: finite-difference Jacobian, skipped above 1000 states.
+  - In fits, `steady_state_all` is instead a PEtab pre-equilibration (condition `c_pre`; `exchange/petab.py:430-436, 509, 588, 726-736`), solved by sbmlsim-core or AMICI.
+- **Fit engines.** Selected at `run/runner.py:1071` `engine(fit_engine).fit(...)`.
+  - All engines share `write_problem` (`fit_sbmlsim.py:53`): PEtab v1, then v2, then `load_sbmlsim` (`exchange/petab.py:702`). Coordinates are `ln_<sbml id>`.
+  - sbmlsim: `run_optimization(...)` (`fit_sbmlsim.py:280`), with no jac and no diff_step.
+  - scipy: `least_squares(problem.residuals, x0, jac=problem.optimizer_jacobian, method="trf")` (`fit_scipy.py:85`).
+  - pypesto: AMICI on PEtab v1. It uses adjoints above 100 parameters, otherwise forward sensitivities. Under `steady_state_all` it uses integrationOnly (`fit_pypesto.py:96-119`).
+  - `optimizer_jacobian`: a **difference quotient by the evidence, not confirmed in sbmlsim-core**. The evidence: sbmlsim's fit default `jac = "2-point"` with step `sqrt(rtol)` (`sbmlsim/fit/optimization.py:125-169`), and `tools/bench_network.py:40-43`.
+- **Uncertainty.** Always sbmlsim:
+  - profiles (`profiles_sbmlsim.py`; default walk scipy trf with `diff_step`);
+  - Laplace (`posterior_sbmlsim.py`, `fisher_information`, `posterior_laplace`);
+  - empirical Bayes (`empirical_bayes_sbmlsim.py`);
+  - MCMC (`posterior_zeus`), which calls `problem.value` only.
+- **Explorer, experiments, web exports.** sbmlsim `Simulator`.
+- **Switches.**
+  - `fit_engine` (sbmlsim | pypesto | scipy) chooses only the main fit's optimizer.
+  - `simulator_backend` (native-jit | native-c | native-tiered) chooses the sbmlsim-core compiler, and only for the Morris analysis.
+  - No switch replaces roadrunner, and no environment variable selects a backend.
+
+### Narrowest seam for the core (the PhosKinTime session's proposal; a change in PhosKinTime, not done from here)
+1. A simulator behind `SbmlModel` / `model_of`: set_parameters, start, simulate, rates, values, steady_state, initial_state, rest_report. It takes a plan or SBML plus ids and returns `(T, n)` in `state_map` order. Close the `.rr` uses listed above first.
+2. A fit engine module in `fit.ENGINES` (fit, unsupported, RUNS_DIR) that reuses `write_problem` and `score_repeats`.
+3. Profiles, Laplace and empirical Bayes take sbmlsim's problem object: the core needs an object with the same surface (`residuals`, `optimizer_jacobian`, `value`, `fisher_information`).
+4. Test with a `sim/conformance.py` runtime, behind a new config key.
