@@ -1,6 +1,7 @@
 """G2 (objective): PhosKinTime's objective terms against the core's at the same θ, both at rtol = atol = 1e-10.
 
-ACCEPTANCE.md G2: objective, prior and each likelihood term within ``|core - ref| <= 1e-8 * max(|ref|, 1e-300)``.
+ACCEPTANCE.md G2: objective, prior and each likelihood term within ``|core - ref| <= 1e-6 * max(|ref|, 1e-300)``
+(1e-8 before the owner decision of 2026-12-24).
 
 Reference: PhosKinTime's own problem of a finished run, rebuilt with
 ``phoskintime.networkmodel.fit.problem.load_problem`` from a copy of the run folder (the original is read only;
@@ -32,7 +33,7 @@ import sys
 import time
 from pathlib import Path
 
-TOL = 1e-8
+TOL = 1e-6  # owner decision 2026-12-24 (was 1e-8)
 SOLVER_TOL = 1e-10
 
 
