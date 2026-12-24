@@ -108,7 +108,8 @@ phoskintime-core is BSD-3-Clause. Its Rust dependencies (normal and build, all f
 Data compiled into the crates: `crates/pkt-fit/src/sobol_directions.bin`, the Sobol' direction numbers of the first
 2048 dimensions as SciPy ships them (`scipy/stats/_sobol_direction_numbers.npz`; SciPy is BSD-3-Clause and the
 table is distributed under its authors' BSD-style licence, as bundled with SciPy). Written by
-`tools/sobol_directions.py`.
+`tools/sobol_directions.py`. That licence's notice is reproduced verbatim in `crates/pkt-fit/LICENSE-sobol-directions`,
+which is packaged with the crate.
 
 Not used and never packaged: libsbml (LGPL; the exporter imports it only where PhosKinTime is installed),
 Kinase Library data (CC BY-NC-SA), DoRothEA (GPL-3).
