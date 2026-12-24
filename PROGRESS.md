@@ -130,14 +130,16 @@
   gates/results/g1_random_bdf.json`, log `runs/g1_074_bdf.log`), then `bench/sim_methods.py` (sdirk4, kencarp5, bdf,
   lsoda; 7 interleaved rounds; `runs/bench/sim_methods.json`). For the release choice of the simulation default.
   Early: BDF at rtol 1e-8 fails sequential (10 of 101 draws, 1.8e-5), which passes on the default method.
-- tmux `g1ss2`: G1 steady_state_all rerun after `706ceaf` + review fixes `2740fe2` (rest state of its own initial
-  assignments; exact tangent solve; acceptance at its own initial assignments), work
-  `runs/g1_074_steady_v2`, log `runs/g1_074_steady_v2.log`, result `gates/results/g1_random_steady.json`.
-  Before: fail on 25 of 25. Probes on the old exports: site_weighted_activity, two_site_groups, drug_inhibitor rest
-  states now agree with PhosKinTime's to every printed digit. Expected to remain failing (reference side, not to be
-  fixed by weakening): kinase_complex, dirichlet_weights, sequential, and the 1e-5..1e-4 cases, where PhosKinTime's
-  rest is accepted at max |dy/dt| 8e-9 against the core's 1e-11..1e-13 along a slow mode (resolved only to about
-  tol / |lambda_slow|); trajectories of size 1e-17..1e-29 that libroadrunner at atol 1e-10 does not resolve.
+- tmux `g1ss3`: G1 steady_state_all on `76740e6` (binary copy `runs/pktcore-run-76740e6` via PKTCORE_GATE_BIN, so
+  the BDF gate's `target/release` binary is untouched), work `runs/g1_074_steady_v3`, out
+  `gates/results/g1_random_steady.json`, log `runs/g1_074_steady_v3.log`. Replaces `g1ss2` (on `2740fe2`, stopped at
+  15 of 25: every mechanism fail; outliers sequential 110, kinase_complex 0.067, drug_inhibitor 2.5e150).
+- drug_inhibitor diagnosis (2026-12-24): 58 of 67 failing draws fail only on the inhibitor sp_I, whose exact rest state
+  is 0 (sp_I' = -k_clear sp_I). Core side (fixed in `76740e6`): the rest solve stopped at sp_I = 1e-12/k_clear (up to
+  1.7e-9) where the reference is identically 0 (22 draws; now <= 1e-12). Reference side (44 draws, for the owner): the
+  reference's sp_I is 8.7e-165 .. 1.1e-7 where the exact value is 0 (PhosKinTime stops at max |dy/dt| <= 1e-8, leaving
+  up to 1e-8/k_clear); against a non-zero reference max the rule is relative, so a core at ~0 fails. Rest: 9 draws of
+  the slow-mode class (1.3e-6 .. 3.3e-5). Rerun: `runs/g1diag_drug.json`.
 - tmux `g1diag`: `gates/g1_reference_check.py --work runs/g1_074` (default start; logs `runs/g1diag/`). The
   steady diagnosis there ran on the old binary: rerun after `g1ss2`.
 - G1 default start (v0.7.4): fail on 5 of 25 (1e-6..5e-6 of trajectories with absolute differences 1e-12..1e-29;
