@@ -37,7 +37,7 @@ pub enum Method {
     /// diffrax `Dopri8`: explicit, order 8.
     Dopri8,
     // explicit (SciPy solve_ivp)
-    /// diffrax `Bosh3`: explicit, order 3(2).with SciPy's `RK23` error estimate.
+    /// SciPy's `RK23`: explicit, order 3(2), with SciPy's error estimate.
     Rk23,
     /// SciPy's `RK45`: explicit, order 5(4), with SciPy's error estimate.
     Rk45,
@@ -335,7 +335,8 @@ pub struct Controller {
     pub dcoeff: f64,
     /// factor applied to the step size the error suggests
     pub safety: f64,
-    /// smallest factor between one step size and the next
+    /// smallest factor the error test applies between one step size and the next (a Newton failure shrinks by
+    /// 0.25 and a stop may cut a step whatever it is; with `no_shrink_on_accept` an accepted step does not shrink)
     pub factormin: f64,
     /// largest factor between one step size and the next
     pub factormax: f64,
