@@ -14,17 +14,20 @@ mechanism families, each its own PhosKinTime run (distributive = the rows withou
 |---|---|---|---|---|
 | G1 | 25 mechanisms × 100 random θ, default start | running against v0.7.4 (v0.7.3 run: fail, 4 mechanisms: combinatorial, kinase_complex, methylation_chain, primed_site) | `gates/results/g1_random.json` (partial) | `.ref-env/bin/python -I gates/g1_random.py` (tmux `g1`) |
 | G1 | same, steady_state_all | running against v0.7.4 (v0.7.3 run stopped, superseded; partial: fail) | `gates/results/g1_random_steady.json` (partial) | `.ref-env/bin/python -I gates/g1_random.py --policy steady_state_all --work runs/g1_random_steady --out gates/results/g1_random_steady.json` (tmux `g1ss`) |
-| G2 objective | k1s10: θ_start, 20 sbmlsim fits, 20 core fits (41 points) | **pass** (41/41, worst 5.9e-9 vs 1e-8; objective, data, prior, per modality) | `gates/results/g2_objective_k1s10.json` | `.ref-env-074/bin/python gates/g2_objective.py ...` (in the file) |
-| G2 Jacobian | k1s10 at the reference best (start 13) | **pass** (61/61 columns, worst 3.4e-8 vs 1e-5) | `gates/results/g2_jacobian_k1s10.json` | `pktcore-fit jaccheck ...` (in the file) |
-| G2 Jacobian | k1s10 at θ_start | **pass** (61/61, worst 1.0e-7; one column taken at its FD noise floor 1.7e-7, allowed by the owner 2026-12-23; before that decision: fail 60/61) | `gates/results/g2_jacobian_k1s10.json` | in the file |
-| G2 objective | k1s10 sequential / combinatorial / saturation, 41 points each | **pass** (worst 5.9e-9 / 5.4e-9 / 6.6e-9) | `gates/results/g2_objective_k1s10_<family>.json` | in the files |
+| G2 objective | k1s10: θ_start, 20 sbmlsim fits, 20 core fits (KenCarp5 + TRF, `8819320`) (41 points) | **pass** (41/41, worst 5.9e-9 vs 1e-6; objective, data, prior, per modality; earlier run on SDIRK4 fits: 5.9e-9, `7933b92`) | `gates/results/g2_objective_k1s10.json` | `.ref-env-074/bin/python gates/g2_objective.py ...` (in the file) |
+| G2 Jacobian | k1s10 at the reference best (start 13) | **pass** (61/61 columns, worst 3.6e-8 vs 1e-5; KenCarp5, `7ade51a`; earlier SDIRK4: 3.4e-8) | `gates/results/g2_jacobian_k1s10.json` | `pktcore jaccheck ...` (in the file) |
+| G2 Jacobian | k1s10 at θ_start | **pass** (61/61, worst 3.9e-8, no column at its FD noise floor; earlier SDIRK4 run `8ae6793`: worst 1.0e-7 with one column at its noise floor, owner rule 2026-12-23; before that rule: fail 60/61) | `gates/results/g2_jacobian_k1s10.json` | in the file |
+| G2 objective | k1s10 sequential / combinatorial / saturation, 41 points each (SDIRK4 fits, `7933b92`) | **pass** (worst 5.9e-9 / 5.4e-9 / 6.6e-9; measured against 1e-8, also below 1e-6) | `gates/results/g2_objective_k1s10_<family>.json` | in the files |
 | G2 Jacobian | same families, at the reference best | **pass** (61/61 each, worst 3.4e-8 / 3.4e-8 / 3.3e-8) | `gates/results/g2_jacobian_k1s10_<family>.json` | in the files |
 | G2 Jacobian | same families, at θ_start | **pass** (61/61 each; worst 1.0e-7 / 3.0e-7 / 8.7e-8; 1 / 2 / 0 columns at their FD noise floor 1.1e-7..2.6e-7, owner rule; before it: sequential and combinatorial fail) | same | in the files |
 | G2 | state / parameter / observable order; PhosKinTime goldens | not run | — | — |
-| G3 | k1s10, 20 starts (the reference's own x0), best objective + convergence rate, both scored by PhosKinTime's objective at 1e-10 | **pass** (best: core 0.0357690009766 vs ref 0.0357690036716, −7.5e-8 rel; rate 20/20 vs 18/20) | `gates/results/g3_fit_k1s10.json` | `python3 gates/g3_fit.py ...` (in the file) |
+| G3 | k1s10, 20 starts (the reference's own x0), best objective + convergence rate, both scored by PhosKinTime's objective at 1e-10 | **pass** (KenCarp5 + TRF fits `8819320`: best −7.5e-8 rel, rate 20/20 vs 18/20; earlier SDIRK4 fits `7933b92`: −7.5e-8, 20/20) | `gates/results/g3_fit_k1s10.json` | `python3 gates/g3_fit.py ...` (in the file) |
 | G3 | k1s10 sequential / combinatorial / saturation, same protocol | **pass** (best rel −7.5e-8 / −7.7e-8 / −4.4e-7; rate 20/20 each vs 18/20 / 17/20 / 3/20) | `gates/results/g3_fit_k1s10_<family>.json` | in the files |
 | G3 | k1s10 fitted parameters, profiles, Laplace, MCMC | not run (no reference: the PhosKinTime uncertainty runs for k1s10 were cancelled by the owner) | — | — |
-| G3 | tgfb_net_small_k1 (multi-site) | not run (reference fits requested from the PhosKinTime session) | — | — |
+| G2 objective | tgfb_net_small_k1 distributive / combinatorial / sequential / saturation (multi-site, 132 estimated ln θ), 41 points each, core fits KenCarp5 + TRF | **pass** (41/41 each; worst 3.7e-9 / 4.5e-9 / 1.6e-9 / 2.5e-8 vs 1e-6. Saturation against the earlier 1e-8: 38/41 — the reference's own error at 1e-10, see ACCEPTANCE.md, owner decision 2026-12-24) | `gates/results/g2_objective_k1[_<family>].json` | in the files |
+| G2 Jacobian | same four, at the reference best (starts 13 / 3 / 7 / 0) | **pass** (132/132 each; worst 3.3e-8 / 3.4e-8 / 5.3e-8 / 3.4e-8; `7ade51a`: before the Newton-floor fix the FD reference solves at 1e-13 failed on three of them) | `gates/results/g2_jacobian_k1[_<family>].json` | in the files |
+| G2 Jacobian | same four, at θ_start | **pass** (132/132 each; worst 2.8e-7 / 3.6e-8 / 3.3e-8 / 6.2e-8; distributive: 5 columns at their FD noise floor ≤ 1.5e-7, owner rule) | same | in the files |
+| G3 | tgfb_net_small_k1 distributive / combinatorial / sequential / saturation, 20 starts, same protocol | **pass** (best rel −5.9e-8 / −7.9e-8 / −4.3e-8 / −9.7e-7; rate 9/20 vs 7/20, 7/20 vs 7/20, 5/20 vs 5/20, 18/20 vs 2/20) | `gates/results/g3_fit_k1[_<family>].json` | in the files |
 | G3 | shape B, tgfb_net_measured, TNBC | not run | — | — |
 | G4 | speed / memory vs `bench/baseline_scipy.py` | not run | — | — |
 | G5 | robustness | not run | — | — |
@@ -36,6 +39,10 @@ Notes
   budget and start 18 reports convergence 3.9e-6 above its best. Family fits: wall 79 / 75 / 57 s. These are
   **not** speed comparisons (G4). Saturation: the reference reports 20/20 converged, but only 3 starts end within
   1e-6 of its best. Distributive, sequential and combinatorial are one model here (one site per protein).
+- G2 objective tolerance is 1e-6 since the owner decision of 2026-12-24 (every reference comparison 1e-6; the
+  Jacobian check stays 1e-5). Results measured earlier against 1e-8 are listed with that.
+- Committed results are written by `gates/collect_g23.py` from `runs/g23/<dataset>/`: Jacobian columns numbered in
+  x order, no parameter names, no local paths; a superseded file's status stays under `earlier` with its commit.
 - G2 Jacobian at θ_start: owner decision 2026-12-23 allows FD noise of the measured level (rule in ACCEPTANCE.md);
   the results before the decision stay in each file (`before_owner_decision`).
 - G1: owner decision 2026-12-23, the reference tolerance stays 1e-10 for every trajectory: the G1 fails stand.
