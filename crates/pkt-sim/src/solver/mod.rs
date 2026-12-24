@@ -39,8 +39,8 @@ pub struct SimOptions {
     pub h0: Option<f64>,
     /// a run fails once its step attempts (accepted and rejected) exceed this (default 2 000 000)
     pub max_steps: usize,
-    /// Newton iterations on one set of factors before new factors or a failed step (default 12; SDIRK and
-    /// Runge-Kutta implicit stages)
+    /// Newton iterations on one set of factors before new factors or a failed step (default 12; the SDIRK and
+    /// ESDIRK stages, also LSODA's stiff corrector; Radau5 and BDF use their own limits)
     pub newton_max: usize,
     /// Newton converged when the scaled correction is below this (in units of the error tolerance); the RK
     /// methods floor it at 10 eps / rtol (`rk::newton_tol`).
@@ -299,7 +299,7 @@ pub struct Compiled {
     pub block_of_state: Vec<usize>,
     /// per constant: the indices of the blocks whose rates read it, directly or through assignments
     pub const_reads_blocks: Vec<Vec<usize>>,
-    /// per constant: read by an initial assignment (directly or through assignments) or by an event
+    /// per constant: read by an initial assignment (directly or through assignments) or directly by an event
     pub const_reads_init: Vec<bool>,
 }
 
@@ -381,9 +381,11 @@ pub struct SimResult<const W: usize> {
     pub values: Vec<Vec<[f64; W]>>,
     /// accepted steps (shared by the lanes)
     pub steps: usize,
-    /// rejected step attempts, Newton failures included
+    /// step attempts not accepted: failed error tests and failed Newton iterations (Radau5: also a failed
+    /// factorisation; not a Newton failure retried with a fresh Jacobian at the same step size)
     pub rejected: usize,
-    /// step attempts in which Newton (or a factorisation) failed
+    /// Newton iterations that did not converge (Radau5: also those retried with a fresh Jacobian at the same step
+    /// size; a failed factorisation is not counted here)
     pub newton_failures: usize,
     /// block factorisations (Jacobian evaluations)
     pub jac_evals: usize,
