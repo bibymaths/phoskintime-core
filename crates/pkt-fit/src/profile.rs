@@ -30,16 +30,26 @@ use crate::rng::SplitMix;
 use pkt_model::error::CoreError;
 use pkt_problem::problem::{Problem, Scale};
 
+/// Settings of a profile walk (see the module docs). Steps are in decades for ln / log10 parameters and in the
+/// parameter's own units for lin ones. Defaults: 8 restarts, jitter 0.5, 2, 6, steps 0.1 (0.01 to 1), factor 2,
+/// fraction 0.2, 100 points, seed 42, `fit` as [`FitOptions::default`] with `max_nfev` 200, 1 thread.
 #[derive(Debug, Clone)]
 pub struct ProfileSettings {
+    /// jittered refits per step, besides the one from the previous point's solution
     pub restarts: usize,
     /// standard deviations of the restarts' jitter (ln units), taken in turn
     pub jitter: Vec<f64>,
+    /// first step of every side
     pub initial_step: f64,
+    /// smallest step: halving stops here and the step's result is accepted or the side fails
     pub min_step: f64,
+    /// largest step
     pub max_step: f64,
+    /// factor (>= 1) the step grows by after a small rise
     pub step_factor: f64,
+    /// the largest rise of the profile accepted in one step (above the minimum step), as a fraction of `threshold`
     pub max_cost_fraction: f64,
+    /// most points per side
     pub max_points: usize,
     /// seed of the restarts' starts (PhosKinTime: the run's seed, 42 by default)
     pub seed: u64,
@@ -67,39 +77,58 @@ impl Default for ProfileSettings {
     }
 }
 
+/// Direction of a walk from the reference point.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Side {
+    /// towards the lower bound
     Below,
+    /// towards the upper bound
     Above,
 }
 
 /// A point of a profile: parameter `index` (into x) held at `value`; `delta` = (cost − cost_ref) / factor.
 #[derive(Debug, Clone)]
 pub struct ProfilePoint {
+    /// the profiled parameter (index into x)
     pub index: usize,
+    /// the side of the reference the point is on
     pub side: Side,
+    /// the value the parameter is held at, on its scale
     pub value: f64,
+    /// the full parameter vector of the best refit (of the first refit if all failed)
     pub x: Vec<f64>,
+    /// `½ Σ r²` of the best refit; NaN if every refit failed
     pub cost: f64,
+    /// `(cost - cost_ref) / factor`; NaN if every refit failed
     pub delta: f64,
+    /// whether some refit converged
     pub ok: bool,
+    /// the side's step count when the point was made (from 1; rejected steps count)
     pub step_number: usize,
     /// the restart the point came from (0: the previous point's solution); None: every refit failed
     pub best_restart: Option<usize>,
+    /// refits of the step that did not converge or had a non-finite cost
     pub n_failed: usize,
 }
 
+/// Why a side of a profile ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stop {
+    /// the profile reached the threshold and the side has at least two points
     Crossed,
+    /// the parameter is at its bound
     Bound,
+    /// every refit failed at the smallest step
     Failed,
+    /// the side has `max_points` points
     MaxPoints,
+    /// a refit went more than `abort_below` below the reference
     BelowReference,
     /// another side found a point below the reference
     StoppedElsewhere,
 }
 
+/// Result of [`profile`].
 #[derive(Debug, Clone)]
 pub struct ProfileResult {
     /// every side's points in the order found (the reference is not among them)
@@ -108,6 +137,7 @@ pub struct ProfileResult {
     pub stopped: Vec<(usize, Side, Stop)>,
     /// the lowest point below the reference by more than `abort_below`, if any
     pub beat: Option<ProfilePoint>,
+    /// number of refits run
     pub n_refits: usize,
 }
 

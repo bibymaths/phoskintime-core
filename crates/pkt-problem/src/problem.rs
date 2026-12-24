@@ -32,12 +32,17 @@ use pkt_model::model::{Assign, Model};
 use pkt_sim::solver::{Compiled, PreEquilibration, SimOptions};
 use serde::Deserialize;
 
+/// The value of `format` in a problem document that this version reads.
 pub const FORMAT: &str = "phoskintime-core-problem/1";
 
+/// A scale: of a parameter (PEtab `parameterScale`) or of an observable (`observableTransformation`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scale {
+    /// Linear: the value itself (`lin`).
     Lin,
+    /// Natural logarithm (`log`).
     Log,
+    /// Base-10 logarithm (`log10`).
     Log10,
 }
 
@@ -74,6 +79,7 @@ impl Scale {
             Scale::Log10 => v.log10(),
         }
     }
+    /// d(transformed value) / d(value) at `v`.
     pub fn dapply(self, v: f64) -> f64 {
         match self {
             Scale::Lin => 1.0,
@@ -150,10 +156,13 @@ struct ProblemJson {
 /// One experiment: its condition's constant values, its pre-equilibration, its output times.
 #[derive(Debug, Clone)]
 pub struct Experiment {
+    /// Id of the simulation condition; None for a problem without conditions.
     pub condition: Option<String>,
+    /// Id of the pre-equilibration condition, if any.
     pub preequilibration_condition: Option<String>,
     /// (constant index, value) of the simulation condition
     pub overrides: Vec<(usize, f64)>,
+    /// The pre-equilibration as the solver takes it (constants of the rest phase and its tolerance).
     pub preequilibration: Option<PreEquilibration>,
     /// sorted, with t0
     pub times: Vec<f64>,
@@ -165,7 +174,9 @@ pub struct Experiment {
 /// the same L, without fill-in between the sets) and ln det L.
 #[derive(Debug, Clone)]
 pub struct Correlated {
+    /// Indices into [`Problem::params`] of the correlated parameters, ascending.
     pub members: Vec<usize>,
+    /// One whitened residual row per member, in member order.
     pub rows: Vec<PriorRow>,
     /// ln det L = Σ ln L_ii
     pub log_det_l: f64,
@@ -175,27 +186,48 @@ pub struct Correlated {
 /// normal prior of parameter `i` (see [`Problem::prior_score`]).
 #[derive(Debug, Clone)]
 pub struct PriorRow {
+    /// (index into [`Problem::params`], weight) pairs.
     pub terms: Vec<(usize, f64)>,
 }
 
+/// Objective prior of a parameter (PEtab `objectivePriorType`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Prior {
     /// normal on the linear value (`on_scale` false) or on the scaled value
-    Normal { mu: f64, sd: f64, on_scale: bool },
+    Normal {
+        /// Mean.
+        mu: f64,
+        /// Standard deviation, > 0.
+        sd: f64,
+        /// False: the prior is on the linear value (PEtab `normal`); true: on the value on its parameter scale
+        /// (`parameterScaleNormal`).
+        on_scale: bool,
+    },
     /// uniform on [a, b] (constant inside; the optimizer's bounds keep x inside)
-    Uniform { a: f64, b: f64 },
+    Uniform {
+        /// Lower end of the interval, as given in the problem.
+        a: f64,
+        /// Upper end of the interval, as given in the problem.
+        b: f64,
+    },
 }
 
+/// One row of the parameter table.
 #[derive(Debug, Clone)]
 pub struct Param {
+    /// Parameter id; the constant of the model with the same id takes its value.
     pub id: String,
+    /// The parameter's scale.
     pub scale: Scale,
     /// bounds on the parameter scale (PEtab: lowerBound/upperBound are linear values)
     pub lower: f64,
+    /// Upper bound, on the parameter scale.
     pub upper: f64,
     /// nominal on the parameter scale
     pub nominal: f64,
+    /// True: it is a component of x. False: it stays at its nominal value.
     pub estimate: bool,
+    /// Objective prior, if any.
     pub prior: Option<Prior>,
     /// index of the constant in the compiled model
     pub constant: usize,
@@ -210,14 +242,19 @@ struct Meas {
     y: f64,
 }
 
+/// A loaded estimation problem: compiled model, parameter table, experiments and measurements.
 pub struct Problem {
+    /// The compiled model, with each observable and its noise added as assignments.
     pub compiled: Compiled,
+    /// The parameter table, in document order.
     pub params: Vec<Param>,
     /// indices into `params` of the estimated parameters (the order of x)
     pub est: Vec<usize>,
     /// every output time of every experiment (sorted, with t0)
     pub times: Vec<f64>,
+    /// The experiments, one per distinct (condition, pre-equilibration condition) pair of the measurements.
     pub experiments: Vec<Experiment>,
+    /// Start time of every experiment.
     pub t0: f64,
     /// observable registers, then noise registers
     sel: Vec<u32>,
@@ -225,7 +262,10 @@ pub struct Problem {
     obs_ids: Vec<String>,
     meas: Vec<Meas>,
     base: Vec<f64>,
+    /// The problem document's `reference`, kept as given: PhosKinTime's objective values when the PEtab importer
+    /// found them. It does not enter the objective.
     pub reference: Option<serde_json::Value>,
+    /// The correlated block of the normal priors, if the problem has `prior_correlation`.
     pub correlated: Option<Correlated>,
     /// per parameter: its column in x (None when fixed)
     col: Vec<Option<usize>>,
@@ -237,6 +277,7 @@ pub struct Problem {
 /// Residuals and the objective terms of one parameter vector.
 #[derive(Debug, Clone)]
 pub struct Eval {
+    /// One per measurement in document order, then the prior rows of [`Problem::prior_rows`].
     pub residuals: Vec<f64>,
     /// ½ Σ r² over the measurements
     pub data_cost: f64,
@@ -249,12 +290,21 @@ pub struct Eval {
 }
 
 impl Eval {
+    /// The least-squares cost, `data_cost + prior_cost`.
     pub fn cost(&self) -> f64 {
         self.data_cost + self.prior_cost
     }
 }
 
 impl Problem {
+    /// Load a problem document: compile the model, put the parameter table on its scales, and group the
+    /// measurements into experiments.
+    ///
+    /// # Errors
+    ///
+    /// [`CoreError::Invalid`], [`CoreError::Input`] or [`CoreError::Unsupported`] when the document does not match
+    /// the format, names something that does not exist or asks for something the core does not implement; errors
+    /// of compiling the model are passed on.
     pub fn from_json(text: &str) -> Result<Problem, CoreError> {
         let p: ProblemJson = serde_json::from_str(text).map_err(|e| CoreError::Invalid(format!("problem JSON: {e}")))?;
         if p.format != FORMAT {
@@ -413,18 +463,22 @@ impl Problem {
         Some(if estimated { (z, d1 / sd, d2 / sd) } else { (z, 0.0, 0.0) })
     }
 
+    /// Ids of the observables, in model order.
     pub fn observable_ids(&self) -> &[String] {
         &self.obs_ids
     }
 
+    /// Number of estimated parameters, the length of x.
     pub fn n_x(&self) -> usize {
         self.est.len()
     }
 
+    /// Number of measurements.
     pub fn n_measurements(&self) -> usize {
         self.meas.len()
     }
 
+    /// Number of residuals: the measurements and one per normal prior.
     pub fn n_residuals(&self) -> usize {
         self.meas.len() + self.params.iter().filter(|p| matches!(p.prior, Some(Prior::Normal { .. }))).count()
     }
@@ -434,6 +488,7 @@ impl Problem {
         self.est.iter().map(|&i| self.params[i].nominal).collect()
     }
 
+    /// Lower and upper bounds of x, on the parameter scales.
     pub fn bounds(&self) -> (Vec<f64>, Vec<f64>) {
         (self.est.iter().map(|&i| self.params[i].lower).collect(), self.est.iter().map(|&i| self.params[i].upper).collect())
     }

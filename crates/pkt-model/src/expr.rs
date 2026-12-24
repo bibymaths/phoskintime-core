@@ -3,43 +3,79 @@
 use serde::{de, Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
+/// Operator of an expression. In the format it is written as the string of [`Op::name`]. A condition is
+/// a number: 0 is false and anything else is true; comparisons and logical operators give 0 or 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Op {
+    /// `+`: sum of one or more arguments.
     Add,
+    /// `*`: product of one or more arguments.
     Mul,
+    /// `-`: first argument minus the second.
     Sub,
+    /// `/`: first argument divided by the second.
     Div,
+    /// `neg`: negation.
     Neg,
+    /// `pow`: first argument to the power of the second.
     Pow,
+    /// `exp`: exponential.
     Exp,
+    /// `ln`: natural logarithm.
     Ln,
+    /// `log10`: base-10 logarithm.
     Log10,
+    /// `sqrt`: square root.
     Sqrt,
+    /// `abs`: absolute value.
     Abs,
+    /// `floor`: largest integer not above the argument.
     Floor,
+    /// `ceil`: smallest integer not below the argument.
     Ceil,
+    /// `sin`: sine (radians).
     Sin,
+    /// `cos`: cosine (radians).
     Cos,
+    /// `tan`: tangent (radians).
     Tan,
+    /// `sinh`: hyperbolic sine.
     Sinh,
+    /// `cosh`: hyperbolic cosine.
     Cosh,
+    /// `tanh`: hyperbolic tangent.
     Tanh,
+    /// `min`: smallest of one or more arguments.
     Min,
+    /// `max`: largest of one or more arguments.
     Max,
+    /// `piecewise`: arguments `v1, c1, v2, c2, ..., [otherwise]`; the value of the first true condition,
+    /// else `otherwise`, else NaN.
     Piecewise,
+    /// `lt`: first argument less than the second.
     Lt,
+    /// `leq`: first argument less than or equal to the second.
     Leq,
+    /// `gt`: first argument greater than the second.
     Gt,
+    /// `geq`: first argument greater than or equal to the second.
     Geq,
+    /// `eq`: the two arguments are equal (exact floating-point comparison).
     Eq,
+    /// `neq`: the two arguments differ (exact floating-point comparison).
     Neq,
+    /// `and`: all of one or more arguments are true.
     And,
+    /// `or`: at least one of the arguments is true.
     Or,
+    /// `xor`: an odd number of the arguments is true.
     Xor,
+    /// `not`: logical negation.
     Not,
 }
 
 impl Op {
+    /// The operator written `s` in the format; None for an unknown name.
     pub fn parse(s: &str) -> Option<Op> {
         use Op::*;
         Some(match s {
@@ -79,6 +115,7 @@ impl Op {
         })
     }
 
+    /// The string that writes the operator in the format.
     pub fn name(self) -> &'static str {
         use Op::*;
         match self {
@@ -128,14 +165,24 @@ impl Op {
     }
 }
 
+/// A parsed expression. Its JSON form is a number, a symbol name, or an array `[op, arg, ...]`.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Expr {
+    /// A numeric literal.
     Num(f64),
+    /// The id of a model variable, or `time` for the model time.
     Sym(String),
+    /// An operator applied to its arguments, in order.
     Op(Op, Vec<Expr>),
 }
 
 impl Expr {
+    /// Parse the JSON form; a boolean reads as 1 or 0.
+    ///
+    /// # Errors
+    ///
+    /// A message for null, an object, a number that has no `f64` value, an operator that is missing or unknown,
+    /// or a number of arguments outside [`Op::arity`].
     pub fn from_value(v: &Value) -> Result<Expr, String> {
         match v {
             Value::Number(n) => n.as_f64().map(Expr::Num).ok_or_else(|| format!("bad number {n}")),
@@ -156,6 +203,7 @@ impl Expr {
         }
     }
 
+    /// The JSON form. A literal that is not finite becomes null, which [`Expr::from_value`] refuses.
     pub fn to_value(&self) -> Value {
         match self {
             Expr::Num(x) => serde_json::Number::from_f64(*x).map(Value::Number).unwrap_or(Value::Null),
@@ -177,6 +225,7 @@ impl Expr {
         }
     }
 
+    /// The symbol expression naming `s`.
     pub fn sym(s: &str) -> Expr {
         Expr::Sym(s.to_string())
     }

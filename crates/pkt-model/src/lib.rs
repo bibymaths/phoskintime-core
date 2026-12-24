@@ -2,6 +2,7 @@
 //!
 //! Part of phoskintime-core; the `phoskintime-core` crate (library `pktcore`) re-exports every module.
 
+/// The crate-wide error type.
 pub mod error;
 pub mod expr;
 pub mod model;

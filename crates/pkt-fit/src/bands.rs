@@ -41,6 +41,7 @@ pub struct ScanSamples {
     pub t0: f64,
 }
 
+/// Parameter vectors drawn from a Laplace approximation (see [`laplace_draws`]).
 #[derive(Debug, Clone)]
 pub struct Draws {
     /// the draws, on the parameter scale (`[draw][parameter]`)

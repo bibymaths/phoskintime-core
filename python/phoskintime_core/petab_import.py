@@ -6,7 +6,7 @@ The problem JSON holds the core model (``sbml_import.from_sbml`` of the PEtab SB
 prior formula is the PEtab one, translated; a PEtab feature the core does not implement yet is refused by name
 (``Unsupported``), never approximated.
 
-What the core's objective is (``crates/core/src/problem.rs``): residuals ``(t(y) - t(h)) / sigma`` per measurement
+What the core's objective is (``crates/pkt-problem/src/problem.rs``): residuals ``(t(y) - t(h)) / sigma`` per measurement
 (``t`` the observable transformation), and ``(v - mu) / sd`` per normal objective prior; cost ``½ Σ r²``; the PEtab
 negative log-likelihood (posterior) adds ``Σ ln(sigma √(2π))`` (and the transformation's Jacobian) and the priors'
 normalising constants.
