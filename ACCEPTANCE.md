@@ -88,3 +88,5 @@ earlier measurement stays on record.
   least time (75 s summed over the 20 starts, sdirk4 233 s; loaded machine). Simulation without a fit (G1) keeps
   its default (sdirk4). Explicit methods are not used for fits: their frozen-step sensitivities diverge on stiff
   stretches (measured, issue #9).
+- 2026-12-24, **owner decision**: just before the release, simulation without a fit (`SimOptions`, `pktcore-run`)
+  defaults to KenCarp5 as well; G1 is then rerun with that default for the release's result files.
