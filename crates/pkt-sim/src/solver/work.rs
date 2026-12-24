@@ -126,9 +126,6 @@ impl Compiled {
         f
     }
 
-    /// One SDIRK step from `t` (states `w.y`) with step `h`. On return the state registers hold the new states
-    /// and every assignment is evaluated at `t + h`; returns the error per lane (in units of the tolerance), or
-    /// Err(lanes) where Newton failed.
     /// Evaluate block `bi`'s Jacobian at the current registers and factor `I - g J` per lane.
     pub(crate) fn factor<const W: usize>(&self, w: &mut Work<W>, bi: usize, g: f64) -> Result<(), [bool; W]> {
         #[cfg(not(target_arch = "wasm32"))]

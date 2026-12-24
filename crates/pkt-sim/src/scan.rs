@@ -33,11 +33,16 @@
 use crate::solver::{Compiled, SimOptions};
 use pkt_model::error::CoreError;
 
+/// A reduction of one selection over the output times to one number.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reduce {
+    /// arithmetic mean of the values at the output times (not weighted by time)
     Mean,
+    /// largest value (NaN if any is NaN)
     Max,
+    /// smallest value (NaN if any is NaN)
     Min,
+    /// value at the last output time
     Last,
     /// trapezoid integral over the output times
     Integral,
@@ -46,24 +51,34 @@ pub enum Reduce {
 /// A reduction of every selection at every output time to one number (the finite values only).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Pool {
+    /// sum
     Total,
+    /// sum of absolute values
     AbsTotal,
+    /// arithmetic mean
     Mean,
+    /// mean of absolute values
     AbsMean,
     /// population variance (NumPy's `var`)
     Variance,
+    /// square root of the sum of squares
     L2,
+    /// largest absolute value
     MaxAbs,
 }
 
+/// Options of [`Compiled::scan`]. Defaults: default [`SimOptions`], 1 thread, trajectories kept, no reductions.
 #[derive(Debug, Clone)]
 pub struct ScanOptions {
+    /// simulation options of every batch
     pub sim: SimOptions,
     /// batches run on this many threads (wasm32: 1)
     pub threads: usize,
     /// keep every sample's trajectory (memory: samples × times × selections)
     pub keep_trajectories: bool,
+    /// reductions over time, one result per sample and selection
     pub reductions: Vec<Reduce>,
+    /// pooled reductions over all selections and times, one result per sample
     pub pooled: Vec<Pool>,
 }
 
@@ -73,6 +88,7 @@ impl Default for ScanOptions {
     }
 }
 
+/// Result of [`Compiled::scan`]; samples are in the order given.
 #[derive(Debug, Clone)]
 pub struct ScanResult {
     /// `[sample][time][selection]` when kept
@@ -83,6 +99,7 @@ pub struct ScanResult {
     pub pooled: Vec<Vec<f64>>,
     /// per sample: why its solve failed
     pub failed: Vec<Option<String>>,
+    /// the output times
     pub times: Vec<f64>,
     /// accepted steps of each batch's final solve (0 when no solve of the batch succeeded; the sum over its
     /// samples when they were solved alone)

@@ -223,6 +223,11 @@ the method choice needs it; then the queue in "Next".
   18.5%, residual evaluations 8%. ~~Constant-assignment tangents per stage, per-stage allocations, bounds checks~~
   (done 2026-12-25: Jacobian 97.3M -> 71.4M instructions, 19.7 -> 15.8 ms; fit starts 0 + 13 7.7 -> 6.6 s, bit-identical).
   Left in the Jacobian: the tangent tapes (interpreter), the LU solves, `seed_tan` zeroing every tangent register.
+- From the docs pass (2026-12-25, read, not yet tested): Radau5, BDF and LSODA ignore `SimOptions::controller`
+  (`dtmax`, `constant`, the PID coefficients) without an error: honour `dtmax` (SciPy's `max_step` applies to all
+  methods) and refuse the rest, with tests. LSODA compares Newton against the raw `newton_tol`, without the RK
+  path's `10 eps / rtol` floor (`lsoda.rs` ~290): check at tight rtol. `Problem::evaluate` reports `SolveFailed`
+  with `time: 0.0` and `lane: Some(0)` whatever the failure was.
 - Lane naming, from review (predates `b17433a`): `implicit_stage` flags every lane above the Newton tolerance and
   its callers name the first flagged one, not the worst. The adjoint's backward failures name no lane; the adjoint
   gradient has no production caller yet (scans and fits use forward sensitivities), so this waits for the bindings.

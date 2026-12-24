@@ -28,27 +28,36 @@ mod work;
 pub(crate) use work::{splat, Work};
 use sdirk::NS;
 
+/// Options of a run: tolerances, step limits, method and what to record. Times are in the model's time unit.
 #[derive(Debug, Clone)]
 pub struct SimOptions {
+    /// relative error tolerance, the same for every state; must be > 0 (default 1e-8)
     pub rtol: f64,
+    /// absolute error tolerance, the same for every state; must be >= 0 (default 1e-10)
     pub atol: f64,
     /// First step; None: chosen from the rates at the start.
     pub h0: Option<f64>,
+    /// a run fails once its step attempts (accepted and rejected) exceed this (default 2 000 000)
     pub max_steps: usize,
+    /// Newton iterations on one set of factors before new factors or a failed step (default 12; SDIRK and
+    /// Runge-Kutta implicit stages)
     pub newton_max: usize,
     /// Newton converged when the scaled correction is below this (in units of the error tolerance); the RK
     /// methods floor it at 10 eps / rtol (`rk::newton_tol`).
     pub newton_tol: f64,
+    /// start time of the run (default 0)
     pub t0: f64,
     /// Record the accepted steps (for a replay on the same discretisation).
     pub record_steps: bool,
-    /// Record the states at the start of every `record_states`-th accepted step and at the end (RK methods; for
-    /// the adjoints); 0: none.
+    /// Record states (for the adjoints); 0: none. Runge-Kutta methods: at the start of every `record_states`-th
+    /// accepted step and at the end. Radau5, BDF and LSODA: after every accepted step, whatever the value.
     pub record_states: usize,
     /// Record the stage values of every accepted step (RK methods; the forward sensitivities read them instead of
     /// recomputing the steps).
     pub record_stages: bool,
+    /// integration method (default [`crate::rk::Method::Sdirk4`])
     pub method: crate::rk::Method,
+    /// step-size control of the Runge-Kutta methods; Radau5, BDF and LSODA use their own
     pub controller: crate::rk::Controller,
     /// use the pre-generalisation SDIRK4 step (kept for the bit-identity test only; it has no Newton floor, so it is
     /// bit-identical to `Method::Sdirk4` only while the floor is inactive, rtol >= 10 eps / newton_tol)
@@ -67,7 +76,9 @@ pub struct SimOptions {
 /// overrides); an overridden constant cannot be differentiated; adjoints refuse it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PreEquilibration {
+    /// `(index into const_ids, value)` of every overridden constant
     pub constants: Vec<(usize, f64)>,
+    /// residual tolerance of the rest state; must be > 0
     pub tol: f64,
 }
 
@@ -92,9 +103,13 @@ impl Default for SimOptions {
     }
 }
 
+/// One block of a compiled model: the states of a strongly connected component of the dependency graph, solved
+/// together in implicit stages.
 #[derive(Debug, Clone)]
 pub struct Block {
+    /// state indices (into `state_ids`) of the block
     pub states: Vec<usize>,
+    /// every rate of the block is at most linear in the block's own states
     pub linear: bool,
     /// the block Jacobian depends on constants only (not on time, states or assignments)
     pub jac_const: bool,
@@ -126,6 +141,7 @@ pub struct Block {
 /// lane-wise LU.
 pub const DENSE_MAX: usize = 16;
 
+/// Symbolic structure of a block's matrix for sparse LU (blocks above [`DENSE_MAX`] states), shared by all lanes.
 #[derive(Debug, Clone)]
 pub struct SparseBlock {
     pub(crate) pattern: faer::sparse::SymbolicSparseColMat<usize>,
@@ -163,12 +179,15 @@ impl SparseBlock {
 }
 
 impl Block {
+    /// Rank of the block's stoichiometry: the dimension of the subspace its states can move in.
     pub fn range_rank(&self) -> usize {
         self.range_rank
     }
+    /// Number of instructions of the tape that evaluates the block's rates and Jacobian.
     pub fn jac_len(&self) -> usize {
         self.inner_jac.len()
     }
+    /// Number of instructions of the tape that evaluates the block's rates.
     pub fn val_len(&self) -> usize {
         self.inner_val.len()
     }
@@ -199,23 +218,32 @@ pub(crate) struct TimeEvent {
     pub(crate) consts: Vec<usize>,
 }
 
-/// A compiled model: registers, tapes, blocks.
 /// No tangent register (in `Compiled::tan`).
 pub(crate) const NO_TAN: u32 = u32::MAX;
 
+/// A compiled model: registers, instruction tapes and blocks in topological order.
 #[derive(Debug, Clone)]
 pub struct Compiled {
+    /// the register file layout: named symbols and literals
     pub regs: Regs,
+    /// constant (parameter) ids in model order; the index used for constant values and overrides
     pub const_ids: Vec<String>,
+    /// register of each constant, in `const_ids` order
     pub const_regs: Vec<u32>,
+    /// the model's value of each constant; NaN where only an initial assignment gives it
     pub const_default: Vec<f64>,
+    /// ids of the discrete variables (changed by events), in model order
     pub discrete_ids: Vec<String>,
     pub(crate) discrete_regs: Vec<u32>,
     pub(crate) discrete_default: Vec<f64>,
+    /// state ids in model order; the state index used throughout
     pub state_ids: Vec<String>,
+    /// register of each state, in `state_ids` order
     pub state_regs: Vec<u32>,
     state_default: Vec<f64>,
+    /// ids of the assignment rules' targets, in model order
     pub assign_ids: Vec<String>,
+    /// register of each assignment target, in `assign_ids` order
     pub assign_regs: Vec<u32>,
     init_tape: Vec<Ins>,
     /// constants set by an initial assignment (they overwrite a given value at the start) and the constants their
@@ -227,6 +255,7 @@ pub struct Compiled {
     pub(crate) all_tape: Vec<Ins>,
     /// reaction ids (model order) and their rate registers: outputs only (`reg_of(id)`), see `flux_tape`
     pub reaction_ids: Vec<String>,
+    /// register of each reaction's rate, in `reaction_ids` order (consecutive registers)
     pub flux_regs: Vec<u32>,
     /// the reaction rates from the states, assignments and constants in the registers (run on request only)
     pub(crate) flux_tape: Vec<Ins>,
@@ -260,22 +289,26 @@ pub struct Compiled {
     /// tape (the targets' tangents from the states' tangents): the rest iteration of a steady-state start
     pub(crate) rest_ia_tape: Vec<Ins>,
     pub(crate) rest_ia_jvp: Vec<Ins>,
+    /// the blocks, each after the blocks it depends on
     pub blocks: Vec<Block>,
     pub(crate) events: Vec<TimeEvent>,
+    /// model times the integration stops at exactly (sorted, no duplicates)
     pub breakpoints: Vec<f64>,
     pub(crate) max_block: usize,
-    /// states each constant's value reaches through the rates, initial assignments included (for the Jacobian)
+    /// per state: the index (into `blocks`) of the block that holds it
     pub block_of_state: Vec<usize>,
+    /// per constant: the indices of the blocks whose rates read it, directly or through assignments
     pub const_reads_blocks: Vec<Vec<usize>>,
+    /// per constant: read by an initial assignment (directly or through assignments) or by an event
     pub const_reads_init: Vec<bool>,
 }
 
 impl Compiled {
+    /// Parse a model from its JSON and compile it; errors as from [`Model::from_json`] and [`Compiled::new`].
     pub fn from_json(text: &str) -> Result<Compiled, CoreError> {
         Compiled::new(&Model::from_json(text)?)
     }
 
-    /// Register of a symbol (state, assignment, constant, discrete variable, or "time").
     /// The register of a named symbol: a state, constant, discrete variable, assignment, `time`, an observable
     /// (`__obs<i>`, `__noise<i>`), a state's rate (`__d_<state>`), or a reaction id. A reaction's register holds its
     /// kinetic law (the rate as written, without stoichiometry or compartment factors); it is an output of
@@ -284,10 +317,12 @@ impl Compiled {
         self.regs.get(name)
     }
 
+    /// Number of events.
     pub fn n_events(&self) -> usize {
         self.events.len()
     }
 
+    /// Number of states.
     pub fn n_states(&self) -> usize {
         self.state_ids.len()
     }
@@ -318,6 +353,8 @@ impl Compiled {
         v
     }
 
+    /// Instruction counts by tape group, plus the number of tangent registers (`tangent_registers`) and of all
+    /// registers (`registers`).
     pub fn tape_sizes(&self) -> HashMap<&'static str, usize> {
         let mut m = HashMap::new();
         m.insert("time", self.time_tape.len());
@@ -338,15 +375,21 @@ impl Compiled {
 /// The result of one batch of `W` lanes: `values[t][k]` the selection `k` at output time `t`, per lane.
 #[derive(Debug, Clone)]
 pub struct SimResult<const W: usize> {
+    /// the requested output times
     pub times: Vec<f64>,
+    /// `values[t][k][lane]`: selection `k` at output time `t`
     pub values: Vec<Vec<[f64; W]>>,
+    /// accepted steps (shared by the lanes)
     pub steps: usize,
+    /// rejected step attempts, Newton failures included
     pub rejected: usize,
+    /// step attempts in which Newton (or a factorisation) failed
     pub newton_failures: usize,
     /// block factorisations (Jacobian evaluations)
     pub jac_evals: usize,
     /// Newton iterations (block solves) and the time spent making factors (native builds)
     pub newton_iters: usize,
+    /// seconds spent making block factors; not measured on wasm32
     pub factor_secs: f64,
     /// per lane: why its solve failed (its values are NaN), None for a lane that was solved
     pub lane_errors: Vec<Option<String>>,
@@ -354,7 +397,7 @@ pub struct SimResult<const W: usize> {
     pub steady: Option<crate::steady::SteadyInfo<W>>,
     /// accepted steps (t, h) when recorded
     pub step_log: Vec<(f64, f64)>,
-    /// the states at the start of every accepted step, when recorded (RK methods)
+    /// recorded states `(accepted steps so far, states)` (see [`SimOptions::record_states`] for when)
     pub step_y: Vec<(usize, Vec<[f64; W]>)>,
     /// the stage values of every accepted step and, last, its end state (before events), when recorded
     /// (`record_stages`)
