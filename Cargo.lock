@@ -546,6 +546,7 @@ dependencies = [
  "pkt-model",
  "pkt-problem",
  "pkt-sim",
+ "serde_json",
 ]
 
 [[package]]
