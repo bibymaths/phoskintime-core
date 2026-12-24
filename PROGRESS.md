@@ -1,5 +1,43 @@
 # PROGRESS
 
+## Handoff (2026-12-24, 14:00 CET; paused by the owner)
+
+Branch `build/v0.1`, last commit `854a8d4`, pushed to `origin/build/v0.1` at the owner's request. Workspace tests
+103 passed; run and fit baselines bit-identical through `f1d9447`/`31f53ec`; wasm32 builds.
+
+**Pick up here, in order:**
+1. **Steady start, kinase_complex.** `854a8d4` projects only the rest solve's polishing steps (76740e6 projected
+   every step, so the core refused 39 of 98 kinase_complex draws: |f| stalled near 3e-5 in a 71-state block with
+   2 conservation laws). draw001 converges again, but the cause of the stall under full projection is not
+   understood, and the fix is not yet measured against the reference. Run:
+   `CARGO_TARGET_DIR=target/dev cargo build --release -p pkt-cli --bin pktcore-run && cp target/dev/release/pktcore-run runs/pktcore-run-854a8d4 &&
+   PKTCORE_GATE_BIN=$PWD/runs/pktcore-run-854a8d4 .ref-env-074/bin/python -I gates/g1_random.py --only kinase_complex drug_inhibitor --policy steady_state_all --work runs/g1diag_kc --out runs/g1diag_kc.json`
+   Expect: kinase_complex core_failed back near 6, drug_inhibitor's 22 fails against an identically-zero
+   reference still gone (`runs/g1diag_drug.json` has the 76740e6 numbers for comparison).
+2. **Full steady gate** on that binary (tmux, about 6 h; `g1ss3` was stopped as invalid):
+   `PKTCORE_GATE_BIN=... .ref-env-074/bin/python -I gates/g1_random.py --policy steady_state_all --work runs/g1_074_steady_v4 --out gates/results/g1_random_steady.json`.
+   It is scored under the amended rule from the start (no rescore needed). Then GATES.md row, PROGRESS.
+   Remaining expected steady fails: the slow-mode class (1e-5..3e-4; PhosKinTime stops its rest simulation at
+   max |dy/dt| <= 1e-8) and 6 drug_inhibitor draws whose reference sp_I is 2e-8..1e-7 (exact value 0).
+3. **Still running in tmux** (left on purpose; stop with `tmux kill-session -t NAME`):
+   - `g1bdf`: G1 default start with `--method bdf` (`gates/results/g1_random_bdf.json`, uncommitted, partial;
+     first mechanisms scored under the old rule: rescore once with `python3 gates/g1_rescore.py FILE` when done),
+     then `bench/sim_methods.py` (sdirk4, kencarp5, bdf, lsoda; `runs/bench/sim_methods.json`). So far BDF fails
+     sequential, combinatorial, kinase_complex at 4e-6..4e-5 (less accurate than sdirk4 at the same tolerance).
+   - `g1def`: waits for the timing, then G1 default start with the current script (`runs/g1_074_v2.json`, binary
+     `runs/pktcore-run-76740e6`; default start is not affected by the rest-state changes). Settles
+     methylation_chain's 3 undetermined draws; if complete, it replaces `gates/results/g1_random.json`.
+   - `g1diag`: `gates/g1_reference_check.py --work runs/g1_074` (core and reference at tighter tolerances on the
+     default-start fails; output only at the end, `gates/results/g1_reference_check.json`): tells whether
+     kinase_complex's default-start fails (8 draws, 1.1-3.7x the bound) are core or reference.
+4. **activator_repressor_n2, steady:** 38 export failures in g1ss3 were ENOSPC (/tmp full, 13:00). The rerun of
+   item 2 covers it.
+5. Then the queue in "Next": too-many-steps lane, PyO3 bindings, docs, wasm/web, G4, G5, release.
+
+**Decisions taken today (owner):** G1 rule amended to `max_t |core - ref| <= 1e-6 max_t |ref| + atol_ref`
+(ACCEPTANCE.md); licence notices reproduced verbatim are allowed; BDF G1 run + timing queued to inform the
+release simulation default (KenCarp5 is still the plan).
+
 ## Done
 - Step 0: branch `build/v0.1`, `CLAUDE.md`, `.gitignore`, `tools/check_no_data.py` (+ pre-commit hook), `ACCEPTANCE.md`.
 - Data: 5 archives sha256 OK, unpacked, `study check` ok on all 5 (`data/README.local.md`). TNBC inputs (6 files)
@@ -137,7 +175,7 @@
 - tmux `g1def`: waits for the timing (`runs/bench/sim_methods.log` done), then G1 default start on `76740e6` with the
   current script (`--work runs/g1_074_v2 --out runs/g1_074_v2.json`): settles methylation_chain; replaces
   `gates/results/g1_random.json` if it is the full run.
-- tmux `g1ss3`: G1 steady_state_all on `76740e6` (binary copy `runs/pktcore-run-76740e6` via PKTCORE_GATE_BIN, so
+- (stopped 14:00, invalid: the 76740e6 projection refused 39 kinase_complex draws) tmux `g1ss3`: G1 steady_state_all on `76740e6` (binary copy `runs/pktcore-run-76740e6` via PKTCORE_GATE_BIN, so
   the BDF gate's `target/release` binary is untouched), work `runs/g1_074_steady_v3`, out
   `gates/results/g1_random_steady.json`, log `runs/g1_074_steady_v3.log`. Replaces `g1ss2` (on `2740fe2`, stopped at
   15 of 25: every mechanism fail; outliers sequential 110, kinase_complex 0.067, drug_inhibitor 2.5e150).
