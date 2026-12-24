@@ -255,3 +255,101 @@ fn initial_assignments_at_the_start_time() {
     let tan = c.regs.names.iter().find(|(n, _)| n.starts_with("__tan")).map(|(_, &q)| q).expect("a tangent register");
     assert!(c.values_at::<1>(None, 0.0, 5.0, &[[0.0]], &[tan]).is_err());
 }
+
+#[test]
+fn reaction_rate_outputs() {
+    use pkt_sim::integrate::rk::Method;
+    use pkt_sim::solver::SimOptions;
+    // r1 = k sw A (k changed at t = 1, sw set by an event at t = 2), r2 = g with g = (1 + time) B (homed in B's block)
+    let c = Compiled::from_json(
+        r#"{"format":"phoskintime-core-model/1","id":"fx","source":{"sbml_sha256":"0"},
+        "constants":[{"id":"k","value":0.6}],"discrete":[{"id":"sw","value":1.0}],
+        "states":[{"id":"A","initial":2.0},{"id":"B","initial":0.0}],
+        "assignments":[{"target":"g","math":["*",["+",1,"time"],"B"]}],"initial_assignments":[],
+        "reactions":[{"id":"r1","rate":["*","k",["*","sw","A"]],"stoichiometry":[["A",-1],["B",1]]},
+                     {"id":"r2","rate":"g","stoichiometry":[["B",-1]]}],
+        "rate_rules":[],
+        "events":[{"id":"e","trigger":["geq","time",2.0],"persistent":true,"initial_value":true,
+                   "use_values_from_trigger_time":true,"assignments":[{"target":"sw","math":0.5}]}],
+        "observables":[],"breakpoints":[]}"#,
+    )
+    .unwrap();
+    assert_eq!(c.reaction_ids, vec!["r1", "r2"]);
+    let (r1, r2) = (c.reg_of("r1").unwrap(), c.reg_of("r2").unwrap());
+    let (a, b) = (c.reg_of("A").unwrap(), c.reg_of("B").unwrap());
+    let times = [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 4.0];
+    let changes: Vec<(f64, Vec<(usize, [f64; 2])>)> = vec![(1.0, vec![(0, [0.9, 0.3])])];
+    let consts = [[0.6, 0.8]];
+    for m in [Method::Sdirk4, Method::KenCarp5, Method::Tsit5, Method::Radau5, Method::Bdf, Method::Lsoda] {
+        let o = SimOptions { method: m, ..Default::default() };
+        // the selections around the rates come back in their places, and equal a run without rates, bit for bit
+        let with = c.simulate_changes::<2>(Some(&consts), &changes, &times, &[a, r1, b, r2], &o).unwrap();
+        let plain = c.simulate_changes::<2>(Some(&consts), &changes, &times, &[a, b], &o).unwrap();
+        for (k, &t) in times.iter().enumerate() {
+            for q in 0..2 {
+                let (av, bv) = (with.values[k][0][q], with.values[k][2][q]);
+                assert_eq!(av.to_bits(), plain.values[k][0][q].to_bits());
+                assert_eq!(bv.to_bits(), plain.values[k][1][q].to_bits());
+                let kk = if t >= 1.0 { changes[0].1[0].1[q] } else { consts[0][q] };
+                let sw = if t >= 2.0 { 0.5 } else { 1.0 };
+                assert_eq!(with.values[k][1][q], kk * (sw * av), "{} r1 at t = {t} lane {q}", m.name());
+                assert_eq!(with.values[k][3][q], (1.0 + t) * bv, "{} r2 at t = {t} lane {q}", m.name());
+            }
+        }
+    }
+    // the point API gives the same rates
+    let v = c.values_at::<1>(None, 0.0, 0.5, &[[1.5], [0.3]], &[r1, r2]).unwrap();
+    assert_eq!(v[0][0], 0.6 * (1.0 * 1.5));
+    assert_eq!(v[1][0], 1.5 * 0.3);
+    // derivatives of rates are refused, not returned as zeros
+    let o = SimOptions { method: Method::KenCarp5, ..Default::default() };
+    assert!(c.sensitivities::<1>(None, &times, &[r1], &o).is_err());
+    assert!(c.sensitivities::<1>(None, &times, &[a], &o).is_ok());
+}
+
+
+#[test]
+fn reaction_rate_outputs_refusals_and_failed_lanes() {
+    use pkt_sim::integrate::rk::Method;
+    use pkt_sim::solver::SimOptions;
+    let m = |reactions: &str, consts: &str| {
+        format!(
+            r#"{{"format":"phoskintime-core-model/1","id":"fx","source":{{"sbml_sha256":"0"}},
+            "constants":[{consts}],"discrete":[],"states":[{{"id":"A","initial":1.0}}],"assignments":[],
+            "initial_assignments":[],"reactions":[{reactions}],"rate_rules":[],"events":[],"observables":[],
+            "breakpoints":[]}}"#
+        )
+    };
+    // duplicate ids, an id that is another symbol, a reaction id read in math
+    let dup = m(r#"{"id":"r","rate":1.0,"stoichiometry":[["A",1]]},{"id":"r","rate":7.0,"stoichiometry":[["A",1]]}"#, r#"{"id":"k","value":1}"#);
+    assert!(format!("{}", Compiled::from_json(&dup).unwrap_err()).contains("used twice"));
+    let clash = m(r#"{"id":"k","rate":1.0,"stoichiometry":[["A",1]]}"#, r#"{"id":"k","value":1}"#);
+    assert!(format!("{}", Compiled::from_json(&clash).unwrap_err()).contains("another symbol"));
+    let inmath = m(r#"{"id":"r1","rate":1.0,"stoichiometry":[["A",1]]},{"id":"r2","rate":"r1","stoichiometry":[["A",1]]}"#, r#"{"id":"k","value":1}"#);
+    assert!(format!("{}", Compiled::from_json(&inmath).unwrap_err()).contains("reaction id in math"));
+    // lane 1 blows up (A' = k A², k = 50 from A = 1: blow-up at t = 0.02); the constant rate z and the time-only
+    // rate tm of that lane are NaN like its other values, lane 0 is unaffected
+    let c = Compiled::from_json(&m(
+        r#"{"id":"blow","rate":["*","k",["*","A","A"]],"stoichiometry":[["A",1]]},
+           {"id":"z","rate":2.5,"stoichiometry":[]},{"id":"tm","rate":"time","stoichiometry":[]}"#,
+        r#"{"id":"k","value":0.1}"#,
+    ))
+    .unwrap();
+    let sel = [c.reg_of("A").unwrap(), c.reg_of("z").unwrap(), c.reg_of("tm").unwrap()];
+    // (RK methods: the multistep methods report a failure without its lane, so the whole batch fails there)
+    for meth in [Method::KenCarp5, Method::Tsit5] {
+        let o = SimOptions { method: meth, ..Default::default() };
+        let r = c.simulate::<2>(Some(&[[0.1, 50.0]]), &[0.0, 0.5, 1.0], &sel, &o).unwrap();
+        assert!(r.lane_errors[1].is_some() && r.lane_errors[0].is_none(), "{}", meth.name());
+        for row in &r.values {
+            assert!(row.iter().all(|v| v[1].is_nan()), "{}: {row:?}", meth.name());
+            assert_eq!(row[1][0], 2.5);
+        }
+        assert_eq!(r.values[2][2][0], 1.0);
+    }
+    // every derivative path refuses a rate selection
+    let o = SimOptions { method: Method::KenCarp5, ..Default::default() };
+    let z = [c.reg_of("z").unwrap()];
+    assert!(c.jacobian_lanes::<1>(&[0.1], &[0], &[1.0], &z, &o).is_err());
+    assert!(c.sensitivities::<1>(None, &[1.0], &z, &o).is_err());
+}

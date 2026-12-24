@@ -322,6 +322,7 @@ impl Compiled {
         dirs: &[Seeds<W>],
         bcast: bool,
     ) -> Result<Sensitivity<W>, CoreError> {
+        self.refuse_flux_derivatives(selections, "forward sensitivities")?;
         let tab = o.method.tableau().ok_or_else(|| {
             CoreError::Input(format!("forward sensitivities need a Runge-Kutta method, not {}", o.method.name()))
         })?;

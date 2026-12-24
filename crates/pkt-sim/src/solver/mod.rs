@@ -203,6 +203,11 @@ pub struct Compiled {
     const_tape: Vec<Ins>,
     pub(crate) time_tape: Vec<Ins>,
     pub(crate) all_tape: Vec<Ins>,
+    /// reaction ids (model order) and their rate registers: outputs only (`reg_of(id)`), see `flux_tape`
+    pub reaction_ids: Vec<String>,
+    pub flux_regs: Vec<u32>,
+    /// the reaction rates from the states, assignments and constants in the registers (run on request only)
+    pub(crate) flux_tape: Vec<Ins>,
     /// start from the rest state (model "steady_state")
     pub steady: Option<pkt_model::model::SteadyStateSpec>,
     /// adjoint register of a state, assignment, constant or rate register
@@ -234,6 +239,10 @@ impl Compiled {
     }
 
     /// Register of a symbol (state, assignment, constant, discrete variable, or "time").
+    /// The register of a named symbol: a state, constant, discrete variable, assignment, `time`, an observable
+    /// (`__obs<i>`, `__noise<i>`), a state's rate (`__d_<state>`), or a reaction id. A reaction's register holds its
+    /// kinetic law (the rate as written, without stoichiometry or compartment factors); it is an output of
+    /// `simulate` and `values_at`, without derivatives (sensitivities and gradients refuse it).
     pub fn reg_of(&self, name: &str) -> Option<u32> {
         self.regs.get(name)
     }

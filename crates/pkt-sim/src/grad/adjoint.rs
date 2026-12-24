@@ -273,6 +273,7 @@ impl Compiled {
         method: Adjoint,
         loss: Loss<'_, W>,
     ) -> Result<Gradient<W>, CoreError> {
+        self.refuse_flux_derivatives(selections, "gradient (adjoint)")?;
         if self.n_events() > 0 {
             return Err(CoreError::unsupported("gradient (adjoint) with events", "events"));
         }

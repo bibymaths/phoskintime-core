@@ -32,6 +32,9 @@ impl Compiled {
         selections: &[u32],
         o: &SimOptions,
     ) -> Result<SimResult<W>, CoreError> {
+        if selections.iter().any(|&r| self.is_flux(r)) {
+            return self.simulate_fluxes::<W>(consts, changes, times, selections, o);
+        }
         let mut c: Vec<[f64; W]> = match consts {
             Some(c) => c.to_vec(),
             None => self.const_default.iter().map(|&v| [v; W]).collect(),
