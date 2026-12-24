@@ -8,7 +8,7 @@
 //! step of the block's own dynamics, so it keeps every conserved total of the block exactly (the increment lies in
 //! the range of the stoichiometry) and it is drawn to a stable rest point, as a simulation to rest is.
 //!
-//! Accepted per lane by PhosKinTime's rule (`Network.steady_state_y0`): max |dy/dt| <= `tol`, every state >= -`tol`,
+//! Accepted per lane by PhosKinTime's rule (`System.steady_state_y0` in `model/network.py`): max |dy/dt| <= `tol`, every state >= -`tol`,
 //! and every eigenvalue of the Jacobian, conservation-reduced, with a negative real part. The Jacobian of the whole
 //! system is block triangular in the block order, so its eigenvalues are those of the blocks' Jacobians, which are
 //! exact here; above `EIGEN_MAX_STATES` states in one block the check is skipped and reported. The accepted state
