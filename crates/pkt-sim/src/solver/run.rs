@@ -141,7 +141,13 @@ impl Compiled {
             rejected: 0, newton_failures: 0, jac_evals: 0, newton_iters: 0, factor_secs: 0.0, steady: steady_info.clone(), lane_errors: vec![None; W], step_log: Vec::new(), step_y: Vec::new(), step_stages: Vec::new() };
         let mut fired = vec![[false; W]; self.events.len()];
         // events at t0: a trigger true at t0 fires only when its initial value is false
-        self.events_at(&mut w, t0, &ev_time, &mut fired, true);
+        if self.events_at(&mut w, t0, &ev_time, &mut fired, true) {
+            // an event may assign states: the integration starts from the registers' values (as at every stop)
+            w.have.iter_mut().for_each(|v| *v = false);
+            for i in 0..self.n_states() {
+                w.y[i] = w.r[self.state_regs[i] as usize];
+            }
+        }
         let mut next_out = 0;
         let record = |w: &Work<W>, res: &mut SimResult<W>| {
             res.values.push(selections.iter().map(|&reg| w.r[reg as usize]).collect());
