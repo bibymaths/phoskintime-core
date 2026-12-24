@@ -245,6 +245,13 @@ pub struct Compiled {
     pub(crate) tan_regs: Vec<u32>,
     pub(crate) time_jvp: Vec<Ins>,
     pub(crate) init_jvp: Vec<Ins>,
+    /// the registers of the constants an initial assignment sets (in the start's order); their tangents follow the
+    /// discrete variables' in the forward sensitivities
+    pub(crate) ia_const_regs: Vec<u32>,
+    /// those initial assignments (and the rules they read) evaluated again from the current states, and its tangent
+    /// tape (the constants' tangents from the states' tangents): the rest iteration of a steady-state start
+    pub(crate) rest_ia_tape: Vec<Ins>,
+    pub(crate) rest_ia_jvp: Vec<Ins>,
     pub blocks: Vec<Block>,
     pub(crate) events: Vec<TimeEvent>,
     pub breakpoints: Vec<f64>,

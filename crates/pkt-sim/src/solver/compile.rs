@@ -467,6 +467,31 @@ impl Compiled {
             b.store(*reg, r);
         }
         let init_tape = b.finish();
+        // the initial assignments to constants evaluated again from the current states, which keep their values (the
+        // rest-state iteration of a steady-state start, `steady.rs`): the start's order without the initial
+        // assignments to states; empty when no initial assignment sets a constant
+        let state_set: HashSet<u32> = state_regs.iter().copied().collect();
+        let const_set_all: HashSet<u32> = const_regs.iter().copied().collect();
+        let mut ia_const_regs: Vec<u32> = Vec::new();
+        for &k in &order {
+            if k < model.initial_assignments.len() && const_set_all.contains(&item_expr[k].0) {
+                ia_const_regs.push(item_expr[k].0);
+            }
+        }
+        let rest_ia_tape = if ia_const_regs.is_empty() {
+            vec![]
+        } else {
+            let mut b = Builder::new(&mut regs);
+            for &k in &order {
+                let (reg, e) = &item_expr[k];
+                if k < model.initial_assignments.len() && state_set.contains(reg) {
+                    continue;
+                }
+                let r = b.expr(e, &items[k].0)?;
+                b.store(*reg, r);
+            }
+            b.finish()
+        };
 
         // events: triggers that compare time with an expression of constants (time events)
         // what varies during a run: states, every variable an event assigns, and every assignment that reads time or
@@ -692,7 +717,9 @@ impl Compiled {
         let mut b = Builder::new(&mut regs);
         b.ins = init_tape.clone();
         let n = b.ins.len();
-        let seeds: Vec<(u32, u32)> = state_regs.iter().map(|&r| (r, adj_of[&r])).collect();
+        // seeds: the states' adjoints and those of the constants an initial assignment sets (what the run read of
+        // them), accumulated into the constants the initial values read
+        let seeds: Vec<(u32, u32)> = state_regs.iter().chain(&ia_const_regs).map(|&r| (r, adj_of[&r])).collect();
         b.adjoint(0..n, &seeds, &|r| if const_set.contains(&r) { adj_of.get(&r).copied() } else { None });
         let init_adj = b.finish();
 
@@ -742,7 +769,16 @@ impl Compiled {
             let written: HashSet<u32> = init_tape.iter().map(|i| i.d).collect();
             state_regs.iter().copied().filter(|r| written.contains(r)).collect()
         };
-        let init_jvp = jvp(&mut regs, &init_tape, &not_const, &ia_states);
+        // the tangents of the states and of the constants the initial assignments set
+        let init_outs: Vec<u32> = ia_states.iter().chain(&ia_const_regs).copied().collect();
+        let init_jvp = jvp(&mut regs, &init_tape, &not_const, &init_outs);
+        // the tangents of the constants the initial assignments set, from the states' tangents (the rest iteration)
+        let rest_ia_jvp = if rest_ia_tape.is_empty() {
+            vec![]
+        } else {
+            let skip: HashSet<u32> = assign_regs.iter().chain(&discrete_regs).copied().collect();
+            jvp(&mut regs, &rest_ia_tape, &skip, &ia_const_regs)
+        };
 
         // reaction rates as outputs: one register per reaction, named by its id, written by `flux_tape` only when an
         // output asks for one (never during a step: the rates are inlined in the right-hand sides). Built last, so
@@ -784,6 +820,8 @@ impl Compiled {
             && lanes::check_tape(&time_jvp, nreg)
             && events.iter().all(|e| lanes::check_tape(&e.value_jvp, nreg))
             && lanes::check_tape(&init_jvp, nreg)
+            && lanes::check_tape(&rest_ia_tape, nreg)
+            && lanes::check_tape(&rest_ia_jvp, nreg)
             && lanes::check_tape(&time_adj, nreg)
             && lanes::check_tape(&init_adj, nreg)
             && events.iter().all(|e| lanes::check_tape(&e.time_tape, nreg) && lanes::check_tape(&e.value_tape, nreg));
@@ -857,6 +895,9 @@ impl Compiled {
             tan_regs,
             time_jvp,
             init_jvp,
+            ia_const_regs,
+            rest_ia_tape,
+            rest_ia_jvp,
             max_block,
             block_of_state,
             const_reads_blocks,

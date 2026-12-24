@@ -28,6 +28,9 @@ pub struct Sensitivity<const W: usize> {
 /// Directions of one sweep: per lane, the constant whose unit tangent it carries (None: zero direction).
 pub type Seeds<const W: usize> = [Option<usize>; W];
 
+/// Rounds of the tangent iteration of a rest state whose initial assignments set constants (`steady_tan`).
+const STEADY_TAN_ROUNDS: usize = 2000;
+
 impl Compiled {
     fn zero_tan<const W: usize>(&self, w: &mut Work<W>) {
         for &a in &self.tan_regs {
@@ -45,6 +48,11 @@ impl Compiled {
         }
         for (j, &reg) in self.discrete_regs.iter().enumerate() {
             w.r[self.tan[reg as usize] as usize] = sd[j];
+        }
+        // the constants an initial assignment sets: their tangents follow the discrete variables'
+        let nd = self.discrete_regs.len();
+        for (k, &reg) in self.ia_const_regs.iter().enumerate() {
+            w.r[self.tan[reg as usize] as usize] = sd[nd + k];
         }
     }
 
@@ -202,14 +210,22 @@ impl Compiled {
     /// tangent of the block's rates at the rest state given ẏ0_b and the earlier blocks' ẏ* (time held at
     /// `t_hold`). Zᵀ J_bb Z is the matrix whose eigenvalues the acceptance requires to be stable (non-singular).
     /// A state at 0 (clamped by the rest start) gets tangent 0. `s` holds ẏ0 on entry and ẏ* on return.
+    ///
+    /// `settle` (`t0`): the rest state of `rest_state_settled`, where the constants an initial assignment sets are
+    /// those of the rest state itself. The primal iteration is followed on the tangents: the block solve above given
+    /// ċ, then ċ from the new ẏ (the initial assignments' tangents at the rest state, at `t0`), until neither changes
+    /// (relative 1e-13); the limit solves the implicit function theorem of the coupled rest state. `sd` carries ċ
+    /// after the discrete variables' tangents and holds the limit on return.
+    #[allow(clippy::too_many_arguments)]
     fn steady_tan<const W: usize>(
         &self,
         w: &mut Work<W>,
         t_hold: f64,
         y: &[[f64; W]],
         s: &mut [Vec<[f64; W]>],
-        sd: &[Vec<[f64; W]>],
+        sd: &mut [Vec<[f64; W]>],
         dirs: &[Seeds<W>],
+        settle: Option<f64>,
     ) -> Result<(), CoreError> {
         self.eval_at(w, t_hold, y);
         // per block and lane: the reduced matrix Zᵀ J Z, factored
@@ -252,7 +268,11 @@ impl Compiled {
             red.push(per_lane);
             jac.push(jv);
         }
+        let nd = self.discrete_regs.len();
         for d in 0..dirs.len() {
+          let mut round = 0usize;
+          loop {
+            let s_before = s[d].clone();
             self.seed_tan(w, &dirs[d], &sd[d]);
             for (i, &reg) in self.state_regs.iter().enumerate() {
                 w.r[self.tan[reg as usize] as usize] = s[d][i];
@@ -284,6 +304,41 @@ impl Compiled {
                 }
                 lanes::eval::<W>(&blk.post_jvp, &mut w.r);
             }
+            let Some(t0) = settle else { break };
+            // ċ from ẏ: the initial assignments' primal at the rest state (t0), then their tangents
+            w.r[0] = [t0; W];
+            for (i, &reg) in self.state_regs.iter().enumerate() {
+                w.r[reg as usize] = y[i];
+                w.r[self.tan[reg as usize] as usize] = s[d][i];
+            }
+            lanes::eval::<W>(&self.rest_ia_tape, &mut w.r);
+            lanes::eval::<W>(&self.rest_ia_jvp, &mut w.r);
+            let close = |new: &[[f64; W]], old: &[[f64; W]]| {
+                (0..W).all(|q| {
+                    let scale = new.iter().map(|v| v[q].abs()).fold(0.0f64, f64::max);
+                    new.iter().zip(old).all(|(a, b)| (a[q] - b[q]).abs() <= 1e-13 * scale)
+                })
+            };
+            let c_new: Vec<[f64; W]> = self.ia_const_regs.iter().map(|&r| w.r[self.tan[r as usize] as usize]).collect();
+            let settled = close(&s[d], &s_before) && close(&c_new, &sd[d][nd..]);
+            sd[d][nd..].copy_from_slice(&c_new);
+            // the primal back at t_hold for the next round
+            self.eval_at(w, t_hold, y);
+            if settled {
+                break;
+            }
+            round += 1;
+            if round >= STEADY_TAN_ROUNDS {
+                return Err(CoreError::SolveFailed {
+                    lane: None,
+                    reason: format!(
+                        "steady-state sensitivities: the tangents of the rest state and of its initial assignments did \
+                         not settle in {STEADY_TAN_ROUNDS} rounds"
+                    ),
+                    time: t_hold,
+                });
+            }
+          }
         }
         Ok(())
     }
@@ -389,7 +444,8 @@ impl Compiled {
             }
         }
         let nd = self.discrete_regs.len();
-        let mut sd: Vec<Vec<[f64; W]>> = vec![vec![[0.0; W]; nd]; np];
+        // per direction: the discrete variables' tangents, then those of the constants an initial assignment sets
+        let mut sd: Vec<Vec<[f64; W]>> = vec![vec![[0.0; W]; nd + self.ia_const_regs.len()]; np];
         let mut s: Vec<Vec<[f64; W]>> = vec![vec![[0.0; W]; ns]; np];
         for d in 0..np {
             self.seed_tan(&mut w, &dirs[d], &sd[d]);
@@ -397,11 +453,32 @@ impl Compiled {
             for (i, &reg) in self.state_regs.iter().enumerate() {
                 s[d][i] = w.r[self.tan[reg as usize] as usize];
             }
+            for (k, &reg) in self.ia_const_regs.iter().enumerate() {
+                sd[d][nd + k] = w.r[self.tan[reg as usize] as usize];
+            }
         }
         // a steady-state start: the tangents of the rest state the forward run started from
         if let Some((t_hold, _)) = rest {
             let y_rest = state_at(0).ok_or_else(|| CoreError::Input("internal: start not recorded".into()))?;
-            self.steady_tan(&mut w, t_hold, &y_rest, &mut s, &sd, dirs)?;
+            // a model's own steady-state start with initial assignments to constants: those of the rest state
+            let settle = (o.preequilibration.is_none() && !self.rest_ia_tape.is_empty()).then_some(o.t0);
+            if let Some(t0) = settle {
+                w.r[0] = [t0; W];
+                for (i, &reg) in self.state_regs.iter().enumerate() {
+                    w.r[reg as usize] = y_rest[i];
+                }
+                lanes::eval::<W>(&self.rest_ia_tape, &mut w.r);
+                lanes::eval::<W>(&self.const_tape, &mut w.r);
+                if bcast {
+                    w1.r[0] = [t0];
+                    for (i, &reg) in self.state_regs.iter().enumerate() {
+                        w1.r[reg as usize] = [y_rest[i][0]];
+                    }
+                    lanes::eval::<1>(&self.rest_ia_tape, &mut w1.r);
+                    lanes::eval::<1>(&self.const_tape, &mut w1.r);
+                }
+            }
+            self.steady_tan(&mut w, t_hold, &y_rest, &mut s, &mut sd, dirs, settle)?;
             if let Some(pre) = &o.preequilibration {
                 // the run's constants back; the tangents of the constants are the seeds (unchanged)
                 for &(i, _) in &pre.constants {
