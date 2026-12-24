@@ -1,0 +1,416 @@
+//! Profile likelihoods: each parameter held at a sequence of values, the others refitted at every value
+//! ([`fit_start_held`]), walking from a reference point towards each bound.
+//!
+//! The walk is the one with restarts (PhosKinTime's `networkmodel/uncertainty/profile_walk.py`, which replaced a
+//! walk that refits from the previous point only and so stays in that point's valley): at every step the free
+//! parameters are refitted from the previous point's solution (restart 0) and from `restarts` jittered copies of
+//! it, and the best refit is the point. The step is halved while the profile rises by more than
+//! `max_cost_fraction × threshold` in one step (or every refit fails) and multiplied by `step_factor` while it
+//! rises by less than half of that. A side ends when it has crossed the threshold with at least two points,
+//! reaches its bound, fails at the smallest step, or has `max_points` points. A refit more than `abort_below`
+//! below the reference ends the walk after its round: the reference is not the minimum (the caller refits it from
+//! the returned point and walks again).
+//!
+//! All sides move in rounds; the refits of a round are independent (each start is drawn from a seed of (seed,
+//! parameter, side, step, restart)), run in parallel, and are collected before any side moves: the result does
+//! not depend on the number of threads.
+//!
+//! Units: the profile value is `(cost - cost_ref) / factor`, `cost` = ½ Σ r² of the problem, priors included:
+//! for PhosKinTime's data-term profiles pass the problem without priors (its reference profiles the data-only
+//! problem) and choose `factor` so that the value is on the scale of the threshold. Steps are in decades for ln /
+//! log10 parameters (as the reference, whose x is log10 θ) and in the parameter's own units for lin ones (the
+//! reference has no lin parameters). `jitter` standard deviations are in ln units; for a lin parameter the noise
+//! is additive, `sd × max(|x|, 1e-2 × (upper − lower))` (1 when a bound is infinite), so that a value at or near
+//! 0 moves too; an infinite jitter draws a start uniformly in the box.
+//!
+//! [`fit_start_held`]: crate::fit::fit_start_held
+
+use crate::fit::{fit_start_held, FitOptions, StartResult};
+use pkt_model::error::CoreError;
+use pkt_problem::problem::{Problem, Scale};
+
+#[derive(Debug, Clone)]
+pub struct ProfileSettings {
+    pub restarts: usize,
+    /// standard deviations of the restarts' jitter (ln units), taken in turn
+    pub jitter: Vec<f64>,
+    pub initial_step: f64,
+    pub min_step: f64,
+    pub max_step: f64,
+    pub step_factor: f64,
+    pub max_cost_fraction: f64,
+    pub max_points: usize,
+    /// seed of the restarts' starts (PhosKinTime: the run's seed, 42 by default)
+    pub seed: u64,
+    /// the refits (PhosKinTime: TRF, ftol = xtol = gtol = 1e-8, at most 200 evaluations)
+    pub fit: FitOptions,
+    /// refits run on this many threads (1: on the calling thread; wasm32: always 1)
+    pub threads: usize,
+}
+
+impl Default for ProfileSettings {
+    fn default() -> Self {
+        ProfileSettings {
+            restarts: 8,
+            jitter: vec![0.5, 2.0, 6.0],
+            initial_step: 0.1,
+            min_step: 0.01,
+            max_step: 1.0,
+            step_factor: 2.0,
+            max_cost_fraction: 0.2,
+            max_points: 100,
+            seed: 42,
+            fit: FitOptions { ftol: 1e-8, xtol: 1e-8, gtol: 1e-8, max_nfev: 200, ..FitOptions::default() },
+            threads: 1,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Side {
+    Below,
+    Above,
+}
+
+/// A point of a profile: parameter `index` (into x) held at `value`; `delta` = (cost − cost_ref) / factor.
+#[derive(Debug, Clone)]
+pub struct ProfilePoint {
+    pub index: usize,
+    pub side: Side,
+    pub value: f64,
+    pub x: Vec<f64>,
+    pub cost: f64,
+    pub delta: f64,
+    pub ok: bool,
+    pub step_number: usize,
+    /// the restart the point came from (0: the previous point's solution); None: every refit failed
+    pub best_restart: Option<usize>,
+    pub n_failed: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stop {
+    Crossed,
+    Bound,
+    Failed,
+    MaxPoints,
+    BelowReference,
+    /// another side found a point below the reference
+    StoppedElsewhere,
+}
+
+#[derive(Debug, Clone)]
+pub struct ProfileResult {
+    /// every side's points in the order found (the reference is not among them)
+    pub points: Vec<ProfilePoint>,
+    /// why each side stopped: (index, side, reason)
+    pub stopped: Vec<(usize, Side, Stop)>,
+    /// the lowest point below the reference by more than `abort_below`, if any
+    pub beat: Option<ProfilePoint>,
+    pub n_refits: usize,
+}
+
+impl ProfileResult {
+    /// The profile interval of parameter `index` at `threshold`: per side the value where the profile first
+    /// crosses it (linear between the last point below and the first at or above; failed points skipped), None
+    /// where the side did not cross or the index was not profiled. Meaningless when `beat` is set (the reference
+    /// is not the minimum).
+    pub fn interval(&self, index: usize, x_ref: f64, threshold: f64) -> (Option<f64>, Option<f64>) {
+        let side = |s: Side| {
+            let mut prev = (x_ref, 0.0);
+            for p in self.points.iter().filter(|p| p.index == index && p.side == s && p.ok) {
+                if p.delta >= threshold {
+                    let f = (threshold - prev.1) / (p.delta - prev.1);
+                    return Some(prev.0 + f * (p.value - prev.0));
+                }
+                prev = (p.value, p.delta);
+            }
+            None
+        };
+        (side(Side::Below), side(Side::Above))
+    }
+}
+
+struct Walker {
+    index: usize,
+    side: Side,
+    x: Vec<f64>,
+    delta: f64,
+    step: f64,
+    step_number: usize,
+    n_points: usize,
+}
+
+/// Profiles of the parameters `indices` (into x) from `x_ref`, whose cost is `cost_ref`.
+#[allow(clippy::too_many_arguments)]
+pub fn profile(
+    p: &Problem,
+    x_ref: &[f64],
+    indices: &[usize],
+    cost_ref: f64,
+    threshold: f64,
+    factor: f64,
+    abort_below: Option<f64>,
+    s: &ProfileSettings,
+) -> Result<ProfileResult, CoreError> {
+    let n = p.n_x();
+    if x_ref.len() != n || indices.iter().any(|&i| i >= n) {
+        return Err(CoreError::Input("x_ref or an index does not match the problem".into()));
+    }
+    if indices.iter().enumerate().any(|(k, i)| indices[..k].contains(i)) {
+        return Err(CoreError::Input("an index is listed twice".into()));
+    }
+    {
+        let (lo, hi) = p.bounds();
+        if let Some(k) = (0..n).find(|&k| !x_ref[k].is_finite() || x_ref[k] < lo[k] || x_ref[k] > hi[k]) {
+            return Err(CoreError::Input(format!("x_ref[{k}] = {} is not finite or outside its bounds", x_ref[k])));
+        }
+    }
+    if !(s.step_factor >= 1.0 && s.max_cost_fraction > 0.0 && s.max_points >= 1) {
+        return Err(CoreError::Input("step_factor must be >= 1, max_cost_fraction > 0, max_points >= 1".into()));
+    }
+    if !(0.0 < s.min_step && s.min_step <= s.initial_step && s.initial_step <= s.max_step) {
+        return Err(CoreError::Input("steps must satisfy 0 < min_step <= initial_step <= max_step".into()));
+    }
+    if s.restarts > 0 && (s.jitter.is_empty() || s.jitter.iter().any(|&j| !(j > 0.0))) {
+        return Err(CoreError::Input("jitter must be positive standard deviations".into()));
+    }
+    if !(threshold > 0.0 && factor > 0.0 && cost_ref.is_finite()) {
+        return Err(CoreError::Input("threshold and factor must be > 0 and cost_ref finite".into()));
+    }
+    let (lo, hi) = p.bounds();
+    let scales: Vec<Scale> = p.est.iter().map(|&i| p.params[i].scale).collect();
+    // a step in decades (ln / log10) or own units (lin), on the parameter's scale
+    let step_on_scale = |i: usize, step: f64| match scales[i] {
+        Scale::Log => step * std::f64::consts::LN_10,
+        Scale::Log10 | Scale::Lin => step,
+    };
+    let mut out = ProfileResult { points: vec![], stopped: vec![], beat: None, n_refits: 0 };
+    let mut sides = vec![];
+    for &i in indices {
+        for side in [Side::Below, Side::Above] {
+            let bound = if side == Side::Below { lo[i] } else { hi[i] };
+            if (x_ref[i] - bound).abs() <= 1e-9 {
+                out.stopped.push((i, side, Stop::Bound));
+            } else {
+                sides.push(Walker { index: i, side, x: x_ref.to_vec(), delta: 0.0, step: s.initial_step, step_number: 0, n_points: 0 });
+            }
+        }
+    }
+    let max_rise = s.max_cost_fraction * threshold;
+    while !sides.is_empty() {
+        // the round's refits
+        let mut tasks: Vec<Task> = vec![];
+        for (k, w) in sides.iter_mut().enumerate() {
+            w.step_number += 1;
+            let i = w.index;
+            let d = step_on_scale(i, w.step);
+            let value = if w.side == Side::Below { (w.x[i] - d).max(lo[i]) } else { (w.x[i] + d).min(hi[i]) };
+            for r in 0..=s.restarts {
+                let mut start = if r == 0 {
+                    w.x.clone()
+                } else {
+                    let key = [i as u64, (w.side == Side::Above) as u64, w.step_number as u64, r as u64];
+                    jitter_start(&w.x, &lo, &hi, &scales, i, s.jitter[(r - 1) % s.jitter.len()], s.seed, key)
+                };
+                start[i] = value;
+                tasks.push(Task { side: k, index: i, value, start });
+            }
+        }
+        let results = run_refits(p, &tasks, &s.fit, s.threads);
+        out.n_refits += tasks.len();
+        let mut still = vec![];
+        let mut per: Vec<Vec<(usize, &StartResult)>> = vec![vec![]; sides.len()];
+        let mut value_of = vec![0.0; sides.len()];
+        let mut r_of = vec![0usize; sides.len()];
+        for (t, res) in tasks.iter().zip(&results) {
+            per[t.side].push((r_of[t.side], res));
+            r_of[t.side] += 1;
+            value_of[t.side] = t.value;
+        }
+        for (k, mut w) in sides.into_iter().enumerate() {
+            let refits = &per[k];
+            let value = value_of[k];
+            let good: Vec<&(usize, &StartResult)> = refits.iter().filter(|(_, f)| f.converged && f.cost.is_finite()).collect();
+            let at_min = w.step <= s.min_step * (1.0 + 1e-12);
+            if good.is_empty() {
+                if at_min {
+                    out.stopped.push((w.index, w.side, Stop::Failed));
+                    out.points.push(ProfilePoint {
+                        index: w.index, side: w.side, value, x: refits[0].1.x.clone(), cost: f64::NAN, delta: f64::NAN,
+                        ok: false, step_number: w.step_number, best_restart: None, n_failed: refits.len(),
+                    });
+                } else {
+                    w.step = (w.step / 2.0).max(s.min_step);
+                    still.push(w);
+                }
+                continue;
+            }
+            let &&(r, best) = good
+                .iter()
+                .min_by(|a, b| a.1.cost.partial_cmp(&b.1.cost).unwrap().then(a.0.cmp(&b.0)))
+                .unwrap();
+            let delta = (best.cost - cost_ref) / factor;
+            let point = ProfilePoint {
+                index: w.index, side: w.side, value, x: best.x.clone(), cost: best.cost, delta, ok: true,
+                step_number: w.step_number, best_restart: Some(r), n_failed: refits.len() - good.len(),
+            };
+            let beating = abort_below.is_some_and(|a| delta < -a);
+            if !beating && delta - w.delta > max_rise && !at_min {
+                w.step = (w.step / 2.0).max(s.min_step);
+                still.push(w);
+                continue;
+            }
+            out.points.push(point.clone());
+            w.n_points += 1;
+            if delta - w.delta < max_rise / 2.0 {
+                w.step = (w.step * s.step_factor).min(s.max_step);
+            }
+            w.x = point.x.clone();
+            w.delta = delta;
+            let bound = if w.side == Side::Below { lo[w.index] } else { hi[w.index] };
+            if beating {
+                out.stopped.push((w.index, w.side, Stop::BelowReference));
+                if out.beat.as_ref().is_none_or(|b| point.delta < b.delta) {
+                    out.beat = Some(point);
+                }
+            } else if (value - bound).abs() <= 1e-12 {
+                out.stopped.push((w.index, w.side, Stop::Bound));
+            } else if delta >= threshold && w.n_points >= 2 {
+                out.stopped.push((w.index, w.side, Stop::Crossed));
+            } else if w.n_points >= s.max_points {
+                out.stopped.push((w.index, w.side, Stop::MaxPoints));
+            } else {
+                still.push(w);
+            }
+        }
+        sides = still;
+        if out.beat.is_some() {
+            for w in &sides {
+                out.stopped.push((w.index, w.side, Stop::StoppedElsewhere));
+            }
+            break;
+        }
+    }
+    Ok(out)
+}
+
+/// One refit of a round: the walker (`side`, an index into the round's sides), the held coordinate and value,
+/// and the full start (the held coordinate at `value`).
+struct Task {
+    side: usize,
+    index: usize,
+    value: f64,
+    start: Vec<f64>,
+}
+
+/// The refits of a round, in task order, on `threads` threads (each refit on one thread).
+fn run_refits(p: &Problem, tasks: &[Task], o: &FitOptions, threads: usize) -> Vec<StartResult> {
+    let one = |t: &Task| fit_start_held(p, &t.start, &[t.index], o);
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = threads;
+        tasks.iter().map(one).collect()
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let threads = threads.max(1).min(tasks.len().max(1));
+        if threads == 1 {
+            return tasks.iter().map(one).collect();
+        }
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        let done: std::sync::Mutex<Vec<Option<StartResult>>> = std::sync::Mutex::new((0..tasks.len()).map(|_| None).collect());
+        std::thread::scope(|sc| {
+            for _ in 0..threads {
+                sc.spawn(|| loop {
+                    let k = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    if k >= tasks.len() {
+                        break;
+                    }
+                    let r = one(&tasks[k]);
+                    done.lock().unwrap()[k] = Some(r);
+                });
+            }
+        });
+        done.into_inner().unwrap().into_iter().map(|r| r.expect("every refit ran")).collect()
+    }
+}
+
+/// A jittered copy of `x` for one restart: normal noise of standard deviation `sd` (ln units: on a ln scale as
+/// it is, / ln 10 on log10, additive × max(|x|, 1e-2 × width) on lin), clipped to the bounds; `sd` infinite: uniform in the box.
+/// Coordinate `held` is not moved. Deterministic in (seed, key).
+#[allow(clippy::too_many_arguments)]
+fn jitter_start(x: &[f64], lo: &[f64], hi: &[f64], scales: &[Scale], held: usize, sd: f64, seed: u64, key: [u64; 4]) -> Vec<f64> {
+    let mut rng = SplitMix::new(seed, key);
+    let mut out: Vec<f64> = (0..x.len())
+        .map(|k| {
+            let v = if sd.is_infinite() {
+                if lo[k].is_finite() && hi[k].is_finite() { lo[k] + rng.uniform() * (hi[k] - lo[k]) } else { x[k] }
+            } else {
+                let z = rng.normal() * sd;
+                match scales[k] {
+                    Scale::Log => x[k] + z,
+                    Scale::Log10 => x[k] + z / std::f64::consts::LN_10,
+                    Scale::Lin => {
+                        let w = hi[k] - lo[k];
+                        let unit = if w.is_finite() { (1e-2 * w).max(x[k].abs()) } else { x[k].abs().max(1.0) };
+                        x[k] + z * unit
+                    }
+                }
+            };
+            v.clamp(lo[k], hi[k])
+        })
+        .collect();
+    out[held] = x[held];
+    out
+}
+
+/// SplitMix64 (Steele, Lea, Flood 2014) seeded from (seed, key): a small, dependency-free generator for the
+/// restarts' starts.
+struct SplitMix(u64);
+
+impl SplitMix {
+    fn new(seed: u64, key: [u64; 4]) -> Self {
+        let mut s = SplitMix(seed ^ 0x9E37_79B9_7F4A_7C15);
+        for k in key {
+            s.0 ^= k.wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            s.next();
+        }
+        s
+    }
+    fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^ (z >> 31)
+    }
+    /// uniform in (0, 1)
+    fn uniform(&mut self) -> f64 {
+        ((self.next() >> 11) as f64 + 0.5) / (1u64 << 53) as f64
+    }
+    /// standard normal (Box-Muller)
+    fn normal(&mut self) -> f64 {
+        let (u, v) = (self.uniform(), self.uniform());
+        (-2.0 * u.ln()).sqrt() * (2.0 * std::f64::consts::PI * v).cos()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn jitter_moves_a_lin_value_at_zero_and_keeps_the_held_one() {
+        let x = [0.0, 1.5, 2.0];
+        let (lo, hi) = ([-1.0, -10.0, -5.0], [1.0, 10.0, 5.0]);
+        let sc = [Scale::Lin, Scale::Log, Scale::Log10];
+        let a = jitter_start(&x, &lo, &hi, &sc, 2, 2.0, 42, [0, 1, 1, 1]);
+        let b = jitter_start(&x, &lo, &hi, &sc, 2, 2.0, 42, [0, 1, 1, 1]);
+        let c = jitter_start(&x, &lo, &hi, &sc, 2, 2.0, 42, [0, 1, 1, 2]);
+        assert_eq!(a, b);
+        assert_ne!(a, c);
+        assert!(a[0] != 0.0 && a[1] != 1.5 && a[2] == 2.0);
+        assert!(a.iter().zip(lo.iter().zip(&hi)).all(|(v, (l, h))| v >= l && v <= h));
+    }
+}

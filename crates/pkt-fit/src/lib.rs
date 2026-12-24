@@ -4,3 +4,4 @@
 
 pub mod fit;
 pub mod laplace;
+pub mod profile;
