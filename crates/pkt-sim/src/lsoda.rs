@@ -12,8 +12,8 @@
 //! limited by accuracy and by convergence of functional iteration, |J| estimated from its contraction); BDF -> Adams
 //! when the reverse holds (|J| from the exact block Jacobians).
 
-use crate::error::CoreError;
-use crate::lanes;
+use pkt_model::error::CoreError;
+use pkt_kernels::lanes;
 use crate::multistep::Ctx;
 use crate::rk::Tableau;
 use crate::solver::{Compiled, SimOptions, SimResult, Work};

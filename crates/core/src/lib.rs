@@ -9,23 +9,23 @@
 //! The crate knows no model family: what the format cannot express is refused by name at load time
 //! ([`CoreError::Unsupported`]).
 
-pub mod adjoint;
-pub mod error;
-pub mod expr;
-pub mod fit;
-pub mod lanes;
-pub mod lsoda;
-pub mod model;
-pub mod multistep;
-pub mod problem;
-pub mod rk;
-pub mod sens;
-pub mod solver;
-pub mod tableaux;
-pub mod steady;
-pub mod structure;
-pub mod tape;
-pub mod linalg;
+pub use pkt_sim::adjoint;
+pub use pkt_model::error;
+pub use pkt_model::expr;
+pub use pkt_fit::fit;
+pub use pkt_kernels::lanes;
+pub use pkt_linalg::linalg;
+pub use pkt_sim::lsoda;
+pub use pkt_model::model;
+pub use pkt_sim::multistep;
+pub use pkt_problem::problem;
+pub use pkt_sim::rk;
+pub use pkt_sim::sens;
+pub use pkt_sim::solver;
+pub use pkt_sim::steady;
+pub use pkt_sim::structure;
+pub use pkt_sim::tableaux;
+pub use pkt_kernels::tape;
 
 pub use error::CoreError;
 pub use model::Model;

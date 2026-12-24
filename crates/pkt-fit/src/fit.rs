@@ -19,8 +19,8 @@
 //! Jᵀr from the same Jacobian (`gtol` the projected-gradient test, `ftol` L-BFGS-B's relative cost reduction).
 //! The budget `max_nfev` counts residual (or cost) evaluations for all four. Their `Stalled` stops are `stalled`.
 
-use crate::problem::Problem;
-use crate::solver::SimOptions;
+use pkt_problem::problem::Problem;
+use pkt_sim::solver::SimOptions;
 use basin::{
     BoundedLevenbergMarquardt, BoxBounds, Constrained, ConstraintSet, CostFunction, DenseMatrix, EvaluationKind,
     Executor, Gradient, Jacobian, Lbfgsb, Residual, Tnc, TrustRegionReflective,
@@ -73,7 +73,7 @@ impl Default for FitOptions {
         // owner decision 2026-12-24 (fit benchmark on k1s10, bench/fit_matrix.sh): KenCarp5 + TRF
         FitOptions {
             optimizer: Optimizer::Trf,
-            sim: SimOptions { method: crate::rk::Method::KenCarp5, ..SimOptions::default() },
+            sim: SimOptions { method: pkt_sim::rk::Method::KenCarp5, ..SimOptions::default() },
             ftol: 1e-8, xtol: 1e-8, gtol: 1e-8, max_nfev: 0, max_iter: 100_000 }
     }
 }

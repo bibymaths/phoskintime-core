@@ -5,8 +5,8 @@
 //! writes its own temporaries. Building a tape folds constants and shares common subexpressions. Forward-mode
 //! derivatives (`Builder::tangent`) are generated as further instructions, so a block Jacobian is exact.
 
-use crate::error::CoreError;
-use crate::expr::{Expr, Op};
+use pkt_model::error::CoreError;
+use pkt_model::expr::{Expr, Op};
 use std::collections::HashMap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

@@ -1,0 +1,12 @@
+[package]
+name = "pkt-kernels"
+description = "Register tapes and the lane kernels that evaluate them (AVX2, NEON, simd128, portable)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pkt-model = { path = "../pkt-model" }
+pkt-linalg = { path = "../pkt-linalg" }
+libm = "0.2"

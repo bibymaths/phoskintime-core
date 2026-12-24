@@ -1,0 +1,9 @@
+[package]
+name = "pkt-linalg"
+description = "Small dense LU solves over SIMD lanes (the block systems of a stage)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]

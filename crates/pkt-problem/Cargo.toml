@@ -1,0 +1,14 @@
+[package]
+name = "pkt-problem"
+description = "The problem `phoskintime-core-problem/1`"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pkt-model = { path = "../pkt-model" }
+pkt-kernels = { path = "../pkt-kernels" }
+pkt-sim = { path = "../pkt-sim" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }

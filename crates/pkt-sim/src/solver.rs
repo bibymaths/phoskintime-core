@@ -7,12 +7,12 @@
 //! states of earlier blocks already known. Newton with the exact block Jacobian `M = I - g J`; a block that is
 //! linear in its own states converges in exactly one iteration, which is the direct solve.
 
-use crate::error::CoreError;
-use crate::expr::{Expr, Op};
-use crate::lanes;
-use crate::model::Model;
+use pkt_model::error::CoreError;
+use pkt_model::expr::{Expr, Op};
+use pkt_kernels::lanes;
+use pkt_model::model::Model;
 use crate::structure::sccs;
-use crate::tape::{degrees, Builder, Ins, Regs};
+use pkt_kernels::tape::{degrees, Builder, Ins, Regs};
 use std::collections::{HashMap, HashSet};
 
 // Hairer-Wanner SDIRK4 (5 stages), as in #110's prototype
@@ -251,7 +251,7 @@ pub struct Compiled {
     pub(crate) time_tape: Vec<Ins>,
     pub(crate) all_tape: Vec<Ins>,
     /// start from the rest state (model "steady_state")
-    pub steady: Option<crate::model::SteadyStateSpec>,
+    pub steady: Option<pkt_model::model::SteadyStateSpec>,
     /// adjoint register of a state, assignment, constant or rate register
     pub(crate) adj_of: HashMap<u32, u32>,
     /// every adjoint register (zeroed before a sweep)

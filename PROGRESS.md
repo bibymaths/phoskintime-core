@@ -107,6 +107,10 @@
 - PhosKinTime session: k1 sequential, then saturation baselines (v0.7.4).
 
 ## Next
+- After the queued work (owner, 2026-12-24): (a) docs: crate-level and item docstrings for every crate, reviewed
+  for accuracy against the code (`cargo doc` without warnings); (b) PyO3 + maturin bindings with an
+  sbmlsim-compatible surface, so PhosKinTime can use phoskintime-core as its default backend while sbmlsim stays
+  available as the fallback. PhosKinTime itself is not changed here: what it needs goes in `docs/INTEGRATION.md`.
 - Release checklist: switch the simulation default (`SimOptions`, `pktcore-run`) to KenCarp5 (owner, 2026-12-24),
   then rerun G1 (default and steady) with it for the release's result files.
 - Order (owner, 2026-12-23): (1) speed of the PhosKinTime fits, (2) the gradient gaps the fits hit (#9:

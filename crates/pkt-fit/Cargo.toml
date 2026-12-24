@@ -1,0 +1,14 @@
+[package]
+name = "pkt-fit"
+description = "Least-squares fits of a problem with basin's optimizers (TRF by default)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pkt-model = { path = "../pkt-model" }
+pkt-kernels = { path = "../pkt-kernels" }
+pkt-sim = { path = "../pkt-sim" }
+pkt-problem = { path = "../pkt-problem" }
+basin = { version = "4.2", default-features = false }
