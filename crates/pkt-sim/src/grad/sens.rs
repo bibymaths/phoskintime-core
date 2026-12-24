@@ -17,11 +17,14 @@ use pkt_kernels::lanes;
 use crate::multistep::ShiftLu;
 use crate::solver::{Compiled, SimOptions, Work};
 
+/// Outputs and their forward sensitivities for a batch of `W` lanes.
 pub struct Sensitivity<const W: usize> {
+    /// forward outputs, `values[t][j][lane]`: selection `j` at output time `t`
     pub values: Vec<Vec<[f64; W]>>,
-    /// d values[t][j] / d (direction b): `dvalues[t][j][b]`; with [`Compiled::sensitivities`] direction b is
+    /// `d values[t][j] / d (direction b)`, stored as `dvalues[t][j][b][lane]`; with [`Compiled::sensitivities`] direction b is
     /// constant b in every lane
     pub dvalues: Vec<Vec<Vec<[f64; W]>>>,
+    /// accepted steps of the forward run
     pub forward_steps: usize,
 }
 
@@ -166,7 +169,7 @@ impl Compiled {
 
     /// Derivatives of one parameter set with respect to constants `which`, W directions per sweep: the set is
     /// broadcast to the lanes and lane q of sweep b carries constant `which[b W + q]`. `dvalues[t][j][k]` (lane 0)
-    /// is d values[t][j] / d constant `which[k]`.
+    /// is `d values[t][j] / d constant which[k]`.
     pub fn jacobian_lanes<const W: usize>(
         &self,
         consts: &[f64],

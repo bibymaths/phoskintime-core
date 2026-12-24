@@ -102,6 +102,12 @@ pub(crate) fn free_of(e: &Expr, banned: &HashSet<&str>) -> bool {
 }
 
 impl Compiled {
+    /// Compile a model: registers, blocks and the tapes of rates, Jacobians, events and derivatives. Sets faer's
+    /// global parallelism to sequential.
+    ///
+    /// Errors: `CoreError::Invalid` for an inconsistent model (a name defined twice, an unknown symbol, a wrong
+    /// target), `CoreError::unsupported` for what the engine does not handle (a missing value without an initial
+    /// assignment, cycles of assignments, a reaction id in math, events other than time triggers).
     pub fn new(model: &Model) -> Result<Compiled, CoreError> {
         // faer runs sequentially inside a solve: parallelism is across batches, so results do not depend on threads
         faer::set_global_parallelism(faer::Par::Seq);

@@ -16,6 +16,9 @@ const A: [[f64; NS]; NS] = [
 const BH: [f64; NS] = [59.0 / 48.0, -17.0 / 96.0, 225.0 / 32.0, -85.0 / 12.0, 0.0];
 
 impl Compiled {
+    /// One SDIRK step from `t` (states `w.y`) with step `h`. On return the state registers hold the new states
+    /// and every assignment is evaluated at `t + h`; returns the error per lane (in units of the tolerance), or
+    /// Err(lanes) where Newton failed.
     pub(crate) fn try_step<const W: usize>(&self, w: &mut Work<W>, t: f64, h: f64, o: &SimOptions) -> Result<[f64; W], [bool; W]> {
         // factors are kept across steps (as CVODE does) while g = h gamma stays within 30 % of the value they were
         // made at and for at most 20 steps; Newton makes new ones when it converges slowly

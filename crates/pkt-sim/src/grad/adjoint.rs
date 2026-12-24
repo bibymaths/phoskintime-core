@@ -22,6 +22,7 @@ use crate::multistep::ShiftLu;
 use crate::rk::{Method, Tableau};
 use crate::solver::{Compiled, SimOptions, Work};
 
+/// Which forward states the discrete adjoint keeps for its backward sweep.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Checkpoint {
     /// the state at the start of every step
@@ -32,22 +33,31 @@ pub enum Checkpoint {
     Bisection,
 }
 
+/// How [`Compiled::gradient`] computes the gradient; see the module documentation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Adjoint {
+    /// Exact adjoint of the Runge-Kutta steps with the given checkpoint schedule; needs a Runge-Kutta forward method.
     Discrete(Checkpoint),
+    /// Continuous adjoint solved backward by an implicit DIRK, the forward states interpolated (cubic Hermite) between
+    /// the stored steps.
     Interpolated,
+    /// States, adjoints and parameter integrals integrated backward together with Tsit5; no stored trajectory.
     Backsolve,
 }
 
+/// Result of [`Compiled::gradient`]: outputs, loss and gradients of a batch of `W` lanes.
 pub struct Gradient<const W: usize> {
     /// forward outputs (times x selections)
     pub values: Vec<Vec<[f64; W]>>,
+    /// the loss of each lane, as returned by the loss function
     pub loss: [f64; W],
     /// dL / d constant, in `const_ids` order
     pub grad: Vec<[f64; W]>,
     /// dL / d y0 (the states after the initial assignments)
     pub grad_y0: Vec<[f64; W]>,
+    /// accepted steps of the forward run
     pub forward_steps: usize,
+    /// steps of the backward sweep (discrete: forward steps reversed; otherwise accepted backward steps)
     pub backward_steps: usize,
     /// forward steps recomputed by the checkpoint schedule (stage recomputation of each backward step excluded)
     pub recomputed_steps: usize,

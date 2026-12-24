@@ -20,34 +20,57 @@ pub enum Method {
     /// Hairer-Wanner SDIRK4 (5 stages, L-stable, stiffly accurate), 4(3); the default
     Sdirk4,
     // explicit (diffrax)
+    /// Explicit Euler, order 1; no error estimate, so it needs a constant step.
     Euler,
+    /// diffrax `Heun`: explicit, order 2.
     Heun,
+    /// Explicit midpoint rule, order 2.
     Midpoint,
+    /// diffrax `Ralston`: explicit, order 2.
     Ralston,
+    /// diffrax `Bosh3`: explicit, order 3(2).
     Bosh3,
+    /// diffrax `Tsit5`: explicit, order 5(4).
     Tsit5,
+    /// diffrax `Dopri5`: explicit, order 5(4).
     Dopri5,
+    /// diffrax `Dopri8`: explicit, order 8.
     Dopri8,
     // explicit (SciPy solve_ivp)
+    /// diffrax `Bosh3`: explicit, order 3(2).with SciPy's `RK23` error estimate.
     Rk23,
+    /// SciPy's `RK45`: explicit, order 5(4), with SciPy's error estimate.
     Rk45,
+    /// SciPy's `DOP853`, order 8 with its combined 5th/3rd-order error norm.
     Dop853,
     // implicit (diffrax); KenCarp and Sil3: the implicit tableau of the IMEX pair
+    /// Implicit (backward) Euler, order 1, with a trapezoidal-rule error estimate.
     ImplicitEuler,
+    /// diffrax `Kvaerno3`: ESDIRK, order 3(2).
     Kvaerno3,
+    /// diffrax `Kvaerno4`: ESDIRK, order 4(3).
     Kvaerno4,
+    /// diffrax `Kvaerno5`: ESDIRK, order 5(4).
     Kvaerno5,
+    /// diffrax `KenCarp3`: its ESDIRK (implicit) tableau.
     KenCarp3,
+    /// diffrax `KenCarp4`: its ESDIRK (implicit) tableau.
     KenCarp4,
+    /// diffrax `KenCarp5`: its ESDIRK (implicit) tableau.
     KenCarp5,
+    /// Implicit tableau of the Sil3 IMEX pair, order 2.
     Sil3,
     // implicit (SciPy solve_ivp)
+    /// Radau IIA of order 5 (SciPy's `Radau`).
     Radau5,
+    /// Variable-order backward differentiation formulas (SciPy's `BDF`).
     Bdf,
+    /// LSODA: switches between Adams and BDF according to stiffness.
     Lsoda,
 }
 
 impl Method {
+    /// Every method, once.
     pub const ALL: [Method; 23] = [
         Method::Sdirk4,
         Method::Euler,
@@ -74,6 +97,7 @@ impl Method {
         Method::Lsoda,
     ];
 
+    /// The lower-case name, as [`Method::from_name`] reads it (`radau` for [`Method::Radau5`]).
     pub fn name(self) -> &'static str {
         match self {
             Method::Sdirk4 => "sdirk4",
@@ -102,6 +126,8 @@ impl Method {
         }
     }
 
+    /// The method of a name: case-insensitive, `-` and spaces read as `_`; also `radau5`, `radauiia`,
+    /// `impliciteuler` and `backward_euler`. None: unknown name.
     pub fn from_name(s: &str) -> Option<Method> {
         let k = s.to_ascii_lowercase().replace(['-', ' '], "_");
         let k = match k.as_str() {
@@ -167,21 +193,27 @@ impl Method {
 /// A Butcher tableau in the form the step uses.
 #[derive(Debug, Clone)]
 pub struct Tableau {
+    /// the tableau's name
     pub name: &'static str,
+    /// number of stages
     pub s: usize,
-    /// a[i][j], j < i (strictly lower part)
+    /// `a[i][j]`, `j < i` (strictly lower part)
     pub a: Vec<Vec<f64>>,
+    /// diagonal `a[i][i]` per stage; 0 marks an explicit stage
     pub diag: Vec<f64>,
     /// predictor weights (over the earlier stages' derivatives) for an implicit stage's Newton start; empty: the
     /// previous stage's derivative
     pub pred: Vec<Vec<f64>>,
+    /// weights of the stage derivatives in the new state
     pub b: Vec<f64>,
     /// error weights (b - b_embedded); length s, or s + 1 when the error uses f(t + h, y_new) (SciPy FSAL);
     /// empty: no error estimate (fixed steps only)
     pub err: Vec<f64>,
     /// DOP853's third-order error weights (SciPy's combined error norm)
     pub err3: Vec<f64>,
+    /// stage times as fractions of the step
     pub c: Vec<f64>,
+    /// order of the method
     pub order: usize,
     /// order of the local error estimate (diffrax: `error_order`), for the controller exponents
     pub err_order: f64,
@@ -252,6 +284,7 @@ impl Tableau {
         .finish()
     }
 
+    /// Explicit Euler: one stage, no error estimate.
     pub fn euler() -> Tableau {
         Tableau {
             name: "euler",
@@ -294,14 +327,21 @@ impl Tableau {
 /// Hairer's I-controller as special cases, or constant steps.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Controller {
+    /// proportional coefficient of the PID controller
     pub pcoeff: f64,
+    /// integral coefficient (1 with the others 0: the plain I-controller)
     pub icoeff: f64,
+    /// derivative coefficient
     pub dcoeff: f64,
+    /// factor applied to the step size the error suggests
     pub safety: f64,
+    /// smallest factor between one step size and the next
     pub factormin: f64,
+    /// largest factor between one step size and the next
     pub factormax: f64,
     /// diffrax: an accepted step never shrinks the next one (factor >= 1)
     pub no_shrink_on_accept: bool,
+    /// largest step size, in model time units; None: no limit (Runge-Kutta methods)
     pub dtmax: Option<f64>,
     /// constant steps of this size (no error control); the stops (outputs, knots, events) cut steps short
     pub constant: Option<f64>,
@@ -343,6 +383,7 @@ impl Controller {
         Controller { factormax: 10.0, ..Default::default() }
     }
 
+    /// Constant steps of size `h` (checked at the start of a run: positive and finite).
     pub fn constant(h: f64) -> Controller {
         Controller { constant: Some(h), ..Default::default() }
     }

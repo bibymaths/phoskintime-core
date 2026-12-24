@@ -36,15 +36,22 @@ const POLISH: usize = 2;
 /// As PhosKinTime's `SbmlModel.REST_ITERATIONS`: the rest solves of a model whose initial assignments set constants.
 pub const REST_ITERATIONS: usize = 50;
 
+/// Record of a rest-state computation, per lane; see the module documentation.
 #[derive(Debug, Clone)]
 pub struct SteadyInfo<const W: usize> {
+    /// the lane's rest state met the acceptance rule
     pub accepted: [bool; W],
+    /// max |dy/dt| over the states at the final point, before clamping at 0
     pub max_abs_rate: [f64; W],
+    /// smallest state at the final point, before clamping at 0
     pub min_state: [f64; W],
     /// largest real part of the eigenvalues (NaN where not checked)
     pub max_real_eigenvalue: [f64; W],
+    /// false when a block above [`EIGEN_MAX_STATES`] states left the eigenvalue check out
     pub stability_checked: bool,
+    /// continuation iterations, summed over blocks (and over the rounds of initial assignments); shared by the lanes
     pub iterations: usize,
+    /// why a lane was not accepted; it can also hold a note from the search (a stalled block) for an accepted lane
     pub reason: Vec<Option<String>>,
 }
 
