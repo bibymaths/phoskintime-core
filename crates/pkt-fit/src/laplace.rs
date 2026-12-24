@@ -19,7 +19,7 @@
 //!   approximation is truncated there.
 
 use pkt_model::error::CoreError;
-use pkt_problem::problem::{Prior, Problem, Scale};
+use pkt_problem::problem::Problem;
 use pkt_sim::solver::SimOptions;
 
 /// Default relative eigenvalue cutoff of the pseudo-inverse.
@@ -108,25 +108,19 @@ pub fn laplace(p: &Problem, x: &[f64], o: &SimOptions, rank_tolerance: f64) -> R
     for (a, v) in gp.iter().enumerate() {
         precision[a] += v;
     }
-    // r r'' of normal priors on the linear value of a ln / log10 parameter (the prior rows follow the data rows,
-    // in parameter-table order, one per normal prior: Problem::terms)
-    let mut row = nm;
-    for (i, q) in p.params.iter().enumerate() {
-        if let Some(Prior::Normal { sd, on_scale, .. }) = q.prior {
+    // r r'' of the prior rows (Problem::prior_rows: r = Σ w z_i, each z_i a function of its own x_k): the
+    // diagonal w z_i'' r; nonzero for a prior on the linear value of a ln / log10 parameter
+    let rows = p.prior_rows();
+    debug_assert_eq!(nm + rows.len(), nr);
+    for (j, pr) in rows.iter().enumerate() {
+        let r = ev.residuals[nm + j];
+        for &(i, w) in &pr.terms {
             if let Some(k) = p.est.iter().position(|&e| e == i) {
-                if !on_scale {
-                    let d2 = match q.scale {
-                        Scale::Lin => 0.0,
-                        Scale::Log => x[k].exp(),
-                        Scale::Log10 => 10f64.powf(x[k]) * std::f64::consts::LN_10 * std::f64::consts::LN_10,
-                    };
-                    precision[k * n + k] += ev.residuals[row] * d2 / sd;
-                }
+                let (_, _, d2) = p.prior_score(i, x).unwrap();
+                precision[k * n + k] += r * w * d2;
             }
-            row += 1;
         }
     }
-    debug_assert_eq!(row, nr);
     // symmetric eigendecomposition of the equilibrated precision D P D, D = diag(|P_jj|)^-1/2 (1 where P_jj = 0):
     // the cutoff and the eigenvector weights do not depend on the parameters' units; D P D has the same inertia as
     // P (Sylvester), so the signs of the eigenvalues are those of P

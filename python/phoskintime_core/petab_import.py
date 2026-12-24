@@ -172,6 +172,14 @@ def from_petab(petab_dir: str | Path) -> dict:
         "measurements": meas,
         "t0": 0.0,
     }
+    # correlated priors (PhosKinTime pooling fixed_tau: prior_correlation.json beside problem.yaml, read by its
+    # load_sbmlsim); the core checks the members (normal priors) and the correlation
+    corr = d / "prior_correlation.json"
+    if corr.is_file():
+        pairs = json.loads(corr.read_text(encoding="utf-8"))["prior_correlation"]
+        out["prior_correlation"] = [[str(a), str(b), float(rho)] for a, b, rho in pairs]
+        files.append(corr)
+        out["source"]["sha256"][corr.name] = _sha(corr)
     ref = d / "phoskintime_reference.json"
     if ref.is_file():
         r = json.loads(ref.read_text())
