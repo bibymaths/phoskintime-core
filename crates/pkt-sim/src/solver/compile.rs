@@ -157,9 +157,16 @@ impl Compiled {
         // every symbol read must be defined
         let names: HashSet<String> = regs.names.keys().cloned().collect();
         let known = |s: &str| names.contains(s);
+        let rx_ids: HashSet<&str> = model.reactions.iter().map(|r| r.id.as_str()).collect();
         let check = |e: &Expr, at: &str| -> Result<(), CoreError> {
             for s in reads(e) {
                 if !known(&s) {
+                    if rx_ids.contains(s.as_str()) {
+                        return Err(CoreError::unsupported(
+                            "a reaction id in math (a reaction's rate as a symbol)",
+                            format!("{at}: '{s}'"),
+                        ));
+                    }
                     return Err(CoreError::Invalid(format!("{at}: unknown symbol '{s}'")));
                 }
             }
@@ -681,13 +688,34 @@ impl Compiled {
         };
         let init_jvp = jvp(&mut regs, &init_tape, &not_const, &ia_states);
 
+        // reaction rates as outputs: one register per reaction, named by its id, written by `flux_tape` only when an
+        // output asks for one (never during a step: the rates are inlined in the right-hand sides). Built last, so
+        // the registers of every other tape are those of a model compiled without it.
+        let reaction_ids: Vec<String> = model.reactions.iter().map(|r| r.id.clone()).collect();
+        if let Some(id) = reaction_ids.iter().find(|id| regs.get(id).is_some()) {
+            return Err(CoreError::Invalid(format!("reaction id '{id}' is also the name of another symbol")));
+        }
+        let mut seen = HashSet::new();
+        if let Some(id) = reaction_ids.iter().find(|id| !seen.insert(id.as_str())) {
+            return Err(CoreError::Invalid(format!("reaction id '{id}' is used twice")));
+        }
+        // distinct new names: consecutive registers (`is_flux` is a range check)
+        let flux_regs: Vec<u32> = reaction_ids.iter().map(|id| regs.named(id)).collect();
+        debug_assert!(flux_regs.windows(2).all(|p| p[1] == p[0] + 1));
+        let mut b = Builder::new(&mut regs);
+        for (r, &reg) in model.reactions.iter().zip(&flux_regs) {
+            let v = b.expr(&r.rate, &format!("reaction {}", r.id))?;
+            b.store(reg, v);
+        }
+        let flux_tape = b.finish();
+
         // every register index of every tape is inside the register file (the lane kernels rely on it)
         let nreg = regs.n;
         let mut tan = vec![NO_TAN; regs.n as usize];
         for (&r, &a) in &tan_of {
             tan[r as usize] = a;
         }
-        let tapes_ok = [&init_tape, &const_tape, &time_tape, &all_tape].iter().all(|t| lanes::check_tape(t, nreg))
+        let tapes_ok = [&init_tape, &const_tape, &time_tape, &all_tape, &flux_tape].iter().all(|t| lanes::check_tape(t, nreg))
             && blocks.iter().all(|b| {
                 lanes::check_tape(&b.inner_jac, nreg)
                     && lanes::check_tape(&b.inner_val, nreg)
@@ -726,6 +754,9 @@ impl Compiled {
             const_tape,
             time_tape,
             all_tape,
+            reaction_ids,
+            flux_regs,
+            flux_tape,
             blocks,
             events,
             breakpoints,

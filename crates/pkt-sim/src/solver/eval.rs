@@ -6,13 +6,79 @@
 //! `consts`: the constants per lane in `const_ids` order (None: the model's values). `t0`: the start time of the
 //! simulation the point belongs to (`SimOptions::t0`): initial assignments, of constants and discrete variables
 //! too, are evaluated there, as `simulate` does, and the point's own `t` only enters the time-dependent
-//! assignments and rates. Discrete variables take their initial values; events are not fired, not even those due
+//! assignments and rates. Reaction rates (registers named by the reaction ids, [`Compiled::flux_regs`]) are
+//! outputs here and in `simulate`. Discrete variables take their initial values; events are not fired, not even those due
 //! at `t0` (a point evaluation has no history).
 
 use super::*;
 use crate::steady::SteadyInfo;
 
 impl Compiled {
+    /// The register is a reaction rate (computed on request, not during a step).
+    pub fn is_flux(&self, r: u32) -> bool {
+        match (self.flux_regs.first(), self.flux_regs.last()) {
+            (Some(&a), Some(&b)) => (a..=b).contains(&r),
+            _ => false,
+        }
+    }
+
+    /// `simulate_changes` with reaction rates among the selections: the run records the states, discrete variables
+    /// and constants (after timed changes and events, as at every output) besides the other selections, and the
+    /// rates are evaluated from them at each output time. The run itself is the one without rate outputs. Memory:
+    /// `(n_states + n_discrete + n_constants) × times × W` values on top of the selections.
+    pub(crate) fn simulate_fluxes<const W: usize>(
+        &self,
+        consts: Option<&[[f64; W]]>,
+        changes: &[(f64, Vec<(usize, [f64; W])>)],
+        times: &[f64],
+        selections: &[u32],
+        o: &SimOptions,
+    ) -> Result<SimResult<W>, CoreError> {
+        let (ns, nd) = (self.state_regs.len(), self.discrete_regs.len());
+        let mut inner: Vec<u32> =
+            self.state_regs.iter().chain(&self.discrete_regs).chain(&self.const_regs).copied().collect();
+        let pos: Vec<Option<usize>> = selections
+            .iter()
+            .map(|&r| {
+                (!self.is_flux(r)).then(|| {
+                    inner.push(r);
+                    inner.len() - 1
+                })
+            })
+            .collect();
+        let mut res = self.simulate_changes::<W>(consts, changes, times, &inner, o)?;
+        let mut w = self.work::<W>();
+        for (k, row) in res.values.iter_mut().enumerate() {
+            for (i, &reg) in self.discrete_regs.iter().enumerate() {
+                w.r[reg as usize] = row[ns + i];
+            }
+            for (i, &reg) in self.const_regs.iter().enumerate() {
+                w.r[reg as usize] = row[ns + nd + i];
+            }
+            lanes::eval::<W>(&self.const_tape, &mut w.r);
+            self.eval_at(&mut w, times[k], &row[..ns]);
+            lanes::eval::<W>(&self.flux_tape, &mut w.r);
+            *row = selections.iter().zip(&pos).map(|(&r, p)| p.map_or(w.r[r as usize], |j| row[j])).collect();
+            // a failed lane's values are NaN, its rates too (a rate need not read a NaN input)
+            for (q, e) in res.lane_errors.iter().enumerate() {
+                if e.is_some() {
+                    for v in row.iter_mut() {
+                        v[q] = f64::NAN;
+                    }
+                }
+            }
+        }
+        Ok(res)
+    }
+
+    /// Refuse reaction-rate selections where derivatives are asked for (their tangents and adjoints are not built).
+    pub(crate) fn refuse_flux_derivatives(&self, selections: &[u32], what: &str) -> Result<(), CoreError> {
+        match selections.iter().position(|&r| self.is_flux(r)) {
+            Some(j) => Err(CoreError::unsupported(&format!("{what} of a reaction rate"), &format!("selection {j}"))),
+            None => Ok(()),
+        }
+    }
+
     /// A register with a name (model symbols, time, the rates `__d_<state>`, observables), not one of the
     /// compiler's tangent or adjoint registers.
     fn is_named_reg(&self, r: u32) -> bool {
@@ -100,7 +166,10 @@ impl Compiled {
         if let Some(&r) = regs.iter().find(|&&r| !self.is_named_reg(r)) {
             return Err(CoreError::Input(format!("register {r} is not a named register of the model")));
         }
-        let w = self.at_point(consts, t0, t, y)?;
+        let mut w = self.at_point(consts, t0, t, y)?;
+        if regs.iter().any(|&r| self.is_flux(r)) {
+            lanes::eval::<W>(&self.flux_tape, &mut w.r);
+        }
         Ok(regs.iter().map(|&r| w.r[r as usize]).collect())
     }
 
