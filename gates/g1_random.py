@@ -39,7 +39,9 @@ sys.path.insert(0, str(ROOT / "gates"))
 SEED = 20261223
 REF_RTOL = REF_ATOL = 1e-10
 TOL_REL = 1e-6
-TOL_ZERO = 1e-12
+# ACCEPTANCE.md G1 (owner amendment 2026-12-24): max_t |core - ref| <= TOL_REL max_t |ref| + TOL_ABS, TOL_ABS the
+# reference's absolute tolerance (what it resolves); replaces the bound 1e-12 for an identically zero reference
+TOL_ABS = REF_ATOL
 CORE_RUN_DEFAULT = ROOT / "target" / "release" / "pktcore-run"
 # PKTCORE_GATE_BIN: another pktcore-run (a diagnosis next to a running gate); then nothing is built
 CORE_RUN = Path(os.environ.get("PKTCORE_GATE_BIN") or CORE_RUN_DEFAULT)
@@ -72,12 +74,9 @@ def compare(core: np.ndarray, ref: np.ndarray, variables) -> list[dict]:
         if not np.all(np.isfinite(r)):
             out.append({"variable": v, "ok": False, "note": "reference not finite"})
             continue
-        if scale == 0.0:
-            out.append({"variable": v, "max_rel_diff": None, "max_abs_diff": diff,
-                        "ok": bool(np.max(np.abs(c)) <= TOL_ZERO)})
-        else:
-            out.append({"variable": v, "max_rel_diff": diff / scale, "max_abs_diff": diff,
-                        "ok": bool(diff / scale <= TOL_REL)})
+        bound = TOL_REL * scale + TOL_ABS
+        out.append({"variable": v, "max_rel_diff": diff / scale if scale > 0.0 else None, "max_abs_diff": diff,
+                    "scale": scale, "of_bound": diff / bound, "ok": bool(diff <= bound)})
     return out
 
 
@@ -208,7 +207,8 @@ def one(path: Path | None, family: str | None, work: Path, n_draws: int, lanes: 
         bad = [d for d in traj if not d["ok"]]
         worst = max((d.get("max_rel_diff") or 0.0) for d in traj)
         cases.append({"draw": label, "ok": not bad, "outcome": "compared", "worst_rel": worst,
-                      "steps": res["steps"], "failed": bad[:20]})
+                      "worst_of_bound": max(d.get("of_bound", float("inf")) for d in traj),
+                      "steps": res["steps"], "n_failed": len(bad), "failed": bad[:20]})
     rec["cases"] = cases
     counts = {}
     for c in cases:
@@ -264,7 +264,8 @@ def main() -> int:
                          if Path(args.work).resolve() != (ROOT / "runs" / "g1_random").resolve() else ""),
            "policy": args.policy or "default",
            "method": args.method or "default",
-           "tolerance": {"rel_of_max": TOL_REL, "zero_reference_abs": TOL_ZERO},
+           "tolerance": {"rel_of_max": TOL_REL, "abs": TOL_ABS,
+                         "rule": "max_t |core - ref| <= rel_of_max * max_t |ref| + abs"},
            "reference": {"engine": "libroadrunner", "rtol": REF_RTOL, "atol": REF_ATOL},
            "seed": SEED, "status": status,
            "core_binary_sha256": hashlib.sha256(CORE_RUN.read_bytes()).hexdigest(),

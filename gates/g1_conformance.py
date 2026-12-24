@@ -7,8 +7,8 @@ For every golden model and every scenario of its experiments:
   tolerances differ: PhosKinTime's suite uses rtol 1e-10, atol 1e-12);
 - core: the scenario's SBML (``apply_structure``) converted to ``phoskintime-core-model/1``, the parameter changes
   (``parameter_changes``) given as constants and timed changes, at the core's default tolerances;
-- pass per trajectory (one reported variable of one scenario): ``max_t |core - ref| <= 1e-6 * max_t |ref|``; an
-  identically zero reference needs ``max |core| <= 1e-12``.
+- pass per trajectory (one reported variable of one scenario): ``max_t |core - ref| <= 1e-6 * max_t |ref| + atol``,
+  atol the reference's absolute tolerance (ACCEPTANCE.md G1, owner amendment 2026-12-24).
 
 Also reported, not gated: the reference against the suite's stored ``*.reference.csv`` (rtol 1e-10, atol 1e-12).
 
@@ -34,7 +34,8 @@ sys.path.insert(0, str(ROOT / "python"))
 
 REF_RTOL = REF_ATOL = 1e-10
 TOL_REL = 1e-6
-TOL_ZERO = 1e-12
+# ACCEPTANCE.md G1 (owner amendment 2026-12-24): max_t |core - ref| <= TOL_REL max_t |ref| + TOL_ABS
+TOL_ABS = REF_ATOL
 CORE_RUN = ROOT / "target" / "release" / "pktcore-run"
 
 
@@ -69,11 +70,8 @@ def compare(core: np.ndarray, ref: np.ndarray, variables: list) -> list[dict]:
         r, c = ref[:, j], core[:, j]
         scale = float(np.max(np.abs(r)))
         diff = float(np.max(np.abs(c - r)))
-        if scale == 0.0:
-            ok, rel = bool(np.max(np.abs(c)) <= TOL_ZERO), None
-        else:
-            rel = diff / scale
-            ok = bool(rel <= TOL_REL)
+        rel = diff / scale if scale > 0.0 else None
+        ok = bool(diff <= TOL_REL * scale + TOL_ABS)
         out.append({"variable": v, "max_abs_diff": diff, "max_rel_diff": rel, "scale": scale, "ok": ok})
     return out
 
@@ -97,7 +95,8 @@ def main() -> int:
     record = {
         "gate": "G1 conformance",
         "command": "python -I gates/g1_conformance.py" + (f" --lanes {args.lanes}" if args.lanes != 4 else ""),
-        "tolerance": {"rel_of_max": TOL_REL, "zero_reference_abs": TOL_ZERO},
+        "tolerance": {"rel_of_max": TOL_REL, "abs": TOL_ABS,
+                      "rule": "max_t |core - ref| <= rel_of_max * max_t |ref| + abs"},
         "reference": {"engine": "libroadrunner", "version": version("libroadrunner"), "rtol": REF_RTOL,
                       "atol": REF_ATOL},
         "phoskintime": version("phoskintime"),
