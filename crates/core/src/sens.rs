@@ -193,6 +193,98 @@ impl Compiled {
         self.seeded_impl(consts, times, selections, o, dirs, false)
     }
 
+    /// Tangents of the rest state (steady-state start, `steady.rs`) by the implicit function theorem, block by block
+    /// in topological order. The rest-state iteration keeps a block's increment from its start in the range of the
+    /// block's stoichiometry (basis Z, rank r), so ẏ*_b = ẏ0_b + Z ȧ with (Zᵀ J_bb Z) ȧ = -Zᵀ ḟ_b, where ḟ_b is the
+    /// tangent of the block's rates at the rest state given ẏ0_b and the earlier blocks' ẏ* (time held at
+    /// `t_hold`). Zᵀ J_bb Z is the matrix whose eigenvalues the acceptance requires to be stable (non-singular).
+    /// A state at 0 (clamped by the rest start) gets tangent 0. `s` holds ẏ0 on entry and ẏ* on return.
+    fn steady_tan<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        t_hold: f64,
+        y: &[[f64; W]],
+        s: &mut [Vec<[f64; W]>],
+        sd: &[Vec<[f64; W]>],
+        dirs: &[Seeds<W>],
+    ) -> Result<(), CoreError> {
+        self.eval_at(w, t_hold, y);
+        // per block and lane: the reduced matrix Zᵀ J Z, factored
+        let mut red: Vec<Vec<(Vec<[f64; 1]>, Vec<[f64; 1]>)>> = Vec::with_capacity(self.blocks.len());
+        let mut jac: Vec<Vec<[f64; W]>> = Vec::with_capacity(self.blocks.len());
+        for (bi, blk) in self.blocks.iter().enumerate() {
+            lanes::eval::<W>(&blk.inner_jac, &mut w.r);
+            let jv: Vec<[f64; W]> = blk.jreg.iter().map(|&r| w.r[r as usize]).collect();
+            let (n, r) = (blk.states.len(), blk.range_rank);
+            let z = &blk.range_basis;
+            let mut per_lane = Vec::with_capacity(W);
+            for q in 0..W {
+                // J Z (n x r), then Zᵀ (J Z)
+                let mut jz = vec![0.0; n * r];
+                for (e, &(a, b)) in blk.jent.iter().enumerate() {
+                    for c in 0..r {
+                        jz[a as usize * r + c] += jv[e][q] * z[c * n + b as usize];
+                    }
+                }
+                let mut m = vec![[0.0f64; 1]; r * r];
+                for i in 0..r {
+                    for c in 0..r {
+                        let mut acc = 0.0;
+                        for k in 0..n {
+                            acc += z[i * n + k] * jz[k * r + c];
+                        }
+                        m[i * r + c] = [acc];
+                    }
+                }
+                let mut piv = vec![[0.0f64; 1]; r];
+                if !crate::linalg::lu_factor_lanes::<1>(r, &mut m, &mut piv)[0] {
+                    return Err(CoreError::SolveFailed {
+                        lane: Some(q),
+                        reason: format!("steady-state sensitivities: singular reduced Jacobian in block {bi}"),
+                        time: t_hold,
+                    });
+                }
+                per_lane.push((m, piv));
+            }
+            red.push(per_lane);
+            jac.push(jv);
+        }
+        for d in 0..dirs.len() {
+            self.seed_tan(w, &dirs[d], &sd[d]);
+            for (i, &reg) in self.state_regs.iter().enumerate() {
+                w.r[self.tan[reg as usize] as usize] = s[d][i];
+            }
+            lanes::eval::<W>(&self.time_jvp, &mut w.r);
+            for (bi, blk) in self.blocks.iter().enumerate() {
+                lanes::eval::<W>(&blk.val_jvp, &mut w.r);
+                let (n, r) = (blk.states.len(), blk.range_rank);
+                // ḟ_b = tan(f_b) from everything else + J_bb ẏ0_b
+                let mut fd: Vec<[f64; W]> = blk.freg.iter().map(|&f| w.r[self.tan[f as usize] as usize]).collect();
+                for (e, &(a, b)) in blk.jent.iter().enumerate() {
+                    let x = s[d][blk.states[b as usize]];
+                    for q in 0..W {
+                        fd[a as usize][q] += jac[bi][e][q] * x[q];
+                    }
+                }
+                let z = &blk.range_basis;
+                for q in 0..W {
+                    let mut v: Vec<[f64; 1]> = (0..r).map(|c| [-(0..n).map(|k| z[c * n + k] * fd[k][q]).sum::<f64>()]).collect();
+                    let (m, piv) = &red[bi][q];
+                    crate::linalg::lu_solve_lanes::<1>(r, m, piv, &mut v);
+                    for (k, &st) in blk.states.iter().enumerate() {
+                        let dy: f64 = (0..r).map(|c| z[c * n + k] * v[c][0]).sum();
+                        s[d][st][q] = if y[st][q] == 0.0 { 0.0 } else { s[d][st][q] + dy };
+                    }
+                }
+                for (k, &st) in blk.states.iter().enumerate() {
+                    w.r[self.tan[blk.sreg[k] as usize] as usize] = s[d][st];
+                }
+                lanes::eval::<W>(&blk.post_jvp, &mut w.r);
+            }
+        }
+        Ok(())
+    }
+
     /// Registers the tangent tapes read that are not tangents (primal values, literals, temporaries).
     fn tangent_reads(&self) -> Vec<u32> {
         let tan: std::collections::HashSet<u32> = self.tan_regs.iter().copied().collect();
@@ -227,9 +319,6 @@ impl Compiled {
         dirs: &[Seeds<W>],
         bcast: bool,
     ) -> Result<Sensitivity<W>, CoreError> {
-        if self.steady.is_some() {
-            return Err(CoreError::unsupported("forward sensitivities from a steady-state start", "steady_state"));
-        }
         let tab = o.method.tableau().ok_or_else(|| {
             CoreError::Input(format!("forward sensitivities need a Runge-Kutta method, not {}", o.method.name()))
         })?;
@@ -289,6 +378,16 @@ impl Compiled {
             lanes::eval::<W>(&self.init_jvp, &mut w.r);
             for (i, &reg) in self.state_regs.iter().enumerate() {
                 s[d][i] = w.r[self.tan[reg as usize] as usize];
+            }
+        }
+        // a steady-state start: the tangents of the rest state the forward run started from
+        if let Some(spec) = &self.steady {
+            let y_rest = state_at(0).ok_or_else(|| CoreError::Input("internal: start not recorded".into()))?;
+            self.steady_tan(&mut w, spec.t_hold, &y_rest, &mut s, &sd, dirs)?;
+            self.eval_at(&mut w, o.t0, &y_rest);
+            if bcast {
+                let y1: Vec<[f64; 1]> = y_rest.iter().map(|v| [v[0]]).collect();
+                self.eval_at(&mut w1, o.t0, &y1);
             }
         }
         // events: times the same in every lane, not depending on a differentiated constant
