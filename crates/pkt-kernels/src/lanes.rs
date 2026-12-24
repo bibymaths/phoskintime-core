@@ -5,8 +5,8 @@
 //! instruction set implements on its own vector type, after the pattern of alignwave's DP kernels:
 //!
 //! - [`Avx2`]: `__m256d`, four lanes per register (x86-64, detected at run time);
-//! - [`Neon2x`]: two `float64x2_t`, four lanes (aarch64);
-//! - [`Simd128`]: `v128`, two lanes (wasm32 with `simd128`);
+//! - `Neon2x`: two `float64x2_t`, four lanes (aarch64);
+//! - `Simd128`: `v128`, two lanes (wasm32 with `simd128`);
 //! - [`Portable`]: `[f64; W]` arrays, any `W` (the scalar build is `W = 1`).
 //!
 //! A token type proves its instructions exist (only `detect` makes one), so the lane methods are safe; all `unsafe`
@@ -30,6 +30,7 @@ fn portable_forced() -> bool {
     FORCE_PORTABLE.load(Ordering::Relaxed) == 1
 }
 
+/// Whether the AVX2 kernels are used: the CPU has AVX2 (detected once) and [`force_portable`] is off.
 #[inline]
 pub fn has_avx2() -> bool {
     if portable_forced() {
@@ -77,14 +78,23 @@ pub fn isa_name(w: usize) -> &'static str {
 
 /// Lane operations on `W` doubles. Implementations are zero-sized tokens that prove the instructions exist.
 pub trait Lanes<const W: usize>: Copy {
+    /// the vector type holding the `W` lanes of one register
     type V: Copy;
+    /// The `W` lanes of a register as a vector.
     fn load(self, x: &[f64; W]) -> Self::V;
+    /// Write the vector `v` into the register `d`.
     fn store(self, d: &mut [f64; W], v: Self::V);
+    /// `a + b` per lane.
     fn add(self, a: Self::V, b: Self::V) -> Self::V;
+    /// `a - b` per lane.
     fn sub(self, a: Self::V, b: Self::V) -> Self::V;
+    /// `a * b` per lane.
     fn mul(self, a: Self::V, b: Self::V) -> Self::V;
+    /// `a / b` per lane.
     fn div(self, a: Self::V, b: Self::V) -> Self::V;
+    /// `-a` per lane.
     fn neg(self, a: Self::V) -> Self::V;
+    /// Absolute value per lane.
     fn abs(self, a: Self::V) -> Self::V;
     /// `op` one of Lt, Leq, Gt, Geq, Eq, Neq, And, Or, Xor, Not, Sign, Min, Max, Select, with the portable
     /// semantics of [`apply`] (1.0 true, 0.0 false; NaN-propagating min/max).
@@ -209,6 +219,7 @@ mod avx2 {
     pub struct Avx2(());
 
     impl Avx2 {
+        /// The token, if [`has_avx2`](super::has_avx2) holds.
         pub fn detect() -> Option<Avx2> {
             if super::has_avx2() {
                 Some(Avx2(()))

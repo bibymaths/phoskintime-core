@@ -9,51 +9,93 @@ use pkt_model::error::CoreError;
 use pkt_model::expr::{Expr, Op};
 use std::collections::HashMap;
 
+/// Operation of one instruction [`Ins`]. Operands `a`, `b`, `c` are the values of its operand registers in one lane;
+/// truth values are 1.0 and 0.0, and an operand counts as true when it is non-zero (NaN included).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TOp {
+    /// `a`
     Copy,
+    /// `a + b`
     Add,
+    /// `a - b`
     Sub,
+    /// `a * b`
     Mul,
+    /// `a / b`
     Div,
+    /// `-a`
     Neg,
+    /// `a` to the power `b`, computed by [`pow`] (exponents 1, 2 and 3 are products)
     Pow,
+    /// exponential of `a`
     Exp,
+    /// natural logarithm of `a`
     Ln,
+    /// base-10 logarithm of `a`
     Log10,
+    /// square root of `a`
     Sqrt,
+    /// absolute value of `a`
     Abs,
+    /// 1, -1 or 0 by the sign of `a` (0 for NaN)
     Sign,
+    /// `a` rounded down to an integer
     Floor,
+    /// `a` rounded up to an integer
     Ceil,
+    /// sine of `a` (radians)
     Sin,
+    /// cosine of `a` (radians)
     Cos,
+    /// tangent of `a` (radians)
     Tan,
+    /// hyperbolic sine of `a`
     Sinh,
+    /// hyperbolic cosine of `a`
     Cosh,
+    /// hyperbolic tangent of `a`
     Tanh,
+    /// smaller of `a` and `b`; NaN if either is NaN
     Min,
+    /// larger of `a` and `b`; NaN if either is NaN
     Max,
+    /// `a < b`
     Lt,
+    /// `a <= b`
     Leq,
+    /// `a > b`
     Gt,
+    /// `a >= b`
     Geq,
+    /// `a == b`
     Eq,
+    /// `a != b` (true if either is NaN)
     Neq,
+    /// logical and of `a` and `b`
     And,
+    /// logical or of `a` and `b`
     Or,
+    /// logical exclusive or of `a` and `b`
     Xor,
+    /// logical not of `a`: 1 where `a == 0`
     Not,
     /// d = if a != 0 { b } else { c }
     Select,
 }
 
+/// One instruction of a tape: `regs[d] = op(regs[a], regs[b], regs[c])`, lane by lane. Unary operations read `a`,
+/// binary ones `a` and `b`; [`Builder::emit`] fills the unused operand fields with a used register.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Ins {
+    /// the operation
     pub op: TOp,
+    /// destination register
     pub d: u32,
+    /// first operand register (the condition of [`TOp::Select`])
     pub a: u32,
+    /// second operand register
     pub b: u32,
+    /// third operand register (used by [`TOp::Select`] only)
     pub c: u32,
 }
 
@@ -198,13 +240,17 @@ pub fn eval_body<const W: usize>(ins: &[Ins], r: &mut [[f64; W]]) {
 /// Registers of a compiled model: named symbols and literals; temporaries are allocated by builders.
 #[derive(Debug, Clone, Default)]
 pub struct Regs {
+    /// number of registers allocated (the size of the register file)
     pub n: u32,
+    /// register of each named symbol
     pub names: HashMap<String, u32>,
+    /// `(register, value)` of every literal, to be written into the register file before a tape runs
     pub literals: Vec<(u32, f64)>,
     lit_index: HashMap<u64, u32>,
 }
 
 impl Regs {
+    /// The register of the symbol `name`, allocated on first use.
     pub fn named(&mut self, name: &str) -> u32 {
         if let Some(&r) = self.names.get(name) {
             return r;
@@ -213,11 +259,13 @@ impl Regs {
         self.names.insert(name.to_string(), r);
         r
     }
+    /// A new register.
     pub fn alloc(&mut self) -> u32 {
         let r = self.n;
         self.n += 1;
         r
     }
+    /// The register of the literal `v`, shared between equal bit patterns and allocated on first use.
     pub fn literal(&mut self, v: f64) -> u32 {
         let key = v.to_bits();
         if let Some(&r) = self.lit_index.get(&key) {
@@ -228,10 +276,12 @@ impl Regs {
         self.lit_index.insert(key, r);
         r
     }
+    /// The value of register `r` if it holds a literal.
     pub fn literal_value(&self, r: u32) -> Option<f64> {
         // literals are few per model; a linear scan of the index keeps Regs simple
         self.lit_index.iter().find(|(_, &reg)| reg == r).map(|(&bits, _)| f64::from_bits(bits))
     }
+    /// The register of the symbol `name`, if it has one.
     pub fn get(&self, name: &str) -> Option<u32> {
         self.names.get(name).copied()
     }
@@ -239,7 +289,9 @@ impl Regs {
 
 /// Builds one tape. `cache` shares subexpressions within the tape.
 pub struct Builder<'a> {
+    /// the register file layout that new registers and literals are allocated in
     pub regs: &'a mut Regs,
+    /// the instructions emitted so far, in execution order
     pub ins: Vec<Ins>,
     cache: HashMap<(TOp, u32, u32, u32), u32>,
     lits: HashMap<u32, f64>,
@@ -252,6 +304,7 @@ pub struct Builder<'a> {
 }
 
 impl<'a> Builder<'a> {
+    /// An empty tape over `regs`; any named symbol may be read.
     pub fn new(regs: &'a mut Regs) -> Self {
         let lits = regs.literals.iter().map(|&(r, v)| (r, v)).collect();
         Builder {
@@ -274,6 +327,7 @@ impl<'a> Builder<'a> {
         self.emit(TOp::Select, t, v, zero)
     }
 
+    /// The register of the literal `v` ([`Regs::literal`]), known to this builder as a constant for folding.
     pub fn lit(&mut self, v: f64) -> u32 {
         let r = self.regs.literal(v);
         self.lits.insert(r, v);
@@ -364,6 +418,8 @@ impl<'a> Builder<'a> {
         self.cache.retain(|k, _| k.1 != dst && k.2 != dst && k.3 != dst);
     }
 
+    /// Compile the expression `e` and return the register of its value. `at` names the formula's place in error
+    /// messages. Errors: a symbol without a register, or one that `allowed` refuses.
     pub fn expr(&mut self, e: &Expr, at: &str) -> Result<u32, CoreError> {
         Ok(match e {
             Expr::Num(v) => self.lit(*v),
@@ -390,6 +446,9 @@ impl<'a> Builder<'a> {
         acc
     }
 
+    /// Emit the model operator `op` on argument registers `rs` and return the result register. `Add`, `Mul`, `Min`,
+    /// `Max`, `And`, `Or` and `Xor` take one or more arguments and fold from the left; `Piecewise` takes
+    /// value / condition pairs and an optional otherwise value (NaN without it when no condition holds).
     pub fn op(&mut self, op: Op, rs: &[u32]) -> u32 {
         use Op::*;
         match op {

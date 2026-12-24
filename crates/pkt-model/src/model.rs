@@ -4,77 +4,129 @@ use crate::error::CoreError;
 use crate::expr::Expr;
 use serde::{Deserialize, Serialize};
 
+/// The value of [`Model::format`] that this version reads.
 pub const FORMAT: &str = "phoskintime-core-model/1";
 
+/// A named variable with its value: a constant or a discrete variable.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Valued {
+    /// Symbol that expressions use for it.
     pub id: String,
+    /// Its value. None (null) is allowed only where an initial assignment sets it.
     pub value: Option<f64>,
 }
 
+/// A state: a variable integrated over time.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StateDef {
+    /// Symbol that expressions use for it.
     pub id: String,
+    /// Value at the start. None (null) is allowed only where an initial assignment sets it.
     pub initial: Option<f64>,
 }
 
+/// `target = math`. What it means depends on the list it is in: see the fields of [`Model`] and
+/// [`EventDef::assignments`].
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Assign {
+    /// Id of the variable that is set (of the state whose derivative is given, in a rate rule).
     pub target: String,
+    /// The expression for it.
     pub math: Expr,
 }
 
+/// A reaction: a rate and the states it changes.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Reaction {
+    /// Symbol under which the reaction rate can be selected as an output.
     pub id: String,
+    /// Rate expression.
     pub rate: Expr,
+    /// `(state id, coefficient)` pairs: each adds `coefficient * rate` to d(state)/dt.
     pub stoichiometry: Vec<(String, f64)>,
 }
 
+/// An event, with SBML's attributes: assignments made when the trigger becomes true. The solver supports
+/// time events only (a comparison of `time` with an expression that does not change during a run, alone or in an
+/// `and` with conditions that do not change during a run) and no delays.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EventDef {
+    /// Event id, used in error messages.
     pub id: String,
+    /// Condition; the event fires when it changes from false to true.
     pub trigger: Expr,
+    /// SBML's `persistent` trigger attribute. It matters only with a delay, which the format does not have.
     pub persistent: bool,
+    /// SBML's trigger `initialValue`: the value the trigger is taken to have before the start. False lets an
+    /// event whose trigger is true at the start fire there.
     pub initial_value: bool,
+    /// SBML's `useValuesFromTriggerTime`. Ignored: the values of every event due at a time are taken from the
+    /// state before any of them fires (SBML's `true`); without delays trigger and execution times are the same.
     pub use_values_from_trigger_time: bool,
+    /// What the event sets (states, discrete variables or constants).
     pub assignments: Vec<Assign>,
 }
 
+/// A model output that measurements are compared with.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Observable {
+    /// Id that measurements name.
     pub id: String,
+    /// The observed quantity.
     pub math: Expr,
+    /// Scale on which data and prediction are compared: `lin` (the default when None), `log` (natural) or
+    /// `log10`.
     #[serde(default)]
     pub transformation: Option<String>,
+    /// Standard deviation of the noise, on the transformed scale. An estimation problem requires it.
     #[serde(default)]
     pub noise: Option<Expr>,
+    /// Noise distribution, `normal` (the default when None) or `laplace`; an estimation problem accepts only
+    /// `normal`.
     #[serde(default)]
     pub distribution: Option<String>,
 }
 
+/// A `phoskintime-core-model/1` document. Unknown fields are refused.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Model {
+    /// Format tag, [`FORMAT`].
     pub format: String,
+    /// Model id.
     pub id: String,
+    /// Provenance (in the schema: the SHA-256 of the SBML file, versions, exporter). Kept as given; loading does
+    /// not check it.
     pub source: serde_json::Value,
+    /// Constants: parameters and other values fixed during a run unless an initial assignment or an event sets
+    /// them.
     pub constants: Vec<Valued>,
+    /// Variables changed only by events.
     pub discrete: Vec<Valued>,
+    /// The integrated variables.
     pub states: Vec<StateDef>,
+    /// Assignment rules, which hold at every time.
     pub assignments: Vec<Assign>,
+    /// Assignments made at the start. With a steady-state start or pre-equilibration, those that set constants
+    /// or discrete variables are evaluated again from the rest state until it settles.
     pub initial_assignments: Vec<Assign>,
+    /// Reactions.
     pub reactions: Vec<Reaction>,
+    /// Rate rules: d(target)/dt = math. A state has a rate rule or reactions, not both.
     pub rate_rules: Vec<Assign>,
+    /// Events.
     pub events: Vec<EventDef>,
+    /// Model outputs compared with data; may be empty.
     pub observables: Vec<Observable>,
+    /// Times where an input is not smooth (for example drive knots); the integrator stops there.
     pub breakpoints: Vec<f64>,
+    /// PhosKinTime's state order, when the model was exported from its plan. The Rust solver does not read it.
     #[serde(default)]
     pub state_order: Option<Vec<String>>,
     /// Start from the rest state (PhosKinTime's initial_condition_policy "steady_state_all"): the states' initial
@@ -83,6 +135,7 @@ pub struct Model {
     pub steady_state: Option<SteadyStateSpec>,
 }
 
+/// Settings of the rest-state start, [`Model::steady_state`].
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct SteadyStateSpec {
@@ -93,6 +146,12 @@ pub struct SteadyStateSpec {
 }
 
 impl Model {
+    /// Read a model from JSON and check its format tag. Whether names resolve and the rest of the model is
+    /// consistent is checked when it is compiled, not here.
+    ///
+    /// # Errors
+    ///
+    /// [`CoreError::Invalid`] for JSON that does not match the structure or has another format tag.
     pub fn from_json(text: &str) -> Result<Model, CoreError> {
         let m: Model = serde_json::from_str(text).map_err(|e| CoreError::Invalid(format!("JSON: {e}")))?;
         if m.format != FORMAT {

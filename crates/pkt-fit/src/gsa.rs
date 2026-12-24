@@ -228,17 +228,24 @@ pub fn morris_sample(d: usize, trajectories: usize, levels: usize, seed: u64) ->
 /// Indices per parameter and element, row-major `d × elements` (S2: `d × d × elements`, NaN below the diagonal).
 #[derive(Debug, Clone)]
 pub struct SobolIndices {
+    /// first-order indices
     pub s1: Vec<f64>,
+    /// half-widths of the confidence intervals of `s1`
     pub s1_conf: Vec<f64>,
+    /// total-order indices
     pub st: Vec<f64>,
+    /// half-widths of the confidence intervals of `st`
     pub st_conf: Vec<f64>,
+    /// second-order indices of the pairs above the diagonal; None without the second order
     pub s2: Option<Vec<f64>>,
+    /// half-widths of the confidence intervals of `s2`
     pub s2_conf: Option<Vec<f64>>,
 }
 
 /// Resamples of a bootstrap: drawn (`Seed(seed, count)`) or given.
 #[derive(Debug, Clone)]
 pub enum Resamples<'a> {
+    /// `(seed, count)`: draw `count` resamples from `seed`
     Seed(u64, usize),
     /// Sobol: `resamples × n` indices of base points; Morris: `d × resamples × trajectories` indices of
     /// trajectories (row-major)
@@ -394,9 +401,13 @@ pub fn sobol_indices(
 /// Elementary-effect statistics per parameter and element, row-major `d × elements`.
 #[derive(Debug, Clone)]
 pub struct MorrisEffects {
+    /// mean elementary effect
     pub mu: Vec<f64>,
+    /// mean magnitude of the elementary effects
     pub mu_star: Vec<f64>,
+    /// standard deviation (ddof 1) of the elementary effects
     pub sigma: Vec<f64>,
+    /// half-width of the confidence interval of `mu_star`
     pub mu_star_conf: Vec<f64>,
 }
 

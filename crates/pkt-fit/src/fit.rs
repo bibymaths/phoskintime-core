@@ -44,7 +44,9 @@ pub enum Optimizer {
 }
 
 impl Optimizer {
+    /// Every optimizer.
     pub const ALL: [Optimizer; 4] = [Optimizer::Trf, Optimizer::Blm, Optimizer::Lbfgsb, Optimizer::Tnc];
+    /// Short lower-case name: `trf`, `blm`, `lbfgsb` or `tnc`.
     pub fn name(self) -> &'static str {
         match self {
             Optimizer::Trf => "trf",
@@ -53,20 +55,29 @@ impl Optimizer {
             Optimizer::Tnc => "tnc",
         }
     }
+    /// The optimizer with the [`Optimizer::name`] `s`.
     pub fn from_name(s: &str) -> Option<Self> {
         Self::ALL.iter().copied().find(|o| o.name() == s)
     }
 }
 
+/// Settings of a fit. Defaults: TRF, KenCarp5 with the other [`SimOptions`] defaults, `ftol` = `xtol` = `gtol` = 1e-8,
+/// `max_nfev` 0 (per parameter), `max_iter` 100000.
 #[derive(Debug, Clone)]
 pub struct FitOptions {
+    /// the optimizer
     pub optimizer: Optimizer,
+    /// simulation settings of every residual and Jacobian evaluation
     pub sim: SimOptions,
+    /// relative cost-change tolerance (used by TRF and L-BFGS-B)
     pub ftol: f64,
+    /// relative step tolerance (used by TRF)
     pub xtol: f64,
+    /// gradient tolerance: scaled gradient (TRF, bounded LM) or projected gradient (L-BFGS-B, TNC)
     pub gtol: f64,
     /// residual evaluations; 0: 100 per estimated parameter (sbmlsim's rule)
     pub max_nfev: u64,
+    /// cap on the optimizer's iterations
     pub max_iter: u64,
 }
 
@@ -80,24 +91,36 @@ impl Default for FitOptions {
     }
 }
 
+/// Outcome of one fit from one start. Parameter vectors are on the parameter scale and include held parameters.
 #[derive(Debug, Clone)]
 pub struct StartResult {
+    /// the start
     pub x0: Vec<f64>,
+    /// the point the optimizer returned (the start when the fit ended in an error)
     pub x: Vec<f64>,
     /// ½ Σ r² at x (data + prior)
     pub cost: f64,
+    /// the data part of `cost`
     pub data_cost: f64,
+    /// the prior part of `cost`
     pub prior_cost: f64,
+    /// negative log-likelihood at x, priors included (the problem's `nll`)
     pub nll: f64,
+    /// basin's termination in debug format, `error: ...`, or `every parameter held`
     pub termination: String,
-    /// converged | xtol | limit | failed (see the module docs)
+    /// converged | xtol | limit | stalled | failed (see the module docs; `stalled` from the optimizers other than TRF)
     pub status: &'static str,
     /// converged or xtol (SciPy's success)
     pub converged: bool,
+    /// optimizer iterations
     pub iterations: u64,
+    /// residual evaluations (TRF, bounded LM) or cost evaluations (L-BFGS-B, TNC)
     pub residual_evals: u64,
+    /// Jacobian evaluations (TRF, bounded LM) or gradient evaluations (L-BFGS-B, TNC)
     pub jacobian_evals: u64,
+    /// evaluations whose simulation failed
     pub failed_simulations: u64,
+    /// wall time of the fit in seconds
     pub seconds: f64,
 }
 

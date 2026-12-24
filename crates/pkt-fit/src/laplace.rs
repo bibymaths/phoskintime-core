@@ -28,6 +28,7 @@ pub const DEFAULT_RANK_TOLERANCE: f64 = 1e-12;
 /// equilibrated precision is above this.
 const WEIGHT_TOL: f64 = 1e-8;
 
+/// The Laplace approximation at a point (see the module docs); `n` is the number of estimated parameters.
 #[derive(Debug, Clone)]
 pub struct Laplace {
     /// the point (the MAP), on the parameter scale
@@ -42,6 +43,7 @@ pub struct Laplace {
     pub eigenvalues: Vec<f64>,
     /// the number of eigenvalues kept (above `rank_tolerance × max |λ|`)
     pub rank: usize,
+    /// the relative eigenvalue cutoff used
     pub rank_tolerance: f64,
     /// the pseudo-inverse of the precision (n × n, row-major)
     pub covariance: Vec<f64>,
@@ -56,7 +58,7 @@ pub struct Laplace {
     pub negative_curvature: Vec<bool>,
     /// eigenvalues below `-rank_tolerance × max |λ|`
     pub n_negative: usize,
-    /// the parameter sits at (within 1e-8 of the width of) a bound
+    /// the parameter sits at a finite bound: within `1e-8 × max(1, |bound|)` of it (on the parameter scale)
     pub at_bound: Vec<bool>,
 }
 
