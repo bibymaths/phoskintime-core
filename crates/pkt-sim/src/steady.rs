@@ -6,11 +6,11 @@
 //! evolution relaxation (`h <- h * |f_old| / |f_new|`, at least doubled after an accepted step; quartered after a
 //! rejected one) until the iteration is Newton's. A step is a backward-Euler
 //! step of the block's own dynamics, so it keeps every conserved total of the block exactly (the increment lies in
-//! the range of the stoichiometry) and it is drawn to a stable rest point, as a simulation to rest is. Each step is
-//! projected onto that range (the block's orthonormal basis), so the rounding of f along a conservation law is not
-//! multiplied by a large `h`. A block stops when max |f| <= 1e-4 `tol`, after at most `POLISH` further steps that keep
-//! it there: the residual alone does not place a state that only decays (y' = -k y stops at y = 1e-4 tol / k; each
-//! further step divides it by 1 + h k).
+//! the range of the stoichiometry) and it is drawn to a stable rest point, as a simulation to rest is. A block stops
+//! when max |f| <= 1e-4 `tol`, after at most `POLISH` further steps that keep it there: the residual alone does not
+//! place a state that only decays (y' = -k y stops at y = 1e-4 tol / k; each further step divides it by 1 + h k).
+//! The polishing steps are projected onto the range of the stoichiometry (the block's orthonormal basis), so the
+//! rounding of f along a conservation law is not multiplied by their large `h`.
 //!
 //! Accepted per lane by PhosKinTime's rule (`System.steady_state_y0` in `model/network.py`): max |dy/dt| <= `tol`, every state >= -`tol`,
 //! and every eigenvalue of the Jacobian, conservation-reduced, with a negative real part. The Jacobian of the whole
@@ -104,12 +104,14 @@ impl Compiled {
                 }
                 let ok = self.factor_shifted(w, bi, &h);
                 self.solve_shifted(w, bi);
-                // onto the range of the block's stoichiometry (dy <- Z Z^T dy): the step lies there in exact
-                // arithmetic; at a large h the rounding of f along a conservation law would be multiplied by h
+                // a polishing step onto the range of the block's stoichiometry (dy <- Z Z^T dy): the step lies there
+                // in exact arithmetic; at the large h of polishing the rounding of f along a conservation law would
+                // be multiplied by h. Not before: on some blocks (kinase_complex, 71 states, 2 conservation laws)
+                // the projected continuation stalls at |f| ~ 3e-5 where the plain one converges (measured)
                 let r = blk.range_rank;
                 if r < n {
                     let z = &blk.range_basis;
-                    for q in 0..W {
+                    for q in (0..W).filter(|&q| polish[q] > 0) {
                         let mut c = [0.0f64; 64];
                         let mut cv = Vec::new();
                         let cs: &mut [f64] = if r <= 64 { &mut c[..r] } else { cv.resize(r, 0.0); &mut cv };
