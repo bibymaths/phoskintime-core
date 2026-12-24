@@ -763,12 +763,32 @@ impl Compiled {
         let time_jvp = jvp(&mut regs, &time_primal, &HashSet::new(), &time_assign);
         // the same tangents in two parts, for the forward sensitivities' stage loop: the constant assignments' (they
         // read only constants, so per direction they are fixed for a run: computed once, `const_jvp`) and the
-        // time-varying assignments' with those as inputs (`time_var_jvp`, per stage)
+        // time-varying assignments' with those as inputs (`time_var_jvp`, per stage). A constant assignment whose
+        // tangent is structurally zero (a comparison, a literal, a step function) has no tangent in `time_jvp`, so
+        // the terms that read it are left out there; `time_var_jvp` must not seed it either (a seeded zero would give
+        // 0 * primal, NaN where the primal is infinite): it is skipped. Then both compute the same operations.
         let const_assign_regs: Vec<u32> = a_order.iter().filter(|&&i| const_assign[i]).map(|&i| assign_regs[i]).collect();
         let time_var_assign: Vec<u32> =
             a_order.iter().filter(|&&i| home[i].is_none() && !const_assign[i]).map(|&i| assign_regs[i]).collect();
-        let const_jvp = jvp(&mut regs, &const_tape, &HashSet::new(), &const_assign_regs);
-        let time_var_jvp = jvp(&mut regs, &time_tape, &HashSet::new(), &time_var_assign);
+        let (const_jvp, const_zero_tan) = {
+            let mut b = Builder::new(&mut regs);
+            b.ins = const_tape.to_vec();
+            let n = b.ins.len();
+            let seed: HashMap<u32, u32> = inputs.iter().map(|&r| (r, tan_of[&r])).collect();
+            let t = b.tangent(0..n, &seed);
+            let zero = b.lit(0.0);
+            let mut zeros: HashSet<u32> = HashSet::new();
+            for &o in &const_assign_regs {
+                let src = t.get(&o).copied().unwrap_or_else(|| {
+                    zeros.insert(o);
+                    zero
+                });
+                b.store(tan_of[&o], src);
+            }
+            b.ins.drain(0..n);
+            (b.finish(), zeros)
+        };
+        let time_var_jvp = jvp(&mut regs, &time_tape, &const_zero_tan, &time_var_assign);
         let const_tan_regs: Vec<u32> = const_assign_regs.iter().map(|r| tan_of[r]).collect();
         for ev in events.iter_mut() {
             let outs: Vec<u32> = ev.assign.iter().map(|&(_, v)| v).collect();
