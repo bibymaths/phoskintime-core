@@ -71,7 +71,8 @@ def compare(core: np.ndarray, ref: np.ndarray, variables: list) -> list[dict]:
         scale = float(np.max(np.abs(r)))
         diff = float(np.max(np.abs(c - r)))
         rel = diff / scale if scale > 0.0 else None
-        ok = bool(diff <= TOL_REL * scale + TOL_ABS)
+        # a non-finite reference fails (inf <= inf would pass it)
+        ok = bool(np.all(np.isfinite(r)) and diff <= TOL_REL * scale + TOL_ABS)
         out.append({"variable": v, "max_abs_diff": diff, "max_rel_diff": rel, "scale": scale, "ok": ok})
     return out
 

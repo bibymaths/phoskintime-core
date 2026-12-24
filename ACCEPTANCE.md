@@ -111,11 +111,18 @@ earlier measurement stays on record.
     atol, gets that atol (the long-term goal, a general SBML engine);
   - it is the SBML Test Suite's form (`|expected - actual| <= absolute + relative |expected|`);
   - additive, no threshold: a trajectory just above a "zero" threshold would still be asked 1e-16 absolute.
-  Known before the decision: G1 default start (v0.7.4) failed 5 of 25 mechanisms on trajectories whose largest
-  values are tiny (absolute differences 1e-12 .. 1e-29; methylation_chain 0.13 relative on values ~1e-24);
-  drug_inhibitor, steady start: the inhibitor's exact rest state is 0, the reference's 8.7e-165 .. 1.1e-7 (44 draws;
-  6 of them above 1e-10, which still fail under the floor). The same rule serves `gates/g1_conformance.py`.
-  Earlier result files are rescored from their stored differences (`gates/g1_rescore.py`) where that is exact.
+  Known before the decision:
+  - G1 default start (v0.7.4) failed 5 of 25 mechanisms. In four of them every stored failing trajectory differs by
+    at most 1e-11 absolute (combinatorial 3.2e-12, methylation_chain 1.0e-11, primed_site 8.5e-14, two_site_groups
+    4.4e-12) on trajectories whose largest values are 4.8e-47 .. 5.4e-6; methylation_chain's worst relative difference
+    (0.13) is on a trajectory the file did not keep (only 20 failing trajectories per draw are stored). kinase_complex
+    failed on complexes of 3e-5 .. 0.019 by 6e-11 .. 2.7e-8: not near the floor, and still failing under it (8 draws,
+    1.1 .. 3.7 times the bound).
+  - drug_inhibitor, steady start: the inhibitor's exact rest state is 0, the reference's 8.7e-165 .. 1.1e-7 (44
+    draws; 6 of them above 1e-10, which still fail under the floor).
+  The same rule serves `gates/g1_conformance.py`. Earlier result files are rescored from their stored differences
+  (`gates/g1_rescore.py`, exact where the list was not cut); a draw whose cut list passes is `undetermined` and its
+  mechanism needs a rerun (default start: methylation_chain, 3 draws).
 - 2026-12-24, **solver fix that affects the G2 finite-difference reference side** (not a gate tolerance):
   - The implicit RK methods now floor Newton's convergence test at 10 eps / rtol (`rk::newton_tol`, as in SciPy's
     Radau). Without it, the FD reference runs at rtol 1e-13 / atol 1e-16 failed with KenCarp5 at the reference best
