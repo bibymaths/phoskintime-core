@@ -126,13 +126,9 @@
     export shape loads; timed changes of constants an event time reads are refused. Under review.
 
 ## Running
-- tmux `g1v4ss`: G1 under v0.7.4, steady starts (methylation_chain and the rest still running; the default-start
-  run `g1v4` is done). Default: fails
-  combinatorial 3/101 (3.2e-6), kinase_complex 8/101 (3.8e-6). Steady: every family fails (mostly 1e-5..1e-4,
-  outliers sequential, kinase_complex, drug_inhibitor); diagnosis under v0.7.3 (`gates/g1_steady_check.py`):
-  PhosKinTime's rest state accepted at max|f| <= 1e-8 with slow modes ~3e-4. Rerun the diagnoses on v0.7.4
-  when done. The fails stand (owner, 2026-12-23).
-- PhosKinTime session: k1 sequential, then saturation baselines (v0.7.4).
+- tmux `g1diag`: the G1 diagnoses under v0.7.4 (`gates/g1_reference_check.py`, then `gates/g1_steady_check.py`;
+  logs in `runs/g1diag/`). G1 itself is done: default fail (5 of 25 mechanisms), steady fail (25 of 25); the
+  fails stand (owner, 2026-12-23).
 
 ## Next
 - Owner direction 2026-12-24: everything in Rust/AVX2/SIMD/wasm wherever possible, now. Order by the sizes in
