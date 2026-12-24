@@ -275,12 +275,20 @@ impl Compiled {
         };
         eval_jac(self, w, &mut rb);
         jac_current = true;
-        // the lane that limited the step size last (a rejection's cause, or the largest error of an accepted
-        // step): named when the step size falls below its minimum
-        let mut culprit: Option<usize> = None;
+        // the lane that limited the step size last in this stop interval (a rejection's cause, or the largest error
+        // of an accepted step): named when the step size falls below its minimum
+        let mut culprit: Option<usize>;
         for &stop in &stops {
+            // a lane named for this interval only (never one from an earlier interval)
+            culprit = None;
             while t < stop {
                 too_many(res, o, t)?;
+                if stop - t <= 1e-13 * t.abs().max(1.0) {
+                    // a gap below the smallest step (stops one ulp apart, e.g. per-lane event times): moved onto the
+                    // stop; the state would change by about f * gap, below any tolerance. Not a failed solve
+                    t = stop;
+                    break;
+                }
                 let hmin = 1e-13 * t.abs().max(1.0);
                 let mut h = h_abs;
                 let mut last = false;
@@ -697,12 +705,20 @@ impl Compiled {
         let mut dd = vec![[0.0f64; W]; ns];
         let mut scratch = w.r.clone();
         let hard = ctx.hard.clone();
-        // the lane that limited the step size last (a rejection's cause, or the largest error of an accepted
-        // step): named when the step size falls below its minimum
-        let mut culprit: Option<usize> = None;
+        // the lane that limited the step size last in this stop interval (a rejection's cause, or the largest error
+        // of an accepted step): named when the step size falls below its minimum
+        let mut culprit: Option<usize>;
         for &stop in &hard {
+            // a lane named for this interval only (never one from an earlier interval)
+            culprit = None;
             while t < stop {
                 too_many(res, o, t)?;
+                if stop - t <= 1e-13 * t.abs().max(1.0) {
+                    // a gap below the smallest step (stops one ulp apart, e.g. per-lane event times): moved onto the
+                    // stop; the state would change by about f * gap, below any tolerance. Not a failed solve
+                    t = stop;
+                    break;
+                }
                 let hmin = 1e-13 * t.abs().max(1.0);
                 let t_old = t;
                 // one accepted step

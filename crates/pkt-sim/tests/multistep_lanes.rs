@@ -46,3 +46,42 @@ fn a_failing_lane_is_named_and_the_others_are_unchanged() {
         }
     }
 }
+
+/// y' = -k y^2 with y := y + 1 at t = te (a constant per lane)
+fn with_event() -> Compiled {
+    Compiled::from_json(
+        r#"{"format":"phoskintime-core-model/1","id":"e","source":{"sbml_sha256":"0"},
+        "constants":[{"id":"k","value":0.1},{"id":"te","value":0.3}],"discrete":[],
+        "states":[{"id":"y","initial":1.0}],"assignments":[],"initial_assignments":[],
+        "reactions":[{"id":"r","rate":["*","k",["*","y","y"]],"stoichiometry":[["y",-1]]}],"rate_rules":[],
+        "events":[{"id":"bump","trigger":["geq","time","te"],"persistent":true,"initial_value":false,
+                   "use_values_from_trigger_time":true,"assignments":[{"target":"y","math":["+","y",1.0]}]}],
+        "observables":[],"breakpoints":[]}"#,
+    )
+    .unwrap()
+}
+
+#[test]
+fn stops_one_ulp_apart_are_not_failures() {
+    // per-lane event times one ulp apart (0.3 and 0.1 + 0.2), and an output time one ulp from an event time: every
+    // set is solved, as alone (the gap below the smallest step is moved onto the stop)
+    let c = with_event();
+    let y = c.reg_of("y").unwrap();
+    let cases: [([f64; 4], [f64; 4], Vec<f64>); 2] = [
+        ([0.1, 0.2, 0.3, 0.4], [0.3, 0.3, 0.3, 0.1 + 0.2], vec![0.0, 1.0]),
+        ([0.1, 0.2, 0.3, 0.4], [0.7, 0.7, 0.3, 0.7], vec![0.0, 0.1 + 0.2, 1.0]),
+    ];
+    for m in [Method::Radau5, Method::Bdf, Method::Lsoda, Method::KenCarp5] {
+        let o = SimOptions { method: m, rtol: 1e-10, atol: 1e-12, ..Default::default() };
+        for (k, te, times) in &cases {
+            let r = c.simulate_changes::<4>(Some(&[*k, *te]), &[], times, &[y], &o).unwrap_or_else(|e| panic!("{m:?}: {e:?}"));
+            assert!(r.lane_errors.iter().all(|e| e.is_none()), "{m:?} te {te:?}: {:?}", r.lane_errors);
+            for q in 0..4 {
+                let one = c.simulate_changes::<1>(Some(&[[k[q]], [te[q]]]), &[], times, &[y], &o).unwrap();
+                for (a, b) in r.values.iter().zip(&one.values) {
+                    assert!((a[0][q] - b[0][0]).abs() <= 1e-8 * b[0][0].abs(), "{m:?} lane {q}: {} vs {}", a[0][q], b[0][0]);
+                }
+            }
+        }
+    }
+}
