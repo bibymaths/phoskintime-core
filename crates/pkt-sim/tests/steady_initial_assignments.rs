@@ -129,17 +129,25 @@ fn the_rest_state_of_its_own_initial_assignments() {
 
 #[test]
 fn lanes_are_independent() {
-    // each lane as if alone, bit for bit (lanes settle at different rounds)
+    // the rest state of each lane as if alone, bit for bit (lanes settle at different rounds); the trajectories
+    // from it within the G1 tolerance (the integrator's step sizes are shared by the lanes: ACCEPTANCE G5, batch
+    // composition)
     let c = ia_rest(5.0);
     let a = c.reg_of("A").unwrap();
     let (kin, k) = ([0.6, 0.9, 1.3, 0.2], [0.4, 0.7, 0.25, 1.1]);
     let cs: Vec<[f64; 4]> = vec![kin, k, [0.0; 4]];
+    let (y4, _) = c.rest_state_at::<4>(Some(&cs), 0.0).unwrap();
     let r4 = c.simulate::<4>(Some(&cs), &TIMES, &[a], &opts(Method::KenCarp5)).unwrap();
     for q in 0..4 {
         let c1: Vec<[f64; 1]> = vec![[kin[q]], [k[q]], [0.0]];
+        let (y1, _) = c.rest_state_at::<1>(Some(&c1), 0.0).unwrap();
+        for (i, (u, v)) in y4.iter().zip(&y1).enumerate() {
+            assert_eq!(u[q].to_bits(), v[0].to_bits(), "lane {q} state {i}");
+        }
         let r1 = c.simulate::<1>(Some(&c1), &TIMES, &[a], &opts(Method::KenCarp5)).unwrap();
+        let scale = r1.values.iter().fold(0.0f64, |m, v| m.max(v[0][0].abs()));
         for i in 0..TIMES.len() {
-            assert_eq!(r4.values[i][0][q].to_bits(), r1.values[i][0][0].to_bits(), "lane {q} time {i}");
+            assert!((r4.values[i][0][q] - r1.values[i][0][0]).abs() <= 1e-6 * scale, "lane {q} time {i}");
         }
     }
 }
@@ -431,3 +439,28 @@ fn tangents_that_vanish() {
 }
 
 
+
+
+#[test]
+fn a_state_that_only_decays_rests_at_zero() {
+    // I' = -k I (no input), k from 1e-4 to 1: the rest state is 0. A residual test alone stops at I = stop_tol / k
+    // (up to 1e-8 here); the G1 rule for a reference that is identically 0 asks <= 1e-12
+    for k in [1e-4, 1e-3, 0.0123, 0.689, 1.0] {
+        let c = Compiled::from_json(&format!(
+            r#"{{"format":"phoskintime-core-model/1","id":"dec","source":{{"sbml_sha256":"0"}},
+            "constants":[{{"id":"k","value":{k}}},{{"id":"kin","value":0.5}},{{"id":"d","value":0.3}}],"discrete":[],
+            "states":[{{"id":"I","initial":1.0}},{{"id":"P","initial":0.7}}],"assignments":[],"initial_assignments":[],
+            "reactions":[{{"id":"clear","rate":["*","k","I"],"stoichiometry":[["I",-1]]}},
+                         {{"id":"syn","rate":"kin","stoichiometry":[["P",1]]}},
+                         {{"id":"tox","rate":["*","d",["*",["+",1.0,"I"],"P"]],"stoichiometry":[["P",-1]]}}],
+            "rate_rules":[],"events":[],"observables":[],"breakpoints":[],"steady_state":{{"t_hold":0.0,"tol":1e-8}}}}"#
+        ))
+        .unwrap();
+        let (i, p) = (c.reg_of("I").unwrap(), c.reg_of("P").unwrap());
+        let r = c.simulate::<1>(None, &TIMES, &[i, p], &opts(Method::KenCarp5)).unwrap();
+        for v in &r.values {
+            assert!(v[0][0].abs() <= 1e-12, "k {k}: I {:e}", v[0][0]);
+            assert!((v[1][0] - 0.5 / 0.3).abs() <= 1e-10, "k {k}: P {}", v[1][0]);
+        }
+    }
+}
