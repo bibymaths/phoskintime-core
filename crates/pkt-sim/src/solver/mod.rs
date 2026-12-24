@@ -8,7 +8,8 @@
 //! linear in its own states converges in exactly one iteration, which is the direct solve.
 //!
 //! Layout: `compile` (a model to blocks and tapes), `work` (the work buffers and the block solves), `sdirk` (the
-//! default SDIRK4 step), `run` (the simulation loop: stops, events, timed changes, outputs).
+//! default SDIRK4 step), `run` (the simulation loop: stops, events, timed changes, outputs), `eval` (the model at one point: rates,
+//! values, state Jacobian, initial and rest state).
 
 use pkt_model::error::CoreError;
 use pkt_model::expr::{Expr, Op};
@@ -19,6 +20,7 @@ use pkt_kernels::tape::{degrees, Builder, Ins, Regs};
 use std::collections::{HashMap, HashSet};
 
 mod compile;
+mod eval;
 mod run;
 mod sdirk;
 mod work;
