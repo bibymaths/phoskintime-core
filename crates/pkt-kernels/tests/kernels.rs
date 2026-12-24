@@ -2,8 +2,8 @@
 //! NaN, signed zeros, infinities and ordinary values). Every non-NaN value must have the same bits; a NaN must be a
 //! NaN in both, its payload and sign are not compared (x86 vector and scalar code propagate different NaN payloads,
 //! and no result depends on them: a NaN marks a lane as failed).
-use pktcore::lanes;
-use pktcore::tape::{Ins, TOp};
+use pkt_kernels::lanes;
+use pkt_kernels::tape::{Ins, TOp};
 
 struct Rng(u64);
 impl Rng {

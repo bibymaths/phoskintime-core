@@ -1,9 +1,9 @@
 //! `phoskintime-core-problem/1` on an invented problem: objective terms by hand, Jacobian against central
 //! differences, batch evaluation, and a basin TRF fit from a perturbed start back to the generating parameters.
-use pktcore::fit::{fit_start, FitOptions};
-use pktcore::problem::Problem;
-use pktcore::rk::Method;
-use pktcore::{Compiled, SimOptions};
+use pkt_fit::fit::{fit_start, FitOptions};
+use pkt_problem::problem::Problem;
+use pkt_sim::rk::Method;
+use pkt_sim::solver::{Compiled, SimOptions};
 use serde_json::{json, Value};
 
 fn model() -> Value {

@@ -3,9 +3,9 @@
 //! The model has three blocks in a chain (a 2-state block S <-> P, then X, then Y), a time-dependent drive
 //! assignment u(t), an assignment homed in X's block (a Hill function H of X) read by Y's block, an output that
 //! is an assignment, and an initial value set by an initial assignment from a constant.
-use pktcore::adjoint::{Adjoint, Checkpoint};
-use pktcore::rk::{Controller, Method};
-use pktcore::{Compiled, SimOptions};
+use pkt_sim::adjoint::{Adjoint, Checkpoint};
+use pkt_sim::rk::{Controller, Method};
+use pkt_sim::solver::{Compiled, SimOptions};
 
 const K: [(&str, f64); 7] =
     [("k1", 1.3), ("k2", 0.4), ("Km", 0.7), ("n", 2.5), ("kd", 0.9), ("s0", 1.6), ("amp", 0.5)];

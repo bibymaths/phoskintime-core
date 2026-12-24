@@ -1,8 +1,8 @@
 //! Every Runge-Kutta method against a closed-form nonlinear solution (invented model): observed order with
 //! constant steps, and accuracy with error control. Also: the generic SDIRK4 step is bit-identical to the
 //! original one.
-use pktcore::rk::{Controller, Method};
-use pktcore::{Compiled, SimOptions};
+use pkt_sim::rk::{Controller, Method};
+use pkt_sim::solver::{Compiled, SimOptions};
 
 /// x' = -y + x (1 - x^2 - y^2), y' = x + y (1 - x^2 - y^2): in polar form r' = r (1 - r^2), θ' = 1, so
 /// r(t) = 1 / sqrt(1 + (1/r0^2 - 1) e^{-2t}), θ(t) = θ0 + t. Two coupled nonlinear states (one block).
@@ -254,7 +254,7 @@ fn stiff_robertson_all_implicit() {
 
 #[test]
 fn lsoda_coefficients() {
-    use pktcore::lsoda::{adams_constants, ell};
+    use pkt_sim::lsoda::{adams_constants, ell};
     let close = |a: &[f64], b: &[f64]| a.len() == b.len() && a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-14);
     // LSODE's fixed-step ℓ (Hindmarsh 1983)
     assert!(close(&ell(false, 2), &[0.5, 1.0, 0.5]));
