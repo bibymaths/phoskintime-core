@@ -291,6 +291,14 @@ impl Compiled {
         if self.n_events() > 0 {
             return Err(CoreError::unsupported("gradient (adjoint) with events", "events"));
         }
+        if let Some(&r) = self.ia_target_regs.iter().find(|r| !self.ia_const_regs.contains(r)) {
+            // a discrete variable has no adjoint register: its initial assignment's derivative would be lost
+            let j = self.discrete_regs.iter().position(|&d| d == r).unwrap_or(0);
+            return Err(CoreError::unsupported(
+                "gradient (adjoint) of a model with an initial assignment to a discrete variable",
+                self.discrete_ids.get(j).map(|s| s.as_str()).unwrap_or("discrete"),
+            ));
+        }
         if self.steady.is_some() {
             return Err(CoreError::unsupported("gradient (adjoint) from a steady-state start", "steady_state"));
         }

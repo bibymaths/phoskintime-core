@@ -92,7 +92,7 @@ def main() -> int:
     from phoskintime.networkmodel.sim.run import outputs
     from phoskintime_core.sbml_import import Unsupported, from_sbml
 
-    subprocess.run(["cargo", "build", "--release", "-q", "-p", "phoskintime-core", "--bin", "pktcore-run"],
+    subprocess.run(["cargo", "build", "--release", "-q", "-p", "pkt-cli", "--bin", "pktcore-run"],
                    cwd=ROOT, check=True)
     record = {
         "gate": "G1 conformance",

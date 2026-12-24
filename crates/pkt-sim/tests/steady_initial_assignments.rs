@@ -172,3 +172,262 @@ fn a_rest_state_that_does_not_settle_is_refused() {
     // p = 1 settles
     assert!(ia_rest_p(20.0, 1.0).simulate::<1>(None, &TIMES, &[a], &opts(Method::KenCarp5)).is_ok());
 }
+
+// ---- review cases (706ceaf): stiff blocks, t0 events, acceptance, discrete targets, decaying tangents ----
+
+/// Central differences of every output in every constant `which`, step 1e-4 relative (a rest state is resolved to
+/// about 1e-12: smaller steps see that, not the derivative).
+fn fd(c: &Compiled, p: &[f64], which: &[usize], sel: &[u32], o: &SimOptions) -> Vec<Vec<Vec<f64>>> {
+    let run = |p: &[f64]| {
+        let cs: Vec<[f64; 1]> = p.iter().map(|&v| [v]).collect();
+        c.simulate::<1>(Some(&cs), &TIMES, sel, o).unwrap().values
+    };
+    let mut out = vec![vec![vec![0.0; which.len()]; sel.len()]; TIMES.len()];
+    for (j, &i) in which.iter().enumerate() {
+        let h = 1e-4 * p[i].abs().max(1e-3);
+        let (mut a, mut b) = (p.to_vec(), p.to_vec());
+        a[i] += h;
+        b[i] -= h;
+        let (ya, yb) = (run(&a), run(&b));
+        for t in 0..TIMES.len() {
+            for s in 0..sel.len() {
+                out[t][s][j] = (ya[t][s][0] - yb[t][s][0]) / (2.0 * h);
+            }
+        }
+    }
+    out
+}
+
+fn assert_close(d: &[Vec<Vec<f64>>], f: &[Vec<Vec<f64>>], rel: f64, what: &str) {
+    let scale = f.iter().flatten().flatten().fold(0.0f64, |m, x| m.max(x.abs())).max(1e-12);
+    for (t, (a, b)) in d.iter().zip(f).enumerate() {
+        for (s, (x, y)) in a.iter().zip(b).enumerate() {
+            for (j, (u, v)) in x.iter().zip(y).enumerate() {
+                assert!((u - v).abs() <= rel * scale, "{what}: t{t} out {s} dir {j}: {u} vs fd {v} (scale {scale:e})");
+            }
+        }
+    }
+}
+
+/// A reversible 8-state cycle S0 <-> S1 <-> ... <-> S7 <-> S0 (a conserved total) whose rates k_i span 10^±span,
+/// with x0 := S0 read by the first forward rate: k0 S0 (S0 / x0).
+fn cycle(span: f64, seed: u64) -> (Compiled, Vec<f64>) {
+    cycle_ia(span, seed, true)
+}
+
+/// `ia` false: the same model with x0 a plain constant (for `rhs` at given x0)
+fn cycle_ia(span: f64, seed: u64, ia: bool) -> (Compiled, Vec<f64>) {
+    let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+    let mut rnd = || {
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        (x >> 11) as f64 / (1u64 << 53) as f64
+    };
+    let n = 8;
+    let mut consts = vec![];
+    let mut vals = vec![];
+    let mut reactions = vec![];
+    for i in 0..n {
+        let (kf, kb) = (10f64.powf(span * (2.0 * rnd() - 1.0)), 10f64.powf(span * (2.0 * rnd() - 1.0)));
+        consts.push(format!(r#"{{"id":"kf{i}","value":{kf}}},{{"id":"kb{i}","value":{kb}}}"#));
+        vals.extend([kf, kb]);
+        let j = (i + 1) % n;
+        let fwd = if i == 0 { format!(r#"["*","kf0",["*","S0",["/","S0","x0"]]]"#) } else { format!(r#"["*","kf{i}","S{i}"]"#) };
+        reactions.push(format!(r#"{{"id":"f{i}","rate":{fwd},"stoichiometry":[["S{i}",-1],["S{j}",1]]}}"#));
+        reactions.push(format!(r#"{{"id":"b{i}","rate":["*","kb{i}","S{j}"],"stoichiometry":[["S{j}",-1],["S{i}",1]]}}"#));
+    }
+    consts.push(r#"{"id":"x0","value":0.0}"#.into());
+    vals.push(0.0);
+    let states: Vec<String> = (0..n).map(|i| format!(r#"{{"id":"S{i}","initial":{}}}"#, 0.5 + i as f64 * 0.1)).collect();
+    let m = format!(
+        r#"{{"format":"phoskintime-core-model/1","id":"cyc","source":{{"sbml_sha256":"0"}},
+        "constants":[{}],"discrete":[],"states":[{}],"assignments":[],
+        "initial_assignments":[{}],"reactions":[{}],
+        "rate_rules":[],"events":[],"observables":[],"breakpoints":[],"steady_state":{{"t_hold":0.0,"tol":1e-8}}}}"#,
+        consts.join(","),
+        states.join(","),
+        if ia { r#"{"target":"x0","math":"S0"}"# } else { "" },
+        reactions.join(",")
+    );
+    (Compiled::from_json(&m).unwrap(), vals)
+}
+
+#[test]
+fn stiff_cycles_sensitivities_and_lane_width() {
+    // every model whose rest state is accepted has sensitivities, equal to central differences, the same bits at
+    // W = 1 and W = 4
+    let o = SimOptions { rtol: 1e-11, atol: 1e-14, method: Method::KenCarp5, ..Default::default() };
+    let (mut checked, mut meaningful, mut directions) = (0, 0, 0);
+    for span in [1.0, 3.0, 4.0, 5.0] {
+        for seed in 0..15u64 {
+            let (c, p) = cycle(span, seed + 100 * span as u64);
+            let sel: Vec<u32> = (0..8).map(|i| c.reg_of(&format!("S{i}")).unwrap()).collect();
+            let cs: Vec<[f64; 1]> = p.iter().map(|&v| [v]).collect();
+            if c.simulate::<1>(Some(&cs), &TIMES, &sel, &o).is_err() {
+                continue;
+            }
+            let which: Vec<usize> = (0..16).collect();
+            let (_, d1) = c.jacobian_lanes::<1>(&p, &which, &TIMES, &sel, &o).unwrap_or_else(|e| panic!("span {span} seed {seed}: {e:?}"));
+            let (_, d4) = c.jacobian_lanes::<4>(&p, &which, &TIMES, &sel, &o).unwrap();
+            assert_eq!(d1, d4, "span {span} seed {seed}: lane width");
+            if span <= 1.0 {
+                assert_close(&d1, &fd(&c, &p, &which, &sel, &o), 1e-5, &format!("span {span} seed {seed}"));
+            }
+            // the implicit function theorem itself (finite differences of a stiff rest state see its resolution,
+            // about |f| / |lambda_slow|): f(y* + h y', x0 = S0(y* + h y'), theta + h e_j) is O(h^2)
+            let (plain, _) = cycle_ia(span, seed + 100 * span as u64, false);
+            let (ys, _) = c.rest_state_at::<1>(Some(&cs), 0.0).unwrap();
+            let fmax = |v: &[[f64; 1]]| v.iter().fold(0.0f64, |m, x| m.max(x[0].abs()));
+            // the rest state's own residual: the floor
+            let r0 = {
+                let mut q: Vec<[f64; 1]> = p.iter().map(|&v| [v]).collect();
+                q[16] = [ys[0][0]];
+                let kmax = p.iter().fold(0.0f64, |m, &x| m.max(x));
+                let ymax = ys.iter().fold(0.0f64, |m, x| m.max(x[0]));
+                // and the rounding of rates of size kmax ymax that cancel
+                4.0 * fmax(&plain.rhs::<1>(Some(&q), 0.0, 0.0, &ys).unwrap()) + 8.0 * f64::EPSILON * kmax * ymax
+            };
+            for j in 0..16 {
+                let h = 1e-4 * p[j];
+                let shifted: Vec<[f64; 1]> = ys.iter().enumerate().map(|(i, v)| [v[0] + h * d1[0][i][j]]).collect();
+                let at = |y: &[[f64; 1]], dj: f64| {
+                    let mut q: Vec<[f64; 1]> = p.iter().map(|&v| [v]).collect();
+                    q[j][0] += dj;
+                    q[16] = [y[0][0]];
+                    plain.rhs::<1>(Some(&q), 0.0, 0.0, y).unwrap()
+                };
+                let both = fmax(&at(&shifted, h));
+                let scale = fmax(&at(&ys, h)).max(fmax(&at(&shifted, 0.0)));
+                assert!(both <= 1e-2 * scale + r0, "span {span} seed {seed} dir {j}: |f| {both:e} vs {scale:e} (floor {r0:e})");
+                if scale > 1e3 * r0 {
+                    meaningful += 1;
+                }
+                directions += 1;
+            }
+            checked += 1;
+        }
+    }
+    assert!(checked >= 40, "{checked}");
+    // most directions are checked well above the floor
+    eprintln!("{checked} models, {meaningful} of {directions} directions above 1e3 x the floor");
+    assert!(meaningful * 2 >= directions, "{meaningful} of {directions}");
+}
+
+#[test]
+fn an_event_at_t0_after_the_settled_rest_state() {
+    // x0 := A, the rest state A* = kin/k, then A := A + 1 at t0 (trigger true at t0, initial value false)
+    let c = Compiled::from_json(
+        r#"{"format":"phoskintime-core-model/1","id":"ev0","source":{"sbml_sha256":"0"},
+        "constants":[{"id":"kin","value":0.6},{"id":"k","value":0.4},{"id":"x0","value":0.0}],"discrete":[],
+        "states":[{"id":"A","initial":2.0}],"assignments":[],
+        "initial_assignments":[{"target":"x0","math":"A"}],
+        "reactions":[{"id":"r_in","rate":"kin","stoichiometry":[["A",1]]},
+                     {"id":"r_out","rate":["/",["*","k",["*","A","A"]],"x0"],"stoichiometry":[["A",-1]]}],
+        "rate_rules":[],
+        "events":[{"id":"bump","trigger":["geq","time",0.0],"persistent":true,"initial_value":false,
+                   "use_values_from_trigger_time":true,"assignments":[{"target":"A","math":["+","A",1.0]}]}],
+        "observables":[],"breakpoints":[],"steady_state":{"t_hold":0.0,"tol":1e-10}}"#,
+    )
+    .unwrap();
+    let (a, x0) = (c.reg_of("A").unwrap(), c.reg_of("x0").unwrap());
+    let o = SimOptions { rtol: 1e-11, atol: 1e-14, method: Method::KenCarp5, ..Default::default() };
+    let p = [0.6, 0.4, 0.0];
+    let r = c.simulate::<1>(Some(&[[0.6], [0.4], [0.0]]), &TIMES, &[a, x0], &o).unwrap();
+    assert!((r.values[0][0][0] - 2.5).abs() < 1e-9 && (r.values[0][1][0] - 1.5).abs() < 1e-9, "{:?}", r.values[0]);
+    let (_, d) = c.jacobian_lanes::<1>(&p, &[0, 1], &TIMES, &[a, x0], &o).unwrap();
+    assert_close(&d, &fd(&c, &p, &[0, 1], &[a, x0], &o), 1e-6, "t0 event");
+    // x0 = kin/k: dx0/dk = -kin/k^2
+    assert!((d[0][1][1] + 3.75).abs() < 1e-7, "{}", d[0][1][1]);
+}
+
+#[test]
+fn acceptance_at_the_accepted_states_own_initial_assignments() {
+    // p = 20 from A = 1.500002 (kin/k = 1.5): every accepted lane has max |dy/dt| <= tol at x0 := A, as reported
+    let c = ia_rest_p(1.500002, 20.0);
+    let (a, x0) = (c.reg_of("A").unwrap(), c.reg_of("x0").unwrap());
+    let o = opts(Method::KenCarp5);
+    let (y, info) = c.rest_state_at::<1>(None, 0.0).unwrap();
+    let rate = |av: f64| 0.6 - 0.4 * av; // x0 = A
+    if info.accepted[0] {
+        assert!(rate(y[0][0]).abs() <= 1e-8, "accepted with residual {:e}", rate(y[0][0]));
+        assert!((info.max_abs_rate[0] - rate(y[0][0]).abs()).abs() <= 1e-12 + 1e-6 * info.max_abs_rate[0], "{:?}", info.max_abs_rate);
+    }
+    if let Ok(r) = c.simulate::<1>(None, &TIMES, &[a, x0], &o) {
+        assert_eq!(r.values[0][0][0], r.values[0][1][0], "x0 is A at the rest state");
+    }
+}
+
+#[test]
+fn initial_assignments_to_discrete_variables() {
+    // d := 2 kin (a discrete variable), A' = d - k A: as c := 2 kin above
+    let c = Compiled::from_json(
+        r#"{"format":"phoskintime-core-model/1","id":"iadd","source":{"sbml_sha256":"0"},
+        "constants":[{"id":"kin","value":0.6},{"id":"k","value":0.4}],"discrete":[{"id":"d","value":0.0}],
+        "states":[{"id":"A","initial":0.3}],"assignments":[],
+        "initial_assignments":[{"target":"d","math":["*",2.0,"kin"]}],
+        "reactions":[{"id":"r","rate":["-","d",["*","k","A"]],"stoichiometry":[["A",1]]}],
+        "rate_rules":[],"events":[],"observables":[],"breakpoints":[]}"#,
+    )
+    .unwrap();
+    let a = c.reg_of("A").unwrap();
+    let (kin, k, a0) = (0.6, 0.4, 0.3);
+    let (_, d) = c.jacobian_lanes::<1>(&[kin, k], &[0, 1], &TIMES, &[a], &opts(Method::KenCarp5)).unwrap();
+    for (i, &t) in TIMES.iter().enumerate() {
+        let e = (-k * t).exp();
+        let dkin = 2.0 / k * (1.0 - e);
+        let dk = -2.0 * kin / (k * k) * (1.0 - e) + (2.0 * kin / k) * t * e - a0 * t * e;
+        assert!((d[i][0][0] - dkin).abs() < 1e-7 && (d[i][0][1] - dk).abs() < 1e-7, "t {t}: {:?}", d[i][0]);
+    }
+    // the adjoint refuses by name (a discrete variable has no adjoint)
+    use pkt_sim::grad::adjoint::{Adjoint, Checkpoint};
+    let loss = |v: &[Vec<[f64; 1]>]| ([v.iter().map(|r| r[0][0]).sum::<f64>()], v.iter().map(|_| vec![[1.0]]).collect());
+    match c.gradient::<1>(None, &TIMES, &[a], &opts(Method::KenCarp5), Adjoint::Discrete(Checkpoint::All), &loss) {
+        Err(e) => assert!(format!("{e:?}").contains("discrete"), "{e:?}"),
+        Ok(_) => panic!("the adjoint must refuse an initial assignment to a discrete variable"),
+    }
+    // a steady start: d := A evaluated again from the rest state, A' = kin - k A^2 / d: A* = kin/k
+    let c = Compiled::from_json(
+        r#"{"format":"phoskintime-core-model/1","id":"iads","source":{"sbml_sha256":"0"},
+        "constants":[{"id":"kin","value":0.6},{"id":"k","value":0.4}],"discrete":[{"id":"d","value":0.0}],
+        "states":[{"id":"A","initial":3.0}],"assignments":[],
+        "initial_assignments":[{"target":"d","math":"A"}],
+        "reactions":[{"id":"r_in","rate":"kin","stoichiometry":[["A",1]]},
+                     {"id":"r_out","rate":["/",["*","k",["*","A","A"]],"d"],"stoichiometry":[["A",-1]]}],
+        "rate_rules":[],"events":[],"observables":[],"breakpoints":[],"steady_state":{"t_hold":0.0,"tol":1e-8}}"#,
+    )
+    .unwrap();
+    let a = c.reg_of("A").unwrap();
+    let r = c.simulate::<1>(None, &TIMES, &[a], &opts(Method::KenCarp5)).unwrap();
+    assert!((r.values[0][0][0] - 1.5).abs() < 1e-9, "{:?}", r.values[0]);
+    let (_, d) = c.jacobian_lanes::<1>(&[kin, k], &[0, 1], &TIMES, &[a], &opts(Method::KenCarp5)).unwrap();
+    assert!((d[0][0][0] - 1.0 / k).abs() < 1e-7 && (d[0][0][1] + kin / (k * k)).abs() < 1e-7, "{:?}", d[0][0]);
+}
+
+#[test]
+fn tangents_that_vanish() {
+    // A := g (a constant guess), x0 := A, r_out = k A (A/x0)^p: the rest state kin/k does not depend on g, its
+    // tangent in g is 0 (an exact solve, no relative stop test); every constant differentiated. g = 1.51 settles in
+    // 50 solves for p <= 3 (contraction p/(p+1))
+    for p in [1.0, 2.0, 3.0] {
+        let c = Compiled::from_json(&format!(
+            r#"{{"format":"phoskintime-core-model/1","id":"van","source":{{"sbml_sha256":"0"}},
+            "constants":[{{"id":"kin","value":0.6}},{{"id":"k","value":0.4}},{{"id":"x0","value":0.0}},{{"id":"g","value":1.51}}],
+            "discrete":[],"states":[{{"id":"A","initial":null}}],"assignments":[],
+            "initial_assignments":[{{"target":"A","math":"g"}},{{"target":"x0","math":"A"}}],
+            "reactions":[{{"id":"r_in","rate":"kin","stoichiometry":[["A",1]]}},
+                         {{"id":"r_out","rate":["*","k",["*","A",["pow",["/","A","x0"],{p}]]],"stoichiometry":[["A",-1]]}}],
+            "rate_rules":[],"events":[],"observables":[],"breakpoints":[],"steady_state":{{"t_hold":0.0,"tol":1e-8}}}}"#
+        ))
+        .unwrap();
+        let a = c.reg_of("A").unwrap();
+        let (_, d) = c.jacobian_lanes::<1>(&[0.6, 0.4, 0.0, 1.51], &[0, 1, 2, 3], &TIMES, &[a], &opts(Method::KenCarp5))
+            .unwrap_or_else(|e| panic!("p {p}: {e:?}"));
+        for row in &d {
+            let g = &row[0];
+            assert!((g[0] - 2.5).abs() < 1e-7 && (g[1] + 3.75).abs() < 1e-7 && g[2] == 0.0 && g[3].abs() < 1e-9, "p {p}: {g:?}");
+        }
+    }
+}
+
+
