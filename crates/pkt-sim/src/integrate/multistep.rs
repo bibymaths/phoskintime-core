@@ -63,9 +63,27 @@ fn newton_tol(rtol: f64) -> f64 {
     (10.0 * f64::EPSILON / rtol).max(0.03f64.min(rtol.sqrt()))
 }
 
-fn too_many<const W: usize>(res: &SimResult<W>, o: &SimOptions, t: f64) -> Result<(), CoreError> {
+/// Record the lane that limited a step (a rejection's cause, or the largest error of an accepted step): named for
+/// the current stop interval (`culprit`) and counted over the run (`limits`).
+#[inline]
+pub(crate) fn limited_by<const W: usize>(culprit: &mut Option<usize>, limits: &mut [usize; W], lane: Option<usize>) {
+    *culprit = lane;
+    if let Some(q) = lane {
+        limits[q] += 1;
+    }
+}
+
+/// The lane that limited the most steps (the lowest such lane on a tie; None if no step was limited by a lane):
+/// the lanes share one step size, so it is the one the run's steps were spent on. Named when the run exceeds
+/// `max_steps`, so that `simulate_changes` solves the batch again without it.
+pub(crate) fn most_limiting<const W: usize>(limits: &[usize; W]) -> Option<usize> {
+    let q = (0..W).fold(0, |b, q| if limits[q] > limits[b] { q } else { b });
+    (W > 0 && limits[q] > 0).then_some(q)
+}
+
+pub(crate) fn too_many<const W: usize>(res: &SimResult<W>, o: &SimOptions, t: f64, limits: &[usize; W]) -> Result<(), CoreError> {
     if res.steps + res.rejected > o.max_steps {
-        return Err(CoreError::SolveFailed { lane: None, reason: "too many steps".into(), time: t });
+        return Err(CoreError::SolveFailed { lane: most_limiting(limits), reason: "too many steps".into(), time: t });
     }
     Ok(())
 }
@@ -278,11 +296,12 @@ impl Compiled {
         // the lane that limited the step size last in this stop interval (a rejection's cause, or the largest error
         // of an accepted step): named when the step size falls below its minimum
         let mut culprit: Option<usize>;
+        let mut limits = [0usize; W];
         for &stop in &stops {
             // a lane named for this interval only (never one from an earlier interval)
             culprit = None;
             while t < stop {
-                too_many(res, o, t)?;
+                too_many(res, o, t, &limits)?;
                 if stop - t <= 1e-13 * t.abs().max(1.0) {
                     // a gap below the smallest step (stops one ulp apart, e.g. per-lane event times): moved onto the
                     // stop; the state would change by about f * gap, below any tolerance. Not a failed solve
@@ -319,7 +338,7 @@ impl Compiled {
                             let ar = vec![MU_REAL / h; n];
                             let fr = b.real.factor(&blk.jent, &ar, &b.neg_j, &mut scratch);
                             if let Some(q) = fr.iter().position(|&x| !x) {
-                                culprit = Some(q);
+                                limited_by(&mut culprit, &mut limits, Some(q));
                             }
                             ok &= fr.iter().all(|&x| x);
                             let ne = blk.jent.len();
@@ -334,7 +353,7 @@ impl Compiled {
                             let ac = vec![MU_CRE / h; 2 * n];
                             let fc = b.cplx.factor(&b.cent, &ac, &b.cvals, &mut scratch);
                             if let Some(q) = fc.iter().position(|&x| !x) {
-                                culprit = Some(q);
+                                limited_by(&mut culprit, &mut limits, Some(q));
                             }
                             ok &= fc.iter().all(|&x| x);
                         }
@@ -391,7 +410,7 @@ impl Compiled {
                                 }
                             }
                             if let Some(q) = fin.iter().position(|&x| !x) {
-                                culprit = Some(q);
+                                limited_by(&mut culprit, &mut limits, Some(q));
                                 break;
                             }
                             for kk in 0..n {
@@ -425,7 +444,7 @@ impl Compiled {
                                 }
                             }
                             let dwn = nrm.iter().map(|x| (x / (3 * n) as f64).sqrt()).fold(0.0f64, |a, b| if b.is_nan() { f64::INFINITY } else { a.max(b) });
-                            culprit = Some(worst_lane(&nrm));
+                            limited_by(&mut culprit, &mut limits, Some(worst_lane(&nrm)));
                             if let Some(od) = old {
                                 rate = dwn / od;
                             }
@@ -548,7 +567,7 @@ impl Compiled {
                     }
                     let safety = 0.9 * (2 * RADAU_NEWTON_MAXITER + 1) as f64 / (2 * RADAU_NEWTON_MAXITER + n_iter_max) as f64;
                     if en > 1.0 {
-                        culprit = Some(worst_lane(&e2));
+                        limited_by(&mut culprit, &mut limits, Some(worst_lane(&e2)));
                         let fac = predict_factor(h, h_old, en, err_old);
                         h *= MIN_FACTOR.max(safety * fac);
                         lu_h = f64::NAN;
@@ -557,7 +576,7 @@ impl Compiled {
                         last = false;
                         continue;
                     }
-                    culprit = Some(worst_lane(&e2));
+                    limited_by(&mut culprit, &mut limits, Some(worst_lane(&e2)));
                     break (en, n_iter_max, rate_max);
                 };
                 // accept: the registers at t + h are those of the last stage (c = 1)
@@ -708,11 +727,12 @@ impl Compiled {
         // the lane that limited the step size last in this stop interval (a rejection's cause, or the largest error
         // of an accepted step): named when the step size falls below its minimum
         let mut culprit: Option<usize>;
+        let mut limits = [0usize; W];
         for &stop in &hard {
             // a lane named for this interval only (never one from an earlier interval)
             culprit = None;
             while t < stop {
-                too_many(res, o, t)?;
+                too_many(res, o, t, &limits)?;
                 if stop - t <= 1e-13 * t.abs().max(1.0) {
                     // a gap below the smallest step (stops one ulp apart, e.g. per-lane event times): moved onto the
                     // stop; the state would change by about f * gap, below any tolerance. Not a failed solve
@@ -777,7 +797,7 @@ impl Compiled {
                                     dd[st] = [0.0; W];
                                 }
                                 if let Err(bad) = self.factor(w, bi, c) {
-                                    culprit = bad.iter().position(|&b| b);
+                                    limited_by(&mut culprit, &mut limits, bad.iter().position(|&b| b));
                                     converged = false;
                                     break 'blocks;
                                 }
@@ -798,7 +818,7 @@ impl Compiled {
                                     }
                                 }
                                 if let Some(q) = fin.iter().position(|&x| !x) {
-                                    culprit = Some(q);
+                                    limited_by(&mut culprit, &mut limits, Some(q));
                                     break;
                                 }
                                 self.solve_block(w, bi);
@@ -810,7 +830,7 @@ impl Compiled {
                                     }
                                 }
                                 let dyn_ = nrm.iter().map(|x| (x / n as f64).sqrt()).fold(0.0f64, |a, b| if b.is_nan() { f64::INFINITY } else { a.max(b) });
-                                culprit = Some(worst_lane(&nrm));
+                                limited_by(&mut culprit, &mut limits, Some(worst_lane(&nrm)));
                                 let rate = old.map(|od| dyn_ / od);
                                 if let Some(r) = rate {
                                     if r >= 1.0 || r.powi((BDF_NEWTON_MAXITER - k) as i32) / (1.0 - r) * dyn_ > tol {
@@ -861,7 +881,7 @@ impl Compiled {
                     }
                     let en = e2.iter().map(|x| if ns > 0 { (x / ns as f64).sqrt() } else { 0.0 }).fold(0.0f64, |a, b| if b.is_nan() { f64::INFINITY } else { a.max(b) });
                     if en > 1.0 {
-                        culprit = Some(worst_lane(&e2));
+                        limited_by(&mut culprit, &mut limits, Some(worst_lane(&e2)));
                         let fac = MIN_FACTOR.max(safety * en.powf(-1.0 / (order as f64 + 1.0)));
                         h_abs *= fac;
                         change_d(&mut d, order, fac);
@@ -869,7 +889,7 @@ impl Compiled {
                         res.rejected += 1;
                         continue;
                     }
-                    culprit = Some(worst_lane(&e2));
+                    limited_by(&mut culprit, &mut limits, Some(worst_lane(&e2)));
                     break (safety, t_new);
                 };
                 res.steps += 1;

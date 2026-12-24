@@ -298,6 +298,9 @@ impl Compiled {
         let mut prev_err = [1.0f64; 2];
         let mut t = t0;
         let mut last_rejected = false;
+        // per lane, how many steps it limited (the largest error, or a Newton failure): the lane a run that exceeds
+        // max_steps is named for
+        let mut limits = [0usize; W];
         for &stop in &stops {
             while t < stop {
                 let hmin = 1e-13 * t.abs().max(1.0);
@@ -309,15 +312,16 @@ impl Compiled {
                 } else if t + 2.0 * hh > stop {
                     hh = (stop - t) / 2.0;
                 }
-                if res.steps + res.rejected > o.max_steps {
-                    return Err(CoreError::SolveFailed { lane: None, reason: "too many steps".into(), time: t });
-                }
+                crate::multistep::too_many(&res, o, t, &limits)?;
                 if o.record_stages && !o.legacy_sdirk4 && w.stage_save.is_none() {
                     w.stage_save = Some(vec![vec![[0.0; W]; self.n_states()]; tab.s]);
                 }
                 let step = if o.legacy_sdirk4 { self.try_step(&mut w, t, hh, o) } else { self.try_step_rk(&mut w, t, hh, o, &tab) };
                 match step {
                     Err(bad) => {
+                        if let Some(q) = bad.iter().position(|&b| b) {
+                            limits[q] += 1;
+                        }
                         res.newton_failures += 1;
                         res.rejected += 1;
                         h = hh * 0.25;
@@ -333,6 +337,9 @@ impl Compiled {
                     }
                     Ok(err) => {
                         let em = if ctl.constant.is_some() { 0.0 } else { err.iter().copied().fold(0.0f64, f64::max) };
+                        if ctl.constant.is_none() {
+                            limits[crate::multistep::worst_lane(&err)] += 1;
+                        }
                         let accept = em <= 1.0;
                         let mut fac = if ctl.constant.is_some() {
                             1.0
