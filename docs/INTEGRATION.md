@@ -125,7 +125,7 @@ against this repository at `2b51f06`.
 | Fisher information (p × p, ln θ) | **Available**: `pkt_fit::laplace` (`fae93dd`): Fisher JᵀJ and the precision with the exact prior Hessian. |
 | Laplace posterior | **Available**: `pkt_fit::laplace` (covariance, sd, undetermined and negative-curvature directions, rank). Not yet: the posterior.json writer (quantiles, contraction). |
 | Legacy profile_likelihood walk | **Available**: `pkt_fit::profile` (`29a656e`), PhosKinTime's restart walk with held-parameter refits (`fit_start_held`). |
-| Morris / Sobol designs and indices | **Partly**: the batched runs are `Compiled::scan` (`43a45c0`: per-selection and pooled reductions, failure flags, bands); the designs and the indices themselves are missing. |
+| Morris / Sobol designs and indices | **Available** (`pkt_fit::gsa`): Sobol' sequence (SciPy's bit for bit, scrambled from the core's own stream), the Saltelli design, S1 / ST / S2 with bootstrap intervals, Morris trajectories and effects (`mu`, `mu_star`, `sigma`, interval of `mu_star`), equal to sbmlsim-core's to 4e-16 on the same values and resamples; runs through `Compiled::scan`. Not yet: FAST, groups of parameters, Morris optimal trajectories, the CLI or bindings. Draws of the same seed differ from SALib's and sbmlsim-core's (other random streams). |
 | Backend switch in PhosKinTime | PhosKinTime side: a new config key. |
 
 ### Keep in roadrunner or sbmlsim
