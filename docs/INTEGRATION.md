@@ -85,3 +85,62 @@ A fit is optimised in sbmlsim-core or AMICI, then re-scored in roadrunner (`fit/
 2. A fit engine module in `fit.ENGINES` (fit, unsupported, RUNS_DIR) that reuses `write_problem` and `score_repeats`.
 3. Profiles, Laplace and empirical Bayes take sbmlsim's problem object: the core needs an object with the same surface (`residuals`, `optimizer_jacobian`, `value`, `fisher_information`).
 4. Test with a `sim/conformance.py` runtime, behind a new config key.
+
+## Can the core replace roadrunner, AMICI/pyPESTO and sbmlsim? (owner question, 2026-12-24)
+
+The site list and the verdicts come from the PhosKinTime session (HEAD `274f7cb`, code reading only). That session
+judged each site against a feature list we gave it; it did not look at the core. The **core** column is checked
+against this repository at `2b51f06`.
+
+### Drop-in today, if the core simulates the plan JSON
+- Simulation:
+  - `sim/simulate_sbml.py` build/set/start/`simulate` (:34, 146-262), plus the trajectory users in `sim/trajectory.py`, `run/runner.py`, `run/export.py`, `uncertainty/sensitivity.py:327`, `steady_state_analysis.py:89` and `model/unfitted.py:418`.
+  - The steady start (`simulate_sbml.py:264-361` with `sim/steady.py`) and `_RestStart`.
+- Fits:
+  - sbmlsim `run_optimization` and `fit_once`, for the default single condition.
+  - The scipy engine: residuals and the ln θ Jacobian.
+  - pyPESTO/AMICI, when the fit has no events with adjoints. The core's fits use forward sensitivities, which cover the RNA-reference time event.
+- Uncertainty and design:
+  - Profile refits and profile-walk residuals.
+  - Empirical-Bayes refits.
+  - `sensitivity_matrix.py` (central differences today; exact forward sensitivities in the core).
+  - `sim/bands.py`.
+- Explorer: states for the explorer and `sim/run.py`, as batched lanes.
+
+### Needs a feature. "Core" says what this repository actually has
+
+| Need | Core |
+|---|---|
+| RHS at (t, y) (`rates`, `rhs_value`) | Internal only (`Compiled::rates`, `pub(crate)`). A public `rhs(t, y, θ)` is needed. |
+| Assignment rules as outputs (`values`, Ptotal_*, synth_*) | **Available**: any assignment id is a selection (`reg_of`); tested in `forward_sensitivities_from_steady_state`. |
+| Reaction rates as outputs (`time_resolved.py`, posterior ensembles) | **Missing**: reaction rates are inlined into the state rates and have no registers. They need named registers. |
+| Initial state under per_layer (initial assignments at θ) | **Available**: `initial_assignments` are evaluated at the start. A call that returns only the start state is needed. |
+| Newton polish with conservation laws | **Available** in another form: `steady.rs` does pseudo-transient continuation and switches to Newton with the exact block Jacobian. Conserved totals are kept exactly. |
+| State Jacobian and stability check | **Available** inside the steady start: exact block Jacobians and conservation-reduced eigenvalues. A public `jacobian(t, y)` is needed. |
+| Several conditions, each with its own rest state | **Missing**: the PEtab importer and the problem take one condition. Each lane can carry its own constants and rest state, so the problem format needs per-condition rows. |
+| Adjoints with events | **Missing** (issue #9). Forward sensitivities cover time events. |
+| `ref_*` rate rule under steady_state_all (`petab.py:495-499`) | To verify against a real `steady_state_all` problem (G2/G3 on such a data set). |
+| Correlated `fixed_tau` prior (`petab.py:717-722`) | **Missing**: the problem has independent PEtab v1 priors only. |
+| differential_evolution; losses other than the default | **Missing**. basin's robust losses could be wired up as an opt-in. |
+| Fisher information (p × p, ln θ) | **Missing** as a call, but small: JᵀJ (plus prior terms) from the exact Jacobian. |
+| Laplace posterior | **Missing**. It builds on the Fisher matrix and the fit. |
+| Legacy profile_likelihood walk | **Missing**. PhosKinTime's own walk only needs residuals and refits, which are drop-in. |
+| Morris / Sobol designs and indices | **Missing**: the designs and the indices themselves. The many runs they need fit the batched lanes. |
+| Backend switch in PhosKinTime | PhosKinTime side: a new config key. |
+
+### Keep in roadrunner or sbmlsim
+- PEtab/SBML/SED-ML input and output and conversion.
+- The RHS check of the written SBML.
+- `sim/conformance.py`: the reference side, and the acceptance test for a core runtime.
+- Parity scoring in `fit/objective_np.py` and `score_repeats`.
+- MCMC objective values (`posterior_zeus`), until the core runs them.
+- The legacy NLEQ2 rebuild.
+- Validation, web bundles and SBML editing.
+
+### Where accuracy is limited today, and the core's exact derivatives would change results (PhosKinTime session; "unverified" where marked)
+- **Fit Jacobian:** forward difference with step sqrt(rtol) = 1e-4 at rtol 1e-8. Whether sbmlsim-core takes this path is unverified.
+- **Profile refits:** the same forward difference.
+- **Fisher/Laplace fallback:** central difference with step cbrt(rtol). Which path runs is unverified.
+- **Optimizer tolerances:** ftol/xtol/gtol of 1e-12 against an integrator rtol of 1e-8.
+- **Steady start:** the Newton polish and the stability Jacobian use central differences, and stability is skipped above 1000 states or past a wall-time limit.
+- **`central_jacobian`:** step 1e-4 in ln θ.
