@@ -6,7 +6,9 @@
 //!   equal), entry by entry, tight enough that Fisher alone fails;
 //! - the covariance as the inverse at full rank, and the same relative sd in any parameter units;
 //! - undetermined parameters (no data and no prior; a product of two parameters at very different units),
-//!   negative curvature, bounds, and the refusals (non-finite residual, x outside its bounds).
+//!   negative curvature, bounds, and the refusals (non-finite residual, x outside its bounds);
+//! - correlated priors: the cost against ½ z' R⁻¹ z, the nll's ln det L, the Jacobian and the prior Hessian against
+//!   differences, zero correlation, and the refused correlations.
 use pkt_fit::laplace::{laplace, DEFAULT_RANK_TOLERANCE};
 use pkt_problem::problem::Problem;
 use pkt_sim::solver::{Compiled, SimOptions};
@@ -244,4 +246,129 @@ fn negative_curvature_bounds_and_refusals() {
     let p = problem(vec![par("k1", "log", 1e-3, 1e2, 0.8, true, None)], meas);
     let e = laplace(&p, &[0.8f64.ln()], &opts(), DEFAULT_RANK_TOLERANCE).unwrap_err();
     assert!(format!("{e}").contains("not finite"), "{e}");
+}
+
+/// `all_priors` with a correlation of s0 (fixed), k1 (normal on the linear value of a ln parameter), q (the same,
+/// log10) and w (normal on the scaled value); k2 stays independent, z uniform.
+fn correlated(meas: Vec<Value>, pairs: Value) -> Result<Problem, String> {
+    let params = vec![
+        par("s0", "lin", 0.1, 10.0, 2.0, false, Some(("normal", 2.0, 0.5))),
+        par("k1", "log", 1e-3, 1e2, 0.8, true, Some(("normal", 0.9, 0.4))),
+        par("k2", "lin", 0.01, 5.0, 0.3, true, Some(("normal", 0.25, 1.0))),
+        par("q", "log10", 1e-3, 1e2, 0.5, true, Some(("normal", 0.7, 0.3))),
+        par("w", "log", 1e-2, 1e2, 1.0, true, Some(("parameterScaleNormal", 0.2, 0.5))),
+        par("z", "log", 1e-2, 1e2, 1.0, true, Some(("uniform", 0.01, 100.0))),
+    ];
+    let p = json!({"format":"phoskintime-core-problem/1","source":{},"model":model(),"parameters":params,
+        "measurements":meas,"t0":0.0,"prior_correlation":pairs});
+    Problem::from_json(&p.to_string()).map_err(|e| format!("{e}"))
+}
+
+/// Solve R y = b and ln det R by Gaussian elimination (R symmetric positive definite, small).
+fn solve(r: &[[f64; 4]; 4], b: &[f64; 4]) -> ([f64; 4], f64) {
+    let (mut a, mut y, mut ld) = (*r, *b, 0.0);
+    for c in 0..4 {
+        ld += a[c][c].ln();
+        for i in c + 1..4 {
+            let f = a[i][c] / a[c][c];
+            for j in c..4 {
+                a[i][j] -= f * a[c][j];
+            }
+            y[i] -= f * y[c];
+        }
+    }
+    for c in (0..4).rev() {
+        for j in c + 1..4 {
+            y[c] -= a[c][j] * y[j];
+        }
+        y[c] /= a[c][c];
+    }
+    (y, ld)
+}
+
+#[test]
+fn correlated_priors_closed_form_jacobian_hessian_refusals() {
+    let pairs = json!([["k1", "q", 0.6], ["w", "q", -0.3], ["s0", "k1", 0.2]]);
+    let meas = measurements(&TRUE, true);
+    let p = correlated(meas.clone(), pairs.clone()).unwrap();
+    let ind = all_priors(meas);
+    assert_eq!(p.n_residuals(), ind.n_residuals());
+    let x = vec![0.6f64.ln(), 0.4, 0.5f64.log10(), 0.1, -0.2];
+    let (e, ei) = (p.evaluate(&x, &opts()).unwrap(), ind.evaluate(&x, &opts()).unwrap());
+    // members in table order s0, k1, q, w
+    let z = [0.0, (0.6 - 0.9) / 0.4, (0.5 - 0.7) / 0.3, (0.1 - 0.2) / 0.5];
+    let mut r = [[0.0; 4]; 4];
+    for (i, row) in r.iter_mut().enumerate() {
+        row[i] = 1.0;
+    }
+    r[1][2] = 0.6;
+    r[2][1] = 0.6;
+    r[3][2] = -0.3;
+    r[2][3] = -0.3;
+    r[0][1] = 0.2;
+    r[1][0] = 0.2;
+    let (y, ln_det_r) = solve(&r, &z);
+    let quad: f64 = z.iter().zip(&y).map(|(a, b)| a * b).sum();
+    let k2 = 0.5 * (0.4f64 - 0.25).powi(2);
+    let want = 0.5 * quad + k2;
+    eprintln!("correlated prior cost {} vs closed form {want}", e.prior_cost);
+    assert!((e.prior_cost - want).abs() < 1e-14 * want, "{} {want}", e.prior_cost);
+    assert_eq!(e.data_cost, ei.data_cost);
+    // nll: the same normalizers of the marginals, plus ½ ln det R = ln det L
+    let zz: f64 = z.iter().map(|v| v * v).sum();
+    let dn = (e.nll - ei.nll) - (0.5 * quad - 0.5 * zz + 0.5 * ln_det_r);
+    assert!(dn.abs() < 1e-12, "{dn:e}");
+    // Jacobian rows (data and prior) against central differences of the residuals
+    let (_, jac) = p.jacobian::<4>(&x, &opts()).unwrap();
+    let (m, n) = (e.residuals.len(), x.len());
+    let mut worst = 0.0f64;
+    for k in 0..n {
+        let h = 1e-6;
+        let (mut a, mut b) = (x.clone(), x.clone());
+        a[k] += h;
+        b[k] -= h;
+        let (ra, rb) = (p.evaluate(&a, &opts()).unwrap().residuals, p.evaluate(&b, &opts()).unwrap().residuals);
+        for i in m - 5..m {
+            let fd = (ra[i] - rb[i]) / (2.0 * h);
+            worst = worst.max((jac[i * n + k] - fd).abs() / fd.abs().max(1.0));
+        }
+    }
+    eprintln!("correlated prior rows vs central differences: {worst:.1e}");
+    assert!(worst < 1e-8, "{worst:e}");
+    // the prior Hessian against second differences of the prior cost
+    let l = laplace(&p, &x, &opts(), DEFAULT_RANK_TOLERANCE).unwrap();
+    let pc = |x: &[f64]| p.evaluate(x, &opts()).unwrap().prior_cost;
+    let h = 1e-4;
+    let mut worst = 0.0f64;
+    for a in 0..n {
+        for b in 0..n {
+            let ev = |da: f64, db: f64| {
+                let mut y = x.clone();
+                y[a] += da;
+                y[b] += db;
+                pc(&y)
+            };
+            let fd = (ev(h, h) - ev(h, -h) - ev(-h, h) + ev(-h, -h)) / (4.0 * h * h);
+            let got = l.precision[a * n + b] - l.fisher[a * n + b];
+            worst = worst.max((got - fd).abs() / fd.abs().max(1.0));
+        }
+    }
+    eprintln!("correlated prior Hessian vs second differences: {worst:.1e}");
+    assert!(worst < 1e-6, "{worst:e}");
+    // zero correlation: the independent cost and nll
+    let p0 = correlated(vec![], json!([["k1", "q", 0.0], ["w", "s0", 0.0]])).unwrap();
+    let (a, b) = (p0.evaluate(&x, &opts()).unwrap(), all_priors(vec![]).evaluate(&x, &opts()).unwrap());
+    assert!((a.prior_cost - b.prior_cost).abs() <= 1e-15 * b.prior_cost && (a.nll - b.nll).abs() < 1e-14 * b.nll.abs().max(1.0));
+    // refusals
+    for (bad, why) in [
+        (json!([["k1", "nope", 0.1]]), "not a parameter"),
+        (json!([["k1", "z", 0.1]]), "no normal prior"),
+        (json!([["k1", "k1", 0.1]]), "itself"),
+        (json!([["k1", "q", 0.1], ["q", "k1", 0.1]]), "twice"),
+        (json!([["k1", "q", 1.0]]), "(-1, 1)"),
+        (json!([["k1", "q", 0.9], ["q", "w", 0.9], ["k1", "w", -0.9]]), "positive definite"),
+    ] {
+        let Err(e) = correlated(vec![], bad) else { panic!("accepted: {why}") };
+        assert!(e.contains(why), "{e}");
+    }
 }
