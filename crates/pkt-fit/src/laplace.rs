@@ -1,0 +1,194 @@
+//! Fisher information and the Laplace approximation of the posterior at a point (the MAP of a fit), on the
+//! parameter scale of `x` (lin, ln, log10 per parameter, as the optimizer sees it).
+//!
+//! - Fisher information `F = J_dᵀ J_d`: the Gauss-Newton matrix of the data rows of the residuals (they are
+//!   divided by σ, so this is `JᵀJ/σ²`), with `J_d` the exact Jacobian from forward sensitivities.
+//! - Precision `P = F + H_prior`, `H_prior` the exact Hessian of the priors' `½ r²`: a normal prior row `r` adds
+//!   `r'² + r r''`. `r'' = 0` for a prior on the scaled value; for a prior on the linear value `u(x)` of a ln or log10
+//!   parameter, `r'' = u''(x) / sd`. Uniform priors add nothing (constant inside the bounds). `r r''` can make `P`
+//!   indefinite (u < μ/2 for a ln parameter).
+//! - Covariance: `P` is equilibrated, `D P D` with `D = diag(|P_jj|)^-1/2` (1 where `P_jj = 0`), so that the rank
+//!   decision does not depend on the parameters' units; `C = D (D P D)⁺ D` over the eigenvalues above
+//!   `rank_tolerance × max |λ|`. With full rank this is `P⁻¹`; with a rank deficit it is not the Moore-Penrose
+//!   inverse of `P` (that one depends on the units).
+//! - A parameter with squared weight above `1e-8` in a dropped eigenvector is `undetermined` (sd +∞: the dropped
+//!   direction has no variance in `C`, which would read as perfectly known); one with weight in a negative
+//!   eigenvector has `negative_curvature` (sd NaN: x is not a minimum there). Unlike an error on an unconstrained
+//!   direction, the other parameters' sd are still reported.
+//! - `at_bound`: x within `1e-8 × max(1, |bound|)` of a finite bound (on the parameter scale); the normal
+//!   approximation is truncated there.
+
+use pkt_model::error::CoreError;
+use pkt_problem::problem::{Prior, Problem, Scale};
+use pkt_sim::solver::SimOptions;
+
+/// Default relative eigenvalue cutoff of the pseudo-inverse.
+pub const DEFAULT_RANK_TOLERANCE: f64 = 1e-12;
+/// A parameter belongs to a dropped (or negative) direction when its squared weight in those eigenvectors of the
+/// equilibrated precision is above this.
+const WEIGHT_TOL: f64 = 1e-8;
+
+#[derive(Debug, Clone)]
+pub struct Laplace {
+    /// the point (the MAP), on the parameter scale
+    pub x: Vec<f64>,
+    /// `½ Σ r²` at x (data + priors)
+    pub cost: f64,
+    /// Fisher information of the data rows (n × n, row-major)
+    pub fisher: Vec<f64>,
+    /// the precision `fisher + H_prior` (n × n, row-major)
+    pub precision: Vec<f64>,
+    /// eigenvalues of the equilibrated precision `D P D` (`D = diag(|P_jj|)^-1/2`), ascending
+    pub eigenvalues: Vec<f64>,
+    /// the number of eigenvalues kept (above `rank_tolerance × max |λ|`)
+    pub rank: usize,
+    pub rank_tolerance: f64,
+    /// the pseudo-inverse of the precision (n × n, row-major)
+    pub covariance: Vec<f64>,
+    /// standard deviation per parameter (`sqrt(C_jj)`; +∞ where undetermined)
+    pub sd: Vec<f64>,
+    /// the parameter has weight in a direction the data and priors do not determine
+    pub undetermined: Vec<bool>,
+    /// the parameter has weight in a direction of negative curvature (x is not a minimum of the Gauss-Newton
+    /// objective there); its sd is NaN
+    pub negative_curvature: Vec<bool>,
+    /// eigenvalues below `-rank_tolerance × max |λ|`
+    pub n_negative: usize,
+    /// the parameter sits at (within 1e-8 of the width of) a bound
+    pub at_bound: Vec<bool>,
+}
+
+/// The Laplace approximation at `x` (W = 16 directions per forward-sensitivity sweep). `o` is the simulation of the
+/// Jacobian: a Runge-Kutta method (the fit's, e.g. KenCarp5; `SimOptions::default()` is SDIRK4 at 1e-8 / 1e-10).
+/// Errors: x outside its bounds or not finite, a failed simulation, a non-finite residual or Jacobian entry.
+pub fn laplace(p: &Problem, x: &[f64], o: &SimOptions, rank_tolerance: f64) -> Result<Laplace, CoreError> {
+    let n = p.n_x();
+    if x.len() != n {
+        return Err(CoreError::Input(format!("{} values given, the problem estimates {n}", x.len())));
+    }
+    if !(rank_tolerance >= 0.0 && rank_tolerance < 1.0) {
+        return Err(CoreError::Input(format!("rank_tolerance must be in [0, 1); got {rank_tolerance}")));
+    }
+    if x.iter().any(|v| !v.is_finite()) {
+        return Err(CoreError::Input("x has a non-finite value".into()));
+    }
+    let (lo, hi) = p.bounds();
+    if let Some(k) = (0..n).find(|&k| x[k] < lo[k] || x[k] > hi[k]) {
+        return Err(CoreError::Input(format!("x[{k}] = {} is outside its bounds [{}, {}]", x[k], lo[k], hi[k])));
+    }
+    let (ev, jac) = p.jacobian::<16>(x, o)?;
+    // a non-finite residual (an observable at or below 0 under a log transformation, a failed lane) would make
+    // every matrix below NaN and read as determined: refuse it
+    if let Some(i) = ev.residuals.iter().position(|v| !v.is_finite()) {
+        return Err(CoreError::Invalid(format!("residual {i} is not finite at x ({})", ev.residuals[i])));
+    }
+    if let Some(i) = jac.iter().position(|v| !v.is_finite()) {
+        return Err(CoreError::Invalid(format!("Jacobian row {} column {} is not finite at x", i / n, i % n)));
+    }
+    let nm = p.n_measurements();
+    let nr = ev.residuals.len();
+    let gram = |rows: std::ops::Range<usize>| {
+        let mut m = vec![0.0; n * n];
+        for r in rows {
+            let jr = &jac[r * n..(r + 1) * n];
+            for a in 0..n {
+                if jr[a] == 0.0 {
+                    continue;
+                }
+                for b in 0..n {
+                    m[a * n + b] += jr[a] * jr[b];
+                }
+            }
+        }
+        m
+    };
+    let fisher = gram(0..nm);
+    let mut precision = fisher.clone();
+    let gp = gram(nm..nr);
+    for (a, v) in gp.iter().enumerate() {
+        precision[a] += v;
+    }
+    // r r'' of normal priors on the linear value of a ln / log10 parameter (the prior rows follow the data rows,
+    // in parameter-table order, one per normal prior: Problem::terms)
+    let mut row = nm;
+    for (i, q) in p.params.iter().enumerate() {
+        if let Some(Prior::Normal { sd, on_scale, .. }) = q.prior {
+            if let Some(k) = p.est.iter().position(|&e| e == i) {
+                if !on_scale {
+                    let d2 = match q.scale {
+                        Scale::Lin => 0.0,
+                        Scale::Log => x[k].exp(),
+                        Scale::Log10 => 10f64.powf(x[k]) * std::f64::consts::LN_10 * std::f64::consts::LN_10,
+                    };
+                    precision[k * n + k] += ev.residuals[row] * d2 / sd;
+                }
+            }
+            row += 1;
+        }
+    }
+    debug_assert_eq!(row, nr);
+    // symmetric eigendecomposition of the equilibrated precision D P D, D = diag(|P_jj|)^-1/2 (1 where P_jj = 0):
+    // the cutoff and the eigenvector weights do not depend on the parameters' units; D P D has the same inertia as
+    // P (Sylvester), so the signs of the eigenvalues are those of P
+    let dsc: Vec<f64> = (0..n)
+        .map(|j| {
+            let v = precision[j * n + j].abs();
+            if v > 0.0 { 1.0 / v.sqrt() } else { 1.0 }
+        })
+        .collect();
+    let pm = faer::Mat::<f64>::from_fn(n, n, |a, b| 0.5 * (precision[a * n + b] + precision[b * n + a]) * dsc[a] * dsc[b]);
+    let eig = pm
+        .self_adjoint_eigen(faer::Side::Lower)
+        .map_err(|e| CoreError::Invalid(format!("eigendecomposition of the precision: {e:?}")))?;
+    let lam: Vec<f64> = (0..n).map(|i| eig.S()[i]).collect();
+    let u = eig.U();
+    let lmax = lam.iter().map(|l| l.abs()).fold(0.0f64, f64::max);
+    let cut = rank_tolerance * lmax;
+    let keep: Vec<bool> = lam.iter().map(|&l| l > cut && l > 0.0).collect();
+    let negative: Vec<bool> = lam.iter().map(|&l| l < -cut).collect();
+    let mut covariance = vec![0.0; n * n];
+    for (c, &k) in keep.iter().enumerate() {
+        if !k {
+            continue;
+        }
+        let il = 1.0 / lam[c];
+        for a in 0..n {
+            let ua = u[(a, c)] * il * dsc[a];
+            for b in 0..n {
+                covariance[a * n + b] += ua * u[(b, c)] * dsc[b];
+            }
+        }
+    }
+    let weight = |a: usize, sel: &dyn Fn(usize) -> bool| (0..n).filter(|&c| sel(c)).map(|c| u[(a, c)] * u[(a, c)]).sum::<f64>();
+    let undetermined: Vec<bool> = (0..n).map(|a| weight(a, &|c| !keep[c] && !negative[c]) > WEIGHT_TOL).collect();
+    let negative_curvature: Vec<bool> = (0..n).map(|a| weight(a, &|c| negative[c]) > WEIGHT_TOL).collect();
+    let (lo, hi) = p.bounds();
+    let near = |v: f64, bound: f64| bound.is_finite() && (v - bound).abs() <= 1e-8 * bound.abs().max(1.0);
+    let at_bound = (0..n).map(|k| near(x[k], lo[k]) || near(x[k], hi[k]));
+    let sd = (0..n)
+        .map(|k| {
+            if negative_curvature[k] {
+                f64::NAN
+            } else if undetermined[k] {
+                f64::INFINITY
+            } else {
+                covariance[k * n + k].max(0.0).sqrt()
+            }
+        })
+        .collect();
+    Ok(Laplace {
+        x: x.to_vec(),
+        cost: ev.cost(),
+        sd,
+        undetermined,
+        negative_curvature,
+        n_negative: negative.iter().filter(|&&v| v).count(),
+        fisher,
+        precision,
+        rank: keep.iter().filter(|&&k| k).count(),
+        eigenvalues: lam,
+        rank_tolerance,
+        covariance,
+        at_bound: at_bound.collect(),
+    })
+}
