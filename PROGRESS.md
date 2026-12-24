@@ -70,7 +70,8 @@ release simulation default (KenCarp5 is still the plan).
     Interpreter dispatch (~4-10 ns/instruction) dominates, so more lanes per instruction is the lever; AVX2 vs
     SSE2 matters only for compare/select/min/max.
 
-- G1 conformance (4 families x 8 scenarios): pass, worst 1.3e-8 (`gates/results/g1_conformance.json`).
+- G1 conformance (4 families x 8 scenarios): pass, worst 1.3e-8 at the 1e-10 reference; rerun at the amended 1e-12
+  reference (2026-12-24): pass, worst 4.6e-9 relative of the largest value (`gates/results/g1_conformance.json`).
 - Steady-state start (`steady_state_all`) in the core (`steady.rs`): block-wise pseudo-transient continuation,
   PhosKinTime's acceptance rule, max |f| <= 1e-12 reached.
 - Methods (`rk.rs`, `multistep.rs`, `lsoda.rs`), all on the lane/block machinery: SDIRK4 (default), diffrax's
