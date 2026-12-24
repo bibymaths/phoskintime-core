@@ -219,13 +219,12 @@ impl Compiled {
         // the lane that limited the step size last in this stop interval (a rejection's cause, or the largest error
         // of an accepted step): named when the step size falls below its minimum
         let mut culprit: Option<usize>;
+        let mut limits = [0usize; W];
         for &stop in &hard {
             // a lane named for this interval only (never one from an earlier interval)
             culprit = None;
             while t < stop {
-                if res.steps + res.rejected > o.max_steps {
-                    return Err(CoreError::SolveFailed { lane: None, reason: "too many steps".into(), time: t });
-                }
+                crate::multistep::too_many(res, o, t, &limits)?;
                 if stop - t <= 1e-13 * t.abs().max(1.0) {
                     // a gap below the smallest step (stops one ulp apart, e.g. per-lane event times): moved onto the
                     // stop; the state would change by about f * gap, below any tolerance. Not a failed solve
@@ -280,7 +279,7 @@ impl Compiled {
                                 }
                             }
                             let dl = self.wnorm_lanes(&delta, &ypred, o);
-                            culprit = Some(crate::multistep::worst_lane(&dl));
+                            crate::multistep::limited_by(&mut culprit, &mut limits, Some(crate::multistep::worst_lane(&dl)));
                             let dn = dl.iter().fold(0.0f64, |m, &x| m.max(if x.is_nan() { f64::INFINITY } else { x }));
                             if m > 0 && old > 0.0 {
                                 rate_max = rate_max.max(dn / old);
@@ -309,7 +308,7 @@ impl Compiled {
                             w.k[0][i] = z[1][i].map(|x| x / h);
                         }
                         if let Err(bad) = self.implicit_stage(w, tn, g, 1, &stage_tab, o) {
-                            culprit = bad.iter().position(|&b| b);
+                            crate::multistep::limited_by(&mut culprit, &mut limits, bad.iter().position(|&b| b));
                             ok = false;
                         } else {
                             for i in 0..ns {
@@ -333,7 +332,7 @@ impl Compiled {
                     let el = self.wnorm_lanes(&le, &ynew, o);
                     let est = f.milne[q] * el.iter().fold(0.0f64, |m, &x| m.max(if x.is_nan() { f64::INFINITY } else { x }));
                     if est > 1.0 {
-                        culprit = Some(crate::multistep::worst_lane(&el));
+                        crate::multistep::limited_by(&mut culprit, &mut limits, Some(crate::multistep::worst_lane(&el)));
                         res.rejected += 1;
                         predict(&mut z, q, -1.0);
                         let r = (0.9 * est.powf(-1.0 / (q as f64 + 1.0))).clamp(0.2, 0.9);
@@ -351,7 +350,7 @@ impl Compiled {
                         }
                     }
                     t = tn;
-                    culprit = Some(crate::multistep::worst_lane(&el));
+                    crate::multistep::limited_by(&mut culprit, &mut limits, Some(crate::multistep::worst_lane(&el)));
                     break est;
                 };
                 res.steps += 1;

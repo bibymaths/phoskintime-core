@@ -192,8 +192,9 @@ the method choice needs it; then the queue in "Next".
   - ~~several conditions~~ (done);
   - ~~reaction-rate outputs~~ (done; their sensitivities not yet).
   - ~~multistep (Radau5 / BDF / LSODA) failures carry no lane~~ (done: the lane that limited the step in its stop
-    interval is named; a gap to a stop below the smallest step is moved onto the stop). "too many steps" still names
-    no lane (RK and multistep), nor do the adjoint's backward-step failures: the scan's per-sample fallback stays.
+    interval is named; a gap to a stop below the smallest step is moved onto the stop). ~~"too many steps" names no
+    lane~~ (done 2026-12-24: RK and multistep name the lane that limited the most steps). The adjoint's backward-step
+    failures still name none: the scan's per-sample fallback stays for them.
   Then the wasm host and exporter, then the native SBML reader (#1).
 - Web/serve (owner 2026-12-24): OPFS, cross-origin isolation (COOP/COEP/CORP), parallel Web Workers with SIMD, following
   `~/Documents/alignwave` (`cmd_serve.rs`, `alignwave-wasm`, `web/src/lib/{scheduler,opfs,isolation}.ts`, `docs/worker-protocol.md`).
