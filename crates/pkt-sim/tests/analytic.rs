@@ -1,5 +1,5 @@
 //! Integrator against closed-form solutions (invented models).
-use pktcore::{Compiled, SimOptions};
+use pkt_sim::solver::{Compiled, SimOptions};
 
 fn model(states: &str, constants: &str, reactions: &str) -> String {
     format!(

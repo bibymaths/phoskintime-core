@@ -12,3 +12,6 @@ pkt-kernels = { path = "../pkt-kernels" }
 pkt-sim = { path = "../pkt-sim" }
 pkt-problem = { path = "../pkt-problem" }
 basin = { version = "4.2", default-features = false }
+
+[dev-dependencies]
+serde_json = { version = "1", features = ["float_roundtrip"] }

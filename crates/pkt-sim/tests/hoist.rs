@@ -2,8 +2,8 @@
 //! init tape and from `refresh` after timed changes and events. Checked against the same model with the expression
 //! written inline in the rate (evaluated at every step), across a timed change and an event that change a constant
 //! the assignment reads.
-use pktcore::rk::Method;
-use pktcore::{Compiled, SimOptions};
+use pkt_sim::rk::Method;
+use pkt_sim::solver::{Compiled, SimOptions};
 
 fn model(inline: bool) -> String {
     let rate = if inline { r#"["*",["exp","lk"],"A"]"# } else { r#"["*","k","A"]"# };
