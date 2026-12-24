@@ -117,7 +117,13 @@
     `ev_rna_reference` needs compound event triggers);
   - bands (`871f61e`): Laplace draws (`Laplace::factor`) through `scan`, `percentile_band` / `delta_band` as
     PhosKinTime's `sim/bands.py` (to 1e-14 on invented inputs), `posterior_json` in sbmlsim's format (read back by
-    sbmlsim and PhosKinTime), prior contraction. Under review.
+    sbmlsim and PhosKinTime), prior contraction; review fixes `46f47d4`;
+  - global sensitivity (`27b3fdf`, review fixes `f41d886`): Sobol' sequence (SciPy's bit for bit), Saltelli design,
+    S1 / ST / S2, Morris design and effects, equal to sbmlsim-core's to 4e-16 on the same values and resamples
+    (fixture from `tools/gsa_reference.py`). The direction-number table's BSD licence file is written but not
+    committed: its copyright line names the table's authors (owner to decide, see below);
+  - compound event triggers `and(time comparison, conditions of constants)` (`a3e6834`), so PhosKinTime's steady
+    export shape loads; timed changes of constants an event time reads are refused. Under review.
 
 ## Running
 - tmux `g1v4ss`: G1 under v0.7.4, steady starts (methylation_chain and the rest still running; the default-start
@@ -131,8 +137,8 @@
 ## Next
 - Owner direction 2026-12-24: everything in Rust/AVX2/SIMD/wasm wherever possible, now. Order by the sizes in
   `docs/INTEGRATION.md`. Cheap engine items first:
-  - Morris / Sobol designs and indices on `scan`;
-  - compound event triggers (time comparison and constant conditions), for PhosKinTime's steady export;
+  - ~~Morris / Sobol~~ (done; FAST, groups, optimal trajectories not yet);
+  - ~~compound event triggers~~ (done);
   - PyO3 bindings;
   - ~~public RHS and Jacobian calls~~ (done); ~~Fisher, Laplace, posterior.json, contraction~~ (done; CLI or
     bindings still to expose them);
@@ -168,6 +174,8 @@
 - G3 (owner suggestion): KinOpt/TFOpt weights for the TGF-β networks with their latest versions.
 
 ## Blockers
+- Owner decision: `crates/pkt-fit/LICENSE-sobol-directions` (the BSD licence of the Sobol' direction numbers, which
+  requires its copyright notice with the authors' names) vs the rule of no person names. Uncommitted until decided.
 - None open. Owner decisions 2026-12-23 (in `ACCEPTANCE.md`): reference PhosKinTime v0.7.4 (aed9450); G1
   reference tolerance unchanged (G1 fails stand, so the core cannot be proposed while G1 fails); FD noise floor
   <= 1e-6 allowed in the G2 Jacobian check; G3 on k1s10 and k1.
