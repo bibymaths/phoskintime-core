@@ -97,6 +97,8 @@ impl Compiled {
         if changes.iter().flat_map(|c| &c.1).any(|&(i, _)| i >= self.const_regs.len()) {
             return Err(CoreError::Input("timed change of an unknown constant".into()));
         }
+        // event times are computed once per run: a timed change of a constant one reads is refused (also when the
+        // event has fired already or its gate is false: conservative)
         if let Some((ev, i)) = changes
             .iter()
             .flat_map(|c| &c.1)
@@ -144,6 +146,21 @@ impl Compiled {
             }
             steady_info = Some(info);
             if let Some(pre) = &o.preequilibration {
+                // no event fires in the rest phase: refuse one whose trigger holds under the pre-equilibration
+                // constants at t0 (its state across the switch is not modelled)
+                for ev in &self.events {
+                    lanes::eval::<W>(&ev.time_tape, &mut w.r);
+                    let te = w.r[ev.time_reg as usize];
+                    if te.iter().any(|&te| match ev.kind {
+                        TriggerKind::Rising => te <= t0,
+                        TriggerKind::Falling => t0 < te,
+                    }) {
+                        return Err(CoreError::unsupported(
+                            format!("event '{}', whose trigger holds during pre-equilibration", ev.id),
+                            &ev.id,
+                        ));
+                    }
+                }
                 self.end_preequilibration(&mut w, &self.consts_or_default::<W>(consts), pre);
             }
         }
