@@ -31,6 +31,7 @@ fn close(name: &str, got: &[f64], want: &[f64], tol: f64) {
             assert!(g.is_nan(), "{name}: {g} vs NaN");
             continue;
         }
+        assert!(g.is_finite() == w.is_finite(), "{name}: {g} vs {w}");
         worst = worst.max((g - w).abs() / w.abs().max(1.0));
     }
     eprintln!("{name}: worst {worst:.1e}");
@@ -222,4 +223,62 @@ fn morris_through_a_scan() {
     // X(1) falls in k and rises in x0
     assert!(e.mu[0] < 0.0 && e.mu[1] > 0.0);
     let _ = morris_delta(4);
+}
+
+#[test]
+fn edges_against_sbmlsim_core() {
+    let r = reference();
+    let w = &r["sequence_wide"];
+    assert_eq!(sobol_sequence(2048, 1, None, 5).unwrap(), flat(&w["points"]));
+    let e = &r["sequence_end"];
+    assert_eq!(sobol_sequence(3, 4, None, (1 << 30) - 4).unwrap(), flat(&e["points"]));
+    let sk = &r["saltelli_skip"];
+    assert_eq!(saltelli(2, 4, None, true, 8).unwrap(), flat(&sk["points"]));
+    // degenerate values: zero spread in A and B (also nearly, also in resamples)
+    let c = &r["sobol_degenerate"];
+    let res = flat_usize(&c["resamples"]);
+    let got = sobol_indices(&flat(&c["y"]), 3, 2, false, 0.95, Resamples::Given(&res, 12)).unwrap();
+    close("degenerate S1", &got.s1, &flat(&c["S1"]), 1e-12);
+    close("degenerate ST", &got.st, &flat(&c["ST"]), 1e-12);
+    close("degenerate S1_conf", &got.s1_conf, &flat(&c["S1_conf"]), 1e-12);
+    close("degenerate ST_conf", &got.st_conf, &flat(&c["ST_conf"]), 1e-12);
+    // Morris on the centred grid, a constant element
+    let m = &r["morris_centred"];
+    let res = flat_usize(&m["resamples"]);
+    let got = morris_effects(&flat(&m["cube"]), 3, &flat(&m["y"]), 2, 6, 0.95, Resamples::Given(&res, 9)).unwrap();
+    close("centred mu", &got.mu, &flat(&m["mu"]), 1e-12);
+    close("centred mu_star", &got.mu_star, &flat(&m["mu_star"]), 1e-12);
+    close("centred sigma", &got.sigma, &flat(&m["sigma"]), 1e-12);
+    close("centred mu_star_conf", &got.mu_star_conf, &flat(&m["mu_star_conf"]), 1e-12);
+}
+
+#[test]
+fn refusals_and_failed_points() {
+    // a failed point: NaN indices for that element, the others unchanged
+    let x = saltelli(2, 32, Some(1), false, 0).unwrap();
+    let mut y: Vec<f64> = x.chunks(2).flat_map(|p| [p[0] + 2.0 * p[1], p[0] * p[1]]).collect();
+    let good = sobol_indices(&y, 2, 2, false, 0.95, Resamples::Seed(1, 10)).unwrap();
+    y[5 * 2 + 1] = f64::NAN;
+    let got = sobol_indices(&y, 2, 2, false, 0.95, Resamples::Seed(1, 10)).unwrap();
+    for j in 0..2 {
+        assert!(got.s1[j * 2 + 1].is_nan() && got.st_conf[j * 2 + 1].is_nan());
+        assert_eq!(got.s1[j * 2], good.s1[j * 2]);
+    }
+    assert!(sobol_indices(&y, 2, 2, false, 0.95, Resamples::Seed(1, 0)).is_err());
+    assert!(sobol_indices(&y, 2, 2, false, 0.95, Resamples::Given(&[], 0)).is_err());
+    assert!(sobol_indices(&y, 2, 2, false, 0.95, Resamples::Seed(1, 1 << 62)).is_err());
+    let cube = morris_sample(2, 3, 4, 1).unwrap();
+    let ym = vec![0.0; 9];
+    assert!(morris_effects(&cube, 2, &ym, 1, 4, 0.95, Resamples::Seed(1, 0)).is_err());
+    // the end of the sequence, sizes
+    assert!(sobol_sequence(1, 0, None, 1 << 30).is_err() && sobol_sequence(1, 1, None, 1 << 30).is_err());
+    assert!(saltelli(2, 0, None, false, 0).is_err());
+    assert!(saltelli(1024, 1 << 30, None, false, 0).is_err());
+    assert!(morris_sample(1 << 32, 1 << 32, 4, 1).is_err());
+    // a long skip is a jump, not a walk
+    let t = std::time::Instant::now();
+    let far = sobol_sequence(64, 2, None, (1 << 30) - 2).unwrap();
+    assert!(t.elapsed().as_secs_f64() < 0.5 && far.len() == 128);
+    // and the jump equals the walk
+    assert_eq!(sobol_sequence(5, 3, Some(9), 1234).unwrap(), sobol_sequence(5, 1237, Some(9), 0).unwrap()[1234 * 5..]);
 }
