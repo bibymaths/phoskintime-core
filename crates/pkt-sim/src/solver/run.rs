@@ -88,6 +88,9 @@ impl Compiled {
         }
         let mut w = self.work::<W>();
         let t0 = o.t0;
+        if !(o.rtol > 0.0 && o.rtol.is_finite()) || !(o.atol >= 0.0 && o.atol.is_finite()) {
+            return Err(CoreError::Input(format!("rtol must be > 0 and atol >= 0 (finite); got {}, {}", o.rtol, o.atol)));
+        }
         if times.windows(2).any(|p| p[1] < p[0]) || times.first().is_some_and(|&t| t < t0) {
             return Err(CoreError::Input("output times must be sorted and not before t0".into()));
         }

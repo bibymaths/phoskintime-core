@@ -34,7 +34,8 @@ pub struct SimOptions {
     pub h0: Option<f64>,
     pub max_steps: usize,
     pub newton_max: usize,
-    /// Newton converged when the scaled correction is below this (in units of the error tolerance).
+    /// Newton converged when the scaled correction is below this (in units of the error tolerance); the RK
+    /// methods floor it at 10 eps / rtol (`rk::newton_tol`).
     pub newton_tol: f64,
     pub t0: f64,
     /// Record the accepted steps (for a replay on the same discretisation).
@@ -47,7 +48,8 @@ pub struct SimOptions {
     pub record_stages: bool,
     pub method: crate::rk::Method,
     pub controller: crate::rk::Controller,
-    /// use the pre-generalisation SDIRK4 step (kept for the bit-identity test only)
+    /// use the pre-generalisation SDIRK4 step (kept for the bit-identity test only; it has no Newton floor, so it is
+    /// bit-identical to `Method::Sdirk4` only while the floor is inactive, rtol >= 10 eps / newton_tol)
     #[doc(hidden)]
     pub legacy_sdirk4: bool,
 }
