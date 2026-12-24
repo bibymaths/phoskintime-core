@@ -103,21 +103,23 @@ fn factorial(n: usize) -> f64 {
 
 impl Compiled {
     fn wnorm<const W: usize>(&self, v: &[[f64; W]], y: &[[f64; W]], o: &SimOptions) -> f64 {
+        self.wnorm_lanes(v, y, o).iter().fold(0.0f64, |m, &x| m.max(if x.is_nan() { f64::INFINITY } else { x }))
+    }
+
+    /// the weighted RMS norm of each lane
+    fn wnorm_lanes<const W: usize>(&self, v: &[[f64; W]], y: &[[f64; W]], o: &SimOptions) -> [f64; W] {
         let ns = v.len();
         if ns == 0 {
-            return 0.0;
+            return [0.0; W];
         }
-        let mut m = 0.0f64;
-        for q in 0..W {
+        std::array::from_fn(|q| {
             let mut s = 0.0;
             for i in 0..ns {
                 let sc = o.atol + o.rtol * y[i][q].abs();
                 s += (v[i][q] / sc).powi(2);
             }
-            let x = (s / ns as f64).sqrt();
-            m = m.max(if x.is_nan() { f64::INFINITY } else { x });
-        }
-        m
+            (s / ns as f64).sqrt()
+        })
     }
 
     /// max over lanes and blocks of the block Jacobian's infinity norm, at the current registers
@@ -214,6 +216,9 @@ impl Compiled {
             }
         };
         let hard = ctx.hard.clone();
+        // the lane that limited the step size last (a rejection's cause, or the largest error of an accepted
+        // step): named when the step size falls below its minimum
+        let mut culprit: Option<usize> = None;
         for &stop in &hard {
             while t < stop {
                 if res.steps + res.rejected > o.max_steps {
@@ -232,7 +237,7 @@ impl Compiled {
                 let est = loop {
                     if h < hmin {
                         return Err(CoreError::SolveFailed {
-                            lane: None,
+                            lane: culprit,
                             reason: format!("LSODA ({}): step size below its minimum", if f.bdf { "BDF" } else { "Adams" }),
                             time: t,
                         });
@@ -266,7 +271,9 @@ impl Compiled {
                                     e[i][k] = en;
                                 }
                             }
-                            let dn = self.wnorm(&delta, &ypred, o);
+                            let dl = self.wnorm_lanes(&delta, &ypred, o);
+                            culprit = Some(crate::multistep::worst_lane(&dl));
+                            let dn = dl.iter().fold(0.0f64, |m, &x| m.max(if x.is_nan() { f64::INFINITY } else { x }));
                             if m > 0 && old > 0.0 {
                                 rate_max = rate_max.max(dn / old);
                             }
@@ -293,7 +300,8 @@ impl Compiled {
                             w.rr[i] = std::array::from_fn(|k| ypred[i][k] - l[0] * z[1][i][k]);
                             w.k[0][i] = z[1][i].map(|x| x / h);
                         }
-                        if self.implicit_stage(w, tn, g, 1, &stage_tab, o).is_err() {
+                        if let Err(bad) = self.implicit_stage(w, tn, g, 1, &stage_tab, o) {
+                            culprit = bad.iter().position(|&b| b);
                             ok = false;
                         } else {
                             for i in 0..ns {
@@ -314,8 +322,10 @@ impl Compiled {
                     }
                     let le: Vec<[f64; W]> = e.iter().map(|v| v.map(|x| l[0] * x)).collect();
                     let ynew: Vec<[f64; W]> = (0..ns).map(|i| std::array::from_fn(|k| ypred[i][k] + le[i][k])).collect();
-                    let est = f.milne[q] * self.wnorm(&le, &ynew, o);
+                    let el = self.wnorm_lanes(&le, &ynew, o);
+                    let est = f.milne[q] * el.iter().fold(0.0f64, |m, &x| m.max(if x.is_nan() { f64::INFINITY } else { x }));
                     if est > 1.0 {
+                        culprit = Some(crate::multistep::worst_lane(&el));
                         res.rejected += 1;
                         predict(&mut z, q, -1.0);
                         let r = (0.9 * est.powf(-1.0 / (q as f64 + 1.0))).clamp(0.2, 0.9);
@@ -333,6 +343,7 @@ impl Compiled {
                         }
                     }
                     t = tn;
+                    culprit = Some(crate::multistep::worst_lane(&el));
                     break est;
                 };
                 res.steps += 1;

@@ -52,6 +52,13 @@ pub(crate) struct Ctx<'a, const W: usize> {
     pub next_change: usize,
 }
 
+/// The lane with the largest value (a NaN counts as the largest): the lane that forced a rejection, reported when
+/// the step size falls below its minimum, so that `simulate_changes` solves the batch again without it.
+pub(crate) fn worst_lane<const W: usize>(v: &[f64; W]) -> usize {
+    let key = |x: f64| if x.is_nan() { f64::INFINITY } else { x };
+    (0..W).fold(0, |b, q| if key(v[q]) > key(v[b]) { q } else { b })
+}
+
 fn newton_tol(rtol: f64) -> f64 {
     (10.0 * f64::EPSILON / rtol).max(0.03f64.min(rtol.sqrt()))
 }
@@ -268,6 +275,9 @@ impl Compiled {
         };
         eval_jac(self, w, &mut rb);
         jac_current = true;
+        // the lane that limited the step size last (a rejection's cause, or the largest error of an accepted
+        // step): named when the step size falls below its minimum
+        let mut culprit: Option<usize> = None;
         for &stop in &stops {
             while t < stop {
                 too_many(res, o, t)?;
@@ -286,7 +296,7 @@ impl Compiled {
                 let (err, n_iter, rate) = loop {
                     if h < hmin {
                         return Err(CoreError::SolveFailed {
-                            lane: None,
+                            lane: culprit,
                             reason: "Radau: step size below its minimum".into(),
                             time: t,
                         });
@@ -299,7 +309,11 @@ impl Compiled {
                             let n = blk.states.len();
                             let b = &mut rb[bi];
                             let ar = vec![MU_REAL / h; n];
-                            ok &= b.real.factor(&blk.jent, &ar, &b.neg_j, &mut scratch).iter().all(|&x| x);
+                            let fr = b.real.factor(&blk.jent, &ar, &b.neg_j, &mut scratch);
+                            if let Some(q) = fr.iter().position(|&x| !x) {
+                                culprit = Some(q);
+                            }
+                            ok &= fr.iter().all(|&x| x);
                             let ne = blk.jent.len();
                             for e in 0..ne {
                                 b.cvals[e] = b.neg_j[e];
@@ -310,7 +324,11 @@ impl Compiled {
                                 b.cvals[2 * ne + n + i] = [MU_CIM / h; W];
                             }
                             let ac = vec![MU_CRE / h; 2 * n];
-                            ok &= b.cplx.factor(&b.cent, &ac, &b.cvals, &mut scratch).iter().all(|&x| x);
+                            let fc = b.cplx.factor(&b.cent, &ac, &b.cvals, &mut scratch);
+                            if let Some(q) = fc.iter().position(|&x| !x) {
+                                culprit = Some(q);
+                            }
+                            ok &= fc.iter().all(|&x| x);
                         }
                         #[cfg(not(target_arch = "wasm32"))]
                         {
@@ -349,7 +367,7 @@ impl Compiled {
                         for k in 0..RADAU_NEWTON_MAXITER {
                             k_it = k + 1;
                             w.newton_iters += 1;
-                            let mut finite = true;
+                            let mut fin = [true; W];
                             for i in 0..3 {
                                 for (kk, &st) in blk.states.iter().enumerate() {
                                     let y = w.y[st];
@@ -359,10 +377,13 @@ impl Compiled {
                                 lanes::eval::<W>(&blk.inner_val, &mut r3[i]);
                                 for kk in 0..n {
                                     f[i][kk] = r3[i][blk.freg[kk] as usize];
-                                    finite &= f[i][kk].iter().all(|x| x.is_finite());
+                                    for q in 0..W {
+                                        fin[q] &= f[i][kk][q].is_finite();
+                                    }
                                 }
                             }
-                            if !finite {
+                            if let Some(q) = fin.iter().position(|&x| !x) {
+                                culprit = Some(q);
                                 break;
                             }
                             for kk in 0..n {
@@ -396,6 +417,7 @@ impl Compiled {
                                 }
                             }
                             let dwn = nrm.iter().map(|x| (x / (3 * n) as f64).sqrt()).fold(0.0f64, |a, b| if b.is_nan() { f64::INFINITY } else { a.max(b) });
+                            culprit = Some(worst_lane(&nrm));
                             if let Some(od) = old {
                                 rate = dwn / od;
                             }
@@ -518,6 +540,7 @@ impl Compiled {
                     }
                     let safety = 0.9 * (2 * RADAU_NEWTON_MAXITER + 1) as f64 / (2 * RADAU_NEWTON_MAXITER + n_iter_max) as f64;
                     if en > 1.0 {
+                        culprit = Some(worst_lane(&e2));
                         let fac = predict_factor(h, h_old, en, err_old);
                         h *= MIN_FACTOR.max(safety * fac);
                         lu_h = f64::NAN;
@@ -526,6 +549,7 @@ impl Compiled {
                         last = false;
                         continue;
                     }
+                    culprit = Some(worst_lane(&e2));
                     break (en, n_iter_max, rate_max);
                 };
                 // accept: the registers at t + h are those of the last stage (c = 1)
@@ -673,6 +697,9 @@ impl Compiled {
         let mut dd = vec![[0.0f64; W]; ns];
         let mut scratch = w.r.clone();
         let hard = ctx.hard.clone();
+        // the lane that limited the step size last (a rejection's cause, or the largest error of an accepted
+        // step): named when the step size falls below its minimum
+        let mut culprit: Option<usize> = None;
         for &stop in &hard {
             while t < stop {
                 too_many(res, o, t)?;
@@ -682,7 +709,7 @@ impl Compiled {
                 let (safety, t_new) = loop {
                     if h_abs < hmin {
                         return Err(CoreError::SolveFailed {
-                            lane: None,
+                            lane: culprit,
                             reason: "BDF: step size below its minimum".into(),
                             time: t,
                         });
@@ -733,7 +760,8 @@ impl Compiled {
                                     w.r[blk.sreg[k] as usize] = ypred[st];
                                     dd[st] = [0.0; W];
                                 }
-                                if self.factor(w, bi, c).is_err() {
+                                if let Err(bad) = self.factor(w, bi, c) {
+                                    culprit = bad.iter().position(|&b| b);
                                     converged = false;
                                     break 'blocks;
                                 }
@@ -745,13 +773,16 @@ impl Compiled {
                                 n_iter = n_iter.max(k + 1);
                                 w.newton_iters += 1;
                                 lanes::eval::<W>(&blk.inner_val, &mut w.r);
-                                let mut finite = true;
+                                let mut fin = [true; W];
                                 for (kk, &st) in blk.states.iter().enumerate() {
                                     let fv = w.r[blk.freg[kk] as usize];
                                     w.rhs[kk] = std::array::from_fn(|q| c * fv[q] - psi[st][q] - dd[st][q]);
-                                    finite &= fv.iter().all(|x| x.is_finite());
+                                    for q in 0..W {
+                                        fin[q] &= fv[q].is_finite();
+                                    }
                                 }
-                                if !finite {
+                                if let Some(q) = fin.iter().position(|&x| !x) {
+                                    culprit = Some(q);
                                     break;
                                 }
                                 self.solve_block(w, bi);
@@ -763,6 +794,7 @@ impl Compiled {
                                     }
                                 }
                                 let dyn_ = nrm.iter().map(|x| (x / n as f64).sqrt()).fold(0.0f64, |a, b| if b.is_nan() { f64::INFINITY } else { a.max(b) });
+                                culprit = Some(worst_lane(&nrm));
                                 let rate = old.map(|od| dyn_ / od);
                                 if let Some(r) = rate {
                                     if r >= 1.0 || r.powi((BDF_NEWTON_MAXITER - k) as i32) / (1.0 - r) * dyn_ > tol {
@@ -813,6 +845,7 @@ impl Compiled {
                     }
                     let en = e2.iter().map(|x| if ns > 0 { (x / ns as f64).sqrt() } else { 0.0 }).fold(0.0f64, |a, b| if b.is_nan() { f64::INFINITY } else { a.max(b) });
                     if en > 1.0 {
+                        culprit = Some(worst_lane(&e2));
                         let fac = MIN_FACTOR.max(safety * en.powf(-1.0 / (order as f64 + 1.0)));
                         h_abs *= fac;
                         change_d(&mut d, order, fac);
@@ -820,6 +853,7 @@ impl Compiled {
                         res.rejected += 1;
                         continue;
                     }
+                    culprit = Some(worst_lane(&e2));
                     break (safety, t_new);
                 };
                 res.steps += 1;
