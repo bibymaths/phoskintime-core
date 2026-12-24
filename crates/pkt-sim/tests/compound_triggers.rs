@@ -79,7 +79,7 @@ fn gated_falling_trigger_and_several_conditions() {
     consts[ci(&c, "u")] = [2.0, 0.5];
     // initial_value true in the model: a trigger true at t0 does not fire; make one with initial_value false
     let c0 = Compiled::from_json(
-        &serde_json_free(r#"["and",["lt","time","t_rna"],["lt","preeq_flag",0.5],["gt","u",1.0]]"#),
+        &model_initial_false(r#"["and",["lt","time","t_rna"],["lt","preeq_flag",0.5],["gt","u",1.0]]"#),
     )
     .unwrap();
     let res = c0.simulate::<2>(Some(&consts), &[0.0, 1.0], &[r], &opts(Method::KenCarp5)).unwrap();
@@ -90,7 +90,7 @@ fn gated_falling_trigger_and_several_conditions() {
 }
 
 /// the model with initial_value false
-fn serde_json_free(trigger: &str) -> String {
+fn model_initial_false(trigger: &str) -> String {
     format!(
         r#"{{"format":"phoskintime-core-model/1","id":"ct","source":{{"sbml_sha256":"0"}},
         "constants":[{{"id":"kin","value":0.6}},{{"id":"k","value":0.4}},{{"id":"u","value":2.0}},
@@ -124,12 +124,12 @@ fn gated_event_sensitivities() {
 #[test]
 fn refusals() {
     let bad = |t: &str, why: &str| {
-        let e = Compiled::from_json(&serde_json_free(t)).err().unwrap_or_else(|| panic!("accepted {t}"));
+        let e = Compiled::from_json(&model_initial_false(t)).err().unwrap_or_else(|| panic!("accepted {t}"));
         assert!(format!("{e:?}").contains(why), "{e:?}");
     };
     bad(r#"["and",["geq","time",1.0],["lt","time",2.0]]"#, "other than one comparison of time");
     bad(r#"["and",["gt","A",1.0],["lt","preeq_flag",0.5]]"#, "other than one comparison of time");
-    bad(r#"["and",["geq","time",1.0],["gt","A",0.5]]"#, "depends on states or time");
+    bad(r#"["and",["geq","time",1.0],["gt","A",0.5]]"#, "depends on states, time or what events assign");
     // a timed change of a constant the gate (or the time) reads
     let c = model(GATED);
     for n in ["preeq_flag", "t_rna"] {
@@ -140,4 +140,94 @@ fn refusals() {
     }
     // other constants still change
     c.simulate_changes::<1>(None, &[(0.5, vec![(ci(&c, "u"), [1.0])])], &[0.0, 2.0], &[], &opts(Method::KenCarp5)).unwrap();
+}
+
+/// a model with assignments, discrete variables and several events (JSON fragments)
+fn custom(assignments: &str, discrete: &str, events: &str) -> Result<Compiled, String> {
+    Compiled::from_json(&format!(
+        r#"{{"format":"phoskintime-core-model/1","id":"cu","source":{{"sbml_sha256":"0"}},
+        "constants":[{{"id":"k","value":0.4}},{{"id":"t_rna","value":1.5}},{{"id":"flag","value":0.0}}],
+        "discrete":[{discrete}],
+        "states":[{{"id":"A","initial":0.0}},{{"id":"R","initial":0.5}}],"assignments":[{assignments}],
+        "initial_assignments":[],
+        "reactions":[{{"id":"r_in","rate":1.0,"stoichiometry":[["A",1]]}}],"rate_rules":[],
+        "events":[{events}],"observables":[],"breakpoints":[]}}"#
+    ))
+    .map_err(|e| format!("{e:?}"))
+}
+
+fn ev(id: &str, trigger: &str, target: &str, math: &str) -> String {
+    format!(
+        r#"{{"id":"{id}","trigger":{trigger},"persistent":true,"initial_value":true,"use_values_from_trigger_time":true,
+           "assignments":[{{"target":"{target}","math":{math}}}]}}"#
+    )
+}
+
+#[test]
+fn what_varies_cannot_gate_or_time_an_event() {
+    let refused = |r: Result<Compiled, String>| {
+        let e = r.err().expect("accepted");
+        assert!(e.contains("states, time or what events assign"), "{e}");
+    };
+    // an assignment of time in the gate, or in the time
+    refused(custom(r#"{"target":"a","math":"time"}"#, "", &ev("e", r#"["and",["geq","time",2.0],["lt","a",1.0]]"#, "R", r#""A""#)));
+    refused(custom(r#"{"target":"a","math":["+","time",1.0]}"#, "", &ev("e", r#"["geq","time","a"]"#, "R", r#""A""#)));
+    // a variable another event assigns, discrete or constant, directly or through an assignment
+    let e1 = ev("e1", r#"["geq","time",1.0]"#, "d", "1.0");
+    let e2 = ev("e2", r#"["and",["geq","time",2.0],["lt","d",0.5]]"#, "R", r#""A""#);
+    refused(custom("", r#"{"id":"d","value":0.0}"#, &format!("{e1},{e2}")));
+    let e1c = ev("e1", r#"["geq","time",1.0]"#, "flag", "1.0");
+    let e2c = ev("e2", r#"["and",["geq","time",2.0],["lt","g",0.5]]"#, "R", r#""A""#);
+    refused(custom(r#"{"target":"g","math":["*",2.0,"flag"]}"#, "", &format!("{e1c},{e2c}")));
+    // an assignment of constants only is fine, and a timed change through it is refused
+    let c = custom(
+        r#"{"target":"g","math":["*",2.0,"flag"]},{"target":"b","math":["*",3.75,"k"]}"#,
+        "",
+        &ev("e", r#"["and",["gt","time","b"],["lt","g",0.5]]"#, "R", r#""A""#),
+    )
+    .unwrap();
+    let o = opts(Method::KenCarp5);
+    let r = c.simulate::<1>(None, &[0.0, 3.0], &[c.reg_of("R").unwrap()], &o).unwrap();
+    assert!((r.values[1][0][0] - 1.5).abs() < 1e-9, "R = A(1.5) = 1.5: {}", r.values[1][0][0]);
+    for n in ["flag", "k"] {
+        let e = c.simulate_changes::<1>(None, &[(0.5, vec![(ci(&c, n), [1.0])])], &[0.0, 3.0], &[], &o).unwrap_err();
+        assert!(format!("{e:?}").contains("which the time or trigger of event 'e' reads"), "{e:?}");
+    }
+    // forward sensitivities refuse a differentiated constant the event time reads through an assignment
+    let e = c.jacobian_lanes::<2>(&[0.4, 1.5, 0.0], &[0], &[0.0, 3.0], &[c.reg_of("R").unwrap()], &o).unwrap_err();
+    assert!(format!("{e:?}").contains("event time that depends on a differentiated constant"), "{e:?}");
+}
+
+#[test]
+fn reversed_and_strict_comparisons_with_a_gate() {
+    // ["lt", "t_rna", "time"] is time > t_rna; R := A at 1.5 (A = t)
+    for trig in [r#"["and",["lt","t_rna","time"],["lt","flag",0.5]]"#, r#"["and",["lt","flag",0.5],["gt","time","t_rna"]]"#] {
+        let c = custom("", "", &ev("e", trig, "R", r#""A""#)).unwrap();
+        for m in [Method::KenCarp5, Method::Radau5, Method::Bdf, Method::Lsoda] {
+            let r = c.simulate::<1>(None, &[0.0, 1.0, 3.0], &[c.reg_of("R").unwrap()], &opts(m)).unwrap();
+            assert_eq!(r.values[1][0][0], 0.5, "{m:?} {trig}");
+            assert!((r.values[2][0][0] - 1.5).abs() < 1e-8, "{m:?} {trig}: {}", r.values[2][0][0]);
+        }
+    }
+}
+
+#[test]
+fn a_trigger_that_holds_during_preequilibration_is_refused() {
+    // t_rna = 0 = t0 and the gate u < 1.5: it holds in the rest phase (u = 1) and not in the run (u = 2) — refused;
+    // PhosKinTime's export (the gate false in the rest phase, true in the run) fires at t0 after the switch
+    let t0 = |trig: &str| {
+        Compiled::from_json(&model_initial_false(trig).replace(r#"{"id":"t_rna","value":1.5}"#, r#"{"id":"t_rna","value":0.0}"#))
+            .unwrap()
+    };
+    let c = t0(r#"["and",["geq","time","t_rna"],["lt","u",1.5]]"#);
+    let (u, flag, a, r) = (ci(&c, "u"), ci(&c, "preeq_flag"), c.reg_of("A").unwrap(), c.reg_of("R").unwrap());
+    let pre = SimOptions {
+        preequilibration: Some(PreEquilibration { constants: vec![(u, 1.0), (flag, 1.0)], tol: 1e-12 }),
+        ..opts(Method::KenCarp5)
+    };
+    let e = c.simulate::<1>(None, &[0.0, 1.0], &[r], &pre).unwrap_err();
+    assert!(format!("{e:?}").contains("whose trigger holds during pre-equilibration"), "{e:?}");
+    let pk = t0(GATED);
+    let res = pk.simulate::<1>(None, &[0.0, 1.0], &[a, r], &pre).unwrap();
+    assert!((res.values[0][1][0] - 1.5).abs() < 1e-9 && (res.values[0][0][0] - 1.5).abs() < 1e-9, "R := A* at t0: {:?}", res.values[0]);
 }

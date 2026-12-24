@@ -469,11 +469,18 @@ impl Compiled {
         let init_tape = b.finish();
 
         // events: triggers that compare time with an expression of constants (time events)
+        // what varies during a run: states, every variable an event assigns, and every assignment that reads time or
+        // one of those (transitively); an event time or trigger condition must read none of them
         let state_names: HashSet<&str> = state_ids.iter().map(|s| s.as_str()).collect();
         let mut banned: HashSet<&str> = state_names.clone();
-        for (i, a) in assign_ids.iter().enumerate() {
-            if !a_states[i].is_empty() {
-                banned.insert(a.as_str());
+        for ev in &model.events {
+            for a in &ev.assignments {
+                banned.insert(a.target.as_str());
+            }
+        }
+        for &i in &a_order {
+            if !a_states[i].is_empty() || a_items[i].1.iter().any(|s| s == "time" || banned.contains(s.as_str())) {
+                banned.insert(assign_ids[i].as_str());
             }
         }
         let mut events = Vec::new();
@@ -497,7 +504,7 @@ impl Compiled {
                     let g = if rest.len() == 1 { rest[0].clone() } else { Expr::Op(Op::And, rest) };
                     if !free_of(&g, &banned) {
                         return Err(CoreError::unsupported(
-                            "event trigger condition (besides its time comparison) that depends on states or time",
+                            "event trigger condition (besides its time comparison) that depends on states, time or what events assign",
                             &ev.id,
                         ));
                     }
@@ -531,7 +538,7 @@ impl Compiled {
                 }
             };
             if !free_of(&texpr, &banned) {
-                return Err(CoreError::unsupported("event trigger time that depends on states or time", &ev.id));
+                return Err(CoreError::unsupported("event trigger time that depends on states, time or what events assign", &ev.id));
             }
             let texpr = match gate {
                 None => texpr,

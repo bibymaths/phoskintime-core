@@ -426,7 +426,10 @@ impl Compiled {
             dirs.iter().flat_map(|d| d.iter().flatten().map(|&c| self.const_regs[c])).collect();
         let mut ev_t: Vec<f64> = Vec::with_capacity(self.events.len());
         for ev in &self.events {
-            if ev.time_tape.iter().any(|i| dconst.contains(&i.a) || dconst.contains(&i.b) || dconst.contains(&i.c)) {
+            // the constants the event time reads, through assignments too
+            if ev.consts.iter().any(|&c| dconst.contains(&self.const_regs[c]))
+                || ev.time_tape.iter().any(|i| dconst.contains(&i.a) || dconst.contains(&i.b) || dconst.contains(&i.c))
+            {
                 return Err(CoreError::unsupported(
                     "forward sensitivities: an event time that depends on a differentiated constant",
                     &ev.id,
