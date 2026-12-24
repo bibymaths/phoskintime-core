@@ -198,9 +198,9 @@ the method choice needs it; then the queue in "Next".
   Then the wasm host and exporter, then the native SBML reader (#1).
 - Web/serve (owner 2026-12-24): OPFS, cross-origin isolation (COOP/COEP/CORP), parallel Web Workers with SIMD, following
   `~/Documents/alignwave` (`cmd_serve.rs`, `alignwave-wasm`, `web/src/lib/{scheduler,opfs,isolation}.ts`, `docs/worker-protocol.md`).
-- wasm (from the web study, `runs/study/web_capabilities.md`): `pkt-fit` traps in wasm32 (`Instant::now()` in
-  `fit_start`, `std::thread::scope` in `fit_starts`): make both optional. simd128 serves W = 2 only; the fit's W = 16
-  Jacobian falls back to portable kernels. G5 needs G1 to pass on the wasm build.
+- wasm (from the web study, `runs/study/web_capabilities.md`): ~~`pkt-fit` traps in wasm32~~ (done, `3209485`:
+  `web_time::Instant`, sequential starts on wasm32). simd128 serves W = 2 only; the fit's W = 16 Jacobian falls back
+  to portable kernels. G5 needs G1 to pass on the wasm build.
 - After the queued work (owner, 2026-12-24): (a) docs: crate-level and item docstrings for every crate, reviewed
   for accuracy against the code (`cargo doc` without warnings); (b) PyO3 + maturin bindings with an
   sbmlsim-compatible surface, so PhosKinTime can use phoskintime-core as its default backend while sbmlsim stays
@@ -212,6 +212,12 @@ the method choice needs it; then the queue in "Next".
   reader #1, state events #2, DAEs #3, delays #4, remaining features #5, SBML Test Suite #6, benchmark vs
   libroadrunner / sbmlsim-core #7, PEtab benchmark collection #11 (GitHub issues of bibymaths/phoskintime-core).
   SIMD gaps #8, JIT #10.
+  Native SBML reader/writer (#1, #6), reference (owner 2026-12-25): `~/Documents/ode2sbml` (Python, MIT, read-only
+  here). It is the coverage spec, not code to wrap: `docs/reference/spec-coverage.md` (L3V2 Core matrix),
+  `spec-coverage-appendix-a.md` (246 validation rules), golden fixtures for spec §7.1-7.14 / §8.2.3, the pinned
+  SBML Test Suite 3.5.0 runner (1533/1533 Core L3V2 cases read and written; round trips 1485/1485). Its reader
+  and writer use python-libsbml (LGPL): the Rust XML layer is our own (permissive deps only); libsbml may serve as
+  a gate reference outside the package, as libroadrunner does for G1.
 - Speed: ~~the forward run's accepted stages kept for the tangents~~ (done, `945f3bd`). Profile 2026-12-25
   (callgrind, k1s10 start 0, KenCarp5 + TRF, 130 iterations): Jacobians 69% of a fit, basin's dense SVD in TRF
   18.5%, residual evaluations 8%. ~~Constant-assignment tangents per stage, per-stage allocations, bounds checks~~
