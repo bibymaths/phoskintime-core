@@ -107,6 +107,8 @@
 - PhosKinTime session: k1 sequential, then saturation baselines (v0.7.4).
 
 ## Next
+- Web/serve (owner 2026-12-24): OPFS, cross-origin isolation (COOP/COEP/CORP), parallel Web Workers with SIMD, following
+  `~/Documents/alignwave` (`cmd_serve.rs`, `alignwave-wasm`, `web/src/lib/{scheduler,opfs,isolation}.ts`, `docs/worker-protocol.md`).
 - wasm (from the web study, `runs/study/web_capabilities.md`): `pkt-fit` traps in wasm32 (`Instant::now()` in
   `fit_start`, `std::thread::scope` in `fit_starts`): make both optional. simd128 serves W = 2 only; the fit's W = 16
   Jacobian falls back to portable kernels. G5 needs G1 to pass on the wasm build.

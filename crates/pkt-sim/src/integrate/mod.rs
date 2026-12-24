@@ -1,0 +1,8 @@
+//! Integrators: explicit, diagonally implicit and IMEX Runge-Kutta methods with a PID step controller (`rk`,
+//! tableaux in `tableaux`), Radau5 and BDF (`multistep`), and LSODA (`lsoda`). The default SDIRK4 step is in
+//! `solver::sdirk`.
+
+pub mod lsoda;
+pub mod multistep;
+pub mod rk;
+pub mod tableaux;

@@ -1,0 +1,313 @@
+//! Objective and fit of a `phoskintime-core-problem/1` (see `pktcore::problem`).
+//!
+//! `pktcore-fit eval <problem.json> [--x <json list> | --sbmlsim-run <run.json>] [--rtol f --atol f --method m]`:
+//! the objective terms at x (default: the nominal values; `--sbmlsim-run`: the fitted x of an sbmlsim run file,
+//! by parameter id). Output (stdout): `{"x": [...], "data_cost", "prior_cost", "cost", "nll", "n_residuals"}`.
+//!
+//! `pktcore-fit fit <problem.json> --sbmlsim-runs <dir> [--threads n] [--ftol f --xtol f --gtol f --max-nfev n]
+//! [--only k,k,..]`: a least-squares fit (basin TRF) from the start x0 of every sbmlsim run file
+//! (`*_run_<k>.json`, by parameter id): the same starts as the reference. Output (stdout): per start x0, x, cost
+//! terms, termination, evaluations, seconds.
+//!
+//! `pktcore-fit jaccheck <problem.json> [x options] [--fd-rtol f --fd-atol f]`: the Jacobian (at --rtol/--atol)
+//! against converged central differences of the residuals (ACCEPTANCE.md G2): per column, h halved from
+//! h0 = 1e-3 max(|x_j|, 1e-3) until two successive columns agree to 1e-7 relative (2-norm), at most 20 halvings;
+//! then ||J_j - J_fd,j||_2 <= 1e-5 max(||J_fd,j||_2, 1e-12). Output: per column the error, the step, convergence.
+use pktcore::fit::{fit_starts, FitOptions};
+use pktcore::problem::Problem;
+use pktcore::rk::Method;
+use pktcore::SimOptions;
+use serde_json::{json, Value};
+
+fn arg<'a>(args: &'a [String], k: &str) -> Option<&'a str> {
+    args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).map(|s| s.as_str())
+}
+
+fn x_of(p: &Problem, args: &[String]) -> Vec<f64> {
+    if let Some(s) = arg(args, "--x") {
+        return serde_json::from_str(s).expect("--x: a JSON list");
+    }
+    if let Some(f) = arg(args, "--x-named") {
+        // a JSON object {parameter id: value on its scale}, every estimated parameter named
+        let v: Value = serde_json::from_str(&std::fs::read_to_string(f).expect("read --x-named")).expect("JSON");
+        return p
+            .est
+            .iter()
+            .map(|&i| v[&p.params[i].id].as_f64().unwrap_or_else(|| panic!("--x-named: no {}", p.params[i].id)))
+            .collect();
+    }
+    if let Some(f) = arg(args, "--sbmlsim-run") {
+        let v: Value = serde_json::from_str(&std::fs::read_to_string(f).expect("read run")).expect("run JSON");
+        let pids: Vec<&str> = v["parameters"].as_array().unwrap().iter().map(|q| q["pid"].as_str().unwrap()).collect();
+        let xs: Vec<f64> = v["fits"][0]["x"].as_array().unwrap().iter().map(|q| q.as_f64().unwrap()).collect();
+        return p
+            .est
+            .iter()
+            .map(|&i| {
+                let id = &p.params[i].id;
+                let k = pids.iter().position(|q| q == id).unwrap_or_else(|| panic!("run has no parameter {id}"));
+                xs[k]
+            })
+            .collect();
+    }
+    p.x_nominal()
+}
+
+fn run_x(p: &Problem, f: &std::path::Path, key: &str) -> Vec<f64> {
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(f).expect("read run")).expect("run JSON");
+    let pids: Vec<&str> = v["parameters"].as_array().unwrap().iter().map(|q| q["pid"].as_str().unwrap()).collect();
+    let xs: Vec<f64> = v["fits"][0][key].as_array().unwrap().iter().map(|q| q.as_f64().unwrap()).collect();
+    p.est
+        .iter()
+        .map(|&i| {
+            let id = &p.params[i].id;
+            xs[pids.iter().position(|q| q == id).unwrap_or_else(|| panic!("run has no parameter {id}"))]
+        })
+        .collect()
+}
+
+fn options(args: &[String]) -> SimOptions {
+    let f = |k: &str, d: f64| arg(args, k).map(|s| s.parse().unwrap()).unwrap_or(d);
+    SimOptions {
+        rtol: f("--rtol", 1e-8),
+        atol: f("--atol", 1e-8),
+        method: arg(args, "--method").map(|m| Method::from_name(m).expect("method")).unwrap_or(Method::KenCarp5), // fit default (owner, 2026-12-24)
+        ..Default::default()
+    }
+}
+
+/// `args[0]` the program name, `args[1]` the mode (`eval`, `fit`, `jaccheck`, ...).
+pub fn main(args: Vec<String>) {
+    let mode = args.get(1).map(|s| s.as_str()).unwrap_or("");
+    let path = args.get(2).expect("usage: pktcore-fit eval|jaccheck <problem.json> ...");
+    let p = Problem::from_json(&std::fs::read_to_string(path).expect("read problem")).expect("problem");
+    let x = x_of(&p, &args);
+    let o = options(&args);
+    match mode {
+        "eval" => {
+            let t = std::time::Instant::now();
+            let e = p.evaluate(&x, &o).expect("evaluate");
+            let secs = t.elapsed().as_secs_f64();
+            let by_obs: serde_json::Map<String, Value> =
+                p.observable_ids().iter().zip(&e.data_by_obs).map(|(k, v)| (k.clone(), json!(v))).collect();
+            println!(
+                "{}",
+                json!({"x": x, "data_cost": e.data_cost, "prior_cost": e.prior_cost, "cost": e.cost(), "nll": e.nll,
+                       "n_residuals": e.residuals.len(), "seconds": secs, "data_by_observable": by_obs, "rtol": o.rtol, "atol": o.atol,
+                       "method": o.method.name(), "reference": p.reference})
+            );
+            if args.iter().any(|a| a == "--jacobian") {
+                // diagnosis: non-finite residuals / Jacobian entries (per column) and the largest |entry|
+                let (e2, j) = p.jacobian::<16>(&x, &o).expect("jacobian");
+                let n = p.n_x();
+                let bad_r = e2.residuals.iter().filter(|v| !v.is_finite()).count();
+                let bad_cols: Vec<(usize, usize)> = (0..n)
+                    .map(|k| (k, (0..e2.residuals.len()).filter(|&i| !j[i * n + k].is_finite()).count()))
+                    .filter(|&(_, c)| c > 0)
+                    .collect();
+                let max = j.iter().filter(|v| v.is_finite()).fold(0.0f64, |m, v| m.max(v.abs()));
+                println!("{}", json!({"nonfinite_residuals": bad_r, "nonfinite_jacobian_columns": bad_cols, "max_abs_jacobian": max}));
+            }
+        }
+        "fit" => {
+            let dir = arg(&args, "--sbmlsim-runs").expect("--sbmlsim-runs <dir>");
+            let mut runs: Vec<(usize, std::path::PathBuf)> = std::fs::read_dir(dir)
+                .expect("runs dir")
+                .filter_map(|e| {
+                    let path = e.ok()?.path();
+                    let name = path.file_name()?.to_str()?.to_string();
+                    let k: usize = name.strip_suffix(".json")?.rsplit("_run_").next()?.parse().ok()?;
+                    Some((k, path))
+                })
+                .collect();
+            runs.sort();
+            if let Some(only) = arg(&args, "--only") {
+                let keep: Vec<usize> = only.split(',').map(|k| k.parse().unwrap()).collect();
+                runs.retain(|(k, _)| keep.contains(k));
+            }
+            let starts: Vec<Vec<f64>> = runs.iter().map(|(_, f)| run_x(&p, f, "x0")).collect();
+            let f = |k: &str, d: f64| arg(&args, k).map(|s| s.parse().unwrap()).unwrap_or(d);
+            let fo = FitOptions {
+                optimizer: arg(&args, "--optimizer")
+                    .map(|m| pktcore::fit::Optimizer::from_name(m).expect("optimizer: trf | blm | lbfgsb | tnc"))
+                    .unwrap_or(pktcore::fit::Optimizer::Trf),
+                sim: o.clone(),
+                ftol: f("--ftol", 1e-12),
+                xtol: f("--xtol", 1e-12),
+                gtol: f("--gtol", 1e-12),
+                max_nfev: f("--max-nfev", 0.0) as u64,
+                ..Default::default()
+            };
+            let threads = f("--threads", 4.0) as usize;
+            let t = std::time::Instant::now();
+            let res = fit_starts(&p, &starts, &fo, threads);
+            let wall = t.elapsed().as_secs_f64();
+            let rows: Vec<Value> = runs
+                .iter()
+                .zip(&res)
+                .map(|((k, _), r)| {
+                    json!({"start": k, "x0": r.x0, "x": r.x, "cost": r.cost, "data_cost": r.data_cost,
+                           "prior_cost": r.prior_cost, "nll": r.nll, "termination": r.termination,
+                           "status": r.status, "converged": r.converged, "iterations": r.iterations, "residual_evals": r.residual_evals,
+                           "jacobian_evals": r.jacobian_evals, "failed_simulations": r.failed_simulations,
+                           "seconds": r.seconds})
+                })
+                .collect();
+            println!(
+                "{}",
+                json!({"starts": rows, "wall_seconds": wall, "threads": threads, "rtol": o.rtol, "atol": o.atol,
+                       "method": o.method.name(), "optimizer": fo.optimizer.name(), "ftol": fo.ftol, "xtol": fo.xtol, "gtol": fo.gtol,
+                       "max_nfev": if fo.max_nfev > 0 { fo.max_nfev } else { 100 * p.n_x() as u64 },
+                       "ids": p.est.iter().map(|&i| p.params[i].id.clone()).collect::<Vec<_>>()})
+            );
+        }
+        "timing" => {
+            // per method: one evaluation (W = 1) and the Jacobian at W = 1, 4, 8, 16, 32 lanes; median of --reps
+            let reps: usize = arg(&args, "--reps").map(|s| s.parse().unwrap()).unwrap_or(5);
+            let methods: Vec<String> = arg(&args, "--methods")
+                .unwrap_or("sdirk4,kvaerno5,kencarp4,tsit5,dopri5,dop853,radau,bdf,lsoda")
+                .split(',')
+                .map(String::from)
+                .collect();
+            let widths: Vec<usize> = arg(&args, "--widths")
+                .unwrap_or("1,4,8,16,32")
+                .split(',')
+                .map(|s| s.parse().unwrap())
+                .collect();
+            let med = |mut v: Vec<f64>| {
+                v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+                (v[v.len() / 2], v[0], v[v.len() - 1])
+            };
+            let mut rows = vec![];
+            for m in &methods {
+                let mo = SimOptions { method: Method::from_name(m).expect("method"), ..o.clone() };
+                let mut ts = vec![];
+                let mut stats = Value::Null;
+                for _ in 0..reps {
+                    let t = std::time::Instant::now();
+                    let r = p.simulate_x(&x, &mo);
+                    ts.push(t.elapsed().as_secs_f64());
+                    stats = match r {
+                        Ok(r) => json!({"steps": r.steps, "rejected": r.rejected, "newton_iters": r.newton_iters,
+                                        "jac_evals": r.jac_evals, "factor_secs": r.factor_secs,
+                                        "error": r.lane_errors[0]}),
+                        Err(e) => json!({"error": format!("{e:?}")}),
+                    };
+                }
+                let (e_med, e_min, e_max) = med(ts);
+                let cost = p.evaluate(&x, &mo).map(|e| e.cost()).ok();
+                let mut jac = serde_json::Map::new();
+                for &wd in &widths {
+                    let mut ts = vec![];
+                    let mut err = None;
+                    for _ in 0..reps.min(3) {
+                        let t = std::time::Instant::now();
+                        let r = match wd {
+                            1 => p.jacobian::<1>(&x, &mo).map(|_| ()),
+                            4 => p.jacobian::<4>(&x, &mo).map(|_| ()),
+                            8 => p.jacobian::<8>(&x, &mo).map(|_| ()),
+                            16 => p.jacobian::<16>(&x, &mo).map(|_| ()),
+                            32 => p.jacobian::<32>(&x, &mo).map(|_| ()),
+                            _ => panic!("width"),
+                        };
+                        ts.push(t.elapsed().as_secs_f64());
+                        if let Err(e) = r {
+                            err = Some(format!("{e:?}"));
+                            break;
+                        }
+                    }
+                    let (j_med, j_min, j_max) = med(ts);
+                    jac.insert(wd.to_string(), json!({"median": j_med, "min": j_min, "max": j_max, "error": err}));
+                }
+                eprintln!("{m}: eval {e_med:.4} s, jacobian {:?}", jac.iter().map(|(k, v)| (k.clone(), v["median"].as_f64().unwrap())).collect::<Vec<_>>());
+                rows.push(json!({"method": m, "eval": {"median": e_med, "min": e_min, "max": e_max, "stats": stats,
+                                 "cost": cost}, "jacobian": jac}));
+            }
+            println!("{}", json!({"rtol": o.rtol, "atol": o.atol, "reps": reps, "n_x": p.n_x(), "isa": pktcore::lanes::isa_name(16),
+                                  "rows": rows}));
+        }
+        "jaccheck" => {
+            let t = std::time::Instant::now();
+            let (e, j) = p.jacobian::<16>(&x, &o).expect("jacobian");
+            let secs = t.elapsed().as_secs_f64();
+            let n = p.n_x();
+            let m = e.residuals.len();
+            let f = |k: &str, d: f64| arg(&args, k).map(|s| s.parse().unwrap()).unwrap_or(d);
+            let fdo = SimOptions { rtol: f("--fd-rtol", 1e-12), atol: f("--fd-atol", 1e-14), ..o.clone() };
+            let norm = |v: &[f64]| v.iter().map(|a| a * a).sum::<f64>().sqrt();
+            let mut cols = vec![];
+            let mut all_pass = true;
+            let only: Option<Vec<String>> = arg(&args, "--cols").map(|c| c.split(',').map(String::from).collect());
+            for k in 0..n {
+                if only.as_ref().is_some_and(|o| !o.contains(&p.params[p.est[k]].id)) {
+                    continue;
+                }
+                let cd = |h: f64| -> Vec<f64> {
+                    let mut a = x.clone();
+                    let mut b = x.clone();
+                    a[k] += h;
+                    b[k] -= h;
+                    let ra = p.evaluate(&a, &fdo).unwrap().residuals;
+                    let rb = p.evaluate(&b, &fdo).unwrap().residuals;
+                    (0..m).map(|i| (ra[i] - rb[i]) / (2.0 * h)).collect()
+                };
+                let jc: Vec<f64> = (0..m).map(|i| j[i * n + k]).collect();
+                let core_rel = |fd: &[f64]| {
+                    let d: Vec<f64> = jc.iter().zip(fd).map(|(a, b)| a - b).collect();
+                    norm(&d) / norm(fd).max(1e-12)
+                };
+                let mut h = 1e-3 * x[k].abs().max(1e-3);
+                let mut prev = cd(h);
+                let mut converged = false;
+                let mut halvings = 0;
+                // owner, 2026-12-23: FD noise allowed; without agreement to 1e-7 the column at the smallest
+                // successive change is taken if that change is <= 1e-6 (ACCEPTANCE.md)
+                let mut floor: Option<(f64, Vec<f64>, f64)> = None;
+                // (h, relative change from the previous h, core vs this column)
+                let mut trace: Vec<(f64, f64, f64)> = vec![(h, f64::NAN, core_rel(&prev))];
+                while halvings < 20 {
+                    h *= 0.5;
+                    halvings += 1;
+                    let cur = cd(h);
+                    let diff: Vec<f64> = cur.iter().zip(&prev).map(|(a, b)| a - b).collect();
+                    let change = norm(&diff) / norm(&cur).max(1e-300);
+                    trace.push((h, change, core_rel(&cur)));
+                    let agree = change <= 1e-7;
+                    if floor.as_ref().is_none_or(|f| change < f.0) {
+                        floor = Some((change, cur.clone(), h));
+                    }
+                    prev = cur;
+                    if agree {
+                        converged = true;
+                        break;
+                    }
+                }
+                let mut noise_floor = None;
+                if !converged {
+                    if let Some((c, col, hf)) = floor.filter(|f| f.0 <= 1e-6) {
+                        noise_floor = Some((c, hf));
+                        prev = col;
+                        converged = true;
+                    }
+                }
+                let diff: Vec<f64> = jc.iter().zip(&prev).map(|(a, b)| a - b).collect();
+                let err = norm(&diff);
+                let bound = 1e-5 * norm(&prev).max(1e-12);
+                let pass = converged && err <= bound;
+                all_pass &= pass;
+                cols.push(json!({"id": p.params[p.est[k]].id, "error": err, "fd_norm": norm(&prev),
+                                 "rel": err / norm(&prev).max(1e-12), "h": h, "halvings": halvings,
+                                 "fd_converged": converged, "pass": pass,
+                                 "fd_noise_floor": noise_floor.map(|(c, hf)| json!({"change": c, "h": hf})), "trace_h_change": trace}));
+            }
+            let worst = cols.iter().map(|c| c["rel"].as_f64().unwrap()).fold(0.0f64, f64::max);
+            println!(
+                "{}",
+                json!({"pass": all_pass, "worst_rel": worst, "columns": cols, "n_x": n, "n_residuals": m,
+                       "jacobian_seconds": secs, "rtol": o.rtol, "atol": o.atol, "fd_rtol": fdo.rtol,
+                       "fd_atol": fdo.atol, "method": o.method.name()})
+            );
+        }
+        _ => panic!("mode: eval | jaccheck"),
+    }
+}
