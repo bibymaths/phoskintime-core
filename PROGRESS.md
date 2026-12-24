@@ -126,9 +126,17 @@
     export shape loads; timed changes of constants an event time reads are refused. Under review.
 
 ## Running
-- tmux `g1diag`: the G1 diagnoses under v0.7.4 (`gates/g1_reference_check.py`, then `gates/g1_steady_check.py`;
-  logs in `runs/g1diag/`). G1 itself is done: default fail (5 of 25 mechanisms), steady fail (25 of 25); the
-  fails stand (owner, 2026-12-23).
+- tmux `g1ss2`: G1 steady_state_all rerun after `706ceaf` (rest state of its own initial assignments), work
+  `runs/g1_074_steady_v2`, log `runs/g1_074_steady_v2.log`, result `gates/results/g1_random_steady.json`.
+  Before: fail on 25 of 25. Probes on the old exports: site_weighted_activity, two_site_groups, drug_inhibitor rest
+  states now agree with PhosKinTime's to every printed digit. Expected to remain failing (reference side, not to be
+  fixed by weakening): kinase_complex, dirichlet_weights, sequential, and the 1e-5..1e-4 cases, where PhosKinTime's
+  rest is accepted at max |dy/dt| 8e-9 against the core's 1e-11..1e-13 along a slow mode (resolved only to about
+  tol / |lambda_slow|); trajectories of size 1e-17..1e-29 that libroadrunner at atol 1e-10 does not resolve.
+- tmux `g1diag`: `gates/g1_reference_check.py --work runs/g1_074` (default start; logs `runs/g1diag/`). The
+  steady diagnosis there ran on the old binary: rerun after `g1ss2`.
+- G1 default start (v0.7.4): fail on 5 of 25 (1e-6..5e-6 of trajectories with absolute differences 1e-12..1e-29;
+  methylation_chain up to 0.13 on trajectories of size about 1e-24). Unchanged by `706ceaf` (bitwise baselines).
 
 ## Next
 - Owner direction 2026-12-24: everything in Rust/AVX2/SIMD/wasm wherever possible, now. Order by the sizes in
