@@ -638,7 +638,7 @@ impl Compiled {
         // per direction, the tangents of the constant assignments: they read only constants, which a run does not
         // change (an event assigning a constant is refused in `fire_tan`; no timed changes here), so they are the
         // same at every stage. Computed once; restored after each stage's seeding (`time_jvp` = `const_jvp` then
-        // `time_var_jvp`: the same operations on the same values)
+        // `time_var_jvp`, which leaves out the structurally zero ones as `time_jvp` does, see `compile.rs`)
         if bcast {
             for &r in &reads {
                 w.r[r as usize] = [w1.r[r as usize][0]; W];
