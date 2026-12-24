@@ -111,6 +111,13 @@
   - correlated priors (`prior_correlation`, PhosKinTime's fixed_tau export; `037db0b`, `a22ad59`): the PEtab
     problem as exported; PhosKinTime's own fixed_tau term keeps mu and the bounds' truncation, so they agree only
     far from the bounds (`docs/INTEGRATION.md`). None of these is a gate: no reference comparison run.
+  - several conditions and pre-equilibration (`e4ed650`, review fixes `70fd885`): problem `conditions`, a
+    measurement's `condition` / `preequilibration`, the PEtab condition table; conflicts with initial assignments
+    to constants and compartment sizes refused by name. PhosKinTime's steady export does not load yet (its
+    `ev_rna_reference` needs compound event triggers);
+  - bands (`871f61e`): Laplace draws (`Laplace::factor`) through `scan`, `percentile_band` / `delta_band` as
+    PhosKinTime's `sim/bands.py` (to 1e-14 on invented inputs), `posterior_json` in sbmlsim's format (read back by
+    sbmlsim and PhosKinTime), prior contraction. Under review.
 
 ## Running
 - tmux `g1v4ss`: G1 under v0.7.4, steady starts (methylation_chain and the rest still running; the default-start
@@ -124,14 +131,16 @@
 ## Next
 - Owner direction 2026-12-24: everything in Rust/AVX2/SIMD/wasm wherever possible, now. Order by the sizes in
   `docs/INTEGRATION.md`. Cheap engine items first:
+  - Morris / Sobol designs and indices on `scan`;
+  - compound event triggers (time comparison and constant conditions), for PhosKinTime's steady export;
   - PyO3 bindings;
-  - ~~public RHS and Jacobian calls~~ (done); ~~Fisher, Laplace~~ (done; posterior.json writer, log-normal
-    quantiles and prior contraction still to do, in the CLI or bindings);
+  - ~~public RHS and Jacobian calls~~ (done); ~~Fisher, Laplace, posterior.json, contraction~~ (done; CLI or
+    bindings still to expose them);
   - ~~held-parameter refits, profiles~~ (done); ~~batched sample-matrix scans~~ (done; Morris / Sobol designs and
     indices still to do);
-  - posterior draws as lanes (the scan takes draws as samples; draws from the Laplace covariance to add);
+  - ~~posterior draws as lanes~~ (done);
   - ~~correlated priors~~ (done);
-  - several conditions;
+  - ~~several conditions~~ (done);
   - ~~reaction-rate outputs~~ (done; their sensitivities not yet).
   - multistep (Radau5 / BDF / LSODA) failures carry no lane, so one failing set fails the whole batch in
     `simulate_changes` (the scan works around it per sample).
