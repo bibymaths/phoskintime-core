@@ -19,6 +19,7 @@ W=runs/g23/$NAME; mkdir -p "$W" runs/problems
 P=runs/problems/$NAME.problem.json
 cp "${PKTCORE_FIT:-target/release/pktcore-fit}" "$W/pktcore-fit"; BIN=$W/pktcore-fit
 git rev-parse --short HEAD > "$W/commit"
+{ git diff --quiet HEAD && echo clean || echo "dirty (uncommitted changes)"; sha256sum "$BIN" | cut -d" " -f1; } >> "$W/commit"
 log() { echo "$(date +%T) $*" >> "$W/log"; }
 log "start $RUN"
 .ref-env-074/bin/python -I -c "

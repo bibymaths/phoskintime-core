@@ -9,6 +9,7 @@ cd "$(dirname "$0")/.."
 RUN=$1; P=$2; O=$3; T=${4:-8}; STAGE=${5:-all}
 BIN=$O/pktcore-fit; mkdir -p "$O"; [ -f "$BIN" ] || cp "${PKTCORE_FIT:-target/release/pktcore-fit}" "$BIN"
 git rev-parse --short HEAD > "$O/commit"
+{ git diff --quiet HEAD && echo clean || echo "dirty (uncommitted changes)"; sha256sum "$BIN" | cut -d" " -f1; } >> "$O/commit"
 SOLVERS="sdirk4 kvaerno3 kvaerno4 kvaerno5 kencarp3 kencarp4 kencarp5 sil3 implicit_euler bosh3 tsit5 dopri5 dopri8 rk23 rk45 dop853 heun midpoint ralston"
 cell() {  # method optimizer
   local W=$O/$1_$2; [ -f "$W/g3.json" ] && return; mkdir -p "$W"
