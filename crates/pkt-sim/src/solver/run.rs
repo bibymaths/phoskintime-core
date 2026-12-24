@@ -1,0 +1,424 @@
+//! The simulation loop: output stops, breakpoints, events, timed changes and the result.
+
+use super::*;
+
+impl Compiled {
+    /// Simulate `W` parameter sets (one per lane) and return the selections at the output `times` (sorted, at or
+    /// after `opts.t0`). `consts`: the constants per lane in `const_ids` order (None: the model's values).
+    pub fn simulate<const W: usize>(
+        &self,
+        consts: Option<&[[f64; W]]>,
+        times: &[f64],
+        selections: &[u32],
+        o: &SimOptions,
+    ) -> Result<SimResult<W>, CoreError> {
+        self.simulate_changes::<W>(consts, &[], times, selections, o)
+    }
+
+    /// [`Compiled::simulate`] with timed changes of constants: `changes[k] = (time, [(constant index, value per
+    /// lane)])`, sorted by time, after `opts.t0`. At a change the integration stops, the constants take their new
+    /// values, every assignment is evaluated again, and the outputs at that time show the new values (as a
+    /// segment-wise run of an SBML engine does).
+    ///
+    /// A lane whose solve fails is reported in `lane_errors` and the batch is solved again with that lane replaced
+    /// by a copy of a lane that has not failed; a copy does not change the shared step control, so the other lanes'
+    /// results are those of the batch without the failed set. The failed lane's values are NaN. Err only when every
+    /// lane fails or the input is invalid.
+    pub fn simulate_changes<const W: usize>(
+        &self,
+        consts: Option<&[[f64; W]]>,
+        changes: &[(f64, Vec<(usize, [f64; W])>)],
+        times: &[f64],
+        selections: &[u32],
+        o: &SimOptions,
+    ) -> Result<SimResult<W>, CoreError> {
+        let mut c: Vec<[f64; W]> = match consts {
+            Some(c) => c.to_vec(),
+            None => self.const_default.iter().map(|&v| [v; W]).collect(),
+        };
+        let mut ch: Vec<(f64, Vec<(usize, [f64; W])>)> = changes.to_vec();
+        let mut errors: Vec<Option<String>> = vec![None; W];
+        loop {
+            match self.simulate_batch::<W>(Some(&c), &ch, times, selections, o) {
+                Ok(mut r) => {
+                    for (q, e) in errors.iter().enumerate() {
+                        if e.is_some() {
+                            for row in r.values.iter_mut() {
+                                for v in row.iter_mut() {
+                                    v[q] = f64::NAN;
+                                }
+                            }
+                        }
+                    }
+                    r.lane_errors = errors;
+                    return Ok(r);
+                }
+                Err(CoreError::SolveFailed { lane: Some(q), reason, time }) if W > 1 && errors[q].is_none() => {
+                    errors[q] = Some(format!("solve failed at t = {time}: {reason}"));
+                    let Some(good) = (0..W).find(|&k| errors[k].is_none()) else {
+                        return Err(CoreError::SolveFailed { lane: Some(q), reason, time });
+                    };
+                    for v in c.iter_mut() {
+                        v[q] = v[good];
+                    }
+                    for (_, list) in ch.iter_mut() {
+                        for (_, v) in list.iter_mut() {
+                            v[q] = v[good];
+                        }
+                    }
+                }
+                Err(e) => return Err(e),
+            }
+        }
+    }
+
+    pub(crate) fn simulate_batch<const W: usize>(
+        &self,
+        consts: Option<&[[f64; W]]>,
+        changes: &[(f64, Vec<(usize, [f64; W])>)],
+        times: &[f64],
+        selections: &[u32],
+        o: &SimOptions,
+    ) -> Result<SimResult<W>, CoreError> {
+        if changes.windows(2).any(|p| p[1].0 < p[0].0) || changes.iter().any(|c| !(c.0 > o.t0)) {
+            return Err(CoreError::Input("timed changes must be sorted and after t0".into()));
+        }
+        if changes.iter().flat_map(|c| &c.1).any(|&(i, _)| i >= self.const_regs.len()) {
+            return Err(CoreError::Input("timed change of an unknown constant".into()));
+        }
+        let mut w = self.work::<W>();
+        let t0 = o.t0;
+        if times.windows(2).any(|p| p[1] < p[0]) || times.first().is_some_and(|&t| t < t0) {
+            return Err(CoreError::Input("output times must be sorted and not before t0".into()));
+        }
+        self.start(&mut w, consts, t0)?;
+        let mut steady_info = None;
+        if let Some(spec) = &self.steady {
+            let info = self.rest_state(&mut w, spec.t_hold, spec.tol);
+            if let Some(q) = info.accepted.iter().position(|&a| !a) {
+                return Err(CoreError::SolveFailed {
+                    lane: Some(q),
+                    reason: format!(
+                        "no accepted steady state (initial_condition_policy steady_state_all): {}",
+                        info.reason[q].clone().unwrap_or_default()
+                    ),
+                    time: spec.t_hold,
+                });
+            }
+            steady_info = Some(info);
+        }
+        // event times per lane
+        let mut ev_time: Vec<[f64; W]> = Vec::with_capacity(self.events.len());
+        for ev in &self.events {
+            lanes::eval::<W>(&ev.time_tape, &mut w.r);
+            ev_time.push(w.r[ev.time_reg as usize]);
+        }
+        let tend = times.last().copied().unwrap_or(t0);
+        let mut stops: Vec<f64> = times.iter().copied().filter(|&t| t > t0).collect();
+        stops.extend(self.breakpoints.iter().copied().filter(|&t| t > t0 && t < tend));
+        for (e, ev) in self.events.iter().enumerate() {
+            if ev.kind == TriggerKind::Rising {
+                for q in 0..W {
+                    let te = ev_time[e][q];
+                    if te.is_finite() && te > t0 && te <= tend {
+                        stops.push(te);
+                    }
+                }
+            }
+        }
+        stops.extend(changes.iter().map(|c| c.0).filter(|&t| t <= tend));
+        stops.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        stops.dedup();
+        let mut next_change = 0;
+
+        let mut res = SimResult { times: times.to_vec(), values: Vec::with_capacity(times.len()), steps: 0,
+            rejected: 0, newton_failures: 0, jac_evals: 0, newton_iters: 0, factor_secs: 0.0, steady: steady_info.clone(), lane_errors: vec![None; W], step_log: Vec::new(), step_y: Vec::new(), step_stages: Vec::new() };
+        let mut fired = vec![[false; W]; self.events.len()];
+        // events at t0: a trigger true at t0 fires only when its initial value is false
+        self.events_at(&mut w, t0, &ev_time, &mut fired, true);
+        let mut next_out = 0;
+        let record = |w: &Work<W>, res: &mut SimResult<W>| {
+            res.values.push(selections.iter().map(|&reg| w.r[reg as usize]).collect());
+        };
+        while next_out < times.len() && times[next_out] <= t0 {
+            record(&w, &mut res);
+            next_out += 1;
+        }
+        if next_out == times.len() {
+            return Ok(res);
+        }
+        // first step
+        let mut h = match o.h0 {
+            Some(h) => h,
+            None => {
+                let f = self.rates(&mut w);
+                let ns = self.n_states().max(1);
+                let (mut d0, mut d1) = (0.0f64, 0.0f64);
+                for i in 0..self.n_states() {
+                    for q in 0..W {
+                        let sc = o.atol + o.rtol * w.y[i][q].abs();
+                        d0 = d0.max((w.y[i][q] / sc).abs());
+                        d1 = d1.max((f[i][q] / sc).abs());
+                    }
+                }
+                let _ = ns;
+                if d0 < 1e-5 || d1 < 1e-5 || !d1.is_finite() {
+                    1e-6
+                } else {
+                    (0.01 * d0 / d1).clamp(1e-10, 1.0)
+                }
+            }
+        };
+        let tab = o.method.tableau();
+        crate::rk::check(o.method, tab.as_ref(), &o.controller)?;
+        let Some(tab) = tab else {
+            // hard stops: knots, events, changes and the end (outputs come from the method's interpolant if it has one)
+            let mut hard: Vec<f64> = self.breakpoints.iter().copied().filter(|&t| t > t0 && t < tend).collect();
+            for (e, ev) in self.events.iter().enumerate() {
+                if ev.kind == TriggerKind::Rising {
+                    for q in 0..W {
+                        let te = ev_time[e][q];
+                        if te.is_finite() && te > t0 && te <= tend {
+                            hard.push(te);
+                        }
+                    }
+                }
+            }
+            hard.extend(changes.iter().map(|c| c.0).filter(|&t| t <= tend));
+            hard.push(tend);
+            hard.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            hard.dedup();
+            if o.record_states > 0 {
+                res.step_y.push((0, w.y.clone()));
+            }
+            let mut ctx = crate::multistep::Ctx {
+                times,
+                selections,
+                stops: &stops,
+                hard,
+                changes,
+                ev_time: &ev_time,
+                fired: &mut fired,
+                next_out,
+                h0: h,
+                next_change: 0,
+            };
+            match o.method {
+                crate::rk::Method::Radau5 => self.integrate_radau(&mut w, o, &mut ctx, &mut res)?,
+                crate::rk::Method::Bdf => self.integrate_bdf(&mut w, o, &mut ctx, &mut res)?,
+                crate::rk::Method::Lsoda => self.integrate_lsoda(&mut w, o, &mut ctx, &mut res)?,
+                _ => unreachable!(),
+            }
+            res.jac_evals = w.jac_evals;
+            res.newton_iters = w.newton_iters;
+            res.factor_secs = w.factor_secs;
+            return Ok(res);
+        };
+        let ctl = o.controller;
+        if let Some(hc) = ctl.constant {
+            h = hc;
+        }
+        if let Some(dm) = ctl.dtmax {
+            h = h.min(dm);
+        }
+        let mut prev_err = [1.0f64; 2];
+        let mut t = t0;
+        let mut last_rejected = false;
+        for &stop in &stops {
+            while t < stop {
+                let hmin = 1e-13 * t.abs().max(1.0);
+                let mut hh = h;
+                let mut last = false;
+                if t + hh >= stop * (1.0 - 1e-14) || t + hh >= stop {
+                    hh = stop - t;
+                    last = true;
+                } else if t + 2.0 * hh > stop {
+                    hh = (stop - t) / 2.0;
+                }
+                if res.steps + res.rejected > o.max_steps {
+                    return Err(CoreError::SolveFailed { lane: None, reason: "too many steps".into(), time: t });
+                }
+                if o.record_stages && !o.legacy_sdirk4 && w.stage_save.is_none() {
+                    w.stage_save = Some(vec![vec![[0.0; W]; self.n_states()]; tab.s]);
+                }
+                let step = if o.legacy_sdirk4 { self.try_step(&mut w, t, hh, o) } else { self.try_step_rk(&mut w, t, hh, o, &tab) };
+                match step {
+                    Err(bad) => {
+                        res.newton_failures += 1;
+                        res.rejected += 1;
+                        h = hh * 0.25;
+                        last_rejected = true;
+                        if h < hmin || ctl.constant.is_some() {
+                            let lane = bad.iter().position(|&b| b);
+                            return Err(CoreError::SolveFailed {
+                                lane,
+                                reason: "Newton failed at the smallest step".into(),
+                                time: t,
+                            });
+                        }
+                    }
+                    Ok(err) => {
+                        let em = if ctl.constant.is_some() { 0.0 } else { err.iter().copied().fold(0.0f64, f64::max) };
+                        let accept = em <= 1.0;
+                        let mut fac = if ctl.constant.is_some() {
+                            1.0
+                        } else {
+                            ctl.factor(em, prev_err, accept, last_rejected, tab.err_order)
+                        };
+                        if accept {
+                            if o.record_states > 0 && res.steps % o.record_states == 0 {
+                                res.step_y.push((res.steps, w.y.clone()));
+                            }
+                            for i in 0..self.n_states() {
+                                w.y[i] = w.r[self.state_regs[i] as usize];
+                            }
+                            if o.record_steps {
+                                res.step_log.push((t, hh));
+                            }
+                            if let Some(sv) = w.stage_save.as_ref().filter(|_| o.record_stages) {
+                                // the stages, then the step's end state (before any event at the step's end)
+                                let mut st = sv.clone();
+                                st.push(w.y.clone());
+                                res.step_stages.push(st);
+                            }
+                            t = if last { stop } else { t + hh };
+                            res.steps += 1;
+                            if ctl.constant.is_none() {
+                                prev_err = [if em > 0.0 && em.is_finite() { em } else { 1.0 }, prev_err[0]];
+                            }
+                            let _ = &mut fac;
+                            last_rejected = false;
+                            h = if let Some(hc) = ctl.constant {
+                                hc
+                            } else if last && fac >= 1.0 {
+                                h.max(hh * fac)
+                            } else {
+                                hh * fac
+                            };
+                            if let Some(dm) = ctl.dtmax {
+                                h = h.min(dm);
+                            }
+                        } else {
+                            res.rejected += 1;
+                            h = hh * fac;
+                            last_rejected = true;
+                            if h < hmin {
+                                let lane = err.iter().position(|&e| e > 1.0);
+                                return Err(CoreError::SolveFailed {
+                                    lane,
+                                    reason: "step size below its minimum (error test)".into(),
+                                    time: t,
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+            self.at_stop(&mut w, stop, changes, &mut next_change, &ev_time, &mut fired);
+            while next_out < times.len() && times[next_out] <= stop {
+                record(&w, &mut res);
+                next_out += 1;
+            }
+        }
+        if o.record_states > 0 {
+            res.step_y.push((res.steps, w.y.clone()));
+        }
+        res.jac_evals = w.jac_evals;
+        res.newton_iters = w.newton_iters;
+        res.factor_secs = w.factor_secs;
+        Ok(res)
+    }
+
+    /// At a stop (the registers hold the states at `stop` with their assignments): apply the timed changes due and
+    /// fire the events due. Returns whether anything changed (a discontinuity: factors are dropped, `w.y` updated).
+    pub(crate) fn at_stop<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        stop: f64,
+        changes: &[(f64, Vec<(usize, [f64; W])>)],
+        next_change: &mut usize,
+        ev_time: &[[f64; W]],
+        fired: &mut [[bool; W]],
+    ) -> bool {
+        w.r[0] = splat(stop);
+        let mut changed = false;
+        while *next_change < changes.len() && changes[*next_change].0 <= stop {
+            for &(i, v) in &changes[*next_change].1 {
+                w.r[self.const_regs[i] as usize] = v;
+            }
+            *next_change += 1;
+            changed = true;
+        }
+        if changed {
+            self.refresh(w);
+            w.have.iter_mut().for_each(|v| *v = false);
+        }
+        if self.events_at(w, stop, ev_time, fired, false) {
+            w.have.iter_mut().for_each(|v| *v = false);
+            for i in 0..self.n_states() {
+                w.y[i] = w.r[self.state_regs[i] as usize];
+            }
+            changed = true;
+        }
+        changed
+    }
+
+    /// Fire the events due at `t` (per lane); returns whether any fired. The registers then hold the new values
+    /// with every assignment re-evaluated.
+    pub(crate) fn events_at<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        t: f64,
+        ev_time: &[[f64; W]],
+        fired: &mut [[bool; W]],
+        at_start: bool,
+    ) -> bool {
+        if self.events.is_empty() {
+            return false;
+        }
+        let mut any = false;
+        let mut due: Vec<[bool; W]> = vec![[false; W]; self.events.len()];
+        for (e, ev) in self.events.iter().enumerate() {
+            for q in 0..W {
+                let te = ev_time[e][q];
+                let fire = if at_start {
+                    let true_now = match ev.kind {
+                        TriggerKind::Rising => te <= t,
+                        TriggerKind::Falling => t < te,
+                    };
+                    true_now && !ev.initial_value
+                } else {
+                    ev.kind == TriggerKind::Rising && te == t
+                };
+                if fire && !fired[e][q] {
+                    due[e][q] = true;
+                    fired[e][q] = true;
+                    any = true;
+                }
+            }
+        }
+        if !any {
+            return false;
+        }
+        // values of every due event from the state before any of them (use values from trigger time)
+        let mut vals: Vec<Vec<[f64; W]>> = Vec::new();
+        for ev in &self.events {
+            lanes::eval::<W>(&ev.value_tape, &mut w.r);
+            vals.push(ev.assign.iter().map(|&(_, v)| w.r[v as usize]).collect());
+        }
+        for (e, ev) in self.events.iter().enumerate() {
+            for (k, &(target, _)) in ev.assign.iter().enumerate() {
+                let mut cur = w.r[target as usize];
+                for q in 0..W {
+                    if due[e][q] {
+                        cur[q] = vals[e][k][q];
+                    }
+                }
+                w.r[target as usize] = cur;
+            }
+        }
+        self.refresh(w);
+        let _ = &self.events.iter().map(|e| &e.id).count();
+        true
+    }
+}
