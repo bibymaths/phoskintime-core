@@ -130,6 +130,13 @@
   gates/results/g1_random_bdf.json`, log `runs/g1_074_bdf.log`), then `bench/sim_methods.py` (sdirk4, kencarp5, bdf,
   lsoda; 7 interleaved rounds; `runs/bench/sim_methods.json`). For the release choice of the simulation default.
   Early: BDF at rtol 1e-8 fails sequential (10 of 101 draws, 1.8e-5), which passes on the default method.
+- G1 rule amended (owner, 2026-12-24; `1badf83`, review fixes `9939c74`): `max_t |core - ref| <= 1e-6 max_t |ref| + atol_ref`.
+  The running gates `g1ss3` and `g1bdf` scored their first mechanisms under the old rule: rescore each result file once
+  (`python3 gates/g1_rescore.py FILE`) before reading or committing it. Default start rescored: kinase_complex fail (8
+  draws), methylation_chain undetermined (3 draws).
+- tmux `g1def`: waits for the timing (`runs/bench/sim_methods.log` done), then G1 default start on `76740e6` with the
+  current script (`--work runs/g1_074_v2 --out runs/g1_074_v2.json`): settles methylation_chain; replaces
+  `gates/results/g1_random.json` if it is the full run.
 - tmux `g1ss3`: G1 steady_state_all on `76740e6` (binary copy `runs/pktcore-run-76740e6` via PKTCORE_GATE_BIN, so
   the BDF gate's `target/release` binary is untouched), work `runs/g1_074_steady_v3`, out
   `gates/results/g1_random_steady.json`, log `runs/g1_074_steady_v3.log`. Replaces `g1ss2` (on `2740fe2`, stopped at
