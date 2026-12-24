@@ -17,13 +17,19 @@
 //! objective keeps mu and the truncation of the members' priors to their bounds, so the two agree only where the
 //! bounds are far from the priors (`docs/INTEGRATION.md`). A fixed member is accepted (its score is a constant).
 //!
+//! Conditions (PEtab's condition table): `conditions` give numeric values of model constants that are not in the
+//! parameter table; a measurement names its simulation `condition` and, optionally, its `preequilibration`
+//! condition (the run starts at the rest state under that condition's values, see
+//! [`pkt_sim::solver::PreEquilibration`], then takes its own condition's). Every distinct pair is one experiment,
+//! simulated on its own; the residuals stay in measurement order. Without conditions there is one experiment.
+//!
 //! The estimated parameters `x` are on their parameter scale (lin, log = ln, log10), as the optimizer sees them.
 //! Observables and noise compile as assignments of the model (`__obs<i>`, `__noise<i>`), so their derivatives come
 //! from the same tapes as the states'.
 
 use pkt_model::error::CoreError;
 use pkt_model::model::{Assign, Model};
-use pkt_sim::solver::{Compiled, SimOptions};
+use pkt_sim::solver::{Compiled, PreEquilibration, SimOptions};
 use serde::Deserialize;
 
 pub const FORMAT: &str = "phoskintime-core-problem/1";
@@ -105,6 +111,18 @@ struct MeasJson {
     observable: String,
     time: f64,
     value: f64,
+    #[serde(default)]
+    condition: Option<String>,
+    #[serde(default)]
+    preequilibration: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CondJson {
+    id: String,
+    /// model constant -> value
+    constants: std::collections::BTreeMap<String, f64>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -122,6 +140,23 @@ struct ProblemJson {
     /// pairs `[a, b, rho]` of the correlation of the normal scores of normal priors
     #[serde(default)]
     prior_correlation: Vec<(String, String, f64)>,
+    #[serde(default)]
+    conditions: Vec<CondJson>,
+    /// acceptance of a pre-equilibrated rest state (max |dy/dt|), default 1e-10
+    #[serde(default)]
+    preequilibration_tol: Option<f64>,
+}
+
+/// One experiment: its condition's constant values, its pre-equilibration, its output times.
+#[derive(Debug, Clone)]
+pub struct Experiment {
+    pub condition: Option<String>,
+    pub preequilibration_condition: Option<String>,
+    /// (constant index, value) of the simulation condition
+    pub overrides: Vec<(usize, f64)>,
+    pub preequilibration: Option<PreEquilibration>,
+    /// sorted, with t0
+    pub times: Vec<f64>,
 }
 
 /// The correlated normal priors of a problem: the members (indices into `params`, table order), the rows of the
@@ -169,6 +204,8 @@ pub struct Param {
 #[derive(Debug, Clone, Copy)]
 struct Meas {
     obs: usize,
+    /// experiment, and the index into its times
+    exp: usize,
     time: usize,
     y: f64,
 }
@@ -178,7 +215,9 @@ pub struct Problem {
     pub params: Vec<Param>,
     /// indices into `params` of the estimated parameters (the order of x)
     pub est: Vec<usize>,
+    /// every output time of every experiment (sorted, with t0)
     pub times: Vec<f64>,
+    pub experiments: Vec<Experiment>,
     pub t0: f64,
     /// observable registers, then noise registers
     sel: Vec<u32>,
@@ -275,6 +314,9 @@ impl Problem {
             });
         }
         let est: Vec<usize> = (0..params.len()).filter(|&i| params[i].estimate).collect();
+        if let Some(m) = p.measurements.iter().find(|m| !m.time.is_finite() || !m.value.is_finite()) {
+            return Err(CoreError::Input(format!("a measurement of '{}' with a time or value that is not finite", m.observable)));
+        }
         let mut times: Vec<f64> = p.measurements.iter().map(|m| m.time).collect();
         times.push(p.t0);
         times.sort_by(|a, b| a.partial_cmp(b).unwrap());
@@ -282,15 +324,24 @@ impl Problem {
         if times.first().is_some_and(|&t| t < p.t0) {
             return Err(CoreError::Input("a measurement before t0".into()));
         }
+        let pre_tol = p.preequilibration_tol.unwrap_or(1e-10);
+        let (mut experiments, exp_of) = experiments(&p, &compiled, &params, pre_tol)?;
+        for (e, ex) in experiments.iter_mut().enumerate() {
+            let mut t: Vec<f64> = p.measurements.iter().zip(&exp_of).filter(|(_, &k)| k == e).map(|(m, _)| m.time).collect();
+            t.push(p.t0);
+            t.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            t.dedup();
+            ex.times = t;
+        }
         let obs_index: std::collections::HashMap<&str, usize> =
             p.model.observables.iter().enumerate().map(|(i, o)| (o.id.as_str(), i)).collect();
         let mut meas = Vec::with_capacity(p.measurements.len());
-        for x in &p.measurements {
+        for (x, &exp) in p.measurements.iter().zip(&exp_of) {
             let obs = *obs_index
                 .get(x.observable.as_str())
                 .ok_or_else(|| CoreError::Invalid(format!("measurement of unknown observable '{}'", x.observable)))?;
-            let time = times.binary_search_by(|t| t.partial_cmp(&x.time).unwrap()).unwrap();
-            meas.push(Meas { obs, time, y: x.value });
+            let time = experiments[exp].times.binary_search_by(|t| t.partial_cmp(&x.time).unwrap()).unwrap();
+            meas.push(Meas { obs, exp, time, y: x.value });
         }
         let mut sel = vec![];
         for i in 0..nobs {
@@ -323,8 +374,8 @@ impl Problem {
             prior_rows.extend(c.rows.iter().cloned());
         }
         Ok(Problem {
-            compiled, params, est, times, t0: p.t0, sel, transform, obs_ids, meas, base, reference: p.reference, correlated,
-            col, member, prior_rows,
+            compiled, params, est, times, experiments, t0: p.t0, sel, transform, obs_ids, meas, base, reference: p.reference,
+            correlated, col, member, prior_rows,
         })
     }
 
@@ -407,13 +458,14 @@ impl Problem {
 
     /// Residuals and terms from the observables and noise at the measurement times (`out[t][j]`, observables then
     /// noise) and x.
-    fn terms(&self, out: &[Vec<f64>], x: &[f64]) -> Eval {
+    fn terms(&self, outs: &[Vec<Vec<f64>>], x: &[f64]) -> Eval {
         let nobs = self.transform.len();
         let ln2pi = (2.0 * std::f64::consts::PI).ln();
         let mut r = Vec::with_capacity(self.n_residuals());
         let (mut data, mut prior, mut nll) = (0.0, 0.0, 0.0);
         let mut by_obs = vec![0.0; nobs];
         for m in &self.meas {
+            let out = &outs[m.exp];
             let h = out[m.time][m.obs];
             let sigma = out[m.time][nobs + m.obs];
             let tr = self.transform[m.obs];
@@ -475,23 +527,41 @@ impl Problem {
         (0..self.params.len()).filter(|&i| self.params[i].prior.is_some()).collect()
     }
 
-    /// Residuals and objective terms at x.
-    pub fn evaluate(&self, x: &[f64], o: &SimOptions) -> Result<Eval, CoreError> {
-        let c: Vec<[f64; 1]> = self.constants(x).iter().map(|&v| [v]).collect();
-        let o = SimOptions { t0: self.t0, ..o.clone() };
-        let res = self.compiled.simulate::<1>(Some(&c), &self.times, &self.sel, &o)?;
-        if let Some(e) = &res.lane_errors[0] {
-            return Err(CoreError::SolveFailed { lane: Some(0), reason: e.clone(), time: 0.0 });
+    /// The model's constants of experiment `e` at x: `constants(x)` with its condition's values.
+    pub fn experiment_constants(&self, e: usize, x: &[f64]) -> Vec<f64> {
+        let mut c = self.constants(x);
+        for &(i, v) in &self.experiments[e].overrides {
+            c[i] = v;
         }
-        let out: Vec<Vec<f64>> = res.values.iter().map(|row| row.iter().map(|v| v[0]).collect()).collect();
-        Ok(self.terms(&out, x))
+        c
     }
 
-    /// The simulation behind `evaluate` (statistics: steps, rejections, Newton iterations, factor time).
-    pub fn simulate_x(&self, x: &[f64], o: &SimOptions) -> Result<pkt_sim::solver::SimResult<1>, CoreError> {
-        let c: Vec<[f64; 1]> = self.constants(x).iter().map(|&v| [v]).collect();
-        let o = SimOptions { t0: self.t0, ..o.clone() };
-        self.compiled.simulate::<1>(Some(&c), &self.times, &self.sel, &o)
+    /// The simulation options of experiment `e`: t0 and its pre-equilibration.
+    fn experiment_options(&self, e: usize, o: &SimOptions) -> SimOptions {
+        SimOptions { t0: self.t0, preequilibration: self.experiments[e].preequilibration.clone(), ..o.clone() }
+    }
+
+    /// Residuals and objective terms at x.
+    pub fn evaluate(&self, x: &[f64], o: &SimOptions) -> Result<Eval, CoreError> {
+        let mut outs = Vec::with_capacity(self.experiments.len());
+        for res in self.simulate_x(x, o)? {
+            if let Some(e) = &res.lane_errors[0] {
+                return Err(CoreError::SolveFailed { lane: Some(0), reason: e.clone(), time: 0.0 });
+            }
+            outs.push(res.values.iter().map(|row| row.iter().map(|v| v[0]).collect()).collect());
+        }
+        Ok(self.terms(&outs, x))
+    }
+
+    /// The simulations behind `evaluate`, one per experiment (statistics: steps, rejections, Newton iterations,
+    /// factor time).
+    pub fn simulate_x(&self, x: &[f64], o: &SimOptions) -> Result<Vec<pkt_sim::solver::SimResult<1>>, CoreError> {
+        (0..self.experiments.len())
+            .map(|e| {
+                let c: Vec<[f64; 1]> = self.experiment_constants(e, x).iter().map(|&v| [v]).collect();
+                self.compiled.simulate::<1>(Some(&c), &self.experiments[e].times, &self.sel, &self.experiment_options(e, o))
+            })
+            .collect()
     }
 
     /// Residuals at W parameter vectors in one batch (lanes): `xs[k][q]` is x_k of lane q. Failed lanes: None.
@@ -503,16 +573,25 @@ impl Problem {
                 c[p.constant][q] = p.scale.unscale(xs[k][q]);
             }
         }
-        let o = SimOptions { t0: self.t0, ..o.clone() };
-        let res = self.compiled.simulate::<W>(Some(&c), &self.times, &self.sel, &o)?;
+        let mut per = Vec::with_capacity(self.experiments.len());
+        for (e, ex) in self.experiments.iter().enumerate() {
+            let mut ce = c.clone();
+            for &(i, v) in &ex.overrides {
+                ce[i] = [v; W];
+            }
+            per.push(self.compiled.simulate::<W>(Some(&ce), &ex.times, &self.sel, &self.experiment_options(e, o))?);
+        }
         Ok((0..W)
             .map(|q| {
-                if res.lane_errors[q].is_some() {
+                if per.iter().any(|res| res.lane_errors[q].is_some()) {
                     return None;
                 }
-                let out: Vec<Vec<f64>> = res.values.iter().map(|row| row.iter().map(|v| v[q]).collect()).collect();
+                let outs: Vec<Vec<Vec<f64>>> = per
+                    .iter()
+                    .map(|res| res.values.iter().map(|row| row.iter().map(|v| v[q]).collect()).collect())
+                    .collect();
                 let x: Vec<f64> = xs.iter().map(|v| v[q]).collect();
-                Some(self.terms(&out, &x))
+                Some(self.terms(&outs, &x))
             })
             .collect())
     }
@@ -520,16 +599,27 @@ impl Problem {
     /// Residuals and their Jacobian (row-major, n_residuals x n_x) at x: forward sensitivities with W directions
     /// on the lanes per sweep.
     pub fn jacobian<const W: usize>(&self, x: &[f64], o: &SimOptions) -> Result<(Eval, Vec<f64>), CoreError> {
-        let consts = self.constants(x);
         let which: Vec<usize> = self.est.iter().map(|&i| self.params[i].constant).collect();
-        let o = SimOptions { t0: self.t0, ..o.clone() };
-        let (out, d) = self.compiled.jacobian_lanes::<W>(&consts, &which, &self.times, &self.sel, &o)?;
-        let ev = self.terms(&out, x);
+        let mut outs = Vec::with_capacity(self.experiments.len());
+        let mut ds = Vec::with_capacity(self.experiments.len());
+        for e in 0..self.experiments.len() {
+            let (out, d) = self.compiled.jacobian_lanes::<W>(
+                &self.experiment_constants(e, x),
+                &which,
+                &self.experiments[e].times,
+                &self.sel,
+                &self.experiment_options(e, o),
+            )?;
+            outs.push(out);
+            ds.push(d);
+        }
+        let ev = self.terms(&outs, x);
         let nobs = self.transform.len();
         let n = self.est.len();
         let mut jac = vec![0.0; ev.residuals.len() * n];
         let dlin: Vec<f64> = self.est.iter().enumerate().map(|(k, &i)| self.params[i].scale.dunscale(x[k])).collect();
         for (row, m) in self.meas.iter().enumerate() {
+            let (out, d) = (&outs[m.exp], &ds[m.exp]);
             let h = out[m.time][m.obs];
             let sigma = out[m.time][nobs + m.obs];
             let tr = self.transform[m.obs];
@@ -671,4 +761,100 @@ fn correlation(params: &[Param], pairs: &[(String, String, f64)]) -> Result<Opti
     // Σ ln L_ii in table order
     let log_det_l = log_det_l.iter().sum();
     Ok(Some(Correlated { members, rows: row_of, log_det_l }))
+}
+
+/// The experiments of a problem and each measurement's experiment: one per distinct (condition,
+/// pre-equilibration condition) pair, in order of first appearance; one without conditions. Conditions set model
+/// constants that are not parameters of the table, by number.
+fn experiments(
+    p: &ProblemJson,
+    compiled: &Compiled,
+    params: &[Param],
+    pre_tol: f64,
+) -> Result<(Vec<Experiment>, Vec<usize>), CoreError> {
+    use std::collections::HashMap;
+    if p.conditions.is_empty() {
+        if p.measurements.iter().any(|m| m.condition.is_some() || m.preequilibration.is_some()) {
+            return Err(CoreError::Invalid("a measurement names a condition, the problem has no conditions".into()));
+        }
+        let one = Experiment { condition: None, preequilibration_condition: None, overrides: vec![], preequilibration: None, times: vec![] };
+        return Ok((vec![one], vec![0; p.measurements.len()]));
+    }
+    if !(pre_tol > 0.0 && pre_tol.is_finite()) {
+        return Err(CoreError::Invalid(format!("preequilibration_tol {pre_tol} must be > 0")));
+    }
+    let const_index: HashMap<&str, usize> = compiled.const_ids.iter().enumerate().map(|(i, c)| (c.as_str(), i)).collect();
+    let mut conds: HashMap<&str, Vec<(usize, f64)>> = HashMap::new();
+    for c in &p.conditions {
+        let mut ov = Vec::with_capacity(c.constants.len());
+        for (id, &v) in &c.constants {
+            let &i = const_index
+                .get(id.as_str())
+                .ok_or_else(|| CoreError::Invalid(format!("condition '{}': '{id}' is not a constant of the model", c.id)))?;
+            if params.iter().any(|q| q.constant == i) {
+                return Err(CoreError::Invalid(format!(
+                    "condition '{}': '{id}' is a parameter of the table (a condition sets constants that are not)",
+                    c.id
+                )));
+            }
+            if !v.is_finite() {
+                return Err(CoreError::Invalid(format!("condition '{}': '{id}' = {v} is not finite", c.id)));
+            }
+            ov.push((i, v));
+        }
+        if conds.insert(c.id.as_str(), ov).is_some() {
+            return Err(CoreError::Invalid(format!("condition '{}' is listed twice", c.id)));
+        }
+    }
+    let only = (p.conditions.len() == 1).then(|| p.conditions[0].id.clone());
+    let mut key_of: HashMap<(String, Option<String>), usize> = HashMap::new();
+    let mut exps: Vec<Experiment> = vec![];
+    let mut exp_of = Vec::with_capacity(p.measurements.len());
+    for m in &p.measurements {
+        let sim = m
+            .condition
+            .clone()
+            .or_else(|| only.clone())
+            .ok_or_else(|| CoreError::Invalid(format!("a measurement of '{}' names no condition", m.observable)))?;
+        let key = (sim.clone(), m.preequilibration.clone());
+        if let Some(&e) = key_of.get(&key) {
+            exp_of.push(e);
+            continue;
+        }
+        let ov = conds
+            .get(sim.as_str())
+            .ok_or_else(|| CoreError::Invalid(format!("measurement condition '{sim}' is not in the conditions")))?;
+        let preequilibration = match &m.preequilibration {
+            None => None,
+            Some(pc) => {
+                let pov = conds
+                    .get(pc.as_str())
+                    .ok_or_else(|| CoreError::Invalid(format!("pre-equilibration condition '{pc}' is not in the conditions")))?;
+                // the rest phase: the pre-equilibration condition's values, and the model's own values of the
+                // constants only the simulation condition sets
+                let mut constants: Vec<(usize, f64)> = pov.clone();
+                for &(i, _) in ov {
+                    if !constants.iter().any(|&(j, _)| j == i) {
+                        constants.push((i, compiled.const_default[i]));
+                    }
+                }
+                constants.sort_by_key(|&(i, _)| i);
+                Some(PreEquilibration { constants, tol: pre_tol })
+            }
+        };
+        key_of.insert(key, exps.len());
+        exp_of.push(exps.len());
+        exps.push(Experiment {
+            condition: Some(sim),
+            preequilibration_condition: m.preequilibration.clone(),
+            overrides: ov.clone(),
+            preequilibration,
+            times: vec![],
+        });
+    }
+    if exps.is_empty() {
+        let one = Experiment { condition: only, preequilibration_condition: None, overrides: vec![], preequilibration: None, times: vec![] };
+        exps.push(one);
+    }
+    Ok((exps, exp_of))
 }

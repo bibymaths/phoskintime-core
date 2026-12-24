@@ -369,10 +369,24 @@ impl Compiled {
         let mut w = self.work::<W>();
         let mut w1 = self.work::<1>();
         let reads = if bcast { self.tangent_reads() } else { vec![] };
-        // initial tangents: through the initial assignments
-        self.start(&mut w, Some(&c), o.t0)?;
-        if bcast {
-            self.start(&mut w1, Some(&c1), o.t0)?;
+        // initial tangents: through the initial assignments (under a pre-equilibration's overrides)
+        let rest = self.rest_phase(o)?;
+        if let Some(pre) = &o.preequilibration {
+            if let Some(&(i, _)) = pre.constants.iter().find(|&&(i, _)| dirs.iter().any(|d| d.contains(&Some(i)))) {
+                return Err(CoreError::unsupported(
+                    "forward sensitivities of a constant the pre-equilibration overrides",
+                    &self.const_ids[i],
+                ));
+            }
+            self.start(&mut w, Some(&self.pre_consts(&c, pre)), o.t0)?;
+            if bcast {
+                self.start(&mut w1, Some(&self.pre_consts(&c1, pre)), o.t0)?;
+            }
+        } else {
+            self.start(&mut w, Some(&c), o.t0)?;
+            if bcast {
+                self.start(&mut w1, Some(&c1), o.t0)?;
+            }
         }
         let nd = self.discrete_regs.len();
         let mut sd: Vec<Vec<[f64; W]>> = vec![vec![[0.0; W]; nd]; np];
@@ -385,9 +399,22 @@ impl Compiled {
             }
         }
         // a steady-state start: the tangents of the rest state the forward run started from
-        if let Some(spec) = &self.steady {
+        if let Some((t_hold, _)) = rest {
             let y_rest = state_at(0).ok_or_else(|| CoreError::Input("internal: start not recorded".into()))?;
-            self.steady_tan(&mut w, spec.t_hold, &y_rest, &mut s, &sd, dirs)?;
+            self.steady_tan(&mut w, t_hold, &y_rest, &mut s, &sd, dirs)?;
+            if let Some(pre) = &o.preequilibration {
+                // the run's constants back; the tangents of the constants are the seeds (unchanged)
+                for &(i, _) in &pre.constants {
+                    w.r[self.const_regs[i] as usize] = c[i];
+                    if bcast {
+                        w1.r[self.const_regs[i] as usize] = c1[i];
+                    }
+                }
+                lanes::eval::<W>(&self.const_tape, &mut w.r);
+                if bcast {
+                    lanes::eval::<1>(&self.const_tape, &mut w1.r);
+                }
+            }
             self.eval_at(&mut w, o.t0, &y_rest);
             if bcast {
                 let y1: Vec<[f64; 1]> = y_rest.iter().map(|v| [v[0]]).collect();
