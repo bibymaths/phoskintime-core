@@ -1,8 +1,12 @@
 # GATES — status
 
 Tolerances: `ACCEPTANCE.md` (fixed before measuring; protocol details added later are listed there, none changes
-a tolerance). Status is `pass`, `fail` or `not run`; each with its command and result file. Unit tests passing is
-not validation.
+a tolerance, except the owner amendments listed there with what was measured before them). Status is `pass`, `fail`
+or `not run`; each with its command and result file. Unit tests passing is not validation.
+
+**G1 reference amended (owner, 2026-12-24):** libroadrunner at rtol = atol = 1e-12 (was 1e-10; at 1e-10 it was
+1–4e-6 off on kinase_complex), floor = the larger of the two runs' atol (1e-10). The G1 rows below were made at the
+1e-10 reference; they stand as recorded until the reruns at 1e-12 replace them.
 
 Reference: PhosKinTime **v0.7.4** (`aed9450`, released; `.ref-env-074`, the `.ref-env` pins otherwise) for every
 gate (owner, 2026-12-23). G1 is being rerun against it (the v0.7.3 results are kept under `runs/`, not gates).

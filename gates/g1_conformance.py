@@ -2,13 +2,14 @@
 
 For every golden model and every scenario of its experiments:
 
-- reference: libroadrunner (CVODE) at rtol = atol = 1e-10 (ACCEPTANCE.md G1), run segment-wise between the
+- reference: libroadrunner (CVODE) at rtol = atol = 1e-12 (ACCEPTANCE.md G1), run segment-wise between the
   timed changes exactly as ``phoskintime.networkmodel.sim.conformance.simulate_roadrunner`` does (only the
   tolerances differ: PhosKinTime's suite uses rtol 1e-10, atol 1e-12);
 - core: the scenario's SBML (``apply_structure``) converted to ``phoskintime-core-model/1``, the parameter changes
   (``parameter_changes``) given as constants and timed changes, at the core's default tolerances;
 - pass per trajectory (one reported variable of one scenario): ``max_t |core - ref| <= 1e-6 * max_t |ref| + atol``,
-  atol the reference's absolute tolerance (ACCEPTANCE.md G1, owner amendment 2026-12-24).
+  atol the larger of the reference's and the core's absolute tolerances (ACCEPTANCE.md G1, owner amendments
+  2026-12-24).
 
 Also reported, not gated: the reference against the suite's stored ``*.reference.csv`` (rtol 1e-10, atol 1e-12).
 
@@ -32,10 +33,12 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python"))
 
-REF_RTOL = REF_ATOL = 1e-10
+# ACCEPTANCE.md G1 (owner amendments 2026-12-24): reference at rtol = atol = 1e-12;
+# max_t |core - ref| <= TOL_REL max_t |ref| + TOL_ABS, TOL_ABS the larger of the two runs' absolute tolerances
+REF_RTOL = REF_ATOL = 1e-12
+CORE_ATOL = 1e-10  # the core's default atol, which this gate runs at; a run reporting another atol fails
 TOL_REL = 1e-6
-# ACCEPTANCE.md G1 (owner amendment 2026-12-24): max_t |core - ref| <= TOL_REL max_t |ref| + TOL_ABS
-TOL_ABS = REF_ATOL
+TOL_ABS = max(REF_ATOL, CORE_ATOL)
 CORE_RUN = ROOT / "target" / "release" / "pktcore-run"
 
 
@@ -46,7 +49,7 @@ def reference(model, sbml: str, before: dict, timed: list, times: list, variable
     rr = roadrunner.RoadRunner(sbml)
     rr.integrator.relative_tolerance = REF_RTOL
     rr.integrator.absolute_tolerance = REF_ATOL
-    rr.integrator.maximum_num_steps = 100000
+    rr.integrator.maximum_num_steps = 10**7
     for pid, v in before.items():
         rr.setValue(pid, v)
     cuts = [(t, v) for t, v in timed if t < times[-1]]
@@ -99,7 +102,7 @@ def main() -> int:
         "tolerance": {"rel_of_max": TOL_REL, "abs": TOL_ABS,
                       "rule": "max_t |core - ref| <= rel_of_max * max_t |ref| + abs"},
         "reference": {"engine": "libroadrunner", "version": version("libroadrunner"), "rtol": REF_RTOL,
-                      "atol": REF_ATOL},
+                      "atol": REF_ATOL}, "core_atol": CORE_ATOL,
         "phoskintime": version("phoskintime"),
         "core_binary_sha256": hashlib.sha256(CORE_RUN.read_bytes()).hexdigest(),
         "machine": {"cpu": platform.processor() or platform.machine()},
@@ -155,6 +158,10 @@ def main() -> int:
                         record["cases"].append(case)
                         continue
                     record.setdefault("core", {k: out[k] for k in ("isa", "lanes", "rtol", "atol", "core_version")})
+                    if out["atol"] != CORE_ATOL:
+                        case.update(ok=False, error=f"core ran at atol {out['atol']}, the gate's floor assumes {CORE_ATOL}")
+                        record["cases"].append(case)
+                        continue
                     res = out["results"][0]
                     if not res["ok"]:
                         case.update(ok=False, error=res["error"])
