@@ -51,3 +51,4 @@ Notes
 - G2 Jacobian at θ_start: owner decision 2026-12-23 allows FD noise of the measured level (rule in ACCEPTANCE.md);
   the results before the decision stay in each file (`before_owner_decision`).
 - G1: owner decision 2026-12-23, the reference tolerance stays 1e-10 for every trajectory: the G1 fails stand.
+  Superseded 2026-12-24 (owner): reference at rtol = atol = 1e-12, floor = the larger of the two runs' atol (ACCEPTANCE.md).

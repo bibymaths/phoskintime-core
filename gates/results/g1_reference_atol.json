@@ -1,0 +1,365 @@
+{
+ "command": "python -I gates/g1_reference_check.py --atol-sweep --work runs/g1_074",
+ "note": "libroadrunner alone at each (rtol, atol), distance to rtol 1e-14 / atol 1e-20 relative to the trajectory's largest value, on the trajectories of gates/results/g1_reference_check.json",
+ "trajectories": 32,
+ "worst": {
+  "rtol 1e-10 atol 1e-10": 3.7598625528640845e-06,
+  "rtol 1e-12 atol 1e-10": 6.360607648509687e-06,
+  "rtol 1e-12 atol 1e-12": 4.413860786161533e-08,
+  "rtol 1e-12 atol 1e-14": 5.140582370024705e-10
+ },
+ "rows": [
+  {
+   "mechanism": "kinase_complex",
+   "draw": "draw001",
+   "variable": "Cx_P002_P_P007_S_7",
+   "reference": {
+    "rtol 1e-10 atol 1e-10": 1.4593424809225964e-06,
+    "rtol 1e-12 atol 1e-10": 9.61940146716495e-07,
+    "rtol 1e-12 atol 1e-12": 1.9022942450380404e-08,
+    "rtol 1e-12 atol 1e-14": 1.8984518751784535e-10
+   }
+  },
+  {
+   "mechanism": "kinase_complex",
+   "draw": "draw001",
+   "variable": "Cx_P002_P_P007_S_15",
+   "reference": {
+    "rtol 1e-10 atol 1e-10": 1.4593424920369526e-06,
+    "rtol 1e-12 atol 1e-10": 9.61940145868846e-07,
+    "rtol 1e-12 atol 1e-12": 1.9022940675385315e-08,
+    "rtol 1e-12 atol 1e-14": 1.898445027673951e-10
+   }
+  },
+  {
+   "mechanism": "kinase_complex",
+   "draw": "draw005",
+   "variable": "Cx_P001_P_P002_S_1",
+   "reference": {
+    "rtol 1e-10 atol 1e-10": 1.5564376136145391e-06,
+    "rtol 1e-12 atol 1e-10": 2.099817775016557e-06,
+    "rtol 1e-12 atol 1e-12": 2.3474246635386494e-08,
+    "rtol 1e-12 atol 1e-14": 2.839251500851247e-10
+   }
+  },
+  {
+   "mechanism": "kinase_complex",
+   "draw": "draw005",
+   "variable": "Cx_P002_P_P007_S_15",
+   "reference": {
+    "rtol 1e-10 atol 1e-10": 2.2739177706852063e-06,
+    "rtol 1e-12 atol 1e-10": 1.4609222953890746e-06,
+    "rtol 1e-12 atol 1e-12": 1.2779828783108515e-08,
+    "rtol 1e-12 atol 1e-14": 3.956579345028193e-11
+   }
+  },
+  {
+   "mechanism": "kinase_complex",
+   "draw": "draw009",
+   "variable": "Cx_P002_P_P001_S_6",
+   "reference": {
+    "rtol 1e-10 atol 1e-10": 1.6090510578987092e-06,
+    "rtol 1e-12 atol 1e-10": 2.8245538927092152e-06,
+    "rtol 1e-12 atol 1e-12": 4.4138607749285245e-08,
+    "rtol 1e-12 atol 1e-14": 5.140582370024705e-10
+   }
+  },
+  {
+   "mechanism": "kinase_complex",
+   "draw": "draw009",
+   "variable": "Cx_P002_P_P001_S_15",
+   "reference": {
+    "rtol 1e-10 atol 1e-10": 1.6090510578987092e-06,
+    "rtol 1e-12 atol 1e-10": 2.8245538927092152e-06,
+    "rtol 1e-12 atol 1e-12": 4.4138607749285245e-08,
+    "rtol 1e-12 atol 1e-14": 5.140581808374291e-10
+   }
+  },
+  {
+   "mechanism": "kinase_complex",
+   "draw": "draw009",
+   "variable": "Cx_P002_P_P001_S_23",
+   "reference": {
+    "rtol 1e-10 atol 1e-10": 1.6090510578987092e-06,
+    "rtol 1e-12 atol 1e-10": 2.8245538927092152e-06,
+    "rtol 1e-12 atol 1e-12": 4.4138607749285245e-08,
+    "rtol 1e-12 atol 1e-14": 5.140581808374291e-10
+   }
+  },
+  {
+   "mechanism": "kinase_complex",
+   "draw": "draw009",
+   "variable": "Cx_P002_P_P001_S_33",
+   "reference": {
+    "rtol 1e-10 atol 1e-10": 1.6090510578987092e-06,
+    "rtol 1e-12 atol 1e-10": 2.8245538927092152e-06,
+    "rtol 1e-12 atol 1e-12": 4.413860786161533e-08,
+    "rtol 1e-12 atol 1e-14": 5.140581808374291e-10
+   }
+  },
+  {
+   "mechanism": "kinase_complex",
+   "draw": "draw009",
+   "variable": "Cx_P001_P_P008_S_7",
+   "reference": {
+    "rtol 1e-10 atol 1e-10": 2.124465608168436e-06,
+    "rtol 1e-12 atol 1e-10": 2.1511246490297516e-06,
+    "rtol 1e-12 atol 1e-12": 3.036946234222111e-08,
+    "rtol 1e-12 atol 1e-14": 1.921590575722134e-10
+   }
+  },
+  {
+   "mechanism": "kinase_complex",
+   "draw": "draw009",
+   "variable": "Cx_P002_P_P008_S_7",
+   "reference": {
+    "rtol 1e-10 atol 1e-10": 2.3633004483602285e-06,
+    "rtol 1e-12 atol 1e-10": 4.771004786847339e-07,
+    "rtol 1e-12 atol 1e-12": 3.00037624008259e-08,
+    "rtol 1e-12 atol 1e-14": 1.5588815918673072e-10
+   }
+  },
+  {
+   "mechanism": "kinase_complex",
+   "draw": "draw011",
+   "variable": "Cx_P001_P_P002_S_1",
+   "reference": {
+    "rtol 1e-10 atol 1e-10": 3.7598625528640845e-06,
+    "rtol 1e-12 atol 1e-10": 3.914400643028164e-06,
+    "rtol 1e-12 atol 1e-12": 2.4807558522979047e-08,
+    "rtol 1e-12 atol 1e-14": 1.712522585499926e-10
+   }
+  },
+  {
+   "mechanism": "kinase_complex",
+   "draw": "draw023",
+   "variable": "Cx_P001_P_P007_S_7",
+   "reference": {
+    "rtol 1e-10 atol 1e-10": 1.3355949660620133e-06,
+    "rtol 1e-12 atol 1e-10": 9.203265200091727e-07,
+    "rtol 1e-12 atol 1e-12": 3.3920347543063465e-08,
+    "rtol 1e-12 atol 1e-14": 2.0436124145277043e-10
+   }
+  },
+  {
+   "mechanism": "kinase_complex",
+   "draw": "draw060",
+   "variable": "Cx_P001_P_P005_S_6",
+   "reference": {
+    "rtol 1e-10 atol 1e-10": 2.063340934687424e-06,
+    "rtol 1e-12 atol 1e-10": 2.258200978561879e-06,
+    "rtol 1e-12 atol 1e-12": 7.374485218455636e-09,
+    "rtol 1e-12 atol 1e-14": 1.244912608036615e-10
+   }
+  },
+  {
+   "mechanism": "kinase_complex",
+   "draw": "draw060",
+   "variable": "Cx_P001_P_P005_S_16",
+   "reference": {
+    "rtol 1e-10 atol 1e-10": 2.0633397359935663e-06,
+    "rtol 1e-12 atol 1e-10": 2.2582009734393707e-06,
+    "rtol 1e-12 atol 1e-12": 7.374485217588055e-09,
+    "rtol 1e-12 atol 1e-14": 1.244917626100051e-10
+   }
+  },
+  {
+   "mechanism": "kinase_complex",
+   "draw": "draw060",
+   "variable": "Cx_P002_P_P005_S_16",
+   "reference": {
+    "rtol 1e-10 atol 1e-10": 1.9825193433693013e-06,
+    "rtol 1e-12 atol 1e-10": 6.3606076392426605e-06,
+    "rtol 1e-12 atol 1e-12": 1.3499306819576047e-08,
+    "rtol 1e-12 atol 1e-14": 1.50653905995519e-10
+   }
+  },
+  {
+   "mechanism": "kinase_complex",
+   "draw": "draw060",
+   "variable": "Cx_P002_P_P005_S_25",
+   "reference": {
+    "rtol 1e-10 atol 1e-10": 1.9825192439602682e-06,
+    "rtol 1e-12 atol 1e-10": 6.360607648509687e-06,
+    "rtol 1e-12 atol 1e-12": 1.3499304564396914e-08,
+    "rtol 1e-12 atol 1e-14": 1.50653227454351e-10
+   }
+  },
+  {
+   "mechanism": "kinase_complex",
+   "draw": "draw060",
+   "variable": "Cx_P001_P_P005_S_35",
+   "reference": {
+    "rtol 1e-10 atol 1e-10": 2.0633393256220665e-06,
+    "rtol 1e-12 atol 1e-10": 2.2582009706605414e-06,
+    "rtol 1e-12 atol 1e-12": 7.374485279606913e-09,
+    "rtol 1e-12 atol 1e-14": 1.2449162502877092e-10
+   }
+  },
+  {
+   "mechanism": "kinase_complex",
+   "draw": "draw060",
+   "variable": "Cx_P001_P_P006_S_3",
+   "reference": {
+    "rtol 1e-10 atol 1e-10": 1.480923830747458e-06,
+    "rtol 1e-12 atol 1e-10": 2.732737134800132e-06,
+    "rtol 1e-12 atol 1e-12": 2.7878126829276252e-08,
+    "rtol 1e-12 atol 1e-14": 1.7632072260754476e-10
+   }
+  },
+  {
+   "mechanism": "kinase_complex",
+   "draw": "draw060",
+   "variable": "Cx_P002_P_P006_S_3",
+   "reference": {
+    "rtol 1e-10 atol 1e-10": 1.515969011043534e-06,
+    "rtol 1e-12 atol 1e-10": 4.4309447026377285e-06,
+    "rtol 1e-12 atol 1e-12": 2.7137855602435764e-08,
+    "rtol 1e-12 atol 1e-14": 2.055897217274208e-10
+   }
+  },
+  {
+   "mechanism": "kinase_complex",
+   "draw": "draw060",
+   "variable": "Cx_P001_P_P006_S_17",
+   "reference": {
+    "rtol 1e-10 atol 1e-10": 1.4809235807777989e-06,
+    "rtol 1e-12 atol 1e-10": 2.7327371292548604e-06,
+    "rtol 1e-12 atol 1e-12": 2.7878127361391647e-08,
+    "rtol 1e-12 atol 1e-14": 1.7632012019555972e-10
+   }
+  },
+  {
+   "mechanism": "kinase_complex",
+   "draw": "draw060",
+   "variable": "Cx_P002_P_P006_S_17",
+   "reference": {
+    "rtol 1e-10 atol 1e-10": 1.515968552865601e-06,
+    "rtol 1e-12 atol 1e-10": 4.430944957184012e-06,
+    "rtol 1e-12 atol 1e-12": 2.7137857294209117e-08,
+    "rtol 1e-12 atol 1e-14": 2.0558998799917326e-10
+   }
+  },
+  {
+   "mechanism": "kinase_complex",
+   "draw": "draw060",
+   "variable": "Cx_P001_P_P006_S_26",
+   "reference": {
+    "rtol 1e-10 atol 1e-10": 1.480923203922219e-06,
+    "rtol 1e-12 atol 1e-10": 2.7327371367752348e-06,
+    "rtol 1e-12 atol 1e-12": 2.787812746975181e-08,
+    "rtol 1e-12 atol 1e-14": 1.7632035700469074e-10
+   }
+  },
+  {
+   "mechanism": "kinase_complex",
+   "draw": "draw060",
+   "variable": "Cx_P002_P_P006_S_26",
+   "reference": {
+    "rtol 1e-10 atol 1e-10": 1.5159690923541115e-06,
+    "rtol 1e-12 atol 1e-10": 4.430944587153389e-06,
+    "rtol 1e-12 atol 1e-12": 2.7137855988759583e-08,
+    "rtol 1e-12 atol 1e-14": 2.0558976483709758e-10
+   }
+  },
+  {
+   "mechanism": "kinase_complex",
+   "draw": "draw060",
+   "variable": "Cx_P001_P_P006_S_31",
+   "reference": {
+    "rtol 1e-10 atol 1e-10": 1.4809231976362182e-06,
+    "rtol 1e-12 atol 1e-10": 2.7327371337616025e-06,
+    "rtol 1e-12 atol 1e-12": 2.7878127032609356e-08,
+    "rtol 1e-12 atol 1e-14": 1.7632047881165825e-10
+   }
+  },
+  {
+   "mechanism": "kinase_complex",
+   "draw": "draw060",
+   "variable": "Cx_P002_P_P006_S_31",
+   "reference": {
+    "rtol 1e-10 atol 1e-10": 1.5159687052049426e-06,
+    "rtol 1e-12 atol 1e-10": 4.430944722762598e-06,
+    "rtol 1e-12 atol 1e-12": 2.7137856631456923e-08,
+    "rtol 1e-12 atol 1e-14": 2.0558940702729136e-10
+   }
+  },
+  {
+   "mechanism": "kinase_complex",
+   "draw": "draw075",
+   "variable": "Cx_P001_P_P004_S_18",
+   "reference": {
+    "rtol 1e-10 atol 1e-10": 1.4655194302983493e-06,
+    "rtol 1e-12 atol 1e-10": 1.025495048070212e-06,
+    "rtol 1e-12 atol 1e-12": 1.3258014544343937e-08,
+    "rtol 1e-12 atol 1e-14": 2.626335215234948e-10
+   }
+  },
+  {
+   "mechanism": "kinase_complex",
+   "draw": "draw075",
+   "variable": "Cx_P001_P_P004_S_25",
+   "reference": {
+    "rtol 1e-10 atol 1e-10": 1.4655193186818996e-06,
+    "rtol 1e-12 atol 1e-10": 1.0254950547870137e-06,
+    "rtol 1e-12 atol 1e-12": 1.325801381930617e-08,
+    "rtol 1e-12 atol 1e-14": 2.62633517216441e-10
+   }
+  },
+  {
+   "mechanism": "kinase_complex",
+   "draw": "draw075",
+   "variable": "Cx_P001_P_P004_S_35",
+   "reference": {
+    "rtol 1e-10 atol 1e-10": 1.4655194625526147e-06,
+    "rtol 1e-12 atol 1e-10": 1.0254950435000938e-06,
+    "rtol 1e-12 atol 1e-12": 1.3258015036306155e-08,
+    "rtol 1e-12 atol 1e-14": 2.6263355425442853e-10
+   }
+  },
+  {
+   "mechanism": "kinase_complex",
+   "draw": "draw075",
+   "variable": "Cx_P001_P_P006_S_17",
+   "reference": {
+    "rtol 1e-10 atol 1e-10": 1.8237404487726105e-06,
+    "rtol 1e-12 atol 1e-10": 1.4748458616244994e-07,
+    "rtol 1e-12 atol 1e-12": 2.5029335822094552e-09,
+    "rtol 1e-12 atol 1e-14": 1.1429480505957819e-10
+   }
+  },
+  {
+   "mechanism": "kinase_complex",
+   "draw": "draw075",
+   "variable": "Cx_P001_P_P006_S_26",
+   "reference": {
+    "rtol 1e-10 atol 1e-10": 1.8237404849309274e-06,
+    "rtol 1e-12 atol 1e-10": 1.4748458691810863e-07,
+    "rtol 1e-12 atol 1e-12": 2.50293506076529e-09,
+    "rtol 1e-12 atol 1e-14": 1.1429488235133054e-10
+   }
+  },
+  {
+   "mechanism": "kinase_complex",
+   "draw": "draw075",
+   "variable": "Cx_P001_P_P006_S_31",
+   "reference": {
+    "rtol 1e-10 atol 1e-10": 1.8237404986571016e-06,
+    "rtol 1e-12 atol 1e-10": 1.4748459120252052e-07,
+    "rtol 1e-12 atol 1e-12": 2.50293364538551e-09,
+    "rtol 1e-12 atol 1e-14": 1.1429485507007964e-10
+   }
+  },
+  {
+   "mechanism": "kinase_complex",
+   "draw": "draw091",
+   "variable": "Cx_P002_P_P003_S_2",
+   "reference": {
+    "rtol 1e-10 atol 1e-10": 1.0092603058708326e-06,
+    "rtol 1e-12 atol 1e-10": 3.528731440018139e-07,
+    "rtol 1e-12 atol 1e-12": 1.1665844847281664e-08,
+    "rtol 1e-12 atol 1e-14": 9.26633078740649e-11
+   }
+  }
+ ]
+}
