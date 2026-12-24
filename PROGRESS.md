@@ -102,7 +102,15 @@
   - Fisher information + Laplace approximation, equilibrated rank decision, negative-curvature flag (`fae93dd`;
     not a gate: no reference comparison run);
   - reaction rates as outputs, `reg_of(reaction id)` (`d039b17`); derivatives of them refused;
-  - fix: an event at t0 assigning a state was integrated from the old value (`16a2eec`; no gate had one).
+  - fix: an event at t0 assigning a state was integrated from the old value (`16a2eec`; no gate had one);
+  - held-parameter fits (`fit_start_held`) and profile likelihoods, PhosKinTime's restart walk (`29a656e`);
+  - sample-matrix scans `Compiled::scan`: batches on lanes over threads, per-selection and pooled (Morris target)
+    reductions, failure flags, quantile bands (`43a45c0`); with it `simulate_changes` names every failing lane
+    (two failing samples in one batch failed the whole batch), and lane-less failures (multistep, Radau5, step
+    limits) are resolved per sample in a scan;
+  - correlated priors (`prior_correlation`, PhosKinTime's fixed_tau export; `037db0b`, `a22ad59`): the PEtab
+    problem as exported; PhosKinTime's own fixed_tau term keeps mu and the bounds' truncation, so they agree only
+    far from the bounds (`docs/INTEGRATION.md`). None of these is a gate: no reference comparison run.
 
 ## Running
 - tmux `g1v4ss`: G1 under v0.7.4, steady starts (methylation_chain and the rest still running; the default-start
@@ -119,13 +127,14 @@
   - PyO3 bindings;
   - ~~public RHS and Jacobian calls~~ (done); ~~Fisher, Laplace~~ (done; posterior.json writer, log-normal
     quantiles and prior contraction still to do, in the CLI or bindings);
-  - held-parameter refits;
-  - batched sample-matrix scans with reductions;
-  - posterior draws as lanes;
-  - correlated priors;
+  - ~~held-parameter refits, profiles~~ (done); ~~batched sample-matrix scans~~ (done; Morris / Sobol designs and
+    indices still to do);
+  - posterior draws as lanes (the scan takes draws as samples; draws from the Laplace covariance to add);
+  - ~~correlated priors~~ (done);
   - several conditions;
   - ~~reaction-rate outputs~~ (done; their sensitivities not yet).
-  - multistep (Radau5 / BDF / LSODA) failures carry no lane, so one failing set fails the whole batch there.
+  - multistep (Radau5 / BDF / LSODA) failures carry no lane, so one failing set fails the whole batch in
+    `simulate_changes` (the scan works around it per sample).
   Then the wasm host and exporter, then the native SBML reader (#1).
 - Web/serve (owner 2026-12-24): OPFS, cross-origin isolation (COOP/COEP/CORP), parallel Web Workers with SIMD, following
   `~/Documents/alignwave` (`cmd_serve.rs`, `alignwave-wasm`, `web/src/lib/{scheduler,opfs,isolation}.ts`, `docs/worker-protocol.md`).
