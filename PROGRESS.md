@@ -93,13 +93,20 @@
 - k1 (multi-site, 68 / 77 states, 132 / 141 parameters): distributive G2 objective 41/41 (3.7e-9), G3 pass
   (best -5.9e-8, rate 0.45 vs 0.35); combinatorial G2 objective 41/41 (4.5e-9), G3 pass (best -7.9e-8, rate
   0.35 vs 0.35), core multistart 112 s wall on 20 threads (reference 2001 s; not G4).
+- G2/G3 on k1s10 and the four multi-site k1 families with KenCarp5 + TRF and the Newton-floor binary
+  (`0e57fde`): G2 objective 41/41 each at 1e-6 (worst 2.5e-8), every Jacobian column passes at θ_start and the
+  reference best, G3 pass on all five (`GATES.md`; `gates/collect_g23.py` writes the result files).
+- Engine (2026-12-24), each reviewed by a subagent before its commit:
+  - point evaluation: `rhs`, `state_jacobian`, `values_at`, `initial_state`, `rest_state_at` (`c7f70bd`); tapes
+    keep zero tangents zero where a factor is not finite (a state at 0 gave NaN Jacobian rows / sensitivities);
+  - Fisher information + Laplace approximation, equilibrated rank decision, negative-curvature flag (`fae93dd`;
+    not a gate: no reference comparison run);
+  - reaction rates as outputs, `reg_of(reaction id)` (`d039b17`); derivatives of them refused;
+  - fix: an event at t0 assigning a state was integrated from the old value (`16a2eec`; no gate had one).
 
 ## Running
-- tmux `fitmatrix`: `bench/fit_matrix.sh` on k1s10 -> `runs/fit_matrix/k1s10/` (stage 1: 19 adaptive RK methods
-  with TRF; stage 2: TRF / BLM / L-BFGS-B / TNC with kencarp4, sdirk4 and the fastest stage-1 solver). Euler
-  (constant step only) and Radau5 / BDF / LSODA (no forward sensitivities, #9) cannot run a gradient fit.
-- tmux `g23_k1`, `g23_k1c`: Jacobian checks (G2) of k1 distributive and combinatorial (`runs/g23/`).
-- tmux `g1v4`, `g1v4ss`: G1 under v0.7.4 (default / steady starts), 15 of the families done. Default: fails
+- tmux `g1v4ss`: G1 under v0.7.4, steady starts (methylation_chain and the rest still running; the default-start
+  run `g1v4` is done). Default: fails
   combinatorial 3/101 (3.2e-6), kinase_complex 8/101 (3.8e-6). Steady: every family fails (mostly 1e-5..1e-4,
   outliers sequential, kinase_complex, drug_inhibitor); diagnosis under v0.7.3 (`gates/g1_steady_check.py`):
   PhosKinTime's rest state accepted at max|f| <= 1e-8 with slow modes ~3e-4. Rerun the diagnoses on v0.7.4
@@ -110,14 +117,15 @@
 - Owner direction 2026-12-24: everything in Rust/AVX2/SIMD/wasm wherever possible, now. Order by the sizes in
   `docs/INTEGRATION.md`. Cheap engine items first:
   - PyO3 bindings;
-  - public RHS and Jacobian calls;
-  - Fisher, Laplace and posterior.json;
+  - ~~public RHS and Jacobian calls~~ (done); ~~Fisher, Laplace~~ (done; posterior.json writer, log-normal
+    quantiles and prior contraction still to do, in the CLI or bindings);
   - held-parameter refits;
   - batched sample-matrix scans with reductions;
   - posterior draws as lanes;
   - correlated priors;
   - several conditions;
-  - reaction-rate outputs.
+  - ~~reaction-rate outputs~~ (done; their sensitivities not yet).
+  - multistep (Radau5 / BDF / LSODA) failures carry no lane, so one failing set fails the whole batch there.
   Then the wasm host and exporter, then the native SBML reader (#1).
 - Web/serve (owner 2026-12-24): OPFS, cross-origin isolation (COOP/COEP/CORP), parallel Web Workers with SIMD, following
   `~/Documents/alignwave` (`cmd_serve.rs`, `alignwave-wasm`, `web/src/lib/{scheduler,opfs,isolation}.ts`, `docs/worker-protocol.md`).
