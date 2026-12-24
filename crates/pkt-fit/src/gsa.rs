@@ -25,6 +25,17 @@ pub const SOBOL_BITS: usize = 30;
 /// Dimensions of the Sobol' sequence (the table of direction numbers kept here).
 pub const SOBOL_MAX_DIM: usize = 2048;
 
+/// The largest design or resample set built here (entries): larger requests are refused, not allocated.
+pub const MAX_ENTRIES: usize = 1 << 28;
+
+fn entries(parts: &[usize]) -> Result<usize, CoreError> {
+    parts
+        .iter()
+        .try_fold(1usize, |a, &b| a.checked_mul(b))
+        .filter(|&n| n <= MAX_ENTRIES)
+        .ok_or_else(|| CoreError::Input(format!("a design or resample set of more than {MAX_ENTRIES} entries")))
+}
+
 static DIRECTIONS: &[u8] = include_bytes!("sobol_directions.bin");
 
 fn direction(d: usize, k: usize) -> u32 {
@@ -72,9 +83,10 @@ pub fn sobol_sequence(d: usize, n: usize, seed: Option<u64>, skip: usize) -> Res
     if d == 0 || d > SOBOL_MAX_DIM {
         return Err(CoreError::Input(format!("a Sobol' sequence of 1 to {SOBOL_MAX_DIM} dimensions, not {d}")));
     }
-    if skip.checked_add(n).is_none_or(|e| e > 1 << SOBOL_BITS) {
-        return Err(CoreError::Input(format!("at most 2^{SOBOL_BITS} points of a Sobol' sequence")));
+    if n == 0 || skip.checked_add(n).is_none_or(|e| e > 1 << SOBOL_BITS) {
+        return Err(CoreError::Input(format!("1 to 2^{SOBOL_BITS} points of a Sobol' sequence (skip included)")));
     }
+    entries(&[n, d])?;
     let mut v = direction_numbers(d);
     let mut quasi = vec![0u32; d];
     if let Some(s) = seed {
@@ -120,8 +132,14 @@ pub fn sobol_sequence(d: usize, n: usize, seed: Option<u64>, skip: usize) -> Res
             *q ^= vd[c];
         }
     };
-    for i in 1..=skip {
-        advance(&mut quasi, i);
+    // jump to point `skip`: the shift ^ v[b] over the set bits b of its Gray code
+    let gray = skip ^ (skip >> 1);
+    for b in 0..SOBOL_BITS {
+        if (gray >> b) & 1 == 1 {
+            for (q, vd) in quasi.iter_mut().zip(&v) {
+                *q ^= vd[b];
+            }
+        }
     }
     let mut out = Vec::with_capacity(n * d);
     for i in skip..skip + n {
@@ -140,8 +158,9 @@ pub fn saltelli(d: usize, n: usize, seed: Option<u64>, second_order: bool, skip:
     if d == 0 || 2 * d > SOBOL_MAX_DIM {
         return Err(CoreError::Input(format!("a Saltelli design of 1 to {} parameters, not {d}", SOBOL_MAX_DIM / 2)));
     }
-    let base = sobol_sequence(2 * d, n, seed, skip)?;
     let step = if second_order { 2 * d + 2 } else { d + 2 };
+    entries(&[n, step, d])?;
+    let base = sobol_sequence(2 * d, n, seed, skip)?;
     let mut out = Vec::with_capacity(n * step * d);
     for i in 0..n {
         let a = &base[i * 2 * d..i * 2 * d + d];
@@ -166,7 +185,8 @@ pub fn morris_delta(levels: usize) -> f64 {
 }
 
 /// The design of `SALib.sample.morris.sample`: `trajectories` trajectories of `d + 1` points each on the grid of
-/// `levels` levels in `[0, 1]` (row-major, `d` columns). A trajectory starts at a random point of the grid
+/// `levels` levels in `[0, 1]` (row-major, `d` columns). An odd number of levels is refused (its steps leave the
+/// grid; SALib warns and sbmlsim-core accepts it); [`morris_effects`] takes any. A trajectory starts at a random point of the grid
 /// `{0, .., 1 − Δ}` and moves every parameter once, in a random order, by `±Δ`.
 pub fn morris_sample(d: usize, trajectories: usize, levels: usize, seed: u64) -> Result<Vec<f64>, CoreError> {
     if d == 0 || trajectories == 0 || levels < 2 || !levels.is_multiple_of(2) {
@@ -175,6 +195,7 @@ pub fn morris_sample(d: usize, trajectories: usize, levels: usize, seed: u64) ->
              {trajectories} trajectories, {levels} levels"
         )));
     }
+    entries(&[trajectories, d + 1, d])?;
     let delta = morris_delta(levels);
     let mut rng = SplitMix::new(seed, [0x6d6f_7272, d as u64, levels as u64, 0]);
     let starts = levels / 2;
@@ -239,7 +260,8 @@ fn std_ddof1(v: &[f64]) -> f64 {
 
 /// The Sobol indices of the values `y` (`points × elements`, row-major) of a [`saltelli`] design of `d`
 /// parameters: per element the values are centred and divided by their standard deviation (an element without
-/// spread keeps zero indices), `S1_j = mean(B (AB_j − A)) / var`, `ST_j = ½ mean((A − AB_j)²) / var`, `S2_jk =
+/// spread keeps zero indices, as does every sample or resample whose pooled A and B have a variance ≤ machine
+/// epsilon; an element with a value that is not finite gets NaN indices, where sbmlsim-core reports 0), `S1_j = mean(B (AB_j − A)) / var`, `ST_j = ½ mean((A − AB_j)²) / var`, `S2_jk =
 /// mean(BA_j AB_k − A B) / var − S1_j − S1_k` (var of the pooled A and B); each interval is `z(conf_level)` times
 /// the standard deviation (ddof 1) of the estimator over the resamples of the base points.
 pub fn sobol_indices(
@@ -260,12 +282,16 @@ pub fn sobol_indices(
     }
     let n = y.len() / (elements * step);
     let (rs, nres) = match resamples {
+        Resamples::Seed(_, 0) | Resamples::Given(_, 0) => {
+            return Err(CoreError::Input("at least one resample".into()));
+        }
         Resamples::Seed(seed, k) => {
+            entries(&[k, n])?;
             let mut rng = SplitMix::new(seed, [0x626f_6f74, n as u64, 0, 0]);
             ((0..k * n).map(|_| (rng.next() % n as u64) as usize).collect::<Vec<_>>(), k)
         }
         Resamples::Given(r, k) => {
-            if r.len() != k * n || r.iter().any(|&i| i >= n) {
+            if Some(r.len()) != k.checked_mul(n) || r.iter().any(|&i| i >= n) {
                 return Err(CoreError::Input(format!("resamples must be {k} × {n} indices below {n}")));
             }
             (r.to_vec(), k)
@@ -283,6 +309,17 @@ pub fn sobol_indices(
     for e in 0..elements {
         for (r, c) in col.iter_mut().enumerate() {
             *c = y[r * elements + e];
+        }
+        if col.iter().any(|v| !v.is_finite()) {
+            // a failed point: no index (sbmlsim-core reports 0 for such an element)
+            for j in 0..d {
+                let at = j * elements + e;
+                out.s1[at] = f64::NAN;
+                out.s1_conf[at] = f64::NAN;
+                out.st[at] = f64::NAN;
+                out.st_conf[at] = f64::NAN;
+            }
+            continue;
         }
         let m = col.iter().sum::<f64>() / col.len() as f64;
         let sd = (col.iter().map(|v| (v - m) * (v - m)).sum::<f64>() / col.len() as f64).sqrt();
@@ -306,22 +343,24 @@ pub fn sobol_indices(
             idx.iter().map(|&i| (a(i) - mean).powi(2) + (b(i) - mean).powi(2)).sum::<f64>() / c
         };
         let all: Vec<usize> = (0..n).collect();
-        let spread = {
-            let mut lo = f64::INFINITY;
-            let mut hi = f64::NEG_INFINITY;
-            for i in 0..n {
-                for v in [a(i), b(i)] {
-                    lo = lo.min(v);
-                    hi = hi.max(v);
-                }
+        // a sample (or resample) whose pooled A and B have no variance (≤ machine epsilon, of the scaled values)
+        // has zero indices, as sbmlsim-core's guard
+        let s1_of = |idx: &[usize], j: usize, v: f64| {
+            if v <= f64::EPSILON {
+                return 0.0;
             }
-            hi - lo
+            idx.iter().map(|&i| b(i) * (ab(i, j) - a(i))).sum::<f64>() / idx.len() as f64 / v
         };
-        let s1_of = |idx: &[usize], j: usize, v: f64| idx.iter().map(|&i| b(i) * (ab(i, j) - a(i))).sum::<f64>() / idx.len() as f64 / v;
         let st_of = |idx: &[usize], j: usize, v: f64| {
+            if v <= f64::EPSILON {
+                return 0.0;
+            }
             0.5 * idx.iter().map(|&i| (a(i) - ab(i, j)).powi(2)).sum::<f64>() / idx.len() as f64 / v
         };
         let s2_of = |idx: &[usize], j: usize, k: usize, v: f64| {
+            if v <= f64::EPSILON {
+                return 0.0;
+            }
             idx.iter().map(|&i| ba(i, j) * ab(i, k) - a(i) * b(i)).sum::<f64>() / idx.len() as f64 / v
                 - s1_of(idx, j, v)
                 - s1_of(idx, k, v)
@@ -331,10 +370,8 @@ pub fn sobol_indices(
         let v_res: Vec<f64> = res.iter().map(|r| pooled_var(r)).collect();
         for j in 0..d {
             let at = j * elements + e;
-            if spread > 0.0 {
-                out.s1[at] = s1_of(&all, j, v_all);
-                out.st[at] = st_of(&all, j, v_all);
-            }
+            out.s1[at] = s1_of(&all, j, v_all);
+            out.st[at] = st_of(&all, j, v_all);
             let b1: Vec<f64> = res.iter().zip(&v_res).map(|(r, &v)| s1_of(r, j, v)).collect();
             let bt: Vec<f64> = res.iter().zip(&v_res).map(|(r, &v)| st_of(r, j, v)).collect();
             out.s1_conf[at] = z * std_ddof1(&b1);
@@ -344,7 +381,7 @@ pub fn sobol_indices(
             for j in 0..d {
                 for k in j + 1..d {
                     let at = (j * d + k) * elements + e;
-                    s2[at] = if spread > 0.0 { s2_of(&all, j, k, v_all) } else { 0.0 };
+                    s2[at] = s2_of(&all, j, k, v_all);
                     let bs: Vec<f64> = res.iter().zip(&v_res).map(|(r, &v)| s2_of(r, j, k, v)).collect();
                     s2c[at] = z * std_ddof1(&bs);
                 }
@@ -395,10 +432,11 @@ pub fn morris_effects(
             let r1 = r0 + d;
             let changed: Vec<usize> = (0..d).filter(|&j| cube[r1 + j] != cube[r0 + j]).collect();
             if changed.len() != 1 || seen[changed[0]] {
-                return Err(CoreError::Input(format!(
-                    "trajectory {t}, step {s}: {} parameters move (one, not moved before, expected)",
-                    changed.len()
-                )));
+                return Err(CoreError::Input(if changed.len() == 1 {
+                    format!("trajectory {t}, step {s}: parameter {} moves a second time", changed[0])
+                } else {
+                    format!("trajectory {t}, step {s}: {} parameters move (one expected)", changed.len())
+                }));
             }
             let j = changed[0];
             seen[j] = true;
@@ -406,12 +444,16 @@ pub fn morris_effects(
         }
     }
     let (rs, nres) = match resamples {
+        Resamples::Seed(_, 0) | Resamples::Given(_, 0) => {
+            return Err(CoreError::Input("at least one resample".into()));
+        }
         Resamples::Seed(seed, k) => {
+            entries(&[d, k, nt])?;
             let mut rng = SplitMix::new(seed, [0x6d6f_6f74, nt as u64, 0, 0]);
             ((0..d * k * nt).map(|_| (rng.next() % nt as u64) as usize).collect::<Vec<_>>(), k)
         }
         Resamples::Given(r, k) => {
-            if r.len() != d * k * nt || r.iter().any(|&i| i >= nt) {
+            if Some(r.len()) != d.checked_mul(k).and_then(|x| x.checked_mul(nt)) || r.iter().any(|&i| i >= nt) {
                 return Err(CoreError::Input(format!("resamples must be {d} × {k} × {nt} indices below {nt}")));
             }
             (r.to_vec(), k)
