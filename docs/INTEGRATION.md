@@ -144,3 +144,67 @@ against this repository at `2b51f06`.
 - **Optimizer tolerances:** ftol/xtol/gtol of 1e-12 against an integrator rtol of 1e-8.
 - **Steady start:** the Newton polish and the stability Jacobian use central differences, and stability is skipped above 1000 states or past a wall-time limit.
 - **`central_jacobian`:** step 1e-4 in ln θ.
+
+## External dependencies the core could cover (PhosKinTime session, develop `0c2947f`, code and docs reading only)
+
+The sizes are the PhosKinTime session's estimates for the core, given that simulation, exact sensitivities and
+fitting already exist. They are unverified.
+
+**Owner direction (2026-12-24):** everything in Rust (AVX2, SIMD, wasm) wherever possible, as soon as possible.
+The session's "keep" column below is its assessment, not a decision. Where the owner's direction and that
+assessment differ, the core builds the Rust version, and PhosKinTime decides when to switch.
+
+**Key finding.** PhosKinTime's post-fit tools (Explorer, `sim/`) edit `model.xml` with libsbml and then simulate it.
+For the core to take them over, either:
+- **Route A:** PhosKinTime writes the core JSON from its plan and redoes those edits on the JSON (moderate); or
+- **Route B:** the core gets a native SBML reader (issue #1). That is moderate for the subset PhosKinTime writes, and large for the full spec plus validation.
+
+| Area | Today | What the core needs | Size |
+|---|---|---|---|
+| MCMC (`uncertainty/posterior_zeus.py`) | zeus; the log density from roadrunner | Batched log density through PyO3 (zeus vectorize); objective parity (log-fc Gaussian, noise, box); multivariate-normal priors; several conditions | cheap / moderate / cheap / moderate. A Rust sampler is moderate. |
+| Profile likelihood (`profiles_sbmlsim.py`, `profile_walk.py`) | sbmlsim, sbmlsim-core residuals, scipy TRF with finite differences | Refits with a parameter held (`walk` already takes a refit callable); correlated priors as Cholesky residual rows; several conditions | cheap / cheap / moderate |
+| Fisher, Laplace, empirical Bayes (`posterior_sbmlsim.py`, `empirical_bayes_sbmlsim.py`) | sbmlsim fit.fisher / fit.posterior: forward sensitivities where available, otherwise central differences | JᵀWJ from exact sensitivities, plus the prior Hessian, rank handling and draws; `posterior.json` for its consumers | cheap |
+| Experiment design (`sensitivity_matrix.py`) | roadrunner central differences at 1e-12/1e-14 | Observable and design-row sensitivities | cheap |
+| Morris / Sobol (`uncertainty/sensitivity.py`, `sim/sensitivity.py`, `exchange/experiments.py`, `temporal_sensitivity.py`) | SALib, sbmlsim.sensitivity, on roadrunner | Batched evaluation of a sample matrix, with per-time and reduced outputs (mean/max/min/last) and failure flags | cheap. Designs and indices in Rust are moderate. |
+| SBML read/edit (~30 places) | python-libsbml | Route A or B | moderate to large |
+| SBML validation (`sbml_model.py validate_sbml`) | libsbml checkConsistency | A checker for hundreds of spec rules | large |
+| SED-ML (`exchange/sedml.py`) | python-libsedml | A writer (moderate); conformance (large) | moderate / large |
+| OMEX, annotations (`combine.py`, `uniprot.py`, `gene_ontology.py`) | pymetadata | OMEX writing; registry and web-service lookups | cheap / large |
+| SBML writer with units and annotations (`sbml_model.py`, explorer scenarios) | sbmlutils | A writer | large |
+| CellML (`exchange/cellml.py`) | sbml2cellml, libcellml | Conversion and validation | large |
+| ODE documents (`standards.py`, `posterior_ensemble.py`, `tools/build_equations.py`) | sbmlode 0.3.4 (Markdown/LaTeX/typst) | Documents from the JSON | moderate |
+
+**Explorer, web app, panels** (the PhosKinTime session's map):
+- **Explorer simulation.** `Simulator(n_workers=CPUs-2)` at 1e-10/1e-12, called by `run_scenarios`, `run_gp_bands` and serial draws. The core can take this over through PyO3: model reuse, chosen outputs, explicit grids, chunked calls for progress and cancel, and draws as batched lanes. Cheap with Route A.
+- **Scans.** Scenarios, GP draws and dose pages can run as lanes. Whether lanes can follow different timed-change schedules is unverified; cheap if it is missing.
+- **Bundle export and browser engine** (`sim/panels_bundle.py`, `sim/web.py`). This needs the core in wasm (moderate), a JavaScript host for the web front end's endpoint contract (moderate; the contract has not been read) and an exporter of its own (moderate). Interpreting the JSON in wasm needs no per-model compile.
+- **Bands.** Joint draws as lanes plus quantiles (cheap). This removes the `seed_ensemble_draws` workaround.
+- **Node/wasm parity** (`simulate_node`, `go_no_go`, `sim/conformance.py`). A Node runner for the core's wasm (cheap). roadrunner stays as the independent reference.
+- **Outside the engine:**
+  - the panel schema, the front end and the plot renderer (UI work);
+  - the GP continuation (scikit-learn), whose draws become lanes;
+  - cpdust, which is already Rust/wasm.
+
+**The PhosKinTime session's "keep" list:**
+- python-libsbml (reference reader, writer and checker);
+- sbmlutils;
+- python-libsedml;
+- pymetadata;
+- sbml2cellml and libcellml;
+- sbmlode;
+- the SALib and sbmlsim index estimators;
+- the panel schema, the web front end and the renderer;
+- zeus (with batched evaluations);
+- roadrunner, as an independent conformance check.
+
+**The session's "replace" list, all on the engine side:**
+- Explorer and `sim/` simulation and scans;
+- the roadrunner simulation in the objective, MCMC and Morris;
+- the sbmlsim and scipy fit engines;
+- profile-walk refits;
+- Fisher, Laplace and empirical Bayes;
+- `sensitivity_matrix.py`;
+- global-sensitivity evaluations;
+- the browser engine;
+- steady states;
+- reaction-rate outputs, when a caller needs them.

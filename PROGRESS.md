@@ -107,6 +107,18 @@
 - PhosKinTime session: k1 sequential, then saturation baselines (v0.7.4).
 
 ## Next
+- Owner direction 2026-12-24: everything in Rust/AVX2/SIMD/wasm wherever possible, now. Order by the sizes in
+  `docs/INTEGRATION.md`. Cheap engine items first:
+  - PyO3 bindings;
+  - public RHS and Jacobian calls;
+  - Fisher, Laplace and posterior.json;
+  - held-parameter refits;
+  - batched sample-matrix scans with reductions;
+  - posterior draws as lanes;
+  - correlated priors;
+  - several conditions;
+  - reaction-rate outputs.
+  Then the wasm host and exporter, then the native SBML reader (#1).
 - Web/serve (owner 2026-12-24): OPFS, cross-origin isolation (COOP/COEP/CORP), parallel Web Workers with SIMD, following
   `~/Documents/alignwave` (`cmd_serve.rs`, `alignwave-wasm`, `web/src/lib/{scheduler,opfs,isolation}.ts`, `docs/worker-protocol.md`).
 - wasm (from the web study, `runs/study/web_capabilities.md`): `pkt-fit` traps in wasm32 (`Instant::now()` in
