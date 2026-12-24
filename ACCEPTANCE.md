@@ -82,3 +82,9 @@ earlier measurement stays on record.
   `.ref-env-074` = the `.ref-env` pins with PhosKinTime v0.7.4), replacing v0.7.3 (`decf22d`); G1 and the G4 baseline
   are rerun against it. G3 data sets: `tgfb_net_small_k1s10` (one site per protein) **and** one multi-site
   subnetwork of `tgfb_net_small` (`tgfb_net_small_k1`), in place of the full `tgfb_net_small`.
+- 2026-12-24, **owner decision**: the fit defaults are KenCarp5 (rtol = atol = 1e-8 as the reference's runs) and
+  basin TRF, from the fit benchmark on `tgfb_net_small_k1s10` (`bench/fit_matrix.sh`, 19 adaptive RK methods with
+  TRF, 4 optimizers): every passing method reached the same best (7.5e-8 below the reference's), KenCarp5 in the
+  least time (75 s summed over the 20 starts, sdirk4 233 s; loaded machine). Simulation without a fit (G1) keeps
+  its default (sdirk4). Explicit methods are not used for fits: their frozen-step sensitivities diverge on stiff
+  stretches (measured, issue #9).
