@@ -2,12 +2,12 @@
  "gate": "G3 fits (best objective, convergence rate)",
  "dataset": "tgfb_net_small_k1s10_saturation",
  "status": "pass",
- "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/fam/saturation/g2_objective.json --summary <baselines>/tgfb_net_small_k1s10_saturation-v0.7.4/optimization/multistart_summary.csv --core-fit runs/fam/saturation/fit.json --dataset tgfb_net_small_k1s10_saturation --out runs/fam/saturation/g3.json",
+ "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g3faer/tgfb_net_small_k1s10_saturation/g2_objective.json --summary <baselines>/tgfb_net_small_k1s10_saturation-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g3faer/tgfb_net_small_k1s10_saturation/fit.json --dataset tgfb_net_small_k1s10_saturation --out runs/g3faer/tgfb_net_small_k1s10_saturation/g3.json",
  "scored_by": "PhosKinTime Problem.terms at rtol = atol = 1e-10 (0.7.4)",
  "best": {
-  "core": 0.039444701423365994,
+  "core": 0.03944470142339898,
   "ref": 0.03944471885601394,
-  "rel": -4.4195138027003367e-07,
+  "rel": -4.419505439390292e-07,
   "pass": true
  },
  "rate": {
@@ -173,151 +173,174 @@
   "core": [
    {
     "start": 0,
-    "objective": 0.03944470142351084,
+    "objective": 0.03944470142343753,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 1,
-    "objective": 0.03944470142344453,
+    "objective": 0.039444701423580066,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 2,
-    "objective": 0.039444701423498166,
+    "objective": 0.039444701423675434,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 3,
-    "objective": 0.03944470142350207,
+    "objective": 0.039444701423706444,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 4,
-    "objective": 0.03944470142350778,
+    "objective": 0.039444701423770254,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 5,
-    "objective": 0.039444701423365994,
+    "objective": 0.039444701423724915,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 6,
-    "objective": 0.03944470142341211,
+    "objective": 0.03944470142346535,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 7,
-    "objective": 0.039444701423611866,
+    "objective": 0.03944470142349153,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 8,
-    "objective": 0.03944470142342116,
+    "objective": 0.039444701423768595,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 9,
-    "objective": 0.03944470142342196,
+    "objective": 0.03944470142339898,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 10,
-    "objective": 0.0394447014235718,
+    "objective": 0.03944470142377552,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 11,
-    "objective": 0.0394447014234562,
+    "objective": 0.0394447014234537,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 12,
-    "objective": 0.039444701423580586,
+    "objective": 0.03944470142362863,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 13,
-    "objective": 0.03944470142351074,
+    "objective": 0.03944470142345099,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 14,
-    "objective": 0.03944470142445228,
+    "objective": 0.03944470142371344,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 15,
-    "objective": 0.03944470142359915,
+    "objective": 0.03944470142355259,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 16,
-    "objective": 0.03944470142340432,
+    "objective": 0.0394447014236177,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 17,
-    "objective": 0.0394447014235317,
+    "objective": 0.03944470142365244,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 18,
-    "objective": 0.03944470142340957,
+    "objective": 0.03944470142345565,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 19,
-    "objective": 0.03944470142338094,
+    "objective": 0.03944470142382073,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    }
   ]
  },
- "reference_version": "PhosKinTime v0.7.4 (aed9450, released)",
  "core_fit": {
-  "command": "runs/fam/pktcore-fit-7933b92 fit runs/problems/k1s10_saturation.problem.json --sbmlsim-runs <baseline>/optimization/sbmlsim_runs --threads 20",
-  "commit": "7933b92",
-  "sim": "sdirk4 rtol = atol = 1e-8",
-  "wall_seconds": 57.164563783
- }
+  "command": "PKTCORE_FIT=<binary of ba03b67> G23_WORK=runs/g3faer/tgfb_net_small_k1s10_saturation gates/g23_dataset.sh <baselines>/tgfb_net_small_k1s10_saturation-v0.7.4 tgfb_net_small_k1s10_saturation 16",
+  "commit": "19628b9",
+  "tree": "clean",
+  "binary_sha256": "6c56e05ae30842ff4d351260d346088afbb22affa172810e1529abb0b3fc5fd5",
+  "sim": "kencarp5 rtol = 1e-08 atol = 1e-08",
+  "optimizer": "trf (basin's faer backend: faer thin SVD)",
+  "ftol=xtol=gtol": 1e-12,
+  "max_nfev": 6100,
+  "threads": 16,
+  "wall_seconds": 3.140583976,
+  "not_a_timing_claim": "wall time on a shared machine; G4 is the speed gate"
+ },
+ "earlier": [
+  {
+   "commit": "7933b92",
+   "status": "pass",
+   "best": {
+    "core": 0.039444701423365994,
+    "ref": 0.03944471885601394,
+    "rel": -4.4195138027003367e-07,
+    "pass": true
+   },
+   "rate": {
+    "core": 1.0,
+    "ref": 0.15,
+    "pass": true
+   }
+  }
+ ]
 }
