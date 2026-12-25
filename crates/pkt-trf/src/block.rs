@@ -60,6 +60,7 @@ use crate::factor::householder;
 use crate::jacobi::{self, LANES};
 use crate::kernels::{axpy, dot, nrm2};
 use std::cell::RefCell;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// Largest block of local columns.
 pub const MAX_BLOCK: usize = 64;
@@ -69,6 +70,12 @@ pub const MAX_GLOBAL: usize = 64;
 pub const RANK_MARGIN: f64 = 64.0;
 /// Smallest `n` for which [`crate::Structure::Auto`] considers the structured path.
 pub const AUTO_MIN_N: usize = 32;
+
+/// Testing hook (0 = off): every k-th structured subproblem solve of the process gives up, so the iteration's
+/// fallback to the dense factorisation can be tested (`tests/structured_fallback.rs`). Not for use otherwise.
+#[doc(hidden)]
+pub static GIVE_UP_EVERY: AtomicUsize = AtomicUsize::new(0);
+static SOLVES: AtomicUsize = AtomicUsize::new(0);
 
 const ZERO_ROW: usize = usize::MAX;
 const GLOBAL_ROW: usize = usize::MAX - 1;
@@ -1175,6 +1182,10 @@ impl BlockFactor {
     /// full rank is certain). `None`: an intermediate the structured solve does not take (a non-positive or
     /// non-finite `alpha`, a non-finite step); the caller then solves on the dense factorisation.
     pub fn solve_lsq_trust_region(&self, delta: f64, initial_alpha: f64, p: &mut [f64]) -> Option<(f64, usize)> {
+        let every = GIVE_UP_EVERY.load(Ordering::Relaxed);
+        if every > 0 && SOLVES.fetch_add(1, Ordering::Relaxed) % every == every - 1 {
+            return None;
+        }
         let mut sc = self.sc.borrow_mut();
         let sc = &mut *sc;
         let rtol = 0.01;
