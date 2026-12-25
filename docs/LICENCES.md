@@ -175,6 +175,11 @@ feature's, which they enable), these crates (checked by `cargo deny check licens
 pkt-py also depends on `libm` 0.2.16 (MIT, listed above) directly, for `libm_from_scale`; it is the same crate and
 version the core already builds (through basin and Cranelift), so it adds nothing to the tree.
 
+The Python package depends on numpy only. Its `test` extra adds pytest (MIT) and jsonschema (MIT; with attrs,
+jsonschema-specifications, referencing and rpds-py, all MIT), which the tests import; the backend imports jsonschema
+only where it is installed (sbmlsim depends on it), to raise its `ValidationError` as sbmlsim does. Neither is
+packaged.
+
 Data compiled into the crates: `crates/pkt-fit/src/sobol_directions.bin`, the Sobol' direction numbers of the first
 2048 dimensions as SciPy ships them (`scipy/stats/_sobol_direction_numbers.npz`; SciPy is BSD-3-Clause and the
 table is distributed under its authors' BSD-style licence, as bundled with SciPy). Written by

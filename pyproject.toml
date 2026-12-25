@@ -28,7 +28,7 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-test = ["pytest"]
+test = ["pytest", "jsonschema"]
 
 [project.urls]
 Repository = "https://github.com/bibymaths/phoskintime-core"
