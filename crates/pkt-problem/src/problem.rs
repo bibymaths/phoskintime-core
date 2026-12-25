@@ -738,7 +738,7 @@ impl Problem {
         let mut ds = Vec::with_capacity(self.experiments.len());
         let mut fwd = fwd.into_iter();
         for e in 0..self.experiments.len() {
-            let (out, d) = self.compiled.jacobian_lanes_from::<W>(
+            let mut fj = self.compiled.jacobian_flat_from::<W>(
                 &self.experiment_constants(e, x),
                 &which,
                 &self.experiments[e].times,
@@ -746,8 +746,9 @@ impl Problem {
                 &self.experiment_options(e, o),
                 fwd.next(),
             )?;
-            outs.push(out);
-            ds.push(d);
+            debug_assert_eq!(fj.n_k, self.est.len());
+            outs.push(std::mem::take(&mut fj.values));
+            ds.push(fj);
         }
         let ev = self.terms(&outs, x);
         let nobs = self.transform.len();
@@ -760,11 +761,11 @@ impl Problem {
             let sigma = out[m.time][nobs + m.obs];
             let tr = self.transform[m.obs];
             let ri = ev.residuals[row];
-            for k in 0..n {
-                let dh = d[m.time][m.obs][k];
-                let ds = d[m.time][nobs + m.obs][k];
-                // r = (T(y) - T(h)) / σ: dr = -T'(h) dh / σ - r dσ / σ
-                jac[row * n + k] = (-tr.dapply(h) * dh / sigma - ri * ds / sigma) * dlin[k];
+            let (dh, ds) = (d.row(m.time, m.obs), d.row(m.time, nobs + m.obs));
+            let a = -tr.dapply(h);
+            // r = (T(y) - T(h)) / σ: dr = -T'(h) dh / σ - r dσ / σ
+            for (((x, &dh), &ds), &dl) in jac[row * n..][..n].iter_mut().zip(dh).zip(ds).zip(&dlin) {
+                *x = (a * dh / sigma - ri * ds / sigma) * dl;
             }
         }
         for (j, pr) in self.prior_rows().iter().enumerate() {

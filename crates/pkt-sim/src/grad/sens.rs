@@ -88,6 +88,53 @@ impl Forward1 {
 /// with respect to constant `which[j]`).
 pub type LaneJacobian = (Vec<Vec<f64>>, Vec<Vec<Vec<f64>>>);
 
+/// [`LaneJacobian`] with the derivatives in one buffer ([`Compiled::jacobian_flat_from`]): `values[t][j]` and
+/// `d[(t * n_sel + j) * n_k + k]`, the derivative of output j at time t with respect to constant `which[k]`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FlatJacobian {
+    pub values: Vec<Vec<f64>>,
+    pub d: Vec<f64>,
+    /// outputs per time
+    pub n_sel: usize,
+    /// constants (`which.len()`)
+    pub n_k: usize,
+}
+
+impl FlatJacobian {
+    /// The derivatives of output j at time t, one per constant of `which`.
+    #[inline]
+    pub fn row(&self, t: usize, j: usize) -> &[f64] {
+        &self.d[(t * self.n_sel + j) * self.n_k..][..self.n_k]
+    }
+
+    /// As [`LaneJacobian`]: `d[t][j][k]`.
+    pub fn nested(self) -> LaneJacobian {
+        let d = (0..self.values.len())
+            .map(|t| (0..self.n_sel).map(|j| self.row(t, j).to_vec()).collect())
+            .collect();
+        (self.values, d)
+    }
+}
+
+/// [`Sensitivity`] with the output tangents in one buffer: `d[(t * n_sel + j) * n_dirs + b]`.
+pub(crate) struct SensFlat<const W: usize> {
+    values: Vec<Vec<[f64; W]>>,
+    d: Vec<[f64; W]>,
+    n_sel: usize,
+    n_dirs: usize,
+    forward_steps: usize,
+}
+
+impl<const W: usize> SensFlat<W> {
+    fn nested(self) -> Sensitivity<W> {
+        let (ns, nd) = (self.n_sel, self.n_dirs);
+        let dvalues = (0..self.values.len())
+            .map(|t| (0..ns).map(|j| self.d[(t * ns + j) * nd..][..nd].to_vec()).collect())
+            .collect();
+        Sensitivity { values: self.values, dvalues, forward_steps: self.forward_steps }
+    }
+}
+
 /// The most numbers (states and stages, 8 bytes each: 32 MiB) a [`Forward1`] records unless the options set
 /// `record_limit`: a run that needs more (a stiff trial point of a large model) keeps no record.
 pub const FORWARD_RECORD_LIMIT: usize = 1 << 22;
@@ -221,7 +268,9 @@ impl Compiled {
         Ok(())
     }
 
-    /// Output tangents at the registers of (t, y) for state tangents `s` per direction.
+    /// Output tangents at the registers of (t, y) for state tangents `s` per direction, appended to `into`
+    /// (selections x directions).
+    #[allow(clippy::too_many_arguments)]
     fn out_tan<const W: usize>(
         &self,
         w: &mut Work<W>,
@@ -231,10 +280,13 @@ impl Compiled {
         sel: &[u32],
         dirs: &[Seeds<W>],
         sd: &[Vec<[f64; W]>],
-    ) -> Vec<Vec<[f64; W]>> {
+        into: &mut Vec<[f64; W]>,
+    ) {
         self.eval_at(w, t, y);
         let np = dirs.len();
-        let mut out = vec![vec![[0.0; W]; np]; sel.len()];
+        let base = into.len();
+        into.resize(base + sel.len() * np, [0.0; W]);
+        let out = &mut into[base..];
         for d in 0..np {
             self.seed_tan(w, &dirs[d], &sd[d]);
             for (i, &reg) in self.state_regs.iter().enumerate() {
@@ -247,11 +299,10 @@ impl Compiled {
             for (j, &reg) in sel.iter().enumerate() {
                 let tr = self.tan[reg as usize];
                 if tr != NO_TAN {
-                    out[j][d] = w.r[tr as usize];
+                    out[j * np + d] = w.r[tr as usize];
                 }
             }
         }
-        out
     }
 
     /// Outputs and their derivatives with respect to every constant (RK methods); lanes are parameter sets.
@@ -315,6 +366,19 @@ impl Compiled {
         o: &SimOptions,
         fwd: Option<Forward1>,
     ) -> Result<LaneJacobian, CoreError> {
+        self.jacobian_flat_from::<W>(consts, which, times, selections, o, fwd).map(FlatJacobian::nested)
+    }
+
+    /// [`Compiled::jacobian_lanes_from`] with the derivatives in one buffer; the same bits.
+    pub fn jacobian_flat_from<const W: usize>(
+        &self,
+        consts: &[f64],
+        which: &[usize],
+        times: &[f64],
+        selections: &[u32],
+        o: &SimOptions,
+        fwd: Option<Forward1>,
+    ) -> Result<FlatJacobian, CoreError> {
         let colour = self.direction_colours(which);
         let ncol = colour.iter().max().map_or(0, |&m| m + 1);
         if ncol == which.len() {
@@ -346,7 +410,7 @@ impl Compiled {
         selections: &[u32],
         o: &SimOptions,
         fwd: Option<Forward1>,
-    ) -> Result<(LaneJacobian, bool), CoreError> {
+    ) -> Result<(FlatJacobian, bool), CoreError> {
         let c: Vec<[f64; W]> = consts.iter().map(|&v| [v; W]).collect();
         // lanes shared by constants whose directions never meet (`direction_colours`): a lane carries the sum of
         // their directions
@@ -357,39 +421,39 @@ impl Compiled {
         let dirs: Vec<Seeds<W>> =
             members.chunks(W).map(|ch| std::array::from_fn(|q| ch.get(q).cloned().unwrap_or_default())).collect();
         let sv = self.seeded_impl(Some(&c), times, selections, o, &dirs, true, fwd)?;
-        let values = sv.values.iter().map(|row| row.iter().map(|v| v[0]).collect()).collect();
-        let shared: Vec<(usize, usize)> =
-            (0..members.len()).filter(|&col| members[col].len() > 1).map(|col| (col / W, col % W)).collect();
-        let finite = sv.dvalues.iter().flatten().all(|per_b| shared.iter().all(|&(b, q)| per_b[b][q].is_finite()));
+        let values: Vec<Vec<f64>> = sv.values.iter().map(|row| row.iter().map(|v| v[0]).collect()).collect();
+        // lane q of sweep b is entry b W + q = colour of a tangent chunk (one per time and selection)
+        let (nsel, np, nk) = (selections.len(), sv.n_dirs, which.len());
+        let flat = sv.d.as_flattened();
+        let chunk = np * W;
+        let shared: Vec<usize> = (0..members.len()).filter(|&col| members[col].len() > 1).collect();
+        let finite = flat.chunks_exact(chunk.max(1)).all(|per_b| shared.iter().all(|&col| per_b[col].is_finite()));
         // which outputs belong to each constant of a shared lane: those whose tangent register is in its support (the
         // other constants of the lane contribute exact zeros to it); a lane of one constant is all its own
         let sup = self.direction_supports();
-        let own: Vec<Option<Vec<bool>>> = (0..which.len())
+        let not_own: Vec<(usize, Vec<bool>)> = (0..nk)
+            .filter(|&k| members[colour[k]].len() > 1)
             .map(|k| {
-                (members[colour[k]].len() > 1).then(|| {
-                    let v = sup[which[k]].as_ref().expect("a constant without a support has a lane of its own");
-                    selections.iter().map(|&r| v.binary_search(&self.tan[r as usize]).is_ok()).collect()
-                })
+                let v = sup[which[k]].as_ref().expect("a constant without a support has a lane of its own");
+                (k, selections.iter().map(|&r| v.binary_search(&self.tan[r as usize]).is_err()).collect())
             })
             .collect();
-        let d = sv
-            .dvalues
-            .iter()
-            .map(|row| {
-                row.iter()
-                    .enumerate()
-                    .map(|(j, per_b)| {
-                        (0..which.len())
-                            .map(|k| match &own[k] {
-                                Some(o) if !o[j] => 0.0,
-                                _ => per_b[colour[k] / W][colour[k] % W],
-                            })
-                            .collect()
-                    })
-                    .collect()
-            })
-            .collect();
-        Ok(((values, d), finite))
+        // the sweep checked: one tangent chunk per output time and selection
+        let nt = times.len();
+        let mut d = vec![0.0; nt * nsel * nk];
+        for (dst, per_b) in d.chunks_exact_mut(nk.max(1)).zip(flat.chunks_exact(chunk.max(1))) {
+            for (x, &col) in dst.iter_mut().zip(colour) {
+                *x = per_b[col];
+            }
+        }
+        for (k, out) in &not_own {
+            for (j, _) in out.iter().enumerate().filter(|(_, &o)| o) {
+                for t in 0..nt {
+                    d[(t * nsel + j) * nk + k] = 0.0;
+                }
+            }
+        }
+        Ok((FlatJacobian { values, d, n_sel: nsel, n_k: nk }, finite))
     }
 
     /// Outputs and their derivatives in the directions `dirs` (one sweep each).
@@ -401,7 +465,7 @@ impl Compiled {
         o: &SimOptions,
         dirs: &[Seeds<W>],
     ) -> Result<Sensitivity<W>, CoreError> {
-        self.seeded_impl(consts, times, selections, o, dirs, false, None)
+        self.seeded_impl(consts, times, selections, o, dirs, false, None).map(SensFlat::nested)
     }
 
     /// Tangents of the rest state (steady-state start, `steady.rs`) by the implicit function theorem, block by block
@@ -808,7 +872,7 @@ impl Compiled {
         dirs: &[Seeds<W>],
         bcast: bool,
         fwd1: Option<Forward1>,
-    ) -> Result<Sensitivity<W>, CoreError> {
+    ) -> Result<SensFlat<W>, CoreError> {
         #[cfg(target_arch = "x86_64")]
         if W > 1 && lanes::has_avx2() {
             // SAFETY: AVX2 was detected at run time
@@ -831,7 +895,7 @@ impl Compiled {
         dirs: &[Seeds<W>],
         bcast: bool,
         fwd1: Option<Forward1>,
-    ) -> Result<Sensitivity<W>, CoreError> {
+    ) -> Result<SensFlat<W>, CoreError> {
         self.seeded_body::<W>(consts, times, selections, o, dirs, bcast, fwd1)
     }
 
@@ -846,7 +910,7 @@ impl Compiled {
         dirs: &[Seeds<W>],
         bcast: bool,
         fwd1: Option<Forward1>,
-    ) -> Result<Sensitivity<W>, CoreError> {
+    ) -> Result<SensFlat<W>, CoreError> {
         self.refuse_flux_derivatives(selections, "forward sensitivities")?;
         let tab = o.method.tableau().ok_or_else(|| {
             CoreError::Input(format!("forward sensitivities need a Runge-Kutta method, not {}", o.method.name()))
@@ -1022,11 +1086,13 @@ impl Compiled {
             }
         }
         let mut fired: Vec<bool> = (0..self.events.len()).map(|e| t0_due.contains(&e)).collect();
-        let mut dvalues: Vec<Vec<Vec<[f64; W]>>> = Vec::with_capacity(times.len());
+        // per output time: selections x directions
+        let per_t = selections.len() * np;
+        let mut dvalues: Vec<[f64; W]> = Vec::with_capacity(times.len() * per_t);
         let mut next_out = 0;
         let y0 = state_at(0).ok_or_else(|| CoreError::Input("internal: start not recorded".into()))?;
         while next_out < times.len() && times[next_out] <= o.t0 {
-            dvalues.push(self.out_tan(&mut w, o.t0, &y0, &s, selections, dirs, &sd));
+            self.out_tan(&mut w, o.t0, &y0, &s, selections, dirs, &sd, &mut dvalues);
             next_out += 1;
         }
         let mut lu: Vec<ShiftLu<W>> = self
@@ -1244,16 +1310,18 @@ impl Compiled {
             }
             if next_out < times.len() && times[next_out] <= tl {
                 let y1 = state_at(k + 1).ok_or_else(|| CoreError::Input("internal: state not recorded".into()))?;
-                let ot = self.out_tan(&mut w, times[next_out], &y1, &s, selections, dirs, &sd);
+                let at = dvalues.len();
+                self.out_tan(&mut w, times[next_out], &y1, &s, selections, dirs, &sd, &mut dvalues);
+                next_out += 1;
                 while next_out < times.len() && times[next_out] <= tl {
-                    dvalues.push(ot.clone());
+                    dvalues.extend_from_within(at..at + per_t);
                     next_out += 1;
                 }
             }
         }
-        if dvalues.len() != times.len() {
+        if dvalues.len() != times.len() * per_t {
             return Err(CoreError::Input("internal: sensitivities at fewer times than outputs".into()));
         }
-        Ok(Sensitivity { values: fwd_values, dvalues, forward_steps })
+        Ok(SensFlat { values: fwd_values, d: dvalues, n_sel: selections.len(), n_dirs: np, forward_steps })
     }
 }
