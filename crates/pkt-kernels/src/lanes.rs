@@ -903,7 +903,13 @@ pub fn eval_portable<const W: usize>(ins: &[Ins], r: &mut [[f64; W]]) {
 #[inline]
 pub fn factor<const W: usize>(n: usize, m: &mut [[f64; W]], piv: &mut [[f64; W]]) -> [bool; W] {
     if W == 1 {
-        let ok = linalg::lu_factor1(n, as_k::<W, 1>(m).as_flattened_mut(), as_k::<W, 1>(piv).as_flattened_mut());
+        let (m1, p1) = (as_k::<W, 1>(m).as_flattened_mut(), as_k::<W, 1>(piv).as_flattened_mut());
+        // the common block sizes inline, the others by call (the same body: the same bits)
+        let ok = match n {
+            1 => linalg::lu_factor1_small::<1>(m1, p1),
+            2 => linalg::lu_factor1_small::<2>(m1, p1),
+            _ => linalg::lu_factor1(n, m1, p1),
+        };
         return [ok; W];
     }
     #[cfg(target_arch = "x86_64")]
@@ -934,8 +940,13 @@ pub fn factor<const W: usize>(n: usize, m: &mut [[f64; W]], piv: &mut [[f64; W]]
 #[inline]
 pub fn lu_solve<const W: usize>(n: usize, m: &[[f64; W]], piv: &[[f64; W]], b: &mut [[f64; W]]) {
     if W == 1 {
-        let (m1, p1) = (as_k_ref::<W, 1>(m).as_flattened(), as_k_ref::<W, 1>(piv).as_flattened());
-        linalg::lu_solve1(n, m1, p1, as_k::<W, 1>(b).as_flattened_mut());
+        let (m1, p1, b1) = (as_k_ref::<W, 1>(m).as_flattened(), as_k_ref::<W, 1>(piv).as_flattened(), as_k::<W, 1>(b).as_flattened_mut());
+        // the common block sizes inline, the others by call (the same body: the same bits)
+        match n {
+            1 => linalg::lu_solve1_small::<1>(m1, p1, b1),
+            2 => linalg::lu_solve1_small::<2>(m1, p1, b1),
+            _ => linalg::lu_solve1(n, m1, p1, b1),
+        }
         return;
     }
     #[cfg(target_arch = "x86_64")]

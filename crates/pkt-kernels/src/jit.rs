@@ -206,6 +206,8 @@ pub fn compile_wide(tapes: &mut [&mut Tape]) -> Result<Stats, String> {
 mod imp {
     use super::{Stats, CHUNK, WINDOW};
     use crate::tape::{apply, Ins, TOp};
+    use cranelift_codegen::ir::condcodes::FloatCC;
+    use cranelift_codegen::ir::immediates::Ieee64;
     use cranelift_codegen::ir::types::{F64, I64};
     use cranelift_codegen::ir::{AbiParam, InstBuilder, MemFlagsData, SigRef, Signature, Value};
     use cranelift_codegen::Context;
@@ -431,6 +433,13 @@ mod imp {
         Ok((codes, stats))
     }
 
+    /// 1.0 where `c` holds, else 0.0.
+    fn truth(b: &mut FunctionBuilder, c: Value) -> Value {
+        let one = b.ins().f64const(1.0);
+        let zero = b.ins().f64const(0.0);
+        b.ins().select(c, one, zero)
+    }
+
     /// The instructions of one chunk: `regs[d] = op(regs[a], regs[b], regs[c])` in order, every result stored.
     fn emit(b: &mut FunctionBuilder, p: Value, chunk: &[Ins], refs: &[SigRef], fwd: &mut Fwd) {
         // Loads are not marked `notrap`: a load is then an ordered (side-effecting) instruction for the lowering,
@@ -474,6 +483,76 @@ mod imp {
                         TOp::Mul => b.ins().fmul(x, y),
                         _ => b.ins().fdiv(x, y),
                     }
+                }
+                TOp::Abs => {
+                    let a = read(b, fwd, i.a, k);
+                    b.ins().fabs(a)
+                }
+                // SBML min/max (`apply`): the canonical NaN if an operand is NaN, else a if a <= b (a >= b), else b
+                op @ (TOp::Min | TOp::Max) => {
+                    let x = read(b, fwd, i.a, k);
+                    let y = read(b, fwd, i.b, k);
+                    let cc = if op == TOp::Min { FloatCC::LessThanOrEqual } else { FloatCC::GreaterThanOrEqual };
+                    let c = b.ins().fcmp(cc, x, y);
+                    let m = b.ins().select(c, x, y);
+                    let u = b.ins().fcmp(FloatCC::Unordered, x, y);
+                    let nan = b.ins().f64const(Ieee64::with_bits(f64::NAN.to_bits()));
+                    b.ins().select(u, nan, m)
+                }
+                // 1 or 0 (`apply`'s `t`); the ordered predicates are false and != is true with a NaN, as in Rust
+                op @ (TOp::Lt | TOp::Leq | TOp::Gt | TOp::Geq | TOp::Eq | TOp::Neq) => {
+                    let x = read(b, fwd, i.a, k);
+                    let y = read(b, fwd, i.b, k);
+                    let cc = match op {
+                        TOp::Lt => FloatCC::LessThan,
+                        TOp::Leq => FloatCC::LessThanOrEqual,
+                        TOp::Gt => FloatCC::GreaterThan,
+                        TOp::Geq => FloatCC::GreaterThanOrEqual,
+                        TOp::Eq => FloatCC::Equal,
+                        _ => FloatCC::NotEqual,
+                    };
+                    let c = b.ins().fcmp(cc, x, y);
+                    truth(b, c)
+                }
+                op @ (TOp::And | TOp::Or | TOp::Xor) => {
+                    let x = read(b, fwd, i.a, k);
+                    let y = read(b, fwd, i.b, k);
+                    let z = b.ins().f64const(0.0);
+                    let cx = b.ins().fcmp(FloatCC::NotEqual, x, z);
+                    let cy = b.ins().fcmp(FloatCC::NotEqual, y, z);
+                    let c = match op {
+                        TOp::And => b.ins().band(cx, cy),
+                        TOp::Or => b.ins().bor(cx, cy),
+                        _ => b.ins().bxor(cx, cy),
+                    };
+                    truth(b, c)
+                }
+                TOp::Not => {
+                    let x = read(b, fwd, i.a, k);
+                    let z = b.ins().f64const(0.0);
+                    let c = b.ins().fcmp(FloatCC::Equal, x, z);
+                    truth(b, c)
+                }
+                // 1 if a > 0, -1 if a < 0, else 0 (a NaN too)
+                TOp::Sign => {
+                    let x = read(b, fwd, i.a, k);
+                    let z = b.ins().f64const(0.0);
+                    let gt = b.ins().fcmp(FloatCC::GreaterThan, x, z);
+                    let lt = b.ins().fcmp(FloatCC::LessThan, x, z);
+                    let one = b.ins().f64const(1.0);
+                    let m1 = b.ins().f64const(-1.0);
+                    let z2 = b.ins().f64const(0.0);
+                    let neg = b.ins().select(lt, m1, z2);
+                    b.ins().select(gt, one, neg)
+                }
+                // b if a != 0 (a NaN too), else c
+                TOp::Select => {
+                    let x = read(b, fwd, i.a, k);
+                    let y = read(b, fwd, i.b, k);
+                    let w = read(b, fwd, i.c, k);
+                    let z = b.ins().f64const(0.0);
+                    let c = b.ins().fcmp(FloatCC::NotEqual, x, z);
+                    b.ins().select(c, y, w)
                 }
                 op => {
                     let (f, n) = shim(op).expect("a shim for every non-native operation");
