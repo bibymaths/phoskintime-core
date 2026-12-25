@@ -2,12 +2,12 @@
  "gate": "G3 fits (best objective, convergence rate)",
  "dataset": "tgfb_net_small_k1s10_sequential",
  "status": "pass",
- "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/fam/sequential/g2_objective.json --summary <baselines>/tgfb_net_small_k1s10_sequential-v0.7.4/optimization/multistart_summary.csv --core-fit runs/fam/sequential/fit.json --dataset tgfb_net_small_k1s10_sequential --out runs/fam/sequential/g3.json",
+ "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g3faer/tgfb_net_small_k1s10_sequential/g2_objective.json --summary <baselines>/tgfb_net_small_k1s10_sequential-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g3faer/tgfb_net_small_k1s10_sequential/fit.json --dataset tgfb_net_small_k1s10_sequential --out runs/g3faer/tgfb_net_small_k1s10_sequential/g3.json",
  "scored_by": "PhosKinTime Problem.terms at rtol = atol = 1e-10 (0.7.4)",
  "best": {
-  "core": 0.035769000976637544,
+  "core": 0.03576900097539193,
   "ref": 0.03576900367157817,
-  "rel": -7.534290447086534e-08,
+  "rel": -7.537772828136724e-08,
   "pass": true
  },
  "rate": {
@@ -174,151 +174,174 @@
   "core": [
    {
     "start": 0,
-    "objective": 0.03576900098448111,
+    "objective": 0.035769000984973626,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 1,
-    "objective": 0.0357690009813856,
+    "objective": 0.035769000980102106,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 2,
-    "objective": 0.03576900098396614,
+    "objective": 0.035769000981097386,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 3,
-    "objective": 0.03576900098548927,
+    "objective": 0.035769000983949126,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 4,
-    "objective": 0.035769000978562934,
+    "objective": 0.035769000977255265,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 5,
-    "objective": 0.03576900098441509,
+    "objective": 0.03576900098456161,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 6,
-    "objective": 0.035769000976637544,
+    "objective": 0.03576900097887928,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 7,
-    "objective": 0.0357690009841059,
+    "objective": 0.03576900098296111,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 8,
-    "objective": 0.0357690009814661,
+    "objective": 0.03576900097975159,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 9,
-    "objective": 0.035769000984834966,
+    "objective": 0.03576900098416166,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 10,
-    "objective": 0.03576900097713363,
+    "objective": 0.03576900097882055,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 11,
-    "objective": 0.03576900098099833,
+    "objective": 0.03576900098059025,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 12,
-    "objective": 0.03576900097896631,
+    "objective": 0.035769000976117966,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 13,
-    "objective": 0.035769001073643295,
+    "objective": 0.035769000984030894,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 14,
-    "objective": 0.035769000980546056,
+    "objective": 0.03576900097653188,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 15,
-    "objective": 0.03576900097969032,
+    "objective": 0.03576900098108983,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 16,
-    "objective": 0.03576900098451918,
+    "objective": 0.03576900098452329,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 17,
-    "objective": 0.03576900097925015,
+    "objective": 0.03576900097539193,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 18,
-    "objective": 0.03576900098053162,
+    "objective": 0.03576900097853687,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 19,
-    "objective": 0.03576900098073825,
+    "objective": 0.035769000980107934,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    }
   ]
  },
- "reference_version": "PhosKinTime v0.7.4 (aed9450, released)",
  "core_fit": {
-  "command": "runs/fam/pktcore-fit-7933b92 fit runs/problems/k1s10_sequential.problem.json --sbmlsim-runs <baseline>/optimization/sbmlsim_runs --threads 20",
-  "commit": "7933b92",
-  "sim": "sdirk4 rtol = atol = 1e-8",
-  "wall_seconds": 78.930590984
- }
+  "command": "PKTCORE_FIT=<binary of ba03b67> G23_WORK=runs/g3faer/tgfb_net_small_k1s10_sequential gates/g23_dataset.sh <baselines>/tgfb_net_small_k1s10_sequential-v0.7.4 tgfb_net_small_k1s10_sequential 16",
+  "commit": "19628b9",
+  "tree": "clean",
+  "binary_sha256": "6c56e05ae30842ff4d351260d346088afbb22affa172810e1529abb0b3fc5fd5",
+  "sim": "kencarp5 rtol = 1e-08 atol = 1e-08",
+  "optimizer": "trf (basin's faer backend: faer thin SVD)",
+  "ftol=xtol=gtol": 1e-12,
+  "max_nfev": 6100,
+  "threads": 16,
+  "wall_seconds": 4.102691518,
+  "not_a_timing_claim": "wall time on a shared machine; G4 is the speed gate"
+ },
+ "earlier": [
+  {
+   "commit": "7933b92",
+   "status": "pass",
+   "best": {
+    "core": 0.035769000976637544,
+    "ref": 0.03576900367157817,
+    "rel": -7.534290447086534e-08,
+    "pass": true
+   },
+   "rate": {
+    "core": 1.0,
+    "ref": 0.9,
+    "pass": true
+   }
+  }
+ ]
 }
