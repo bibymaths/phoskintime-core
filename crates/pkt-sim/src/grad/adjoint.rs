@@ -84,11 +84,8 @@ impl Compiled {
         for (i, &reg) in self.state_regs.iter().enumerate() {
             w.r[reg as usize] = y[i];
         }
-        lanes::run::<W>(&self.time_tape, &mut w.r);
-        for blk in &self.blocks {
-            lanes::run::<W>(&blk.inner_val, &mut w.r);
-            lanes::run::<W>(&blk.post, &mut w.r);
-        }
+        // the time tape, then every block's value and post tapes, in one tape
+        lanes::run::<W>(&self.eval_tape, &mut w.r);
     }
 
     fn rates_now<const W: usize>(&self, w: &Work<W>, f: &mut [[f64; W]]) {
