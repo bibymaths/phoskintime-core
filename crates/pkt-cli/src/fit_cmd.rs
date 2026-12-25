@@ -2,7 +2,8 @@
 //!
 //! `pktcore-fit eval <problem.json> [--x <json list> | --sbmlsim-run <run.json>] [--rtol f --atol f --method m]`:
 //! the objective terms at x (default: the nominal values; `--sbmlsim-run`: the fitted x of an sbmlsim run file,
-//! by parameter id). Output (stdout): `{"x": [...], "data_cost", "prior_cost", "cost", "nll", "n_residuals"}`.
+//! by parameter id). The run-file layout (`parameters[].pid`, `fits[0].x0` / `x`) is that of sbmlsim 0.84.0 (MIT)
+//! fit results; it is read here, no code taken. Output (stdout): `{"x": [...], "data_cost", "prior_cost", "cost", "nll", "n_residuals"}`.
 //!
 //! `pktcore-fit fit <problem.json> --sbmlsim-runs <dir> [--threads n] [--ftol f --xtol f --gtol f --max-nfev n]
 //! [--only k,k,..] [--optimizer trf|ptrf|blm|lbfgsb|tnc] [--ptrf-structure auto|dense|forced]`: a least-squares fit

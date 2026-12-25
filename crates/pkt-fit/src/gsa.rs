@@ -16,6 +16,10 @@
 //! pooled reduction), row-major, and estimates every element in one pass. Resamples are drawn from a seed by this
 //! crate's generator (not numpy's, nor sbmlsim-core's), or given explicitly, which is how the estimators are
 //! checked against sbmlsim-core.
+//!
+//! Origins: the designs and estimators are SALib's (MIT), reimplemented from its definitions; sbmlsim-core 0.99.0
+//! (MIT) has the same in Rust and serves as the test reference (none of its code is used). The sequence's
+//! direction-number recurrence is adapted from SciPy (BSD-3-Clause, `LICENSE-SciPy`). See `docs/LICENCES.md`.
 
 use crate::rng::SplitMix;
 use pkt_model::error::CoreError;
@@ -43,6 +47,7 @@ fn direction(d: usize, k: usize) -> u32 {
     u32::from_le_bytes([DIRECTIONS[at], DIRECTIONS[at + 1], DIRECTIONS[at + 2], DIRECTIONS[at + 3]])
 }
 
+// Adapted from SciPy 1.18.1 (BSD-3-Clause) scipy/stats/_sobol.pyx:_initialize_v (see LICENSE-SciPy).
 /// The direction numbers `v[d][j]` (`SOBOL_BITS` per dimension, scaled to the top bit), SciPy's `_initialize_v`.
 fn direction_numbers(dim: usize) -> Vec<[u32; SOBOL_BITS]> {
     let mut v = vec![[0u32; SOBOL_BITS]; dim];
@@ -351,7 +356,7 @@ pub fn sobol_indices(
         };
         let all: Vec<usize> = (0..n).collect();
         // a sample (or resample) whose pooled A and B have no variance (≤ machine epsilon, of the scaled values)
-        // has zero indices, as sbmlsim-core's guard
+        // has zero indices, as the guard of SALib (MIT) `analyze/sobol.py`, which sbmlsim-core's behaves like
         let s1_of = |idx: &[usize], j: usize, v: f64| {
             if v <= f64::EPSILON {
                 return 0.0;

@@ -7,6 +7,8 @@
 //!   `r'² + r r''`. `r'' = 0` for a prior on the scaled value; for a prior on the linear value `u(x)` of a ln or log10
 //!   parameter, `r'' = u''(x) / sd`. Uniform priors add nothing (constant inside the bounds). `r r''` can make `P`
 //!   indefinite (u < μ/2 for a ln parameter).
+//!   The method is the textbook Laplace approximation, as in sbmlsim 0.84.0 (MIT) `sbmlsim/fit/posterior.py` and
+//!   `fit/fisher.py`; reimplemented (they difference the prior Hessian, here it is exact).
 //! - Covariance: `P` is equilibrated, `D P D` with `D = diag(|P_jj|)^-1/2` (1 where `P_jj = 0`), so that the rank
 //!   decision does not depend on the parameters' units; `C = D (D P D)⁺ D` over the eigenvalues above
 //!   `rank_tolerance × max |λ|`. With full rank this is `P⁻¹`; with a rank deficit it is not the Moore-Penrose
@@ -30,6 +32,7 @@ use pkt_problem::problem::Problem;
 use pkt_sim::solver::SimOptions;
 
 /// Default relative eigenvalue cutoff of the pseudo-inverse.
+// Own choice: sbmlsim 0.84.0 (MIT) `fit/fisher.py:DEFAULT_RANK_TOLERANCE` is 1e-8, on the precision as it is.
 pub const DEFAULT_RANK_TOLERANCE: f64 = 1e-12;
 /// A parameter belongs to a dropped (or negative) direction when its squared weight in those eigenvectors of the
 /// equilibrated precision is above this.

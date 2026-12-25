@@ -221,7 +221,8 @@ def from_petab(petab_dir: str | Path) -> dict:
     if not plain:
         out["conditions"] = [{"id": c, "constants": v} for c, v in cond_values.items()]
     # correlated priors (PhosKinTime pooling fixed_tau: prior_correlation.json beside problem.yaml, read by its
-    # load_sbmlsim); the core checks the members (normal priors) and the correlation
+    # load_sbmlsim); the core checks the members (normal priors) and the correlation. The pairs are sbmlsim 0.84.0's
+    # (MIT) `prior_correlation` (sbmlsim/fit/priors.py); only the data format is matched, no code taken.
     corr = d / "prior_correlation.json"
     if corr.is_file():
         doc = json.loads(corr.read_text(encoding="utf-8"))
