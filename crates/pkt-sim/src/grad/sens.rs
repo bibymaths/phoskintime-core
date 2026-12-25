@@ -177,21 +177,21 @@ impl Compiled {
         self.eval_at(w, t, y);
         // the value tapes' primal registers (their tangent tapes read them; the targets are written below)
         for &e in due {
-            lanes::eval::<W>(&self.events[e].value_tape, &mut w.r);
+            lanes::run::<W>(&self.events[e].value_tape, &mut w.r);
         }
         for d in 0..dirs.len() {
             self.seed_tan(w, &dirs[d], &sd[d]);
             for (i, &reg) in self.state_regs.iter().enumerate() {
                 w.r[self.tan[reg as usize] as usize] = s[d][i];
             }
-            lanes::eval::<W>(&self.time_jvp, &mut w.r);
+            lanes::run::<W>(&self.time_jvp, &mut w.r);
             for blk in &self.blocks {
-                lanes::eval::<W>(&blk.post_jvp, &mut w.r);
+                lanes::run::<W>(&blk.post_jvp, &mut w.r);
             }
             let mut new: Vec<(u32, [f64; W])> = vec![];
             for &e in due {
                 let ev = &self.events[e];
-                lanes::eval::<W>(&ev.value_jvp, &mut w.r);
+                lanes::run::<W>(&ev.value_jvp, &mut w.r);
                 for &(target, v) in &ev.assign {
                     new.push((target, w.r[self.tan[v as usize] as usize]));
                 }
@@ -210,7 +210,7 @@ impl Compiled {
         let mut vals: Vec<(u32, [f64; W])> = vec![];
         for &e in due {
             let ev = &self.events[e];
-            lanes::eval::<W>(&ev.value_tape, &mut w.r);
+            lanes::run::<W>(&ev.value_tape, &mut w.r);
             for &(target, v) in &ev.assign {
                 vals.push((target, w.r[v as usize]));
             }
@@ -240,9 +240,9 @@ impl Compiled {
             for (i, &reg) in self.state_regs.iter().enumerate() {
                 w.r[self.tan[reg as usize] as usize] = s[d][i];
             }
-            lanes::eval::<W>(&self.time_jvp, &mut w.r);
+            lanes::run::<W>(&self.time_jvp, &mut w.r);
             for blk in &self.blocks {
-                lanes::eval::<W>(&blk.post_jvp, &mut w.r);
+                lanes::run::<W>(&blk.post_jvp, &mut w.r);
             }
             for (j, &reg) in sel.iter().enumerate() {
                 let tr = self.tan[reg as usize];
@@ -432,7 +432,7 @@ impl Compiled {
         let mut red: Vec<Vec<RedLu>> = Vec::with_capacity(self.blocks.len());
         let mut jac: Vec<Vec<[f64; W]>> = Vec::with_capacity(self.blocks.len());
         for (bi, blk) in self.blocks.iter().enumerate() {
-            lanes::eval::<W>(&blk.inner_jac, &mut w.r);
+            lanes::run::<W>(&blk.inner_jac, &mut w.r);
             let jv: Vec<[f64; W]> = blk.jreg.iter().map(|&r| w.r[r as usize]).collect();
             let (n, r) = (blk.states.len(), blk.range_rank);
             let z = &blk.range_basis;
@@ -545,9 +545,9 @@ impl Compiled {
         for (i, &reg) in self.state_regs.iter().enumerate() {
             w.r[self.tan[reg as usize] as usize] = s_d[i];
         }
-        lanes::eval::<W>(&self.time_jvp, &mut w.r);
+        lanes::run::<W>(&self.time_jvp, &mut w.r);
         for (bi, blk) in self.blocks.iter().enumerate() {
-            lanes::eval::<W>(&blk.val_jvp, &mut w.r);
+            lanes::run::<W>(&blk.val_jvp, &mut w.r);
             let (n, r) = (blk.states.len(), blk.range_rank);
             // ḟ_b = tan(f_b) from everything else + J_bb ẏ0_b
             let mut fd: Vec<[f64; W]> = blk.freg.iter().map(|&f| w.r[self.tan[f as usize] as usize]).collect();
@@ -570,7 +570,7 @@ impl Compiled {
             for (k, &st) in blk.states.iter().enumerate() {
                 w.r[self.tan[blk.sreg[k] as usize] as usize] = s_d[st];
             }
-            lanes::eval::<W>(&blk.post_jvp, &mut w.r);
+            lanes::run::<W>(&blk.post_jvp, &mut w.r);
         }
     }
 
@@ -583,8 +583,8 @@ impl Compiled {
             w.r[reg as usize] = y[i];
             w.r[self.tan[reg as usize] as usize] = s_d[i];
         }
-        lanes::eval::<W>(&self.rest_ia_tape, &mut w.r);
-        lanes::eval::<W>(&self.rest_ia_jvp, &mut w.r);
+        lanes::run::<W>(&self.rest_ia_tape, &mut w.r);
+        lanes::run::<W>(&self.rest_ia_jvp, &mut w.r);
         let c: Vec<[f64; W]> = self.ia_target_regs.iter().map(|&r| w.r[self.tan[r as usize] as usize]).collect();
         self.eval_at(w, t_hold, y);
         c
@@ -930,7 +930,7 @@ impl Compiled {
         let ia_slots = self.ia_slots();
         for d in 0..np {
             self.seed_tan(&mut w, &dirs[d], &sd[d]);
-            lanes::eval::<W>(&self.init_jvp, &mut w.r);
+            lanes::run::<W>(&self.init_jvp, &mut w.r);
             for (i, &reg) in self.state_regs.iter().enumerate() {
                 s[d][i] = w.r[self.tan[reg as usize] as usize];
             }
@@ -952,15 +952,15 @@ impl Compiled {
                 for (i, &reg) in self.state_regs.iter().enumerate() {
                     w.r[reg as usize] = y_rest[i];
                 }
-                lanes::eval::<W>(&self.rest_ia_tape, &mut w.r);
-                lanes::eval::<W>(&self.const_tape, &mut w.r);
+                lanes::run::<W>(&self.rest_ia_tape, &mut w.r);
+                lanes::run::<W>(&self.const_tape, &mut w.r);
                 if bcast {
                     w1.r[0] = [t0];
                     for (i, &reg) in self.state_regs.iter().enumerate() {
                         w1.r[reg as usize] = [y_rest[i][0]];
                     }
-                    lanes::eval::<1>(&self.rest_ia_tape, &mut w1.r);
-                    lanes::eval::<1>(&self.const_tape, &mut w1.r);
+                    lanes::run::<1>(&self.rest_ia_tape, &mut w1.r);
+                    lanes::run::<1>(&self.const_tape, &mut w1.r);
                 }
             }
             self.steady_tan(&mut w, t_hold, &y_rest, &mut s, &mut sd, dirs, settle)?;
@@ -972,9 +972,9 @@ impl Compiled {
                         w1.r[self.const_regs[i] as usize] = c1[i];
                     }
                 }
-                lanes::eval::<W>(&self.const_tape, &mut w.r);
+                lanes::run::<W>(&self.const_tape, &mut w.r);
                 if bcast {
-                    lanes::eval::<1>(&self.const_tape, &mut w1.r);
+                    lanes::run::<1>(&self.const_tape, &mut w1.r);
                 }
             }
             self.eval_at(&mut w, o.t0, &y_rest);
@@ -997,7 +997,7 @@ impl Compiled {
                     &ev.id,
                 ));
             }
-            lanes::eval::<W>(&ev.time_tape, &mut w.r);
+            lanes::run::<W>(&ev.time_tape, &mut w.r);
             let te = w.r[ev.time_reg as usize];
             if te.iter().any(|&x| x.to_bits() != te[0].to_bits()) {
                 return Err(CoreError::unsupported("forward sensitivities: event times that differ between lanes", &ev.id));
@@ -1081,7 +1081,7 @@ impl Compiled {
         let const_tan: Vec<Vec<[f64; W]>> = (0..np)
             .map(|d| {
                 self.seed_tan(&mut w, &dirs[d], &sd[d]);
-                lanes::eval::<W>(&self.const_jvp, &mut w.r);
+                lanes::run::<W>(&self.const_jvp, &mut w.r);
                 self.stage_const_tan.iter().map(|&r| w.r[r as usize]).collect()
             })
             .collect();
@@ -1106,7 +1106,7 @@ impl Compiled {
                 if bcast {
                     self.eval_at(&mut w1, t + tab.c[st] * h, &stages1[st]);
                     for (bi, blk) in self.blocks.iter().enumerate() {
-                        lanes::eval::<1>(&blk.inner_jac, &mut w1.r);
+                        lanes::run::<1>(&blk.inner_jac, &mut w1.r);
                         let jv = &mut jac[bi];
                         for (x, &r) in jv.iter_mut().zip(&blk.jreg) {
                             *x = [w1.r[r as usize][0]; W];
@@ -1135,7 +1135,7 @@ impl Compiled {
                 } else {
                     self.eval_at(&mut w, t + tab.c[st] * h, &stages[st]);
                     for (bi, blk) in self.blocks.iter().enumerate() {
-                        lanes::eval::<W>(&blk.inner_jac, &mut w.r);
+                        lanes::run::<W>(&blk.inner_jac, &mut w.r);
                         let jv = &mut jac[bi];
                         for (x, &r) in jv.iter_mut().zip(&blk.jreg) {
                             *x = w.r[r as usize];
@@ -1168,9 +1168,9 @@ impl Compiled {
                     for (&r, v) in self.stage_const_tan.iter().zip(&const_tan[d]) {
                         w.r[r as usize] = *v;
                     }
-                    lanes::eval::<W>(&self.time_var_jvp, &mut w.r);
+                    lanes::run::<W>(&self.time_var_jvp, &mut w.r);
                     for (bi, blk) in self.blocks.iter().enumerate() {
-                        lanes::eval::<W>(&blk.val_jvp, &mut w.r);
+                        lanes::run::<W>(&blk.val_jvp, &mut w.r);
                         let rhs = &mut rhs_buf[..blk.freg.len()];
                         for (x, &f) in rhs.iter_mut().zip(&ftan[bi]) {
                             *x = w.r[f as usize];
@@ -1200,7 +1200,7 @@ impl Compiled {
                                 s[d][sidx] = if g == 0.0 { dr[sidx] } else { dy };
                             }
                         }
-                        lanes::eval::<W>(&blk.post_jvp, &mut w.r);
+                        lanes::run::<W>(&blk.post_jvp, &mut w.r);
                     }
                 }
             }

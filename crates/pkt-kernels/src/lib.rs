@@ -4,3 +4,4 @@
 
 pub mod tape;
 pub mod lanes;
+pub mod jit;
