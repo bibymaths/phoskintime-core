@@ -685,11 +685,16 @@ def prior_goldens(core: Core) -> list[dict]:
     prob, eff, _ = go.build("rows:distributive", core.work)
     thetas = cr._thetas(prob)
     rr = gr.prior_groups(prob)
-    hashes = [(w["residuals"], r.get("residuals")) for v, ws in gold["variants"].items()
-              for w, r in zip(ws, rr["variants"].get(v, [])) if "residuals" in w]
+    differ, n_hashes = {}, 0
+    for vname, stored in gold["variants"].items():
+        pairs = [(w["residuals"], r.get("residuals")) for w, r in zip(stored, rr["variants"].get(vname, []))
+                 if "residuals" in w]
+        n_hashes += len(pairs)
+        if any(a != b for a, b in pairs):
+            differ[vname] = sum(a != b for a, b in pairs)
     out = [item(f"{name} (residual hashes)", in_scope=False, reason="SHA-256 of PhosKinTime's prior residual bits",
-                **{"v074_rerun_vs_stored": {"reproduces": all(a == b for a, b in hashes), "n": len(hashes),
-                                            "n_differ": sum(a != b for a, b in hashes)}})]
+                **{"v074_rerun_vs_stored": {"reproduces": not differ, "n": n_hashes, "n_differ": sum(differ.values()),
+                                            "n_differ_by_variant": differ, "note": "bit hashes: no size of the difference"}})]
     points = [Point(prob, eff, th, core, str(k)) for k, th in enumerate(thetas)]
     xs = []
     for k, p in enumerate(points):
@@ -834,11 +839,11 @@ def jax_goldens(family: str, core: Core) -> list[dict]:
         want = g("rhs")
         if len(got) != len(want) or len(rr["rhs"]) != len(want):
             stats.missing("dydt", int(want.size))
-        for row, ref, res in zip(want, rr["rhs"], got):
+        for row, again, res in zip(want, rr["rhs"], got):
             mine = [num(res["dydt"][order.index(q)]) for q in states]
-            for a, r, b in zip(mine, ref, row):
+            for a, r, b in zip(mine, again, row):
                 stats.add("dydt", a, r, stored=b)
-            row = np.asarray(ref)
+            row = np.asarray(again)
             worst_flux = max(worst_flux, float(np.max(np.abs(np.asarray(mine) - row)) / np.max(np.abs(row))))
     out = [item(f"{name}, rhs)", stats,
                 **{"diagnosis: worst |diff| / max |rhs| of its point (not gated)": worst_flux})]
@@ -853,8 +858,8 @@ def jax_goldens(family: str, core: Core) -> list[dict]:
             stats.missing("trajectory", int(want.size), diag=diag)
             errors.append(str(res.get("error"))[:200])
             continue
-        for mine, ref, row in zip(res["values"], rr["traj"], want):
-            for a, r, b in zip(mine, ref, row):
+        for mine, again, row in zip(res["values"], rr["traj"], want):
+            for a, r, b in zip(mine, again, row):
                 stats.add("trajectory", a, r, stored=b, diag=diag)
     out.append(item(f"{name}, trajectories)", stats, **({"errors": errors} if errors else {})))
     return out
