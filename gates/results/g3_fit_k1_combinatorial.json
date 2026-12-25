@@ -2,12 +2,12 @@
  "gate": "G3 fits (best objective, convergence rate)",
  "dataset": "tgfb_net_small_k1_combinatorial",
  "status": "pass",
- "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g23/tgfb_net_small_k1_combinatorial/g2_objective.json --summary <baselines>/tgfb_net_small_k1_combinatorial-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g23/tgfb_net_small_k1_combinatorial/fit.json --dataset tgfb_net_small_k1_combinatorial --out runs/g23/tgfb_net_small_k1_combinatorial/g3.json",
+ "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g3faer/tgfb_net_small_k1_combinatorial/g2_objective.json --summary <baselines>/tgfb_net_small_k1_combinatorial-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g3faer/tgfb_net_small_k1_combinatorial/fit.json --dataset tgfb_net_small_k1_combinatorial --out runs/g3faer/tgfb_net_small_k1_combinatorial/g3.json",
  "scored_by": "PhosKinTime Problem.terms at rtol = atol = 1e-10 (0.7.4)",
  "best": {
-  "core": 0.03529039767620569,
+  "core": 0.03529039767621412,
   "ref": 0.035290400454555684,
-  "rel": -7.872820817489412e-08,
+  "rel": -7.872796925489922e-08,
   "pass": true
  },
  "rate": {
@@ -173,140 +173,140 @@
   "core": [
    {
     "start": 0,
-    "objective": 0.03545127308263041,
+    "objective": 0.03545127308263073,
     "reports_converged": true,
     "within_1e-6": false,
     "counts": false
    },
    {
     "start": 1,
-    "objective": 0.03545127308288908,
+    "objective": 0.035451273082891775,
     "reports_converged": true,
     "within_1e-6": false,
     "counts": false
    },
    {
     "start": 2,
-    "objective": 0.03545127308275004,
+    "objective": 0.03545127308275442,
     "reports_converged": true,
     "within_1e-6": false,
     "counts": false
    },
    {
     "start": 3,
-    "objective": 0.03529039767620569,
+    "objective": 0.03529039767621412,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 4,
-    "objective": 0.03545127308277476,
+    "objective": 0.035451273082773224,
     "reports_converged": true,
     "within_1e-6": false,
     "counts": false
    },
    {
     "start": 5,
-    "objective": 0.03545127308271456,
+    "objective": 0.03545127308271714,
     "reports_converged": true,
     "within_1e-6": false,
     "counts": false
    },
    {
     "start": 6,
-    "objective": 0.035451273082845264,
+    "objective": 0.03545127308284808,
     "reports_converged": true,
     "within_1e-6": false,
     "counts": false
    },
    {
     "start": 7,
-    "objective": 0.03529039767624228,
+    "objective": 0.035290397676532914,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 8,
-    "objective": 0.03545127308268994,
+    "objective": 0.03545127308268858,
     "reports_converged": true,
     "within_1e-6": false,
     "counts": false
    },
    {
     "start": 9,
-    "objective": 0.036100832540402535,
+    "objective": 0.03610083254510556,
     "reports_converged": true,
     "within_1e-6": false,
     "counts": false
    },
    {
     "start": 10,
-    "objective": 0.03529039767647894,
+    "objective": 0.03529039767647635,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 11,
-    "objective": 0.03610083254361473,
+    "objective": 0.0361008325441372,
     "reports_converged": true,
     "within_1e-6": false,
     "counts": false
    },
    {
     "start": 12,
-    "objective": 0.03545127308280981,
+    "objective": 0.03545127308280807,
     "reports_converged": true,
     "within_1e-6": false,
     "counts": false
    },
    {
     "start": 13,
-    "objective": 0.03529039767624026,
+    "objective": 0.03529039767623944,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 14,
-    "objective": 0.035451273082925776,
+    "objective": 0.03545127308292694,
     "reports_converged": true,
     "within_1e-6": false,
     "counts": false
    },
    {
     "start": 15,
-    "objective": 0.03545127308285696,
+    "objective": 0.03545127308262463,
     "reports_converged": true,
     "within_1e-6": false,
     "counts": false
    },
    {
     "start": 16,
-    "objective": 0.03545127308263595,
+    "objective": 0.03545127308304357,
     "reports_converged": true,
     "within_1e-6": false,
     "counts": false
    },
    {
     "start": 17,
-    "objective": 0.03529039767623856,
+    "objective": 0.03529039767651694,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 18,
-    "objective": 0.035290397676225216,
+    "objective": 0.03529039767631811,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 19,
-    "objective": 0.035290397676491704,
+    "objective": 0.03529039767648858,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
@@ -314,16 +314,32 @@
   ]
  },
  "core_fit": {
-  "command": "PKTCORE_FIT=<binary of 0723ad1> gates/g23_dataset.sh <baselines>/tgfb_net_small_k1_combinatorial-v0.7.4 tgfb_net_small_k1_combinatorial 16",
-  "commit": "0723ad1",
+  "command": "PKTCORE_FIT=<binary of 19628b9> gates/g23_dataset.sh <baselines>/tgfb_net_small_k1_combinatorial-v0.7.4 tgfb_net_small_k1_combinatorial 16",
+  "commit": "19628b9",
   "tree": "dirty (uncommitted changes)",
-  "binary_sha256": "0fe12b493a831988684bece39d6af0793267b99e46a6c2ffe70d46e28470d1b6",
+  "binary_sha256": "6c56e05ae30842ff4d351260d346088afbb22affa172810e1529abb0b3fc5fd5",
   "sim": "kencarp5 rtol = 1e-08 atol = 1e-08",
   "optimizer": "trf",
   "ftol=xtol=gtol": 1e-12,
   "max_nfev": 13200,
   "threads": 16,
-  "wall_seconds": 36.374100395,
+  "wall_seconds": 21.453903367,
   "not_a_timing_claim": "wall time on a shared machine; G4 is the speed gate"
+ },
+ "note": "rerun with faer's SVD in TRF (fits ba03b67), scored 2026-12-25 after the v0.7.4 reference checkout was rebuilt from aed9450 (prior file sha256 as recorded)",
+ "earlier": {
+  "commit": "0e57fde",
+  "status": "pass",
+  "best": {
+   "core": 0.03529039767620569,
+   "ref": 0.035290400454555684,
+   "rel": -7.872820817489412e-08,
+   "pass": true
+  },
+  "rate": {
+   "core": 0.35,
+   "ref": 0.35,
+   "pass": true
+  }
  }
 }
