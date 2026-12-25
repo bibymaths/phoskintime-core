@@ -11,7 +11,8 @@
 #   4. G3 best objective + convergence rate (gates/g3_fit.py)
 #   5. G2 Jacobian at θ_start and at the reference's best start (pktcore-fit jaccheck, ACCEPTANCE.md G2 protocol)
 # The binary (PKTCORE_FIT, default target/release/pktcore-fit) is copied to runs/g23/<name>/ first, so a rebuild
-# during the run changes nothing.
+# during the run changes nothing. PKTCORE_FIT_ARGS is appended to the fit command (e.g. "--optimizer ptrf");
+# G23_SKIP_JAC=1 skips step 5 (the Jacobian check does not depend on the optimizer).
 set -u
 RUN=$(realpath "$1"); NAME=$2; THREADS=${3:-20}
 ROOT=$(cd "$(dirname "$0")/.." && pwd); cd "$ROOT"
@@ -29,11 +30,13 @@ raise SystemExit(main(['$RUN/problem/petab_v1', '$P']))" > "$W/import.log" 2>&1;
 best=$(python3 -c "
 import csv; r=[x for x in csv.DictReader(open('$RUN/optimization/multistart_summary.csv')) if x['final_objective']]
 print(min(r, key=lambda x: float(x['final_objective']))['start_id'])"); log "reference best start $best"
-"$BIN" fit "$P" --sbmlsim-runs "$RUN/optimization/sbmlsim_runs" --threads "$THREADS" > "$W/fit.json" 2> "$W/fit.err"; log "fit $?"
+# shellcheck disable=SC2086 # PKTCORE_FIT_ARGS is a list of words
+"$BIN" fit "$P" --sbmlsim-runs "$RUN/optimization/sbmlsim_runs" --threads "$THREADS" ${PKTCORE_FIT_ARGS:-} > "$W/fit.json" 2> "$W/fit.err"; log "fit $? ${PKTCORE_FIT_ARGS:-}"
 PYTHONPATH=python .ref-env-074/bin/python gates/g2_objective.py --problem "$P" --run-dir "$RUN" --core-fit "$W/fit.json" \
   --bin "$BIN" --work "$W" --out "$W/g2_objective.json" > "$W/g2obj.log" 2>&1; log "g2_objective $?"
 python3 gates/g3_fit.py --g2 "$W/g2_objective.json" --summary "$RUN/optimization/multistart_summary.csv" \
   --core-fit "$W/fit.json" --dataset "$NAME" --out "$W/g3.json" > "$W/g3.log" 2>&1; log "g3 $?"
+if [ "${G23_SKIP_JAC:-0}" = 1 ]; then log "jaccheck skipped"; touch "$W/done"; exit 0; fi
 "$BIN" jaccheck "$P" --rtol 1e-10 --atol 1e-10 --fd-rtol 1e-13 --fd-atol 1e-16 > "$W/jac_start.json" 2> "$W/jac_start.err"
 log "jac_start $?"
 "$BIN" jaccheck "$P" --sbmlsim-run "$RUN/optimization/sbmlsim_runs/PetabExperiment_run_$best.json" --rtol 1e-10 \
