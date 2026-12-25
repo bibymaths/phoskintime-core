@@ -1,16 +1,21 @@
 {
  "gate": "G2 state / parameter / observable order",
- "status": "pass",
- "rule": "names and positions exactly equal to PhosKinTime's (ACCEPTANCE.md G2)",
- "command": "python -I -B gates/g2_order.py --work runs/g2order/order --stored runs/problems",
+ "status": "fail",
+ "rule": "names and positions exactly equal to PhosKinTime's (ACCEPTANCE.md G2); pass only if every case passes, refused is not a pass",
+ "command": "<ref-env-074>/bin/python -I -B gates/g2_order.py --work <work> --stored <problems>",
  "reference": {
   "phoskintime": "v0.7.4 (aed9450)"
  },
- "commit": "9c3ad88",
- "datasets_not_present": [],
+ "commit": "b1e844b",
  "counts": {
-  "pass": 35,
-  "refused": 5
+  "pass": 43,
+  "fail": 0,
+  "refused": 5,
+  "not run": 0
+ },
+ "refused_by_feature (cases)": {
+  "refused by name: noise that depends on estimated parameters or states (not yet)": 4,
+  "refused by name: placeholder noise/observable parameters (not yet)": 1
  },
  "summary": {
   "data:tgfb_net_small_k1s10": "pass",
@@ -52,6 +57,14 @@
   "rows:observation_scale": "pass",
   "rows:nuclear_transport": "pass",
   "rows:two_conditions": "refused",
+  "state_ref:me1": "pass",
+  "state_ref:me1_option": "pass",
+  "state_ref:plain": "pass",
+  "state_ref:plain_option": "pass",
+  "jax:distributive": "pass",
+  "jax:sequential": "pass",
+  "jax:combinatorial": "pass",
+  "jax:saturation": "pass",
   "multicondition:example": "pass"
  },
  "results": [
@@ -93,13 +106,6 @@
      "sha256_core": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957",
      "sha256_ref": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957"
     },
-    "measurement rows": {
-     "equal": true,
-     "n_core": 210,
-     "n_ref": 210,
-     "sha256_core": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82",
-     "sha256_ref": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82"
-    },
     "states (run_export)": {
      "equal": true,
      "n_core": 30,
@@ -128,13 +134,6 @@
      "sha256_core": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957",
      "sha256_ref": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957"
     },
-    "measurement rows (run_export)": {
-     "equal": true,
-     "n_core": 210,
-     "n_ref": 210,
-     "sha256_core": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82",
-     "sha256_ref": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82"
-    },
     "states (stored_problem)": {
      "equal": true,
      "n_core": 30,
@@ -162,6 +161,25 @@
      "n_ref": 30,
      "sha256_core": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957",
      "sha256_ref": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "stored_problem": "compared",
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 210,
+     "n_ref": 210,
+     "sha256_core": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82",
+     "sha256_ref": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82"
+    },
+    "measurement rows (run_export)": {
+     "equal": true,
+     "n_core": 210,
+     "n_ref": 210,
+     "sha256_core": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82",
+     "sha256_ref": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82"
     },
     "measurement rows (stored_problem)": {
      "equal": true,
@@ -211,13 +229,6 @@
      "sha256_core": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957",
      "sha256_ref": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957"
     },
-    "measurement rows": {
-     "equal": true,
-     "n_core": 210,
-     "n_ref": 210,
-     "sha256_core": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82",
-     "sha256_ref": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82"
-    },
     "states (run_export)": {
      "equal": true,
      "n_core": 30,
@@ -246,13 +257,6 @@
      "sha256_core": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957",
      "sha256_ref": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957"
     },
-    "measurement rows (run_export)": {
-     "equal": true,
-     "n_core": 210,
-     "n_ref": 210,
-     "sha256_core": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82",
-     "sha256_ref": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82"
-    },
     "states (stored_problem)": {
      "equal": true,
      "n_core": 30,
@@ -280,6 +284,25 @@
      "n_ref": 30,
      "sha256_core": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957",
      "sha256_ref": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "stored_problem": "compared",
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 210,
+     "n_ref": 210,
+     "sha256_core": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82",
+     "sha256_ref": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82"
+    },
+    "measurement rows (run_export)": {
+     "equal": true,
+     "n_core": 210,
+     "n_ref": 210,
+     "sha256_core": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82",
+     "sha256_ref": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82"
     },
     "measurement rows (stored_problem)": {
      "equal": true,
@@ -329,13 +352,6 @@
      "sha256_core": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957",
      "sha256_ref": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957"
     },
-    "measurement rows": {
-     "equal": true,
-     "n_core": 210,
-     "n_ref": 210,
-     "sha256_core": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82",
-     "sha256_ref": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82"
-    },
     "states (run_export)": {
      "equal": true,
      "n_core": 30,
@@ -364,13 +380,6 @@
      "sha256_core": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957",
      "sha256_ref": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957"
     },
-    "measurement rows (run_export)": {
-     "equal": true,
-     "n_core": 210,
-     "n_ref": 210,
-     "sha256_core": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82",
-     "sha256_ref": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82"
-    },
     "states (stored_problem)": {
      "equal": true,
      "n_core": 30,
@@ -398,6 +407,25 @@
      "n_ref": 30,
      "sha256_core": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957",
      "sha256_ref": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "stored_problem": "compared",
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 210,
+     "n_ref": 210,
+     "sha256_core": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82",
+     "sha256_ref": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82"
+    },
+    "measurement rows (run_export)": {
+     "equal": true,
+     "n_core": 210,
+     "n_ref": 210,
+     "sha256_core": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82",
+     "sha256_ref": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82"
     },
     "measurement rows (stored_problem)": {
      "equal": true,
@@ -447,13 +475,6 @@
      "sha256_core": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957",
      "sha256_ref": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957"
     },
-    "measurement rows": {
-     "equal": true,
-     "n_core": 210,
-     "n_ref": 210,
-     "sha256_core": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82",
-     "sha256_ref": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82"
-    },
     "states (run_export)": {
      "equal": true,
      "n_core": 30,
@@ -482,13 +503,6 @@
      "sha256_core": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957",
      "sha256_ref": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957"
     },
-    "measurement rows (run_export)": {
-     "equal": true,
-     "n_core": 210,
-     "n_ref": 210,
-     "sha256_core": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82",
-     "sha256_ref": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82"
-    },
     "states (stored_problem)": {
      "equal": true,
      "n_core": 30,
@@ -516,6 +530,25 @@
      "n_ref": 30,
      "sha256_core": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957",
      "sha256_ref": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "stored_problem": "compared",
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 210,
+     "n_ref": 210,
+     "sha256_core": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82",
+     "sha256_ref": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82"
+    },
+    "measurement rows (run_export)": {
+     "equal": true,
+     "n_core": 210,
+     "n_ref": 210,
+     "sha256_core": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82",
+     "sha256_ref": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82"
     },
     "measurement rows (stored_problem)": {
      "equal": true,
@@ -565,13 +598,6 @@
      "sha256_core": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30",
      "sha256_ref": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30"
     },
-    "measurement rows": {
-     "equal": true,
-     "n_core": 476,
-     "n_ref": 476,
-     "sha256_core": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30",
-     "sha256_ref": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30"
-    },
     "states (run_export)": {
      "equal": true,
      "n_core": 68,
@@ -600,13 +626,6 @@
      "sha256_core": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30",
      "sha256_ref": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30"
     },
-    "measurement rows (run_export)": {
-     "equal": true,
-     "n_core": 476,
-     "n_ref": 476,
-     "sha256_core": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30",
-     "sha256_ref": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30"
-    },
     "states (stored_problem)": {
      "equal": true,
      "n_core": 68,
@@ -634,6 +653,25 @@
      "n_ref": 68,
      "sha256_core": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30",
      "sha256_ref": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "stored_problem": "compared",
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 476,
+     "n_ref": 476,
+     "sha256_core": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30",
+     "sha256_ref": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30"
+    },
+    "measurement rows (run_export)": {
+     "equal": true,
+     "n_core": 476,
+     "n_ref": 476,
+     "sha256_core": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30",
+     "sha256_ref": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30"
     },
     "measurement rows (stored_problem)": {
      "equal": true,
@@ -683,13 +721,6 @@
      "sha256_core": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30",
      "sha256_ref": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30"
     },
-    "measurement rows": {
-     "equal": true,
-     "n_core": 476,
-     "n_ref": 476,
-     "sha256_core": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30",
-     "sha256_ref": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30"
-    },
     "states (run_export)": {
      "equal": true,
      "n_core": 68,
@@ -718,13 +749,6 @@
      "sha256_core": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30",
      "sha256_ref": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30"
     },
-    "measurement rows (run_export)": {
-     "equal": true,
-     "n_core": 476,
-     "n_ref": 476,
-     "sha256_core": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30",
-     "sha256_ref": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30"
-    },
     "states (stored_problem)": {
      "equal": true,
      "n_core": 68,
@@ -752,6 +776,25 @@
      "n_ref": 68,
      "sha256_core": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30",
      "sha256_ref": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "stored_problem": "compared",
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 476,
+     "n_ref": 476,
+     "sha256_core": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30",
+     "sha256_ref": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30"
+    },
+    "measurement rows (run_export)": {
+     "equal": true,
+     "n_core": 476,
+     "n_ref": 476,
+     "sha256_core": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30",
+     "sha256_ref": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30"
     },
     "measurement rows (stored_problem)": {
      "equal": true,
@@ -801,13 +844,6 @@
      "sha256_core": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30",
      "sha256_ref": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30"
     },
-    "measurement rows": {
-     "equal": true,
-     "n_core": 476,
-     "n_ref": 476,
-     "sha256_core": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30",
-     "sha256_ref": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30"
-    },
     "states (run_export)": {
      "equal": true,
      "n_core": 77,
@@ -836,13 +872,6 @@
      "sha256_core": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30",
      "sha256_ref": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30"
     },
-    "measurement rows (run_export)": {
-     "equal": true,
-     "n_core": 476,
-     "n_ref": 476,
-     "sha256_core": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30",
-     "sha256_ref": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30"
-    },
     "states (stored_problem)": {
      "equal": true,
      "n_core": 77,
@@ -870,6 +899,25 @@
      "n_ref": 68,
      "sha256_core": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30",
      "sha256_ref": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "stored_problem": "compared",
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 476,
+     "n_ref": 476,
+     "sha256_core": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30",
+     "sha256_ref": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30"
+    },
+    "measurement rows (run_export)": {
+     "equal": true,
+     "n_core": 476,
+     "n_ref": 476,
+     "sha256_core": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30",
+     "sha256_ref": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30"
     },
     "measurement rows (stored_problem)": {
      "equal": true,
@@ -919,13 +967,6 @@
      "sha256_core": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30",
      "sha256_ref": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30"
     },
-    "measurement rows": {
-     "equal": true,
-     "n_core": 476,
-     "n_ref": 476,
-     "sha256_core": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30",
-     "sha256_ref": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30"
-    },
     "states (run_export)": {
      "equal": true,
      "n_core": 68,
@@ -954,13 +995,6 @@
      "sha256_core": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30",
      "sha256_ref": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30"
     },
-    "measurement rows (run_export)": {
-     "equal": true,
-     "n_core": 476,
-     "n_ref": 476,
-     "sha256_core": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30",
-     "sha256_ref": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30"
-    },
     "states (stored_problem)": {
      "equal": true,
      "n_core": 68,
@@ -988,6 +1022,25 @@
      "n_ref": 68,
      "sha256_core": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30",
      "sha256_ref": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "stored_problem": "compared",
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 476,
+     "n_ref": 476,
+     "sha256_core": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30",
+     "sha256_ref": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30"
+    },
+    "measurement rows (run_export)": {
+     "equal": true,
+     "n_core": 476,
+     "n_ref": 476,
+     "sha256_core": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30",
+     "sha256_ref": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30"
     },
     "measurement rows (stored_problem)": {
      "equal": true,
@@ -1037,13 +1090,6 @@
      "sha256_core": "38fe4a7d381699f882becfaa00d2848775651e047ec13d58324af40be40a754a",
      "sha256_ref": "38fe4a7d381699f882becfaa00d2848775651e047ec13d58324af40be40a754a"
     },
-    "measurement rows": {
-     "equal": true,
-     "n_core": 175,
-     "n_ref": 175,
-     "sha256_core": "74c85d5522148737ce6c30c62d43ac836605aabce6932e3b1c94510af1c4e065",
-     "sha256_ref": "74c85d5522148737ce6c30c62d43ac836605aabce6932e3b1c94510af1c4e065"
-    },
     "states (run_export)": {
      "equal": true,
      "n_core": 31,
@@ -1071,6 +1117,18 @@
      "n_ref": 25,
      "sha256_core": "38fe4a7d381699f882becfaa00d2848775651e047ec13d58324af40be40a754a",
      "sha256_ref": "38fe4a7d381699f882becfaa00d2848775651e047ec13d58324af40be40a754a"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "stored_problem": "no stored problem JSON",
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 175,
+     "n_ref": 175,
+     "sha256_core": "74c85d5522148737ce6c30c62d43ac836605aabce6932e3b1c94510af1c4e065",
+     "sha256_ref": "74c85d5522148737ce6c30c62d43ac836605aabce6932e3b1c94510af1c4e065"
     },
     "measurement rows (run_export)": {
      "equal": true,
@@ -1093,6 +1151,7 @@
      "sha256_ref": "d52cbcb15563bef2d21b6a6b5c0055840a8399f79fdbd97924b3a97e9e170b44"
     }
    },
+   "not_applicable": "parameters, x, observables of an estimation problem: a bare SBML model has no PhosKinTime \u03b8 or PEtab problem",
    "outcome": "pass"
   },
   {
@@ -1106,6 +1165,7 @@
      "sha256_ref": "d52cbcb15563bef2d21b6a6b5c0055840a8399f79fdbd97924b3a97e9e170b44"
     }
    },
+   "not_applicable": "parameters, x, observables of an estimation problem: a bare SBML model has no PhosKinTime \u03b8 or PEtab problem",
    "outcome": "pass"
   },
   {
@@ -1119,6 +1179,7 @@
      "sha256_ref": "bcd0d5f18d5e03c0bb910910dffeb5c307099c89e693265f6509df30c4760d29"
     }
    },
+   "not_applicable": "parameters, x, observables of an estimation problem: a bare SBML model has no PhosKinTime \u03b8 or PEtab problem",
    "outcome": "pass"
   },
   {
@@ -1132,6 +1193,7 @@
      "sha256_ref": "d52cbcb15563bef2d21b6a6b5c0055840a8399f79fdbd97924b3a97e9e170b44"
     }
    },
+   "not_applicable": "parameters, x, observables of an estimation problem: a bare SBML model has no PhosKinTime \u03b8 or PEtab problem",
    "outcome": "pass"
   },
   {
@@ -1172,13 +1234,6 @@
      "sha256_core": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c",
      "sha256_ref": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c"
     },
-    "measurement rows": {
-     "equal": true,
-     "n_core": 115,
-     "n_ref": 115,
-     "sha256_core": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7",
-     "sha256_ref": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7"
-    },
     "states (golden rhs.json)": {
      "equal": true,
      "n_core": 12,
@@ -1192,6 +1247,17 @@
      "n_ref": 27,
      "sha256_core": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227",
      "sha256_ref": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 115,
+     "n_ref": 115,
+     "sha256_core": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7",
+     "sha256_ref": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7"
     }
    },
    "outcome": "pass"
@@ -1234,13 +1300,6 @@
      "sha256_core": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c",
      "sha256_ref": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c"
     },
-    "measurement rows": {
-     "equal": true,
-     "n_core": 115,
-     "n_ref": 115,
-     "sha256_core": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7",
-     "sha256_ref": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7"
-    },
     "states (golden rhs.json)": {
      "equal": true,
      "n_core": 12,
@@ -1254,6 +1313,17 @@
      "n_ref": 27,
      "sha256_core": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227",
      "sha256_ref": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 115,
+     "n_ref": 115,
+     "sha256_core": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7",
+     "sha256_ref": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7"
     }
    },
    "outcome": "pass"
@@ -1296,13 +1366,6 @@
      "sha256_core": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c",
      "sha256_ref": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c"
     },
-    "measurement rows": {
-     "equal": true,
-     "n_core": 115,
-     "n_ref": 115,
-     "sha256_core": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7",
-     "sha256_ref": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7"
-    },
     "states (golden rhs.json)": {
      "equal": true,
      "n_core": 13,
@@ -1316,6 +1379,17 @@
      "n_ref": 27,
      "sha256_core": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227",
      "sha256_ref": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 115,
+     "n_ref": 115,
+     "sha256_core": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7",
+     "sha256_ref": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7"
     }
    },
    "outcome": "pass"
@@ -1358,13 +1432,6 @@
      "sha256_core": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c",
      "sha256_ref": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c"
     },
-    "measurement rows": {
-     "equal": true,
-     "n_core": 115,
-     "n_ref": 115,
-     "sha256_core": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7",
-     "sha256_ref": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7"
-    },
     "states (golden rhs.json)": {
      "equal": true,
      "n_core": 12,
@@ -1378,6 +1445,17 @@
      "n_ref": 27,
      "sha256_core": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227",
      "sha256_ref": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 115,
+     "n_ref": 115,
+     "sha256_core": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7",
+     "sha256_ref": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7"
     }
    },
    "outcome": "pass"
@@ -1420,13 +1498,6 @@
      "sha256_core": "bd2f550bf671fc45a74f29ea555aa0b61a08c81bd2b0a50f264abd886c42af90",
      "sha256_ref": "bd2f550bf671fc45a74f29ea555aa0b61a08c81bd2b0a50f264abd886c42af90"
     },
-    "measurement rows": {
-     "equal": true,
-     "n_core": 128,
-     "n_ref": 128,
-     "sha256_core": "e9455d331bd1669b673600fbac370a0c18405cb8824f5ea555f2f29d560292f9",
-     "sha256_ref": "e9455d331bd1669b673600fbac370a0c18405cb8824f5ea555f2f29d560292f9"
-    },
     "states (golden rhs.json)": {
      "equal": true,
      "n_core": 16,
@@ -1440,6 +1511,17 @@
      "n_ref": 37,
      "sha256_core": "db6529c3f3c2cc231a45bd4a4d6e62c1760bd8ea609bffe414c1088aafc82ffa",
      "sha256_ref": "db6529c3f3c2cc231a45bd4a4d6e62c1760bd8ea609bffe414c1088aafc82ffa"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 128,
+     "n_ref": 128,
+     "sha256_core": "e9455d331bd1669b673600fbac370a0c18405cb8824f5ea555f2f29d560292f9",
+     "sha256_ref": "e9455d331bd1669b673600fbac370a0c18405cb8824f5ea555f2f29d560292f9"
     }
    },
    "outcome": "pass"
@@ -1482,13 +1564,6 @@
      "sha256_core": "bd2f550bf671fc45a74f29ea555aa0b61a08c81bd2b0a50f264abd886c42af90",
      "sha256_ref": "bd2f550bf671fc45a74f29ea555aa0b61a08c81bd2b0a50f264abd886c42af90"
     },
-    "measurement rows": {
-     "equal": true,
-     "n_core": 128,
-     "n_ref": 128,
-     "sha256_core": "e9455d331bd1669b673600fbac370a0c18405cb8824f5ea555f2f29d560292f9",
-     "sha256_ref": "e9455d331bd1669b673600fbac370a0c18405cb8824f5ea555f2f29d560292f9"
-    },
     "states (golden rhs.json)": {
      "equal": true,
      "n_core": 16,
@@ -1502,6 +1577,17 @@
      "n_ref": 37,
      "sha256_core": "db6529c3f3c2cc231a45bd4a4d6e62c1760bd8ea609bffe414c1088aafc82ffa",
      "sha256_ref": "db6529c3f3c2cc231a45bd4a4d6e62c1760bd8ea609bffe414c1088aafc82ffa"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 128,
+     "n_ref": 128,
+     "sha256_core": "e9455d331bd1669b673600fbac370a0c18405cb8824f5ea555f2f29d560292f9",
+     "sha256_ref": "e9455d331bd1669b673600fbac370a0c18405cb8824f5ea555f2f29d560292f9"
     }
    },
    "outcome": "pass"
@@ -1544,13 +1630,6 @@
      "sha256_core": "bd2f550bf671fc45a74f29ea555aa0b61a08c81bd2b0a50f264abd886c42af90",
      "sha256_ref": "bd2f550bf671fc45a74f29ea555aa0b61a08c81bd2b0a50f264abd886c42af90"
     },
-    "measurement rows": {
-     "equal": true,
-     "n_core": 128,
-     "n_ref": 128,
-     "sha256_core": "e9455d331bd1669b673600fbac370a0c18405cb8824f5ea555f2f29d560292f9",
-     "sha256_ref": "e9455d331bd1669b673600fbac370a0c18405cb8824f5ea555f2f29d560292f9"
-    },
     "states (golden rhs.json)": {
      "equal": true,
      "n_core": 17,
@@ -1564,6 +1643,17 @@
      "n_ref": 37,
      "sha256_core": "db6529c3f3c2cc231a45bd4a4d6e62c1760bd8ea609bffe414c1088aafc82ffa",
      "sha256_ref": "db6529c3f3c2cc231a45bd4a4d6e62c1760bd8ea609bffe414c1088aafc82ffa"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 128,
+     "n_ref": 128,
+     "sha256_core": "e9455d331bd1669b673600fbac370a0c18405cb8824f5ea555f2f29d560292f9",
+     "sha256_ref": "e9455d331bd1669b673600fbac370a0c18405cb8824f5ea555f2f29d560292f9"
     }
    },
    "outcome": "pass"
@@ -1606,13 +1696,6 @@
      "sha256_core": "bd2f550bf671fc45a74f29ea555aa0b61a08c81bd2b0a50f264abd886c42af90",
      "sha256_ref": "bd2f550bf671fc45a74f29ea555aa0b61a08c81bd2b0a50f264abd886c42af90"
     },
-    "measurement rows": {
-     "equal": true,
-     "n_core": 128,
-     "n_ref": 128,
-     "sha256_core": "e9455d331bd1669b673600fbac370a0c18405cb8824f5ea555f2f29d560292f9",
-     "sha256_ref": "e9455d331bd1669b673600fbac370a0c18405cb8824f5ea555f2f29d560292f9"
-    },
     "states (golden rhs.json)": {
      "equal": true,
      "n_core": 16,
@@ -1628,6 +1711,17 @@
      "sha256_ref": "db6529c3f3c2cc231a45bd4a4d6e62c1760bd8ea609bffe414c1088aafc82ffa"
     }
    },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 128,
+     "n_ref": 128,
+     "sha256_core": "e9455d331bd1669b673600fbac370a0c18405cb8824f5ea555f2f29d560292f9",
+     "sha256_ref": "e9455d331bd1669b673600fbac370a0c18405cb8824f5ea555f2f29d560292f9"
+    }
+   },
    "outcome": "pass"
   },
   {
@@ -1641,7 +1735,13 @@
      "sha256_ref": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd"
     }
    },
-   "core_import": "refused by name: noise that depends on estimated parameters or states (not yet)",
+   "refusals": [
+    {
+     "where": "problem",
+     "what": "refused by name: noise that depends on estimated parameters or states (not yet)"
+    }
+   ],
+   "load_failures": [],
    "outcome": "refused"
   },
   {
@@ -1681,7 +1781,11 @@
      "n_ref": 10,
      "sha256_core": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c",
      "sha256_ref": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c"
-    },
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
     "measurement rows": {
      "equal": true,
      "n_core": 115,
@@ -1703,7 +1807,13 @@
      "sha256_ref": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd"
     }
    },
-   "core_import": "refused by name: noise that depends on estimated parameters or states (not yet)",
+   "refusals": [
+    {
+     "where": "problem",
+     "what": "refused by name: noise that depends on estimated parameters or states (not yet)"
+    }
+   ],
+   "load_failures": [],
    "outcome": "refused"
   },
   {
@@ -1743,7 +1853,11 @@
      "n_ref": 10,
      "sha256_core": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c",
      "sha256_ref": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c"
-    },
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
     "measurement rows": {
      "equal": true,
      "n_core": 115,
@@ -1765,7 +1879,13 @@
      "sha256_ref": "599353cc926234bfcd514f54ce7387ecdea263155a24e2757d65c68d49d1ef4d"
     }
    },
-   "core_import": "refused by name: noise that depends on estimated parameters or states (not yet)",
+   "refusals": [
+    {
+     "where": "problem",
+     "what": "refused by name: noise that depends on estimated parameters or states (not yet)"
+    }
+   ],
+   "load_failures": [],
    "outcome": "refused"
   },
   {
@@ -1805,7 +1925,11 @@
      "n_ref": 10,
      "sha256_core": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c",
      "sha256_ref": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c"
-    },
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
     "measurement rows": {
      "equal": true,
      "n_core": 115,
@@ -1827,7 +1951,13 @@
      "sha256_ref": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd"
     }
    },
-   "core_import": "refused by name: noise that depends on estimated parameters or states (not yet)",
+   "refusals": [
+    {
+     "where": "problem",
+     "what": "refused by name: noise that depends on estimated parameters or states (not yet)"
+    }
+   ],
+   "load_failures": [],
    "outcome": "refused"
   },
   {
@@ -1867,7 +1997,11 @@
      "n_ref": 10,
      "sha256_core": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c",
      "sha256_ref": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c"
-    },
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
     "measurement rows": {
      "equal": true,
      "n_core": 115,
@@ -1915,7 +2049,11 @@
      "n_ref": 10,
      "sha256_core": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c",
      "sha256_ref": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c"
-    },
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
     "measurement rows": {
      "equal": true,
      "n_core": 115,
@@ -1963,7 +2101,11 @@
      "n_ref": 10,
      "sha256_core": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c",
      "sha256_ref": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c"
-    },
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
     "measurement rows": {
      "equal": true,
      "n_core": 115,
@@ -2011,7 +2153,11 @@
      "n_ref": 10,
      "sha256_core": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c",
      "sha256_ref": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c"
-    },
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
     "measurement rows": {
      "equal": true,
      "n_core": 115,
@@ -2059,7 +2205,11 @@
      "n_ref": 10,
      "sha256_core": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c",
      "sha256_ref": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c"
-    },
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
     "measurement rows": {
      "equal": true,
      "n_core": 115,
@@ -2107,7 +2257,11 @@
      "n_ref": 11,
      "sha256_core": "cd498a0b760cd4cf3dbcd0937d140796fed7272e5ad63d2b1b0db8e9703b5c35",
      "sha256_ref": "cd498a0b760cd4cf3dbcd0937d140796fed7272e5ad63d2b1b0db8e9703b5c35"
-    },
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
     "measurement rows": {
      "equal": true,
      "n_core": 128,
@@ -2155,7 +2309,11 @@
      "n_ref": 11,
      "sha256_core": "2905d994b0432bf98fbda0c55980277b2719283e05678351251db605eb3d3e33",
      "sha256_ref": "2905d994b0432bf98fbda0c55980277b2719283e05678351251db605eb3d3e33"
-    },
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
     "measurement rows": {
      "equal": true,
      "n_core": 129,
@@ -2203,7 +2361,11 @@
      "n_ref": 12,
      "sha256_core": "a600aa6d7aae7647420806f347d12293cf81b93dc879be4fc612a780b652929d",
      "sha256_ref": "a600aa6d7aae7647420806f347d12293cf81b93dc879be4fc612a780b652929d"
-    },
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
     "measurement rows": {
      "equal": true,
      "n_core": 141,
@@ -2251,7 +2413,11 @@
      "n_ref": 10,
      "sha256_core": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c",
      "sha256_ref": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c"
-    },
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
     "measurement rows": {
      "equal": true,
      "n_core": 119,
@@ -2299,7 +2465,11 @@
      "n_ref": 10,
      "sha256_core": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c",
      "sha256_ref": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c"
-    },
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
     "measurement rows": {
      "equal": true,
      "n_core": 115,
@@ -2321,8 +2491,286 @@
      "sha256_ref": "6c9ca3e07a6b4cfab5ed06579c6eabc86a17b2ee9616355462f611fe2d0ffb3c"
     }
    },
-   "core_import": "refused by name: placeholder noise/observable parameters (not yet)",
+   "refusals": [
+    {
+     "where": "problem",
+     "what": "refused by name: placeholder noise/observable parameters (not yet)"
+    }
+   ],
+   "load_failures": [],
    "outcome": "refused"
+  },
+  {
+   "case": "state_ref:me1",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 29,
+     "n_ref": 29,
+     "sha256_core": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f",
+     "sha256_ref": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 29,
+     "n_ref": 29,
+     "sha256_core": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f",
+     "sha256_ref": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 27,
+     "n_ref": 27,
+     "sha256_core": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227",
+     "sha256_ref": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 22,
+     "n_ref": 22,
+     "sha256_core": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97",
+     "sha256_ref": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 11,
+     "n_ref": 11,
+     "sha256_core": "cd498a0b760cd4cf3dbcd0937d140796fed7272e5ad63d2b1b0db8e9703b5c35",
+     "sha256_ref": "cd498a0b760cd4cf3dbcd0937d140796fed7272e5ad63d2b1b0db8e9703b5c35"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 128,
+     "n_ref": 128,
+     "sha256_core": "fab8c1106cf50721d32a21a9621953e3a414c8b921676f9bfb5e5cf9dc479980",
+     "sha256_ref": "fab8c1106cf50721d32a21a9621953e3a414c8b921676f9bfb5e5cf9dc479980"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "state_ref:me1_option",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 29,
+     "n_ref": 29,
+     "sha256_core": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f",
+     "sha256_ref": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 29,
+     "n_ref": 29,
+     "sha256_core": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f",
+     "sha256_ref": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 27,
+     "n_ref": 27,
+     "sha256_core": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227",
+     "sha256_ref": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 22,
+     "n_ref": 22,
+     "sha256_core": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97",
+     "sha256_ref": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 11,
+     "n_ref": 11,
+     "sha256_core": "cd498a0b760cd4cf3dbcd0937d140796fed7272e5ad63d2b1b0db8e9703b5c35",
+     "sha256_ref": "cd498a0b760cd4cf3dbcd0937d140796fed7272e5ad63d2b1b0db8e9703b5c35"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 128,
+     "n_ref": 128,
+     "sha256_core": "fab8c1106cf50721d32a21a9621953e3a414c8b921676f9bfb5e5cf9dc479980",
+     "sha256_ref": "fab8c1106cf50721d32a21a9621953e3a414c8b921676f9bfb5e5cf9dc479980"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "state_ref:plain",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 29,
+     "n_ref": 29,
+     "sha256_core": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f",
+     "sha256_ref": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 29,
+     "n_ref": 29,
+     "sha256_core": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f",
+     "sha256_ref": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 27,
+     "n_ref": 27,
+     "sha256_core": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227",
+     "sha256_ref": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 22,
+     "n_ref": 22,
+     "sha256_core": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97",
+     "sha256_ref": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 10,
+     "n_ref": 10,
+     "sha256_core": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c",
+     "sha256_ref": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 115,
+     "n_ref": 115,
+     "sha256_core": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7",
+     "sha256_ref": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "state_ref:plain_option",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 29,
+     "n_ref": 29,
+     "sha256_core": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f",
+     "sha256_ref": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 29,
+     "n_ref": 29,
+     "sha256_core": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f",
+     "sha256_ref": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 27,
+     "n_ref": 27,
+     "sha256_core": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227",
+     "sha256_ref": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 22,
+     "n_ref": 22,
+     "sha256_core": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97",
+     "sha256_ref": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 10,
+     "n_ref": 10,
+     "sha256_core": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c",
+     "sha256_ref": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 115,
+     "n_ref": 115,
+     "sha256_core": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7",
+     "sha256_ref": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "jax:distributive",
+   "checks": {
+    "states": {
+     "equal": true,
+     "n_core": 7,
+     "n_ref": 7,
+     "sha256_core": "bf9202ce88a3a0ad63b9b3e3fbb40a37da0ba18144c1a36a78d372e08eddf3e9",
+     "sha256_ref": "bf9202ce88a3a0ad63b9b3e3fbb40a37da0ba18144c1a36a78d372e08eddf3e9"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "not_applicable": "parameters, x, observables: the recorded toy System has no PEtab problem",
+   "outcome": "pass"
+  },
+  {
+   "case": "jax:sequential",
+   "checks": {
+    "states": {
+     "equal": true,
+     "n_core": 7,
+     "n_ref": 7,
+     "sha256_core": "bf9202ce88a3a0ad63b9b3e3fbb40a37da0ba18144c1a36a78d372e08eddf3e9",
+     "sha256_ref": "bf9202ce88a3a0ad63b9b3e3fbb40a37da0ba18144c1a36a78d372e08eddf3e9"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "not_applicable": "parameters, x, observables: the recorded toy System has no PEtab problem",
+   "outcome": "pass"
+  },
+  {
+   "case": "jax:combinatorial",
+   "checks": {
+    "states": {
+     "equal": true,
+     "n_core": 8,
+     "n_ref": 8,
+     "sha256_core": "fe7c77e376dc1590ff3f3e109f4b3c0931849c0fa4528d040fc63a105b181885",
+     "sha256_ref": "fe7c77e376dc1590ff3f3e109f4b3c0931849c0fa4528d040fc63a105b181885"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "not_applicable": "parameters, x, observables: the recorded toy System has no PEtab problem",
+   "outcome": "pass"
+  },
+  {
+   "case": "jax:saturation",
+   "checks": {
+    "states": {
+     "equal": true,
+     "n_core": 7,
+     "n_ref": 7,
+     "sha256_core": "bf9202ce88a3a0ad63b9b3e3fbb40a37da0ba18144c1a36a78d372e08eddf3e9",
+     "sha256_ref": "bf9202ce88a3a0ad63b9b3e3fbb40a37da0ba18144c1a36a78d372e08eddf3e9"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "not_applicable": "parameters, x, observables: the recorded toy System has no PEtab problem",
+   "outcome": "pass"
   },
   {
    "case": "multicondition:example",
@@ -2361,7 +2809,11 @@
      "n_ref": 10,
      "sha256_core": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c",
      "sha256_ref": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c"
-    },
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
     "measurement rows": {
      "equal": true,
      "n_core": 115,

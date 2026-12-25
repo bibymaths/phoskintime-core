@@ -1,19 +1,24 @@
 {
  "gate": "G2 goldens",
  "status": "fail",
- "rule": "|core - ref| <= 1e-6 max(|ref|, 1e-300) per value, core rtol = atol = 1e-10 (ACCEPTANCE.md G2)",
- "command": "python -I -B gates/g2_goldens.py --work runs/g2order/goldens",
+ "rule": "|core - ref| <= 1e-6 max(|ref|, 1e-300) per value, core rtol = atol = 1e-10 (ACCEPTANCE.md G2); pass only if every item in scope passes, refused is not a pass",
+ "command": "<ref-env-074>/bin/python -I -B gates/g2_goldens.py --work <work>",
  "reference": {
   "phoskintime": "v0.7.4 (aed9450)",
   "goldens": "<phoskintime-v074>, read at run time"
  },
- "commit": "9c3ad88",
+ "commit": "b1e844b",
  "core_binary_sha256": "0224355b10d716cb7f5a687f988bfe8580b08c7cab752ee3d6dbcd13cd2550c9",
  "counts": {
-  "pass": 57,
+  "pass": 69,
   "fail": 5,
+  "refused": 5,
   "not run": 0,
-  "outside the core's scope (not a pass)": 40
+  "outside the core's scope (not a pass)": 36
+ },
+ "refused_by_feature (items)": {
+  "noise that depends on estimated parameters or states (not yet)": 4,
+  "placeholder noise/observable parameters (not yet)": 1
  },
  "items": [
   {
@@ -279,7 +284,7 @@
    "golden": "v0_7_1/distributive/observables.json",
    "in_scope": true,
    "status": "pass",
-   "n": 240,
+   "n": 125,
    "n_fail": 0,
    "worst_rel": 1.7440875354515394e-07,
    "quantities": {
@@ -288,12 +293,6 @@
      "n_fail": 0,
      "worst_rel": 1.7440875354515394e-07,
      "max_abs_diff": 3.2019356979162694e-06
-    },
-    "obs": {
-     "n": 115,
-     "n_fail": 0,
-     "worst_rel": 0.0,
-     "max_abs_diff": 0.0
     }
    },
    "diagnostic_at_rtol_1e-12": {
@@ -305,13 +304,15 @@
       "n_fail": 0,
       "worst_rel": 1.7453211234409223e-07,
       "max_abs_diff": 3.196544582806382e-06
-     },
-     "obs": {
-      "n": 115,
-      "n_fail": 0,
-      "worst_rel": 0.0,
-      "max_abs_diff": 0.0
      }
+    }
+   },
+   "importer_values (not counted)": {
+    "obs": {
+     "n": 115,
+     "n_fail": 0,
+     "worst_rel": 0.0,
+     "max_abs_diff": 0.0
     }
    },
    "note": "weights w are PhosKinTime's data weights, not a core output",
@@ -508,7 +509,7 @@
    "golden": "v0_7_1/sequential/observables.json",
    "in_scope": true,
    "status": "fail",
-   "n": 240,
+   "n": 125,
    "n_fail": 1,
    "worst_rel": 1.0902796192251685e-06,
    "quantities": {
@@ -519,12 +520,6 @@
      "max_abs_diff": 4.766982016235488e-06,
      "max_abs_diff_of_fails": 1.6788141935647483e-08,
      "max_abs_ref_of_fails": 0.01539801500424116
-    },
-    "obs": {
-     "n": 115,
-     "n_fail": 0,
-     "worst_rel": 0.0,
-     "max_abs_diff": 0.0
     }
    },
    "diagnostic_at_rtol_1e-12": {
@@ -538,13 +533,15 @@
       "max_abs_diff": 4.762864193708083e-06,
       "max_abs_diff_of_fails": 1.6813216778890916e-08,
       "max_abs_ref_of_fails": 0.01539801500424116
-     },
-     "obs": {
-      "n": 115,
-      "n_fail": 0,
-      "worst_rel": 0.0,
-      "max_abs_diff": 0.0
      }
+    }
+   },
+   "importer_values (not counted)": {
+    "obs": {
+     "n": 115,
+     "n_fail": 0,
+     "worst_rel": 0.0,
+     "max_abs_diff": 0.0
     }
    },
    "note": "weights w are PhosKinTime's data weights, not a core output",
@@ -750,7 +747,7 @@
    "golden": "v0_7_1/combinatorial/observables.json",
    "in_scope": true,
    "status": "pass",
-   "n": 240,
+   "n": 125,
    "n_fail": 0,
    "worst_rel": 2.947718186032077e-07,
    "quantities": {
@@ -759,12 +756,6 @@
      "n_fail": 0,
      "worst_rel": 2.947718186032077e-07,
      "max_abs_diff": 1.1601282295714554e-05
-    },
-    "obs": {
-     "n": 115,
-     "n_fail": 0,
-     "worst_rel": 0.0,
-     "max_abs_diff": 0.0
     }
    },
    "diagnostic_at_rtol_1e-12": {
@@ -776,13 +767,15 @@
       "n_fail": 0,
       "worst_rel": 2.9474090672893343e-07,
       "max_abs_diff": 1.1610655263893932e-05
-     },
-     "obs": {
-      "n": 115,
-      "n_fail": 0,
-      "worst_rel": 0.0,
-      "max_abs_diff": 0.0
      }
+    }
+   },
+   "importer_values (not counted)": {
+    "obs": {
+     "n": 115,
+     "n_fail": 0,
+     "worst_rel": 0.0,
+     "max_abs_diff": 0.0
     }
    },
    "note": "weights w are PhosKinTime's data weights, not a core output",
@@ -968,7 +961,7 @@
    "golden": "v0_7_1/saturation/observables.json",
    "in_scope": true,
    "status": "fail",
-   "n": 240,
+   "n": 125,
    "n_fail": 2,
    "worst_rel": 1.057312384086396e-06,
    "quantities": {
@@ -979,12 +972,6 @@
      "max_abs_diff": 6.277159867451587e-07,
      "max_abs_diff_of_fails": 1.424306020070265e-07,
      "max_abs_ref_of_fails": 0.13471004799598385
-    },
-    "obs": {
-     "n": 115,
-     "n_fail": 0,
-     "worst_rel": 0.0,
-     "max_abs_diff": 0.0
     }
    },
    "diagnostic_at_rtol_1e-12": {
@@ -998,13 +985,15 @@
       "max_abs_diff": 6.279325859281926e-07,
       "max_abs_diff_of_fails": 1.422376064985631e-07,
       "max_abs_ref_of_fails": 0.13471004799598385
-     },
-     "obs": {
-      "n": 115,
-      "n_fail": 0,
-      "worst_rel": 0.0,
-      "max_abs_diff": 0.0
      }
+    }
+   },
+   "importer_values (not counted)": {
+    "obs": {
+     "n": 115,
+     "n_fail": 0,
+     "worst_rel": 0.0,
+     "max_abs_diff": 0.0
     }
    },
    "note": "weights w are PhosKinTime's data weights, not a core output",
@@ -1175,7 +1164,7 @@
    "golden": "pre_v29/distributive/observables.json",
    "in_scope": true,
    "status": "pass",
-   "n": 267,
+   "n": 139,
    "n_fail": 0,
    "worst_rel": 2.4314654863833613e-07,
    "quantities": {
@@ -1184,12 +1173,6 @@
      "n_fail": 0,
      "worst_rel": 2.4314654863833613e-07,
      "max_abs_diff": 1.5292082679252417e-05
-    },
-    "obs": {
-     "n": 128,
-     "n_fail": 0,
-     "worst_rel": 0.0,
-     "max_abs_diff": 0.0
     }
    },
    "diagnostic_at_rtol_1e-12": {
@@ -1201,13 +1184,15 @@
       "n_fail": 0,
       "worst_rel": 2.4503649481283306e-07,
       "max_abs_diff": 1.529317728454771e-05
-     },
-     "obs": {
-      "n": 128,
-      "n_fail": 0,
-      "worst_rel": 0.0,
-      "max_abs_diff": 0.0
      }
+    }
+   },
+   "importer_values (not counted)": {
+    "obs": {
+     "n": 128,
+     "n_fail": 0,
+     "worst_rel": 0.0,
+     "max_abs_diff": 0.0
     }
    },
    "note": "weights w are PhosKinTime's data weights, not a core output",
@@ -1369,7 +1354,7 @@
    "golden": "pre_v29/sequential/observables.json",
    "in_scope": true,
    "status": "pass",
-   "n": 267,
+   "n": 139,
    "n_fail": 0,
    "worst_rel": 9.866017913657736e-07,
    "quantities": {
@@ -1378,12 +1363,6 @@
      "n_fail": 0,
      "worst_rel": 9.866017913657736e-07,
      "max_abs_diff": 9.775504338449537e-06
-    },
-    "obs": {
-     "n": 128,
-     "n_fail": 0,
-     "worst_rel": 0.0,
-     "max_abs_diff": 0.0
     }
    },
    "diagnostic_at_rtol_1e-12": {
@@ -1395,13 +1374,15 @@
       "n_fail": 0,
       "worst_rel": 9.877925304986922e-07,
       "max_abs_diff": 9.770870065040071e-06
-     },
-     "obs": {
-      "n": 128,
-      "n_fail": 0,
-      "worst_rel": 0.0,
-      "max_abs_diff": 0.0
      }
+    }
+   },
+   "importer_values (not counted)": {
+    "obs": {
+     "n": 128,
+     "n_fail": 0,
+     "worst_rel": 0.0,
+     "max_abs_diff": 0.0
     }
    },
    "note": "weights w are PhosKinTime's data weights, not a core output",
@@ -1552,7 +1533,7 @@
    "golden": "pre_v29/combinatorial/observables.json",
    "in_scope": true,
    "status": "pass",
-   "n": 267,
+   "n": 139,
    "n_fail": 0,
    "worst_rel": 3.0093474823101865e-07,
    "quantities": {
@@ -1561,12 +1542,6 @@
      "n_fail": 0,
      "worst_rel": 3.0093474823101865e-07,
      "max_abs_diff": 1.670839128564694e-05
-    },
-    "obs": {
-     "n": 128,
-     "n_fail": 0,
-     "worst_rel": 0.0,
-     "max_abs_diff": 0.0
     }
    },
    "diagnostic_at_rtol_1e-12": {
@@ -1578,13 +1553,15 @@
       "n_fail": 0,
       "worst_rel": 3.031736216491676e-07,
       "max_abs_diff": 1.670433655931447e-05
-     },
-     "obs": {
-      "n": 128,
-      "n_fail": 0,
-      "worst_rel": 0.0,
-      "max_abs_diff": 0.0
      }
+    }
+   },
+   "importer_values (not counted)": {
+    "obs": {
+     "n": 128,
+     "n_fail": 0,
+     "worst_rel": 0.0,
+     "max_abs_diff": 0.0
     }
    },
    "note": "weights w are PhosKinTime's data weights, not a core output",
@@ -1735,7 +1712,7 @@
    "golden": "pre_v29/saturation/observables.json",
    "in_scope": true,
    "status": "pass",
-   "n": 267,
+   "n": 139,
    "n_fail": 0,
    "worst_rel": 6.926601440769866e-07,
    "quantities": {
@@ -1744,12 +1721,6 @@
      "n_fail": 0,
      "worst_rel": 6.926601440769866e-07,
      "max_abs_diff": 5.606718711526071e-07
-    },
-    "obs": {
-     "n": 128,
-     "n_fail": 0,
-     "worst_rel": 0.0,
-     "max_abs_diff": 0.0
     }
    },
    "diagnostic_at_rtol_1e-12": {
@@ -1761,13 +1732,15 @@
       "n_fail": 0,
       "worst_rel": 6.918504497776764e-07,
       "max_abs_diff": 5.603351120875288e-07
-     },
-     "obs": {
-      "n": 128,
-      "n_fail": 0,
-      "worst_rel": 0.0,
-      "max_abs_diff": 0.0
      }
+    }
+   },
+   "importer_values (not counted)": {
+    "obs": {
+     "n": 128,
+     "n_fail": 0,
+     "worst_rel": 0.0,
+     "max_abs_diff": 0.0
     }
    },
    "note": "weights w are PhosKinTime's data weights, not a core output",
@@ -1819,9 +1792,10 @@
   },
   {
    "golden": "likelihood/distributive/likelihood_estimated.json (objective)",
-   "in_scope": false,
-   "status": "not run",
-   "reason": "the core refuses the problem by name: noise that depends on estimated parameters or states (not yet)",
+   "in_scope": true,
+   "status": "refused",
+   "reason": "the core refuses it by name: noise that depends on estimated parameters or states (not yet)",
+   "feature": "noise that depends on estimated parameters or states (not yet)",
    "case": "likelihood:distributive/estimated"
   },
   {
@@ -1835,7 +1809,7 @@
    "golden": "likelihood/distributive/likelihood_fixed.json (objective)",
    "in_scope": true,
    "status": "pass",
-   "n": 33,
+   "n": 21,
    "n_fail": 0,
    "worst_rel": 3.982926213966864e-08,
    "quantities": {
@@ -1868,24 +1842,6 @@
      "n_fail": 0,
      "worst_rel": 3.982926213966864e-08,
      "max_abs_diff": 3.33446539571014e-05
-    },
-    "breakdown.n_mrna": {
-     "n": 2,
-     "n_fail": 0,
-     "worst_rel": 0.0,
-     "max_abs_diff": 0.0
-    },
-    "breakdown.n_phospho": {
-     "n": 2,
-     "n_fail": 0,
-     "worst_rel": 0.0,
-     "max_abs_diff": 0.0
-    },
-    "breakdown.n_protein": {
-     "n": 2,
-     "n_fail": 0,
-     "worst_rel": 0.0,
-     "max_abs_diff": 0.0
     },
     "breakdown.phospho": {
      "n": 2,
@@ -1922,24 +1878,6 @@
      "n_fail": 0,
      "worst_rel": 1.4145904636811212e-08,
      "max_abs_diff": 1.4550500054610893e-05
-    },
-    "breakdown.sigma_mrna": {
-     "n": 2,
-     "n_fail": 0,
-     "worst_rel": 0.0,
-     "max_abs_diff": 0.0
-    },
-    "breakdown.sigma_phospho": {
-     "n": 2,
-     "n_fail": 0,
-     "worst_rel": 0.0,
-     "max_abs_diff": 0.0
-    },
-    "breakdown.sigma_protein": {
-     "n": 2,
-     "n_fail": 0,
-     "worst_rel": 0.0,
-     "max_abs_diff": 0.0
     }
    },
    "diagnostic_at_rtol_1e-12": {
@@ -1969,24 +1907,6 @@
       "n_fail": 0,
       "worst_rel": 3.987850222798755e-08,
       "max_abs_diff": 3.338587725920661e-05
-     },
-     "breakdown.n_mrna": {
-      "n": 2,
-      "n_fail": 0,
-      "worst_rel": 0.0,
-      "max_abs_diff": 0.0
-     },
-     "breakdown.n_phospho": {
-      "n": 2,
-      "n_fail": 0,
-      "worst_rel": 0.0,
-      "max_abs_diff": 0.0
-     },
-     "breakdown.n_protein": {
-      "n": 2,
-      "n_fail": 0,
-      "worst_rel": 0.0,
-      "max_abs_diff": 0.0
      },
      "breakdown.phospho": {
       "n": 2,
@@ -2023,25 +1943,45 @@
       "n_fail": 0,
       "worst_rel": 1.4146080372560674e-08,
       "max_abs_diff": 1.455068081668287e-05
-     },
-     "breakdown.sigma_mrna": {
-      "n": 2,
-      "n_fail": 0,
-      "worst_rel": 0.0,
-      "max_abs_diff": 0.0
-     },
-     "breakdown.sigma_phospho": {
-      "n": 2,
-      "n_fail": 0,
-      "worst_rel": 0.0,
-      "max_abs_diff": 0.0
-     },
-     "breakdown.sigma_protein": {
-      "n": 2,
-      "n_fail": 0,
-      "worst_rel": 0.0,
-      "max_abs_diff": 0.0
      }
+    }
+   },
+   "importer_values (not counted)": {
+    "breakdown.n_mrna": {
+     "n": 2,
+     "n_fail": 0,
+     "worst_rel": 0.0,
+     "max_abs_diff": 0.0
+    },
+    "breakdown.n_phospho": {
+     "n": 2,
+     "n_fail": 0,
+     "worst_rel": 0.0,
+     "max_abs_diff": 0.0
+    },
+    "breakdown.n_protein": {
+     "n": 2,
+     "n_fail": 0,
+     "worst_rel": 0.0,
+     "max_abs_diff": 0.0
+    },
+    "breakdown.sigma_mrna": {
+     "n": 2,
+     "n_fail": 0,
+     "worst_rel": 0.0,
+     "max_abs_diff": 0.0
+    },
+    "breakdown.sigma_phospho": {
+     "n": 2,
+     "n_fail": 0,
+     "worst_rel": 0.0,
+     "max_abs_diff": 0.0
+    },
+    "breakdown.sigma_protein": {
+     "n": 2,
+     "n_fail": 0,
+     "worst_rel": 0.0,
+     "max_abs_diff": 0.0
     }
    },
    "note": "breakdown mse_<modality> is a PhosKinTime report value over all rows, not a core output (not compared)",
@@ -2056,9 +1996,10 @@
   },
   {
    "golden": "likelihood/sequential/likelihood_estimated.json (objective)",
-   "in_scope": false,
-   "status": "not run",
-   "reason": "the core refuses the problem by name: noise that depends on estimated parameters or states (not yet)",
+   "in_scope": true,
+   "status": "refused",
+   "reason": "the core refuses it by name: noise that depends on estimated parameters or states (not yet)",
+   "feature": "noise that depends on estimated parameters or states (not yet)",
    "case": "likelihood:sequential/estimated"
   },
   {
@@ -2072,7 +2013,7 @@
    "golden": "likelihood/sequential/likelihood_fixed.json (objective)",
    "in_scope": true,
    "status": "pass",
-   "n": 33,
+   "n": 21,
    "n_fail": 0,
    "worst_rel": 9.536406119688326e-08,
    "quantities": {
@@ -2105,24 +2046,6 @@
      "n_fail": 0,
      "worst_rel": 9.536406119688326e-08,
      "max_abs_diff": 9.714658312987012e-05
-    },
-    "breakdown.n_mrna": {
-     "n": 2,
-     "n_fail": 0,
-     "worst_rel": 0.0,
-     "max_abs_diff": 0.0
-    },
-    "breakdown.n_phospho": {
-     "n": 2,
-     "n_fail": 0,
-     "worst_rel": 0.0,
-     "max_abs_diff": 0.0
-    },
-    "breakdown.n_protein": {
-     "n": 2,
-     "n_fail": 0,
-     "worst_rel": 0.0,
-     "max_abs_diff": 0.0
     },
     "breakdown.phospho": {
      "n": 2,
@@ -2159,24 +2082,6 @@
      "n_fail": 0,
      "worst_rel": 2.217472350964544e-08,
      "max_abs_diff": 2.290798215653922e-05
-    },
-    "breakdown.sigma_mrna": {
-     "n": 2,
-     "n_fail": 0,
-     "worst_rel": 0.0,
-     "max_abs_diff": 0.0
-    },
-    "breakdown.sigma_phospho": {
-     "n": 2,
-     "n_fail": 0,
-     "worst_rel": 0.0,
-     "max_abs_diff": 0.0
-    },
-    "breakdown.sigma_protein": {
-     "n": 2,
-     "n_fail": 0,
-     "worst_rel": 0.0,
-     "max_abs_diff": 0.0
     }
    },
    "diagnostic_at_rtol_1e-12": {
@@ -2206,24 +2111,6 @@
       "n_fail": 0,
       "worst_rel": 9.540984947852328e-08,
       "max_abs_diff": 9.712898190628039e-05
-     },
-     "breakdown.n_mrna": {
-      "n": 2,
-      "n_fail": 0,
-      "worst_rel": 0.0,
-      "max_abs_diff": 0.0
-     },
-     "breakdown.n_phospho": {
-      "n": 2,
-      "n_fail": 0,
-      "worst_rel": 0.0,
-      "max_abs_diff": 0.0
-     },
-     "breakdown.n_protein": {
-      "n": 2,
-      "n_fail": 0,
-      "worst_rel": 0.0,
-      "max_abs_diff": 0.0
      },
      "breakdown.phospho": {
       "n": 2,
@@ -2260,25 +2147,45 @@
       "n_fail": 0,
       "worst_rel": 2.2175639327856408e-08,
       "max_abs_diff": 2.290892825840274e-05
-     },
-     "breakdown.sigma_mrna": {
-      "n": 2,
-      "n_fail": 0,
-      "worst_rel": 0.0,
-      "max_abs_diff": 0.0
-     },
-     "breakdown.sigma_phospho": {
-      "n": 2,
-      "n_fail": 0,
-      "worst_rel": 0.0,
-      "max_abs_diff": 0.0
-     },
-     "breakdown.sigma_protein": {
-      "n": 2,
-      "n_fail": 0,
-      "worst_rel": 0.0,
-      "max_abs_diff": 0.0
      }
+    }
+   },
+   "importer_values (not counted)": {
+    "breakdown.n_mrna": {
+     "n": 2,
+     "n_fail": 0,
+     "worst_rel": 0.0,
+     "max_abs_diff": 0.0
+    },
+    "breakdown.n_phospho": {
+     "n": 2,
+     "n_fail": 0,
+     "worst_rel": 0.0,
+     "max_abs_diff": 0.0
+    },
+    "breakdown.n_protein": {
+     "n": 2,
+     "n_fail": 0,
+     "worst_rel": 0.0,
+     "max_abs_diff": 0.0
+    },
+    "breakdown.sigma_mrna": {
+     "n": 2,
+     "n_fail": 0,
+     "worst_rel": 0.0,
+     "max_abs_diff": 0.0
+    },
+    "breakdown.sigma_phospho": {
+     "n": 2,
+     "n_fail": 0,
+     "worst_rel": 0.0,
+     "max_abs_diff": 0.0
+    },
+    "breakdown.sigma_protein": {
+     "n": 2,
+     "n_fail": 0,
+     "worst_rel": 0.0,
+     "max_abs_diff": 0.0
     }
    },
    "note": "breakdown mse_<modality> is a PhosKinTime report value over all rows, not a core output (not compared)",
@@ -2293,9 +2200,10 @@
   },
   {
    "golden": "likelihood/combinatorial/likelihood_estimated.json (objective)",
-   "in_scope": false,
-   "status": "not run",
-   "reason": "the core refuses the problem by name: noise that depends on estimated parameters or states (not yet)",
+   "in_scope": true,
+   "status": "refused",
+   "reason": "the core refuses it by name: noise that depends on estimated parameters or states (not yet)",
+   "feature": "noise that depends on estimated parameters or states (not yet)",
    "case": "likelihood:combinatorial/estimated"
   },
   {
@@ -2309,7 +2217,7 @@
    "golden": "likelihood/combinatorial/likelihood_fixed.json (objective)",
    "in_scope": true,
    "status": "pass",
-   "n": 33,
+   "n": 21,
    "n_fail": 0,
    "worst_rel": 8.259014567570924e-08,
    "quantities": {
@@ -2342,24 +2250,6 @@
      "n_fail": 0,
      "worst_rel": 8.259014567570924e-08,
      "max_abs_diff": 0.0001315786541908892
-    },
-    "breakdown.n_mrna": {
-     "n": 2,
-     "n_fail": 0,
-     "worst_rel": 0.0,
-     "max_abs_diff": 0.0
-    },
-    "breakdown.n_phospho": {
-     "n": 2,
-     "n_fail": 0,
-     "worst_rel": 0.0,
-     "max_abs_diff": 0.0
-    },
-    "breakdown.n_protein": {
-     "n": 2,
-     "n_fail": 0,
-     "worst_rel": 0.0,
-     "max_abs_diff": 0.0
     },
     "breakdown.phospho": {
      "n": 2,
@@ -2396,24 +2286,6 @@
      "n_fail": 0,
      "worst_rel": 9.242546663891156e-09,
      "max_abs_diff": 1.1336489023960894e-05
-    },
-    "breakdown.sigma_mrna": {
-     "n": 2,
-     "n_fail": 0,
-     "worst_rel": 0.0,
-     "max_abs_diff": 0.0
-    },
-    "breakdown.sigma_phospho": {
-     "n": 2,
-     "n_fail": 0,
-     "worst_rel": 0.0,
-     "max_abs_diff": 0.0
-    },
-    "breakdown.sigma_protein": {
-     "n": 2,
-     "n_fail": 0,
-     "worst_rel": 0.0,
-     "max_abs_diff": 0.0
     }
    },
    "diagnostic_at_rtol_1e-12": {
@@ -2443,24 +2315,6 @@
       "n_fail": 0,
       "worst_rel": 8.258241156936333e-08,
       "max_abs_diff": 0.00013156633258404327
-     },
-     "breakdown.n_mrna": {
-      "n": 2,
-      "n_fail": 0,
-      "worst_rel": 0.0,
-      "max_abs_diff": 0.0
-     },
-     "breakdown.n_phospho": {
-      "n": 2,
-      "n_fail": 0,
-      "worst_rel": 0.0,
-      "max_abs_diff": 0.0
-     },
-     "breakdown.n_protein": {
-      "n": 2,
-      "n_fail": 0,
-      "worst_rel": 0.0,
-      "max_abs_diff": 0.0
      },
      "breakdown.phospho": {
       "n": 2,
@@ -2497,25 +2351,45 @@
       "n_fail": 0,
       "worst_rel": 9.244217456837919e-09,
       "max_abs_diff": 1.1338538342897664e-05
-     },
-     "breakdown.sigma_mrna": {
-      "n": 2,
-      "n_fail": 0,
-      "worst_rel": 0.0,
-      "max_abs_diff": 0.0
-     },
-     "breakdown.sigma_phospho": {
-      "n": 2,
-      "n_fail": 0,
-      "worst_rel": 0.0,
-      "max_abs_diff": 0.0
-     },
-     "breakdown.sigma_protein": {
-      "n": 2,
-      "n_fail": 0,
-      "worst_rel": 0.0,
-      "max_abs_diff": 0.0
      }
+    }
+   },
+   "importer_values (not counted)": {
+    "breakdown.n_mrna": {
+     "n": 2,
+     "n_fail": 0,
+     "worst_rel": 0.0,
+     "max_abs_diff": 0.0
+    },
+    "breakdown.n_phospho": {
+     "n": 2,
+     "n_fail": 0,
+     "worst_rel": 0.0,
+     "max_abs_diff": 0.0
+    },
+    "breakdown.n_protein": {
+     "n": 2,
+     "n_fail": 0,
+     "worst_rel": 0.0,
+     "max_abs_diff": 0.0
+    },
+    "breakdown.sigma_mrna": {
+     "n": 2,
+     "n_fail": 0,
+     "worst_rel": 0.0,
+     "max_abs_diff": 0.0
+    },
+    "breakdown.sigma_phospho": {
+     "n": 2,
+     "n_fail": 0,
+     "worst_rel": 0.0,
+     "max_abs_diff": 0.0
+    },
+    "breakdown.sigma_protein": {
+     "n": 2,
+     "n_fail": 0,
+     "worst_rel": 0.0,
+     "max_abs_diff": 0.0
     }
    },
    "note": "breakdown mse_<modality> is a PhosKinTime report value over all rows, not a core output (not compared)",
@@ -2530,9 +2404,10 @@
   },
   {
    "golden": "likelihood/saturation/likelihood_estimated.json (objective)",
-   "in_scope": false,
-   "status": "not run",
-   "reason": "the core refuses the problem by name: noise that depends on estimated parameters or states (not yet)",
+   "in_scope": true,
+   "status": "refused",
+   "reason": "the core refuses it by name: noise that depends on estimated parameters or states (not yet)",
+   "feature": "noise that depends on estimated parameters or states (not yet)",
    "case": "likelihood:saturation/estimated"
   },
   {
@@ -2546,7 +2421,7 @@
    "golden": "likelihood/saturation/likelihood_fixed.json (objective)",
    "in_scope": true,
    "status": "pass",
-   "n": 33,
+   "n": 21,
    "n_fail": 0,
    "worst_rel": 1.1694513096855425e-07,
    "quantities": {
@@ -2579,24 +2454,6 @@
      "n_fail": 0,
      "worst_rel": 1.0858446845021805e-07,
      "max_abs_diff": 9.092995378523483e-05
-    },
-    "breakdown.n_mrna": {
-     "n": 2,
-     "n_fail": 0,
-     "worst_rel": 0.0,
-     "max_abs_diff": 0.0
-    },
-    "breakdown.n_phospho": {
-     "n": 2,
-     "n_fail": 0,
-     "worst_rel": 0.0,
-     "max_abs_diff": 0.0
-    },
-    "breakdown.n_protein": {
-     "n": 2,
-     "n_fail": 0,
-     "worst_rel": 0.0,
-     "max_abs_diff": 0.0
     },
     "breakdown.phospho": {
      "n": 2,
@@ -2633,24 +2490,6 @@
      "n_fail": 0,
      "worst_rel": 8.287999885387449e-09,
      "max_abs_diff": 7.565665214315231e-07
-    },
-    "breakdown.sigma_mrna": {
-     "n": 2,
-     "n_fail": 0,
-     "worst_rel": 0.0,
-     "max_abs_diff": 0.0
-    },
-    "breakdown.sigma_phospho": {
-     "n": 2,
-     "n_fail": 0,
-     "worst_rel": 0.0,
-     "max_abs_diff": 0.0
-    },
-    "breakdown.sigma_protein": {
-     "n": 2,
-     "n_fail": 0,
-     "worst_rel": 0.0,
-     "max_abs_diff": 0.0
     }
    },
    "diagnostic_at_rtol_1e-12": {
@@ -2680,24 +2519,6 @@
       "n_fail": 0,
       "worst_rel": 1.0862097301643297e-07,
       "max_abs_diff": 9.096052315271663e-05
-     },
-     "breakdown.n_mrna": {
-      "n": 2,
-      "n_fail": 0,
-      "worst_rel": 0.0,
-      "max_abs_diff": 0.0
-     },
-     "breakdown.n_phospho": {
-      "n": 2,
-      "n_fail": 0,
-      "worst_rel": 0.0,
-      "max_abs_diff": 0.0
-     },
-     "breakdown.n_protein": {
-      "n": 2,
-      "n_fail": 0,
-      "worst_rel": 0.0,
-      "max_abs_diff": 0.0
      },
      "breakdown.phospho": {
       "n": 2,
@@ -2734,25 +2555,45 @@
       "n_fail": 0,
       "worst_rel": 8.295295660482602e-09,
       "max_abs_diff": 7.572325131377511e-07
-     },
-     "breakdown.sigma_mrna": {
-      "n": 2,
-      "n_fail": 0,
-      "worst_rel": 0.0,
-      "max_abs_diff": 0.0
-     },
-     "breakdown.sigma_phospho": {
-      "n": 2,
-      "n_fail": 0,
-      "worst_rel": 0.0,
-      "max_abs_diff": 0.0
-     },
-     "breakdown.sigma_protein": {
-      "n": 2,
-      "n_fail": 0,
-      "worst_rel": 0.0,
-      "max_abs_diff": 0.0
      }
+    }
+   },
+   "importer_values (not counted)": {
+    "breakdown.n_mrna": {
+     "n": 2,
+     "n_fail": 0,
+     "worst_rel": 0.0,
+     "max_abs_diff": 0.0
+    },
+    "breakdown.n_phospho": {
+     "n": 2,
+     "n_fail": 0,
+     "worst_rel": 0.0,
+     "max_abs_diff": 0.0
+    },
+    "breakdown.n_protein": {
+     "n": 2,
+     "n_fail": 0,
+     "worst_rel": 0.0,
+     "max_abs_diff": 0.0
+    },
+    "breakdown.sigma_mrna": {
+     "n": 2,
+     "n_fail": 0,
+     "worst_rel": 0.0,
+     "max_abs_diff": 0.0
+    },
+    "breakdown.sigma_phospho": {
+     "n": 2,
+     "n_fail": 0,
+     "worst_rel": 0.0,
+     "max_abs_diff": 0.0
+    },
+    "breakdown.sigma_protein": {
+     "n": 2,
+     "n_fail": 0,
+     "worst_rel": 0.0,
+     "max_abs_diff": 0.0
     }
    },
    "note": "breakdown mse_<modality> is a PhosKinTime report value over all rows, not a core output (not compared)",
@@ -2859,6 +2700,30 @@
    },
    "theta_bits_equal_to_golden": true,
    "n_theta": 22,
+   "per_theta": [
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass"
+   ],
    "note": "pred_sha256 is a hash of PhosKinTime's prediction bits, no tolerance comparison possible (not compared)",
    "case": "rows:distributive"
   },
@@ -2963,6 +2828,30 @@
    },
    "theta_bits_equal_to_golden": true,
    "n_theta": 22,
+   "per_theta": [
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass"
+   ],
    "note": "pred_sha256 is a hash of PhosKinTime's prediction bits, no tolerance comparison possible (not compared)",
    "case": "rows:sequential"
   },
@@ -3067,6 +2956,30 @@
    },
    "theta_bits_equal_to_golden": true,
    "n_theta": 22,
+   "per_theta": [
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass"
+   ],
    "note": "pred_sha256 is a hash of PhosKinTime's prediction bits, no tolerance comparison possible (not compared)",
    "case": "rows:combinatorial"
   },
@@ -3171,6 +3084,30 @@
    },
    "theta_bits_equal_to_golden": true,
    "n_theta": 22,
+   "per_theta": [
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass"
+   ],
    "note": "pred_sha256 is a hash of PhosKinTime's prediction bits, no tolerance comparison possible (not compared)",
    "case": "rows:saturation"
   },
@@ -3275,6 +3212,30 @@
    },
    "theta_bits_equal_to_golden": true,
    "n_theta": 22,
+   "per_theta": [
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass"
+   ],
    "note": "pred_sha256 is a hash of PhosKinTime's prediction bits, no tolerance comparison possible (not compared)",
    "case": "rows:methylation_me1"
   },
@@ -3379,6 +3340,30 @@
    },
    "theta_bits_equal_to_golden": true,
    "n_theta": 22,
+   "per_theta": [
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass"
+   ],
    "note": "pred_sha256 is a hash of PhosKinTime's prediction bits, no tolerance comparison possible (not compared)",
    "case": "rows:methylation_me2_relative"
   },
@@ -3483,6 +3468,30 @@
    },
    "theta_bits_equal_to_golden": true,
    "n_theta": 22,
+   "per_theta": [
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass"
+   ],
    "note": "pred_sha256 is a hash of PhosKinTime's prediction bits, no tolerance comparison possible (not compared)",
    "case": "rows:combinatorial_states"
   },
@@ -3587,6 +3596,30 @@
    },
    "theta_bits_equal_to_golden": true,
    "n_theta": 22,
+   "per_theta": [
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass"
+   ],
    "note": "pred_sha256 is a hash of PhosKinTime's prediction bits, no tolerance comparison possible (not compared)",
    "case": "rows:observation_scale"
   },
@@ -3691,14 +3724,67 @@
    },
    "theta_bits_equal_to_golden": true,
    "n_theta": 22,
+   "per_theta": [
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass",
+    "pass"
+   ],
    "note": "pred_sha256 is a hash of PhosKinTime's prediction bits, no tolerance comparison possible (not compared)",
    "case": "rows:nuclear_transport"
   },
   {
    "golden": "objective_rows/two_conditions.json",
-   "in_scope": false,
-   "status": "not run",
-   "reason": "the core refuses the problem by name: placeholder noise/observable parameters (not yet)",
+   "in_scope": true,
+   "status": "refused",
+   "theta_bits_equal_to_golden": true,
+   "n_theta": 22,
+   "per_theta": [
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused",
+    "refused"
+   ],
+   "note": "pred_sha256 is a hash of PhosKinTime's prediction bits, no tolerance comparison possible (not compared)",
+   "refused_features": [
+    "placeholder noise/observable parameters (not yet)"
+   ],
    "case": "rows:two_conditions"
   },
   {
@@ -4082,14 +4168,14 @@
    "golden": "prior_groups/distributive.json (mixed_penalty)",
    "in_scope": false,
    "status": "not run",
-   "reason": "no core problem: ValueError: <parameter>: hierarchical_lognormal has no PEtab v1 parameter-table form",
+   "reason": "PhosKinTime's PEtab export refuses the family hierarchical_lognormal (no PEtab v1 form)",
    "case": "prior_groups:distributive"
   },
   {
    "golden": "prior_groups/distributive.json (mixed_likelihood)",
    "in_scope": false,
    "status": "not run",
-   "reason": "no core problem: ValueError: <parameter>: hierarchical_lognormal has no PEtab v1 parameter-table form",
+   "reason": "PhosKinTime's PEtab export refuses the family hierarchical_lognormal (no PEtab v1 form)",
    "case": "prior_groups:distributive"
   },
   {
@@ -4622,6 +4708,406 @@
    "case": "multicondition:example"
   },
   {
+   "golden": "test_state_reference.py BEFORE (me1)",
+   "in_scope": true,
+   "status": "pass",
+   "n": 3,
+   "n_fail": 0,
+   "worst_rel": 1.3885317970885117e-08,
+   "quantities": {
+    "objective": {
+     "n": 1,
+     "n_fail": 0,
+     "worst_rel": 1.3885313866804101e-08,
+     "max_abs_diff": 0.00016673242316755932
+    },
+    "data_term": {
+     "n": 1,
+     "n_fail": 0,
+     "worst_rel": 1.3885317970885117e-08,
+     "max_abs_diff": 0.00016673242316755932
+    },
+    "prior_term": {
+     "n": 1,
+     "n_fail": 0,
+     "worst_rel": 4.887714151536557e-16,
+     "max_abs_diff": 1.734723475976807e-18
+    }
+   },
+   "diagnostic_at_rtol_1e-12": {
+    "n_fail": 0,
+    "worst_rel": 1.3921490917787924e-08,
+    "quantities": {
+     "objective": {
+      "n": 1,
+      "n_fail": 0,
+      "worst_rel": 1.3921486803015274e-08,
+      "max_abs_diff": 0.00016716678146622144
+     },
+     "data_term": {
+      "n": 1,
+      "n_fail": 0,
+      "worst_rel": 1.3921490917787924e-08,
+      "max_abs_diff": 0.00016716678146622144
+     },
+     "prior_term": {
+      "n": 1,
+      "n_fail": 0,
+      "worst_rel": 4.887714151536557e-16,
+      "max_abs_diff": 1.734723475976807e-18
+     }
+    }
+   },
+   "case": "state_ref:me1"
+  },
+  {
+   "golden": "test_state_reference.py BEFORE (me1_option)",
+   "in_scope": true,
+   "status": "pass",
+   "n": 3,
+   "n_fail": 0,
+   "worst_rel": 1.3885317970885117e-08,
+   "quantities": {
+    "objective": {
+     "n": 1,
+     "n_fail": 0,
+     "worst_rel": 1.3885313866804101e-08,
+     "max_abs_diff": 0.00016673242316755932
+    },
+    "data_term": {
+     "n": 1,
+     "n_fail": 0,
+     "worst_rel": 1.3885317970885117e-08,
+     "max_abs_diff": 0.00016673242316755932
+    },
+    "prior_term": {
+     "n": 1,
+     "n_fail": 0,
+     "worst_rel": 4.887714151536557e-16,
+     "max_abs_diff": 1.734723475976807e-18
+    }
+   },
+   "diagnostic_at_rtol_1e-12": {
+    "n_fail": 0,
+    "worst_rel": 1.3921490917787924e-08,
+    "quantities": {
+     "objective": {
+      "n": 1,
+      "n_fail": 0,
+      "worst_rel": 1.3921486803015274e-08,
+      "max_abs_diff": 0.00016716678146622144
+     },
+     "data_term": {
+      "n": 1,
+      "n_fail": 0,
+      "worst_rel": 1.3921490917787924e-08,
+      "max_abs_diff": 0.00016716678146622144
+     },
+     "prior_term": {
+      "n": 1,
+      "n_fail": 0,
+      "worst_rel": 4.887714151536557e-16,
+      "max_abs_diff": 1.734723475976807e-18
+     }
+    }
+   },
+   "case": "state_ref:me1_option"
+  },
+  {
+   "golden": "test_state_reference.py BEFORE (plain)",
+   "in_scope": true,
+   "status": "pass",
+   "n": 3,
+   "n_fail": 0,
+   "worst_rel": 1.421216448697742e-08,
+   "quantities": {
+    "objective": {
+     "n": 1,
+     "n_fail": 0,
+     "worst_rel": 1.421216033541974e-08,
+     "max_abs_diff": 0.00018088490833179094
+    },
+    "data_term": {
+     "n": 1,
+     "n_fail": 0,
+     "worst_rel": 1.421216448697742e-08,
+     "max_abs_diff": 0.00018088490833179094
+    },
+    "prior_term": {
+     "n": 1,
+     "n_fail": 0,
+     "worst_rel": 0.0,
+     "max_abs_diff": 0.0
+    }
+   },
+   "diagnostic_at_rtol_1e-12": {
+    "n_fail": 0,
+    "worst_rel": 1.4247212073486054e-08,
+    "quantities": {
+     "objective": {
+      "n": 1,
+      "n_fail": 0,
+      "worst_rel": 1.424720791169052e-08,
+      "max_abs_diff": 0.00018133097546524368
+     },
+     "data_term": {
+      "n": 1,
+      "n_fail": 0,
+      "worst_rel": 1.4247212073486054e-08,
+      "max_abs_diff": 0.00018133097546524368
+     },
+     "prior_term": {
+      "n": 1,
+      "n_fail": 0,
+      "worst_rel": 0.0,
+      "max_abs_diff": 0.0
+     }
+    }
+   },
+   "case": "state_ref:plain"
+  },
+  {
+   "golden": "test_state_reference.py BEFORE (plain_option)",
+   "in_scope": true,
+   "status": "pass",
+   "n": 3,
+   "n_fail": 0,
+   "worst_rel": 1.421216448697742e-08,
+   "quantities": {
+    "objective": {
+     "n": 1,
+     "n_fail": 0,
+     "worst_rel": 1.421216033541974e-08,
+     "max_abs_diff": 0.00018088490833179094
+    },
+    "data_term": {
+     "n": 1,
+     "n_fail": 0,
+     "worst_rel": 1.421216448697742e-08,
+     "max_abs_diff": 0.00018088490833179094
+    },
+    "prior_term": {
+     "n": 1,
+     "n_fail": 0,
+     "worst_rel": 0.0,
+     "max_abs_diff": 0.0
+    }
+   },
+   "diagnostic_at_rtol_1e-12": {
+    "n_fail": 0,
+    "worst_rel": 1.4247212073486054e-08,
+    "quantities": {
+     "objective": {
+      "n": 1,
+      "n_fail": 0,
+      "worst_rel": 1.424720791169052e-08,
+      "max_abs_diff": 0.00018133097546524368
+     },
+     "data_term": {
+      "n": 1,
+      "n_fail": 0,
+      "worst_rel": 1.4247212073486054e-08,
+      "max_abs_diff": 0.00018133097546524368
+     },
+     "prior_term": {
+      "n": 1,
+      "n_fail": 0,
+      "worst_rel": 0.0,
+      "max_abs_diff": 0.0
+     }
+    }
+   },
+   "case": "state_ref:plain_option"
+  },
+  {
+   "golden": "fixtures/gate1/jax_reference.npz (distributive, rhs)",
+   "in_scope": true,
+   "status": "pass",
+   "n": 1400,
+   "n_fail": 0,
+   "worst_rel": 3.124045905525389e-14,
+   "quantities": {
+    "dydt": {
+     "n": 1400,
+     "n_fail": 0,
+     "worst_rel": 3.124045905525389e-14,
+     "max_abs_diff": 1.7763568394002505e-15
+    }
+   },
+   "diagnosis: worst |diff| / max |rhs| of its point (not gated)": 7.555082219115892e-16,
+   "case": "jax:distributive"
+  },
+  {
+   "golden": "fixtures/gate1/jax_reference.npz (distributive, trajectories)",
+   "in_scope": true,
+   "status": "pass",
+   "n": 987,
+   "n_fail": 0,
+   "worst_rel": 3.8519440013314594e-10,
+   "quantities": {
+    "trajectory": {
+     "n": 987,
+     "n_fail": 0,
+     "worst_rel": 3.8519440013314594e-10,
+     "max_abs_diff": 6.891820447663122e-11
+    }
+   },
+   "diagnostic_at_rtol_1e-12": {
+    "n_fail": 0,
+    "worst_rel": 5.947628094531818e-11,
+    "quantities": {
+     "trajectory": {
+      "n": 987,
+      "n_fail": 0,
+      "worst_rel": 5.947628094531818e-11,
+      "max_abs_diff": 1.517364012215694e-11
+     }
+    }
+   },
+   "case": "jax:distributive"
+  },
+  {
+   "golden": "fixtures/gate1/jax_reference.npz (sequential, rhs)",
+   "in_scope": true,
+   "status": "pass",
+   "n": 1400,
+   "n_fail": 0,
+   "worst_rel": 3.124045905525389e-14,
+   "quantities": {
+    "dydt": {
+     "n": 1400,
+     "n_fail": 0,
+     "worst_rel": 3.124045905525389e-14,
+     "max_abs_diff": 1.7763568394002505e-15
+    }
+   },
+   "diagnosis: worst |diff| / max |rhs| of its point (not gated)": 4.910422962959588e-16,
+   "case": "jax:sequential"
+  },
+  {
+   "golden": "fixtures/gate1/jax_reference.npz (sequential, trajectories)",
+   "in_scope": true,
+   "status": "pass",
+   "n": 987,
+   "n_fail": 0,
+   "worst_rel": 4.932552409639986e-10,
+   "quantities": {
+    "trajectory": {
+     "n": 987,
+     "n_fail": 0,
+     "worst_rel": 4.932552409639986e-10,
+     "max_abs_diff": 7.52118367586263e-11
+    }
+   },
+   "diagnostic_at_rtol_1e-12": {
+    "n_fail": 0,
+    "worst_rel": 5.652402487120851e-11,
+    "quantities": {
+     "trajectory": {
+      "n": 987,
+      "n_fail": 0,
+      "worst_rel": 5.652402487120851e-11,
+      "max_abs_diff": 1.4390044711376504e-11
+     }
+    }
+   },
+   "case": "jax:sequential"
+  },
+  {
+   "golden": "fixtures/gate1/jax_reference.npz (combinatorial, rhs)",
+   "in_scope": true,
+   "status": "pass",
+   "n": 1600,
+   "n_fail": 0,
+   "worst_rel": 2.2667031845467364e-13,
+   "quantities": {
+    "dydt": {
+     "n": 1600,
+     "n_fail": 0,
+     "worst_rel": 2.2667031845467364e-13,
+     "max_abs_diff": 1.7763568394002505e-15
+    }
+   },
+   "diagnosis: worst |diff| / max |rhs| of its point (not gated)": 4.3025578052565814e-16,
+   "case": "jax:combinatorial"
+  },
+  {
+   "golden": "fixtures/gate1/jax_reference.npz (combinatorial, trajectories)",
+   "in_scope": true,
+   "status": "pass",
+   "n": 1128,
+   "n_fail": 0,
+   "worst_rel": 4.112021408843623e-10,
+   "quantities": {
+    "trajectory": {
+     "n": 1128,
+     "n_fail": 0,
+     "worst_rel": 4.112021408843623e-10,
+     "max_abs_diff": 7.697209536416949e-11
+    }
+   },
+   "diagnostic_at_rtol_1e-12": {
+    "n_fail": 0,
+    "worst_rel": 9.094399711432246e-11,
+    "quantities": {
+     "trajectory": {
+      "n": 1128,
+      "n_fail": 0,
+      "worst_rel": 9.094399711432246e-11,
+      "max_abs_diff": 1.3233858453531866e-11
+     }
+    }
+   },
+   "case": "jax:combinatorial"
+  },
+  {
+   "golden": "fixtures/gate1/jax_reference.npz (saturation, rhs)",
+   "in_scope": true,
+   "status": "pass",
+   "n": 1400,
+   "n_fail": 0,
+   "worst_rel": 1.3068804894290132e-14,
+   "quantities": {
+    "dydt": {
+     "n": 1400,
+     "n_fail": 0,
+     "worst_rel": 1.3068804894290132e-14,
+     "max_abs_diff": 1.7763568394002505e-15
+    }
+   },
+   "diagnosis: worst |diff| / max |rhs| of its point (not gated)": 2.738206017837129e-16,
+   "case": "jax:saturation"
+  },
+  {
+   "golden": "fixtures/gate1/jax_reference.npz (saturation, trajectories)",
+   "in_scope": true,
+   "status": "pass",
+   "n": 987,
+   "n_fail": 0,
+   "worst_rel": 6.5398973437429e-10,
+   "quantities": {
+    "trajectory": {
+     "n": 987,
+     "n_fail": 0,
+     "worst_rel": 6.5398973437429e-10,
+     "max_abs_diff": 6.479217162791429e-11
+    }
+   },
+   "diagnostic_at_rtol_1e-12": {
+    "n_fail": 0,
+    "worst_rel": 9.900152894329879e-11,
+    "quantities": {
+     "trajectory": {
+      "n": 987,
+      "n_fail": 0,
+      "worst_rel": 9.900152894329879e-11,
+      "max_abs_diff": 3.027045281100982e-11
+     }
+    }
+   },
+   "case": "jax:saturation"
+  },
+  {
    "golden": "exports/distributive/petab.json",
    "in_scope": false,
    "status": "not run",
@@ -4662,6 +5148,12 @@
    "in_scope": false,
    "status": "not run",
    "reason": "text digests of PhosKinTime's SBML rewrite (apply_structure)"
+  },
+  {
+   "golden": "fixtures/mechanism/plans_v070.json",
+   "in_scope": false,
+   "status": "not run",
+   "reason": "reaction plans (ids, names, reactants, formulas) of PhosKinTime's model builder; the core reads the SBML and builds no reaction plan"
   }
  ]
 }
