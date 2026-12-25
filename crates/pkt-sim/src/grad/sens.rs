@@ -772,6 +772,8 @@ impl Compiled {
         let mut rhs_buf: Vec<[f64; W]> = vec![[0.0; W]; self.blocks.iter().map(|b| b.states.len()).max().unwrap_or(0)];
         let ones: Vec<Vec<f64>> = self.blocks.iter().map(|b| vec![1.0; b.states.len()]).collect();
         let mut dk: Vec<Vec<Vec<[f64; W]>>> = vec![vec![vec![[0.0; W]; ns]; np]; tab.s];
+        // the nonzero coefficients (stage, h a or h b) of a stage sum, in stage order
+        let mut coef: Vec<(usize, f64)> = Vec::with_capacity(tab.s);
         // the block Jacobians at a stage, `jac[bi][e]` per lane (filled at every stage)
         let mut jac: Vec<Vec<[f64; W]>> = self.blocks.iter().map(|b| vec![[0.0; W]; b.jreg.len()]).collect();
         // per direction, the tangents of the constant assignments: they read only constants, which a run does not
@@ -849,19 +851,19 @@ impl Compiled {
                         }
                     }
                 }
+                coef.clear();
+                coef.extend((0..st).map(|l| (l, h * tab.a[st][l])).filter(|&(_, a)| a != 0.0));
                 for d in 0..np {
-                    // dr = S + h Σ a dk
-                    dr.copy_from_slice(&s[d]);
-                    for l in 0..st {
-                        let a = h * tab.a[st][l];
-                        if a == 0.0 {
-                            continue;
-                        }
-                        for (x, y) in dr.iter_mut().zip(&dk[l][d]) {
+                    // dr = S + h Σ a dk: per state, the terms in stage order kept in registers, one store
+                    for (i, x) in dr.iter_mut().enumerate() {
+                        let mut v = s[d][i];
+                        for &(l, a) in &coef {
+                            let y = &dk[l][d][i];
                             for q in 0..W {
-                                x[q] += a * y[q];
+                                v[q] += a * y[q];
                             }
                         }
+                        *x = v;
                     }
                     self.seed_tan_stage(&mut w, &dirs[d], &sd[d]);
                     for (&r, v) in self.stage_const_tan.iter().zip(&const_tan[d]) {
@@ -897,17 +899,19 @@ impl Compiled {
                     }
                 }
             }
+            coef.clear();
+            coef.extend((0..tab.s).map(|st| (st, h * tab.b[st])).filter(|&(_, b)| b != 0.0));
             for d in 0..np {
-                for st in 0..tab.s {
-                    let b = h * tab.b[st];
-                    if b == 0.0 {
-                        continue;
-                    }
-                    for (x, y) in s[d].iter_mut().zip(&dk[st][d]) {
+                // S += h Σ b dk, per state in registers as the stage sums
+                for (i, x) in s[d].iter_mut().enumerate() {
+                    let mut v = *x;
+                    for &(st, b) in &coef {
+                        let y = &dk[st][d][i];
                         for q in 0..W {
-                            x[q] += b * y[q];
+                            v[q] += b * y[q];
                         }
                     }
+                    *x = v;
                 }
             }
             let tk = t + h;
