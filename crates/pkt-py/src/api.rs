@@ -1,4 +1,4 @@
-//! What the bindings do, in plain Rust (no Python types), so that `cargo test -p pkt-py` checks it without an
+//! What the bindings do, in plain Rust (no Python types), so that `cargo test` in `crates/pkt-py` checks it without an
 //! interpreter: options from the keyword arguments, input checks, simulations per experiment, fits.
 //!
 //! Every call here is a call of the core's public API ([`pktcore::problem::Problem`], [`pktcore::fit`],

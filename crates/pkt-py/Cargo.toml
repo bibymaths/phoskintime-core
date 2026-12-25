@@ -16,7 +16,7 @@ publish = false
 [lib]
 name = "pkt_py"
 # cdylib: the Python extension (maturin renames it to phoskintime_core/_core.abi3.so); rlib: the plain-Rust part
-# (`api`) for `cargo test -p pkt-py`
+# (`api`) for `cargo test` in crates/pkt-py
 crate-type = ["cdylib", "rlib"]
 
 [features]
@@ -25,7 +25,9 @@ crate-type = ["cdylib", "rlib"]
 extension-module = ["pyo3/extension-module"]
 
 [dependencies]
-phoskintime-core = { path = "../core" }
+# the Cranelift JIT of the one-lane tapes, on by default as in the pktcore binaries (owner decision): native code on
+# x86-64, nothing elsewhere; bit-identical to the interpreter; PKTCORE_JIT=0 or set_jit(False) switches it off
+phoskintime-core = { path = "../core", features = ["jit"] }
 # abi3-py311: one wheel for CPython 3.11 and later (see src/lib.rs for the choice)
 pyo3 = { version = "0.30", features = ["abi3-py311"] }
 numpy = "0.30"

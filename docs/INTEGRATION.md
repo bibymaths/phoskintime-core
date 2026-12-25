@@ -44,9 +44,17 @@ PhosKinTime change would do. The call sites come from reading PhosKinTime v0.7.4
 
 - **Build.** The crate `crates/pkt-py` (PyO3 0.30, `abi3-py311`) and the root `pyproject.toml` (maturin). The
   wheel holds `phoskintime_core` with the compiled module `phoskintime_core._core`. It is one wheel for CPython 3.11
-  and later; PhosKinTime requires 3.14. Commands: `maturin build --release` (a wheel in `target/wheels/`) or
-  `maturin develop --release`. Only Linux was built; wasm is out of scope. A wheel built on a newer glibc is tagged
-  for it (`manylinux_2_39` here), so wheels for release need a manylinux container (release workflow, not written).
+  and later; PhosKinTime requires 3.14. Commands: `maturin build --release` (a wheel in
+  `crates/pkt-py/target/wheels/`) or `maturin develop --release`. Only Linux was built; wasm is out of scope. A
+  wheel built on a newer glibc is tagged for it (`manylinux_2_39` here), so wheels for release need a manylinux
+  container (release workflow, not written).
+  - pkt-py is a cargo workspace of its own (the root `Cargo.toml` excludes it; its own `Cargo.lock`; the root's
+    release profile): pyo3's build script needs a Python interpreter, which the core's `cargo build` /
+    `cargo test --workspace` do not. Its tests: `cargo test --release` in `crates/pkt-py` (with `PYO3_PYTHON` naming a
+    Python >= 3.11).
+  - The JIT is on, as in the `pktcore` binaries (the core's `jit` feature: Cranelift native code for the one-lane
+    tapes on x86-64, nothing elsewhere; the same bits as the interpreter). `jit_enabled()`, `jit_available()`,
+    `set_jit(on)`; `PKTCORE_JIT=0` in the environment switches it off.
 - **Runtime dependency.** NumPy. The exporter modules import python-libsbml themselves when called, as before;
   libsbml is not a dependency of the package.
 - **`phoskintime_core._core.Problem`.** Load with `Problem.from_json(text)` / `Problem.from_file(path)`; it pickles as
@@ -59,7 +67,9 @@ PhosKinTime change would do. The call sites come from reading PhosKinTime v0.7.4
     `simulate(x, selections=, times=, experiments=)`, `fit(starts, threads=, optimizer=, ptrf_structure=, ftol=,
     xtol=, gtol=, max_nfev=, max_iter=)`, `fit_start(x0, held=)`, `laplace(x)`, `posterior_json(x)`.
   - Every call takes `rtol`, `atol`, `method` and `max_steps`. The defaults are the fit's (KenCarp5, 1e-8 / 1e-10,
-    optimizer `ptrf`).
+    optimizer `ptrf`). `json` is the document as loaded.
+  - Arrays must hold real numbers: complex, string and object arrays raise `TypeError` (NumPy's cast would drop the
+    imaginary part with a warning only). Output times that are not finite raise `InputError`.
   - Its numbers equal the Rust API's and the CLI's bit for bit: `python/tests` compares against `pktcore eval`,
     `pktcore fit`, `pktcore run` and `pktpy_dump`.
 - **Errors.** `CoreError` and its subclasses `UnsupportedError`, `InvalidError`, `SolveFailedError` and
@@ -80,9 +90,65 @@ PhosKinTime change would do. The call sites come from reading PhosKinTime v0.7.4
   - `fisher_information(problem, settings, ps, ...)` and `posterior_laplace(problem, settings, ps, ...)` take
     sbmlsim's arguments. The second gives `mean`, `covariance`, `standard_deviations`, `pids`, `k`, `problems` and
     `write(path)`, which writes sbmlsim's `posterior.json`.
-  - `Settings` has sbmlsim's field names (`objective`, `relative_tolerance`, `absolute_tolerance`,
-    `loss_function`, `residual`), so `dataclasses.replace` works on it. sbmlsim's own `FitSettings` objects are
-    read by attribute.
+  - `Settings` has the fields of sbmlsim's `FitSettings`, so `dataclasses.replace` works on it. sbmlsim's own
+    `FitSettings` objects are read by attribute (below).
+
+### Settings, failed simulations and scales, as sbmlsim 0.84.0 has them
+
+Read from sbmlsim 0.84.0's source (`sbmlsim.fit.options`, `sbmlsim.fit.optimization`, `sbmlsim.fit.petab_v2.reader`,
+`sbmlsim.model.tolerances`) in a read-only environment. Two invented PEtab problems were run with it from that
+environment (scratch directory, nothing installed or changed) to see what its compiled engine returns.
+
+- **What the backend reads from `FitSettings`.** `Settings.of` reads all twelve fields.
+  - Taken: `objective` `likelihood` or `posterior`; `relative_tolerance`; `absolute_tolerance` as a number, or as
+    sbmlsim's `AbsoluteTolerance` with one value for `amount`, `concentration` and `other` (PhosKinTime's
+    `replace(settings, absolute_tolerance=float(atol))` makes one); `parameter_scale` (see the scale rule below).
+  - Refused with `UnsupportedError` naming the setting, when other than the default:
+    - `objective` `least_squares` (the core has no weighted least squares);
+    - `loss_function` (other than `linear`), `residual` (other than `absolute`);
+    - `weighting_curves`, `weighting_points`, `count_weighting` (sbmlsim's likelihood and posterior read no weights
+      either);
+    - `error_model` (the core reads the noise of the problem document);
+    - `initial_time_step` other than 0 (the core picks its first step);
+    - `data_at_change` `before` (the core's outputs at a change are the state after it, as PEtab and as sbmlsim's
+      PEtab reader sets it);
+    - an `AbsoluteTolerance` with values per kind, overrides per state or a `relative` tolerance.
+- **Failed simulations** (measured on the probe, one of two conditions failing):
+  - `residuals`: the measurements of the experiments whose simulation failed get 1e3 (sbmlsim's
+    `LIKELIHOOD_FAILURE_RESIDUAL`); the other experiments' rows and the prior rows are computed; `_last_evaluation_failed`
+    is set. A residual that is not finite (e.g. the log of a negative prediction) is 1e3 and fails the evaluation too.
+    SciPy's TRF continues from such a point; with NaN it would stop.
+  - `optimizer_jacobian`: the rows of a failed experiment are 0, the others computed. It does not change
+    `_last_evaluation_failed`, as sbmlsim's does not.
+  - `cost_least_square`: infinite, and sets the flag. Otherwise it is sbmlsim's `½ Σ r² - offset`, the negative
+    log-likelihood (`likelihood`) or log-posterior (`posterior`). The backend returns the core's `nll`; for the
+    likelihood, the `nll` of the problem without its priors.
+  - The rows of the other experiments come from problems of each experiment's measurements alone. Where nothing
+    fails they are the problem's rows bit for bit (tested).
+- **Differences that remain** (from the probe):
+  - Row layout. sbmlsim's residual vector has a constant row per measurement for the noise term,
+    `sqrt(2 (ln σ + ½ ln 2π) + 100)` with 50 per row in `offset`, and orders rows by its mappings. The core has one
+    row per measurement in document order, then one per normal prior. Constant rows do not move an optimum while σ
+    is not estimated.
+  - Posterior constants. The probe's likelihood cost was the PEtab sum `Σ ½ r² + ln σ + ½ ln 2π`, which is the
+    core's data `nll`. Its posterior cost was 0.069258 higher than that sum plus the untruncated normal prior term.
+    That gap is `ln 2` (petab1to2 gave the prior-less parameter `off` a uniform prior on its bounds [-1, 1]) plus
+    `ln Z = -0.623889` (PEtab v2 truncates the normal prior at the bounds). The core follows PEtab v1: no truncation,
+    no prior for a parameter without one. The constants do not move an optimum, but cost values differ from sbmlsim's
+    by them.
+  - A condition whose sensitivities fail where its simulation does not: sbmlsim takes central differences for its
+    rows; the core's Jacobian fails, and its rows are 0.
+- **The scale rule for PEtab v2 files without `parameterScale`.** PEtab v2 has no `parameterScale`, and the v2
+  conversion of PhosKinTime's export (`petab1to2`) has none and no sbmlsim extension. This was checked on the
+  baseline `tgfb_net_small_k1-v0.7.4`: v1 has `parameterScale` `lin` for all 132 estimated `ln_*` parameters, v2 has
+  no scale column, and no lower bound is positive. sbmlsim then searches a parameter whose lower bound is not
+  positive on the linear scale, and every other one on `FitSettings.parameter_scale` (default `LOG10`). The backend
+  applies that rule with `scales="sbmlsim"`, the default of `load_petab`; the problem is compiled again when
+  `initialize` changes `parameter_scale`. A `parameterScale*` prior of a `lin` parameter becomes the same prior on
+  the linear value. One of a parameter on another scale, which the rule would change, is refused by name. For that
+  baseline the rule changes nothing (every parameter `lin`). `scales="document"`, the default of `load_core`, keeps
+  each parameter's own scale, which in sbmlsim too takes precedence over the setting. For `load_petab` it refuses a
+  v1 table without the `parameterScale` of an estimated parameter.
 
 ### What PhosKinTime would change (a PhosKinTime change, not made here)
 
@@ -132,14 +198,10 @@ PhosKinTime change would do. The call sites come from reading PhosKinTime v0.7.4
   - a time limit (`fit_timeout`);
   - scans, Sobol / Morris (`pktcore::scan`, `pktcore::gsa`) and bands;
   - adjoint gradients.
-- **To verify against sbmlsim** (sbmlsim was not read for this):
-  - that sbmlsim's optimizer space is the PEtab parameter scale that `to_scale` uses;
-  - what sbmlsim's `residuals` returns for a failed simulation (the backend returns NaN and sets
-    `_last_evaluation_failed`);
-  - that its `LIKELIHOOD` objective is the data rows alone (the backend drops the prior rows);
-  - the scale of its Fisher matrix (the backend's is on x's scales).
-- **Objective.** A `likelihood` fit or Laplace of a problem that has priors is refused: the core fits and curves
-  every residual row of the problem. Export such a problem without priors instead.
+- **To verify against sbmlsim:** the scale of its Fisher matrix (the backend's is on x's scales); the cost
+  constants above on a PhosKinTime problem.
+- **Objective.** A `likelihood` fit uses the problem without its priors (as sbmlsim's likelihood reads no priors). A
+  Laplace posterior with the `likelihood` objective is refused.
 
 ## Where PhosKinTime calls its numerical stacks (PhosKinTime session, HEAD `274f7cb`, from reading code only)
 

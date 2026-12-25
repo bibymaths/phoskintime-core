@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import pickle
+import platform
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -151,18 +153,33 @@ def test_the_document_round_trips(decay, decay_doc):
 
 
 def test_jit_switch_gives_the_same_bits(decay):
+    """The JIT on and off give the same bits: a problem loaded with it, run without it, and one loaded without it
+    (no native code) run with the switch on again. PKTCORE_JIT=0 starts the process with it off."""
     on = _core.jit_enabled()
-    assert isinstance(on, bool)
-    ref = [(hexes(decay.residuals(x)), hexes(decay.jacobian(x))) for x in POINTS]
+    assert isinstance(on, bool) and isinstance(_core.jit_available(), bool)
+    if platform.machine() in ("x86_64", "AMD64"):
+        assert _core.jit_available()  # the bindings are built with the core's `jit` feature
+    off_env = os.environ.get("PKTCORE_JIT", "").strip().lower() in ("0", "off", "false", "no")
+    assert on is (_core.jit_available() and not off_env)
+
+    def rows(p):
+        return [(hexes(p.residuals(x)), hexes(p.jacobian(x))) for x in POINTS]
+
+    def fits(p):
+        return [hexes(p.fit([x])["starts"][0]["x"]) for x in POINTS[:2]]
+
+    ref, ref_fits = rows(decay), fits(decay)
     try:
         _core.set_jit(not on)
-        assert _core.jit_enabled() is (not on) or not _core.jit_available()
-        assert [(hexes(decay.residuals(x)), hexes(decay.jacobian(x))) for x in POINTS] == ref
-        fits = [hexes(decay.fit([x])["starts"][0]["x"]) for x in POINTS[:2]]
+        assert _core.jit_enabled() is ((not on) and _core.jit_available())
+        other = _core.Problem.from_json(decay.json)  # compiled with the switch flipped
+        assert rows(decay) == ref and rows(other) == ref
+        assert fits(decay) == ref_fits and fits(other) == ref_fits
         _core.set_jit(on)
-        assert [hexes(decay.fit([x])["starts"][0]["x"]) for x in POINTS[:2]] == fits
+        assert rows(other) == ref and fits(other) == ref_fits
     finally:
         _core.set_jit(on)
+    assert _core.jit_enabled() is on
 
 
 def test_simulate_gives_the_predictions_behind_the_residuals(decay, decay_doc):

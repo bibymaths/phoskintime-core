@@ -17,6 +17,16 @@
 //! (`FitOptions::default().sim`: KenCarp5 at rtol 1e-8, atol 1e-10), so an evaluation and a fit with the same
 //! arguments simulate alike. The CLI's `pktcore eval` defaults differ (atol 1e-8): pass the values to compare.
 //!
+//! Arrays must hold real numbers: a complex, string or object array raises `TypeError` (NumPy's cast to float64
+//! would drop the imaginary part with a warning only, or parse strings).
+//!
+//! # The JIT
+//!
+//! Built with the core's `jit` feature (Cranelift native code for the one-lane tapes on x86-64; nothing elsewhere),
+//! as the `pktcore` binaries are. Results are the same bit for bit with and without it. `jit_enabled()`,
+//! `jit_available()`, `set_jit(on)`; the environment variable `PKTCORE_JIT=0` (or `off`, `false`, `no`) before the
+//! first call switches it off.
+//!
 //! # Errors
 //!
 //! A core error raises a subclass of `phoskintime_core._core.CoreError` with the core's message:
@@ -737,6 +747,28 @@ fn optimizer_names() -> Vec<&'static str> {
     api::optimizer_names()
 }
 
+/// Whether the native code of the JIT is used (`pktcore::jit::enabled`): built in on x86-64 and not switched off
+/// (by `set_jit(False)` or the environment variable `PKTCORE_JIT=0` before the first call). Every result is the same
+/// bit for bit either way.
+#[pyfunction]
+fn jit_enabled() -> bool {
+    pktcore::jit::enabled()
+}
+
+/// Whether the JIT is built in (`pktcore::jit::AVAILABLE`: the `jit` feature on x86-64).
+#[pyfunction]
+fn jit_available() -> bool {
+    pktcore::jit::AVAILABLE
+}
+
+/// Switch the JIT on or off for the whole process (`pktcore::jit::set_enabled`): a problem loaded while it is off
+/// has no native code; one loaded while it is on runs the interpreter while it is off. No effect where it is not
+/// built in.
+#[pyfunction]
+fn set_jit(on: bool) {
+    pktcore::jit::set_enabled(on)
+}
+
 /// The module `phoskintime_core._core`.
 #[pymodule]
 #[pyo3(name = "_core")]
@@ -748,6 +780,9 @@ fn core_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(default_options, m)?)?;
     m.add_function(wrap_pyfunction!(method_names, m)?)?;
     m.add_function(wrap_pyfunction!(optimizer_names, m)?)?;
+    m.add_function(wrap_pyfunction!(jit_enabled, m)?)?;
+    m.add_function(wrap_pyfunction!(jit_available, m)?)?;
+    m.add_function(wrap_pyfunction!(set_jit, m)?)?;
     m.add("CoreError", py.get_type::<CoreError>())?;
     m.add("UnsupportedError", py.get_type::<UnsupportedError>())?;
     m.add("InvalidError", py.get_type::<InvalidError>())?;

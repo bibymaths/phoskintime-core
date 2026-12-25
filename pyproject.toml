@@ -1,7 +1,7 @@
 # The Python package `phoskintime_core`: the pure-Python exporter (python/phoskintime_core) and the compiled module
 # `phoskintime_core._core` (crate crates/pkt-py, PyO3 abi3-py311), built with maturin:
 #
-#   maturin build --release            # a wheel in target/wheels/ (Linux; one abi3 wheel for CPython >= 3.11)
+#   maturin build --release            # a wheel in crates/pkt-py/target/wheels/ (Linux; one abi3 wheel, CPython >= 3.11)
 #   maturin develop --release          # into the active virtualenv
 #
 # The exporter modules (export, sbml_import, petab_import) import python-libsbml themselves when called; it is not a
