@@ -155,7 +155,8 @@ pub fn main(args: Vec<String>) {
                 .collect();
             // the distinct optima the converged starts reached (pktcore::optima), with the starts' ids
             let id = |i: usize| runs[i].0;
-            let opt = pktcore::optima::distinct_optima(&p, &res, &pktcore::optima::OptimaSettings::default());
+            let opt = pktcore::optima::distinct_optima(&p, &res, &pktcore::optima::OptimaSettings::default())
+                .expect("the default tolerances are valid");
             let optima: Vec<Value> = opt
                 .optima
                 .iter()

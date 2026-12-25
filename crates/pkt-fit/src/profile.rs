@@ -28,8 +28,11 @@
 //! first); `predictor_error` its distance from the linear extrapolation of the side's two previous points (the
 //! reference counts as one; NaN before there are two on the current branch), a large error (`> jump_tolerance`)
 //! marks a branch jump: the refitted parameters left the branch they were following, so the profile between the
-//! two points is not one curve, and the jump point starts a new branch. `n_agree` counts the converged refits within `agree_fraction × threshold` of the point's (in profile
-//! units); with restarts, a point that only one refit reached is unresolved: another start could still go lower.
+//! two points is not one curve, and the jump point starts a new branch. A point without a prediction (a side's
+//! first, the first after a jump) is tested by its `jump` instead (`> jump_tolerance`), which also flags a steep but
+//! continuous move. `n_agree` counts the converged refits within `agree_fraction × threshold` of the point's (in
+//! profile units); a point that only one of several refits (restarts or the predictor) reached is unresolved:
+//! another start could still go lower.
 //! `predictor` (off by default; PhosKinTime's walk has no such start) adds one refit per step from the linear
 //! extrapolation, restart number `restarts + 1`.
 //!
@@ -136,7 +139,7 @@ pub struct ProfilePoint {
     /// distance from the linear extrapolation of the side's two previous points; NaN before there are two on the
     /// current branch (a branch jump starts a new one)
     pub predictor_error: f64,
-    /// `predictor_error > jump_tolerance`
+    /// `predictor_error > jump_tolerance`; without a prediction `jump > jump_tolerance`
     pub branch_jump: bool,
 }
 
@@ -168,7 +171,7 @@ pub struct ProfileResult {
     pub beat: Option<ProfilePoint>,
     /// number of refits run
     pub n_refits: usize,
-    /// points (indices into `points`) that only one refit reached although there were restarts
+    /// points (indices into `points`) that only one of several refits (restarts or the predictor) reached
     pub unresolved: Vec<usize>,
     /// points (indices into `points`) that are branch jumps
     pub branch_jumps: Vec<usize>,
@@ -344,10 +347,13 @@ pub fn profile(
             let agree = s.agree_fraction * threshold;
             let n_agree = good.iter().filter(|(_, f)| (f.cost - best.cost) / factor <= agree).count();
             let predictor_error = predict(&w, value).map_or(f64::NAN, |q| far(&best.x, &q, w.index));
+            let jump = far(&best.x, &w.x, w.index);
+            // without a prediction (a side's first point, the first after a jump) the jump itself is tested
+            let branch_jump = if predictor_error.is_nan() { jump > s.jump_tolerance } else { predictor_error > s.jump_tolerance };
             let point = ProfilePoint {
                 index: w.index, side: w.side, value, x: best.x.clone(), cost: best.cost, delta, ok: true,
                 step_number: w.step_number, best_restart: Some(r), n_failed: refits.len() - good.len(), n_agree,
-                jump: far(&best.x, &w.x, w.index), predictor_error, branch_jump: predictor_error > s.jump_tolerance,
+                jump, predictor_error, branch_jump,
             };
             let beating = abort_below.is_some_and(|a| delta < -a);
             if !beating && delta - w.delta > max_rise && !at_min {

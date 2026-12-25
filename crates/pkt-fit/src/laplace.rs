@@ -81,7 +81,7 @@ pub struct Laplace {
 
 impl Laplace {
     /// Every free parameter is determined with the at-bound ones held: the free block has full rank and no
-    /// negative curvature.
+    /// negative curvature. True when no parameter is free (every one at a bound: nothing to determine).
     pub fn free_determined(&self) -> bool {
         self.free_rank == self.free.len() && self.free_negative == 0
     }

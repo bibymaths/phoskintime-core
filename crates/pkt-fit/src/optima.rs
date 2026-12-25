@@ -2,8 +2,9 @@
 //!
 //! A start joins the first optimum (in cost order) whose representative, its lowest start, it matches in both
 //! cost (`|cost - cost_rep| <= cost_rtol * |cost_rep| + cost_atol`) and position (distance `<= x_tol`); otherwise
-//! it starts a new optimum. There is no chaining: membership is decided against the representative only, so the
-//! grouping does not depend on the order of the starts with equal cost (ties are broken by start index).
+//! it starts a new optimum. There is no chaining: membership is decided against the representative only. Ties in
+//! cost are broken by start index, so the grouping is deterministic, but along a flat direction (equal costs) which
+//! starts end up together can depend on that order.
 //!
 //! Distance: the largest coordinate difference on the parameter scale, in e-folds for ln parameters, × ln 10 for
 //! log10 ones (the same unit), and as a fraction of the box width for lin ones (of `max(1, |x_rep|)` when a bound
@@ -16,6 +17,7 @@
 //! listed apart and never join an optimum.
 
 use crate::fit::StartResult;
+use pkt_model::error::CoreError;
 use pkt_problem::problem::{Problem, Scale};
 
 /// Tolerances of [`distinct_optima`]. Defaults: `cost_rtol` 1e-6 (the G3 tolerance on the best objective),
@@ -64,12 +66,24 @@ pub struct Optima {
     pub unconverged: Vec<usize>,
 }
 
-/// The distinct optima of `results` (fits of `p`; see the module docs).
-pub fn distinct_optima(p: &Problem, results: &[StartResult], s: &OptimaSettings) -> Optima {
+/// The distinct optima of `results` (fits of `p`; see the module docs). Errors: a tolerance that is negative or NaN.
+pub fn distinct_optima(p: &Problem, results: &[StartResult], s: &OptimaSettings) -> Result<Optima, CoreError> {
     let (lo, hi) = p.bounds();
     let scales: Vec<Scale> = p.est.iter().map(|&i| p.params[i].scale).collect();
     let pts: Vec<(&[f64], f64, bool)> = results.iter().map(|r| (r.x.as_slice(), r.cost, r.converged)).collect();
     group(&scales, &lo, &hi, &pts, s)
+}
+
+impl OptimaSettings {
+    /// Every tolerance is a number >= 0.
+    pub fn check(&self) -> Result<(), CoreError> {
+        let ok = |v: f64| !v.is_nan() && v >= 0.0;
+        if ok(self.cost_rtol) && ok(self.cost_atol) && ok(self.x_tol) {
+            Ok(())
+        } else {
+            Err(CoreError::Input(format!("optima tolerances must be >= 0: {self:?}")))
+        }
+    }
 }
 
 /// The distance of the module docs between `a` and the representative `rep`.
@@ -92,7 +106,8 @@ pub fn distance(scales: &[Scale], lo: &[f64], hi: &[f64], a: &[f64], rep: &[f64]
 }
 
 /// [`distinct_optima`] on points `(x, cost, converged)` with the problem's scales and bounds.
-pub fn group(scales: &[Scale], lo: &[f64], hi: &[f64], pts: &[(&[f64], f64, bool)], s: &OptimaSettings) -> Optima {
+pub fn group(scales: &[Scale], lo: &[f64], hi: &[f64], pts: &[(&[f64], f64, bool)], s: &OptimaSettings) -> Result<Optima, CoreError> {
+    s.check()?;
     let usable = |i: usize| pts[i].2 && pts[i].1.is_finite();
     let mut ok: Vec<usize> = (0..pts.len()).filter(|&i| usable(i)).collect();
     let unconverged: Vec<usize> = (0..pts.len()).filter(|&i| !usable(i)).collect();
@@ -125,7 +140,7 @@ pub fn group(scales: &[Scale], lo: &[f64], hi: &[f64], pts: &[(&[f64], f64, bool
         optima[k].cost_gap = optima[k].cost - best;
         optima[k].same_cost_as = (0..k).find(|&q| same_cost(optima[k].cost, optima[q].cost));
     }
-    Optima { optima, unconverged }
+    Ok(Optima { optima, unconverged })
 }
 
 #[cfg(test)]
@@ -134,7 +149,7 @@ mod tests {
 
     fn run(pts: &[(&[f64], f64, bool)], s: &OptimaSettings) -> Optima {
         let sc = [Scale::Log, Scale::Log10, Scale::Lin];
-        group(&sc, &[-10.0, -5.0, 0.0], &[10.0, 5.0, 2.0], pts, s)
+        group(&sc, &[-10.0, -5.0, 0.0], &[10.0, 5.0, 2.0], pts, s).unwrap()
     }
 
     #[test]
@@ -182,6 +197,14 @@ mod tests {
         assert_eq!(o.optima[2].same_cost_as, None);
         let loose = OptimaSettings { cost_rtol: 1e-4, x_tol: 1e-2, ..Default::default() };
         assert_eq!(run(&pts, &loose).optima.len(), 1);
+    }
+
+    #[test]
+    fn bad_tolerances_are_refused() {
+        let sc = [Scale::Log];
+        for s in [OptimaSettings { x_tol: f64::NAN, ..Default::default() }, OptimaSettings { cost_rtol: -1.0, ..Default::default() }] {
+            assert!(group(&sc, &[0.0], &[1.0], &[], &s).is_err());
+        }
     }
 
     #[test]
