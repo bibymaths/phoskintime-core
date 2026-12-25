@@ -164,6 +164,28 @@ pub struct PyProblem {
     problem: Problem,
     /// the problem document (pickling)
     source: String,
+    /// per estimated parameter (x order): lower, upper and nominal as the document gives them (linear values)
+    linear: Vec<[f64; 3]>,
+}
+
+impl PyProblem {
+    fn new(text: String) -> Result<Self, pktcore::CoreError> {
+        let problem = Problem::from_json(&text)?;
+        let linear = api::linear_table(&problem, &text)?;
+        Ok(PyProblem { problem, source: text, linear })
+    }
+
+    fn x_from(&self, x: &PyArrayLike1<'_, f64, AllowTypeChange>, what: &str) -> PyResult<Vec<f64>> {
+        let v = vec1(x);
+        if v.len() != self.problem.n_x() {
+            return Err(exceptions::InputError::new_err(format!(
+                "input: {what} has {} values, the problem estimates {}",
+                v.len(),
+                self.problem.n_x()
+            )));
+        }
+        Ok(v)
+    }
 }
 
 #[pymethods]
@@ -171,8 +193,7 @@ impl PyProblem {
     /// Load a problem from its JSON text (compiles the model; the GIL is released meanwhile).
     #[staticmethod]
     fn from_json(py: Python<'_>, text: String) -> PyResult<Self> {
-        let problem = py.detach(|| Problem::from_json(&text)).map_err(py_err)?;
-        Ok(PyProblem { problem, source: text })
+        py.detach(|| PyProblem::new(text)).map_err(py_err)
     }
 
     /// Load a problem from a JSON file (a path or `os.PathLike`).
@@ -253,6 +274,37 @@ impl PyProblem {
     fn bounds<'py>(&self, py: Python<'py>) -> (Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<f64>>) {
         let (lo, hi) = self.problem.bounds();
         (lo.into_pyarray(py), hi.into_pyarray(py))
+    }
+
+    /// (lower, upper) bounds of the estimated parameters as the document gives them (linear values, PEtab's
+    /// lowerBound / upperBound); `to_scale` of them is `bounds`, bit for bit.
+    #[getter]
+    fn bounds_linear<'py>(&self, py: Python<'py>) -> (Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<f64>>) {
+        let lo: Vec<f64> = self.linear.iter().map(|v| v[0]).collect();
+        let hi: Vec<f64> = self.linear.iter().map(|v| v[1]).collect();
+        (lo.into_pyarray(py), hi.into_pyarray(py))
+    }
+
+    /// Nominal values of the estimated parameters as the document gives them (linear values); `to_scale` of them
+    /// is `x_nominal`, bit for bit.
+    #[getter]
+    fn nominal_linear<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
+        self.linear.iter().map(|v| v[2]).collect::<Vec<f64>>().into_pyarray(py)
+    }
+
+    /// Linear values of the estimated parameters on their scales (x order): v, ln v or log10 v, with the core's
+    /// functions (the ones the problem's bounds and nominal values are made with).
+    fn to_scale<'py>(&self, py: Python<'py>, values: PyArrayLike1<'py, f64, AllowTypeChange>) -> PyResult<Bound<'py, PyArray1<f64>>> {
+        let v = self.x_from(&values, "values")?;
+        let p = &self.problem;
+        Ok(p.est.iter().zip(&v).map(|(&i, &a)| p.params[i].scale.apply(a)).collect::<Vec<f64>>().into_pyarray(py))
+    }
+
+    /// x on the parameter scales to linear values: x, exp x or 10^x.
+    fn from_scale<'py>(&self, py: Python<'py>, x: PyArrayLike1<'py, f64, AllowTypeChange>) -> PyResult<Bound<'py, PyArray1<f64>>> {
+        let v = self.x_from(&x, "x")?;
+        let p = &self.problem;
+        Ok(p.est.iter().zip(&v).map(|(&i, &a)| p.params[i].scale.unscale(a)).collect::<Vec<f64>>().into_pyarray(py))
     }
 
     /// Ids of the observables, in model order.
@@ -580,6 +632,37 @@ impl PyProblem {
         d.set_item("free_negative", l.free_negative)?;
         d.set_item("free_undetermined", l.free_undetermined.into_pyarray(py))?;
         Ok(d)
+    }
+
+    /// The Laplace posterior at x as sbmlsim writes it (`posterior.json`: `pktcore::bands::posterior_json`), as a
+    /// dict: values and bounds in the model's units, the covariance on the parameter scale. Raises `InputError`
+    /// for a direction the data and priors do not determine or negative curvature (naming the parameters).
+    #[pyo3(signature = (x, *, opid="core", sid="laplace", rank_tolerance=DEFAULT_RANK_TOLERANCE, rtol=None, atol=None,
+                        method=None, max_steps=None))]
+    #[allow(clippy::too_many_arguments)]
+    fn posterior_json<'py>(
+        &self,
+        py: Python<'py>,
+        x: PyArrayLike1<'py, f64, AllowTypeChange>,
+        opid: &str,
+        sid: &str,
+        rank_tolerance: f64,
+        rtol: Option<f64>,
+        atol: Option<f64>,
+        method: Option<String>,
+        max_steps: Option<usize>,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let x = vec1(&x);
+        let o = SimArgs { rtol, atol, method, max_steps }.options().map_err(py_err)?;
+        let p = &self.problem;
+        let (opid, sid) = (opid.to_string(), sid.to_string());
+        let v = py
+            .detach(|| {
+                let l = laplace(p, &x, &o, rank_tolerance)?;
+                pktcore::bands::posterior_json(p, &l, &opid, &sid)
+            })
+            .map_err(py_err)?;
+        py.import("json")?.call_method1("loads", (v.to_string(),))
     }
 }
 
