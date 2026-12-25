@@ -14,8 +14,9 @@
 //! default) and that is worth it ([`block`]): the blocks and the global columns from the exact zeros of `J`, a
 //! Householder QR per block and of the global rows, a one-sided Jacobi SVD of each block's triangle four blocks at a
 //! time on the SIMD lanes ([`jacobi`]), and SciPy's subproblem solved on that structure (a small Schur complement of
-//! the global parameters per `alpha`), with SciPy's control flow unchanged. The cost per outer iteration drops from
-//! the dense SVD of `R` (about `20 n³`) to roughly linear in `n`. It is used only when full rank is certain from
+//! the global parameters per `alpha`), with SciPy's control flow unchanged. The factorisation's cost drops from the
+//! dense SVD of `R` (about `20 n³`) to the blocks' small factorisations plus one pass over the dense `J` to find
+//! the structure (`O(m n)`); measured times in `PROGRESS.md` (not linear in `n`). It is used only when full rank is certain from
 //! rigorous bounds on the singular values, so SciPy's rank decision is never taken differently; otherwise (and for
 //! [`Structure::Dense`]) the iteration uses the dense factorisation above, bit for bit as before. Both give the same
 //! steps up to rounding (`tests/structured.rs`, `tests/structured_fuzz.rs`).
