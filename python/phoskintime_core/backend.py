@@ -35,7 +35,9 @@ parameter whose lower bound is not positive is searched on ``lin``, every other 
 sbmlsim steps read the PEtab v2 conversion of its PEtab v1 export, which drops the v1 ``parameterScale``. The
 priors then are PEtab v2's too (densities of the linear value; :func:`sbmlsim_scales`): a ``parameterScaleNormal``
 prior of a log-scale parameter is sbmlsim's log-normal prior, exactly up to a constant, and what the core's priors
-cannot give is refused naming the parameter; so is, in both modes, a uniform prior whose interval does not contain
+cannot give is refused naming the parameter; under ``posterior``, so is a normal or log-normal prior which
+sbmlsim-core refuses to build (its mean outside the bounds and its mass there or its density at their midpoint 0;
+:func:`_sbmlsim_refused_prior`, :class:`PriorRefusedError` in sbmlsim's words); so is, in both modes, a uniform prior whose interval does not contain
 the parameter's bounds (the core's uniform prior is constant inside the bounds), but for one short of them by
 rounding (PhosKinTime's flat priors, bounds exp(ln lo), exp(ln hi)) where sbmlsim's density is 0 only at the bound
 itself: there the backend gives sbmlsim's value (:func:`_uniform_rows`), and refuses the optimizers which can end on
@@ -90,7 +92,7 @@ __all__ = [
     "CoreError", "InputError", "InvalidError", "SolveFailedError", "UnsupportedError", "Problem",
     "Settings", "Parameter", "CoreProblem", "FisherResult", "LaplacePosterior", "SBMLSIM_SURFACE", "FAILED_RESIDUAL",
     "SBMLSIM_RANK_TOLERANCE", "UnconstrainedError", "FisherMismatchError", "PriorUndefinedError", "SBMLSIM_PETAB_OPID",
-    "FisherMatrixError", "SimulationFailedError", "PetabIdError",
+    "FisherMatrixError", "SimulationFailedError", "PetabIdError", "PriorRefusedError",
     "load", "load_core", "load_petab", "sbmlsim_scales", "fisher_information", "posterior_laplace",
 ]
 
@@ -139,7 +141,14 @@ class SimulationFailedError(SolveFailedError, ValueError):
 
 class PetabIdError(InputError, ValueError):
     """:func:`load_petab`: the problem's ``id`` is not one sbmlsim's PEtab v2 reader validates (a string of a letter or
-    ``_`` and word characters)."""
+    ``_`` and word characters). An id which is no string is a ``ValueError`` (as sbmlsim's pydantic error); one which
+    fails the pattern is, where ``jsonschema`` is importable, also jsonschema's ``ValidationError``, which sbmlsim
+    raises there (see :func:`_id_pattern_error`)."""
+
+
+class PriorRefusedError(InputError, ValueError):
+    """``scales="sbmlsim"`` under ``posterior``: an estimated parameter's normal or log-normal prior which sbmlsim-core
+    refuses to build (sbmlsim's ``CoreProblemError``, a ``ValueError``, in its words; :func:`_sbmlsim_refused_prior`)."""
 
 
 def _not_masked(a: Any) -> Any:
@@ -345,6 +354,48 @@ def _log_normal_prior(q: dict, prior: dict, scale: str, correlated: set) -> dict
     m, d = (mu * f, sd * f) if old == "log10" else (mu, sd)  # petab1to2: float(p) * math.log(10) for log10
     s = _LN_FACTOR[scale]
     return {**prior, "type": "parameterScaleNormal", "parameters": [(m - d * d) / s, d / s]}
+
+
+def _sbmlsim_refused_prior(document: Mapping) -> tuple[str, str] | None:
+    """The first estimated parameter (table order) whose prior sbmlsim-core 0.99 refuses to build under ``posterior``,
+    and the prior's PEtab v2 name; None if there is none. sbmlsim's rule, reconstructed from its outcomes (279
+    invented priors, every one reproduced; its ``likelihood`` builds them all): a normal prior of a variable u (PEtab
+    v2's ``normal`` of the value θ, which v1's ``parameterScaleNormal`` of a ``lin`` parameter becomes) or a
+    ``log-normal`` one (v1's ``parameterScaleNormal`` of a ``log`` / ``log10`` parameter: u = ln θ, its mean and sd
+    times ln 10 for ``log10``), of mean μ and sd σ, truncated at the bounds [lo, hi] of u, is refused where μ is
+    outside [lo, hi] and either the normal's mass between the bounds, Φ((hi - μ) / σ) - Φ((lo - μ) / σ) with
+    Φ(z) = erfc(-z / √2) / 2, is 0 (a mean more than about 8.29 σ below lo, where Φ rounds to 1; above hi Φ keeps its
+    precision), or the density at the midpoint m of the bounds of θ, φ(z) / σ (divided by m for a log-normal prior),
+    underflows to 0 (|z| above about 38.6). A mean inside the bounds is not refused, whatever the density elsewhere.
+    Parameters of a ``prior_correlation`` are not checked (sbmlsim's rule for them was not measured)."""
+    members = {str(i) for c in document.get("prior_correlation") or [] for i in c[:2]}
+    for q in document["parameters"]:
+        prior = q.get("prior") or {}
+        kind = prior.get("type")
+        if not q.get("estimate") or q["id"] in members or kind not in ("normal", "parameterScaleNormal"):
+            continue
+        lb, ub = float(q["lower"]), float(q["upper"])
+        mu, sd = (float(v) for v in prior["parameters"])
+        log = kind == "parameterScaleNormal" and q["scale"] != "lin"
+        if log:
+            if not lb > 0.0:
+                continue  # refused by sbmlsim_scales (a log-normal prior of a parameter searched on lin)
+            f = _LN_FACTOR["log10"] if q["scale"] == "log10" else 1.0  # petab1to2, as _log_normal_prior
+            mu, sd = mu * f, sd * f
+            lo, hi = math.log(lb), math.log(ub)
+        else:
+            lo, hi = lb, ub
+        if lo <= mu <= hi or not sd > 0.0:
+            continue
+        mass = 0.5 * math.erfc(-((hi - mu) / sd) / math.sqrt(2.0)) - 0.5 * math.erfc(-((lo - mu) / sd) / math.sqrt(2.0))
+        mid = 0.5 * (lb + ub)
+        z = ((math.log(mid) if log else mid) - mu) / sd
+        density = math.exp(-0.5 * z * z) / math.sqrt(2.0 * math.pi) / sd
+        if log:
+            density /= mid
+        if not mass > 0.0 or density == 0.0:
+            return q["id"], "log-normal" if log else "normal"
+    return None
 
 
 @dataclass(frozen=True)
@@ -717,6 +768,12 @@ class CoreProblem:
         objective, the tolerances and, with ``scales="sbmlsim"``, the ``parameter_scale`` (the problem is compiled
         again when the scales change)."""
         s = Settings.of(settings)
+        if self._scales == "sbmlsim" and s.objective == "posterior":
+            refused = _sbmlsim_refused_prior(self._document)
+            if refused is not None:
+                raise PriorRefusedError(
+                    f"'{self.opid}': sbmlsim-core does not fit the problem: The document fitproblem/1 has the prior "
+                    f"'{refused[1]}' of '{refused[0]}', which the engine does not evaluate.")
         doc = sbmlsim_scales(self._document, s.parameter_scale) if self._scales == "sbmlsim" else self._document
         if self._effective is None or doc != self._effective:
             self._use(doc)
@@ -1005,13 +1062,48 @@ def _sbmlsim_opid(petab_v1_dir: Path) -> str:
                            f"Input should be a valid string [type=string_type, input_value={given!r}, "
                            f"input_type={type(given).__name__}])")
     if not re.search(_PETAB_ID, given):
-        raise PetabIdError(f"input: the problem's id {given!r} does not match {_PETAB_ID!r} (sbmlsim's PEtab v2 "
-                           "validation)")
+        raise _id_pattern_error(given)
     return given
 
 
 #: PEtab's identifier pattern, as sbmlsim's PEtab v2 reader validates a problem's ``id``
 _PETAB_ID = r"^[a-zA-Z_]\w*$"
+
+#: the schema of a problem's ``id`` in PEtab v2's JSON schema, which jsonschema's error names
+_PETAB_ID_SCHEMA = {"type": "string",
+                    "description": "Identifier of the PEtab problem.\n\nThis is optional and has no effect on the "
+                                   "PEtab problem itself.\n",
+                    "pattern": _PETAB_ID}
+
+_ID_ERRORS: dict = {}
+
+
+def _id_pattern_error(given: str) -> Exception:
+    """The error of a problem id which fails PEtab's pattern: sbmlsim's (measured) is jsonschema's ``ValidationError``
+    of the pattern (not a ``ValueError``), its ``message`` ``'007' does not match '^[a-zA-Z_]\\\\w*$'``. Where
+    ``jsonschema`` is importable (the package does not depend on it; sbmlsim does), the error is a
+    :class:`PetabIdError` which is also that ``ValidationError``, with its message, validator, instance, schema and
+    paths, so ``str`` is sbmlsim's too; otherwise a :class:`PetabIdError` with the message."""
+    message = f"{given!r} does not match {_PETAB_ID!r}"
+    try:
+        from jsonschema import ValidationError  # noqa: PLC0415 (optional: sbmlsim's class where it is installed)
+    except ImportError:
+        return PetabIdError(message)
+    cls = _ID_ERRORS.get(ValidationError)
+    if cls is None:
+
+        class PetabIdValidationError(PetabIdError, ValidationError):
+            """:class:`PetabIdError` of an id failing PEtab's pattern, and jsonschema's ``ValidationError`` (sbmlsim's)."""
+
+            def __init__(self, given: str) -> None:
+                ValidationError.__init__(self, f"{given!r} does not match {_PETAB_ID!r}", validator="pattern",
+                                         path=("id",), validator_value=_PETAB_ID, instance=given,
+                                         schema=dict(_PETAB_ID_SCHEMA), schema_path=("properties", "id", "pattern"))
+
+            __str__ = ValidationError.__str__
+
+        cls = _ID_ERRORS[ValidationError] = PetabIdValidationError
+    return cls(given)
 
 
 @dataclass
@@ -1028,11 +1120,20 @@ class FisherResult:
     objective: str = "posterior"
 
 
-def _point(problem: CoreProblem, settings: Any, ps: Any) -> np.ndarray:
-    """x of the parameter set ``ps`` as sbmlsim-core takes it, with libm's ``log`` / ``log10`` of its values
-    (:func:`libm_to_scale`; one ulp from the platform's at some values, which moves sbmlsim's stencil)."""
+def _point(problem: CoreProblem, settings: Any, ps: Any) -> tuple[np.ndarray, np.ndarray]:
+    """``(x, x_libm)`` of the parameter set ``ps``. x is the platform's (the core's ``to_scale``, Python's
+    ``math.log`` / ``log10``), which sbmlsim reports (its posterior mean) and at which the core is evaluated: within
+    the core's bounds on x wherever the values are within theirs. x_libm is sbmlsim-core's, libm's ``log`` /
+    ``log10`` (:func:`libm_to_scale`), one ulp from the platform's at some values (measured: 4.7 % of ln and 1.6 %
+    of log10 bound values), from which sbmlsim takes its prior stencil (:func:`_laplace_prior_points`)."""
     _with_settings(problem, settings)
-    return np.asarray(libm_to_scale(problem._values_of(ps), list(problem.core.parameter_scales)), dtype=float)
+    values = problem._values_of(ps)
+    core = problem.core
+    x = np.asarray(core.to_scale(values), dtype=float)
+    lo, hi = (np.asarray(v, dtype=float) for v in core.bounds)
+    llo, lhi = (np.asarray(v, dtype=float) for v in core.bounds_linear)
+    x = np.where((values >= llo) & (values <= lhi), np.clip(x, lo, hi), x)  # values outside raise in the core
+    return x, np.asarray(libm_to_scale(values, list(core.parameter_scales)), dtype=float)
 
 
 def _simulated(problem: CoreProblem, core: Any, ps: Any, x: np.ndarray) -> dict:
@@ -1068,7 +1169,7 @@ def fisher_information(problem: CoreProblem, settings: Any, ps: Any, alpha: floa
     differences) raises ``UnsupportedError``."""
     del alpha, rank_tolerance, n_cores, require_sensitivities
     _no_step(step, "fisher_information")
-    x = _point(problem, settings, ps)
+    x = _point(problem, settings, ps)[0]
     lap = _simulated(problem, problem.core, ps, x)
     return FisherResult(matrix=np.asarray(lap["fisher"]), pids=problem.pids, x=x, sid=_sid(ps),
                         values=np.asarray(problem.from_scale(x), dtype=float), objective=problem.settings.objective)
@@ -1141,8 +1242,18 @@ def _check_fisher_matrix(fisher: Any) -> np.ndarray:
     (``FisherInformation.to_dict``: sbmlsim-core's ``fisher_decomposition``; measured on 90 matrices): a square matrix
     of at least one parameter, finite (the first entry in row-major order which is not), symmetric to 1e-12 of its
     largest entry (``|a[i, j] - a[j, i]| <= 1e-12 max |a|``, i > j in row-major order; the threshold measured to the
-    ulp at four scales); otherwise :class:`FisherMatrixError` with sbmlsim's message. Returns the matrix."""
-    a = np.asarray(getattr(fisher, "matrix", None), dtype=float)
+    ulp at four scales); otherwise :class:`FisherMatrixError` with sbmlsim's message. Before these, as sbmlsim's
+    ``to_dict`` (measured): the rows are read as numbers (``[[float(v) for v in row] for row in matrix]``: a 1-D
+    matrix, whose rows are numbers, and a 3-D one, whose entries are arrays, raise Python's ``TypeError``), then the
+    matrix's ``shape`` and ``dtype`` (a list or tuple, which has none, raises ``AttributeError``). Returns the
+    matrix."""
+    m = getattr(fisher, "matrix", None)
+    for row in m:  # sbmlsim's FisherInformation.to_dict: a TypeError for a 1-D and a 3-D matrix
+        for v in row:
+            float(v)
+    for name in ("shape", "dtype"):  # sbmlsim's _fingerprint: an AttributeError for a list
+        getattr(m, name)
+    a = np.asarray(m, dtype=float)
     if a.ndim != 2 or a.shape[0] != a.shape[1]:
         raise FisherMatrixError(f"The Fisher information must be a square matrix, not of the shape {tuple(a.shape)}.")
     if a.size == 0:
@@ -1160,7 +1271,7 @@ def _check_fisher_matrix(fisher: Any) -> np.ndarray:
     return a
 
 
-def _laplace_prior_points(problem: CoreProblem, x: np.ndarray) -> None:
+def _laplace_prior_points(problem: CoreProblem, x_libm: np.ndarray) -> None:
     """sbmlsim's refusal of a Laplace posterior whose prior is not defined where its Hessian is taken (sbmlsim-core
     0.99's ``stats_posterior_laplace``, measured on invented problems: every refusal and its message).
 
@@ -1176,17 +1287,19 @@ def _laplace_prior_points(problem: CoreProblem, x: np.ndarray) -> None:
     value on a bound has density; measured). Its values are libm's (``libm_from_scale``), not clipped into the
     bounds: so it refuses within h of a bound which libm's round trip leaves (measured: 0.0005, 0.0025 and 5 on log10,
     0.0002 and 0.0006 on ln), whatever the prior, and within h of a bound outside a flat prior a few ulps inside the
-    bounds. x is
-    libm's of the parameter set's values (:func:`_point`). A normal prior's density underflowing to 0 (|z| above
-    about 38) is not reproduced."""
+    bounds. ``x_libm`` is libm's x of the parameter set's values (:func:`_point`), and the box the centre is moved
+    into is libm's x of the bounds (``libm_to_scale`` of the bounds in the model's units), not the core's (the
+    platform's), which differ by an ulp at some bounds (measured: on ln and log10 bounds where libm's x lies outside
+    the platform's and inside it, both edges). A normal prior's density underflowing to 0 (|z| above about 38) is
+    not reproduced."""
     s = problem.settings
     if s.objective != "posterior" or not problem._has_estimated_priors():
         return
     core = problem.core
     by_id = {q["id"]: q for q in problem._effective["parameters"]}
-    lo, hi = (np.asarray(v, dtype=float) for v in core.bounds)
     llo, lhi = (np.asarray(v, dtype=float) for v in core.bounds_linear)
     scales = list(core.parameter_scales)
+    lo, hi = (np.asarray(libm_to_scale(v, scales), dtype=float) for v in (llo, lhi))  # sbmlsim's box: libm's x
     support = []  # (lower, upper) of the linear value, and (a, b) on x's scale or None
     for j, pid in enumerate(core.parameter_ids):
         prior = by_id[pid].get("prior") or {}
@@ -1198,8 +1311,8 @@ def _laplace_prior_points(problem: CoreProblem, x: np.ndarray) -> None:
         elif kind == "parameterScaleUniform":  # PEtab v1's uniform on the scale (scales="document")
             on_scale = tuple(float(v) for v in prior["parameters"])
         support.append((lin_lo, lin_hi, on_scale))
-    h = _PRIOR_STEP * np.maximum(1.0, np.abs(x))
-    c = np.array(x, dtype=float)
+    h = _PRIOR_STEP * np.maximum(1.0, np.abs(x_libm))
+    c = np.array(x_libm, dtype=float)
     c = np.where(c + h > hi, hi - h, c)
     c = np.where(c - h < lo, lo + h, c)
 
@@ -1269,7 +1382,9 @@ def posterior_laplace(problem: CoreProblem, settings: Any, ps: Any, *, fisher: A
     (values by pid, model units) of the objective, as sbmlsim's: ``posterior``, the precision ``J'J + H_prior``;
     ``likelihood``, ``J'J`` (the uniform priors of the bounds, no curvature; the problem's priors are left out). The
     curvature is the core's (exact sensitivities and prior Hessian; ``n_cores`` is not used). A ``step`` (sbmlsim's
-    central differences) raises ``UnsupportedError``. x is libm's of the values, as sbmlsim's (:func:`_point`).
+    central differences) raises ``UnsupportedError``. The mean and the point the core is evaluated at are the
+    platform's x of the values, as sbmlsim reports it; the prior's stencil is taken from libm's, as sbmlsim's
+    (:func:`_point`).
 
     sbmlsim's checks, in its order (measured): a given ``fisher``'s matrix (:func:`_check_fisher_matrix`,
     :class:`FisherMatrixError`), then the fisher itself (:func:`_check_fisher`, :class:`FisherMismatchError`); without
@@ -1285,7 +1400,7 @@ def posterior_laplace(problem: CoreProblem, settings: Any, ps: Any, *, fisher: A
     are sbmlsim's, in its words (:func:`_laplace_problems`)."""
     del n_cores
     _no_step(step, "posterior_laplace")
-    x = _point(problem, settings, ps)
+    x, x_libm = _point(problem, settings, ps)
     core = problem._objective_problem()
     lap = None
     if fisher is not None:
@@ -1293,7 +1408,7 @@ def posterior_laplace(problem: CoreProblem, settings: Any, ps: Any, *, fisher: A
         _check_fisher(problem, ps, x, fisher)
     else:
         lap = _simulated(problem, core, ps, x)
-    _laplace_prior_points(problem, x)
+    _laplace_prior_points(problem, x_libm)
     n = problem.core.n_x
     if fisher is not None:
         if given.shape != (n, n):
@@ -1334,10 +1449,12 @@ SBMLSIM_SURFACE: dict[str, str] = {
     "problem.pids": "covered",
     "problem.bounds": "covered (model units, the document's)",
     "problem.opid": "covered (load_petab: sbmlsim's, PetabExperiment unless the problem has an id, an id sbmlsim's "
-                    "validation refuses raises; load_core: the model id; unless given)",
+                    "validation refuses raises, one failing the pattern jsonschema's ValidationError where "
+                    "jsonschema is importable; load_core: the model id; unless given)",
     "problem.initialize(settings)": "covered: every FitSettings field; a value the core does not have (weighted "
                                     "least squares, weights, losses, error models, ...) or a field it does not "
-                                    "know raises naming it",
+                                    "know raises naming it; scales='sbmlsim' under posterior refuses the normal "
+                                    "and log-normal priors sbmlsim-core refuses to build, in its words",
     "problem.to_scale / from_scale": "covered (scales='sbmlsim': sbmlsim's rule for a PEtab v2 problem, its priors "
                                      "as PEtab v2's)",
     "problem.residuals(x)": "covered (sbmlsim's sign, prediction minus data; a failed experiment's rows 1e3 and "
@@ -1359,15 +1476,17 @@ SBMLSIM_SURFACE: dict[str, str] = {
     "sbmlsim.fit.runner.run_optimization": "replaced by CoreProblem.fit (ptrf multistart); no sbmlsim run files "
                                            "(_store_run, OptimizationResult.from_directory): the caller writes them; "
                                            "with a uniform prior of density 0 at a bound, only ptrf and trf",
-    "sbmlsim.fit.fisher.fisher_information": "covered: fisher_information (matrix on x's scales, at libm's x of the "
-                                             "values; a failed simulation in sbmlsim's words; a step, sbmlsim's "
-                                             "central differences, raises)",
+    "sbmlsim.fit.fisher.fisher_information": "covered: fisher_information (matrix on x's scales, at the platform's "
+                                             "x of the values, which sbmlsim reports; a failed simulation in "
+                                             "sbmlsim's words; a step, sbmlsim's central differences, raises)",
     "sbmlsim.fit.posterior.posterior_laplace": "covered: posterior_laplace, objectives posterior and likelihood "
                                                "(mean, covariance, sd, sbmlsim's problems, write; sbmlsim's rank "
                                                "test and default 1e-8; a fisher and its matrix checked and the "
-                                               "matrix used as sbmlsim; its refusal where the prior's Hessian reaches "
-                                               "density 0, every prior truncated at the bounds, but for a normal "
-                                               "density's underflow; sbmlsim's order and words; a step raises)",
+                                               "matrix used as sbmlsim, sbmlsim's classes for a 1-D, 3-D or list "
+                                               "matrix; its refusal where the prior's Hessian reaches density 0, "
+                                               "every prior truncated at the bounds, from libm's x and libm's box of "
+                                               "the bounds, but for a normal density's underflow; the mean the "
+                                               "platform's x; sbmlsim's order and words; a step raises)",
     "sbmlsim.fit.identifiability.profile_likelihood": "gap: not wrapped; the walk's refits are CoreProblem.fit_start"
                                                       " (held parameters); pktcore::profile has no binding yet",
     "algorithm differential_evolution, losses other than linear": "gap: not in the core",

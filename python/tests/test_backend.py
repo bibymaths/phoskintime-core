@@ -1296,8 +1296,9 @@ def test_sbmlsims_x_is_libms_and_its_message_pythons_repr():
     p = load_core(doc, TIGHT, scales="sbmlsim")[0]
     assert _laplace_outcome(p, TIGHT, {"k": 2.9972381699533854, "k3": 0.002999999999999999}) == _UNDEF.format(
         "2.997238169953386, 0.0029999999999999983")
-    x = backend._point(p, None, {"k": 2.9972381699533854, "k3": 0.002999999999999999})
-    assert x.tolist() == _core.libm_to_scale([2.9972381699533854, 0.002999999999999999], ["log10", "log10"]).tolist()
+    x, x_libm = backend._point(p, None, {"k": 2.9972381699533854, "k3": 0.002999999999999999})
+    assert x_libm.tolist() == _core.libm_to_scale([2.9972381699533854, 0.002999999999999999], ["log10", "log10"]).tolist()
+    assert x.tolist() == p.to_scale([2.9972381699533854, 0.002999999999999999]).tolist()  # the platform's
     v = 0.0006004452354609654  # libm's ln one ulp from the platform's (and sbmlsim refuses from libm's)
     assert abs(_core.libm_to_scale([v], ["log"])[0] - math.log(v)) == np.spacing(abs(math.log(v)))
     # sbmlsim's message writes Python's repr (measured): 2.0000000000000004e+16, 2.4999999999999994e-07, -1e-05
@@ -1371,7 +1372,6 @@ def test_a_given_matrix_is_checked_as_sbmlsim_in_its_order():
     nan, inf = math.nan, math.inf
     for m, want in (
             (np.ones((2, 3)), "The Fisher information must be a square matrix, not of the shape (2, 3)."),
-            (np.ones(3), "The Fisher information must be a square matrix, not of the shape (3,)."),
             (np.zeros((0, 0)), "The Fisher information of no parameters has no statistics."),
             ([[1.0, nan], [inf, 1.0]], "The matrix is not finite: a[0, 1] = NaN."),
             ([[1.0, 0.0], [inf, nan]], "The matrix is not finite: a[1, 0] = inf."),
@@ -1389,6 +1389,13 @@ def test_a_given_matrix_is_checked_as_sbmlsim_in_its_order():
             ([[1, 0, 0], [5e-11, 1, 0], [0, 0, 100]], None),
             ([[1, 0, 0], [5e-11, 1, 0], [0, 0, 1]], "The matrix is not symmetric: a[1, 0] = 5e-11, a[0, 1] = 0e0.")):
         assert msg(np.asarray(m, dtype=float)) == want, m
+    # before these, sbmlsim's to_dict reads the rows as numbers, then the matrix's shape (seventh review, measured)
+    for m, err, want in ((np.ones(4), TypeError, "'numpy.float64' object is not iterable"),
+                         (np.ones((1, 2, 2)), TypeError, "only 0-dimensional arrays can be converted to Python scalars"),
+                         ([[1.0, 0.0], [0.0, 1.0]], AttributeError, "'list' object has no attribute 'shape'")):
+        with pytest.raises(err) as e:
+            backend._check_fisher_matrix(N(matrix=m))
+        assert str(e.value) == want and not isinstance(e.value, ValueError), m
     for big in (1e6, 3.0, 1000.0, 7.3):  # the threshold, to the ulp
         tol = 1e-12 * big
         assert msg(np.array([[big, 0.0], [tol, big]])) is None
@@ -1404,6 +1411,10 @@ def test_a_given_matrix_is_checked_as_sbmlsim_in_its_order():
         backend.posterior_laplace(p, TIGHT, ps, fisher=dataclasses.replace(other, matrix=np.eye(3)))
     with pytest.raises(backend.FisherMatrixError, match=r"^A matrix of 1 x 1 needs 1 values, not 9\.$"):
         backend.posterior_laplace(p, TIGHT, ps, fisher=dataclasses.replace(f, matrix=np.eye(3)))
+    with pytest.raises(AttributeError, match="'list' object has no attribute 'shape'"):  # sbmlsim's, measured
+        backend.posterior_laplace(p, TIGHT, ps, fisher=dataclasses.replace(f, matrix=f.matrix.tolist()))
+    with pytest.raises(TypeError, match="'numpy.float64' object is not iterable"):
+        backend.posterior_laplace(p, TIGHT, ps, fisher=dataclasses.replace(f, matrix=f.matrix.ravel()))
 
 
 def test_the_uniform_rows_other_columns_have_sbmlsims_signed_zeros():
@@ -1477,3 +1488,255 @@ def test_a_prior_truncated_at_the_bounds_has_density_on_them_in_the_residuals():
         assert not p._uniform and p.residuals([xu]).shape == (p.core.n_residuals,)
         assert p.cost_least_square([xl]) - p.cost_least_square([xu]) == pytest.approx(c_lo - c_hi, rel=1e-9), prior
         assert p.fit([[nominal]], optimizer="lbfgsb")["starts"]
+
+
+# --- seventh review: libm's box of the bounds, the platform's mean, sbmlsim's classes, its refusal of a prior ---
+
+#: sbmlsim 0.84.0 on _independent_document(scale, lo, hi, nominal, prior) (PEtab v2, posterior, rtol 1e-12) at bounds
+#: whose libm x differs from the platform's by an ulp (ln and log10, both edges, libm's outside and inside; the last
+#: three PhosKinTime's l = ln theta on lin, searched on log10), measured outside the tests: per k (the bound and
+#: points within 2.5 h of it), (the values its Laplace refusal names or None, its posterior mean, its Fisher matrix)
+SBMLSIM_LIBM_BOX = [
+    # lower bound: libm's x -4.605170185988092, outside the platform's -4.605170185988091
+    ("log", 0.01, 1.0, 0.1, "LOG", {"type": "normal", "parameters": [0.1, 0.1]},
+     {0.01: ("0.009999999999999995", None, 59.61952328237852),
+      0.010000000000000004: ("0.009999999999999995", None, 59.61952328237862),
+      0.01000092107645369: ("0.009999999999999995", None, 59.62865326238045),
+      0.010002763483883424: ("0.009999999999999995", None, 59.64691281533347),
+      0.010004375868808877: ("0.009999999999999995", None, 59.662892103796395),
+      0.01000460623072841: (None, -4.604709668969492, 59.66517619129084),
+      0.010004836597952281: (None, -4.604686643118562, 59.66745822770463),
+      0.010007370987536266: (None, -4.604433358758333, 59.69258119687231),
+      0.010011519555381697: (None, -4.6040188934415935, 59.73371185517739)}),
+    # lower bound: libm's x -2.407945608651872, inside the platform's -2.4079456086518722
+    ("log", 0.09, 9.0, 0.9, "LOG", {"type": "normal", "parameters": [0.9, 0.9]},
+     {0.09: (None, -2.4079456086518722, 59.61952359085087),
+      0.09000433440646488: (None, -2.407897449739699, 59.62429843855165),
+      0.09001300384564069: (None, -2.407801131915353, 59.63384399032478),
+      0.09002059028992833: (None, -2.4077168538190503, 59.64219937403803),
+      0.09002167411987823: (None, -2.407704814091007, 59.64338843442957),
+      0.09002275796287718: (None, -2.407692774362964, 59.64458482070014),
+      0.09003468109715121: (None, -2.407560337354488, 59.65771431585644),
+      0.09005419508691072: (None, -2.407343622249709, 59.67920529028504)}),
+    # upper bound: libm's x -2.407945608651872, outside the platform's -2.4079456086518722
+    ("log", 0.0009, 0.09, 0.009, "LOG", {"type": "normal", "parameters": [0.009, 0.009]},
+     {0.08994583752797677: (None, -2.4085475950540354, 1.82509399675264),
+      0.08996533226190644: (None, -2.4083308799492564, 1.8219337637395085),
+      0.0899772477903888: (None, -2.4081984429407806, 1.820004788112425),
+      0.0899783310985036: ("0.09000000000000002", None, 1.8198295102651532),
+      0.08997941441966127: ("0.09000000000000002", None, 1.8196542476990958),
+      0.08998699803297674: ("0.09000000000000002", None, 1.8184278116237464),
+      0.08999566580227035: ("0.09000000000000002", None, 1.8170270262849069),
+      0.08999999999999998: ("0.09000000000000002", None, 1.8163269744117334),
+      0.09: ("0.09000000000000002", None, 1.8163269744117345)}),
+    # upper bound: libm's x 1.0986122886681096, inside the platform's 1.0986122886681098
+    ("log", 0.03, 3.0, 0.3, "LOG", {"type": "parameterScaleNormal", "parameters": [-0.5, 0.5]},
+     {2.9991761539246053: (None, 1.0983376355959427, 1.8203224634213346),
+      2.9994727124455642: (None, 1.098436510701923, 1.8188832323282107),
+      2.999653957088221: (None, 1.0984969343777997, 1.8180041748569207),
+      2.9996704344169713: (None, 1.098502427439243, 1.8179242815906196),
+      2.999686911836233: (None, 1.0985079205006862, 1.8178443901915817),
+      2.999802256305421: (None, 1.0985463719307897, 1.8172852136775477),
+      2.9999340839868447: (None, 1.0985903164223365, 1.8166463405557702),
+      3.0: (None, 1.0986122886681098, 1.816326974673728)}),
+    # lower bound: libm's x 1.954242509439325, inside the platform's 1.9542425094393248
+    ("log10", 90.0, 9000.0, 900.0, "LOG10", {"type": "parameterScaleNormal", "parameters": [3.0, 0.5]},
+     {90.0: (None, 1.9542425094393248, 316.09663842724194),
+      90.00810002188668: (None, 1.9542815942895135, 316.1439408617473),
+      90.02430225273748: (None, 1.954359763989891, 316.2385362761651),
+      90.0384815971888: (None, 1.9544281624777216, 316.3213077995457),
+      90.04050740012897: (None, 1.9544379336902686, 316.3331415430422),
+      90.04253324864834: (None, 1.954447704902816, 316.3449611372556),
+      90.06482059087844: (None, 1.954555188240835, 316.47511326637556),
+      90.10130268725052: (None, 1.9547310700666847, 316.68819737451065)}),
+    # upper bound: libm's x 1.6020599913279623, inside the platform's 1.6020599913279625
+    ("log10", 0.4, 40.0, 4.0, "LOG10", {"type": "normal", "parameters": [4.0, 4.0]},
+     {39.9631282100207: (None, 1.6016594763301306, 9.701266022431177),
+      39.97639813733295: (None, 1.60180366172935, 9.675552128471455),
+      39.98450970643224: (None, 1.601891775028873, 9.659866413411796),
+      39.98524720341526: (None, 1.6018997853288297, 9.658441514864725),
+      39.98598471400109: (None, 1.6019077956287864, 9.657016794750822),
+      39.99114766900174: (None, 1.6019638677284829, 9.64704860917319),
+      39.9970490052967: (None, 1.602027950128136, 9.63566708669691),
+      40.0: (None, 1.6020599913279625, 9.629980555033582)}),
+    # lower bound: libm's x -0.2218487496163564, outside the platform's -0.22184874961635637
+    ("log10", 0.6, 60.0, 6.0, "LOG10", {"type": "normal", "parameters": [6.0, 6.0]},
+     {0.6: (None, -0.22184874961635637, 316.0966368571727),
+      0.6000276316573535: (None, -0.22182874961635632, 316.1208504406629),
+      0.6000828987896615: (None, -0.22178874961635636, 316.1692251412732),
+      0.6001312617062365: (None, -0.22175374961635635, 316.21157934267956),
+      0.6001381710124949: (None, -0.22174874961635635, 316.2176392257368),
+      0.6001450803983: (None, -0.22174374961635634, 316.22368639984415),
+      0.6002210888925058: (None, -0.22168874961635637, 316.290255471625),
+      0.6003454871936166: (None, -0.22159874961635634, 316.39921243690986)}),
+    # upper bound: libm's x 1.954242509439325, outside the platform's 1.9542425094393248
+    ("log10", 0.9, 90.0, 9.0, "LOG10", {"type": "normal", "parameters": [9.0, 9.0]},
+     {89.8988112093762: (None, 1.9537539488119648, 9.716996352360304),
+      89.93522606117693: (None, 1.9539298306378146, 9.685594550717115),
+      89.95748684271483: (None, 1.9540373139758336, 9.666446734912055),
+      89.95951082332965: (None, 1.9540470851883809, 9.664707623507722),
+      89.96153484948258: ("90.00000000000003", None, 9.66296874515255),
+      89.97570430770752: ("90.00000000000003", None, 9.650804133773862),
+      89.99190070705161: ("90.00000000000003", None, 9.636917530515793),
+      89.99999999999997: ("90.00000000000003", None, 9.629980555033582),
+      90.0: ("90.00000000000003", None, 9.629980555033592)}),
+    # upper bound: libm's x 0.04084445256892068, outside the platform's 0.04084445256892067
+    ("lin", 0.4054651081081644, 1.0986122886681098, 0.6931471805599453, "LOG10", {"type": "normal", "parameters": [0.6931471805599453, 0.3]},
+     {1.0979800585862967: (None, 0.04059445256892069, 2138.222348404963),
+      1.0982076194908854: (None, 0.040684452568920705, 2137.964087400551),
+      1.0983467077050677: (None, 0.0407394525689207, 2137.80621811393),
+      1.09835935296164: (None, 0.040744452568920696, 2137.7918821150847),
+      1.098371998363797: (None, 0.04074945256892065, 2137.7775250578215),
+      1.0984605202554096: (None, 0.04078445256892065, 2137.6770591556615),
+      1.0985616968674605: (None, 0.04082445256892063, 2137.5622164362294),
+      1.0986122886681098: (None, 0.04084445256892067, 2137.5048159757443)}),
+    # lower bound: libm's x -0.7391619794899374, outside the platform's -0.7391619794899373
+    ("lin", 0.1823215567939546, 2.4849066497880004, 1.3862943611198906, "LOG10", {"type": "normal", "parameters": [1.3862943611198906, 0.5]},
+     {0.1823215567939546: ("0.18232155679395456", None, 491.77755517191304),
+      0.18232155679395462: ("0.18232155679395456", None, 491.7775551719132),
+      0.18232995320526377: ("0.18232155679395456", None, 491.81287943792097),
+      0.18234674718793362: ("0.18232155679395456", None, 491.88354584776044),
+      0.18236144319166872: ("0.18232155679395456", None, 491.94538950706317),
+      0.18236354271745772: (None, -0.7390619794899373, 491.95422345409315),
+      0.18236564226741853: (None, -0.7390569794899373, 491.9630731257448),
+      0.18238873891240714: (None, -0.7390019794899373, 492.0602723431768),
+      0.18242653973227552: (None, -0.7389119794899374, 492.2193639160282)}),
+    # lower bound: libm's x 0.2066742274911189, inside the platform's 0.20667422749111888
+    ("lin", 1.6094379124341003, 3.912023005428146, 2.70805020110221, "LOG10", {"type": "normal", "parameters": [2.70805020110221, 0.5]},
+     {1.6094379124341003: (None, 0.20667422749111888, 2438.5119387949494),
+      1.609512031495647: (None, 0.20669422749111888, 2438.5535187553924),
+      1.6096602798590602: (None, 0.2067342274911189, 2438.6365951755024),
+      1.6097900083782133: (None, 0.20676922749111887, 2438.709249973649),
+      1.6098085418772812: (None, 0.20677422749111887, 2438.719628735119),
+      1.6098270755897253: (None, 0.20677922749111888, 2438.7300119266406),
+      1.6100309605101284: (None, 0.20683422749111888, 2438.8441503952226),
+      1.6103646460802117: (None, 0.20692422749111886, 2439.0309125598915)}),
+]
+
+
+def test_sbmlsims_stencil_box_is_libms_and_its_mean_the_platforms():
+    """HIGH of the seventh review: sbmlsim moves its stencil inside libm's x of the bounds, not the platform's, and
+    reports the platform's x; the core is evaluated at the platform's x, inside its bounds, so a parameter set on
+    such a bound answers (it raised InputError from libm's x outside the core's box)."""
+    for scale, lo, hi, nominal, setting, prior, points in SBMLSIM_LIBM_BOX:
+        s = dataclasses.replace(TIGHT, parameter_scale=setting)
+        p = load_core(_independent_document(scale, lo, hi, nominal, prior), s, scales="sbmlsim")[0]
+        sc = p.core.parameter_scales[0]
+        libm = _core.libm_to_scale([lo, hi], [sc, sc]).tolist()
+        assert libm != [p.core.bounds[0][0], p.core.bounds[1][0]], (lo, hi)  # an ulp apart at one edge
+        for k, (value, mean, fisher) in points.items():
+            ps = ParameterSetLike(sid="p", values={"k": k})
+            x = float(p.to_scale([k])[0])
+            f = backend.fisher_information(p, s, ps)
+            # sbmlsim's Fisher is the less accurate one (docs/INTEGRATION.md: off by 2e-6 to 7e-6 in an sd)
+            assert f.x.tolist() == [x] and f.matrix[0, 0] == pytest.approx(fisher, rel=1e-5), (lo, hi, k)
+            assert _laplace_outcome(p, s, {"k": k}) == (None if value is None else _UNDEF.format(value)), (lo, hi, k)
+            if value is None:
+                assert backend.posterior_laplace(p, s, ps).mean.tolist() == [mean] == [x], (lo, hi, k)
+
+
+#: sbmlsim 0.84.0's refusal to build a normal or log-normal prior (posterior), measured outside the tests on invented
+#: problems: (v1 scale, lb, ub, prior type, mean, sd, refused); the backend's rule is reconstructed from 279 of these
+SBMLSIM_REFUSED_PRIORS = [
+    ("lin", 0.0005, 10.0, "normal", 0.0004, 0.001, True), ("lin", 0.0005, 10.0, "normal", 0.0005, 0.001, False),
+    ("lin", 0.0005, 10.0, "normal", 0.0004, 10.0, False), ("lin", 0.0005, 10.0, "normal", -1.0, 0.001, True),
+    ("lin", 0.0005, 10.0, "normal", -1.0, 100.0, False), ("lin", 0.0005, 10.0, "normal", 1e6, 1.0, True),
+    ("lin", 0.0005, 10.0, "normal", 1.0, 0.001, False), ("lin", 0.0005, 10.0, "normal", 11.0, 0.1, True),
+    ("lin", 0.0005, 10.0, "normal", 11.0, 0.2, False), ("log10", 0.0005, 10.0, "normal", 0.00049, 0.001, True),
+    ("log", 0.0005, 10.0, "normal", 0.0004, 0.1, True), ("log", 0.0005, 10.0, "normal", 0.0004, 0.2, False),
+    ("lin", 0.0, 1.0, "normal", -0.829, 0.1, False), ("lin", 0.0, 1.0, "normal", -0.8295, 0.1, True),
+    ("lin", 0.0, 1.0, "normal", 4.3, 0.1, False), ("lin", 0.0, 1.0, "normal", 4.4, 0.1, True),
+    ("lin", 0.0, 77.1, "normal", -1e-12, 1.0, False), ("lin", 0.0, 77.2, "normal", -1e-12, 1.0, True),
+    ("lin", 0.0, 7680.0, "normal", -1e-10, 100.0, False), ("lin", 0.0, 7700.0, "normal", -1e-10, 100.0, True),
+    ("lin", 0.0005, 10.0, "parameterScaleNormal", -4.0, 0.1, True),
+    ("log", 0.0005, 10.0, "parameterScaleNormal", -4.0, 0.1, False),
+    ("log10", 0.0005, 10.0, "parameterScaleNormal", -4.0, 0.1, True),
+    ("log", 0.1, 10.0, "parameterScaleNormal", -2.4, 0.1, True), ("log", 0.1, 10.0, "parameterScaleNormal", -2.4, 0.2, False),
+    ("log", 0.1, 10.0, "parameterScaleNormal", -3.2, 0.1, True), ("log", 0.1, 10.0, "parameterScaleNormal", 3.2, 0.1, False),
+    ("log", 0.1, 1000.0, "parameterScaleNormal", -2.4, 0.15, True),
+    ("log10", 0.1, 1000.0, "parameterScaleNormal", -1.05, 0.06, True),
+    ("log10", 0.1, 1000.0, "parameterScaleNormal", -1.05, 0.2, False),
+    ("log", 1e-20, 10.0, "parameterScaleNormal", -45.5, 1.0, False),
+    ("log", 1e-20, 10.0, "parameterScaleNormal", -46.5, 1.0, True),
+]
+
+_REFUSED = ("'{}': sbmlsim-core does not fit the problem: The document fitproblem/1 has the prior '{}' of '{}', which "
+            "the engine does not evaluate.")
+
+
+def test_sbmlsims_refusal_to_build_a_prior_is_reproduced():
+    """LOW d of the seventh review: sbmlsim-core refuses a normal or log-normal prior whose mean is outside the bounds
+    where its mass between them or its density at their midpoint is 0 (posterior only; the first estimated
+    parameter in table order; not a fixed one)."""
+    for scale, lo, hi, kind, mu, sd, refused in SBMLSIM_REFUSED_PRIORS:
+        doc = one_state_document(scale, lo, hi, nominal=0.5 * (lo + hi), prior={"type": kind, "parameters": [mu, sd]})
+        name = "log-normal" if kind == "parameterScaleNormal" and scale != "lin" else "normal"
+        if refused:
+            with pytest.raises(backend.PriorRefusedError) as e:
+                load_core(doc, TIGHT, opid="PetabExperiment", scales="sbmlsim")
+            assert str(e.value) == _REFUSED.format("PetabExperiment", name, "k") and isinstance(e.value, ValueError)
+            # sbmlsim builds it for the likelihood, and the document's own scales are the core's priors
+            load_core(doc, dataclasses.replace(TIGHT, objective=ObjectiveType.LIKELIHOOD), scales="sbmlsim")
+            load_core(doc, TIGHT)
+        else:
+            load_core(doc, TIGHT, scales="sbmlsim")
+    # two refused priors: the first in table order; a fixed parameter's prior is not built (measured)
+    k3 = {"type": "normal", "parameters": [-5.0, 0.1]}
+    for first, want in (({"type": "normal", "parameters": [-0.9, 0.1]}, "k"), ({"type": "normal", "parameters": [0.5, 0.2]}, "k3")):
+        doc = _with_k3(one_state_document("lin", 0.0, 1.0, prior=first), k3, lower=0.0, upper=2.0, scale="lin")
+        with pytest.raises(backend.PriorRefusedError, match=f"of '{want}', which"):
+            load_core(doc, TIGHT, scales="sbmlsim")
+        doc["parameters"][-1]["estimate"] = False
+        if want == "k3":
+            load_core(doc, TIGHT, scales="sbmlsim")
+    p = load_core(one_state_document("lin", 0.0, 1.0, prior={"type": "normal", "parameters": [-0.9, 0.1]}),
+                  dataclasses.replace(TIGHT, objective=ObjectiveType.LIKELIHOOD), scales="sbmlsim")[0]
+    with pytest.raises(backend.PriorRefusedError):  # initialize under posterior refuses it as sbmlsim's would
+        p.initialize(TIGHT)
+
+
+#: sbmlsim 0.84.0's str of its error for the problem id '007': jsonschema's ValidationError (measured)
+SBMLSIM_ID_007 = (
+    "'007' does not match '^[a-zA-Z_]\\\\w*$'\n"
+    '\n'
+    "Failed validating 'pattern' in schema['properties']['id']:\n"
+    "    {'type': 'string',\n"
+    "     'description': 'Identifier of the PEtab problem.\\n'\n"
+    "                    '\\n'\n"
+    "                    'This is optional and has no effect on the PEtab '\n"
+    "                    'problem itself.\\n',\n"
+    "     'pattern': '^[a-zA-Z_]\\\\w*$'}\n"
+    '\n'
+    "On instance['id']:\n"
+    "    '007'")
+
+
+def test_an_id_failing_petabs_pattern_is_jsonschemas_error_as_sbmlsims(tmp_path, monkeypatch):
+    """LOW c of the seventh review: where jsonschema is importable (the test extra), the error of an id failing the
+    pattern is jsonschema's ValidationError with sbmlsim's message and str, and still a PetabIdError; without it, a
+    PetabIdError with sbmlsim's message."""
+    import sys
+
+    import jsonschema
+
+    d = tmp_path / "petab"
+    write_petab_v1(d)
+    body = (d / "problem.yaml").read_text()
+    for given in ("''", "'007'", "'a-b'", "'é1'"):
+        (d / "problem.yaml").write_text(f"id: {given}\n" + body, encoding="utf-8")
+        with pytest.raises(jsonschema.ValidationError) as e:
+            backend.load_petab(d)
+        value = given.strip("'")
+        assert e.value.message == f"{value!r} does not match '^[a-zA-Z_]\\\\w*$'"
+        assert isinstance(e.value, backend.PetabIdError) and e.value.validator == "pattern"
+        if value == "007":
+            assert str(e.value) == SBMLSIM_ID_007
+        monkeypatch.setitem(sys.modules, "jsonschema", None)  # not importable
+        with pytest.raises(backend.PetabIdError) as e2:
+            backend.load_petab(d)
+        assert str(e2.value) == e.value.message and not isinstance(e2.value, jsonschema.ValidationError)
+        monkeypatch.undo()
+    (d / "problem.yaml").write_text("id: 123\n" + body)
+    with pytest.raises(backend.PetabIdError) as e:  # pydantic's ValidationError in sbmlsim, a ValueError as this
+        backend.load_petab(d)
+    assert isinstance(e.value, ValueError) and not isinstance(e.value, jsonschema.ValidationError)

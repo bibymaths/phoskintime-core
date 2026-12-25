@@ -87,7 +87,12 @@ PhosKinTime change would do. The call sites come from reading PhosKinTime v0.7.4
     problem's `id`, else `PetabExperiment`, and petab1to2 writes no extension, so PhosKinTime's exports are
     `PetabExperiment` (measured), as in sbmlsim's messages and `posterior.json`; `load_core` keeps the model id. A
     problem `id` which sbmlsim's validation refuses (not a string, or not matching `^[a-zA-Z_]\w*$`; measured: 123,
-    true, '' and '007') raises `PetabIdError` (a `ValueError`); `id: null` is `PetabExperiment`.
+    true, '' and '007') raises `PetabIdError` (a `ValueError`); `id: null` is `PetabExperiment`. sbmlsim raises
+    pydantic's `ValidationError` (a `ValueError`) for an id which is no string, and jsonschema's `ValidationError`
+    (not a `ValueError`) for one failing the pattern, its message `'007' does not match '^[a-zA-Z_]\\w*$'`. Where
+    jsonschema is importable (sbmlsim depends on it, the package does not), the backend's error for the pattern is a
+    `PetabIdError` that is also jsonschema's `ValidationError`, with sbmlsim's message and `str` (measured: equal for
+    '', '007', 'a-b' and 'é1'); without jsonschema, a `PetabIdError` with that message.
   - `CoreProblem` has `parameters` (`pid`, `lower_bound`, `upper_bound`, a writable `start_value`: the nominal
     value clipped into the bounds, as sbmlsim's PEtab reader sets it), `pids`, `bounds`, `opid`,
     `initialize(settings)`, `to_scale`, `from_scale`, `residuals`, `optimizer_jacobian`, `cost_least_square`,
@@ -112,6 +117,12 @@ PhosKinTime change would do. The call sites come from reading PhosKinTime v0.7.4
       6.8e-7 on an invented problem). The core's Jacobian is from forward sensitivities, so a `step` other than None
       raises `UnsupportedError` naming it, in both calls. `alpha`, `rank_tolerance`, `n_cores` and
       `require_sensitivities` do not change sbmlsim's matrix (measured, 6.8e-7 in every case) and are not used.
+    - Accuracy. A review checked the Fisher information against a closed-form computation in 40 digits: the core's
+      standard deviations agree with it to 3.5e-10 on 200 points, where sbmlsim's are off by 2e-6 to 7e-6. On one
+      invented problem (a species observed at t ≈ 1e-4 and 1e6) sbmlsim's Fisher entry of a fast rate is exactly 0
+      where the true value is 1815.075 (the core's 1815.07505): sbmlsim's predictions at t = 5e-5 to 2e-4 do not move
+      with that rate (its `jacobian_of` was `sensitivities`). So where the backend and sbmlsim differ by about 1e-6
+      in a standard deviation, the backend's is the accurate one.
     - `fisher=` of `posterior_laplace`: checked as sbmlsim checks it (measured): the pids and the objective must be
       the problem's, and the values the parameter set's to a relative 1e-12 (accepted at 9.9e-13, refused at
       1.01e-12, either sign, on a `lin` and a `log10` parameter). Otherwise `FisherMismatchError` (a `ValueError`)
@@ -122,8 +133,12 @@ PhosKinTime change would do. The call sites come from reading PhosKinTime v0.7.4
       agrees to 1e-8), with the core's prior Hessian. `fisher_information`'s result carries `sid` (the parameter
       set's), `values` and `objective` for the check. Before that, sbmlsim checks the matrix itself
       (`FisherInformation.to_dict`, sbmlsim-core's `fisher_decomposition`; measured on 90 matrices, the symmetry
-      threshold to the ulp at four scales), and the backend in the same order and words (`FisherMatrixError`, a
-      `ValueError`): `The Fisher information must be a square matrix, not of the shape (2, 3).`; `The matrix is not
+      threshold to the ulp at four scales), and the backend in the same order and words. First `to_dict` reads the
+      rows as numbers and then the matrix's `shape` and `dtype`, so a 1-D matrix raises Python's `TypeError`
+      `'numpy.float64' object is not iterable`, a 3-D one `TypeError` `only 0-dimensional arrays can be converted to
+      Python scalars`, and a list of lists `AttributeError` `'list' object has no attribute 'shape'` (measured; the
+      backend raises the same, none of them a `ValueError`). Then (`FisherMatrixError`, a `ValueError`): `The Fisher
+      information must be a square matrix, not of the shape (2, 3).`; `The matrix is not
       finite: a[i, j] = NaN.` (the first in row-major order); `The matrix is not symmetric: a[i, j] = 0e0, a[j, i] =
       5e0.` where `|a[i, j] - a[j, i]| > 1e-12 max |a|` (the first i > j in row-major order, the numbers as Rust's
       `{:e}`). A square matrix of the wrong size is refused later, after the fisher's identity and the prior's
@@ -140,9 +155,17 @@ PhosKinTime change would do. The call sites come from reading PhosKinTime v0.7.4
       0 (sbmlsim-core's `stats_posterior_laplace`, measured on 95 points of 12 invented problems: every refusal and
       its message). Under `posterior` with a prior on an estimated parameter: steps h_j = 1e-4 max(1, |x_j|) around
       a centre moved inside the bounds on x's scale (`ub - h` if `x + h > ub`, then `lb + h` if `x - h < lb`), at
-      c ± h_j e_j parameter by parameter, the others at their moved centres. x is sbmlsim's of the parameter set's
-      values, the `libm` crate's `log` / `log10` (`libm_to_scale`; at 0.0006004452354609654 one ulp from the
-      platform's ln, which moves the stencil: measured). Every prior of sbmlsim is truncated at the parameter's
+      c ± h_j e_j parameter by parameter, the others at their moved centres. x is sbmlsim-core's of the parameter
+      set's values, the `libm` crate's `log` / `log10` (`libm_to_scale`; at 0.0006004452354609654 one ulp from the
+      platform's ln, which moves the stencil: measured), and so are the bounds the centre is moved inside: libm's x
+      of the bounds in the model's units, not the core's bounds on x (the platform's `math.log` / `log10`). The two
+      differ by an ulp at 4.7 % of ln and 1.6 % of log10 bound values (443 sampled), both ways; measured at 92
+      points within 2.5 h of 11 such bounds (ln and log10, both edges, libm's x outside the platform's bound and
+      inside it, PhosKinTime's ℓ = ln θ on `lin` searched on log10 among them), every outcome and message the
+      backend's. The core is evaluated at the platform's x, which lies within its bounds wherever the values lie
+      within theirs (with libm's x a parameter set on such a bound was outside the core's box, an `InputError`), and
+      that x is the posterior mean and `FisherResult.x`, as sbmlsim reports them (its mean is `to_scale` of the
+      values with Python's `math`; measured, bit for bit). Every prior of sbmlsim is truncated at the parameter's
       bounds, so every estimated parameter's density is 0 outside its bounds whatever its prior (normal, log-normal,
       uniform, or none: petab1to2's uniform prior of the bounds), and a uniform prior's outside [a, b] too: the
       support is [max(a, lb), min(b, ub)], closed (a `lin` value on a bound has density; measured). Its values at the
@@ -303,6 +326,20 @@ reviewer's three and three more, at rtol 1e-12, atol 1e-14).
     constant above. This is PhosKinTime's export with `log_parameters=False` (`log` parameters with
     `parameterScaleNormal` priors), which `load_petab` now loads under sbmlsim's default `LOG10`. PhosKinTime's
     `log_parameters=True` export (`ln_*` parameters, `lin`, `normal` priors) needs no conversion.
+  - Refused under `posterior` (not under `likelihood`, as sbmlsim, which builds them there), in sbmlsim's words
+    (`PriorRefusedError`, a `ValueError`, as sbmlsim's `CoreProblemError`): a normal or log-normal prior which
+    sbmlsim-core refuses to build, `'<opid>': sbmlsim-core does not fit the problem: The document fitproblem/1 has
+    the prior 'normal' of 'k', which the engine does not evaluate.` (`'log-normal'` for a converted
+    `parameterScaleNormal`), naming the first such estimated parameter in table order. sbmlsim-core's rule is not
+    documented; reconstructed from its outcomes on 279 invented priors (every one reproduced): with the prior's mean
+    μ and sd σ of its variable (θ, or ln θ for a log-normal prior) outside the bounds of that variable, it refuses
+    where the normal's mass between the bounds, `Φ((hi - μ)/σ) - Φ((lo - μ)/σ)` with `Φ(z) = erfc(-z/√2)/2`, is 0
+    (a mean more than about 8.29 σ below the lower bound, where Φ rounds to 1; above the upper bound Φ keeps its
+    precision), or the density at the midpoint m of the bounds of θ, `φ(z)/σ` (divided by m for a log-normal
+    prior), underflows to 0 (|z| above about 38.6). A mean inside the bounds is never refused. Examples: normal
+    (0.00049; 0.001) on [0.0005, 10] (the midpoint 5.0 is 5000 σ above the mean) and normal(-0.8295; 0.1) on [0, 1]
+    (8.295 σ below) are refused, normal(-0.829; 0.1) and normal(4.3; 0.1) on [0, 1] are not. Fixed
+    parameters are not checked (sbmlsim fits none), nor the members of a `prior_correlation` (not measured).
   - Refused in both modes, naming the parameter: a `uniform` prior (or a `parameterScaleUniform` one, against the
     bounds on its scale, exactly) of an estimated parameter whose interval does not contain the bounds. The core's
     uniform prior is the constant `ln(b - a)` everywhere inside the bounds; PEtab and sbmlsim have no density outside
