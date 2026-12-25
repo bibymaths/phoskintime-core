@@ -81,6 +81,8 @@ pub struct ProfileSettings {
 
 impl Default for ProfileSettings {
     fn default() -> Self {
+        // initial/min/max step, step_factor and max_cost_fraction equal sbmlsim 0.84.0's (MIT)
+        // `fit/identifiability.py:ProfileSettings`, taken here from PhosKinTime's profile_walk.py.
         ProfileSettings {
             restarts: 8,
             jitter: vec![0.5, 2.0, 6.0],
