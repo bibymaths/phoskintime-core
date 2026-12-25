@@ -949,6 +949,7 @@ impl Compiled {
         let mut c = Compiled {
             id: NEXT_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             supports: std::sync::OnceLock::new(),
+            pool: WorkPool::default(),
             ia_const_deps,
             regs,
             const_ids,

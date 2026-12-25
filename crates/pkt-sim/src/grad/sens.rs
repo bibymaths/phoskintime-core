@@ -900,8 +900,8 @@ impl Compiled {
         let ns = self.n_states();
         let np = dirs.len();
         let n = steps.len();
-        let mut w = self.work::<W>();
-        let mut w1 = self.work::<1>();
+        let mut w = self.take_work::<W>();
+        let mut w1 = self.take_work::<1>();
         let reads: &[u32] = if bcast { &self.tangent_reads } else { &[] };
         // initial tangents: through the initial assignments (under a pre-equilibration's overrides)
         let rest = self.rest_phase(o)?;

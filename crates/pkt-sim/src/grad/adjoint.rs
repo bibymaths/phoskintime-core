@@ -353,7 +353,7 @@ impl Compiled {
             recomputed_steps: 0,
             stored_states: fwd.step_y.len(),
         };
-        let mut w = self.work::<W>();
+        let mut w = self.take_work::<W>();
         self.start(&mut w, Some(&c), o.t0)?;
         let steps: Vec<(f64, f64)> = fwd.step_log.clone();
         let n = steps.len();

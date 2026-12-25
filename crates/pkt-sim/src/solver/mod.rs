@@ -25,7 +25,8 @@ mod run;
 mod sdirk;
 mod work;
 
-pub(crate) use work::{splat, Work};
+pub(crate) use work::{splat, Work, WorkPool};
+pub use work::poison_work;
 use sdirk::NS;
 
 /// Options of a run: tolerances, step limits, method and what to record. Times are in the model's time unit.
@@ -233,6 +234,8 @@ pub struct Compiled {
     pub(crate) id: u64,
     /// the structural supports of the constants' sensitivity directions (`sens::direction_supports`), on first use
     pub(crate) supports: std::sync::OnceLock<Vec<Option<Vec<u32>>>>,
+    /// work buffers of finished runs, taken again by the next ([`Compiled::take_work`]); a clone starts empty
+    pub(crate) pool: WorkPool,
     /// the register file layout: named symbols and literals
     pub regs: Regs,
     /// constant (parameter) ids in model order; the index used for constant values and overrides
