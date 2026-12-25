@@ -22,6 +22,10 @@
 //! and forward-run reuse; a failed simulation is a failed evaluation (non-finite residuals for SciPy). Its statuses:
 //! SciPy's 1 (gtol), 2 (ftol), 4 (ftol and xtol) are `converged`, 3 (xtol) is `xtol`, 0 (evaluation budget) and the
 //! iteration cap are `limit`, a failed Jacobian or factorisation is `failed`. Not the default: switching needs G3.
+//! [`FitOptions::ptrf_structure`] chooses its factorisation of the trust-region model: `auto` (default) factors a
+//! block-angular Jacobian (per-protein blocks of local parameters plus a few shared ones) on its structure, with the
+//! same subproblem solutions up to rounding, and the dense QR + SVD otherwise; `dense` always the latter. Its
+//! termination string ends with the counts of both factorisations.
 //!
 //! Other basin optimizers on the same bounded problem ([`Optimizer`], for benchmarks): bounded Levenberg–Marquardt
 //! (residuals and Jacobian; `gtol` its scaled-gradient test), and L-BFGS-B and TNC on the cost ½Σr² with gradient
@@ -38,6 +42,8 @@ use std::convert::Infallible;
 // std::time::Instant panics on wasm32-unknown-unknown; web-time is std's Instant natively and performance.now()
 // in a browser (basin already depends on it).
 use web_time::Instant;
+
+pub use pkt_trf::Structure as PtrfStructure;
 
 /// The optimizer of a fit (see the module docs).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,6 +97,8 @@ pub struct FitOptions {
     pub max_nfev: u64,
     /// cap on the optimizer's iterations
     pub max_iter: u64,
+    /// `ptrf` only: its factorisation of the trust-region model (see the module docs)
+    pub ptrf_structure: PtrfStructure,
 }
 
 impl Default for FitOptions {
@@ -99,7 +107,7 @@ impl Default for FitOptions {
         FitOptions {
             optimizer: Optimizer::Trf,
             sim: SimOptions { method: pkt_sim::rk::Method::KenCarp5, ..SimOptions::default() },
-            ftol: 1e-8, xtol: 1e-8, gtol: 1e-8, max_nfev: 0, max_iter: 100_000 }
+            ftol: 1e-8, xtol: 1e-8, gtol: 1e-8, max_nfev: 0, max_iter: 100_000, ptrf_structure: PtrfStructure::Auto }
     }
 }
 
@@ -594,6 +602,7 @@ fn fit_ptrf(
         max_nfev: Some(usize::try_from(max_nfev).unwrap_or(usize::MAX)),
         max_iter: usize::try_from(o.max_iter).unwrap_or(usize::MAX),
         x_scale: None,
+        structure: o.ptrf_structure,
     };
     let res = pkt_trf::least_squares(&mut prob, z0, lo, hi, &opts);
     let secs = t.elapsed().as_secs_f64();
@@ -627,7 +636,13 @@ fn fit_ptrf(
                 prior_cost: ev.as_ref().map(|e| e.prior_cost).unwrap_or(f64::NAN),
                 nll: ev.as_ref().map(|e| e.nll).unwrap_or(f64::NAN),
                 x,
-                termination: format!("ptrf status {}: {}", sol.status.code(), sol.message),
+                termination: format!(
+                    "ptrf status {}: {} (factorisations: {} structured, {} dense)",
+                    sol.status.code(),
+                    sol.message,
+                    sol.structured_factorizations,
+                    sol.dense_factorizations
+                ),
                 status,
                 converged: status == "converged" || status == "xtol",
                 iterations: sol.iterations as u64,
