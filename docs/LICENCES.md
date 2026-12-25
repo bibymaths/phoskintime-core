@@ -164,5 +164,39 @@ SciPy is BSD-3-Clause; its copyright and licence notice is reproduced verbatim i
 (the first section of SciPy's `LICENSE.txt`), which is packaged with the crate. The crate adds no dependency (faer is
 listed above).
 
+`crates/pkt-fit/src/gsa.rs` `direction_numbers` is adapted from SciPy 1.18.1's `scipy/stats/_sobol.pyx`
+(`_initialize_v`, BSD-3-Clause); the same notice is in `crates/pkt-fit/LICENSE-SciPy`.
+
+## Adapted from sbmlsim / sbmlsim-core
+
+sbmlsim 0.84.0 declares `MIT AND CC-BY-SA-3.0` (the code is MIT; CC-BY-SA covers a bundled citation style).
+sbmlsim-core 0.99.0 is MIT. None of sbmlsim's bundled resources (citation style, model XML, licence texts) is used
+here. Nothing from sbmlsim-web is in this repository. No code of either project was ported: every row below is a
+formula, constant, message or data format **matched by reimplementation**, so no notice file of theirs is needed.
+Only the Python sources of the installed packages can be compared; sbmlsim-core's compiled Rust was not read.
+
+"Contract" means needed for PhosKinTime compatibility (`ACCEPTANCE.md` G2/G3, `docs/INTEGRATION.md`); "free" means
+phoskintime-core could choose otherwise.
+
+| phoskintime-core | what | origin (project, version, module:function, licence) | kind | contract or free |
+|---|---|---|---|---|
+| `crates/pkt-problem/src/problem.rs` `terms` | correlated priors: whitened rows `L⁻¹ z` after the independent rows | sbmlsim 0.84.0 `fit/priors.py:JointPrior`, `_Correlated.whitened` (MIT); Gaussian copula, a textbook method | behaviour matched | contract (G2, pooled `fixed_tau` export) |
+| `crates/pkt-problem/src/problem.rs` `correlation` | refusals of a correlation (normal priors, \|ρ\| < 1, positive definite) | sbmlsim 0.84.0 `fit/priors.py:_correlated_term` (MIT) | behaviour matched | free |
+| `python/phoskintime_core/petab_import.py` | `prior_correlation` pairs `[a, b, ρ]` of `prior_correlation.json` | written by PhosKinTime for sbmlsim 0.84.0 `prior_correlation` (MIT) | behaviour matched (data format) | contract |
+| `crates/pkt-cli/src/fit_cmd.rs` `x_of`, `run_x` | reads starts and fitted x from sbmlsim run files | sbmlsim 0.84.0 fit result JSON (MIT) | behaviour matched (data format) | contract (G2/G3 use the reference's starts) |
+| `crates/pkt-fit/src/fit.rs` `FitOptions` | `ftol` = `xtol` = `gtol` = 1e-8 | SciPy `least_squares` default (BSD-3-Clause); sbmlsim 0.84.0 `fit/optimization.py:LEAST_SQUARES_TOLERANCE` (MIT) uses it | behaviour matched | free (the G3 runs pass 1e-12) |
+| `crates/pkt-fit/src/fit.rs` `fit_start_held` | `max_nfev` 100 per estimated parameter | SciPy TRF default (BSD-3-Clause); sbmlsim 0.84.0 `fit/optimization.py:optimizer_metadata` (MIT) | behaviour matched | free (same budget as the reference in the G3 runs) |
+| `crates/pkt-fit/src/laplace.rs` `laplace` | precision `JᵀJ` + prior Hessian, pseudo-inverse covariance | textbook Laplace approximation; sbmlsim 0.84.0 `fit/posterior.py`, `fit/fisher.py` (MIT) | behaviour matched; exact prior Hessian and rank rule differ | contract (G3 Laplace, not run) |
+| `crates/pkt-fit/src/bands.rs` `posterior_json` | `posterior.json` keys, refusals, 95 % past-a-bound check | sbmlsim 0.84.0 `fit/posterior.py:ParameterPosterior.to_dict` (MIT) | behaviour matched | contract (PhosKinTime reads the file; no gate) |
+| `crates/pkt-fit/src/bands.rs` `posterior_json` | wording of the two `problems` messages | sbmlsim-core 0.99.0 (MIT), compiled module | message text matched | free |
+| `crates/pkt-fit/src/profile.rs` `ProfileSettings` | steps 0.1 (0.01 to 1), factor 2, cost fraction 0.2 | sbmlsim 0.84.0 `fit/identifiability.py:ProfileSettings` (MIT), by way of PhosKinTime's `profile_walk.py` | behaviour matched (constants) | contract (G3 profiles agree within the reference's step, not run) |
+| `crates/pkt-fit/src/gsa.rs` `saltelli`, `sobol_indices` | Saltelli design layout, S1 / ST / S2, bootstrap intervals, constant-output guard | SALib (MIT) `sample/sobol.py`, `analyze/sobol.py`; sbmlsim-core 0.99.0 `sensitivity` (MIT) is the test reference | behaviour matched | free (no gate) |
+| `crates/pkt-fit/src/gsa.rs` `morris_sample`, `morris_effects` | Morris trajectories, `mu`, `mu_star`, `sigma`, interval | SALib (MIT) `sample/morris`, `analyze/morris.py`; sbmlsim-core 0.99.0 (MIT) is the test reference | behaviour matched | free (no gate) |
+| `crates/pkt-fit/src/gsa.rs` `direction_numbers`, `sobol_sequence` | Sobol' sequence bit for bit | SciPy 1.18.1 `stats/_sobol.pyx` (BSD-3-Clause); sbmlsim-core offers the same sequence | code adapted (from SciPy, not sbmlsim) | free (no gate) |
+
+Files that call sbmlsim / sbmlsim-core as the reference without copying it: `bench/baseline_scipy.py`,
+`gates/g2_objective.py`, `gates/g2_reference_check.py`, `gates/g3_fit.py`, `tools/gsa_reference.py` (its output is
+`crates/pkt-fit/tests/fixtures/gsa_reference.json`, from invented inputs).
+
 Not used and never packaged: libsbml (LGPL; the exporter imports it only where PhosKinTime is installed),
 Kinase Library data (CC BY-NC-SA), DoRothEA (GPL-3).

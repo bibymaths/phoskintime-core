@@ -9,6 +9,8 @@
 //!
 //! Tolerances map to SciPy's `least_squares` (as sbmlsim passes them): `gtol` the scaled-gradient test,
 //! `ftol` the relative cost change, `xtol` the relative step; `max_nfev` the residual evaluations.
+//! The defaults (1e-8, 100 per parameter) are SciPy's, which sbmlsim 0.84.0 (MIT) `sbmlsim/fit/optimization.py`
+//! uses too (`LEAST_SQUARES_TOLERANCE`, `OptimizationProblem.optimizer_metadata`); no code taken.
 //! A failed simulation gives non-finite residuals (the trial is rejected and the radius shrinks).
 //!
 //! Status (`StartResult::status`): `converged` (a basin convergence test passed); `xtol` (basin stopped because a
@@ -96,7 +98,7 @@ pub struct FitOptions {
     pub xtol: f64,
     /// gradient tolerance: scaled gradient (TRF, bounded LM) or projected gradient (L-BFGS-B, TNC)
     pub gtol: f64,
-    /// residual evaluations; 0: 100 per estimated parameter (sbmlsim's rule)
+    /// residual evaluations; 0: 100 per estimated parameter (SciPy's TRF default; also sbmlsim's rule, see above)
     pub max_nfev: u64,
     /// cap on the optimizer's iterations
     pub max_iter: u64,
