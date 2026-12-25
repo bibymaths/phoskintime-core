@@ -440,7 +440,7 @@ impl Compiled {
     }
 
     /// Registers the tangent tapes read that are not tangents (primal values, literals, temporaries).
-    fn tangent_reads(&self) -> Vec<u32> {
+    pub(crate) fn tangent_reads(&self) -> Vec<u32> {
         let tan: std::collections::HashSet<u32> = self.tan_regs.iter().copied().collect();
         let mut seen = std::collections::HashSet::new();
         let tapes = [&self.time_jvp, &self.const_jvp, &self.time_var_jvp]
@@ -522,7 +522,7 @@ impl Compiled {
         let n = steps.len();
         let mut w = self.work::<W>();
         let mut w1 = self.work::<1>();
-        let reads = if bcast { self.tangent_reads() } else { vec![] };
+        let reads: &[u32] = if bcast { &self.tangent_reads } else { &[] };
         // initial tangents: through the initial assignments (under a pre-equilibration's overrides)
         let rest = self.rest_phase(o)?;
         if let Some(pre) = &o.preequilibration {
@@ -677,7 +677,7 @@ impl Compiled {
         // seeding (`time_jvp` = `const_jvp` then `time_var_jvp`, which leaves out the structurally zero ones as
         // `time_jvp` does, see `compile.rs`)
         if bcast {
-            for &r in &reads {
+            for &r in reads {
                 w.r[r as usize] = [w1.r[r as usize][0]; W];
             }
         }
@@ -724,7 +724,7 @@ impl Compiled {
                             }
                         }
                     }
-                    for &r in &reads {
+                    for &r in reads {
                         w.r[r as usize] = [w1.r[r as usize][0]; W];
                     }
                 } else {
