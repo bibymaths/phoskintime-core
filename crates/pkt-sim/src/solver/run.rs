@@ -23,7 +23,8 @@ impl Compiled {
     /// A lane whose solve fails is reported in `lane_errors` and the batch is solved again with that lane replaced
     /// by a copy of a lane that has not failed; a copy does not change the shared step control, so the other lanes'
     /// results are those of the batch without the failed set. The failed lane's values are NaN. Err only when every
-    /// lane fails or the input is invalid.
+    /// lane fails or the input is invalid; with one lane (`W = 1`) a failed solve is therefore the solver's own Err,
+    /// with its time, and `lane_errors` of an Ok result is all None.
     pub fn simulate_changes<const W: usize>(
         &self,
         consts: Option<&[[f64; W]]>,
@@ -246,6 +247,7 @@ impl Compiled {
         let tab = o.method.tableau();
         crate::rk::check(o.method, tab.as_ref(), &o.controller)?;
         let Some(tab) = tab else {
+            crate::multistep::check_controller(o.method, &o.controller)?;
             // hard stops: knots, events, changes and the end (outputs come from the method's interpolant if it has one)
             let mut hard: Vec<f64> = self.breakpoints.iter().copied().filter(|&t| t > t0 && t < tend).collect();
             for (e, ev) in self.events.iter().enumerate() {

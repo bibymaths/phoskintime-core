@@ -598,9 +598,17 @@ impl Problem {
     }
 
     /// Residuals and objective terms at x.
+    ///
+    /// # Errors
+    ///
+    /// The errors of [`Compiled::simulate`], unchanged. A failed solve is [`CoreError::SolveFailed`] with the model
+    /// time of the failure; its lane is 0 (the one lane of the run) or None where the solver attributes the failure
+    /// to no lane. The experiment that failed is not named.
     pub fn evaluate(&self, x: &[f64], o: &SimOptions) -> Result<Eval, CoreError> {
         let mut outs = Vec::with_capacity(self.experiments.len());
         for res in self.simulate_x(x, o)? {
+            // a one-lane run returns its failure as Err (above, with its time), so lane_errors is all None here;
+            // kept so that a failed run could never be scored
             if let Some(e) = &res.lane_errors[0] {
                 return Err(CoreError::SolveFailed { lane: Some(0), reason: e.clone(), time: 0.0 });
             }
@@ -634,6 +642,7 @@ impl Problem {
         let mut outs = Vec::with_capacity(self.experiments.len());
         for f in &fwd {
             let res = f.result();
+            // as in `evaluate`: not reached, a failed one-lane run is already an Err
             if let Some(err) = &res.lane_errors[0] {
                 return Err(CoreError::SolveFailed { lane: Some(0), reason: err.clone(), time: 0.0 });
             }
