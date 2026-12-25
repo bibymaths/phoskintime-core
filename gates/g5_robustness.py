@@ -320,8 +320,13 @@ def part_builds(a) -> int:
     agreement = {}
     with tempfile.TemporaryDirectory(prefix="g5_conf_") as tmp:
         sets = {"conformance": conformance_jobs(Path(tmp))}
+        same_inputs = {}
         for part in ("random_default", "random_steady"):
             sets[part] = g1_cases(work, "f64x4", part)
+            # the scalar build's G1 run exported the same jobs (same draws, same models)
+            other = dict(g1_cases(work, "scalar", part))
+            same_inputs[part] = f"{sum(1 for k, j in sets[part] if k in other and job_sha(j) == job_sha(other[k]))}" \
+                                f" of {len(sets[part])}"
         aw = work / "builds_jobs"
 
         def one(item):
@@ -357,6 +362,7 @@ def part_builds(a) -> int:
     # conformance cases are named by family / scenario (the golden models of PhosKinTime's suite, invented networks)
     agree_ok = all(s["counts"]["disagree"] == 0 and s["counts"]["one_failed"] == 0 and s["counts"]["both_failed"] == 0
                    and s["counts"]["harness_error"] == 0 for s in summary.values())
+    rec["g1_jobs_identical_between_builds"] = same_inputs
     rec["agreement_f64x4_vs_scalar"] = {
         "status": "pass" if agree_ok else "fail",
         "rule": "pass per case: both builds ok and every selection within the pair bound; a case failed in one build "
