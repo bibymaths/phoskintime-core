@@ -177,6 +177,26 @@ the method choice needs it; then the queue in "Next".
   methylation_chain up to 0.13 on trajectories of size about 1e-24). Unchanged by `706ceaf` (bitwise baselines).
 
 ## Next
+- **Scale plan (owner notes 2026-12-25: 30-1500 states, 200-1500 estimated parameters; today's G3 problems are
+  30 x 61 and 68-77 x 132).** Triage against the code (nothing here is measured at that scale yet):
+  - Already in the core: strongly-connected-component blocks in topological order (a block-triangular
+    Jacobian, one LU per block, faer sparse LU per lane above 16 states); block Jacobians symbolic and sparse
+    from the tapes (no finite differences, so column colouring has nothing to compress); factors of I - g J
+    kept across stages and steps (Jacobian reuse); LSODA's Adams/BDF switching; adjoint gradients of a scalar
+    loss (`Compiled::gradient`); W parameter sets per SIMD lane (the cross-lane batching).
+  - Next, no rule issue: (1) per-step Jacobian instructions (the stage loops, then the tangent tapes); (2) a
+    Schur-complement solve for a large block with a sparse feedback (eliminate its near-diagonal part); (3)
+    cache-blocked dense LU for blocks above ~64 states; (4) adjoint rows of the least-squares Jacobian when
+    parameters outnumber the observed outputs (one backward run per output instead of one forward direction
+    per parameter); (5) integer powers above 3 as multiplications (Hill terms; changes bits, G1 rerun).
+  - Owner decisions: an iterative TRF subproblem (LSMR, with J v and J^T u only, no dense SVD) or a subspace
+    step is an optimizer change (basin's TRF has the exact SVD only; a custom kernel needs a basin change:
+    its SVD hook is crate-private); conservation-law reduction changes the integrated state vector (rule 4:
+    only inside the solver, outputs in the model's order, G1 rerun); mixed f32 -> f64 fits change the fits
+    (G3 rerun); IMEX / multirate partitioning is a new method family (G1 per method).
+  - Not for this workload (measured or structural): polar / Newton-Schulz SVD (TRF needs the small singular
+    values for its rank cut-off); randomized or top-k SVD (TRF needs all of them); two-stage bidiagonalisation
+    (pays at n in the thousands; 61 x 61 is 30 KB). After the faer switch the SVD is 10.8% of a k1s10 fit.
 - Owner direction 2026-12-24: everything in Rust/AVX2/SIMD/wasm wherever possible, now. Order by the sizes in
   `docs/INTEGRATION.md`. Cheap engine items first:
   - ~~Morris / Sobol~~ (done; FAST, groups, optimal trajectories not yet);
