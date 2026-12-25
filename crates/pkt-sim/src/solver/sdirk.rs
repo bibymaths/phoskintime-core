@@ -38,7 +38,7 @@ impl Compiled {
         for s in 0..NS {
             let ts = t + C[s] * h;
             w.r[0] = splat(ts);
-            lanes::eval::<W>(&self.time_tape, &mut w.r);
+            lanes::run::<W>(&self.time_tape, &mut w.r);
             for i in 0..ns {
                 let mut acc = w.y[i];
                 for l in 0..s {
@@ -75,7 +75,7 @@ impl Compiled {
                 let mut prev = f64::INFINITY;
                 loop {
                     w.newton_iters += 1;
-                    lanes::eval::<W>(&blk.inner_val, &mut w.r);
+                    lanes::run::<W>(&blk.inner_val, &mut w.r);
                     for i in 0..n {
                         let f = w.r[blk.freg[i] as usize];
                         let st = blk.states[i];
@@ -146,7 +146,7 @@ impl Compiled {
                         prev = f64::INFINITY;
                     }
                 }
-                lanes::eval::<W>(&blk.post, &mut w.r);
+                lanes::run::<W>(&blk.post, &mut w.r);
             }
             let ig = 1.0 / g;
             for i in 0..ns {

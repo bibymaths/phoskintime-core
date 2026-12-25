@@ -432,16 +432,16 @@ impl Compiled {
                 freg: bfreg,
                 jent,
                 jreg,
-                inner_jac,
-                inner_val,
-                post,
+                inner_jac: inner_jac.into(),
+                inner_val: inner_val.into(),
+                post: post.into(),
                 sparse,
                 range_basis,
                 range_rank,
-                val_adj: vec![],
-                post_adj: vec![],
-                val_jvp: vec![],
-                post_jvp: vec![],
+                val_adj: Tape::default(),
+                post_adj: Tape::default(),
+                val_jvp: Tape::default(),
+                post_jvp: Tape::default(),
             });
         }
 
@@ -607,12 +607,12 @@ impl Compiled {
             events.push(TimeEvent {
                 id: ev.id.clone(),
                 kind,
-                time_tape,
+                time_tape: time_tape.into(),
                 time_reg,
                 initial_value: ev.initial_value,
-                value_tape,
+                value_tape: value_tape.into(),
                 assign,
-                value_jvp: vec![],
+                value_jvp: Tape::default(),
                 consts: vec![],
             });
         }
@@ -700,13 +700,13 @@ impl Compiled {
         for (bp, blk) in blocks.iter_mut().enumerate() {
             let own: HashSet<u32> = blk.sreg.iter().copied().collect();
             let mut b = Builder::new(&mut regs);
-            b.ins = blk.inner_val.clone();
+            b.ins = blk.inner_val.to_vec();
             let n = b.ins.len();
             let seeds: Vec<(u32, u32)> = blk.freg.iter().map(|&f| (f, adj_of[&f])).collect();
             b.adjoint(0..n, &seeds, &|r| if own.contains(&r) { None } else { adj_of.get(&r).copied() });
-            blk.val_adj = b.finish();
+            blk.val_adj = b.finish().into();
             let mut b = Builder::new(&mut regs);
-            b.ins = blk.post.clone();
+            b.ins = blk.post.to_vec();
             let n = b.ins.len();
             let seeds: Vec<(u32, u32)> = a_order
                 .iter()
@@ -714,7 +714,7 @@ impl Compiled {
                 .map(|&i| (assign_regs[i], adj_of[&assign_regs[i]]))
                 .collect();
             b.adjoint(0..n, &seeds, &|r| adj_of.get(&r).copied());
-            blk.post_adj = b.finish();
+            blk.post_adj = b.finish().into();
         }
         let mut b = Builder::new(&mut regs);
         b.ins = time_tape_full.clone();
@@ -761,9 +761,9 @@ impl Compiled {
         };
         for (bp, blk) in blocks.iter_mut().enumerate() {
             let own: HashSet<u32> = blk.sreg.iter().copied().collect();
-            blk.val_jvp = jvp(&mut regs, &blk.inner_val, &own, &blk.freg);
+            blk.val_jvp = jvp(&mut regs, &blk.inner_val, &own, &blk.freg).into();
             let homed: Vec<u32> = a_order.iter().filter(|&&i| home[i] == Some(bp)).map(|&i| assign_regs[i]).collect();
-            blk.post_jvp = jvp(&mut regs, &blk.post, &HashSet::new(), &homed);
+            blk.post_jvp = jvp(&mut regs, &blk.post, &HashSet::new(), &homed).into();
         }
         let time_primal: Vec<Ins> = const_tape.iter().chain(&time_tape).copied().collect();
         let time_jvp = jvp(&mut regs, &time_primal, &HashSet::new(), &time_assign);
@@ -798,7 +798,7 @@ impl Compiled {
         let const_tan_regs: Vec<u32> = const_assign_regs.iter().map(|r| tan_of[r]).collect();
         for ev in events.iter_mut() {
             let outs: Vec<u32> = ev.assign.iter().map(|&(_, v)| v).collect();
-            ev.value_jvp = jvp(&mut regs, &ev.value_tape, &HashSet::new(), &outs);
+            ev.value_jvp = jvp(&mut regs, &ev.value_tape, &HashSet::new(), &outs).into();
         }
         // initial values: only the constants carry tangents (states and rules read here are the t0 values)
         let not_const: HashSet<u32> = state_regs.iter().chain(&assign_regs).chain(&discrete_regs).copied().collect();
@@ -959,43 +959,48 @@ impl Compiled {
             state_default,
             assign_ids,
             assign_regs,
-            init_tape,
-            const_tape,
-            time_tape,
-            all_tape,
+            init_tape: init_tape.into(),
+            const_tape: const_tape.into(),
+            time_tape: time_tape.into(),
+            all_tape: all_tape.into(),
             reaction_ids,
             flux_regs,
-            flux_tape,
+            flux_tape: flux_tape.into(),
             blocks,
             events,
             breakpoints,
             steady: model.steady_state.clone(),
             adj_of,
             adj_regs,
-            time_adj,
-            init_adj,
+            time_adj: time_adj.into(),
+            init_adj: init_adj.into(),
             tan,
             tan_regs,
-            time_jvp,
-            const_jvp,
-            time_var_jvp,
+            time_jvp: time_jvp.into(),
+            const_jvp: const_jvp.into(),
+            time_var_jvp: time_var_jvp.into(),
             const_tan_regs,
             stage_tan_zero,
             stage_const_tan,
             tangent_reads: Vec::new(),
             tangent_reads_stage: Vec::new(),
-            init_jvp,
+            init_jvp: init_jvp.into(),
             ia_const_regs,
             ia_target_regs,
-            rest_ia_tape,
-            rest_ia_jvp,
+            rest_ia_tape: rest_ia_tape.into(),
+            rest_ia_jvp: rest_ia_jvp.into(),
             max_block,
             block_of_state,
             const_reads_blocks,
             const_reads_init,
+            jit: None,
         };
         c.tangent_reads = c.tangent_reads();
         c.tangent_reads_stage = c.tangent_reads_stage();
+        if pkt_kernels::jit::enabled() {
+            // a failure leaves every tape to the interpreter (the reference); it is reported by `jit_stats`
+            let _ = c.jit_compile();
+        }
         Ok(c)
     }
 
