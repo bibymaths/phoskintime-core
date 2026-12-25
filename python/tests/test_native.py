@@ -119,6 +119,52 @@ def test_inputs_are_converted_to_float64(decay):
     assert hexes(decay.residuals(np.asarray(x, dtype=np.longdouble))) == ref
 
 
+def test_only_real_arrays_are_taken(decay):
+    x = POINTS[0]
+    for bad in (x.astype(complex), np.array(x, dtype=complex) + 1e-3j, [complex(v) for v in x]):
+        with pytest.raises(TypeError, match="complex"):
+            decay.residuals(bad)
+    with pytest.raises(TypeError, match="complex"):
+        decay.simulate(x, times=np.array([0.0, 1.0 + 1j]))
+    with pytest.raises(TypeError, match="dtype <U"):
+        decay.residuals(np.array(["0.1", "0.2", "0.3"]))
+    with pytest.raises(TypeError, match="dtype object"):
+        decay.residuals([0.1, None, 0.3])
+    with pytest.raises(TypeError, match="2-dimensional array, where a 1-dimensional"):
+        decay.residuals(np.atleast_2d(x))
+    with pytest.raises(TypeError, match="1-dimensional array, where a 2-dimensional"):
+        decay.fit(x)
+    assert hexes(decay.residuals(x.astype(np.float32))) == hexes(decay.residuals(x.astype(np.float32).astype(float)))
+    assert hexes(decay.residuals(np.array([1, 0, 0]))) == hexes(decay.residuals([1.0, 0.0, 0.0]))
+
+
+def test_output_times_must_be_finite(decay):
+    x = POINTS[0]
+    for t, shown in (([0.0, float("nan"), 2.0], "NaN"), ([0.0, float("inf")], "inf"), ([float("-inf"), 1.0], "-inf")):
+        with pytest.raises(_core.InputError, match=rf"times\[\d\] = {shown} is not finite"):
+            decay.simulate(x, times=t)
+
+
+def test_the_document_round_trips(decay, decay_doc):
+    assert json.loads(decay.json) == decay_doc
+    assert hexes(_core.Problem.from_json(decay.json).residuals(POINTS[0])) == hexes(decay.residuals(POINTS[0]))
+
+
+def test_jit_switch_gives_the_same_bits(decay):
+    on = _core.jit_enabled()
+    assert isinstance(on, bool)
+    ref = [(hexes(decay.residuals(x)), hexes(decay.jacobian(x))) for x in POINTS]
+    try:
+        _core.set_jit(not on)
+        assert _core.jit_enabled() is (not on) or not _core.jit_available()
+        assert [(hexes(decay.residuals(x)), hexes(decay.jacobian(x))) for x in POINTS] == ref
+        fits = [hexes(decay.fit([x])["starts"][0]["x"]) for x in POINTS[:2]]
+        _core.set_jit(on)
+        assert [hexes(decay.fit([x])["starts"][0]["x"]) for x in POINTS[:2]] == fits
+    finally:
+        _core.set_jit(on)
+
+
 def test_simulate_gives_the_predictions_behind_the_residuals(decay, decay_doc):
     x = POINTS[1]
     sel = ["oa", "ob", "A", "B", "Btot", "r1"]
