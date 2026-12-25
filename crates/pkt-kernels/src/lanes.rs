@@ -794,16 +794,17 @@ fn eval1(ins: &[Ins], r: &mut [[f64; 1]]) {
     }
 }
 
-/// `dst[r] = [src[r][0]; W]` for every register `r` of `regs`, which must be sorted ascending (one bounds check,
-/// against the last). The broadcast sensitivities copy the one-lane primal values into the W lanes with it.
+/// `dst[r] = [src[r][0]; W]` for every register `r` of `regs`. The broadcast sensitivities copy the one-lane primal
+/// values into the W lanes with it; inlined, so a caller compiled for AVX2 gets the AVX2 stores.
+#[inline(always)]
 pub fn broadcast_regs<const W: usize>(dst: &mut [[f64; W]], src: &[[f64; 1]], regs: &[u32]) {
-    let Some(&last) = regs.last() else { return };
-    assert!((last as usize) < dst.len().min(src.len()), "register {last} out of range");
-    debug_assert!(regs.windows(2).all(|p| p[0] < p[1]), "registers not sorted");
+    let len = dst.len().min(src.len());
     let (d, s) = (dst.as_mut_ptr(), src.as_ptr());
     for &r in regs {
-        // SAFETY: r <= last < len of both (sorted, checked above)
-        unsafe { *d.add(r as usize) = [(*s.add(r as usize))[0]; W] };
+        let r = r as usize;
+        assert!(r < len, "register {r} out of range");
+        // SAFETY: r < len of both (checked)
+        unsafe { *d.add(r) = [(*s.add(r))[0]; W] };
     }
 }
 

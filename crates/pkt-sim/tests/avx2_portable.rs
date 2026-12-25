@@ -1,7 +1,9 @@
 //! The lane Jacobians with the AVX2 code (the tape kernels and the sensitivities compiled for AVX2,
 //! `Compiled::seeded_impl`) against the portable code (`lanes::force_portable(true)`): the same bits (±0 equal,
 //! NaN equal to NaN) on the random invented models of `shared_lanes.rs`, W = 4, 8 and 16, KenCarp5 and Tsit5,
-//! with and without a recorded forward run and a pre-equilibration. Its own test binary: the switch is global.
+//! with and without a recorded forward run and a pre-equilibration; and the sensitivities of W different parameter
+//! sets on the lanes (`Compiled::sensitivities`, every lane its own primal run), compared bit for bit (NaN equal to
+//! NaN). Its own test binary: the switch is global.
 use pkt_kernels::lanes;
 use pkt_sim::integrate::rk::Method;
 use pkt_sim::solver::{Compiled, PreEquilibration, SimOptions};
@@ -9,13 +11,24 @@ use pkt_sim::solver::{Compiled, PreEquilibration, SimOptions};
 mod common;
 use common::*;
 
-fn both(f: impl Fn() -> Lanes) -> (Lanes, Lanes) {
+fn both<T>(f: impl Fn() -> T) -> (T, T) {
     lanes::force_portable(false);
     let simd = f();
     lanes::force_portable(true);
     let portable = f();
     lanes::force_portable(false);
     (simd, portable)
+}
+
+/// Every value and derivative of [`Compiled::sensitivities`] at W parameter sets (lane q: `cv` scaled by
+/// 1 + 0.05 q), as bits (every NaN one value), or the error.
+fn sens_bits<const W: usize>(c: &Compiled, cv: &[f64], sel: &[u32], o: &SimOptions) -> Result<(Vec<u64>, usize), String> {
+    let consts: Vec<[f64; W]> = cv.iter().map(|&v| std::array::from_fn(|q| v * (1.0 + 0.05 * q as f64))).collect();
+    let r = c.sensitivities::<W>(Some(&consts), &TIMES, sel, o).map_err(|e| format!("{e}"))?;
+    let bits = |x: &f64| if x.is_nan() { f64::NAN.to_bits() } else { x.to_bits() };
+    let mut out: Vec<u64> = r.values.iter().flatten().flatten().map(bits).collect();
+    out.extend(r.dvalues.iter().flatten().flatten().flatten().map(bits));
+    Ok((out, r.forward_steps))
 }
 
 #[test]
@@ -25,7 +38,7 @@ fn avx2_and_portable_give_the_same_bits() {
         eprintln!("no AVX2 on this machine: the AVX2 code is not run, nothing to compare");
         return;
     }
-    let (mut solved, mut preeq, mut recorded) = (0, 0, 0);
+    let (mut solved, mut preeq, mut recorded, mut per_lane) = (0, 0, 0, 0);
     for seed in 0..60u64 {
         let rest = seed % 4 == 3;
         let (json, p) = model(seed, rest);
@@ -44,6 +57,13 @@ fn avx2_and_portable_give_the_same_bits() {
             ] {
                 assert!(same(&a, &b), "{}: AVX2 and portable differ", ctx(what));
                 solved += usize::from(a.is_ok());
+            }
+            for (what, (a, b)) in [
+                ("per-lane sets W=4", both(|| sens_bits::<4>(&c, &cv, &sel, &o))),
+                ("per-lane sets W=8", both(|| sens_bits::<8>(&c, &cv, &sel, &o))),
+            ] {
+                assert!(a == b, "{}: AVX2 and portable differ", ctx(what));
+                per_lane += usize::from(a.is_ok());
             }
             let (a, b) = both(|| {
                 let rec = c.forward_recorded(&cv, &TIMES, &sel, &o).map_err(|e| format!("{e}"))?;
@@ -65,8 +85,9 @@ fn avx2_and_portable_give_the_same_bits() {
             }
         }
     }
-    eprintln!("{solved} solved lane runs, {recorded} recorded, {preeq} pre-equilibrations");
+    eprintln!("{solved} solved lane runs, {recorded} recorded, {preeq} pre-equilibrations, {per_lane} per-lane sets");
     assert!(solved >= 200, "only {solved} solved lane runs");
     assert!(recorded >= 60, "only {recorded} recorded runs");
     assert!(preeq >= 5, "only {preeq} solved pre-equilibrations");
+    assert!(per_lane >= 120, "only {per_lane} solved per-lane runs");
 }

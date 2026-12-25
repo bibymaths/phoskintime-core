@@ -186,10 +186,35 @@ pub fn lu_factor_lanes<const W: usize>(n: usize, m: &mut [[f64; W]], piv: &mut [
 /// the row swap done directly (the lane version scans the rows below for the pivot row) and one length check
 /// instead of one per access.
 pub fn lu_factor1(n: usize, m: &mut [f64], piv: &mut [f64]) -> bool {
-    assert!(m.len() >= n * n && piv.len() >= n, "lu_factor1: n = {n}, {} entries, {} pivots", m.len(), piv.len());
+    assert!(
+        n.checked_mul(n).is_some_and(|nn| m.len() >= nn) && piv.len() >= n,
+        "lu_factor1: n = {n}, {} entries, {} pivots",
+        m.len(),
+        piv.len()
+    );
     let (m, piv) = (m.as_mut_ptr(), piv.as_mut_ptr());
+    // SAFETY: the length check above is the body's precondition. The small sizes get their own copy of the body
+    // with `n` a constant (loops unrolled; the operations and their order are the same, so are the bits).
+    unsafe {
+        match n {
+            1 => lu_factor1_body(1, m, piv),
+            2 => lu_factor1_body(2, m, piv),
+            3 => lu_factor1_body(3, m, piv),
+            4 => lu_factor1_body(4, m, piv),
+            5 => lu_factor1_body(5, m, piv),
+            6 => lu_factor1_body(6, m, piv),
+            7 => lu_factor1_body(7, m, piv),
+            8 => lu_factor1_body(8, m, piv),
+            _ => lu_factor1_body(n, m, piv),
+        }
+    }
+}
+
+/// The body of [`lu_factor1`]. Safety: `m` points to at least `n * n` and `piv` to at least `n` writable entries.
+#[inline(always)]
+unsafe fn lu_factor1_body(n: usize, m: *mut f64, piv: *mut f64) -> bool {
     let mut ok = true;
-    // SAFETY: every index below is < n * n into m and < n into piv (checked above)
+    // SAFETY: every index below is < n * n into m and < n into piv (the caller's precondition)
     unsafe {
         for k in 0..n {
             let mut best = (*m.add(k * n + k)).abs();
@@ -224,13 +249,36 @@ pub fn lu_factor1(n: usize, m: &mut [f64], piv: &mut [f64]) -> bool {
 
 /// [`lu_solve_lanes`] for one lane on plain `f64` with the factors of [`lu_factor1`] (bit-identical).
 pub fn lu_solve1(n: usize, m: &[f64], piv: &[f64], b: &mut [f64]) {
-    assert!(m.len() >= n * n && piv.len() >= n && b.len() >= n, "lu_solve1: n = {n}");
+    assert!(n.checked_mul(n).is_some_and(|nn| m.len() >= nn) && piv.len() >= n && b.len() >= n, "lu_solve1: n = {n}");
     let (m, piv, b) = (m.as_ptr(), piv.as_ptr(), b.as_mut_ptr());
-    // SAFETY: every index below is < n * n into m and < n into piv and b (checked above; a pivot is a row >= k)
+    // SAFETY: the length check above is the body's precondition (small sizes unrolled as in `lu_factor1`)
+    unsafe {
+        match n {
+            1 => lu_solve1_body(1, m, piv, b),
+            2 => lu_solve1_body(2, m, piv, b),
+            3 => lu_solve1_body(3, m, piv, b),
+            4 => lu_solve1_body(4, m, piv, b),
+            5 => lu_solve1_body(5, m, piv, b),
+            6 => lu_solve1_body(6, m, piv, b),
+            7 => lu_solve1_body(7, m, piv, b),
+            8 => lu_solve1_body(8, m, piv, b),
+            _ => lu_solve1_body(n, m, piv, b),
+        }
+    }
+}
+
+/// The body of [`lu_solve1`]. Safety: `m` points to at least `n * n` entries, `piv` to at least `n` pivots, `b` to
+/// at least `n` writable entries (a pivot out of range panics).
+#[inline(always)]
+unsafe fn lu_solve1_body(n: usize, m: *const f64, piv: *const f64, b: *mut f64) {
+    // SAFETY: every index below is < n * n into m and < n into piv and b (the caller's precondition; each pivot is
+    // checked against n)
     unsafe {
         for k in 0..n {
             let p = *piv.add(k) as usize;
-            debug_assert!(p >= k && p < n);
+            debug_assert!(p >= k);
+            // a pivot from elsewhere than `lu_factor1` must not index out of `b`
+            assert!(p < n, "lu_solve1: pivot {p} of row {k} out of range (n = {n})");
             if p != k {
                 std::ptr::swap(b.add(k), b.add(p));
             }
