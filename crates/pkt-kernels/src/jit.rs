@@ -110,6 +110,14 @@ impl Code {
     pub fn run(&self, _r: &mut [[f64; 1]]) {
         unreachable!("no JIT in this build")
     }
+    /// Never called (no code exists without the feature).
+    ///
+    /// # Safety
+    /// None needed: it panics.
+    #[inline(always)]
+    pub unsafe fn run_unchecked(&self, _r: &mut [[f64; 1]]) {
+        unreachable!("no JIT in this build")
+    }
 }
 
 /// Compile every non-empty tape of `tapes` into one native module and attach the code to it (replacing code it
@@ -189,11 +197,22 @@ mod imp {
             if r.len() < self.nreg {
                 short(r.len(), self.nreg);
             }
+            // SAFETY: r.len() >= nreg (checked above)
+            unsafe { self.run_unchecked(r) }
+        }
+
+        /// [`Code::run`] without the length check.
+        ///
+        /// # Safety
+        /// `r.len()` must be at least the number of registers the tape uses (its `Tape::regs`).
+        #[inline(always)]
+        pub unsafe fn run_unchecked(&self, r: &mut [[f64; 1]]) {
+            debug_assert!(r.len() >= self.nreg);
             let p = r.as_mut_ptr() as *mut f64;
             // SAFETY: the code reads and writes only registers below `nreg` (its offsets were computed from the
-            // tape's indices, all below `nreg`), and `r` has at least `nreg` (checked above); `[f64; 1]` is laid out
-            // as `f64`; `r` is borrowed mutably, so nothing else accesses it during the call; the module is alive
-            // (`_owner`).
+            // tape's indices, all below `nreg`), and `r` has at least `nreg` (the caller's precondition); `[f64; 1]`
+            // is laid out as `f64`; `r` is borrowed mutably, so nothing else accesses it during the call; the module
+            // is alive (`_owner`).
             unsafe { (self.first)(p) };
             for f in self.rest.iter() {
                 // SAFETY: as above
