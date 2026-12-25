@@ -35,6 +35,7 @@ import csv
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -400,6 +401,7 @@ def scrub(obj, work: Path):
     for path, mark in ((str(work), "<work>"), (str(BASELINES), "<baselines>"), (str(PKT), "<phoskintime-v074>"),
                        (str(ROOT), "<repo>"), (str(Path.home()), "<local>")):
         text = text.replace(path, mark)
+    text = re.sub(r"\b\w+\[[A-Za-z0-9_]+\](?=:)", "<parameter>", text)  # a parameter named in an error message
     return json.loads(text)
 
 
