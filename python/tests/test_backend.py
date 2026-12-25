@@ -1297,7 +1297,8 @@ def test_sbmlsims_x_is_libms_and_its_message_pythons_repr():
     assert _laplace_outcome(p, TIGHT, {"k": 2.9972381699533854, "k3": 0.002999999999999999}) == _UNDEF.format(
         "2.997238169953386, 0.0029999999999999983")
     x, x_libm = backend._point(p, None, {"k": 2.9972381699533854, "k3": 0.002999999999999999})
-    assert x_libm.tolist() == _core.libm_to_scale([2.9972381699533854, 0.002999999999999999], ["log10", "log10"]).tolist()
+    assert x_libm.tolist() == _core.libm_to_scale([2.9972381699533854, 0.002999999999999999],
+                                                  ["log10", "log10"]).tolist()
     assert x.tolist() == p.to_scale([2.9972381699533854, 0.002999999999999999]).tolist()  # the platform's
     v = 0.0006004452354609654  # libm's ln one ulp from the platform's (and sbmlsim refuses from libm's)
     assert abs(_core.libm_to_scale([v], ["log"])[0] - math.log(v)) == np.spacing(abs(math.log(v)))
@@ -1391,7 +1392,8 @@ def test_a_given_matrix_is_checked_as_sbmlsim_in_its_order():
         assert msg(np.asarray(m, dtype=float)) == want, m
     # before these, sbmlsim's to_dict reads the rows as numbers, then the matrix's shape (seventh review, measured)
     for m, err, want in ((np.ones(4), TypeError, "'numpy.float64' object is not iterable"),
-                         (np.ones((1, 2, 2)), TypeError, "only 0-dimensional arrays can be converted to Python scalars"),
+                         (np.ones((1, 2, 2)), TypeError,
+                          "only 0-dimensional arrays can be converted to Python scalars"),
                          ([[1.0, 0.0], [0.0, 1.0]], AttributeError, "'list' object has no attribute 'shape'")):
         with pytest.raises(err) as e:
             backend._check_fisher_matrix(N(matrix=m))
@@ -1446,9 +1448,10 @@ def test_optimizer_none_is_the_default_and_problem_ids_are_validated_as_sbmlsim(
         assert backend.load_petab(d)[0].opid == want
     for given in ("123", "true", "''", "'007'", "1.5", "'a-b'"):  # sbmlsim's validation fails (measured: the first four)
         (d / "problem.yaml").write_text(f"id: {given}\n" + body)
-        with pytest.raises(backend.PetabIdError) as e:
+        with pytest.raises(_core.InputError) as e:
             backend.load_petab(d)
-        assert isinstance(e.value, ValueError)
+        # no string: pydantic's ValueError in sbmlsim; the pattern: jsonschema's error where it is importable (below)
+        assert isinstance(e.value, ValueError) == (given in ("123", "true", "1.5")), given
 
 
 def _independent_document(scale: str, lo: float, hi: float, nominal: float, prior: dict) -> dict:
@@ -1581,7 +1584,8 @@ SBMLSIM_LIBM_BOX = [
       89.99999999999997: ("90.00000000000003", None, 9.629980555033582),
       90.0: ("90.00000000000003", None, 9.629980555033592)}),
     # upper bound: libm's x 0.04084445256892068, outside the platform's 0.04084445256892067
-    ("lin", 0.4054651081081644, 1.0986122886681098, 0.6931471805599453, "LOG10", {"type": "normal", "parameters": [0.6931471805599453, 0.3]},
+    ("lin", 0.4054651081081644, 1.0986122886681098, 0.6931471805599453, "LOG10",
+     {"type": "normal", "parameters": [0.6931471805599453, 0.3]},
      {1.0979800585862967: (None, 0.04059445256892069, 2138.222348404963),
       1.0982076194908854: (None, 0.040684452568920705, 2137.964087400551),
       1.0983467077050677: (None, 0.0407394525689207, 2137.80621811393),
@@ -1591,7 +1595,8 @@ SBMLSIM_LIBM_BOX = [
       1.0985616968674605: (None, 0.04082445256892063, 2137.5622164362294),
       1.0986122886681098: (None, 0.04084445256892067, 2137.5048159757443)}),
     # lower bound: libm's x -0.7391619794899374, outside the platform's -0.7391619794899373
-    ("lin", 0.1823215567939546, 2.4849066497880004, 1.3862943611198906, "LOG10", {"type": "normal", "parameters": [1.3862943611198906, 0.5]},
+    ("lin", 0.1823215567939546, 2.4849066497880004, 1.3862943611198906, "LOG10",
+     {"type": "normal", "parameters": [1.3862943611198906, 0.5]},
      {0.1823215567939546: ("0.18232155679395456", None, 491.77755517191304),
       0.18232155679395462: ("0.18232155679395456", None, 491.7775551719132),
       0.18232995320526377: ("0.18232155679395456", None, 491.81287943792097),
@@ -1602,7 +1607,8 @@ SBMLSIM_LIBM_BOX = [
       0.18238873891240714: (None, -0.7390019794899373, 492.0602723431768),
       0.18242653973227552: (None, -0.7389119794899374, 492.2193639160282)}),
     # lower bound: libm's x 0.2066742274911189, inside the platform's 0.20667422749111888
-    ("lin", 1.6094379124341003, 3.912023005428146, 2.70805020110221, "LOG10", {"type": "normal", "parameters": [2.70805020110221, 0.5]},
+    ("lin", 1.6094379124341003, 3.912023005428146, 2.70805020110221, "LOG10",
+     {"type": "normal", "parameters": [2.70805020110221, 0.5]},
      {1.6094379124341003: (None, 0.20667422749111888, 2438.5119387949494),
       1.609512031495647: (None, 0.20669422749111888, 2438.5535187553924),
       1.6096602798590602: (None, 0.2067342274911189, 2438.6365951755024),
@@ -1651,8 +1657,10 @@ SBMLSIM_REFUSED_PRIORS = [
     ("lin", 0.0005, 10.0, "parameterScaleNormal", -4.0, 0.1, True),
     ("log", 0.0005, 10.0, "parameterScaleNormal", -4.0, 0.1, False),
     ("log10", 0.0005, 10.0, "parameterScaleNormal", -4.0, 0.1, True),
-    ("log", 0.1, 10.0, "parameterScaleNormal", -2.4, 0.1, True), ("log", 0.1, 10.0, "parameterScaleNormal", -2.4, 0.2, False),
-    ("log", 0.1, 10.0, "parameterScaleNormal", -3.2, 0.1, True), ("log", 0.1, 10.0, "parameterScaleNormal", 3.2, 0.1, False),
+    ("log", 0.1, 10.0, "parameterScaleNormal", -2.4, 0.1, True),
+    ("log", 0.1, 10.0, "parameterScaleNormal", -2.4, 0.2, False),
+    ("log", 0.1, 10.0, "parameterScaleNormal", -3.2, 0.1, True),
+    ("log", 0.1, 10.0, "parameterScaleNormal", 3.2, 0.1, False),
     ("log", 0.1, 1000.0, "parameterScaleNormal", -2.4, 0.15, True),
     ("log10", 0.1, 1000.0, "parameterScaleNormal", -1.05, 0.06, True),
     ("log10", 0.1, 1000.0, "parameterScaleNormal", -1.05, 0.2, False),
@@ -1682,7 +1690,8 @@ def test_sbmlsims_refusal_to_build_a_prior_is_reproduced():
             load_core(doc, TIGHT, scales="sbmlsim")
     # two refused priors: the first in table order; a fixed parameter's prior is not built (measured)
     k3 = {"type": "normal", "parameters": [-5.0, 0.1]}
-    for first, want in (({"type": "normal", "parameters": [-0.9, 0.1]}, "k"), ({"type": "normal", "parameters": [0.5, 0.2]}, "k3")):
+    for first, want in (({"type": "normal", "parameters": [-0.9, 0.1]}, "k"),
+                        ({"type": "normal", "parameters": [0.5, 0.2]}, "k3")):
         doc = _with_k3(one_state_document("lin", 0.0, 1.0, prior=first), k3, lower=0.0, upper=2.0, scale="lin")
         with pytest.raises(backend.PriorRefusedError, match=f"of '{want}', which"):
             load_core(doc, TIGHT, scales="sbmlsim")
@@ -1713,8 +1722,8 @@ SBMLSIM_ID_007 = (
 
 def test_an_id_failing_petabs_pattern_is_jsonschemas_error_as_sbmlsims(tmp_path, monkeypatch):
     """LOW c of the seventh review: where jsonschema is importable (the test extra), the error of an id failing the
-    pattern is jsonschema's ValidationError with sbmlsim's message and str, and still a PetabIdError; without it, a
-    PetabIdError with sbmlsim's message."""
+    pattern is jsonschema's ValidationError as sbmlsim's (its name, message and str, not a ValueError), and an
+    InputError; without jsonschema, a PetabIdError (a ValueError) with sbmlsim's message."""
     import sys
 
     import jsonschema
@@ -1722,13 +1731,14 @@ def test_an_id_failing_petabs_pattern_is_jsonschemas_error_as_sbmlsims(tmp_path,
     d = tmp_path / "petab"
     write_petab_v1(d)
     body = (d / "problem.yaml").read_text()
-    for given in ("''", "'007'", "'a-b'", "'é1'"):
+    for given in ("''", "'007'", "'a-b'", "'a b'", "'é1'"):
         (d / "problem.yaml").write_text(f"id: {given}\n" + body, encoding="utf-8")
         with pytest.raises(jsonschema.ValidationError) as e:
             backend.load_petab(d)
         value = given.strip("'")
         assert e.value.message == f"{value!r} does not match '^[a-zA-Z_]\\\\w*$'"
-        assert isinstance(e.value, backend.PetabIdError) and e.value.validator == "pattern"
+        assert type(e.value).__name__ == "ValidationError" and e.value.validator == "pattern"
+        assert isinstance(e.value, _core.InputError) and not isinstance(e.value, ValueError)
         if value == "007":
             assert str(e.value) == SBMLSIM_ID_007
         monkeypatch.setitem(sys.modules, "jsonschema", None)  # not importable
