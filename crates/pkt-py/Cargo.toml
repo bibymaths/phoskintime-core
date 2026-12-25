@@ -32,6 +32,9 @@ phoskintime-core = { path = "../core", features = ["jit"] }
 pyo3 = { version = "0.30", features = ["abi3-py311"] }
 numpy = "0.30"
 serde_json = { version = "1", features = ["float_roundtrip"] }
+# libm's exp and pow (`libm_from_scale`): the functions sbmlsim-core checks its priors' supports with; already in the
+# dependency tree (basin, cranelift), the same version
+libm = "=0.2.16"
 
 # the root workspace's release profile (a profile of a dependency's workspace does not apply here)
 [profile.release]
