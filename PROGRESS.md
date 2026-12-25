@@ -54,7 +54,8 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
   parameters; the 5 golden fails need an owner decision on the reference side (regenerated goldens or PhosKinTime's
   prior-term inconsistency), the tolerance stays.
 - Cranelift JIT of the one-lane tapes (issue #10; `4854835..056dd65`, merge `cc8a0f4`, follow-ups `9edce2a`): cargo
-  feature `jit` (pkt-kernels, forwarded by pkt-sim, phoskintime-core, pkt-cli; x86-64; not a default feature),
+  feature `jit` (pkt-kernels, forwarded by pkt-sim, phoskintime-core, pkt-cli; x86-64; default for pkt-cli's binaries,
+  owner 2026-12-25, the library crates opt in; outputs record `"jit"`),
   `PKTCORE_JIT=0` / `jit::set_enabled(false)` switch it off. A `Tape` carries its native code; every one-lane
   primal tape of a model (start, constant, time, rates, flux, rest; each block's value, Jacobian and post tapes;
   event tapes) is compiled into one module when the model is compiled; the tangent and adjoint tapes (8 lanes)
@@ -102,28 +103,53 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
   Not to take: its quasi-random starts (all on one curve in high dimension), its L-BFGS / Newton-Krylov / Anderson
   stopping and step rules, branch-and-bound.
 
-## Handoff (2026-12-24, 23:45 CET)
+## Handoff (2026-12-25, paused by the owner)
 
-Branch `develop` (from `main`; `build/v0.1` fast-forwarded into it and deleted locally and on origin, owner
-2026-12-24), pushed to `origin/develop` at `b0f4d7b`.
+Branch `develop`, pushed to `origin/develop` at this commit. Everything below is on develop unless marked.
 
-Since the 14:00 pause:
-- BDF G1 run (default start) and the simulation-method timing finished and are committed
-  (`gates/results/g1_random_bdf.json`, `bench/results/sim_methods.json`, `docs/BENCHMARKS.md`).
-- `gates/g1_reference_check.py` (now parallel) showed kinase_complex's default-start fails are the reference's:
-  at rtol = atol = 1e-10 it is 1-4e-6 off. **Owner amendment:** G1 reference at rtol = atol = 1e-12, floor = the
-  larger of the two runs' atol (1e-10); ACCEPTANCE.md, `gates/results/g1_reference_atol.json`.
-- G1 conformance at the new reference: pass, worst 4.6e-9.
-- **G1 default start at the new reference: pass** (25 of 25, 2026-12-25; `gates/results/g1_random.json`).
+Done today (details in "Fit speed" above and the commits):
+- Fit default `ptrf` (owner, final): G3 7 of 8 accepted for it; every optimizer / method combination selectable.
+- Speed: one-lane LU unrolled + AVX2 register copy (`37f5d82`); Cranelift JIT of the one-lane tapes (merge
+  `cc8a0f4`, `9edce2a`): k1s10 starts 0,13 pinned median 1.645 -> 1.405 s, same bits on all 20 starts with trf and
+  ptrf. **The JIT is a default feature of pkt-cli** (owner 2026-12-25); `PKTCORE_JIT=0` or
+  `--no-default-features` without it; fit / run outputs record `"jit"`. Library crates opt in (`--features jit`).
+- pkt-trf coverage + dense-SVD rescaling (`ef93c98`, `4b8a765`); solver options checked for every method
+  (`188df9d`, `9edce2a`); the interpreter's safe tape entry points now check the register file.
+- G2 order and goldens: both **fail** (merge `090a389`, GATES.md). Owner amendment for the goldens' reference
+  (`b658313`, ACCEPTANCE.md 2026-12-25), written before any rerun.
 
-**Running (tmux), binary `runs/pktcore-run-854a8d4` (sha256 a30529518aa1):**
-- `g1ss12`: G1 steady_state_all at the 1e-12 reference, on `854a8d4`'s rest solve -> `runs/g1_12_steady.json`.
-  When complete, copy to `gates/results/g1_random_steady.json`. Expected fails: the slow-mode class (1e-5..3e-4,
-  PhosKinTime stops its rest simulation at max |dy/dt| <= 1e-8) and drug_inhibitor draws whose reference inhibitor
-  is 2e-8..1e-7 (exact value 0). Then diagnose what is left.
+Next, in order:
+1. **G2 goldens rerun at the amended reference** (nothing implemented yet; `gates/results/g2_goldens.json` is still
+   the da50278 run). Notes from the reading: `.ref-env-074` has phoskintime 0.7.4 at aed9450; tight reference via
+   `run.config.ODE_REL_TOL` / `ODE_ABS_TOL` = 1e-12 with `prob._objectives` cleared (PEtab export at defaults);
+   reuse v0.7.4's `capture.capture` (rhs, observables, bounds), `capture_objective_rows._at` / `_terms_hex`,
+   `capture_prior_groups._at` (the objective's `prior_term` for `term` / `nld`), `conformance.simulate_roadrunner`
+   (patch `conformance.TOLERANCES`), `tests/standards/test_sbml_gate1.py` (JAX npz). Per golden: a stored golden
+   v0.7.4 rerun reproduces and the core misses stays a fail. Keep the stored-golden comparison as a diagnostic.
+   Then GATES.md rows, INTEGRATION.md (PhosKinTime's `Prior.term` divides by n_free, its objective by n; any stale
+   stored goldens).
+2. **PyO3 bindings** (worktree `.claude/worktrees/agent-afbc1844b2e6c25dc`, branch
+   `worktree-agent-afbc1844b2e6c25dc`, WIP commit `54a9a89`; not merged, not pushed). Review findings: done in
+   code: (A) pkt-py out of the root workspace (own `[workspace]`, `Cargo.lock`, same release profile; maturin
+   builds from the root pyproject.toml); (C) backend.py reads sbmlsim's real `FitSettings` (incl.
+   `AbsoluteTolerance`), a setting the core lacks raises with its name; (D) failed simulations as sbmlsim 0.84.0
+   (run from its venv on invented problems: 1e3 residual rows, 0 Jacobian rows, the flag, cost inf;
+   `cost_least_square` the negative log-likelihood / log-posterior); (E) PhosKinTime's v2 files carry no
+   `parameterScale`, so `load_petab` applies sbmlsim's scale rule; (F) complex / string / object arrays
+   TypeError, non-finite times InputError. 47 Python tests passed (no JIT); 4 newer native tests not run.
+   Left: (B) `cargo deny check licenses` in `crates/pkt-py` and docs/LICENCES.md rows (pyo3 0.30.1, numpy 0.30.0
+   BSD-2-Clause, ndarray, matrixmultiply, num-integer, rawpointer, rustc-hash, portable-atomic(-util),
+   target-lexicon 0.13.6); the JIT in the bindings (merge develop first; `features = ["jit"]`, `jit_enabled()`,
+   `set_jit()`; `test_jit_switch` fails until then); docs/INTEGRATION.md for C-E; rerun root and pkt-py tests;
+   an independent review; merge.
+3. Then: G4 (idle machine), G5, CI, docs pass; batched lane errors' real failure time (SimResult API); LSODA
+   Adams-mode failure at rtol 1e-11 (invented model); native Max/Min/Select in the JIT (`s_max` 1.2%); SBML
+   reader (#1), gradient gaps (#9), SIMD gaps (#8); the simulation default flips to KenCarp5 before release.
 
-**Then:** KenCarp5 G1 run (`--method kencarp5`, needed for the release default); BDF rerun at the new reference if
-the method choice needs it; then the queue in "Next".
+Measuring: callgrind of `pktcore fit runs/problems/tgfb_net_small_k1s10.problem.json --sbmlsim-runs
+runs/g2/ref_tgfb_net_small_k1s10-v0.7.4/optimization/sbmlsim_runs --threads 1 --only 0` (3,858.0M Ir with the
+JIT, 4,443.6M without); pinned `taskset -c 40 ... --only 0,13`, 5 interleaved runs, median. Bit identity: all 20
+starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads, jit).
 
 ## Done
 - Step 0: branch `build/v0.1`, `CLAUDE.md`, `.gitignore`, `tools/check_no_data.py` (+ pre-commit hook), `ACCEPTANCE.md`.
