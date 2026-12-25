@@ -16,9 +16,10 @@ and passes it to sbmlsim's ``run_optimization``, ``fisher_information``, ``poste
 document, :func:`load_petab` for PhosKinTime's PEtab v1 export (through ``petab_import.from_petab``, which needs
 python-libsbml); both return ``(CoreProblem, Settings)``. :func:`fisher_information` and :func:`posterior_laplace`
 take sbmlsim's arguments (a ``step``, sbmlsim's central differences, raises); :func:`posterior_laplace` takes both
-objectives as sbmlsim, checks a given ``fisher`` as sbmlsim, tests the rank of the precision as sbmlsim does (its
-test, its default 1e-8) and raises its error where it does, and gives sbmlsim's problems in its words. The fit itself is :meth:`CoreProblem.fit` (the core's multistart,
-``ptrf`` by default) in place of ``run_optimization``. ``start_values`` has sbmlsim's signature and gives only the
+objectives as sbmlsim, checks a given ``fisher`` as sbmlsim and uses its matrix as sbmlsim does, refuses where
+sbmlsim's differences of the prior's Hessian reach a density of 0, tests the rank of the precision as sbmlsim does
+(its test, its default 1e-8) and raises its error where it does, and gives sbmlsim's problems in its words. The fit
+itself is :meth:`CoreProblem.fit` (the core's multistart, ``ptrf`` by default) in place of ``run_optimization``. ``start_values`` has sbmlsim's signature and gives only the
 ``START`` sampling: sbmlsim's random designs, its default included, raise, and so does an algorithm which is not
 sbmlsim's enum member (sbmlsim returns None per run for a string). Start values are the nominal values clipped into
 the bounds, as sbmlsim's PEtab reader sets them. :class:`Settings` is frozen, as sbmlsim's. What is not covered is
@@ -37,7 +38,9 @@ prior of a log-scale parameter is sbmlsim's log-normal prior, exactly up to a co
 cannot give is refused naming the parameter; so is, in both modes, a uniform prior whose interval does not contain
 the parameter's bounds (the core's uniform prior is constant inside the bounds), but for one short of them by
 rounding (PhosKinTime's flat priors, bounds exp(ln lo), exp(ln hi)) where sbmlsim's density is 0 only at the bound
-itself: there the backend gives sbmlsim's value (:func:`_uniform_rows`).
+itself: there the backend gives sbmlsim's value (:func:`_uniform_rows`), and refuses the optimizers which can end on
+that bound. :func:`load_petab` names the problem as sbmlsim's PEtab reader does (``PetabExperiment`` for
+PhosKinTime's exports).
 
 Objectives: ``posterior`` uses every residual row of the problem (measurements, then the normal priors);
 ``likelihood`` the measurement rows (the core's problem without its priors). ``residuals`` and
@@ -1230,7 +1233,8 @@ SBMLSIM_SURFACE: dict[str, str] = {
     "problem.parameters[*].pid / lower_bound / upper_bound / start_value": "covered (start_value writable)",
     "problem.pids": "covered",
     "problem.bounds": "covered (model units, the document's)",
-    "problem.opid": "covered (the model id unless given)",
+    "problem.opid": "covered (load_petab: sbmlsim's, PetabExperiment unless the problem has an id; load_core: the "
+                    "model id; unless given)",
     "problem.initialize(settings)": "covered: every FitSettings field; a value the core does not have (weighted "
                                     "least squares, weights, losses, error models, ...) or a field it does not "
                                     "know raises naming it",
@@ -1242,7 +1246,7 @@ SBMLSIM_SURFACE: dict[str, str] = {
                             "constant rows of the noise; a uniform prior short of a bound by rounding has sbmlsim's "
                             "row after the core's)",
     "problem.optimizer_jacobian(x)": "covered (forward sensitivities, the sign of residuals; a failed experiment's "
-                                     "rows 0, as sbmlsim)",
+                                     "rows 0, as sbmlsim; a uniform row's, sbmlsim's difference quotient)",
     "problem.cost_least_square(x)": "covered (the negative log-likelihood / -posterior, inf on failure; sbmlsim's "
                                     "up to constants of the priors, see docs/INTEGRATION.md; sbmlsim's ~5e5 where "
                                     "its uniform density is 0 at a bound)",
@@ -1253,12 +1257,15 @@ SBMLSIM_SURFACE: dict[str, str] = {
                                                              "designs, the default LOGUNIFORM_LHS included, raise; "
                                                              "an algorithm not an enum member (a string) raises",
     "sbmlsim.fit.runner.run_optimization": "replaced by CoreProblem.fit (ptrf multistart); no sbmlsim run files "
-                                           "(_store_run, OptimizationResult.from_directory): the caller writes them",
+                                           "(_store_run, OptimizationResult.from_directory): the caller writes them; "
+                                           "with a uniform prior of density 0 at a bound, only ptrf and trf",
     "sbmlsim.fit.fisher.fisher_information": "covered: fisher_information (matrix on x's scales; a step, "
                                              "sbmlsim's central differences, raises)",
     "sbmlsim.fit.posterior.posterior_laplace": "covered: posterior_laplace, objectives posterior and likelihood "
                                                "(mean, covariance, sd, sbmlsim's problems, write; sbmlsim's rank "
-                                               "test and default 1e-8; a fisher checked as sbmlsim; a step raises)",
+                                               "test and default 1e-8; a fisher checked and its matrix used as "
+                                               "sbmlsim; its refusal where the prior's Hessian reaches density 0, "
+                                               "but for a normal density's underflow; a step raises)",
     "sbmlsim.fit.identifiability.profile_likelihood": "gap: not wrapped; the walk's refits are CoreProblem.fit_start"
                                                       " (held parameters); pktcore::profile has no binding yet",
     "algorithm differential_evolution, losses other than linear": "gap: not in the core",
