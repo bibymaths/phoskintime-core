@@ -70,18 +70,20 @@ def as_float(v) -> float:
 
 
 def misses(value: float, ref: float) -> bool:
-    """``value`` outside the gate tolerance of ``ref``; a non-finite reference only matches itself."""
+    """``value`` outside the gate tolerance of ``ref``; ±inf matches only the same infinity, NaN matches nothing."""
     if value == ref:
         return False
     if not math.isfinite(ref) or not math.isfinite(value):
-        return not (math.isnan(ref) and math.isnan(value))
+        return True
     return not abs(value - ref) <= TOL * max(abs(ref), 1e-300)
 
 
 def compare(table: dict, quantity: str, value: float, ref: float, fail: bool | None = None) -> None:
-    """Count one value in ``table[quantity]``; ``fail``: the verdict when it is not just ``misses(value, ref)``."""
+    """Count one value in ``table[quantity]``. ``fail``: the verdict (``Stats.add`` passes it); without it the
+    comparison is a diagnostic one (a stored file against a rerun), where NaN equals NaN."""
     d = table.setdefault(quantity, {"n": 0, "n_fail": 0, "worst_rel": 0.0, "max_abs_diff": 0.0})
-    fail = misses(value, ref) if fail is None else fail
+    if fail is None:
+        fail = misses(value, ref) and not (math.isnan(value) and math.isnan(ref))
     d["n"] += 1
     if value != ref and math.isfinite(ref) and math.isfinite(value):
         diff = abs(value - ref)
@@ -107,8 +109,8 @@ class Stats:
     """Value-by-value comparison per quantity. ``q``: the verdict (core against the v0.7.4 rerun; where the rerun
     reproduces the stored golden that the core misses, the fail stands). ``stored``: core against the stored golden
     (diagnostic). ``repro``: the rerun against the stored golden. ``diag``: the core at the tighter tolerance (not
-    gated); ``imp``: values the importer (not the core) produced (recorded, not counted). ``norun``: values the rerun
-    could not produce."""
+    gated); ``imp``: values the importer (not the core) produced (recorded, not counted). ``norun``: values without a
+    reference (the rerun gave none, or it is NaN, which says nothing)."""
 
     def __init__(self):
         self.q: dict[str, dict] = {}
@@ -131,6 +133,8 @@ class Stats:
         if ref is not None and stored is not None and not math.isfinite(ref) and math.isfinite(stored):
             ref = None  # the rerun failed for this value: not a reference
         rerun = ref if rerun is None else as_float(rerun)
+        if ref is not None and math.isnan(ref):
+            ref = None  # a NaN reference cannot be matched: not run
         if stored is not None and not diag and not importer:
             compare(self.stored, quantity, core, stored)
             if rerun is None:
@@ -194,6 +198,7 @@ def item(golden: str, stats: Stats | None = None, *, reason: str = "", in_scope:
         out["status"] = status or "not run"
     if stats is not None and stats.norun:
         out["values_without_reference (not run)"] = stats.norun
+        reason = reason or "no reference for some values: the v0.7.4 rerun gave none, or NaN"
     out.update(stored_fields(stats))
     if stats is not None and stats.imp:
         out["importer_values (not counted)"] = stats.imp
@@ -676,6 +681,8 @@ def rows_goldens(case: str, core: Core) -> list[dict]:
 
 def prior_goldens(core: Core) -> list[dict]:
     """``prior_groups/distributive.json``: the prior-off objective and each prior variant PEtab can carry."""
+    import numpy as np
+
     from tests.golden import capture_objective_rows as cr
     from tests.golden import capture_prior_groups as cp
     from phoskintime_core.sbml_import import Unsupported
@@ -684,6 +691,7 @@ def prior_goldens(core: Core) -> list[dict]:
     gold = json.loads((PKT / "tests" / "golden" / name).read_text())
     prob, eff, _ = go.build("rows:distributive", core.work)
     thetas = cr._thetas(prob)
+    same_theta = hashlib.sha256(np.concatenate(thetas).tobytes()).hexdigest() == gold["theta_sha256"]
     rr = gr.prior_groups(prob)
     differ, n_hashes = {}, 0
     for vname, stored in gold["variants"].items():
@@ -746,8 +754,11 @@ def prior_goldens(core: Core) -> list[dict]:
                     add_terms(stats, got, terms_ref, w["objective"], diag=diag)
                     for key in ("term", "nld"):
                         if w.get(key) is not None:  # the reference is the objective's prior term, not Prior.term
+                            # only the mean variant's ``term`` records another quantity than the reference:
+                            # Prior.term divides by n_free, the objective by n. Everywhere else a reproduced
+                            # stored value the core misses stays a fail.
                             stats.add(key, got["prior_term"], terms_ref.get("prior_term"), stored=w[key],
-                                      rerun=r.get(key), stands=False, diag=diag)
+                                      rerun=r.get(key), stands=not (vname == "mean" and key == "term"), diag=diag)
         except Unsupported as exc:
             out.append(refused(label, exc.feature, rerun_only(vname)))
         except ValueError as exc:
@@ -763,6 +774,10 @@ def prior_goldens(core: Core) -> list[dict]:
             out.append(item(label, stats))
         finally:
             prob.prior = shipped
+    for i in out:  # the golden's θ, bit for bit (as objective_rows records it)
+        i["theta_bits_equal_to_golden"] = same_theta
+        if not same_theta and i["in_scope"]:
+            i["status"] = "fail"
     return out
 
 
