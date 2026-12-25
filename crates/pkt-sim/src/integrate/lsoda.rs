@@ -126,7 +126,7 @@ impl Compiled {
     fn jac_norm<const W: usize>(&self, w: &mut Work<W>) -> f64 {
         let mut m = 0.0f64;
         for blk in &self.blocks {
-            lanes::eval::<W>(&blk.inner_jac, &mut w.r);
+            lanes::run::<W>(&blk.inner_jac, &mut w.r);
             let n = blk.states.len();
             let mut rows = vec![[0.0f64; W]; n];
             for (e, &(i, _)) in blk.jent.iter().enumerate() {
@@ -372,7 +372,7 @@ impl Compiled {
                 if o.record_states > 0 {
                     res.step_y.push((res.steps, w.y.clone()));
                 }
-                lanes::eval::<W>(&self.all_tape, &mut w.r);
+                lanes::run::<W>(&self.all_tape, &mut w.r);
                 // outputs inside (t_old, t): the Nordsieck polynomial
                 while ctx.next_out < ctx.times.len() && ctx.times[ctx.next_out] < t && ctx.times[ctx.next_out] > t_old {
                     let to = ctx.times[ctx.next_out];
@@ -390,7 +390,7 @@ impl Compiled {
                         scratch[self.state_regs[i] as usize] = y;
                     }
                     scratch[0] = [to; W];
-                    lanes::eval::<W>(&self.all_tape, &mut scratch);
+                    lanes::run::<W>(&self.all_tape, &mut scratch);
                     res.values.push(ctx.selections.iter().map(|&reg| scratch[reg as usize]).collect());
                     ctx.next_out += 1;
                 }

@@ -106,13 +106,26 @@ pub struct Ins {
 #[derive(Clone, Default)]
 pub struct Tape {
     ins: Vec<Ins>,
+    /// [`regs_used`] of `ins`
+    nreg: usize,
     pub(crate) jit: Option<crate::jit::Code>,
+}
+
+/// Registers a tape reads or writes: one more than its largest index (`d`, `a`, `b`, `c` of every instruction,
+/// used or not), 0 for an empty tape.
+pub fn regs_used(ins: &[Ins]) -> usize {
+    ins.iter().map(|i| i.a.max(i.b).max(i.c).max(i.d) as usize + 1).max().unwrap_or(0)
 }
 
 impl Tape {
     /// The tape of `ins`, without native code.
     pub fn new(ins: Vec<Ins>) -> Tape {
-        Tape { ins, jit: None }
+        let nreg = regs_used(&ins);
+        Tape { ins, nreg, jit: None }
+    }
+    /// Registers the tape uses ([`regs_used`]): a register file for it needs at least this many.
+    pub fn regs(&self) -> usize {
+        self.nreg
     }
     /// The instructions.
     pub fn ins(&self) -> &[Ins] {

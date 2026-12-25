@@ -91,3 +91,47 @@ fn simd_kernels_match_portable_bitwise() {
     }
     eprintln!("kernels checked: W=4 {}, W=2 {}", lanes::isa_name(4), lanes::isa_name(2));
 }
+
+/// A tape that names a register beyond the register file panics in every safe entry point (no read or write out of
+/// bounds), with and without native code.
+mod out_of_range {
+    use pkt_kernels::lanes;
+    use pkt_kernels::tape::{Ins, TOp, Tape};
+
+    fn tape() -> Vec<Ins> {
+        vec![Ins { op: TOp::Add, d: 9, a: 0, b: 1, c: 0 }]
+    }
+
+    #[test]
+    #[should_panic(expected = "uses 10 registers")]
+    fn eval_one_lane() {
+        lanes::eval::<1>(&tape(), &mut [[1.0]; 4]);
+    }
+
+    #[test]
+    #[should_panic(expected = "uses 10 registers")]
+    fn eval_eight_lanes() {
+        lanes::eval::<8>(&tape(), &mut [[1.0; 8]; 4]);
+    }
+
+    #[test]
+    #[should_panic(expected = "uses 10 registers")]
+    fn eval_portable() {
+        lanes::eval_portable::<2>(&tape(), &mut [[1.0; 2]; 4]);
+    }
+
+    #[test]
+    #[should_panic(expected = "uses 10 registers")]
+    fn run_without_code() {
+        lanes::run::<1>(&Tape::new(tape()), &mut [[1.0]; 4]);
+    }
+
+    #[test]
+    fn exactly_enough_registers() {
+        let mut r = [[1.0]; 10];
+        lanes::run::<1>(&Tape::new(tape()), &mut r);
+        assert_eq!(r[9][0], 2.0);
+        assert_eq!(pkt_kernels::tape::regs_used(&tape()), 10);
+        assert_eq!(pkt_kernels::tape::regs_used(&[]), 0);
+    }
+}

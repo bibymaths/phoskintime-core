@@ -60,8 +60,11 @@ fn from_env() -> bool {
     let off = std::env::var("PKTCORE_JIT")
         .map(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"))
         .unwrap_or(false);
-    SWITCH.store(if off { 1 } else { 2 }, Ordering::Relaxed);
-    !off
+    // only if still unknown: a `set_enabled` that ran meanwhile wins
+    match SWITCH.compare_exchange(0, if off { 1 } else { 2 }, Ordering::Relaxed, Ordering::Relaxed) {
+        Ok(_) => !off,
+        Err(now) => now == 2,
+    }
 }
 
 /// Switch the JIT on or off for the whole process (models compiled while it is off get no native code; tapes with
@@ -110,14 +113,16 @@ impl Code {
 }
 
 /// Compile every non-empty tape of `tapes` into one native module and attach the code to it (replacing code it
-/// had). Errors: the JIT is not built in, a register index too large for a 32-bit offset, or a Cranelift error; then
-/// no tape is changed.
+/// had). Errors: the JIT is not built in, a register index too large for a 32-bit offset, or a Cranelift error or
+/// panic; then no tape is changed.
 pub fn compile(tapes: &mut [&mut Tape]) -> Result<Stats, String> {
     #[cfg(all(feature = "jit", target_arch = "x86_64"))]
     {
         let t0 = std::time::Instant::now();
         let ins: Vec<&[crate::tape::Ins]> = tapes.iter().map(|t| t.ins()).collect();
-        let (codes, mut stats) = imp::compile(&ins)?;
+        // a Cranelift panic (e.g. a host it does not support) is an error too: the tapes stay on the interpreter
+        let (codes, mut stats) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| imp::compile(&ins)))
+            .map_err(|_| "jit: Cranelift panicked while compiling".to_string())??;
         for (t, c) in tapes.iter_mut().zip(codes) {
             t.jit = c;
         }
@@ -159,7 +164,8 @@ mod imp {
         fn drop(&mut self) {
             if let Some(m) = self.0.take() {
                 // SAFETY: the last `Arc<Owner>` is going away, so no `Code` (each holds one) can call into the
-                // module any more, and none is running (a running call borrows its `Code`).
+                // module any more, and none is running (a running call borrows its `Code`); or `compile` failed
+                // before any `Code` was made (the owner is then dropped as a plain value).
                 unsafe { m.free_memory() };
             }
         }
@@ -271,7 +277,9 @@ mod imp {
             ("unwind_info", "false"),
         ];
         let jb = JITBuilder::with_flags(&flags, default_libcall_names()).map_err(err)?;
-        let mut module = JITModule::new(jb);
+        // owned from the start, so an error below frees the module's memory (`Owner::drop`)
+        let mut owner = Owner(Some(JITModule::new(jb)));
+        let module = owner.0.as_mut().expect("just made");
         let mut ctx: Context = module.make_context();
         let mut fctx = FunctionBuilderContext::new();
         let mut sig = module.make_signature();
@@ -330,7 +338,7 @@ mod imp {
                     .collect()
             })
             .collect();
-        let owner = Arc::new(Owner(Some(module)));
+        let owner = Arc::new(owner);
         let codes = tapes
             .iter()
             .zip(fns)

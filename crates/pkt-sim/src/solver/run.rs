@@ -156,7 +156,7 @@ impl Compiled {
                 // no event fires in the rest phase: refuse one whose trigger holds under the pre-equilibration
                 // constants at t0 (its state across the switch is not modelled)
                 for ev in &self.events {
-                    lanes::eval::<W>(&ev.time_tape, &mut w.r);
+                    lanes::run::<W>(&ev.time_tape, &mut w.r);
                     let te = w.r[ev.time_reg as usize];
                     if te.iter().any(|&te| match ev.kind {
                         TriggerKind::Rising => te <= t0,
@@ -174,7 +174,7 @@ impl Compiled {
         // event times per lane
         let mut ev_time: Vec<[f64; W]> = Vec::with_capacity(self.events.len());
         for ev in &self.events {
-            lanes::eval::<W>(&ev.time_tape, &mut w.r);
+            lanes::run::<W>(&ev.time_tape, &mut w.r);
             ev_time.push(w.r[ev.time_reg as usize]);
         }
         let tend = times.last().copied().unwrap_or(t0);
@@ -497,7 +497,7 @@ impl Compiled {
         // values of every due event from the state before any of them (use values from trigger time)
         let mut vals: Vec<Vec<[f64; W]>> = Vec::new();
         for ev in &self.events {
-            lanes::eval::<W>(&ev.value_tape, &mut w.r);
+            lanes::run::<W>(&ev.value_tape, &mut w.r);
             vals.push(ev.assign.iter().map(|&(_, v)| w.r[v as usize]).collect());
         }
         for (e, ev) in self.events.iter().enumerate() {
@@ -582,7 +582,7 @@ impl Compiled {
         for &(i, _) in &pre.constants {
             w.r[self.const_regs[i] as usize] = c_run[i];
         }
-        lanes::eval::<W>(&self.const_tape, &mut w.r);
+        lanes::run::<W>(&self.const_tape, &mut w.r);
         self.refresh(w);
     }
 }

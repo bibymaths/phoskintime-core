@@ -728,6 +728,11 @@ pub(crate) fn check(method: Method, tab: Option<&Tableau>, c: &Controller) -> Re
             return Err(CoreError::Input(format!("constant step {h} must be positive")));
         }
     }
+    if let Some(h) = c.dtmax {
+        if h.is_nan() || h <= 0.0 {
+            return Err(CoreError::Input(format!("controller.dtmax {h} must be positive (method {})", method.name())));
+        }
+    }
     Ok(())
 }
 
