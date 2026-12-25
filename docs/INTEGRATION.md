@@ -31,8 +31,115 @@ These come from that session's reading of the code and git history. It ran nothi
 
 ## Needs: phoskintime-core as PhosKinTime's default backend (owner direction 2026-12-24)
 
-- PyO3 + maturin bindings, with a surface that matches the sbmlsim / sbmlsim-core calls PhosKinTime makes. sbmlsim stays available as the fallback.
+- PyO3 + maturin bindings, with a surface that matches the sbmlsim / sbmlsim-core calls PhosKinTime makes. sbmlsim stays available as the fallback. **Built** for the fit side (2026-12-25): see the next section.
 - Call-site map: below. A per-site replaceability list for roadrunner, AMICI and pyPESTO (drop-in / needs-feature / keep) has been asked of the PhosKinTime session (2026-12-24).
+
+## The Python bindings, and what PhosKinTime would change to use them
+
+Nothing in PhosKinTime is changed from here. This section says what exists in this repository and what a later
+PhosKinTime change would do. The call sites come from reading PhosKinTime v0.7.4 (`aed9450`) and the SciPy engine
+(`fit/fit_scipy.py`) of the current PhosKinTime checkout; nothing of PhosKinTime was run.
+
+### What exists
+
+- **Build.** The crate `crates/pkt-py` (PyO3 0.30, `abi3-py311`) and the root `pyproject.toml` (maturin). The
+  wheel holds `phoskintime_core` with the compiled module `phoskintime_core._core`. It is one wheel for CPython 3.11
+  and later; PhosKinTime requires 3.14. Commands: `maturin build --release` (a wheel in `target/wheels/`) or
+  `maturin develop --release`. Only Linux was built; wasm is out of scope. A wheel built on a newer glibc is tagged
+  for it (`manylinux_2_39` here), so wheels for release need a manylinux container (release workflow, not written).
+- **Runtime dependency.** NumPy. The exporter modules import python-libsbml themselves when called, as before;
+  libsbml is not a dependency of the package.
+- **`phoskintime_core._core.Problem`.** Load with `Problem.from_json(text)` / `Problem.from_file(path)`; it pickles as
+  its problem document.
+  - Properties: `n_x`, `n_residuals`, `n_measurements`, `parameter_ids`, `parameter_scales`, `table_ids`,
+    `x_nominal`, `bounds`, `bounds_linear`, `nominal_linear`, `observable_ids`, `state_ids`, `experiments`, `t0`,
+    `reference`.
+  - Methods: `to_scale` / `from_scale`, `residuals(x)`, `jacobian(x)` and `residuals_and_jacobian(x)` (forward
+    sensitivities), `evaluate(x)` (residuals, `data_cost`, `prior_cost`, `cost`, `nll`, `data_by_observable`),
+    `simulate(x, selections=, times=, experiments=)`, `fit(starts, threads=, optimizer=, ptrf_structure=, ftol=,
+    xtol=, gtol=, max_nfev=, max_iter=)`, `fit_start(x0, held=)`, `laplace(x)`, `posterior_json(x)`.
+  - Every call takes `rtol`, `atol`, `method` and `max_steps`. The defaults are the fit's (KenCarp5, 1e-8 / 1e-10,
+    optimizer `ptrf`).
+  - Its numbers equal the Rust API's and the CLI's bit for bit: `python/tests` compares against `pktcore eval`,
+    `pktcore fit`, `pktcore run` and `pktpy_dump`.
+- **Errors.** `CoreError` and its subclasses `UnsupportedError`, `InvalidError`, `SolveFailedError` and
+  `InputError`, with the core's messages. A failed start in `fit` is a result with status `failed`, not an
+  exception.
+- **The GIL and threads.** The GIL is released during every Rust call. A `Problem` is immutable and can be shared by
+  Python threads. `fit(threads=n)` runs its starts on Rust threads. No thread outlives a call, so a process can fork
+  between calls.
+- **`phoskintime_core.backend`.** sbmlsim's problem surface over a core `Problem`. It is listed in
+  `backend.SBMLSIM_SURFACE`.
+  - `load_core(problem.json)` and `load_petab(v1_dir)` return `(CoreProblem, Settings)`, as `load_sbmlsim` returns
+    `(problem, settings)`. `load_petab` goes through `petab_import.from_petab`, which needs libsbml.
+  - `CoreProblem` has `parameters` (`pid`, `lower_bound`, `upper_bound`, a writable `start_value`), `pids`,
+    `bounds`, `opid`, `initialize(settings)`, `to_scale`, `from_scale`, `residuals`, `optimizer_jacobian`,
+    `cost_least_square`, `_last_evaluation_failed`, `start_values` and `prior_correlation`.
+  - The core's own calls: `fit` (starts in model units, clipped into the box as the SciPy engine does), `fit_start`
+    (held parameters), `evaluate` and `simulate`.
+  - `fisher_information(problem, settings, ps, ...)` and `posterior_laplace(problem, settings, ps, ...)` take
+    sbmlsim's arguments. The second gives `mean`, `covariance`, `standard_deviations`, `pids`, `k`, `problems` and
+    `write(path)`, which writes sbmlsim's `posterior.json`.
+  - `Settings` has sbmlsim's field names (`objective`, `relative_tolerance`, `absolute_tolerance`,
+    `loss_function`, `residual`), so `dataclasses.replace` works on it. sbmlsim's own `FitSettings` objects are
+    read by attribute.
+
+### What PhosKinTime would change (a PhosKinTime change, not made here)
+
+1. **A config key and the fallback.**
+   - The key: `fit_engine = "core"`, or a `backend` key beside `fit_engine`.
+   - Fall back to sbmlsim when `import phoskintime_core.backend` raises `ImportError` (the compiled module is not
+     installed).
+   - Also fall back when `load_petab` raises `UnsupportedError`: the importer refuses, by name, what the core does
+     not implement. The fallback should be logged with the message.
+2. **The SciPy engine** (`fit/fit_scipy.py`). In `_prepared`, `load_sbmlsim(yaml)` becomes
+   `backend.load_petab(folder / PETAB_V1)`. `problem.initialize(settings)`, `bounds`, `to_scale`, `from_scale`,
+   `residuals`, `optimizer_jacobian` and `cost_least_square` are then used unchanged (the backend tests run SciPy's
+   `least_squares` this way). The Jacobian becomes exact (forward sensitivities) instead of a difference quotient.
+   Two calls still need sbmlsim's problem:
+   - `problem.start_values(n, sampling=, seed=)`: sbmlsim's random designs are not reproduced, only `start`.
+   - `_store_run(problem=...)`, which writes the run file.
+3. **A core fit engine** (`fit/fit_core.py` in `fit.ENGINES`, with `fit`, `unsupported` and `RUNS_DIR`):
+   - `write_problem` as now;
+   - `backend.load_petab`;
+   - starts from sbmlsim's `start_values` (so start k is the same point in every engine);
+   - `CoreProblem.fit(starts, threads=cores, ftol=, xtol=, gtol=, max_nfev=)` with `lsq_options`;
+   - each start written in the sbmlsim run-file format (`x0`, `x` by pid; `values` per start gives the fitted point
+     in model units);
+   - `score_repeats` unchanged.
+   - `budget_exhausted` maps from status `limit`.
+4. **Profiles** (`uncertainty/profile_walk.py`).
+   - `_load` uses `initialize`, `parameters` and `to_scale`, which are covered.
+   - `_refit` can keep SciPy and pass `jac=problem.optimizer_jacobian` instead of `diff_step`, or call
+     `problem.fit_start(start, held=[index])`, the core's TRF with the parameter held.
+   - sbmlsim's `profile_likelihood` (the non-walk path) has no counterpart in the bindings.
+5. **Laplace and empirical Bayes** (`posterior_sbmlsim.py`, `empirical_bayes_sbmlsim.py`). Import
+   `fisher_information` and `posterior_laplace` from `phoskintime_core.backend` and pass a problem from
+   `load_petab`. The `ParameterSet` (values by pid) is read as it is. The fit inside empirical Bayes is item 3.
+6. **Test the switch.** Compare the core engine against the sbmlsim engine on the G3 data sets before making it the
+   default.
+
+### Gaps, and what to check when switching
+
+- **Not covered by the bindings:**
+  - a simulator without a problem document. The seam behind `sim/simulate_sbml.py` `SbmlModel` (set_parameters,
+    start, simulate, rates, values, steady_state; `Compiled` with `rhs`, `state_jacobian`, `values_at`) has no
+    binding: `Problem.simulate` needs a problem;
+  - sbmlsim's start designs;
+  - run-file writing;
+  - `profile_likelihood`;
+  - `differential_evolution`, robust losses and the `relative` residual;
+  - a time limit (`fit_timeout`);
+  - scans, Sobol / Morris (`pktcore::scan`, `pktcore::gsa`) and bands;
+  - adjoint gradients.
+- **To verify against sbmlsim** (sbmlsim was not read for this):
+  - that sbmlsim's optimizer space is the PEtab parameter scale that `to_scale` uses;
+  - what sbmlsim's `residuals` returns for a failed simulation (the backend returns NaN and sets
+    `_last_evaluation_failed`);
+  - that its `LIKELIHOOD` objective is the data rows alone (the backend drops the prior rows);
+  - the scale of its Fisher matrix (the backend's is on x's scales).
+- **Objective.** A `likelihood` fit or Laplace of a problem that has priors is refused: the core fits and curves
+  every residual row of the problem. Export such a problem without priors instead.
 
 ## Where PhosKinTime calls its numerical stacks (PhosKinTime session, HEAD `274f7cb`, from reading code only)
 
