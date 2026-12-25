@@ -230,6 +230,8 @@ pub(crate) const NO_TAN: u32 = u32::MAX;
 pub struct Compiled {
     /// unique per compilation (a clone keeps it): which model a recorded forward run (`sens::Forward1`) was made by
     pub(crate) id: u64,
+    /// the structural supports of the constants' sensitivity directions (`sens::direction_supports`), on first use
+    pub(crate) supports: std::sync::OnceLock<Vec<Option<Vec<u32>>>>,
     /// the register file layout: named symbols and literals
     pub regs: Regs,
     /// constant (parameter) ids in model order; the index used for constant values and overrides
