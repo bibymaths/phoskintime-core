@@ -262,6 +262,9 @@ pub struct Compiled {
     pub(crate) const_tape: Tape,
     pub(crate) time_tape: Tape,
     pub(crate) all_tape: Tape,
+    /// `time_tape`, then every block's `inner_val` and `post` in block order: the same instructions in the same
+    /// order as running them one by one (`Compiled::eval_at`), one call
+    pub(crate) eval_tape: Tape,
     /// reaction ids (model order) and their rate registers: outputs only (`reg_of(id)`), see `flux_tape`
     pub reaction_ids: Vec<String>,
     /// register of each reaction's rate, in `reaction_ids` order (consecutive registers)
@@ -343,6 +346,7 @@ impl Compiled {
             &mut self.const_tape,
             &mut self.time_tape,
             &mut self.all_tape,
+            &mut self.eval_tape,
             &mut self.flux_tape,
             &mut self.rest_ia_tape,
         ];
@@ -359,6 +363,7 @@ impl Compiled {
             &mut self.const_tape,
             &mut self.time_tape,
             &mut self.all_tape,
+            &mut self.eval_tape,
             &mut self.flux_tape,
             &mut self.rest_ia_tape,
             &mut self.time_adj,
