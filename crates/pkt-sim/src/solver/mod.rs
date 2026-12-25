@@ -1,7 +1,7 @@
 //! Compilation of a model and its integration: blocks in topological order, an L-stable SDIRK method with error
 //! control over the worst lane, stops at outputs, breakpoints and event times.
 //!
-//! The method is the 5-stage, order-4 SDIRK of Hairer and Wanner (Solving ODEs II, Table 6.5; γ = 1/4,
+//! The method is the 5-stage, order-4 SDIRK (γ = 1/4,
 //! L-stable, stiffly accurate, embedded order 3), the one #110's prototype used. A stage `Y = r + g f(t_s, Y)`
 //! (g = hγ) is solved block by block: each block is the set of states of one strongly connected component, with the
 //! states of earlier blocks already known. Newton with the exact block Jacobian `M = I - g J`; a block that is

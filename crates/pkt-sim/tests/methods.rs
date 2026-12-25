@@ -224,7 +224,7 @@ fn radau_bdf_accuracy_and_convergence() {
     }
 }
 
-/// Robertson's stiff chemical kinetics (Hairer & Wanner II, IV.1): mass is conserved; reference values at t = 40
+/// The classic three-species stiff chemical kinetics benchmark (ROBER): mass is conserved; reference values at t = 40
 /// from the literature (y1 = 0.7158270687, y3 = 0.2841637457).
 #[test]
 fn stiff_robertson_all_implicit() {

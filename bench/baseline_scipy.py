@@ -18,7 +18,7 @@ What it runs, all on the problem the shipped fit runs on:
    whole vector sbmlsim-core's trust region minimises (weighted data residuals, noise-scale rows, prior rows).
    A failed evaluation keeps the engine's own finite penalty (as the engine's fit does) and is counted.
 3. Jacobian (``--jac``):
-   - ``grouped`` (default): forward differences with column grouping (Curtis-Powell-Reid) on the structure read from
+   - ``grouped`` (default): forward differences with column grouping (columns with no common row share an evaluation) on the structure read from
      the SBML dependency graph (``bench_jacobian.structure``), the engine's own step ``1e-3 * max(1, |x|)`` turned
      into the bounds as SciPy does (``bench_jacobian.steps_of``; reproduced to 6e-14 against
      ``optimizer_jacobian``), all group points in one batch of the engine. G + 1 simulations instead of n + 1.

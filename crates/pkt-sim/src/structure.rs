@@ -2,7 +2,7 @@
 //! strongly connected components of that graph (the blocks) and their topological order.
 
 /// Strongly connected components of a directed graph (`adj[i]`: the nodes `i` depends on), in an order where
-/// every component comes after the components it depends on. Iterative Tarjan.
+/// every component comes after the components it depends on. One iterative, stack-based depth-first pass.
 pub fn sccs(adj: &[Vec<usize>]) -> Vec<Vec<usize>> {
     let n = adj.len();
     let mut index = vec![usize::MAX; n];
@@ -57,7 +57,7 @@ pub fn sccs(adj: &[Vec<usize>]) -> Vec<Vec<usize>> {
             }
         }
     }
-    // Tarjan emits a component only after every component it reaches (depends on): already dependency-first
+    // the pass emits a component only after every component it reaches (depends on): already dependency-first
     out
 }
 
