@@ -20,12 +20,18 @@
 //! 3. the SVD of the `k x n` triangle `R = U_R S V_Rᵀ` (faer), so `s = S`, `V = V_R`,
 //!    `uf = U_Rᵀ (Qᵀ f_aug)[..k]`.
 //!
+//! With [`Structure::Auto`] (or [`Structure::Forced`]) a block-angular `J_aug` is factored on its structure instead
+//! ([`crate::block`]: block QRs and per-block Jacobi SVDs, no SVD of `R`) whenever that is worth it and full rank is
+//! certain; otherwise the factorisation is the dense one above, unchanged.
+//!
 //! The diagonal block is part of the staircase (its row `j` has one nonzero, in column `j`), so it costs each later
 //! reflector one row: about `2 n³ / 3` flops for all of them, where folding it into `R` with plane rotations costs
 //! about `n³`. `R` is kept: the quadratic model `‖J_aug p‖²` of the trust-region step is `‖R p‖²`
 //! (`R_augᵀ R_aug = J_hᵀ J_h + diag(diag_h)`), `O(n²)` instead of `O(m n)`.
 
+use crate::block::{BlockFactor, Outcome};
 use crate::kernels;
+use crate::Structure;
 use faer::linalg::svd::{svd, svd_scratch, ComputeSvdVectors};
 use faer::{dyn_stack::MemBuffer, dyn_stack::MemStack, Mat, Par};
 
@@ -68,39 +74,104 @@ pub struct AugFactor {
     rows: usize,
     /// multiply-adds of the last QR (reflector applications), for benchmarks
     pub qr_flops: u64,
+    // the structured path
+    structure: Structure,
+    blk: Option<Box<BlockFactor>>,
+    structured: bool,
+    outcome: Option<Outcome>,
+    dense_ready: bool,
 }
 
 impl AugFactor {
-    /// Workspace for an `m x n` Jacobian; `augmented`: with the diagonal block (the bounded TRF).
+    /// Workspace for an `m x n` Jacobian; `augmented`: with the diagonal block (the bounded TRF). Always the dense
+    /// factorisation ([`Structure::Dense`]).
     pub fn new(m: usize, n: usize, augmented: bool) -> Self {
+        Self::with_structure(m, n, augmented, Structure::Dense)
+    }
+
+    /// Workspace for an `m x n` Jacobian with the given structure choice. The dense workspace is allocated at the
+    /// first dense factorisation (immediately for [`Structure::Dense`]).
+    pub fn with_structure(m: usize, n: usize, augmented: bool, structure: Structure) -> Self {
         let k = if augmented { n } else { m.min(n) };
-        let max_rows = m + if augmented { n } else { 0 };
-        let mem = MemBuffer::new(svd_scratch::<f64>(k, n, ComputeSvdVectors::Thin, ComputeSvdVectors::Thin, Par::Seq, Default::default()));
-        AugFactor {
+        let mut fac = AugFactor {
             m,
             n,
             augmented,
             k,
-            s: vec![0.0; k],
-            v: Mat::zeros(n, k),
-            uf: vec![0.0; k],
-            r: vec![0.0; k * n],
-            a: vec![0.0; max_rows * n],
-            qtf: vec![0.0; max_rows],
-            lead: vec![0; m],
-            pos: vec![0; m],
-            start: vec![0; n + 2],
-            next: vec![0; n + 1],
-            first: vec![0; n],
-            last: vec![0; n],
-            active: Vec::with_capacity(n),
-            c: vec![0.0; k],
-            u: Mat::zeros(k, k),
-            sd: faer::diag::Diag::zeros(k),
-            mem,
+            s: Vec::new(),
+            v: Mat::zeros(0, 0),
+            uf: Vec::new(),
+            r: Vec::new(),
+            a: Vec::new(),
+            qtf: Vec::new(),
+            lead: Vec::new(),
+            pos: Vec::new(),
+            start: Vec::new(),
+            next: Vec::new(),
+            first: Vec::new(),
+            last: Vec::new(),
+            active: Vec::new(),
+            c: Vec::new(),
+            u: Mat::zeros(0, 0),
+            sd: faer::diag::Diag::zeros(0),
+            mem: MemBuffer::new(faer::dyn_stack::StackReq::empty()),
             rows: 0,
             qr_flops: 0,
+            structure,
+            blk: None,
+            structured: false,
+            outcome: None,
+            dense_ready: false,
+        };
+        if structure == Structure::Dense {
+            fac.alloc_dense();
         }
+        fac
+    }
+
+    /// The dense workspace (sized once).
+    fn alloc_dense(&mut self) {
+        if self.dense_ready {
+            return;
+        }
+        self.dense_ready = true;
+        let (m, n, k) = (self.m, self.n, self.k);
+        let max_rows = m + if self.augmented { n } else { 0 };
+        self.mem = MemBuffer::new(svd_scratch::<f64>(k, n, ComputeSvdVectors::Thin, ComputeSvdVectors::Thin, Par::Seq, Default::default()));
+        self.s = vec![0.0; k];
+        self.v = Mat::zeros(n, k);
+        self.uf = vec![0.0; k];
+        self.r = vec![0.0; k * n];
+        self.a = vec![0.0; max_rows * n];
+        self.qtf = vec![0.0; max_rows];
+        self.lead = vec![0; m];
+        self.pos = vec![0; m];
+        self.start = vec![0; n + 2];
+        self.next = vec![0; n + 1];
+        self.first = vec![0; n];
+        self.last = vec![0; n];
+        self.active = Vec::with_capacity(n);
+        self.c = vec![0.0; k];
+        self.u = Mat::zeros(k, k);
+        self.sd = faer::diag::Diag::zeros(k);
+    }
+
+    /// The structure choice.
+    pub fn structure(&self) -> Structure {
+        self.structure
+    }
+    /// Whether the last factorisation is the structured one ([`crate::block`]); the accessors [`Self::s`],
+    /// [`Self::v_col`], [`Self::uf`], [`Self::r_row`] and [`Self::rows`] describe the last dense factorisation.
+    pub fn is_structured(&self) -> bool {
+        self.structured
+    }
+    /// The structured workspace and result (after a structured attempt).
+    pub fn block(&self) -> Option<&BlockFactor> {
+        self.blk.as_deref()
+    }
+    /// What the last structured attempt gave (`None`: none made, [`Structure::Dense`]).
+    pub fn outcome(&self) -> Option<Outcome> {
+        self.outcome
     }
 
     /// Number of singular values (`n` with the diagonal block, else `min(m, n)`).
@@ -130,6 +201,9 @@ impl AugFactor {
 
     /// `‖J_aug p‖²` as `‖R p‖²`.
     pub fn model_sq(&self, p: &[f64]) -> f64 {
+        if self.structured {
+            return self.blk.as_ref().expect("structured").model_sq(p);
+        }
         let n = self.n;
         let mut q = 0.0;
         for i in 0..self.k {
@@ -142,6 +216,9 @@ impl AugFactor {
 
     /// `(J_aug p)ᵀ (J_aug q)` as `(R p)ᵀ (R q)`.
     pub fn model_dot(&self, p: &[f64], q: &[f64]) -> f64 {
+        if self.structured {
+            return self.blk.as_ref().expect("structured").model_dot(p, q);
+        }
         let n = self.n;
         let mut acc = 0.0;
         for i in 0..self.k {
@@ -152,8 +229,30 @@ impl AugFactor {
     }
 
     /// Factor `J_aug` for the row-major `m x n` Jacobian `jac`, the column scaling `d`, the diagonal `diag_h`
-    /// (`Some` exactly when the workspace is augmented; entries `>= 0`) and the residuals `f`.
+    /// (`Some` exactly when the workspace is augmented; entries `>= 0`) and the residuals `f`: on the block structure
+    /// when the structure choice allows it and the attempt succeeds ([`Self::is_structured`]), else densely.
     pub fn factor(&mut self, jac: &[f64], d: &[f64], diag_h: Option<&[f64]>, f: &[f64]) -> Result<(), FactorError> {
+        self.check(jac, d, diag_h, f)?;
+        if self.structure != Structure::Dense {
+            let (m, n, aug) = (self.m, self.n, self.augmented);
+            let blk = self.blk.get_or_insert_with(|| Box::new(BlockFactor::new(m, n, aug)));
+            let o = blk.factor(jac, d, diag_h, f, self.structure == Structure::Forced);
+            self.outcome = Some(o);
+            if o == Outcome::Structured {
+                self.structured = true;
+                return Ok(());
+            }
+        }
+        self.dense(jac, d, diag_h, f)
+    }
+
+    /// [`Self::factor`] with the dense factorisation whatever the structure choice.
+    pub fn factor_dense(&mut self, jac: &[f64], d: &[f64], diag_h: Option<&[f64]>, f: &[f64]) -> Result<(), FactorError> {
+        self.check(jac, d, diag_h, f)?;
+        self.dense(jac, d, diag_h, f)
+    }
+
+    fn check(&self, jac: &[f64], d: &[f64], diag_h: Option<&[f64]>, f: &[f64]) -> Result<(), FactorError> {
         let (m, n) = (self.m, self.n);
         assert_eq!(jac.len(), m * n);
         assert_eq!(d.len(), n);
@@ -167,6 +266,14 @@ impl AugFactor {
                 return Err(FactorError::NonFinite);
             }
         }
+        Ok(())
+    }
+
+    /// The dense factorisation (module docs), inputs checked.
+    fn dense(&mut self, jac: &[f64], d: &[f64], diag_h: Option<&[f64]>, f: &[f64]) -> Result<(), FactorError> {
+        self.structured = false;
+        self.alloc_dense();
+        let (m, n) = (self.m, self.n);
 
         // 1. leading column of each row of J diag(d) (n: zero row), counting sort with the diagonal rows
         let start = &mut self.start;
@@ -299,7 +406,7 @@ impl AugFactor {
 
 /// A Householder reflector `H = I - tau v vᵀ` with `H x = beta e_1` (LAPACK's `dlarfg`): on return `x[1..]` holds
 /// `v[1..]` (`v[0] = 1`); returns `(beta, tau)`. `tau = 0` (H = I) when `x[1..]` is zero.
-fn householder(x: &mut [f64]) -> (f64, f64) {
+pub(crate) fn householder(x: &mut [f64]) -> (f64, f64) {
     let alpha = x[0];
     if x.len() == 1 {
         return (alpha, 0.0);

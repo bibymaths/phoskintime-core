@@ -4,8 +4,9 @@
 //! NaN, else the first minimum), `np.min` / `np.max` propagate NaN.
 //!
 //! The quadratic model of `build_quadratic_1d` and `evaluate_quadratic` is evaluated with the triangular factor of
-//! the augmented Jacobian (`‖J_h s‖² + sᵀ diag(diag_h) s = ‖R s‖²`, see [`crate::factor`]) instead of `J_h` and
-//! `diag_h`: the same quantities, rounded differently.
+//! the augmented Jacobian (`‖J_h s‖² + sᵀ diag(diag_h) s = ‖R s‖²`, see [`crate::factor`]; on the block structure
+//! when the factorisation is structured, [`crate::block`]) instead of `J_h` and `diag_h`: the same quantities,
+//! rounded differently.
 
 use crate::factor::AugFactor;
 use crate::kernels::{axpy, dot, nrm2};
@@ -86,8 +87,13 @@ pub fn intersect_trust_region(x: &[f64], s: &[f64], delta: f64) -> Result<(f64, 
 }
 
 /// `solve_lsq_trust_region(n, m, uf, s, V, Delta, initial_alpha=alpha)` with `rtol = 0.01`, `max_iter = 10`:
-/// writes the step into `p` and returns `(alpha, n_iter)`. `m` is the number of residuals (SciPy passes the
+/// writes the step into `p` and returns `Some((alpha, n_iter))`. `m` is the number of residuals (SciPy passes the
 /// Jacobian's, not the augmented matrix's). `suf` and `w` are scratch of length `k`.
+///
+/// On a structured factorisation ([`AugFactor::is_structured`]) the same control flow runs on the block structure
+/// ([`crate::block`]); it returns `None` when it meets an intermediate it does not take (a non-positive or non-finite
+/// `alpha`, a non-finite step): the caller then factors densely ([`AugFactor::factor_dense`]) and calls again. On a
+/// dense factorisation it always returns `Some`.
 #[allow(clippy::too_many_arguments)] // SciPy's arguments, in its order
 pub fn solve_lsq_trust_region(
     n: usize,
@@ -98,7 +104,10 @@ pub fn solve_lsq_trust_region(
     p: &mut [f64],
     suf: &mut [f64],
     w: &mut [f64],
-) -> (f64, usize) {
+) -> Option<(f64, usize)> {
+    if fac.is_structured() {
+        return fac.block().expect("structured").solve_lsq_trust_region(delta, initial_alpha, p);
+    }
     let (s, uf) = (fac.s(), fac.uf());
     let k = s.len();
     let rtol = 0.01;
@@ -126,7 +135,7 @@ pub fn solve_lsq_trust_region(
         v_times(fac, &w[..k], p);
         p.iter_mut().for_each(|v| *v = -*v);
         if norm(p) <= delta {
-            return (0.0, 0);
+            return Some((0.0, 0));
         }
     }
     let mut alpha_upper = norm(&suf[..k]) / delta;
@@ -165,7 +174,7 @@ pub fn solve_lsq_trust_region(
     p.iter_mut().for_each(|v| *v = -*v);
     let scale = delta / norm(p);
     p.iter_mut().for_each(|v| *v *= scale);
-    (alpha, it + 1)
+    Some((alpha, it + 1))
 }
 
 /// `p = V w`.
