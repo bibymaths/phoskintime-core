@@ -1,0 +1,225 @@
+//! The JIT's code against the one-lane interpreter (`lanes::eval::<1>`, the reference) and the portable kernel,
+//! on random tapes over every operation: special values (NaN, ±0, ±inf, subnormals, huge and tiny), aliasing
+//! (destinations that are operands, symbol registers overwritten and read again, inputs overwritten), short tapes
+//! and long ones (several chunks, reads far behind the forwarding window). The whole register file is compared
+//! after every tape: the same bits as the interpreter, NaN payloads and signs included (+0 and -0 differ); against
+//! the portable kernel the lane kernels' contract (a NaN where it has one). Only with the `jit` feature on x86-64.
+#![cfg(all(feature = "jit", target_arch = "x86_64"))]
+use pkt_kernels::tape::{Ins, TOp, Tape};
+use pkt_kernels::{jit, lanes};
+
+struct Rng(u64);
+impl Rng {
+    fn next(&mut self) -> u64 {
+        // SplitMix64
+        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^ (z >> 31)
+    }
+    fn below(&mut self, n: u64) -> u64 {
+        self.next() % n
+    }
+    fn value(&mut self) -> f64 {
+        match self.below(20) {
+            0 => f64::NAN,
+            1 => -f64::NAN,
+            2 => f64::from_bits(0x7ff8_0000_0000_1234), // a quiet NaN with a payload
+            3 => 0.0,
+            4 => -0.0,
+            5 => f64::INFINITY,
+            6 => f64::NEG_INFINITY,
+            7 => 1.0,
+            8 => -1.0,
+            9 => f64::from_bits(1),                  // smallest subnormal
+            10 => -f64::MIN_POSITIVE / 3.0,          // subnormal
+            11 => f64::MAX,
+            12 => (self.below(7) as f64) - 3.0,       // small integers: pow's exact exponents 1, 2, 3
+            13 => 0.5,
+            14 => f64::from_bits(0xfff0_0000_0000_0001), // a signalling NaN, negative
+            _ => (self.next() as f64 / u64::MAX as f64 - 0.5) * 10f64.powi(self.below(13) as i32 - 6),
+        }
+    }
+}
+
+const OPS: [TOp; 34] = [
+    TOp::Copy, TOp::Add, TOp::Sub, TOp::Mul, TOp::Div, TOp::Neg, TOp::Pow, TOp::Exp, TOp::Ln, TOp::Log10,
+    TOp::Sqrt, TOp::Abs, TOp::Sign, TOp::Floor, TOp::Ceil, TOp::Sin, TOp::Cos, TOp::Tan, TOp::Sinh, TOp::Cosh,
+    TOp::Tanh, TOp::Min, TOp::Max, TOp::Lt, TOp::Leq, TOp::Gt, TOp::Geq, TOp::Eq, TOp::Neq, TOp::And, TOp::Or,
+    TOp::Xor, TOp::Not, TOp::Select,
+];
+
+/// A random tape of `len` instructions over `nreg` registers. `alias`: destinations anywhere (inputs, operands of
+/// the same instruction, registers read before); else fresh destinations above the `nin` inputs, read later.
+fn tape(rng: &mut Rng, len: usize, nreg: u32, nin: u32, alias: bool, ops: &[TOp]) -> Vec<Ins> {
+    (0..len)
+        .map(|k| {
+            let op = ops[rng.below(ops.len() as u64) as usize];
+            let (d, avail) = if alias {
+                (rng.below(nreg as u64) as u32, nreg)
+            } else {
+                let d = nin + k as u32;
+                (d, d)
+            };
+            let mut pick = || {
+                // mostly recent registers (forwarded values), sometimes old ones (reloads)
+                if rng.below(3) > 0 && avail > 8 {
+                    avail - 1 - rng.below(8.min(avail as u64)) as u32
+                } else {
+                    rng.below(avail as u64) as u32
+                }
+            };
+            let (mut a, b, c) = (pick(), pick(), pick());
+            if alias && rng.below(4) == 0 {
+                a = d; // d == a
+            }
+            Ins { op, d, a, b, c }
+        })
+        .collect()
+}
+
+#[derive(Default)]
+struct Count {
+    values: usize,
+    nan: usize,
+}
+
+/// Run `ins` with the JIT, the interpreter and the portable kernel on the same random register file and compare.
+fn check(ins: Vec<Ins>, nreg: usize, rng: &mut Rng, n: &mut Count) {
+    let r0: Vec<[f64; 1]> = (0..nreg).map(|_| [rng.value()]).collect();
+    assert!(lanes::check_tape(&ins, nreg as u32));
+    let mut t = Tape::new(ins);
+    let st = jit::compile(&mut [&mut t]).expect("compiles");
+    assert!(t.has_jit() && st.tapes == 1 && st.instructions == t.len());
+    let (mut rj, mut ri, mut rp) = (r0.clone(), r0.clone(), r0.clone());
+    lanes::run::<1>(&t, &mut rj);
+    lanes::eval::<1>(&t, &mut ri);
+    lanes::eval_portable::<1>(&t, &mut rp);
+    for (k, ((x, y), z)) in rj.iter().zip(&ri).zip(&rp).enumerate() {
+        let (x, y, z) = (x[0], y[0], z[0]);
+        for (other, name) in [(y, "interpreter"), (z, "portable")] {
+            let same = x.to_bits() == other.to_bits() || (name == "portable" && x.is_nan() && other.is_nan());
+            assert!(
+                same,
+                "register {k}: jit {x:e} ({:#x}) vs {name} {other:e} ({:#x}); last write {:?}",
+                x.to_bits(),
+                other.to_bits(),
+                t.iter().rev().find(|i| i.d as usize == k)
+            );
+        }
+        n.values += 1;
+        n.nan += usize::from(x.is_nan());
+    }
+}
+
+#[test]
+fn jit_matches_the_interpreter_bitwise() {
+    assert!(jit::enabled(), "the JIT is on by default where it is built");
+    let mut rng = Rng(7);
+    let mut n = Count::default();
+    let mut tapes = 0;
+    // short tapes: fresh destinations and aliasing
+    for _ in 0..1500 {
+        let len = 1 + rng.below(80) as usize;
+        let alias = rng.below(2) == 0;
+        let nin = 24;
+        let nreg = if alias { 8 + rng.below(40) as u32 } else { nin + len as u32 };
+        let ins = tape(&mut rng, len, nreg, nin, alias, &OPS);
+        check(ins, nreg as usize, &mut rng, &mut n);
+        tapes += 1;
+    }
+    // every operation alone with every pair of special operands (and a third for Select)
+    let specials: Vec<f64> = {
+        let mut r = Rng(11);
+        let mut v = vec![f64::NAN, -0.0, 0.0, f64::INFINITY, f64::NEG_INFINITY, f64::from_bits(1), 1.0, 2.0, 3.0, -2.0, 0.5];
+        v.extend((0..5).map(|_| r.value()));
+        v
+    };
+    let ns = specials.len() as u32;
+    for &op in &OPS {
+        let mut ins = vec![];
+        for a in 0..ns {
+            for b in 0..ns {
+                ins.push(Ins { op, d: 2 * ns + a * ns + b, a, b: ns + b, c: ns + (a + b) % ns });
+            }
+        }
+        let nreg = (2 * ns + ns * ns) as usize;
+        let mut t = Tape::new(ins);
+        jit::compile(&mut [&mut t]).unwrap();
+        let mut r0 = vec![[0.0f64; 1]; nreg];
+        for k in 0..ns as usize {
+            r0[k] = [specials[k]];
+            r0[ns as usize + k] = [specials[(k * 7 + 3) % ns as usize]];
+        }
+        let (mut rj, mut ri) = (r0.clone(), r0);
+        lanes::run::<1>(&t, &mut rj);
+        lanes::eval::<1>(&t, &mut ri);
+        for (k, (x, y)) in rj.iter().zip(&ri).enumerate() {
+            let (x, y) = (x[0], y[0]);
+            assert!(x.to_bits() == y.to_bits(), "{op:?} register {k}: {x:e} vs {y:e}");
+        }
+        tapes += 1;
+    }
+    // long tapes: several chunks, aliasing in a small register file and fresh destinations in a large one
+    for (len, alias) in [(jit::CHUNK * 3 + 17, true), (20_000, true), (12_000, false), (50_000, false)] {
+        let nin = 64;
+        let nreg = if alias { 300 } else { nin + len as u32 };
+        let ins = tape(&mut rng, len, nreg, nin, alias, &OPS);
+        check(ins, nreg as usize, &mut rng, &mut n);
+        // arithmetic only (no shim calls, so the forwarding is never reset by a call)
+        let arith = [TOp::Add, TOp::Sub, TOp::Mul, TOp::Div, TOp::Neg, TOp::Copy];
+        let ins = tape(&mut rng, len, nreg, nin, alias, &arith);
+        check(ins, nreg as usize, &mut rng, &mut n);
+        tapes += 2;
+    }
+    eprintln!("{tapes} tapes, {} register values compared bit for bit ({} of them NaN)", n.values, n.nan);
+}
+
+#[test]
+fn several_tapes_in_one_module_and_shared_code() {
+    let mut rng = Rng(99);
+    let nreg = 64u32;
+    let ins: Vec<Vec<Ins>> = (0..5).map(|k| tape(&mut rng, k * 30, nreg, 16, true, &OPS)).collect();
+    let mut ts: Vec<Tape> = ins.into_iter().map(Tape::new).collect();
+    let st = {
+        let mut refs: Vec<&mut Tape> = ts.iter_mut().collect();
+        jit::compile(&mut refs).unwrap()
+    };
+    // the empty tape gets no code
+    assert_eq!(st.tapes, 4);
+    assert!(!ts[0].has_jit() && ts[1..].iter().all(|t| t.has_jit()));
+    let r0: Vec<[f64; 1]> = (0..nreg).map(|_| [rng.value()]).collect();
+    // clones share the code; drop the originals first, then run the clones from several threads
+    let clones: Vec<Tape> = ts.to_vec();
+    drop(ts);
+    std::thread::scope(|s| {
+        for _ in 0..4 {
+            s.spawn(|| {
+                let (mut rj, mut ri) = (r0.clone(), r0.clone());
+                for t in &clones {
+                    lanes::run::<1>(t, &mut rj);
+                    lanes::eval::<1>(t, &mut ri);
+                }
+                for (x, y) in rj.iter().zip(&ri) {
+                    assert!(x[0].to_bits() == y[0].to_bits());
+                }
+            });
+        }
+    });
+    // more lanes: the interpreter (no code for W > 1)
+    let mut r4: Vec<[f64; 4]> = r0.iter().map(|v| [v[0]; 4]).collect();
+    let mut p4 = r4.clone();
+    lanes::run::<4>(&clones[2], &mut r4);
+    lanes::eval::<4>(&clones[2], &mut p4);
+    assert!(r4.iter().flatten().zip(p4.iter().flatten()).all(|(x, y)| x.to_bits() == y.to_bits() || (x.is_nan() && y.is_nan())));
+}
+
+#[test]
+#[should_panic(expected = "register file of")]
+fn short_register_file_is_refused() {
+    let mut t = Tape::new(vec![Ins { op: TOp::Add, d: 9, a: 0, b: 1, c: 1 }]);
+    jit::compile(&mut [&mut t]).unwrap();
+    let mut r = vec![[1.0f64; 1]; 9];
+    lanes::run::<1>(&t, &mut r);
+}
