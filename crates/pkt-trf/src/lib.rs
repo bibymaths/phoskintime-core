@@ -9,9 +9,20 @@
 //! `s`, `V = V_R`, `uf = U_Rᵀ (Qᵀ f_aug)[..n]`. The hot vector kernels ([`kernels`]) use AVX2 + FMA when the CPU
 //! has them, else a portable version (wasm32 included) with the same order of operations.
 //!
+//! A block-angular `J` (blocks of local parameters linked by a few global ones, as in a fit whose proteins share a
+//! few parameters) is factored on its structure instead when [`Options::structure`] is [`Structure::Auto`] (the
+//! default) and that is worth it ([`block`]): the blocks and the global columns from the exact zeros of `J`, a
+//! Householder QR per block and of the global rows, a one-sided Jacobi SVD of each block's triangle four blocks at a
+//! time on the SIMD lanes ([`jacobi`]), and SciPy's subproblem solved on that structure (a small Schur complement of
+//! the global parameters per `alpha`), with SciPy's control flow unchanged. The cost per outer iteration drops from
+//! the dense SVD of `R` (about `20 n³`) to roughly linear in `n`. It is used only when full rank is certain from
+//! rigorous bounds on the singular values, so SciPy's rank decision is never taken differently; otherwise (and for
+//! [`Structure::Dense`]) the iteration uses the dense factorisation above, bit for bit as before. Both give the same
+//! steps up to rounding (`tests/structured.rs`, `tests/structured_fuzz.rs`).
+//!
 //! Same decisions in the same order as SciPy; the differences, all on purpose:
 //!
-//! - Linear algebra: the factorisation above instead of LAPACK's `gesdd` on `J_aug`; the quadratic models
+//! - Linear algebra: the factorisations above instead of LAPACK's `gesdd` on `J_aug`; the quadratic models
 //!   (`evaluate_quadratic`, `build_quadratic_1d`) as `‖R p‖²` instead of `‖J_h p‖² + pᵀ diag(diag_h) p`; dot
 //!   products and norms in this crate's order. All of these change rounding only: the iterates agree with
 //!   SciPy's to rounding where the problem is well conditioned (see `tests/scipy.rs`).
@@ -24,6 +35,9 @@
 //!   is unlimited).
 //! - Invalid input (SciPy's `ValueError`s before the first iteration) is an [`InputError`]; SciPy's warnings
 //!   (a tolerance below machine epsilon) are not reported.
+//! - SciPy's last update of `alpha` in `solve_lsq_trust_region` is not safeguarded and can end slightly below zero
+//!   (its step `suf / (s² + alpha)` is still defined); the structured path takes that step by a fixed-point
+//!   iteration from the Gauss-Newton step, and hands any `alpha` it cannot take to the dense path.
 //! - Not ported: robust losses, `x_scale='jac'`, `tr_solver='lsmr'`, finite-difference Jacobians, `verbose`.
 //!
 //! The algorithm is SciPy's (BSD-3-Clause, notice in `LICENSE-SciPy`).

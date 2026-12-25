@@ -5,7 +5,8 @@
 //! by parameter id). Output (stdout): `{"x": [...], "data_cost", "prior_cost", "cost", "nll", "n_residuals"}`.
 //!
 //! `pktcore-fit fit <problem.json> --sbmlsim-runs <dir> [--threads n] [--ftol f --xtol f --gtol f --max-nfev n]
-//! [--only k,k,..]`: a least-squares fit (basin TRF) from the start x0 of every sbmlsim run file
+//! [--only k,k,..] [--optimizer trf|ptrf|blm|lbfgsb|tnc] [--ptrf-structure auto|dense|forced]`: a least-squares fit
+//! (basin TRF by default) from the start x0 of every sbmlsim run file
 //! (`*_run_<k>.json`, by parameter id): the same starts as the reference. Output (stdout): per start x0, x, cost
 //! terms, termination, evaluations, seconds.
 //!
@@ -136,6 +137,9 @@ pub fn main(args: Vec<String>) {
                 xtol: f("--xtol", 1e-12),
                 gtol: f("--gtol", 1e-12),
                 max_nfev: f("--max-nfev", 0.0) as u64,
+                ptrf_structure: arg(&args, "--ptrf-structure")
+                    .map(|v| pktcore::fit::PtrfStructure::from_name(v).expect("--ptrf-structure: auto | dense | forced"))
+                    .unwrap_or_default(),
                 ..Default::default()
             };
             let threads = f("--threads", 4.0) as usize;
@@ -170,7 +174,8 @@ pub fn main(args: Vec<String>) {
             println!(
                 "{}",
                 json!({"starts": rows, "optima": optima, "unconverged_starts": unconverged, "wall_seconds": wall, "threads": threads, "rtol": o.rtol, "atol": o.atol,
-                       "method": o.method.name(), "optimizer": fo.optimizer.name(), "ftol": fo.ftol, "xtol": fo.xtol, "gtol": fo.gtol,
+                       "method": o.method.name(), "optimizer": fo.optimizer.name(), "ptrf_structure": fo.ptrf_structure.name(),
+                       "ftol": fo.ftol, "xtol": fo.xtol, "gtol": fo.gtol,
                        "max_nfev": if fo.max_nfev > 0 { fo.max_nfev } else { 100 * p.n_x() as u64 },
                        "ids": p.est.iter().map(|&i| p.params[i].id.clone()).collect::<Vec<_>>()})
             );
