@@ -82,7 +82,9 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
     of 1 and 2 states. 2,955.9M -> 2,832.0M; 1.176 -> 1.156 s.
   - `a87690f` ShiftLu's dense factor / broadcast solve inline (sparse paths out of line). 2,832.0M -> 2,784.4M;
     1.148 -> 1.140 s (loaded machine).
-  Since the wide code: 3,342.4M -> 2,784.4M (-16.7%); since before it 3,729.9M (-25.4%). A review of the six
+  - `5e0ceb9` eval_at as one concatenated tape (time tape, every block's value and post tapes; 41 calls -> 1).
+    2,784.4M -> 2,753.4M; 1.134 -> 1.120 s.
+  Since the wide code: 3,342.4M -> 2,753.4M (-17.6%); since before it 3,729.9M (-26.2%); wall 1.355 -> 1.120 s. A review of the six
   commits is running. Left: `Work<8>` per Jacobian zeroes its buffers (~1.5%); the sweep's jac x dr loop
   (51M), its per-stage register broadcast (55M); `run`'s per-call checks (~65M over ~9M tape calls);
   `eval_at::<1>` (104M) and `seed_tan_stage::<8>` (63M) per stage.
