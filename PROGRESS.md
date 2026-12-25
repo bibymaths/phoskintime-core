@@ -23,13 +23,24 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
   disagrees with itself on permuted rows). A review fuzzed 3000 more: no decision differs. Factorisation on the real
   Jacobians 1.54x (k1s10) and 1.56x (k1) faster than faer's thin SVD of J_aug. `--optimizer ptrf` on the k1s10 fit
   (starts 0, 13; after shared lanes): 2.04-2.19 s vs basin TRF 2.26-2.47 s, the same optimum to 1e-12. Not the
-  default: that needs G3 on k1s10 and k1. Phase 2: a block-angular QR on the Jacobian's exact zeros (per-protein
+  default: G3 with it (2026-12-25, `gates/results/g3_fit_ptrf.json`) passes 7 of the 8 data sets and fails
+  k1_combinatorial on the rate by one start (6/20 vs 7/20: start 13 ends at the second optimum, basin's TRF at the
+  best); owner decision. The same G3 with basin's TRF on that binary (`2b8f06d`): all 160 fits bit-identical to
+  `ba03b67`'s (before shared lanes), all pass. Phase 2: a block-angular QR on the Jacobian's exact zeros (per-protein
   factorisations, one per lane) and the secular equation from structured factorisations instead of the SVD of R.
 - globax (owner's JAX library, Apache-2.0, read at `1178d88`): no residual / Jacobian solver, so nothing replaces
-  TRF. Worth taking (not yet): profile diagnostics (branch jumps, unresolved slices), with warm starts and a tangent
-  predictor; deduplication of converged multistart optima; refusing derivative-based results when ill-conditioned
-  (on the free coordinates only). Not to take: its quasi-random starts (all on one curve in high dimension), its
-  L-BFGS / Newton-Krylov / Anderson stopping and step rules, branch-and-bound.
+  TRF. Taken (2026-12-25), each additive (no existing result changes):
+  - distinct multistart optima (`pkt_fit::optima`, `aa71e46`; `optima` / `unconverged_starts` in `pktcore fit`):
+    a start joins the first optimum whose lowest start it matches in cost (1e-6 rel) and position (1e-3 e-folds);
+    equal cost at a different point is marked `same_cost_as`. k1s10 20 starts: 1 optimum; k1: 3 (9 / 9 / 2 starts,
+    gaps 1.6e-4 and 8.1e-4);
+  - profile diagnostics (`90bf1e9`): per point the jump from the previous point, the error of the linear predictor
+    (a branch jump above `jump_tolerance`, which starts a new branch), the refits in agreement (one with restarts:
+    unresolved); an opt-in predictor start (off by default: PhosKinTime's walk has none);
+  - Laplace on the free block (`18738af`): the rank analysis with the at-bound parameters held,
+    `Laplace::free_determined()`.
+  Not to take: its quasi-random starts (all on one curve in high dimension), its L-BFGS / Newton-Krylov / Anderson
+  stopping and step rules, branch-and-bound.
 
 ## Handoff (2026-12-24, 23:45 CET)
 
