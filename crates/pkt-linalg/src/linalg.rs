@@ -210,6 +210,15 @@ pub fn lu_factor1(n: usize, m: &mut [f64], piv: &mut [f64]) -> bool {
     }
 }
 
+/// [`lu_factor1`] for a size known at the call (`N` = 1 or 2, the common block sizes), inlined there: the same
+/// body, so the same bits.
+#[inline(always)]
+pub fn lu_factor1_small<const N: usize>(m: &mut [f64], piv: &mut [f64]) -> bool {
+    assert!(m.len() >= N * N && piv.len() >= N, "lu_factor1: n = {N}, {} entries, {} pivots", m.len(), piv.len());
+    // SAFETY: the length check above is the body's precondition
+    unsafe { lu_factor1_body(N, m.as_mut_ptr(), piv.as_mut_ptr()) }
+}
+
 /// The body of [`lu_factor1`]. Safety: `m` points to at least `n * n` and `piv` to at least `n` writable entries.
 #[inline(always)]
 unsafe fn lu_factor1_body(n: usize, m: *mut f64, piv: *mut f64) -> bool {
@@ -374,8 +383,25 @@ pub fn lu_solve_lanes<const W: usize>(n: usize, m: &[[f64; W]], piv: &[[f64; W]]
 /// operations in the same order as [`lu_solve_lanes`] with V lanes that all hold this matrix (bit-identical).
 #[inline(always)]
 pub fn lu_solve_bcast<const V: usize>(n: usize, m: &[[f64; 1]], piv: &[[f64; 1]], b: &mut [[f64; V]]) {
+    // the common block sizes with `n` a constant (loops unrolled; the same operations in the same order)
+    match n {
+        1 => lu_solve_bcast_body::<V>(1, m, piv, b),
+        2 => lu_solve_bcast_body::<V>(2, m, piv, b),
+        _ => lu_solve_bcast_body::<V>(n, m, piv, b),
+    }
+}
+
+#[inline(always)]
+fn lu_solve_bcast_body<const V: usize>(n: usize, m: &[[f64; 1]], piv: &[[f64; 1]], b: &mut [[f64; V]]) {
     for k in 0..n {
-        let p = piv[k][0] as usize;
+        let pf = piv[k][0];
+        // 0 <= p < b.len() (NaN fails), checked on the float, after which the conversion is exact for the integer
+        // part (cheaper than `as usize`); the swap's own index check then always holds
+        if !(pf >= 0.0 && pf < b.len() as f64) {
+            bad_pivot(pf, k, b.len());
+        }
+        // SAFETY: pf is finite and in 0..b.len() (above)
+        let p = unsafe { pf.to_int_unchecked::<i64>() } as usize;
         if p != k {
             b.swap(k, p);
         }
@@ -493,6 +519,21 @@ mod tests {
                 _ => lu_solve1(n, &m1, &p1, &mut bs),
             }
             assert_eq!(bits(&bs), bits(&b1), "small solve, case {case}");
+            if n <= 2 {
+                let (mut ms, mut ps) = (a.clone(), vec![0.0; n]);
+                let oks = if n == 1 { lu_factor1_small::<1>(&mut ms, &mut ps) } else { lu_factor1_small::<2>(&mut ms, &mut ps) };
+                assert_eq!(oks, ok1, "small factor ok, case {case}");
+                assert_eq!(bits(&ms), bits(&m1), "small factors, case {case}");
+                assert_eq!(bits(&ps), bits(&p1), "small pivots, case {case}");
+            }
+            // one factorisation for 4 right-hand sides = 4 lanes that all hold this matrix
+            let rhs4: Vec<[f64; 4]> = (0..n).map(|i| [b[i], -b[i], 2.0 * b[i], b[(i + 1) % n]]).collect();
+            let mut bc = rhs4.clone();
+            lu_solve_bcast::<4>(n, &ml, &pl, &mut bc);
+            let (m4, p4): (Vec<[f64; 4]>, Vec<[f64; 4]>) = (ml.iter().map(|x| [x[0]; 4]).collect(), pl.iter().map(|x| [x[0]; 4]).collect());
+            let mut bl4 = rhs4;
+            lu_solve_lanes::<4>(n, &m4, &p4, &mut bl4);
+            assert_eq!(bits(&bc.concat()), bits(&bl4.concat()), "broadcast solve, case {case}");
         }
     }
 
@@ -516,6 +557,13 @@ mod tests {
                 }
             });
             assert!(r.is_err(), "n = {n}, pivot {bad}");
+            // the broadcast solve refuses it too
+            let m1: Vec<[f64; 1]> = vec![[1.0]; n * n];
+            let mut p1: Vec<[f64; 1]> = (0..n).map(|k| [k as f64]).collect();
+            p1[0] = [bad];
+            let mut b4 = vec![[1.0f64; 4]; n];
+            let r = std::panic::catch_unwind(move || lu_solve_bcast::<4>(n, &m1, &p1, &mut b4));
+            assert!(r.is_err(), "broadcast, n = {n}, pivot {bad}");
         }
     }
 }
