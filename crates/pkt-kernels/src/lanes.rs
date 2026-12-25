@@ -715,6 +715,10 @@ fn as_k_ref<const W: usize, const K: usize>(r: &[[f64; W]]) -> &[[f64; K]] {
 /// Evaluate a tape with the best kernel for `W` lanes on this machine.
 #[inline]
 pub fn eval<const W: usize>(ins: &[Ins], r: &mut [[f64; W]]) {
+    if W == 1 {
+        eval1(ins, as_k::<W, 1>(r));
+        return;
+    }
     #[cfg(target_arch = "x86_64")]
     if W == 4 {
         if let Some(tok) = Avx2::detect() {
@@ -763,6 +767,52 @@ pub fn eval<const W: usize>(ins: &[Ins], r: &mut [[f64; W]]) {
     eval_lanes::<W, Portable>(Portable, ins, r)
 }
 
+/// One lane, without the lane abstraction: per instruction exactly `apply(op, a, b, c)`, which is what the portable
+/// kernel computes per lane, so the bits are those of `eval_lanes::<1, Portable>` (`tests` compare them); only the
+/// operands an operation reads are loaded, and the result is stored directly. The register indices must be below
+/// `r.len()` ([`check_tape`]).
+fn eval1(ins: &[Ins], r: &mut [[f64; 1]]) {
+    let n = r.len();
+    let p = r.as_mut_ptr() as *mut f64;
+    for i in ins {
+        debug_assert!((i.a as usize) < n && (i.b as usize) < n && (i.c as usize) < n && (i.d as usize) < n);
+        // SAFETY: indices are below r.len() (check_tape at compile time); `[f64; 1]` is laid out as `f64`; the
+        // operands are read before the destination is written
+        unsafe {
+            let a = *p.add(i.a as usize);
+            let v = match i.op {
+                TOp::Copy => a,
+                TOp::Add => a + *p.add(i.b as usize),
+                TOp::Sub => a - *p.add(i.b as usize),
+                TOp::Mul => a * *p.add(i.b as usize),
+                TOp::Div => a / *p.add(i.b as usize),
+                TOp::Neg => -a,
+                op => apply_cold(op, a, *p.add(i.b as usize), *p.add(i.c as usize)),
+            };
+            *p.add(i.d as usize) = v;
+        }
+    }
+}
+
+/// `dst[r] = [src[r][0]; W]` for every register `r` of `regs`, which must be sorted ascending (one bounds check,
+/// against the last). The broadcast sensitivities copy the one-lane primal values into the W lanes with it.
+pub fn broadcast_regs<const W: usize>(dst: &mut [[f64; W]], src: &[[f64; 1]], regs: &[u32]) {
+    let Some(&last) = regs.last() else { return };
+    assert!((last as usize) < dst.len().min(src.len()), "register {last} out of range");
+    debug_assert!(regs.windows(2).all(|p| p[0] < p[1]), "registers not sorted");
+    let (d, s) = (dst.as_mut_ptr(), src.as_ptr());
+    for &r in regs {
+        // SAFETY: r <= last < len of both (sorted, checked above)
+        unsafe { *d.add(r as usize) = [(*s.add(r as usize))[0]; W] };
+    }
+}
+
+/// [`apply`] out of line: the rarer operations stay out of [`eval1`]'s loop.
+#[inline(never)]
+fn apply_cold(op: TOp, a: f64, b: f64, c: f64) -> f64 {
+    apply(op, a, b, c)
+}
+
 /// Evaluate a tape with the portable kernel (the reference of the kernel tests).
 pub fn eval_portable<const W: usize>(ins: &[Ins], r: &mut [[f64; W]]) {
     eval_lanes::<W, Portable>(Portable, ins, r)
@@ -771,6 +821,10 @@ pub fn eval_portable<const W: usize>(ins: &[Ins], r: &mut [[f64; W]]) {
 /// Factor `m` in place (see `linalg::lu_factor_lanes`).
 #[inline]
 pub fn factor<const W: usize>(n: usize, m: &mut [[f64; W]], piv: &mut [[f64; W]]) -> [bool; W] {
+    if W == 1 {
+        let ok = linalg::lu_factor1(n, as_k::<W, 1>(m).as_flattened_mut(), as_k::<W, 1>(piv).as_flattened_mut());
+        return [ok; W];
+    }
     #[cfg(target_arch = "x86_64")]
     if W == 4 && has_avx2() {
         // SAFETY: AVX2 was detected at run time
@@ -798,6 +852,11 @@ pub fn factor<const W: usize>(n: usize, m: &mut [[f64; W]], piv: &mut [[f64; W]]
 /// Solve with factors of [`factor`].
 #[inline]
 pub fn lu_solve<const W: usize>(n: usize, m: &[[f64; W]], piv: &[[f64; W]], b: &mut [[f64; W]]) {
+    if W == 1 {
+        let (m1, p1) = (as_k_ref::<W, 1>(m).as_flattened(), as_k_ref::<W, 1>(piv).as_flattened());
+        linalg::lu_solve1(n, m1, p1, as_k::<W, 1>(b).as_flattened_mut());
+        return;
+    }
     #[cfg(target_arch = "x86_64")]
     if W == 4 && has_avx2() {
         // SAFETY: AVX2 was detected at run time

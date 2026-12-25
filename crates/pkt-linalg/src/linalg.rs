@@ -182,6 +182,77 @@ pub fn lu_factor_lanes<const W: usize>(n: usize, m: &mut [[f64; W]], piv: &mut [
     ok
 }
 
+/// [`lu_factor_lanes`] for one lane on plain `f64`: the same operations in the same order (bit-identical), with
+/// the row swap done directly (the lane version scans the rows below for the pivot row) and one length check
+/// instead of one per access.
+pub fn lu_factor1(n: usize, m: &mut [f64], piv: &mut [f64]) -> bool {
+    assert!(m.len() >= n * n && piv.len() >= n, "lu_factor1: n = {n}, {} entries, {} pivots", m.len(), piv.len());
+    let (m, piv) = (m.as_mut_ptr(), piv.as_mut_ptr());
+    let mut ok = true;
+    // SAFETY: every index below is < n * n into m and < n into piv (checked above)
+    unsafe {
+        for k in 0..n {
+            let mut best = (*m.add(k * n + k)).abs();
+            let mut pk = k;
+            for i in (k + 1)..n {
+                let a = (*m.add(i * n + k)).abs();
+                if a > best {
+                    best = a;
+                    pk = i;
+                }
+            }
+            *piv.add(k) = pk as f64;
+            if pk != k {
+                std::ptr::swap_nonoverlapping(m.add(k * n), m.add(pk * n), n);
+            }
+            let p = *m.add(k * n + k);
+            if !(p != 0.0 && p.is_finite()) {
+                ok = false;
+            }
+            let inv = 1.0 / p;
+            for i in (k + 1)..n {
+                let f = *m.add(i * n + k) * inv;
+                *m.add(i * n + k) = f;
+                for j in (k + 1)..n {
+                    *m.add(i * n + j) -= f * *m.add(k * n + j);
+                }
+            }
+        }
+    }
+    ok
+}
+
+/// [`lu_solve_lanes`] for one lane on plain `f64` with the factors of [`lu_factor1`] (bit-identical).
+pub fn lu_solve1(n: usize, m: &[f64], piv: &[f64], b: &mut [f64]) {
+    assert!(m.len() >= n * n && piv.len() >= n && b.len() >= n, "lu_solve1: n = {n}");
+    let (m, piv, b) = (m.as_ptr(), piv.as_ptr(), b.as_mut_ptr());
+    // SAFETY: every index below is < n * n into m and < n into piv and b (checked above; a pivot is a row >= k)
+    unsafe {
+        for k in 0..n {
+            let p = *piv.add(k) as usize;
+            debug_assert!(p >= k && p < n);
+            if p != k {
+                std::ptr::swap(b.add(k), b.add(p));
+            }
+        }
+        for i in 1..n {
+            let mut s = *b.add(i);
+            for j in 0..i {
+                s -= *m.add(i * n + j) * *b.add(j);
+            }
+            *b.add(i) = s;
+        }
+        for k in (0..n).rev() {
+            let mut s = *b.add(k);
+            for j in (k + 1)..n {
+                s -= *m.add(k * n + j) * *b.add(j);
+            }
+            s /= *m.add(k * n + k);
+            *b.add(k) = s;
+        }
+    }
+}
+
 /// Solve with the factors of [`lu_factor_lanes`]; `b` (n entries) becomes the solution.
 #[inline(always)]
 pub fn lu_solve_lanes<const W: usize>(n: usize, m: &[[f64; W]], piv: &[[f64; W]], b: &mut [[f64; W]]) {
@@ -308,6 +379,45 @@ mod tests {
                 let r: f64 = (0..3).map(|j| a[i][j] * b[j][l]).sum();
                 assert!((r - rhs[i][l]).abs() < 1e-14, "lane {l} row {i}: {r}");
             }
+        }
+    }
+
+    #[test]
+    fn scalar_lu_is_the_one_lane_lu_bit_for_bit() {
+        // pseudo-random matrices (pivoting needed, some with zero / repeated / NaN entries, one singular) of the
+        // block sizes the integrators use
+        let mut seed = 0x9E3779B97F4A7C15u64;
+        let mut rnd = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (seed >> 11) as f64 / (1u64 << 53) as f64 * 2.0 - 1.0
+        };
+        for case in 0..400 {
+            let n = 1 + case % 12;
+            let mut a: Vec<f64> = (0..n * n).map(|_| rnd()).collect();
+            match case % 7 {
+                1 => a.iter_mut().step_by(3).for_each(|x| *x = 0.0),
+                2 => (0..n).for_each(|j| a[j] = 0.0), // first row zero: singular
+                3 => (0..n).for_each(|j| a[n * (n - 1) + j] = a[j]), // repeated row
+                4 => a[n * n / 2] = f64::NAN,
+                5 => a.iter_mut().for_each(|x| *x *= 1e-300),
+                _ => {}
+            }
+            let b: Vec<f64> = (0..n).map(|_| rnd()).collect();
+            let (mut ml, mut pl): (Vec<[f64; 1]>, Vec<[f64; 1]>) = (a.iter().map(|&x| [x]).collect(), vec![[0.0]; n]);
+            let okl = lu_factor_lanes::<1>(n, &mut ml, &mut pl);
+            let mut bl: Vec<[f64; 1]> = b.iter().map(|&x| [x]).collect();
+            lu_solve_lanes::<1>(n, &ml, &pl, &mut bl);
+            let (mut m1, mut p1) = (a.clone(), vec![0.0; n]);
+            let ok1 = lu_factor1(n, &mut m1, &mut p1);
+            let mut b1 = b.clone();
+            lu_solve1(n, &m1, &p1, &mut b1);
+            let bits = |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+            assert_eq!(okl[0], ok1, "case {case}");
+            assert_eq!(bits(&ml.concat()), bits(&m1), "factors, case {case}");
+            assert_eq!(bits(&pl.concat()), bits(&p1), "pivots, case {case}");
+            assert_eq!(bits(&bl.concat()), bits(&b1), "solution, case {case}");
         }
     }
 }
