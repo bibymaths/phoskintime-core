@@ -87,6 +87,11 @@ class SamplingType(enum.Enum):
     START = 5
 
 
+class OptimizationAlgorithmType(enum.Enum):
+    LEAST_SQUARE = 1
+    DIFFERENTIAL_EVOLUTION = 2
+
+
 @dataclasses.dataclass(frozen=True)
 class AbsoluteTolerance:
     amount: float = 1e-10
@@ -182,7 +187,7 @@ def test_parameters_and_scales(problem):
     assert [(q.pid, q.lower_bound, q.upper_bound, q.start_value, q.scale) for q in problem.parameters] == [
         ("k1", 1e-3, 1e2, 0.5, "log"), ("k2", 0.01, 5.0, 0.5, "lin"), ("s0", 0.1, 10.0, 2.5, "log10")]
     problem.parameters[0].start_value = 0.7
-    assert problem.start_values(2).tolist() == [[0.7, 0.5, 2.5], [0.7, 0.5, 2.5]]
+    assert [v.tolist() for v in problem.start_values(2, sampling=SamplingType.START)] == [[0.7, 0.5, 2.5]] * 2
     with pytest.raises(AttributeError, match="fixed by the problem document"):
         problem.parameters[0].lower_bound = 1.0
     lo, hi = problem.bounds
@@ -525,10 +530,21 @@ def test_load_petab_refuses_a_v1_table_without_scales(tmp_path):
         backend.load_petab(tmp_path, scales="document")
 
 
-def test_start_values(problem):
-    assert problem.start_values(3, sampling=SamplingType.START, seed=1).tolist() == [[0.5, 0.5, 2.5]] * 3
-    with pytest.raises(_core.UnsupportedError, match="start sampling"):
-        problem.start_values(3, sampling=SamplingType.LOGUNIFORM_LHS, seed=1)
+def test_start_values_as_sbmlsims_signature(problem):
+    """sbmlsim's start_values(size, algorithm=LEAST_SQUARE, sampling=LOGUNIFORM_LHS, seed=None): START is every run
+    at the start values, another algorithm None per run; the random designs, the default included, are refused."""
+    starts = problem.start_values(3, OptimizationAlgorithmType.LEAST_SQUARE, SamplingType.START, seed=1)
+    assert isinstance(starts, list) and [v.tolist() for v in starts] == [[0.5, 0.5, 2.5]] * 3
+    assert [v.tolist() for v in problem.start_values(2, sampling=SamplingType.START)] == [[0.5, 0.5, 2.5]] * 2
+    assert problem.start_values(3, OptimizationAlgorithmType.DIFFERENTIAL_EVOLUTION) == [None] * 3
+    for call in (lambda: problem.start_values(3), lambda: problem.start_values(3, seed=1),
+                 lambda: problem.start_values(3, sampling=SamplingType.UNIFORM, seed=1)):
+        with pytest.raises(_core.UnsupportedError, match="start sampling (loguniform_lhs|uniform) "):
+            call()
+    with pytest.raises(_core.InputError, match="the sampling is the third argument"):
+        problem.start_values(3, SamplingType.START)  # positional: the second argument is the algorithm
+    with pytest.raises(ValueError, match="non-negative integer"):
+        problem.start_values(3, sampling=SamplingType.START, seed=-1)
 
 
 def test_fit_from_model_units_is_the_cores(problem):
@@ -587,7 +603,7 @@ def test_scipy_least_squares_as_phoskintimes_scipy_engine_calls_it(problem):
 
 def test_pickles_for_worker_processes(problem, blowup):
     for p in (problem, blowup):
-        x = p.to_scale(p.start_values(1)[0])
+        x = p.to_scale(p.start_values(1, sampling=SamplingType.START)[0])
         p.residuals(x)
         q = pickle.loads(pickle.dumps(p))
         assert hexes(q.residuals(x)) == hexes(p.residuals(x))
@@ -602,3 +618,217 @@ def test_surface_table_names_real_methods():
         if call.startswith("problem.") and status.startswith("covered"):
             name = call.split(".")[1].split("(")[0].split("[")[0].split(" ")[0]
             assert hasattr(CoreProblem, name) or name in ("parameters", "opid", "_last_evaluation_failed"), name
+
+
+# --- third review: matching sbmlsim 0.84.0 on invented problems ----------------------------------------------------
+#: sbmlsim 0.84.0 on the problem of one_state_document() (its PEtab v1 form converted to v2, posterior, LOG10,
+#: rtol 1e-12, atol 1e-14), measured outside the tests: cost and its three data rows per k
+SBMLSIM_ONE_STATE = {
+    0.2: (21.811493762700678, [3.006490451554038, 4.2116849192641155, 5.140936396496825]),
+    0.5: (-3.9952109603879364, [0.49832995916845313, 0.009911576551056012, -0.7881011959405404]),
+    0.9: (19.36639025071952, [-2.311040640793691, -3.9495155187598785, -4.759484980762108]),
+    100.0: (280.01588748704444, [-15.00000000000001, -11.999999999999998, -8.0]),  # at the upper bound
+    0.001: (168.0737018184465, [4.890301946146868, 7.781205575420582, 11.564804700966404]),  # at the lower bound
+}
+#: outside the bounds: sbmlsim's evaluation fails (cost inf, prior row 1e3, its Jacobian row NaN); the data rows
+SBMLSIM_OUTSIDE = {150.0: [-15.0, -11.999999999999998, -8.0], 0.0005: [4.895275143258422, 7.791098651272665,
+                                                                       11.584379291331006]}
+
+
+def one_state_document(scale: str = "log", lower: float = 1e-3, upper: float = 100.0, nominal: float = 0.5,
+                       prior: dict | None = None) -> dict:
+    """An invented problem (the third review's): A' = -(k + k2) A, A(0) = 2, oA = A with noise 0.1, three
+    measurements; k estimated (default: log, [1e-3, 100], parameterScaleNormal(-1, 0.5), PhosKinTime's pattern),
+    k2 fixed at 0.01."""
+    model = {
+        "format": "phoskintime-core-model/1", "id": "one", "source": {"invented": "python/tests"},
+        "constants": [{"id": "k", "value": 0.5}, {"id": "k2", "value": 0.01}], "discrete": [],
+        "states": [{"id": "A", "initial": 2.0}], "assignments": [], "initial_assignments": [],
+        "reactions": [{"id": "r", "rate": ["*", ["+", "k", "k2"], "A"], "stoichiometry": [["A", -1]]}],
+        "rate_rules": [], "events": [],
+        "observables": [{"id": "oA", "math": "A", "transformation": "lin", "noise": 0.1, "distribution": "normal"}],
+        "breakpoints": [],
+    }
+    prior = {"type": "parameterScaleNormal", "parameters": [-1.0, 0.5]} if prior is None else prior
+    params = [
+        {"id": "k", "scale": scale, "lower": lower, "upper": upper, "nominal": nominal, "estimate": True,
+         "prior": prior, "init_prior": None},
+        {"id": "k2", "scale": "lin", "lower": 0.0, "upper": 1.0, "nominal": 0.01, "estimate": False, "prior": None,
+         "init_prior": None},
+    ]
+    meas = [{"observable": "oA", "time": t, "value": y} for t, y in ((0.5, 1.5), (1.0, 1.2), (2.0, 0.8))]
+    return {"format": "phoskintime-core-problem/1", "source": {"invented": "python/tests"}, "model": model,
+            "parameters": params, "measurements": meas, "t0": 0.0}
+
+
+def _phi(z: float) -> float:
+    return 0.5 * math.erfc(-z / math.sqrt(2.0))
+
+
+TIGHT = from_petab_settings(relative_tolerance=1e-12, absolute_tolerance=1e-14)
+
+
+def test_cost_rows_and_bounds_as_sbmlsims_measured():
+    """The PhosKinTime pattern against sbmlsim's measured numbers: the data rows (sbmlsim's sign), the cost apart
+    from the documented constant C = ln ln 10 + m - d²/2 + ln Z, and x outside the bounds failing as sbmlsim's."""
+    p = load_core(one_state_document(), TIGHT, scales="sbmlsim")[0]
+    m, d = -1.0, 0.5
+    C = math.log(LN10) + m - d * d / 2 + math.log(_phi((math.log(100.0) - m) / d) - _phi((math.log(1e-3) - m) / d))
+    for k, (cost, rows) in SBMLSIM_ONE_STATE.items():
+        x = p.to_scale([k])
+        r = p.residuals(x)
+        assert not p._last_evaluation_failed and np.isfinite(p.optimizer_jacobian(x)).all(), k
+        np.testing.assert_allclose(r[:3], rows, rtol=1e-8, atol=1e-9)
+        assert p.cost_least_square(x) + C == pytest.approx(cost, rel=1e-9), k
+    for k, rows in SBMLSIM_OUTSIDE.items():
+        x = p.to_scale([k])
+        r, j = p.residuals(x), p.optimizer_jacobian(x)
+        assert p._last_evaluation_failed and r[3] == FAILED_RESIDUAL, k  # the prior row, as sbmlsim's
+        np.testing.assert_allclose(r[:3], rows, rtol=1e-8, atol=1e-9)
+        assert np.isnan(j[3]).all() and np.isfinite(j[:3]).all()
+        assert p.cost_least_square(x) == math.inf and p._last_evaluation_failed
+    # the likelihood has no prior: no bounds there (as sbmlsim's, whose likelihood reads no priors)
+    q = load_core(one_state_document(), dataclasses.replace(TIGHT, objective=ObjectiveType.LIKELIHOOD),
+                  scales="sbmlsim")[0]
+    assert math.isfinite(q.cost_least_square(q.to_scale([150.0]))) and not q._last_evaluation_failed
+
+
+#: sbmlsim 0.84.0's posterior cost at k = 0.5 of one_state_document with a uniform prior on [0, 5] (k on lin,
+#: [0, 5]); the same with uniform(-1, 10) (PEtab v2 truncates it at the bounds)
+SBMLSIM_UNIFORM_AT_05 = -2.106734525635261
+
+
+def test_a_uniform_prior_must_contain_the_bounds():
+    unif = lambda a, b: one_state_document("lin", 0.0, 5.0, prior={"type": "uniform", "parameters": [a, b]})  # noqa
+    for a, b in ((0.3, 0.9), (0.6, 0.9), (2.0, 3.0), (0.0, 4.9), (0.1, 5.0)):
+        for scales in ("document", "sbmlsim"):
+            with pytest.raises(_core.UnsupportedError, match=rf"parameter 'k': a uniform prior on \[{a!r}, {b!r}\], "
+                                                             r"which does not contain its bounds \[0.0, 5.0\]"):
+                load_core(unif(a, b), TIGHT, scales=scales)
+    # at the bounds (PhosKinTime's exports) and wider: taken; sbmlsim's cost minus the core's is ln(ub - lb) - ln(b - a)
+    for (a, b), C in (((0.0, 5.0), 0.0), ((-1.0, 10.0), math.log(5.0) - math.log(11.0))):
+        p = load_core(unif(a, b), TIGHT, scales="sbmlsim")[0]
+        assert p.cost_least_square(p.to_scale([0.5])) + C == pytest.approx(SBMLSIM_UNIFORM_AT_05, rel=1e-9)
+    # parameterScaleUniform on the scale (document mode, PEtab v1): its interval against the bounds on that scale
+    doc = one_state_document("log10", 0.1, 10.0, prior={"type": "parameterScaleUniform", "parameters": [-1.0, 1.0]})
+    assert load_core(doc)[0].scales == ["log10"]
+    doc["parameters"][0]["prior"]["parameters"] = [-0.5, 1.0]
+    with pytest.raises(_core.UnsupportedError, match="a parameterScaleUniform prior on \\[-0.5, 1.0\\], which does not"):
+        load_core(doc)
+
+
+def test_prior_correlation_given_is_the_documents(decay_doc):
+    with_doc = dict(json.loads(json.dumps(decay_doc)), prior_correlation=[["k1", "k2", 0.5]])
+    a, c = CoreProblem(decay_doc), CoreProblem(with_doc)
+    b = CoreProblem(decay_doc, prior_correlation=[("k1", "k2", 0.5)])
+    assert b.prior_correlation == [("k1", "k2", 0.5)] == c.prior_correlation
+    assert float(b.cost_least_square(X)).hex() == float(c.cost_least_square(X)).hex()
+    assert b.cost_least_square(X) != a.cost_least_square(X)
+    assert hexes(b.residuals(X)) == hexes(c.residuals(X)) and len(b.residuals(X)) == len(a.residuals(X))
+    b2 = CoreProblem(_core.Problem.from_json(json.dumps(decay_doc)), prior_correlation=[("k1", "k2", 0.5)])
+    assert float(b2.cost_least_square(X)).hex() == float(c.cost_least_square(X)).hex()  # a compiled one: recompiled
+    assert CoreProblem(with_doc, prior_correlation=[("k1", "k2", 0.5)]).prior_correlation == [("k1", "k2", 0.5)]
+    with pytest.raises(_core.InputError, match="differs from the problem document's"):
+        CoreProblem(with_doc, prior_correlation=[("k1", "k2", 0.4)])
+    # the argument meets the refusal of a correlated converted prior (k1: ln, parameterScaleNormal)
+    with pytest.raises(_core.UnsupportedError, match="parameter 'k1': .* in a prior_correlation"):
+        CoreProblem(decay_doc, prior_correlation=[("k1", "k2", 0.5)], scales="sbmlsim")
+
+
+def rank_document() -> dict:
+    """An invented problem (the third review's) whose second parameter the data hardly see: A' = -k A, A(0) = 2,
+    oA = A + 1e-6 off (noise 0.1); k lin [0, 5] normal(0.5, 1), off lin [-1e4, 1e4] normal(0, 1000)."""
+    doc = one_state_document("lin", 0.0, 5.0, prior={"type": "normal", "parameters": [0.5, 1.0]})
+    doc["model"]["constants"] = [{"id": "k", "value": 0.5}, {"id": "off", "value": 0.0}]
+    doc["model"]["reactions"][0]["rate"] = ["*", "k", "A"]
+    doc["model"]["observables"][0]["math"] = ["+", "A", ["*", 1e-6, "off"]]
+    doc["parameters"][1] = {"id": "off", "scale": "lin", "lower": -1e4, "upper": 1e4, "nominal": 0.0,
+                            "estimate": True, "prior": {"type": "normal", "parameters": [0.0, 1000.0]},
+                            "init_prior": None}
+    return doc
+
+
+#: sbmlsim 0.84.0's posterior_laplace of rank_document at k = 0.48, off = 0 (PEtab v2, posterior, rtol 1e-12):
+#: refused at its default and at 1e-8 ("do not constrain 1 direction(s) ..., of [['off']]"), this covariance at
+#: 1e-9, 1e-10 and 1e-12. Its off-off entry is not the exact one: the inverse of this covariance minus sbmlsim's
+#: Fisher matrix, its prior Hessian by central differences, is 1.0658e-6 for off, where normal(0, 1000) has 1e-6
+#: (and 1 + 8e-8 for k, where it is 1).
+SBMLSIM_RANK_COVARIANCE = [[0.002219812869807381, 0.7391646412326813], [0.7391646412326813, 938232.889281166]]
+
+
+def test_laplace_rank_test_is_sbmlsims():
+    p = load_core(rank_document(), TIGHT, scales="sbmlsim")[0]
+    assert p.scales == ["lin", "lin"]
+    ps = {"k": 0.48, "off": 0.0}
+    for kw in ({}, {"rank_tolerance": 1e-8}):
+        with pytest.raises(backend.UnconstrainedError) as err:
+            backend.posterior_laplace(p, TIGHT, ps, **kw)
+        assert isinstance(err.value, ValueError) and isinstance(err.value, _core.InputError)
+        assert str(err.value) == (
+            "'one': the data and the priors do not constrain 1 direction(s) of the parameters, of [['off']]; the "
+            "posterior is the uniform prior of the bounds there, which the Laplace approximation cannot describe. "
+            "Give these parameters priors and fit the objective 'posterior', or see the profile likelihood.")
+    lap = p.core.laplace(p.x_of(ps), **p.settings.simulation())
+    exact = np.linalg.inv(lap["precision"])  # the data's J'J and the priors' exact Hessian diag(1, 1e-6)
+    np.testing.assert_allclose(np.diag(lap["precision"] - lap["fisher"]), [1.0, 1e-6], rtol=1e-12)
+    for tol in (1e-9, 1e-10, 1e-12):
+        post = backend.posterior_laplace(p, TIGHT, ps, rank_tolerance=tol)
+        np.testing.assert_allclose(post.covariance, exact, rtol=1e-10)
+        assert post.covariance[0, 0] == pytest.approx(SBMLSIM_RANK_COVARIANCE[0][0], rel=1e-4)
+        assert post.covariance[1, 1] == pytest.approx(1 / (1e-6 + 3e-10), rel=1e-3)  # sbmlsim's: 6.2 % lower
+        assert post.problems == []
+    # the core's own test equilibrates the precision and would have taken it at 1e-8
+    assert p.core.laplace(p.x_of(ps), rank_tolerance=1e-8, **p.settings.simulation())["rank"] == 2
+    # sbmlsim's test on matrices of known spectrum (sbmlsim-core's stats_posterior_laplace, measured)
+    rot = np.array([[math.cos(0.3), -math.sin(0.3)], [math.sin(0.3), math.cos(0.3)]])
+    cases = [(np.diag([1.0, 1e-8]), [["b"]]), (np.diag([1.0, 1.0000001e-8]), []), (np.diag([1e10, 1.0]), [["b"]]),
+             (np.diag([1.0, -0.5]), [["b"]]), (np.diag([1.0, 1e-10, 1e-11, 2.0]), [["c"], ["b"]]),
+             (rot @ np.diag([1.0, 1e-9]) @ rot.T, [["b", "a"]])]
+    for m, named in cases:
+        assert backend._unconstrained(m, ["a", "b", "c", "d"][: len(m)], 1e-8) == named
+
+
+def test_settings_are_frozen(problem):
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        problem.settings.objective = "likelihood"
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        Settings().relative_tolerence = 1e-3
+    problem.initialize(dataclasses.replace(problem.settings, objective="likelihood"))
+    assert len(problem.residuals(X)) == problem.core.n_measurements
+
+
+def test_other_parameter_scale_priors_are_named():
+    for scale in ("log10", "lin"):
+        doc = one_state_document(scale, prior={"type": "parameterScaleLaplace", "parameters": [0.0, 1.0]})
+        with pytest.raises(_core.UnsupportedError, match="objective prior parameterScaleLaplace") as err:
+            load_core(doc, scales="sbmlsim")
+        assert "log-uniform" not in str(err.value)
+
+
+def test_start_values_are_clipped_into_the_bounds_as_sbmlsims_reader(caplog):
+    for nominal, start in ((500.0, 100.0), (1e-5, 1e-3), (0.5, 0.5)):
+        for scales in ("document", "sbmlsim"):
+            caplog.clear()
+            with caplog.at_level("WARNING", logger="phoskintime_core.backend"):
+                p = load_core(one_state_document(nominal=nominal), scales=scales)[0]
+            assert p.parameters[0].start_value == start
+            assert p.start_values(1, sampling=SamplingType.START)[0].tolist() == [start]
+            warned = [r.getMessage() for r in caplog.records]
+            assert warned == ([] if nominal == start else [
+                f"The nominal value '{nominal}' of the parameter 'k' is outside of its bounds [0.001, 100.0], the fit "
+                f"starts at '{start}'."])
+    p = load_core(one_state_document(nominal=500.0))[0]
+    p.parameters[0].start_value = 50.0
+    p.initialize(Settings(parameter_scale="log"))  # a start value set by hand is kept
+    assert p.parameters[0].start_value == 50.0
+
+
+def test_masked_arrays_are_refused(problem):
+    masked = np.ma.array(X, mask=[False, True, False])
+    for call in (lambda: problem.residuals(masked), lambda: problem.optimizer_jacobian(masked),
+                 lambda: problem.cost_least_square(masked), lambda: problem.core.residuals(masked),
+                 lambda: problem.to_scale(np.ma.array([0.6, 0.4, 1.8], mask=[0, 0, 1])),
+                 lambda: problem.fit(np.ma.array([[0.5, 0.5, 2.5]], mask=[[0, 1, 0]]))):
+        with pytest.raises(TypeError, match="masked array"):
+            call()
+    assert np.isfinite(problem.residuals(np.ma.array(X).filled())).all()

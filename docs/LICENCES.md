@@ -152,6 +152,26 @@ Cranelift (`cranelift-*`, `regalloc2`, `target-lexicon`, `wasmtime-internal-*`: 
 permissive licence whose exception only adds permissions; allowed in `deny.toml`) and the crates they use, all listed
 above. Without the feature none of them is built.
 
+The Python bindings (`crates/pkt-py`, its own workspace and `Cargo.lock`, built with maturin; outside the root
+workspace, so none of these is built by `cargo build --workspace`) add, beside the crates above (and the `jit`
+feature's, which they enable), these crates (checked by `cargo deny check licenses` in `crates/pkt-py`):
+
+| crate | version | licence |
+|---|---|---|
+| matrixmultiply | 0.3.11 | MIT/Apache-2.0 |
+| ndarray | 0.17.2 | MIT OR Apache-2.0 |
+| num-integer | 0.1.47 | MIT OR Apache-2.0 |
+| numpy | 0.30.0 | BSD-2-Clause |
+| pkt-py | 0.1.0 | BSD-3-Clause |
+| portable-atomic | 1.15.0 | Apache-2.0 OR MIT |
+| portable-atomic-util | 0.2.8 | Apache-2.0 OR MIT |
+| pyo3 | 0.30.1 | MIT OR Apache-2.0 |
+| pyo3-build-config | 0.30.1 | MIT OR Apache-2.0 |
+| pyo3-ffi | 0.30.1 | MIT OR Apache-2.0 |
+| pyo3-macros | 0.30.1 | MIT OR Apache-2.0 |
+| pyo3-macros-backend | 0.30.1 | MIT OR Apache-2.0 |
+| rawpointer | 0.2.1 | MIT/Apache-2.0 |
+
 Data compiled into the crates: `crates/pkt-fit/src/sobol_directions.bin`, the Sobol' direction numbers of the first
 2048 dimensions as SciPy ships them (`scipy/stats/_sobol_direction_numbers.npz`; SciPy is BSD-3-Clause and the
 table is distributed under its authors' BSD-style licence, as bundled with SciPy). Written by
