@@ -5,8 +5,9 @@ a tolerance, except the owner amendments listed there with what was measured bef
 or `not run`; each with its command and result file. Unit tests passing is not validation.
 
 **G1 reference amended (owner, 2026-12-24):** libroadrunner at rtol = atol = 1e-12 (was 1e-10; at 1e-10 it was
-1–4e-6 off on kinase_complex), floor = the larger of the two runs' atol (1e-10). The G1 rows below were made at the
-1e-10 reference; they stand as recorded until the reruns at 1e-12 replace them.
+1–4e-6 off on kinase_complex), floor = the larger of the two runs' atol (1e-10). The default-start row is the
+rerun at 1e-12 (2026-12-25); the other G1 rows were made at the 1e-10 reference and stand as recorded until their
+reruns replace them.
 
 Reference: PhosKinTime **v0.7.4** (`aed9450`, released; `.ref-env-074`, the `.ref-env` pins otherwise) for every
 gate (owner, 2026-12-23). G1 is being rerun against it (the v0.7.3 results are kept under `runs/`, not gates).
@@ -16,7 +17,7 @@ mechanism families, each its own PhosKinTime run (distributive = the rows withou
 
 | Gate | Case | Status | Result file | Command |
 |---|---|---|---|---|
-| G1 | 25 mechanisms × 100 random θ, default start | **fail** against v0.7.4 under the amended rule (`1e-6 max|ref| + atol_ref`, owner 2026-12-24): kinase_complex fails 8 of 101 draws (1.1–3.7× the bound, ~1e-8 on complexes); diagnosis (`gates/results/g1_reference_check.json`): the reference at 1e-10 is 1.0–3.8e-6 from libroadrunner at 1e-14 on all 32 failing trajectories, the core's default run 3.8e-9–7.5e-7, so the error is the reference's; the gate stays fail (reference fixed at 1e-10); methylation_chain undetermined on 3 draws (the run kept only 20 failed trajectories per draw; rerun needed); 23 pass. Before the amendment: 5 of 25 fail | `gates/results/g1_random.json` | run before the amendment: `.ref-env-074/bin/python -I gates/g1_random.py --work runs/g1_074`; rescored: `python3 gates/g1_rescore.py gates/results/g1_random.json` (a run with the current script needs no rescore) |
+| G1 | 25 mechanisms × 100 random θ, default start | **pass** at the amended reference (libroadrunner rtol = atol = 1e-12, rule `1e-6 max|ref| + 1e-10`): 25 of 25 mechanisms, 101 draws each (the start θ + 100 random), every trajectory within its bound; closest to the bound: kinase_complex 0.69, two_site_groups 0.23, methylation_chain 0.13 of it. Core binary `854a8d4` (sha256 a30529518aa1…), default method, rtol 1e-8 / atol 1e-10. Before the amendment (1e-10 reference): kinase_complex failed 8 of 101 draws, the reference's error (`gates/results/g1_reference_check.json`) | `gates/results/g1_random.json` | `PKTCORE_GATE_BIN=runs/pktcore-run-854a8d4 .ref-env-074/bin/python -I gates/g1_random.py --work runs/g1_12_def --out runs/g1_12_def.json`, copied to the result file |
 | G1 | same, steady_state_all | **fail** against v0.7.4: 25 of 25 mechanisms (mostly 1e-5..1e-4 of the largest value; outliers in sequential, kinase_complex, drug_inhibitor, site_weighted_activity*, two_site_groups); diagnosis rerun under v0.7.4 (`gates/g1_steady_check.py`, `gates/g1_reference_check.py`) | `gates/results/g1_random_steady.json` | `.ref-env/bin/python -I gates/g1_random.py --policy steady_state_all --work runs/g1_random_steady --out gates/results/g1_random_steady.json` |
 | G1 (method) | 25 mechanisms × 100 random θ, default start, `--method bdf` (informs the simulation default, not the gate) | **fail** against v0.7.4 under the amended rule: sequential 7, combinatorial 1, kinase_complex 8, methylation_chain 2 (+6 undetermined), primed_site 1, two_site_groups 15 failing draws of 101; 19 pass | `gates/results/g1_random_bdf.json` | `.ref-env-074/bin/python -I gates/g1_random.py --method bdf --work runs/g1_074_bdf`; rescored: `python3 gates/g1_rescore.py gates/results/g1_random_bdf.json` |
 | G2 objective | k1s10: θ_start, 20 sbmlsim fits, 20 core fits (KenCarp5 + TRF, `8819320`) (41 points) | **pass** (41/41, worst 5.9e-9 vs 1e-6; objective, data, prior, per modality; earlier run on SDIRK4 fits: 5.9e-9, `7933b92`) | `gates/results/g2_objective_k1s10.json` | `.ref-env-074/bin/python gates/g2_objective.py ...` (in the file) |
