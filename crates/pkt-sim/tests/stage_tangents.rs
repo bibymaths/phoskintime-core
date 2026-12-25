@@ -172,3 +172,49 @@ fn stage_reads_only_what_it_zeroes_or_restores() {
     eprintln!("{compared} runs compared, {solved} solved");
     assert!(solved > compared / 2, "too few solved runs to be a test: {solved} of {compared}");
 }
+
+/// A recorded forward run (`forward_recorded`) has `simulate`'s outputs, and the Jacobian from it is the one
+/// computed afresh; a record made at other constants is not used (the same bits again).
+#[test]
+fn recorded_forward_runs_give_the_same_bits() {
+    let times = [0.0, 0.3, 0.7, 1.3, 2.0, 4.0];
+    let mut compared = 0;
+    for seed in 1..=60u64 {
+        let Ok(c) = Compiled::from_json(&model(seed)) else { continue };
+        let nc = (0..).take_while(|i| c.reg_of(&format!("c{i}")).is_some()).count();
+        let cv: Vec<f64> = (0..nc).map(|i| 0.3 + 0.17 * i as f64).collect();
+        let other: Vec<f64> = cv.iter().map(|v| v * 1.01).collect();
+        let sel: Vec<u32> = (0..).map_while(|i| c.reg_of(&format!("S{i}"))).collect();
+        let which: Vec<usize> = (0..nc).collect();
+        for m in [Method::KenCarp5, Method::Tsit5] {
+            let o = SimOptions { rtol: 1e-6, atol: 1e-8, method: m, max_steps: 3000, ..Default::default() };
+            let c1: Vec<[f64; 1]> = cv.iter().map(|&v| [v]).collect();
+            let plain = c.simulate::<1>(Some(&c1), &times, &sel, &o).map(|r| (r.values, r.lane_errors));
+            let rec = c.forward_recorded(&cv, &times, &sel, &o);
+            let rec_out = rec.as_ref().map(|f| (f.result().values.clone(), f.result().lane_errors.clone()));
+            match (&plain, &rec_out) {
+                (Ok(a), Ok(b)) => {
+                    let bits = |v: &Vec<Vec<[f64; 1]>>| v.iter().flatten().map(|x| x[0].to_bits()).collect::<Vec<_>>();
+                    assert_eq!((bits(&a.0), &a.1), (bits(&b.0), &b.1), "seed {seed} {m:?}: outputs");
+                }
+                (Err(a), Err(b)) => assert_eq!(a.to_string(), b.to_string(), "seed {seed} {m:?}"),
+                _ => panic!("seed {seed} {m:?}: one run failed, the other not"),
+            }
+            let show = |r: Result<(Vec<Vec<f64>>, Vec<Vec<Vec<f64>>>), pkt_model::error::CoreError>| match r {
+                Ok((v, d)) => format!(
+                    "{:?}",
+                    (v.iter().flatten().map(|x| x.to_bits()).collect::<Vec<_>>(), d.iter().flatten().flatten().map(|x| x.to_bits()).collect::<Vec<_>>())
+                ),
+                Err(e) => e.to_string(),
+            };
+            let fresh = show(c.jacobian_lanes::<4>(&cv, &which, &times, &sel, &o));
+            let from = show(c.jacobian_lanes_from::<4>(&cv, &which, &times, &sel, &o, rec.ok()));
+            assert_eq!(fresh, from, "seed {seed} {m:?}: Jacobian from the record");
+            let stale = c.forward_recorded(&other, &times, &sel, &o).ok();
+            let from_stale = show(c.jacobian_lanes_from::<4>(&cv, &which, &times, &sel, &o, stale));
+            assert_eq!(fresh, from_stale, "seed {seed} {m:?}: a record at other constants");
+            compared += 1;
+        }
+    }
+    assert!(compared > 60, "{compared}");
+}

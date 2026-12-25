@@ -131,9 +131,29 @@ struct Fit<'a> {
     /// held parameters: the free coordinates of x (the optimizer sees only those) and the full x the held ones
     /// keep their values in; None: every parameter is free (x is the optimizer's vector itself)
     hold: Option<(Vec<usize>, Vec<f64>)>,
+    /// the forward runs of the last residual or cost evaluation, with the bits of its full x: the Jacobian or
+    /// gradient at that x (the optimizers ask for it after accepting the point) starts from them
+    last: std::cell::RefCell<Option<(Vec<u64>, Vec<pkt_sim::sens::Forward1>)>>,
 }
 
 impl Fit<'_> {
+    /// Residuals at the full x, keeping the forward runs for a Jacobian at the same x.
+    fn evaluate_keep(&self, full: &[f64]) -> Result<pkt_problem::problem::Eval, pkt_model::error::CoreError> {
+        let (e, fwd) = self.p.evaluate_recorded(full, self.o)?;
+        *self.last.borrow_mut() = Some((full.iter().map(|v| v.to_bits()).collect(), fwd));
+        Ok(e)
+    }
+
+    /// Residuals and Jacobian at the full x, from the kept forward runs when they are this x's.
+    fn jacobian_kept(&self, full: &[f64]) -> Result<(pkt_problem::problem::Eval, Vec<f64>), pkt_model::error::CoreError> {
+        let kept = self.last.borrow_mut().take();
+        let fwd = match kept {
+            Some((bits, fwd)) if bits.len() == full.len() && bits.iter().zip(full).all(|(&b, v)| b == v.to_bits()) => fwd,
+            _ => Vec::new(),
+        };
+        self.p.jacobian_from::<16>(full, self.o, fwd)
+    }
+
     fn nan(&self) -> Vec<f64> {
         self.failed.set(self.failed.get() + 1);
         vec![f64::NAN; self.p.n_residuals()]
@@ -171,7 +191,7 @@ impl Residual for Fit<'_> {
     type Output = Vec<f64>;
     type Error = Infallible;
     fn residual(&self, x: &Vec<f64>) -> Result<Vec<f64>, Infallible> {
-        Ok(match self.p.evaluate(&self.full(x), self.o) {
+        Ok(match self.evaluate_keep(&self.full(x)) {
             Ok(e) => {
                 if std::env::var_os("PKTCORE_TRACE_NONFINITE").is_some() {
                     let bad: Vec<usize> = (0..e.residuals.len()).filter(|&i| !e.residuals[i].is_finite()).collect();
@@ -193,7 +213,7 @@ impl Jacobian for Fit<'_> {
     fn residual_and_jacobian(&self, x: &Vec<f64>) -> Result<(Vec<f64>, DenseMatrix), Infallible> {
         let (nx, n) = (self.p.n_x(), self.n_free());
         let m = self.p.n_residuals();
-        Ok(match self.p.jacobian::<16>(&self.full(x), self.o) {
+        Ok(match self.jacobian_kept(&self.full(x)) {
             Ok((e, j)) => {
                 let j = self.free_columns(j, nx);
                 if std::env::var_os("PKTCORE_TRACE_NONFINITE").is_some() {
@@ -218,7 +238,7 @@ impl CostFunction for Fit<'_> {
     type Output = f64;
     type Error = Infallible;
     fn cost(&self, x: &Vec<f64>) -> Result<f64, Infallible> {
-        Ok(match self.p.evaluate(&self.full(x), self.o) {
+        Ok(match self.evaluate_keep(&self.full(x)) {
             Ok(e) => 0.5 * e.residuals.iter().map(|r| r * r).sum::<f64>(),
             Err(_) => {
                 self.failed.set(self.failed.get() + 1);
@@ -235,7 +255,7 @@ impl Gradient for Fit<'_> {
     }
     fn cost_and_gradient(&self, x: &Vec<f64>) -> Result<(f64, Vec<f64>), Infallible> {
         let (nx, n) = (self.p.n_x(), self.n_free());
-        Ok(match self.p.jacobian::<16>(&self.full(x), self.o) {
+        Ok(match self.jacobian_kept(&self.full(x)) {
             Ok((e, j)) => {
                 let j = self.free_columns(j, nx);
                 let r = &e.residuals;
@@ -320,7 +340,7 @@ pub fn fit_start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions) -
     let n_free = lo.len();
     let max_nfev = if o.max_nfev > 0 { o.max_nfev } else { 100 * n_free as u64 };
     let failed = std::cell::Cell::new(0u64);
-    let fit = Fit { p, o: &o.sim, failed: &failed, hold: hold.clone() };
+    let fit = Fit { p, o: &o.sim, failed: &failed, hold: hold.clone(), last: Default::default() };
     let x0_full = x0;
     let x0: &[f64] = &z0;
     let problem = Constrained::new(fit, ConstraintSet::new().with_bounds(BoxBounds::new(Some(lo), Some(hi))));

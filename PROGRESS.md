@@ -226,8 +226,11 @@ the method choice needs it; then the queue in "Next".
   reads before writing; 71.4M -> 67.4M, 15.9 -> 14.7 ms), and restores only the 61 of 121 constant tangents it
   reads (64.7M, 13.7 ms; guarded by `tests/stage_tangents.rs`, NaN-poisoned registers on random models). Cachegrind:
   the time is L1 misses as much as instructions (W = 16 register file 4634 x 128 B = 593 KB, beyond L1 and L2);
-  building everything for x86-64-v3 cut 14% of instructions but 1.4% of time. Next: a compact register layout for
-  the hot tapes, then the tangent tapes (interpreter), the LU solves.
+  building everything for x86-64-v3 cut 14% of instructions but 1.4% of time. ~~tangent_reads per call~~ (done).
+  ~~The Jacobian's own forward run~~ (done 2026-12-25: the fit keeps the residual evaluation's recorded forward
+  run and the Jacobian at that x starts from it; fit starts 0 + 13 6.04 -> 5.59 s, bit-identical). Code alignment
+  moves the Jacobian microbenchmark by +-5%: judge by instructions, misses and the pinned fit time. Left: the
+  tangent tapes (interpreter, 26% of a Jacobian), the stage sums, the LU solves; basin's SVD (18.5% of a fit).
 - From the docs pass (2026-12-25, read, not yet tested): Radau5, BDF and LSODA ignore `SimOptions::controller`
   (`dtmax`, `constant`, the PID coefficients) without an error: honour `dtmax` (SciPy's `max_step` applies to all
   methods) and refuse the rest, with tests. LSODA compares Newton against the raw `newton_tol`, without the RK

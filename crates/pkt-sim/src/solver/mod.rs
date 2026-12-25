@@ -29,7 +29,7 @@ pub(crate) use work::{splat, Work};
 use sdirk::NS;
 
 /// Options of a run: tolerances, step limits, method and what to record. Times are in the model's time unit.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct SimOptions {
     /// relative error tolerance, the same for every state; must be > 0 (default 1e-8)
     pub rtol: f64,

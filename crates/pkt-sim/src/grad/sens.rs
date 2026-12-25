@@ -15,7 +15,7 @@
 use pkt_model::error::CoreError;
 use pkt_kernels::lanes;
 use crate::multistep::ShiftLu;
-use crate::solver::{Compiled, SimOptions, Work};
+use crate::solver::{Compiled, SimOptions, SimResult, Work};
 
 /// Outputs and their forward sensitivities for a batch of `W` lanes.
 pub struct Sensitivity<const W: usize> {
@@ -37,6 +37,45 @@ static POISON_STAGE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBo
 #[doc(hidden)]
 pub fn poison_stage_tangents(on: bool) {
     POISON_STAGE.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// A recorded one-lane forward run ([`Compiled::forward_recorded`]): its outputs, as [`Compiled::simulate`] gives
+/// them for the same inputs, and what the broadcast sensitivities need of it (every accepted step, its start state,
+/// its stages and its end state), with the inputs it was made from. [`Compiled::jacobian_lanes_from`] uses it only
+/// for exactly those inputs (the bits of the constants and times, the selections and the options) and otherwise
+/// runs the forward run itself: a stale record costs a run, never a wrong result.
+#[derive(Debug, Clone)]
+pub struct Forward1 {
+    consts: Vec<u64>,
+    times: Vec<u64>,
+    selections: Vec<u32>,
+    options: SimOptions,
+    res: SimResult<1>,
+}
+
+impl Forward1 {
+    /// The run (outputs `values[t][k]`, statistics, `lane_errors[0]`).
+    pub fn result(&self) -> &SimResult<1> {
+        &self.res
+    }
+
+    fn matches(&self, c1: &[[f64; 1]], times: &[f64], selections: &[u32], fo: &SimOptions) -> bool {
+        self.consts.len() == c1.len()
+            && self.consts.iter().zip(c1).all(|(&b, v)| b == v[0].to_bits())
+            && self.times.len() == times.len()
+            && self.times.iter().zip(times).all(|(&b, t)| b == t.to_bits())
+            && self.selections == selections
+            && self.options == *fo
+    }
+}
+
+/// Outputs and derivatives of [`Compiled::jacobian_lanes`]: `values[t][k]` and `d[t][k][j]` (output k at time t,
+/// with respect to constant `which[j]`).
+pub type LaneJacobian = (Vec<Vec<f64>>, Vec<Vec<Vec<f64>>>);
+
+/// The options of the sensitivities' forward run: `o`, recording every accepted step, its start state and stages.
+fn recording(o: &SimOptions) -> SimOptions {
+    SimOptions { record_steps: true, record_states: 1, record_stages: true, ..o.clone() }
 }
 
 /// Directions of one sweep: per lane, the constant whose unit tangent it carries (None: zero direction).
@@ -210,11 +249,46 @@ impl Compiled {
         times: &[f64],
         selections: &[u32],
         o: &SimOptions,
-    ) -> Result<(Vec<Vec<f64>>, Vec<Vec<Vec<f64>>>), CoreError> {
+    ) -> Result<LaneJacobian, CoreError> {
+        self.jacobian_lanes_from::<W>(consts, which, times, selections, o, None)
+    }
+
+    /// The one-lane forward run [`Compiled::jacobian_lanes_from`] can start from: [`Compiled::simulate`] at
+    /// `consts` with the run recorded. Its outputs are the same bits as `simulate`'s.
+    pub fn forward_recorded(
+        &self,
+        consts: &[f64],
+        times: &[f64],
+        selections: &[u32],
+        o: &SimOptions,
+    ) -> Result<Forward1, CoreError> {
+        let c1: Vec<[f64; 1]> = consts.iter().map(|&v| [v]).collect();
+        let fo = recording(o);
+        let res = self.simulate_changes::<1>(Some(&c1), &[], times, selections, &fo)?;
+        Ok(Forward1 {
+            consts: consts.iter().map(|v| v.to_bits()).collect(),
+            times: times.iter().map(|v| v.to_bits()).collect(),
+            selections: selections.to_vec(),
+            options: fo,
+            res,
+        })
+    }
+
+    /// [`Compiled::jacobian_lanes`] starting from a recorded forward run (`fwd`, from [`Compiled::forward_recorded`]
+    /// with the same inputs) instead of running it again; the same bits. A record for other inputs is not used.
+    pub fn jacobian_lanes_from<const W: usize>(
+        &self,
+        consts: &[f64],
+        which: &[usize],
+        times: &[f64],
+        selections: &[u32],
+        o: &SimOptions,
+        fwd: Option<Forward1>,
+    ) -> Result<LaneJacobian, CoreError> {
         let c: Vec<[f64; W]> = consts.iter().map(|&v| [v; W]).collect();
         let dirs: Vec<Seeds<W>> =
             which.chunks(W).map(|ch| std::array::from_fn(|q| ch.get(q).copied())).collect();
-        let sv = self.seeded_impl(Some(&c), times, selections, o, &dirs, true)?;
+        let sv = self.seeded_impl(Some(&c), times, selections, o, &dirs, true, fwd)?;
         let values = sv.values.iter().map(|row| row.iter().map(|v| v[0]).collect()).collect();
         let d = sv
             .dvalues
@@ -237,7 +311,7 @@ impl Compiled {
         o: &SimOptions,
         dirs: &[Seeds<W>],
     ) -> Result<Sensitivity<W>, CoreError> {
-        self.seeded_impl(consts, times, selections, o, dirs, false)
+        self.seeded_impl(consts, times, selections, o, dirs, false, None)
     }
 
     /// Tangents of the rest state (steady-state start, `steady.rs`) by the implicit function theorem, block by block
@@ -465,6 +539,7 @@ impl Compiled {
     /// lane: the forward run, the recomputed steps, the block Jacobians and one factorisation of I - g J_bb per stage
     /// and block for all directions; the tangent tapes run on the W lanes with the primal registers they read copied
     /// in. Bit-identical to the lane version (same operations on the same values).
+    #[allow(clippy::too_many_arguments)]
     fn seeded_impl<const W: usize>(
         &self,
         consts: Option<&[[f64; W]]>,
@@ -473,6 +548,7 @@ impl Compiled {
         o: &SimOptions,
         dirs: &[Seeds<W>],
         bcast: bool,
+        fwd1: Option<Forward1>,
     ) -> Result<Sensitivity<W>, CoreError> {
         self.refuse_flux_derivatives(selections, "forward sensitivities")?;
         let tab = o.method.tableau().ok_or_else(|| {
@@ -484,14 +560,18 @@ impl Compiled {
         };
         // the forward run records every accepted step, its start state, its stages and its end state: the tangents
         // are those of the steps the forward run took (no recompute)
-        let fo = SimOptions { record_steps: true, record_states: 1, record_stages: true, ..o.clone() };
+        let fo = recording(o);
         let bc = |v: &[[f64; 1]]| -> Vec<[f64; W]> { v.iter().map(|x| [x[0]; W]).collect() };
         // the forward run: on one lane (bcast) or on all
         let c1: Vec<[f64; 1]> = c.iter().map(|v| [v[0]]).collect();
         let mut fwd_stages1: Vec<Vec<Vec<[f64; 1]>>> = vec![];
         let mut fwd_stages: Vec<Vec<Vec<[f64; W]>>> = vec![];
         let (fwd_values, steps, stored, stored1, forward_steps, start_y) = if bcast {
-            let mut f = self.simulate_changes::<1>(Some(&c1), &[], times, selections, &fo)?;
+            // a recorded run for exactly these inputs (`forward_recorded`) is that run
+            let mut f = match fwd1.filter(|f| f.matches(&c1, times, selections, &fo)) {
+                Some(f) => f.res,
+                None => self.simulate_changes::<1>(Some(&c1), &[], times, selections, &fo)?,
+            };
             fwd_stages1 = std::mem::take(&mut f.step_stages);
             if let Some(e) = &f.lane_errors[0] {
                 return Err(CoreError::SolveFailed { lane: Some(0), reason: e.clone(), time: 0.0 });
