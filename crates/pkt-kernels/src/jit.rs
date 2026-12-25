@@ -7,7 +7,7 @@
 //! - `Copy`, `Add`, `Sub`, `Mul`, `Div`, `Neg`: the IEEE operations themselves (`movsd`, `addsd`, `subsd`, `mulsd`,
 //!   `divsd`, sign flip). Cranelift forms a fused multiply-add only from its explicit `fma` instruction, which is
 //!   never emitted, and the code is generated at `opt_level = none` (no mid-end rewrites).
-//! - every other operation: a call of an `extern "C"` shim that runs [`apply`] on that operation, the function
+//! - every other operation: a call of an `extern "C"` shim that runs [`apply`](crate::tape::apply) on that operation, the function
 //!   the interpreter calls (`libm` for the transcendental functions), so NaN, infinities and signed zeros come out
 //!   as there.
 //! - memory: every instruction stores its result into its destination register, as the interpreter does. Within
