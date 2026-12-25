@@ -418,3 +418,39 @@ fn correlated_sets_interleaved_and_a_large_pool() {
     let got = p.evaluate(&x, &opts()).unwrap().prior_cost;
     assert!((got - want).abs() < 1e-11 * want, "{got} {want}");
 }
+
+#[test]
+fn the_free_block_holds_the_parameters_at_a_bound() {
+    // q and w enter only as q w: with both free, both are undetermined; with w at its upper bound the free block
+    // (k1, q) is determined, while the full analysis still reports q and w undetermined
+    let make = |w_hi: f64| {
+        problem(
+            vec![
+                par("k1", "log", 1e-3, 1e2, 0.8, true, None),
+                par("q", "lin", 1e-9, 1e9, 0.5, true, None),
+                par("w", "lin", 1e-9, w_hi, 1.0, true, None),
+                par("k2", "lin", 0.01, 5.0, 0.3, false, None),
+            ],
+            measurements(&TRUE, true),
+        )
+    };
+    let x = [0.8f64.ln(), 0.5, 1.0];
+    let both = laplace(&make(1e9), &x, &opts(), DEFAULT_RANK_TOLERANCE).unwrap();
+    assert_eq!(both.free, vec![0, 1, 2]);
+    assert_eq!((both.rank, both.free_rank), (2, 2));
+    assert_eq!(both.free_eigenvalues, both.eigenvalues);
+    assert_eq!(both.free_undetermined, vec![false, true, true]);
+    assert!(!both.free_determined());
+    let held = laplace(&make(1.0), &x, &opts(), DEFAULT_RANK_TOLERANCE).unwrap();
+    assert_eq!(held.at_bound, vec![false, false, true]);
+    assert_eq!(held.undetermined, vec![false, true, true]);
+    assert_eq!(held.free, vec![0, 1]);
+    assert_eq!((held.free_rank, held.free_negative), (2, 0));
+    assert_eq!(held.free_undetermined, vec![false, false, false]);
+    assert!(held.free_determined());
+    // the free block is the precision's (k1, q) block: its eigenvalues are those of D P D restricted to it
+    let d: Vec<f64> = (0..2).map(|j| 1.0 / held.precision[j * 3 + j].sqrt()).collect();
+    let (a, b, c) = (held.precision[0] * d[0] * d[0], held.precision[1] * d[0] * d[1], held.precision[4] * d[1] * d[1]);
+    let (m, r) = ((a + c) / 2.0, (((a - c) / 2.0).powi(2) + b * b).sqrt());
+    assert!((held.free_eigenvalues[0] - (m - r)).abs() < 1e-12 && (held.free_eigenvalues[1] - (m + r)).abs() < 1e-12);
+}
