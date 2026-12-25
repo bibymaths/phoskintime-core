@@ -96,8 +96,10 @@ PhosKinTime change would do. The call sites come from reading PhosKinTime v0.7.4
 ### Settings, failed simulations and scales, as sbmlsim 0.84.0 has them
 
 Read from sbmlsim 0.84.0's source (`sbmlsim.fit.options`, `sbmlsim.fit.optimization`, `sbmlsim.fit.petab_v2.reader`,
-`sbmlsim.model.tolerances`) in a read-only environment. Two invented PEtab problems were run with it from that
-environment (scratch directory, nothing installed or changed) to see what its compiled engine returns.
+`sbmlsim.model.tolerances`) and PEtab's `petab/v2/petab1to2.py` in a read-only environment. Invented PEtab
+problems were run with sbmlsim from that environment (scratch directory, nothing installed or changed) to see what its
+compiled engine returns: two for the failure semantics, and six for the priors and the residual sign (the
+reviewer's three and three more, at rtol 1e-12, atol 1e-14).
 
 - **What the backend reads from `FitSettings`.** `Settings.of` reads all twelve fields.
   - Taken: `objective` `likelihood` or `posterior`; `relative_tolerance`; `absolute_tolerance` as a number, or as
@@ -112,7 +114,10 @@ environment (scratch directory, nothing installed or changed) to see what its co
     - `initial_time_step` other than 0 (the core picks its first step);
     - `data_at_change` `before` (the core's outputs at a change are the state after it, as PEtab and as sbmlsim's
       PEtab reader sets it);
-    - an `AbsoluteTolerance` with values per kind, overrides per state or a `relative` tolerance.
+    - an `AbsoluteTolerance` with values per kind, overrides per state or a `relative` tolerance;
+    - a field `Settings` does not know (a misspelled name, or a setting of a newer sbmlsim), naming it.
+  - Only `None`, `Settings` and dataclasses (sbmlsim's `FitSettings` is one) are read. A dict or another object
+    raises `TypeError`, naming the attributes that are not settings: no setting is ignored.
 - **Failed simulations** (measured on the probe, one of two conditions failing):
   - `residuals`: the measurements of the experiments whose simulation failed get 1e3 (sbmlsim's
     `LIKELIHOOD_FAILURE_RESIDUAL`); the other experiments' rows and the prior rows are computed; `_last_evaluation_failed`
@@ -125,17 +130,36 @@ environment (scratch directory, nothing installed or changed) to see what its co
     likelihood, the `nll` of the problem without its priors.
   - The rows of the other experiments come from problems of each experiment's measurements alone. Where nothing
     fails they are the problem's rows bit for bit (tested).
-- **Differences that remain** (from the probe):
-  - Row layout. sbmlsim's residual vector has a constant row per measurement for the noise term,
-    `sqrt(2 (ln σ + ½ ln 2π) + 100)` with 50 per row in `offset`, and orders rows by its mappings. The core has one
-    row per measurement in document order, then one per normal prior. Constant rows do not move an optimum while σ
-    is not estimated.
-  - Posterior constants. The probe's likelihood cost was the PEtab sum `Σ ½ r² + ln σ + ½ ln 2π`, which is the
-    core's data `nll`. Its posterior cost was 0.069258 higher than that sum plus the untruncated normal prior term.
-    That gap is `ln 2` (petab1to2 gave the prior-less parameter `off` a uniform prior on its bounds [-1, 1]) plus
-    `ln Z = -0.623889` (PEtab v2 truncates the normal prior at the bounds). The core follows PEtab v1: no truncation,
-    no prior for a parameter without one. The constants do not move an optimum, but cost values differ from sbmlsim's
-    by them.
+- **Sign.** sbmlsim's measurement residuals are prediction minus data, `(T(h) - T(y)) / σ`; the core's own are
+  data minus prediction. The backend's `residuals` and `optimizer_jacobian` give the measurement rows in sbmlsim's
+  sign (the core's negated, which is exact). The probe's data rows agreed with sbmlsim's, sign included, to 1e-9.
+  The prior rows are the core's `(v - μ) / sd`. The core's own calls (`evaluate`, `fit`, `CoreProblem.core`) keep
+  the core's sign.
+- **Differences that remain** (from the probes):
+  - Row layout. sbmlsim's residual vector is, per observable, its measurement rows and then a constant row per
+    measurement for the noise term, `sqrt(2 (ln σ + ½ ln 2π) + 100)` with 50 per row in `offset`; then its prior rows,
+    which have a form of their own. The core has one row per measurement in document order, then one per normal
+    prior. Constant rows do not move an optimum while σ is not estimated.
+  - Cost constants (`posterior`). The probe's likelihood cost was the PEtab sum `Σ ½ r² + ln σ + ½ ln 2π`, which is
+    the core's data `nll`. The posterior costs differ by a constant: sbmlsim's minus the backend's is the sum over
+    the estimated parameters of
+    - `ln Z` for a `normal` prior (PEtab v2 truncates it at the bounds: `Z = Φ((ub - μ)/σ) - Φ((lb - μ)/σ)`);
+    - `ln s + m - d²/2 + ln Z` for a converted log-scale `parameterScaleNormal` prior (below; s = 1 searched on ln,
+      ln 10 on log10; `Z = Φ((ln ub - m)/d) - Φ((ln lb - m)/d)`);
+    - `ln(ub - lb)` for a parameter without a prior, when another has one (petab1to2 gives it a uniform prior on its
+      bounds);
+    - 0 for a `uniform` prior inside the bounds.
+    The first probe's posterior cost was 0.069258 above the core's data `nll` plus its normal prior term: `ln 2`
+    (a parameter on [-1, 1] without a prior) plus `ln Z = -0.623889`. With these constants the prior part of the
+    cost (posterior minus likelihood) agreed with sbmlsim's to 1.9e-13 relative in all five probes the core loads.
+    The whole cost agreed to 1.9e-10 relative, which is the integrators' difference: on the one-state probe both
+    engines' data residuals are within 4e-10 of the exact solution at rtol 1e-12. The constants do not move an
+    optimum. The MAPs agreed to 2.2e-8 (one parameter, `minimize_scalar`) and 2.6e-7 (three parameters,
+    Nelder-Mead on each cost).
+  - sbmlsim's `optimizer_jacobian` of the measurement rows differed from the exact derivative by 1e-3 relative on
+    the one-state probe (central differences of its own residuals by up to 6e-8; the core's sensitivities by 4e-10). A
+    SciPy fit that passes `jac=problem.optimizer_jacobian` therefore stops at slightly different points with the
+    two backends.
   - A condition whose sensitivities fail where its simulation does not: sbmlsim takes central differences for its
     rows; the core's Jacobian fails, and its rows are 0.
 - **The scale rule for PEtab v2 files without `parameterScale`.** PEtab v2 has no `parameterScale`, and the v2
@@ -144,11 +168,28 @@ environment (scratch directory, nothing installed or changed) to see what its co
   no scale column, and no lower bound is positive. sbmlsim then searches a parameter whose lower bound is not
   positive on the linear scale, and every other one on `FitSettings.parameter_scale` (default `LOG10`). The backend
   applies that rule with `scales="sbmlsim"`, the default of `load_petab`; the problem is compiled again when
-  `initialize` changes `parameter_scale`. A `parameterScale*` prior of a `lin` parameter becomes the same prior on
-  the linear value. One of a parameter on another scale, which the rule would change, is refused by name. For that
-  baseline the rule changes nothing (every parameter `lin`). `scales="document"`, the default of `load_core`, keeps
-  each parameter's own scale, which in sbmlsim too takes precedence over the setting. For `load_petab` it refuses a
-  v1 table without the `parameterScale` of an estimated parameter.
+  `initialize` changes `parameter_scale`. For that baseline the rule changes nothing (every parameter `lin`).
+  `scales="document"`, the default of `load_core`, keeps each parameter's own scale, which in sbmlsim too takes
+  precedence over the setting. For `load_petab` it refuses a v1 table without the `parameterScale` of an estimated
+  parameter.
+- **Priors in that mode.** PEtab v2 and sbmlsim define every prior as a density of the parameter's linear value;
+  petab1to2 converts the v1 `parameterScale*` priors, and `sbmlsim_scales` converts them as it does:
+  - `normal` and `uniform` are unchanged; `parameterScaleNormal` / `parameterScaleUniform` of a `lin` parameter
+    become `normal` / `uniform`.
+  - `parameterScaleNormal` (μ, σ) of a `log` / `log10` parameter is the log-normal density of θ in v2: ln θ ~ N(m, d),
+    with m, d = μ, σ (times ln 10 for `log10`), and its Jacobian 1/θ. On the scale searched, v = ln θ / s, its
+    negative logarithm is exactly the core's `parameterScaleNormal` with mean `(m - d²)/s` and sd `d/s`, plus the
+    constant above. This is PhosKinTime's export with `log_parameters=False` (`log` parameters with
+    `parameterScaleNormal` priors), which `load_petab` now loads under sbmlsim's default `LOG10`. PhosKinTime's
+    `log_parameters=True` export (`ln_*` parameters, `lin`, `normal` priors) needs no conversion.
+  - Refused, naming the parameter and the prior, where the core's priors cannot give the density: a
+    `parameterScaleUniform` prior of a log-scale parameter (log-uniform in v2: its negative logarithm is linear in v);
+    a log-scale `parameterScaleNormal` prior where sbmlsim searches the parameter on `lin` (a lower bound that is
+    not positive, or `parameter_scale` `LINEAR`); and one in a `prior_correlation` (the core would correlate the
+    shifted scores, not the log-normal's; not checked against sbmlsim). `scales="document"` reads all of them as
+    PEtab v1 does.
+  - Fixed parameters keep their scale and prior (a constant of the objective). The Rust side's priors are unchanged:
+    the conversion is in the problem document the backend compiles.
 
 ### What PhosKinTime would change (a PhosKinTime change, not made here)
 

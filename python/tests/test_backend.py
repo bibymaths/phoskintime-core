@@ -22,6 +22,14 @@ from phoskintime_core.backend import FAILED_RESIDUAL, CoreProblem, Settings, loa
 from conftest import BLOWUP_DATA, TRUE, blowup_document, decay_document, hexes, x_of
 
 X = x_of(0.6, 0.4, 1.8)
+LN10 = math.log(10.0)
+
+
+def sbmlsim_sign(rows: np.ndarray, n: int) -> np.ndarray:
+    """The core's residual (or Jacobian) rows in sbmlsim's sign: the first ``n`` (the measurements') negated."""
+    out = np.array(rows, dtype=float)
+    out[:n] *= -1.0
+    return out
 
 
 # --- stand-ins with the structure of sbmlsim 0.84.0's options (sbmlsim.fit.options, sbmlsim.model.tolerances) ------
@@ -191,16 +199,17 @@ def test_residual_rows_and_cost_follow_the_objective(problem, decay_doc):
     core = problem.core
     sim = problem.settings.simulation()
     full = core.residuals(X, **sim)
+    n = core.n_measurements
     e = core.evaluate(X, **sim)
-    assert hexes(problem.residuals(X)) == hexes(full) and not problem._last_evaluation_failed
-    assert hexes(problem.optimizer_jacobian(X)) == hexes(core.jacobian(X, **sim))
+    assert hexes(problem.residuals(X)) == hexes(sbmlsim_sign(full, n)) and not problem._last_evaluation_failed
+    assert hexes(problem.optimizer_jacobian(X)) == hexes(sbmlsim_sign(core.jacobian(X, **sim), n))
     # sbmlsim's cost is ½ Σ r² less its offset: the negative log-posterior, the core's nll
     assert float(problem.cost_least_square(X)).hex() == float(e["nll"]).hex()
     problem.initialize(from_petab_settings(objective=ObjectiveType.LIKELIHOOD, relative_tolerance=1e-8))
     assert problem.settings.objective == "likelihood"
     r = problem.residuals(X)
-    assert len(r) == core.n_measurements and hexes(r) == hexes(full[: core.n_measurements])
-    assert hexes(problem.optimizer_jacobian(X)) == hexes(core.jacobian(X, **sim)[: core.n_measurements])
+    assert len(r) == n and hexes(r) == hexes(-full[:n])
+    assert hexes(problem.optimizer_jacobian(X)) == hexes(-core.jacobian(X, **sim)[:n])
     # the likelihood's cost: the data's terms of the nll, Σ ½ r² + ln σ + ½ ln 2π (+ ln y of a log observable)
     data = 0.0
     for m, ri in zip(decay_doc["measurements"], r):
@@ -224,7 +233,7 @@ def test_settings_of_sbmlsims_fit_settings(problem):
     problem.initialize(t)
     assert problem.settings.objective == "likelihood" and problem.settings.absolute_tolerance == 1e-12
     assert hexes(problem.residuals(X)) == hexes(
-        problem.core.residuals(X, rtol=1e-9, atol=1e-12)[: problem.core.n_measurements])
+        -problem.core.residuals(X, rtol=1e-9, atol=1e-12)[: problem.core.n_measurements])
     # this module's own Settings take dataclasses.replace as well
     u = dataclasses.replace(Settings(), objective="likelihood", relative_tolerance=1e-9)
     assert Settings.of(u).relative_tolerance == 1e-9
@@ -262,7 +271,7 @@ def test_failed_experiments_as_sbmlsim(blowup):
     ok = [e["condition"] for e in blowup.core.experiments].index("c_ok")
     (tr,) = blowup.core.simulate(bad, selections=["obsA"], experiments=[ok], **blowup.settings.simulation())
     at = dict(zip(tr["times"].tolist(), tr["values"][:, 0]))
-    expect = [(BLOWUP_DATA[k][2] - at[BLOWUP_DATA[k][1]]) / 0.1 for k in rows_ok]
+    expect = [(at[BLOWUP_DATA[k][1]] - BLOWUP_DATA[k][2]) / 0.1 for k in rows_ok]  # sbmlsim's sign
     assert hexes(r[rows_ok]) == hexes(expect)
     assert r[5] == (5.0 - 0.1) / 1.0  # the prior row
     assert blowup.cost_least_square(bad) == math.inf and blowup._last_evaluation_failed
@@ -284,8 +293,9 @@ def test_the_rows_of_a_failed_evaluation_are_the_problems(blowup, problem):
     # where nothing fails, the per-experiment problems and the prior problem give the problem's rows bit for bit
     x = blowup.to_scale([0.3, -0.1])
     sim = blowup.settings.simulation()
-    assert hexes(blowup._failed(x, jacobian=False)) == hexes(blowup.core.residuals(x, **sim))
-    assert hexes(blowup._failed(x, jacobian=True)) == hexes(blowup.core.jacobian(x, **sim))
+    n = blowup.core.n_measurements
+    assert hexes(blowup._failed(x, jacobian=False)) == hexes(sbmlsim_sign(blowup.core.residuals(x, **sim), n))
+    assert hexes(blowup._failed(x, jacobian=True)) == hexes(sbmlsim_sign(blowup.core.jacobian(x, **sim), n))
     # one experiment: every data row fails, the prior rows are the problem's
     problem.initialize(dataclasses.replace(Settings(), max_steps=2))
     r, j = problem.residuals(X), problem.optimizer_jacobian(X)
@@ -306,7 +316,7 @@ def test_a_residual_which_is_not_finite_fails_the_evaluation():
     r = p.residuals(X)
     assert p._last_evaluation_failed and np.isfinite(r).all()
     assert hexes(r[np.isnan(raw)]) == hexes([FAILED_RESIDUAL] * int(np.isnan(raw).sum()))
-    assert hexes(r[~np.isnan(raw)]) == hexes(raw[~np.isnan(raw)])
+    assert hexes(r[~np.isnan(raw)]) == hexes(sbmlsim_sign(raw, p.core.n_measurements)[~np.isnan(raw)])
     assert p.cost_least_square(X) == math.inf and p._last_evaluation_failed
 
 
@@ -347,9 +357,163 @@ def test_sbmlsim_scales(decay_doc):
     # the document's scales are the default of load_core: the settings' parameter_scale applies to no parameter
     q = load_core(doc, from_petab_settings(parameter_scale=ParameterScaleType.LINEAR))[0]
     assert q.scales == ["log", "lin", "log10"]
-    # a prior on the scale of a parameter whose scale would change is refused by name
-    with pytest.raises(_core.UnsupportedError, match="parameter 'k1': a parameterScaleNormal prior on the log scale"):
-        load_core(decay_doc, scales="sbmlsim")
+    # k1's parameterScaleNormal prior on ln: PEtab v2's log-normal density (test_sbmlsim_reads_log_scale_priors_...)
+    q = sbmlsim_scales(decay_doc)["parameters"][0]
+    assert q["scale"] == "log10" and q["prior"] == {"type": "parameterScaleNormal",
+                                                     "parameters": [(-0.2 - 4.0) / LN10, 2.0 / LN10]}
+
+
+def test_measurement_rows_have_sbmlsims_sign(problem, decay_doc):
+    sim = problem.settings.simulation()
+    n = problem.core.n_measurements
+    raw, r = problem.core.residuals(X, **sim), problem.residuals(X)
+    assert hexes(r[:n]) == hexes(-raw[:n]) and hexes(r[n:]) == hexes(raw[n:])  # the prior rows are the core's
+    # prediction minus data over the noise (oa: lin, noise 0.05), from the simulation (another path of the core)
+    (tr,) = problem.core.simulate(X, selections=["oa"], **sim)
+    at = dict(zip(tr["times"].tolist(), tr["values"][:, 0]))
+    rows = [k for k, m in enumerate(decay_doc["measurements"]) if m["observable"] == "oa"]
+    meas = decay_doc["measurements"]
+    assert hexes(r[rows]) == hexes([(at[meas[k]["time"]] - meas[k]["value"]) / 0.05 for k in rows])
+    # the Jacobian in the same sign: central differences of the residuals
+    j, h = problem.optimizer_jacobian(X), 1e-6
+    for k in range(3):
+        a, b = X.copy(), X.copy()
+        a[k] += h
+        b[k] -= h
+        np.testing.assert_allclose(j[:, k], (problem.residuals(a) - problem.residuals(b)) / (2 * h), rtol=1e-5,
+                                   atol=1e-7)
+
+
+def _with_k1(decay_doc: dict, scale: str, mu: float, sd: float) -> dict:
+    doc = json.loads(json.dumps(decay_doc))
+    doc["parameters"][0].update(scale=scale, prior={"type": "parameterScaleNormal", "parameters": [mu, sd]})
+    return doc
+
+
+@pytest.mark.parametrize("v1_scale, mu, sd", [("log", -0.2, 2.0), ("log10", -0.5, 0.3)])
+@pytest.mark.parametrize("setting", [ParameterScaleType.LOG10, ParameterScaleType.LOG])
+def test_sbmlsim_reads_log_scale_priors_as_petab_v2(decay_doc, v1_scale, mu, sd, setting):
+    """A parameterScaleNormal prior of a log-scale parameter is, in PEtab v2 and sbmlsim (petab1to2), the log-normal
+    density of θ: ln θ ~ N(m, d) (m, d = μ, σ times ln 10 for log10) with its 1/θ. The core's prior after
+    sbmlsim_scales gives exactly that, plus the constant C = ln s + m - d²/2 (s: ln θ per unit of the scale
+    searched): nll + C = PEtab v1's nll + ln θ (+ ln ln 10 for a log10 prior), and the MAP is the log-normal's mode."""
+    doc = _with_k1(decay_doc, v1_scale, mu, sd)
+    f = LN10 if v1_scale == "log10" else 1.0
+    m, d = mu * f, sd * f
+    s = LN10 if setting is ParameterScaleType.LOG10 else 1.0
+    C = math.log(s) + m - d * d / 2
+    settings = from_petab_settings(parameter_scale=setting)
+    p, ref = load_core(doc, settings, scales="sbmlsim")[0], load_core(doc, settings)[0]
+    assert p.scales[0] == ("log10" if s == LN10 else "log") and ref.scales[0] == v1_scale
+    for theta in ([0.6, 0.4, 1.8], [0.05, 0.9, 3.0], [3.0, 0.2, 0.5]):
+        lhs = p.cost_least_square(p.to_scale(theta)) + C
+        rhs = ref.cost_least_square(ref.to_scale(theta)) + math.log(theta[0]) + (math.log(LN10) if f != 1.0 else 0.0)
+        assert lhs == pytest.approx(rhs, rel=1e-12, abs=1e-12), theta
+    # the prior alone (k1 estimated, no measurements): its MAP is the log-normal's mode exp(m - d²); PEtab v1's
+    # density on the scale has its mode at exp(m)
+    only = json.loads(json.dumps(doc))
+    only["measurements"] = []
+    for q in only["parameters"][1:]:
+        q["estimate"] = False
+    for scales, mode in (("sbmlsim", math.exp(m - d * d)), ("document", math.exp(m))):
+        fit = load_core(only, settings, scales=scales)[0].fit(None, ftol=1e-14, xtol=1e-14, gtol=1e-14)["starts"][0]
+        assert fit["converged"] and fit["values"]["k1"] == pytest.approx(mode, rel=1e-10), scales
+
+
+def test_sbmlsim_refuses_priors_the_core_cannot_give(decay_doc):
+    doc = json.loads(json.dumps(decay_doc))
+    doc["parameters"][2]["prior"] = {"type": "parameterScaleUniform", "parameters": [-1.0, 1.0]}  # s0, log10
+    with pytest.raises(_core.UnsupportedError, match="parameter 's0': a parameterScaleUniform prior on the log10 "
+                                                     "scale is a log-uniform density"):
+        load_core(doc, scales="sbmlsim")
+    assert load_core(doc)[0].scales[2] == "log10"  # PEtab v1's uniform density on the scale: the document's mode
+    with pytest.raises(_core.UnsupportedError, match="parameter 'k1': a parameterScaleNormal prior on the log scale "
+                                                     "is a log-normal density .* on the lin scale"):
+        load_core(decay_doc, from_petab_settings(parameter_scale=ParameterScaleType.LINEAR), scales="sbmlsim")
+    doc = json.loads(json.dumps(decay_doc))
+    doc["prior_correlation"] = [["k1", "k2", 0.3]]
+    with pytest.raises(_core.UnsupportedError, match="parameter 'k1': .* in a prior_correlation"):
+        load_core(doc, scales="sbmlsim")
+
+
+#: sbmlsim 0.84.0's MAP of k in the problem of write_petab_v1 (PEtab v2 conversion, posterior, parameter_scale
+#: LOG10, rtol 1e-12, atol 1e-14), measured outside the tests (sbmlsim is not imported here)
+SBMLSIM_MAP_K = 0.4819227077744843
+
+
+def write_petab_v1(d, prior: str = "parameterScaleNormal", pars: str = "-1.0;0.5") -> None:
+    """An invented PEtab v1 problem as PhosKinTime writes its parameters (log scale, a parameterScaleNormal prior
+    on ln θ): A' = -k A, A(0) = 2, oA = A with noise 0.1, three measurements."""
+    libsbml = pytest.importorskip("libsbml")
+    pytest.importorskip("yaml")
+    d.mkdir(parents=True, exist_ok=True)
+    doc = libsbml.SBMLDocument(3, 1)
+    m = doc.createModel()
+    m.setId("m")
+    c = m.createCompartment()
+    c.setId("c"), c.setSize(1), c.setConstant(True)
+    a = m.createSpecies()
+    a.setId("A"), a.setCompartment("c"), a.setInitialAmount(2.0), a.setHasOnlySubstanceUnits(True)
+    a.setBoundaryCondition(False), a.setConstant(False)
+    k = m.createParameter()
+    k.setId("k"), k.setValue(0.5), k.setConstant(True)
+    r = m.createReaction()
+    r.setId("r"), r.setReversible(False), r.setFast(False)
+    x = r.createReactant()
+    x.setSpecies("A"), x.setStoichiometry(1), x.setConstant(True)
+    r.createKineticLaw().setMath(libsbml.parseL3Formula("k*A"))
+    libsbml.writeSBMLToFile(doc, str(d / "model.xml"))
+    (d / "observables.tsv").write_text("observableId\tobservableFormula\tnoiseFormula\noA\tA\t0.1\n")
+    (d / "conditions.tsv").write_text("conditionId\nc0\n")
+    (d / "measurements.tsv").write_text("observableId\tsimulationConditionId\ttime\tmeasurement\n"
+                                        "oA\tc0\t0.5\t1.5\noA\tc0\t1\t1.2\noA\tc0\t2\t0.8\n")
+    (d / "parameters.tsv").write_text(
+        "parameterId\tparameterScale\tlowerBound\tupperBound\tnominalValue\testimate\tobjectivePriorType\t"
+        f"objectivePriorParameters\nk\tlog\t0.001\t100\t0.5\t1\t{prior}\t{pars}\n")
+    (d / "problem.yaml").write_text(
+        "format_version: 1\nparameter_file: parameters.tsv\nproblems:\n- condition_files: [conditions.tsv]\n"
+        "  measurement_files: [measurements.tsv]\n  observable_files: [observables.tsv]\n  sbml_files: [model.xml]\n")
+
+
+def test_load_petab_takes_phoskintimes_log_parameters_with_their_priors(tmp_path):
+    """PhosKinTime's export (log_parameters=False): a log-scale parameter with a parameterScaleNormal prior. The
+    default load_petab (scales="sbmlsim", sbmlsim's default LOG10) searches it on log10 with the log-normal prior
+    of PEtab v2, as sbmlsim does: cost and MAP as sbmlsim's (apart from the constant C)."""
+    write_petab_v1(tmp_path)
+    p, s = backend.load_petab(tmp_path)
+    assert p.scales == ["log10"] and s.parameter_scale == "log10"
+    settings = from_petab_settings(relative_tolerance=1e-12, absolute_tolerance=1e-14)
+    p = backend.load_petab(tmp_path, settings)[0]
+    ref = backend.load_petab(tmp_path, settings, scales="document")[0]  # PEtab v1: normal density of ln θ
+    assert ref.scales == ["log"]
+    C = math.log(LN10) - 1.0 - 0.25 / 2
+    for theta in (0.2, 0.5, 0.9):
+        assert p.cost_least_square(p.to_scale([theta])) + C == pytest.approx(
+            ref.cost_least_square(ref.to_scale([theta])) + math.log(theta), rel=1e-12)
+    fit = p.fit(None, ftol=1e-14, xtol=1e-14, gtol=1e-14)["starts"][0]
+    assert fit["converged"] and fit["values"]["k"] == pytest.approx(SBMLSIM_MAP_K, rel=1e-8)
+    write_petab_v1(tmp_path / "u", "parameterScaleUniform", "-5;2")
+    with pytest.raises(_core.UnsupportedError, match="parameter 'k': a parameterScaleUniform prior on the log scale"):
+        backend.load_petab(tmp_path / "u")
+
+
+def test_settings_of_reads_no_other_type_and_no_unknown_field(problem):
+    assert Settings.of(None) == Settings()
+    mine = Settings(objective="likelihood")
+    assert Settings.of(mine) == mine
+    with pytest.raises(TypeError, match=r"not dict \(with 'loss_functon', 'rtol', which are not settings\)"):
+        Settings.of({"loss_functon": "cauchy", "rtol": 1e-3, "objective": "likelihood"})
+    with pytest.raises(TypeError, match="not dict; dataclasses.replace"):
+        Settings.of({"objective": "likelihood"})
+    with pytest.raises(TypeError, match=r"not O \(with 'loss', 'rtol', which are not settings\)"):
+        Settings.of(type("O", (), {"rtol": 1e-3, "loss": "cauchy"})())
+
+    @dataclasses.dataclass(frozen=True)
+    class Newer(FitSettings):
+        relative_tolarence: float = 1e-3
+
+    with pytest.raises(_core.UnsupportedError, match="Newer field\\(s\\) 'relative_tolarence': not settings"):
+        problem.initialize(Newer())
 
 
 def test_load_petab_refuses_a_v1_table_without_scales(tmp_path):
