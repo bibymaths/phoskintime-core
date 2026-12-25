@@ -65,7 +65,11 @@ PhosKinTime change would do. The call sites come from reading PhosKinTime v0.7.4
   - Methods: `to_scale` / `from_scale`, `residuals(x)`, `jacobian(x)` and `residuals_and_jacobian(x)` (forward
     sensitivities), `evaluate(x)` (residuals, `data_cost`, `prior_cost`, `cost`, `nll`, `data_by_observable`),
     `simulate(x, selections=, times=, experiments=)`, `fit(starts, threads=, optimizer=, ptrf_structure=, ftol=,
-    xtol=, gtol=, max_nfev=, max_iter=)`, `fit_start(x0, held=)`, `laplace(x)`, `posterior_json(x)`.
+    xtol=, gtol=, max_nfev=, max_iter=)`, `fit_start(x0, held=)`, `laplace(x)`, `posterior_json(x, covariance=)`
+    (`covariance`: the document of a covariance given in place of the core's own).
+  - An experiment is a (condition, pre-equilibration condition) pair; a measurement naming no condition is in the
+    problem's single condition (the core's rule), so the backend's rows of a failed experiment (1e3, Jacobian 0)
+    are only that experiment's (tested: one condition, measurements without it, some pre-equilibrated in it).
   - Every call takes `rtol`, `atol`, `method` and `max_steps`. The defaults are the fit's (KenCarp5, 1e-8 / 1e-10,
     optimizer `ptrf`). `json` is the document as loaded.
   - Arrays must hold real numbers: complex, string and object arrays raise `TypeError` (NumPy's cast would drop the
@@ -131,7 +135,11 @@ PhosKinTime change would do. The call sites come from reading PhosKinTime v0.7.4
       the parameter set '<sid>' (objective '<objective>').` The matrix given then takes the place of the data's
       curvature, as in sbmlsim, which uses it as given, whatever scale it was taken on (measured at k = 0.48: sd
       0.0431320 with its own, 0.0305558 with that matrix doubled, 0.0977626 with one taken on `LOG`; the backend
-      agrees to 1e-8), with the core's prior Hessian. `fisher_information`'s result carries `sid` (the parameter
+      agrees to 1e-8), with the core's prior Hessian. The rank test and the document are then that precision's
+      (its inverse, symmetrised as the core's, through `posterior_json(x, covariance=)`), so a data Fisher of the
+      core's which is singular where the matrix given is not refuses nothing (measured: a parameter the model does
+      not use, under `likelihood`, with a full-rank matrix given: sbmlsim's covariance to 1e-12, without the matrix
+      both refuse it). `fisher_information`'s result carries `sid` (the parameter
       set's), `values` and `objective` for the check. Before that, sbmlsim checks the matrix itself
       (`FisherInformation.to_dict`, sbmlsim-core's `fisher_decomposition`; measured on 90 matrices, the symmetry
       threshold to the ulp at four scales), and the backend in the same order and words. First `to_dict` reads the

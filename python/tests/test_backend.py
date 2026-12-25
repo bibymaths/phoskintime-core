@@ -1750,3 +1750,73 @@ def test_an_id_failing_petabs_pattern_is_jsonschemas_error_as_sbmlsims(tmp_path,
     with pytest.raises(backend.PetabIdError) as e:  # pydantic's ValidationError in sbmlsim, a ValueError as this
         backend.load_petab(d)
     assert isinstance(e.value, ValueError) and not isinstance(e.value, jsonschema.ValidationError)
+
+
+# --- the harness review of 40a04d4: a given fisher over a singular data Fisher; a measurement naming no condition ---
+
+#: sbmlsim 0.84.0's posterior_laplace (likelihood, rtol 1e-12) of _independent_document("log10", 1e-3, 100, 0.5) with
+#: k3 (log10 [0.0005, 5], estimated, no prior), which the model does not use, at k = 0.48, k3 = 0.5, a full-rank matrix
+#: given in its fisher (measured outside the tests): name -> (the matrix, sbmlsim's covariance); its problems none
+SBMLSIM_GIVEN_FULL_RANK = {
+    "diag": ([[2566.674410206564, 0.0], [0.0, 4.0]],
+              [[0.00038960921417357364, 0.0], [0.0, 0.25]]),
+    "coupled": ([[2566.674410206564, 0.5], [0.5, 4.0]],
+              [[0.00038961870161333383, -4.870233770166673e-05], [-4.870233770166673e-05, 0.25000608779221273]]),
+}
+
+
+def test_a_given_full_rank_fisher_over_a_singular_data_fisher_is_sbmlsims_posterior():
+    """The core's own data Fisher has a zero column (k3); a given full-rank matrix is the curvature, as sbmlsim's:
+    the core's own Laplace of its singular Fisher does not refuse (it raised InputError)."""
+    prior = {"type": "parameterScaleNormal", "parameters": [-1.0, 0.5]}
+    doc = _with_k3(_independent_document("log10", 1e-3, 100.0, 0.5, prior), None, lower=0.0005, upper=5.0, scale="log10")
+    s = dataclasses.replace(TIGHT, objective=ObjectiveType.LIKELIHOOD)
+    p = load_core(doc, s, scales="sbmlsim")[0]
+    ps = ParameterSetLike(sid="p", values={"k": 0.48, "k3": 0.5})
+    f = backend.fisher_information(p, s, ps)
+    assert f.matrix[:, 1].tolist() == [0.0, 0.0] and f.matrix[1, :].tolist() == [0.0, 0.0]  # k3: no data
+    with pytest.raises(backend.UnconstrainedError, match=r"of \[\['k3'\]\]"):  # without the matrix, as sbmlsim's
+        backend.posterior_laplace(p, s, ps, fisher=f)
+    for name, (matrix, covariance) in SBMLSIM_GIVEN_FULL_RANK.items():
+        post = backend.posterior_laplace(p, s, ps, fisher=dataclasses.replace(f, matrix=np.array(matrix)))
+        np.testing.assert_allclose(post.covariance, covariance, rtol=1e-12, atol=0, err_msg=name)
+        assert post.covariance.tolist() == post.covariance.T.tolist() == post.document["covariance"], name
+        assert post.standard_deviations.tolist() == np.sqrt(np.diag(post.covariance)).tolist(), name
+        assert post.mean.tolist() == p.to_scale([0.48, 0.5]).tolist() and post.problems == [], name
+    with pytest.raises(_core.InputError, match="covariance"):  # the binding checks a covariance given
+        p.core.posterior_json(p.to_scale([0.48, 0.5]), rank_tolerance=0.0, covariance=np.eye(3))
+
+
+def _one_condition_document() -> dict:
+    """blowup_document with one condition c (u = 1) which no measurement names: three measurements without, two
+    pre-equilibrated in c. The pre-equilibration of A' = k1 u A^2 finds no rest state (it fails at every x); the
+    experiment without one, at k1 = 0.1, blows up only at t = 10, after its last time 2."""
+    doc = blowup_document()
+    doc["conditions"] = [{"id": "c", "constants": {"u": 1.0}}]
+    plain = [{"observable": "obsA", "time": t, "value": y} for t, y in ((0.5, 1.06), (1.0, 1.10), (2.0, 1.27))]
+    pre = [{"observable": "obsA", "time": t, "value": y, "preequilibration": "c"} for t, y in ((0.5, 1.06), (1.0, 1.10))]
+    doc["measurements"] = plain + pre
+    return doc
+
+
+def test_a_failed_experiment_of_measurements_naming_no_condition_leaves_the_others_rows():
+    """A measurement without a condition is in the experiment of the problem's single condition (the core's rule):
+    when the pre-equilibrated experiment fails, the other one's residual and Jacobian rows are its own."""
+    doc = _one_condition_document()
+    p = load_core(doc)[0]
+    assert [(e["condition"], e["preequilibration_condition"]) for e in p.core.experiments] == [("c", None), ("c", "c")]
+    assert [rows.tolist() for rows, _ in p._experiment_problems()] == [[0, 1, 2], [3, 4]]
+    x = p.to_scale([0.1, 0.02])
+    with pytest.raises(_core.SolveFailedError, match="pre-equilibration"):
+        p.core.residuals(x)
+    alone = dict(doc, measurements=doc["measurements"][:3])  # the successful experiment's problem
+    q = load_core(alone)[0]
+    r = p.residuals(x)
+    assert p._last_evaluation_failed
+    j = p.optimizer_jacobian(x)
+    assert r[3:5].tolist() == [FAILED_RESIDUAL] * 2 and (j[3:5] == 0.0).all()
+    assert hexes(r[:3]) == hexes(q.residuals(x)[:3]) and hexes(j[:3]) == hexes(q.optimizer_jacobian(x)[:3])
+    (tr,) = p.core.simulate(x, selections=["obsA"], experiments=[0], **p.settings.simulation())
+    at = dict(zip(tr["times"].tolist(), tr["values"][:, 0]))
+    assert hexes(r[:3]) == hexes([(at[m["time"]] - m["value"]) / 0.1 for m in doc["measurements"][:3]])  # sbmlsim's sign
+    assert r[5] == (0.1 - 0.1) / 1.0 and j[5].tolist() == [1.0, 0.0]  # the prior row

@@ -723,8 +723,11 @@ impl PyProblem {
     /// The Laplace posterior at x as sbmlsim writes it (`posterior.json`: `pktcore::bands::posterior_json`), as a
     /// dict: values and bounds in the model's units, the covariance on the parameter scale. Raises `InputError`
     /// for a direction the data and priors do not determine or negative curvature (naming the parameters).
-    #[pyo3(signature = (x, *, opid="core", sid="laplace", rank_tolerance=DEFAULT_RANK_TOLERANCE, rtol=None, atol=None,
-                        method=None, max_steps=None))]
+    /// `covariance` (n x n, finite): the document of that covariance in place of the core's own (the inverse of a
+    /// precision the caller built, e.g. from a Fisher information given; symmetrised as the core's), its sd the
+    /// square roots of its diagonal; the core's own curvature then refuses nothing.
+    #[pyo3(signature = (x, *, opid="core", sid="laplace", rank_tolerance=DEFAULT_RANK_TOLERANCE, covariance=None,
+                        rtol=None, atol=None, method=None, max_steps=None))]
     #[allow(clippy::too_many_arguments)]
     fn posterior_json<'py>(
         &self,
@@ -733,6 +736,7 @@ impl PyProblem {
         opid: &str,
         sid: &str,
         rank_tolerance: f64,
+        covariance: Option<Real2>,
         rtol: Option<f64>,
         atol: Option<f64>,
         method: Option<String>,
@@ -741,10 +745,35 @@ impl PyProblem {
         let x = x.0;
         let o = SimArgs { rtol, atol, method, max_steps }.options().map_err(py_err)?;
         let p = &self.problem;
+        let n = p.n_x();
+        let given = match covariance {
+            None => None,
+            Some(Real2(rows)) => {
+                if rows.len() != n || rows.iter().any(|r| r.len() != n) {
+                    let cols = rows.first().map_or(0, Vec::len);
+                    return Err(py_err(pktcore::CoreError::Input(format!(
+                        "a covariance of {} x {cols}, the problem estimates {n} parameters",
+                        rows.len()
+                    ))));
+                }
+                let c: Vec<f64> = rows.concat();
+                if c.iter().any(|v| !v.is_finite()) {
+                    return Err(py_err(pktcore::CoreError::Input("a covariance given has a value which is not finite".into())));
+                }
+                Some(c)
+            }
+        };
         let (opid, sid) = (opid.to_string(), sid.to_string());
         let v = py
             .detach(|| {
-                let l = laplace(p, &x, &o, rank_tolerance)?;
+                let mut l = laplace(p, &x, &o, rank_tolerance)?;
+                if let Some(c) = given {
+                    l.sd = (0..n).map(|k| c[k * n + k].sqrt()).collect();
+                    l.covariance = c;
+                    l.undetermined = vec![false; n];
+                    l.negative_curvature = vec![false; n];
+                    l.n_negative = 0;
+                }
                 pktcore::bands::posterior_json(p, &l, &opid, &sid)
             })
             .map_err(py_err)?;
