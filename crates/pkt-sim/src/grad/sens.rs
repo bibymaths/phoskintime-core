@@ -775,6 +775,25 @@ impl Compiled {
         v
     }
 
+    /// The registers of `tangent_reads` that the step loop of the broadcast sensitivities can change: the time, the
+    /// states, the discrete variables and every destination of a tape run in that loop, on one lane or on all (a
+    /// superset). They are refreshed from the one-lane run at every stage; the others (constants, constant
+    /// assignments, literals) keep the values the copy before the loop gives them, as nothing in the loop writes
+    /// them. Computed once at compile time.
+    pub(crate) fn tangent_reads_stage(&self) -> Vec<u32> {
+        let mut written: std::collections::HashSet<u32> = std::collections::HashSet::new();
+        written.insert(0);
+        written.extend(self.state_regs.iter().chain(&self.discrete_regs).copied());
+        let tapes = [&self.time_tape, &self.time_jvp, &self.const_jvp, &self.time_var_jvp]
+            .into_iter()
+            .chain(self.blocks.iter().flat_map(|b| [&b.inner_val, &b.post, &b.inner_jac, &b.val_jvp, &b.post_jvp]))
+            .chain(self.events.iter().flat_map(|e| [&e.value_tape, &e.value_jvp, &e.time_tape]));
+        for t in tapes {
+            written.extend(t.iter().map(|i| i.d));
+        }
+        self.tangent_reads.iter().copied().filter(|r| written.contains(r)).collect()
+    }
+
     /// `bcast`: every lane holds the same parameter set (`jacobian_lanes`). Then the primal work runs once, on one
     /// lane: the forward run, the recomputed steps, the block Jacobians and one factorisation of I - g J_bb per stage
     /// and block for all directions; the tangent tapes run on the W lanes with the primal registers they read copied
@@ -991,7 +1010,17 @@ impl Compiled {
         let mut dr: Vec<[f64; W]> = vec![[0.0; W]; ns];
         let mut rhs_buf: Vec<[f64; W]> = vec![[0.0; W]; self.blocks.iter().map(|b| b.states.len()).max().unwrap_or(0)];
         let ones: Vec<Vec<f64>> = self.blocks.iter().map(|b| vec![1.0; b.states.len()]).collect();
-        let mut dk: Vec<Vec<Vec<[f64; W]>>> = vec![vec![vec![[0.0; W]; ns]; np]; tab.s];
+        // the stages' state tangents, flat: stage st, direction d at `(st * np + d) * ns`
+        let mut dk: Vec<[f64; W]> = vec![[0.0; W]; tab.s * np * ns];
+        let dk_at = |st: usize, d: usize| (st * np + d) * ns;
+        // per block: the tangent registers of its rates and states, and its Jacobian entries as (row, state)
+        let ftan: Vec<Vec<u32>> = self.blocks.iter().map(|b| b.freg.iter().map(|&f| self.tan[f as usize]).collect()).collect();
+        let stan: Vec<Vec<u32>> = self.blocks.iter().map(|b| b.sreg.iter().map(|&r| self.tan[r as usize]).collect()).collect();
+        let jdr: Vec<Vec<(u32, u32)>> = self
+            .blocks
+            .iter()
+            .map(|b| b.jent.iter().map(|&(i, j)| (i, b.states[j as usize] as u32)).collect())
+            .collect();
         // the nonzero coefficients (stage, h a or h b) of a stage sum, in stage order
         let mut coef: Vec<(usize, f64)> = Vec::with_capacity(tab.s);
         // b is the last row of A, bit for bit: S + h Σ b dk is the last stage's dr + g dk (the same sum, the same
@@ -1009,9 +1038,7 @@ impl Compiled {
         // seeding (`time_jvp` = `const_jvp` then `time_var_jvp`, which leaves out the structurally zero ones as
         // `time_jvp` does, see `compile.rs`)
         if bcast {
-            for &r in reads {
-                w.r[r as usize] = [w1.r[r as usize][0]; W];
-            }
+            lanes::broadcast_regs::<W>(&mut w.r, &w1.r, reads);
         }
         let const_tan: Vec<Vec<[f64; W]>> = (0..np)
             .map(|d| {
@@ -1056,8 +1083,16 @@ impl Compiled {
                             }
                         }
                     }
+                    // the primal registers a stage can change (`tangent_reads_stage`); the rest were copied
+                    // before the loop and nothing writes them
+                    lanes::broadcast_regs::<W>(&mut w.r, &w1.r, &self.tangent_reads_stage);
+                    #[cfg(debug_assertions)]
                     for &r in reads {
-                        w.r[r as usize] = [w1.r[r as usize][0]; W];
+                        let (a, b) = (w.r[r as usize], w1.r[r as usize][0]);
+                        debug_assert!(
+                            a.iter().all(|x| x.to_bits() == b.to_bits() || (x.is_nan() && b.is_nan())),
+                            "register {r} changed in the step loop but is not refreshed per stage"
+                        );
                     }
                 } else {
                     self.eval_at(&mut w, t + tab.c[st] * h, &stages[st]);
@@ -1081,16 +1116,15 @@ impl Compiled {
                 coef.clear();
                 coef.extend((0..st).map(|l| (l, h * tab.a[st][l])).filter(|&(_, a)| a != 0.0));
                 for d in 0..np {
-                    // dr = S + h Σ a dk: per state, the terms in stage order kept in registers, one store
-                    for (i, x) in dr.iter_mut().enumerate() {
-                        let mut v = s[d][i];
-                        for &(l, a) in &coef {
-                            let y = &dk[l][d][i];
+                    // dr = S + h Σ a dk: the terms in stage order (per state the same sum as one in registers)
+                    dr.copy_from_slice(&s[d]);
+                    for &(l, a) in &coef {
+                        let y = &dk[dk_at(l, d)..][..ns];
+                        for (x, y) in dr.iter_mut().zip(y) {
                             for q in 0..W {
-                                v[q] += a * y[q];
+                                x[q] += a * y[q];
                             }
                         }
-                        *x = v;
                     }
                     self.seed_tan_stage(&mut w, &dirs[d], &sd[d]);
                     for (&r, v) in self.stage_const_tan.iter().zip(&const_tan[d]) {
@@ -1100,14 +1134,14 @@ impl Compiled {
                     for (bi, blk) in self.blocks.iter().enumerate() {
                         lanes::eval::<W>(&blk.val_jvp, &mut w.r);
                         let rhs = &mut rhs_buf[..blk.freg.len()];
-                        for (x, &f) in rhs.iter_mut().zip(&blk.freg) {
-                            *x = w.r[self.tan[f as usize] as usize];
+                        for (x, &f) in rhs.iter_mut().zip(&ftan[bi]) {
+                            *x = w.r[f as usize];
                         }
-                        for (e, &(i, j)) in blk.jent.iter().enumerate() {
-                            let jv = jac[bi][e];
-                            let x = dr[blk.states[j as usize]];
+                        for (jv, &(i, sidx)) in jac[bi].iter().zip(&jdr[bi]) {
+                            let x = dr[sidx as usize];
+                            let y = &mut rhs[i as usize];
                             for q in 0..W {
-                                rhs[i as usize][q] += jv[q] * x[q];
+                                y[q] += jv[q] * x[q];
                             }
                         }
                         if g > 0.0 {
@@ -1118,10 +1152,11 @@ impl Compiled {
                             }
                         }
                         let new_s = last_is_new && st + 1 == tab.s;
-                        for (kk, &sidx) in blk.states.iter().enumerate() {
-                            dk[st][d][sidx] = rhs[kk];
-                            let dy: [f64; W] = std::array::from_fn(|q| dr[sidx][q] + g * rhs[kk][q]);
-                            w.r[self.tan[blk.sreg[kk] as usize] as usize] = dy;
+                        let dks = &mut dk[dk_at(st, d)..][..ns];
+                        for ((&sidx, x), &tr) in blk.states.iter().zip(rhs.iter()).zip(&stan[bi]) {
+                            dks[sidx] = *x;
+                            let dy: [f64; W] = std::array::from_fn(|q| dr[sidx][q] + g * x[q]);
+                            w.r[tr as usize] = dy;
                             if new_s {
                                 // h b_last = g; b_last = 0 adds no term (and dr + 0 dk could flip a -0)
                                 s[d][sidx] = if g == 0.0 { dr[sidx] } else { dy };
@@ -1136,16 +1171,14 @@ impl Compiled {
                 coef.extend((0..tab.s).map(|st| (st, h * tab.b[st])).filter(|&(_, b)| b != 0.0));
             }
             for d in 0..np {
-                // S += h Σ b dk, per state in registers as the stage sums
-                for (i, x) in s[d].iter_mut().enumerate() {
-                    let mut v = *x;
-                    for &(st, b) in &coef {
-                        let y = &dk[st][d][i];
+                // S += h Σ b dk, the terms in stage order as the stage sums
+                for &(st, b) in &coef {
+                    let y = &dk[dk_at(st, d)..][..ns];
+                    for (x, y) in s[d].iter_mut().zip(y) {
                         for q in 0..W {
-                            v[q] += b * y[q];
+                            x[q] += b * y[q];
                         }
                     }
-                    *x = v;
                 }
             }
             let tk = t + h;

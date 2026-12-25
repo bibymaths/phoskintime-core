@@ -295,6 +295,8 @@ pub struct Compiled {
     /// the primal registers the tangent tapes read (copied from the one-lane run in the broadcast sensitivities),
     /// computed once at compile time
     pub(crate) tangent_reads: Vec<u32>,
+    /// the part of `tangent_reads` a stage can change (`sens::tangent_reads_stage`), refreshed per stage
+    pub(crate) tangent_reads_stage: Vec<u32>,
     pub(crate) init_jvp: Vec<Ins>,
     /// the registers of the constants an initial assignment sets (in the start's order); their tangents follow the
     /// discrete variables' in the forward sensitivities

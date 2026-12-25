@@ -983,6 +983,7 @@ impl Compiled {
             stage_tan_zero,
             stage_const_tan,
             tangent_reads: Vec::new(),
+            tangent_reads_stage: Vec::new(),
             init_jvp,
             ia_const_regs,
             ia_target_regs,
@@ -994,6 +995,7 @@ impl Compiled {
             const_reads_init,
         };
         c.tangent_reads = c.tangent_reads();
+        c.tangent_reads_stage = c.tangent_reads_stage();
         Ok(c)
     }
 
