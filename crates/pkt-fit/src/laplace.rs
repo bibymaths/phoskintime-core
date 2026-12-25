@@ -17,6 +17,13 @@
 //!   direction, the other parameters' sd are still reported.
 //! - `at_bound`: x within `1e-8 × max(1, |bound|)` of a finite bound (on the parameter scale); the normal
 //!   approximation is truncated there.
+//! - The free block: at a bounded optimum the second-order conditions hold on the free parameters only (those not
+//!   at a bound), the others held at their bounds. `free_*` repeat the rank analysis on the equilibrated precision
+//!   restricted to them (the same `D`, a cutoff relative to that block's largest |λ|); [`Laplace::free_determined`]
+//!   says whether every free parameter is determined there, the test to pass before using derivative-based results
+//!   for them. A direction that only an at-bound parameter leaves undetermined (a product of a free and an
+//!   at-bound parameter) makes both `undetermined` but not the free one `free_undetermined`. Without parameters at
+//!   a bound the free block is the whole precision.
 
 use pkt_model::error::CoreError;
 use pkt_problem::problem::Problem;
@@ -60,6 +67,38 @@ pub struct Laplace {
     pub n_negative: usize,
     /// the parameter sits at a finite bound: within `1e-8 × max(1, |bound|)` of it (on the parameter scale)
     pub at_bound: Vec<bool>,
+    /// the parameters not at a bound (indices into x)
+    pub free: Vec<usize>,
+    /// eigenvalues of the equilibrated precision restricted to `free`, ascending
+    pub free_eigenvalues: Vec<f64>,
+    /// eigenvalues of the free block kept (above `rank_tolerance ×` its largest |λ|)
+    pub free_rank: usize,
+    /// eigenvalues of the free block below `-rank_tolerance ×` its largest |λ|
+    pub free_negative: usize,
+    /// per parameter: free, with weight in a dropped or negative direction of the free block
+    pub free_undetermined: Vec<bool>,
+}
+
+impl Laplace {
+    /// Every free parameter is determined with the at-bound ones held: the free block has full rank and no
+    /// negative curvature.
+    pub fn free_determined(&self) -> bool {
+        self.free_rank == self.free.len() && self.free_negative == 0
+    }
+}
+
+/// Eigenvalues (ascending) and eigenvectors (columns, `idx.len()` rows) of the equilibrated precision `D P D`
+/// restricted to the rows and columns `idx`.
+fn equilibrated_eigen(precision: &[f64], dsc: &[f64], n: usize, idx: &[usize]) -> Result<(Vec<f64>, faer::Mat<f64>), CoreError> {
+    let m = idx.len();
+    let pm = faer::Mat::<f64>::from_fn(m, m, |a, b| {
+        let (a, b) = (idx[a], idx[b]);
+        0.5 * (precision[a * n + b] + precision[b * n + a]) * dsc[a] * dsc[b]
+    });
+    let eig = pm
+        .self_adjoint_eigen(faer::Side::Lower)
+        .map_err(|e| CoreError::Invalid(format!("eigendecomposition of the precision: {e:?}")))?;
+    Ok(((0..m).map(|i| eig.S()[i]).collect(), eig.U().to_owned()))
 }
 
 /// The Laplace approximation at `x` (W = 16 directions per forward-sensitivity sweep). `o` is the simulation of the
@@ -134,12 +173,8 @@ pub fn laplace(p: &Problem, x: &[f64], o: &SimOptions, rank_tolerance: f64) -> R
             if v > 0.0 { 1.0 / v.sqrt() } else { 1.0 }
         })
         .collect();
-    let pm = faer::Mat::<f64>::from_fn(n, n, |a, b| 0.5 * (precision[a * n + b] + precision[b * n + a]) * dsc[a] * dsc[b]);
-    let eig = pm
-        .self_adjoint_eigen(faer::Side::Lower)
-        .map_err(|e| CoreError::Invalid(format!("eigendecomposition of the precision: {e:?}")))?;
-    let lam: Vec<f64> = (0..n).map(|i| eig.S()[i]).collect();
-    let u = eig.U();
+    let all: Vec<usize> = (0..n).collect();
+    let (lam, u) = equilibrated_eigen(&precision, &dsc, n, &all)?;
     let lmax = lam.iter().map(|l| l.abs()).fold(0.0f64, f64::max);
     let cut = rank_tolerance * lmax;
     let keep: Vec<bool> = lam.iter().map(|&l| l > cut && l > 0.0).collect();
@@ -170,7 +205,24 @@ pub fn laplace(p: &Problem, x: &[f64], o: &SimOptions, rank_tolerance: f64) -> R
     let negative_curvature: Vec<bool> = (0..n).map(|a| weight(a, &|c| negative[c]) > WEIGHT_TOL).collect();
     let (lo, hi) = p.bounds();
     let near = |v: f64, bound: f64| bound.is_finite() && (v - bound).abs() <= 1e-8 * bound.abs().max(1.0);
-    let at_bound = (0..n).map(|k| near(x[k], lo[k]) || near(x[k], hi[k]));
+    let at_bound: Vec<bool> = (0..n).map(|k| near(x[k], lo[k]) || near(x[k], hi[k])).collect();
+    // the free block (see the module docs): the whole precision when nothing is at a bound
+    let free: Vec<usize> = (0..n).filter(|&k| !at_bound[k]).collect();
+    let (free_eigenvalues, free_rank, free_negative, free_undetermined) = if free.len() == n {
+        let rank = keep.iter().filter(|&&k| k).count();
+        let bad = (0..n).map(|a| undetermined[a] || negative_curvature[a]).collect();
+        (lam.clone(), rank, negative.iter().filter(|&&v| v).count(), bad)
+    } else {
+        let (fl, fu) = equilibrated_eigen(&precision, &dsc, n, &free)?;
+        let fcut = rank_tolerance * fl.iter().map(|l| l.abs()).fold(0.0f64, f64::max);
+        let fkeep: Vec<bool> = fl.iter().map(|&l| l > fcut && l > 0.0).collect();
+        let fneg = fl.iter().filter(|&&l| l < -fcut).count();
+        let mut bad = vec![false; n];
+        for (a, &k) in free.iter().enumerate() {
+            bad[k] = (0..free.len()).filter(|&c| !fkeep[c]).map(|c| fu[(a, c)] * fu[(a, c)]).sum::<f64>() > WEIGHT_TOL;
+        }
+        (fl, fkeep.iter().filter(|&&k| k).count(), fneg, bad)
+    };
     let sd = (0..n)
         .map(|k| {
             if negative_curvature[k] {
@@ -196,6 +248,11 @@ pub fn laplace(p: &Problem, x: &[f64], o: &SimOptions, rank_tolerance: f64) -> R
         rank_tolerance,
         covariance,
         factor,
-        at_bound: at_bound.collect(),
+        at_bound,
+        free,
+        free_eigenvalues,
+        free_rank,
+        free_negative,
+        free_undetermined,
     })
 }
