@@ -153,9 +153,22 @@ pub fn main(args: Vec<String>) {
                            "seconds": r.seconds})
                 })
                 .collect();
+            // the distinct optima the converged starts reached (pktcore::optima), with the starts' ids
+            let id = |i: usize| runs[i].0;
+            let opt = pktcore::optima::distinct_optima(&p, &res, &pktcore::optima::OptimaSettings::default());
+            let optima: Vec<Value> = opt
+                .optima
+                .iter()
+                .map(|o| {
+                    json!({"rank": o.rank, "cost": o.cost, "cost_gap": o.cost_gap, "representative": id(o.representative),
+                           "starts": o.members.iter().map(|&i| id(i)).collect::<Vec<_>>(), "spread": o.spread,
+                           "same_cost_as": o.same_cost_as})
+                })
+                .collect();
+            let unconverged: Vec<usize> = opt.unconverged.iter().map(|&i| id(i)).collect();
             println!(
                 "{}",
-                json!({"starts": rows, "wall_seconds": wall, "threads": threads, "rtol": o.rtol, "atol": o.atol,
+                json!({"starts": rows, "optima": optima, "unconverged_starts": unconverged, "wall_seconds": wall, "threads": threads, "rtol": o.rtol, "atol": o.atol,
                        "method": o.method.name(), "optimizer": fo.optimizer.name(), "ftol": fo.ftol, "xtol": fo.xtol, "gtol": fo.gtol,
                        "max_nfev": if fo.max_nfev > 0 { fo.max_nfev } else { 100 * p.n_x() as u64 },
                        "ids": p.est.iter().map(|&i| p.params[i].id.clone()).collect::<Vec<_>>()})
