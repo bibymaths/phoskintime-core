@@ -645,14 +645,22 @@ class CoreProblem:
         return self._derive("priors", lambda doc: doc.__setitem__("measurements", []))
 
     def _experiment_problems(self) -> list[tuple[np.ndarray, Problem]]:
-        """Per experiment of the problem, the rows of its measurements and the problem of those alone (no priors)."""
+        """Per experiment of the problem, the rows of its measurements and the problem of those alone (no priors). A
+        measurement's experiment is the core's: its (condition, pre-equilibration condition), its condition the
+        problem's single one where it names none (pkt-problem's ``experiments``)."""
         if "experiments" not in self._derived:
             meas = self._effective["measurements"]
+            conditions = self._effective.get("conditions") or []
+            single = conditions[0]["id"] if len(conditions) == 1 else None
+
+            def key_of(m: dict) -> tuple:
+                c = m.get("condition")
+                return (single if c is None else c, m.get("preequilibration"))
+
             out = []
             for ex in self.core.experiments:
                 key = (ex["condition"], ex["preequilibration_condition"])
-                rows = np.array([k for k, m in enumerate(meas)
-                                 if (m.get("condition"), m.get("preequilibration")) == key], dtype=int)
+                rows = np.array([k for k, m in enumerate(meas) if key_of(m) == key], dtype=int)
 
                 def only(doc: dict, rows=rows) -> None:
                     doc["measurements"] = [doc["measurements"][k] for k in rows]
@@ -1433,12 +1441,12 @@ def posterior_laplace(problem: CoreProblem, settings: Any, ps: Any, *, fisher: A
             f"of {weak}; the posterior is the uniform prior of the bounds there, which the Laplace approximation "
             "cannot describe. Give these parameters priors and fit the objective 'posterior', or see the profile "
             "likelihood.")
-    # positive definite: the core keeps every direction (cutoff 0), its covariance is the inverse
-    doc = core.posterior_json(x, opid=problem.opid, sid=_sid(ps), rank_tolerance=0.0, **sim)
+    # positive definite: the core keeps every direction (cutoff 0), its covariance is the inverse; with a fisher given,
+    # the document is the given precision's (its inverse, symmetrised as the core's), not the core's own curvature,
+    # which may be singular where the matrix given is not
+    given_cov = None if fisher is None else np.linalg.inv(precision)
+    doc = core.posterior_json(x, opid=problem.opid, sid=_sid(ps), rank_tolerance=0.0, covariance=given_cov, **sim)
     cov = np.asarray(doc["covariance"], dtype=float)
-    if fisher is not None:
-        cov = np.linalg.inv(precision)
-        doc["covariance"] = cov.tolist()
     sd = np.sqrt(np.diag(cov))
     doc["objective"] = problem.settings.objective
     doc["problems"] = _laplace_problems(problem, x, sd)
