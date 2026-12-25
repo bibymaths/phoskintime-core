@@ -720,8 +720,9 @@ fn as_k_ref<const W: usize, const K: usize>(r: &[[f64; W]]) -> &[[f64; K]] {
     unsafe { std::slice::from_raw_parts(r.as_ptr() as *const [f64; K], r.len()) }
 }
 
-/// Evaluate a [`Tape`]: at one lane with its native code when it has some and the JIT is on ([`crate::jit`]; the
-/// same bits), else as [`eval`].
+/// Evaluate a [`Tape`]: with its native code when it has some for `W` lanes (one lane: `jit::compile`; 8 and 16:
+/// `jit::compile_wide`, used while the AVX2 kernels are) and the JIT is on ([`crate::jit`]; the same bits as the
+/// interpreter), else as [`eval`].
 #[inline(always)]
 pub fn run<const W: usize>(t: &Tape, r: &mut [[f64; W]]) {
     if r.len() < t.regs() {
@@ -733,6 +734,15 @@ pub fn run<const W: usize>(t: &Tape, r: &mut [[f64; W]]) {
                 // SAFETY: the code uses the tape's registers (its register count is `t.regs()`, made from the same
                 // instructions), and r.len() >= t.regs() (checked above)
                 unsafe { c.run_unchecked(as_k::<W, 1>(r)) };
+                return;
+            }
+        }
+    } else if W == 8 || W == 16 {
+        if let Some(c) = &t.wide[usize::from(W == 16)] {
+            if crate::jit::enabled() && has_avx2() {
+                // SAFETY: the slot of W holds code made for W lanes (`jit::compile_wide`, only where the CPU has
+                // AVX2); it uses the tape's registers, and r.len() >= t.regs() (checked above)
+                unsafe { c.run_unchecked::<W>(r) };
                 return;
             }
         }
@@ -763,7 +773,7 @@ pub fn eval<const W: usize>(ins: &[Ins], r: &mut [[f64; W]]) {
 /// # Safety
 /// As [`eval_lanes`].
 #[inline(always)]
-unsafe fn eval_unchecked<const W: usize>(ins: &[Ins], r: &mut [[f64; W]]) {
+pub(crate) unsafe fn eval_unchecked<const W: usize>(ins: &[Ins], r: &mut [[f64; W]]) {
     if W == 1 {
         // SAFETY: the caller's precondition
         unsafe { eval1(ins, as_k::<W, 1>(r)) };

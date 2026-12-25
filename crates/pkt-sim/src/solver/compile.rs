@@ -994,6 +994,7 @@ impl Compiled {
             const_reads_blocks,
             const_reads_init,
             jit: None,
+            jit_wide: None,
         };
         c.tangent_reads = c.tangent_reads();
         c.tangent_reads_stage = c.tangent_reads_stage();

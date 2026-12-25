@@ -324,6 +324,8 @@ pub struct Compiled {
     /// what compiling the one-lane tapes to native code did (`jit_compile`); None: not attempted (the JIT is not
     /// built in, or was off when the model was compiled)
     pub(crate) jit: Option<Result<pkt_kernels::jit::Stats, String>>,
+    /// what compiling every tape to AVX2 code for 8 and 16 lanes did (None: not attempted)
+    pub(crate) jit_wide: Option<Result<pkt_kernels::jit::Stats, String>>,
 }
 
 impl Compiled {
@@ -331,8 +333,10 @@ impl Compiled {
     /// start, constant, time, all-assignment and flux tapes, the rest iteration's, every block's value, Jacobian and
     /// post tapes, every event's time and value tapes) to native code with the JIT ([`pkt_kernels::jit`]; the same
     /// bits as the interpreter). [`Compiled::new`] does this when [`pkt_kernels::jit::enabled`]; calling it again
-    /// recompiles. The tangent and adjoint tapes (run on W lanes) keep the interpreter. Errors: the JIT is not built
-    /// in, or a compile error (then no tape has code).
+    /// recompiles. Every tape (the tangent and adjoint tapes, and the primal ones of runs on several lanes) also gets
+    /// AVX2 code for 8 and 16 lanes ([`pkt_kernels::jit::compile_wide`], the same bits as the AVX2 interpreter;
+    /// reported by [`Compiled::jit_wide_stats`], not by the result here). Errors: the JIT is not built in, or a
+    /// compile error (then no tape has one-lane code).
     pub fn jit_compile(&mut self) -> Result<pkt_kernels::jit::Stats, String> {
         let mut tapes: Vec<&mut Tape> = vec![
             &mut self.init_tape,
@@ -350,7 +354,43 @@ impl Compiled {
         }
         let r = pkt_kernels::jit::compile(&mut tapes);
         self.jit = Some(r.clone());
+        let mut all: Vec<&mut Tape> = vec![
+            &mut self.init_tape,
+            &mut self.const_tape,
+            &mut self.time_tape,
+            &mut self.all_tape,
+            &mut self.flux_tape,
+            &mut self.rest_ia_tape,
+            &mut self.time_adj,
+            &mut self.init_adj,
+            &mut self.time_jvp,
+            &mut self.const_jvp,
+            &mut self.time_var_jvp,
+            &mut self.init_jvp,
+            &mut self.rest_ia_jvp,
+        ];
+        for b in &mut self.blocks {
+            all.extend([
+                &mut b.inner_val,
+                &mut b.inner_jac,
+                &mut b.post,
+                &mut b.val_adj,
+                &mut b.post_adj,
+                &mut b.val_jvp,
+                &mut b.post_jvp,
+            ]);
+        }
+        for e in &mut self.events {
+            all.extend([&mut e.time_tape, &mut e.value_tape, &mut e.value_jvp]);
+        }
+        self.jit_wide = Some(pkt_kernels::jit::compile_wide(&mut all));
         r
+    }
+
+    /// What compiling the tapes to AVX2 code for 8 and 16 lanes did (with [`Compiled::jit_compile`]); None: not
+    /// attempted.
+    pub fn jit_wide_stats(&self) -> Option<&Result<pkt_kernels::jit::Stats, String>> {
+        self.jit_wide.as_ref()
     }
 
     /// What compiling the tapes to native code did when the model was compiled (or at the last

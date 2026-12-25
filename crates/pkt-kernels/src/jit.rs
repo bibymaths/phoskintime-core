@@ -1,5 +1,8 @@
-//! Native code for the one-lane tapes, compiled with Cranelift (the `jit` feature, x86-64 only; never on wasm32).
+//! Native code for the tapes (the `jit` feature, x86-64 only; never on wasm32): the one-lane tapes compiled with
+//! Cranelift ([`compile`], below), and AVX2 code for 8 and 16 lanes written directly ([`compile_wide`],
+//! `jit_wide.rs`), each the same bits as its interpreter.
 //!
+//! One lane:
 //! A tape is compiled once (per model) into one or more functions `f(r: *mut f64)` over the same register file the
 //! interpreter uses (`[[f64; 1]]`, register `k` at `r + 8 k`). The code is the interpreter's, instruction by
 //! instruction, so the bits are the interpreter's (`lanes::eval::<1>`, the reference; `tests/jit.rs` compares them):
@@ -97,6 +100,33 @@ pub const WINDOW: usize = 12;
 
 #[cfg(all(feature = "jit", target_arch = "x86_64"))]
 pub use imp::Code;
+#[cfg(all(feature = "jit", target_arch = "x86_64"))]
+pub use wide::WideCode;
+
+#[cfg(all(feature = "jit", target_arch = "x86_64"))]
+#[path = "jit_wide.rs"]
+mod wide;
+
+/// Machine code of one tape on 8 or 16 lanes (without the `jit` feature: never made).
+#[cfg(not(all(feature = "jit", target_arch = "x86_64")))]
+#[derive(Clone)]
+pub struct WideCode(());
+
+#[cfg(not(all(feature = "jit", target_arch = "x86_64")))]
+impl WideCode {
+    /// Never called (no code exists without the feature).
+    ///
+    /// # Safety
+    /// None needed: it panics.
+    #[inline(always)]
+    #[allow(dead_code)]
+    pub(crate) unsafe fn run_unchecked<const W: usize>(&self, _r: &mut [[f64; W]]) {
+        unreachable!("no JIT in this build")
+    }
+}
+
+/// Lane counts [`compile_wide`] makes code for, in the order of `Tape`'s slots.
+pub const WIDE_LANES: [usize; 2] = [8, 16];
 
 /// Native code of one tape (without the `jit` feature: never made).
 #[cfg(not(all(feature = "jit", target_arch = "x86_64")))]
@@ -144,6 +174,34 @@ pub fn compile(tapes: &mut [&mut Tape]) -> Result<Stats, String> {
     }
 }
 
+/// Compile every non-empty tape of `tapes` into AVX2 machine code for 8 and 16 lanes (`jit_wide.rs`: the AVX2
+/// interpreter's instructions, written directly; the interpreter on one instruction for the rest) and attach it
+/// (replacing code it had). Used by [`crate::lanes::run`] at those lane counts while the JIT is on and the AVX2
+/// kernels are in use. Errors: the JIT is not built in, the CPU has no AVX2 or the portable kernels are forced, a
+/// register index too large for a 32-bit offset, or a Cranelift (memory) error or panic; then no tape is changed.
+pub fn compile_wide(tapes: &mut [&mut Tape]) -> Result<Stats, String> {
+    #[cfg(all(feature = "jit", target_arch = "x86_64"))]
+    {
+        if !crate::lanes::has_avx2() {
+            return Err("jit (wide): no AVX2 kernels on this CPU (or the portable kernels are forced)".into());
+        }
+        let t0 = std::time::Instant::now();
+        let ins: Vec<&[crate::tape::Ins]> = tapes.iter().map(|t| t.ins()).collect();
+        let (codes, mut stats) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| wide::compile(&ins)))
+            .map_err(|_| "jit (wide): panicked while compiling".to_string())??;
+        for (t, c) in tapes.iter_mut().zip(codes) {
+            t.wide = c;
+        }
+        stats.secs = t0.elapsed().as_secs_f64();
+        Ok(stats)
+    }
+    #[cfg(not(all(feature = "jit", target_arch = "x86_64")))]
+    {
+        let _ = tapes;
+        Err("the JIT is not built in (the `jit` feature, x86-64)".into())
+    }
+}
+
 #[cfg(all(feature = "jit", target_arch = "x86_64"))]
 mod imp {
     use super::{Stats, CHUNK, WINDOW};
@@ -159,7 +217,7 @@ mod imp {
     type Entry = unsafe extern "C" fn(*mut f64);
 
     /// The module that owns the machine code; freed when the last [`Code`] pointing into it is dropped.
-    struct Owner(Option<JITModule>);
+    pub(super) struct Owner(pub(super) Option<JITModule>);
 
     // SAFETY: after `finalize_definitions` the module is never used again except to free its memory in `drop`, which
     // has exclusive access (`&mut self`, the last `Arc`). Its interior (a RefCell symbol table, raw pointers into
