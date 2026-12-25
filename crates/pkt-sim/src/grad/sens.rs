@@ -28,6 +28,17 @@ pub struct Sensitivity<const W: usize> {
     pub forward_steps: usize,
 }
 
+static POISON_STAGE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Test hook: with `on`, every tangent register is NaN at the start of each stage of the forward sensitivities,
+/// before the stage zeroes and seeds the ones it reads first. A register the stage reads without that (the
+/// compile-time analysis `stage_tan_zero` / `stage_const_tan` missing it) then shows as NaN in the results, which
+/// are otherwise the same bits (`tests/stage_tangents.rs`). Process-wide; off by default.
+#[doc(hidden)]
+pub fn poison_stage_tangents(on: bool) {
+    POISON_STAGE.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// Directions of one sweep: per lane, the constant whose unit tangent it carries (None: zero direction).
 pub type Seeds<const W: usize> = [Option<usize>; W];
 
@@ -48,10 +59,16 @@ impl Compiled {
     }
 
     /// `seed_tan` for a stage of the forward sensitivities: zeroes only the tangent registers the stage reads before
-    /// it writes them (`stage_tan_zero`, from the tapes); every other one the stage writes before reading, so the
-    /// values the stage computes are the ones after `seed_tan`. The registers it leaves are not read after the stage
-    /// without a `seed_tan` first.
+    /// it writes them (`stage_tan_zero`, from the tapes; the caller then restores the constant assignments' ones it
+    /// reads, `stage_const_tan`); every other one the stage writes before reading it, or does not read, so the values
+    /// the stage computes are the ones after `seed_tan`. The registers it leaves are not read after the stage without
+    /// a `seed_tan` first. With [`poison_stage_tangents`] on, every tangent register is NaN before that (a test).
     fn seed_tan_stage<const W: usize>(&self, w: &mut Work<W>, dir: &Seeds<W>, sd: &[[f64; W]]) {
+        if POISON_STAGE.load(std::sync::atomic::Ordering::Relaxed) {
+            for &a in &self.tan_regs {
+                w.r[a as usize] = [f64::NAN; W];
+            }
+        }
         for &a in &self.stage_tan_zero {
             w.r[a as usize] = [0.0; W];
         }
@@ -656,8 +673,9 @@ impl Compiled {
         let mut jac: Vec<Vec<[f64; W]>> = self.blocks.iter().map(|b| vec![[0.0; W]; b.jreg.len()]).collect();
         // per direction, the tangents of the constant assignments: they read only constants, which a run does not
         // change (an event assigning a constant is refused in `fire_tan`; no timed changes here), so they are the
-        // same at every stage. Computed once; restored after each stage's seeding (`time_jvp` = `const_jvp` then
-        // `time_var_jvp`, which leaves out the structurally zero ones as `time_jvp` does, see `compile.rs`)
+        // same at every stage. Computed once (those a stage reads, `stage_const_tan`); restored after each stage's
+        // seeding (`time_jvp` = `const_jvp` then `time_var_jvp`, which leaves out the structurally zero ones as
+        // `time_jvp` does, see `compile.rs`)
         if bcast {
             for &r in &reads {
                 w.r[r as usize] = [w1.r[r as usize][0]; W];
@@ -667,7 +685,7 @@ impl Compiled {
             .map(|d| {
                 self.seed_tan(&mut w, &dirs[d], &sd[d]);
                 lanes::eval::<W>(&self.const_jvp, &mut w.r);
-                self.const_tan_regs.iter().map(|&r| w.r[r as usize]).collect()
+                self.stage_const_tan.iter().map(|&r| w.r[r as usize]).collect()
             })
             .collect();
         let failed = |t: f64| CoreError::SolveFailed { lane: None, reason: "sensitivities: step not recorded".into(), time: t };
@@ -743,7 +761,7 @@ impl Compiled {
                         }
                     }
                     self.seed_tan_stage(&mut w, &dirs[d], &sd[d]);
-                    for (&r, v) in self.const_tan_regs.iter().zip(&const_tan[d]) {
+                    for (&r, v) in self.stage_const_tan.iter().zip(&const_tan[d]) {
                         w.r[r as usize] = *v;
                     }
                     lanes::eval::<W>(&self.time_var_jvp, &mut w.r);

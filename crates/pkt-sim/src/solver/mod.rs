@@ -278,8 +278,12 @@ pub struct Compiled {
     pub(crate) const_jvp: Vec<Ins>,
     pub(crate) time_var_jvp: Vec<Ins>,
     pub(crate) const_tan_regs: Vec<u32>,
-    /// the tangent registers a stage of the forward sensitivities reads before writing them (zeroed per stage)
+    /// the tangent registers a stage of the forward sensitivities reads before writing them, apart from
+    /// `stage_const_tan` (zeroed per stage)
     pub(crate) stage_tan_zero: Vec<u32>,
+    /// the constant assignments' tangent registers a stage reads before writing them (of `const_tan_regs`), restored
+    /// per stage from the per-direction cache
+    pub(crate) stage_const_tan: Vec<u32>,
     pub(crate) init_jvp: Vec<Ins>,
     /// the registers of the constants an initial assignment sets (in the start's order); their tangents follow the
     /// discrete variables' in the forward sensitivities
@@ -370,6 +374,8 @@ impl Compiled {
         m.insert("blocks_post_jvp", self.blocks.iter().map(|b| b.post_jvp.len()).sum());
         m.insert("tangent_registers", self.tan_regs.len());
         m.insert("stage_tan_zero", self.stage_tan_zero.len());
+        m.insert("stage_const_tan", self.stage_const_tan.len());
+        m.insert("const_tan", self.const_tan_regs.len());
         m.insert("registers", self.regs.n as usize);
         m
     }
