@@ -18,7 +18,8 @@
 //! arguments simulate alike. The CLI's `pktcore eval` defaults differ (atol 1e-8): pass the values to compare.
 //!
 //! Arrays must hold real numbers: a complex, string or object array raises `TypeError` (NumPy's cast to float64
-//! would drop the imaginary part with a warning only, or parse strings).
+//! would drop the imaginary part with a warning only, or parse strings), and so does a masked array (its mask would
+//! be dropped).
 //!
 //! # The JIT
 //!
@@ -128,7 +129,14 @@ pub struct Real2(Vec<Vec<f64>>);
 
 /// `numpy.asarray(obj)` when it is an `ndim`-dimensional array of real numbers, else a TypeError.
 fn real_array<'py>(obj: &Bound<'py, PyAny>, ndim: usize) -> PyResult<Bound<'py, PyAny>> {
-    let a = obj.py().import("numpy")?.call_method1("asarray", (obj,))?;
+    let np = obj.py().import("numpy")?;
+    if obj.is_instance(&np.getattr("ma")?.getattr("MaskedArray")?)? {
+        // numpy.asarray would return the data under the mask as if it were values
+        return Err(PyTypeError::new_err(
+            "a masked array: the core does not take masks (pass a.filled(value) or the unmasked values)",
+        ));
+    }
+    let a = np.call_method1("asarray", (obj,))?;
     let dtype = a.getattr("dtype")?;
     let kind: String = dtype.getattr("kind")?.extract()?;
     match kind.as_str() {

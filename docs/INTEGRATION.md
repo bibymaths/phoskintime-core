@@ -69,7 +69,8 @@ PhosKinTime change would do. The call sites come from reading PhosKinTime v0.7.4
   - Every call takes `rtol`, `atol`, `method` and `max_steps`. The defaults are the fit's (KenCarp5, 1e-8 / 1e-10,
     optimizer `ptrf`). `json` is the document as loaded.
   - Arrays must hold real numbers: complex, string and object arrays raise `TypeError` (NumPy's cast would drop the
-    imaginary part with a warning only). Output times that are not finite raise `InputError`.
+    imaginary part with a warning only), and so do masked arrays (`numpy.asarray` would drop the mask and read the
+    data under it). Output times that are not finite raise `InputError`.
   - Its numbers equal the Rust API's and the CLI's bit for bit: `python/tests` compares against `pktcore eval`,
     `pktcore fit`, `pktcore run` and `pktpy_dump`.
 - **Errors.** `CoreError` and its subclasses `UnsupportedError`, `InvalidError`, `SolveFailedError` and
@@ -82,16 +83,39 @@ PhosKinTime change would do. The call sites come from reading PhosKinTime v0.7.4
   `backend.SBMLSIM_SURFACE`.
   - `load_core(problem.json)` and `load_petab(v1_dir)` return `(CoreProblem, Settings)`, as `load_sbmlsim` returns
     `(problem, settings)`. `load_petab` goes through `petab_import.from_petab`, which needs libsbml.
-  - `CoreProblem` has `parameters` (`pid`, `lower_bound`, `upper_bound`, a writable `start_value`), `pids`,
-    `bounds`, `opid`, `initialize(settings)`, `to_scale`, `from_scale`, `residuals`, `optimizer_jacobian`,
-    `cost_least_square`, `_last_evaluation_failed`, `start_values` and `prior_correlation`.
+  - `CoreProblem` has `parameters` (`pid`, `lower_bound`, `upper_bound`, a writable `start_value`: the nominal
+    value clipped into the bounds, as sbmlsim's PEtab reader sets it), `pids`, `bounds`, `opid`,
+    `initialize(settings)`, `to_scale`, `from_scale`, `residuals`, `optimizer_jacobian`, `cost_least_square`,
+    `_last_evaluation_failed`, `start_values` and `prior_correlation`.
+  - `CoreProblem(..., prior_correlation=[(a, b, rho), ...])` writes the pairs into the problem document before it is
+    converted and compiled (so the refusals below apply to them); pairs that differ from the document's own raise
+    `InputError`.
+  - `start_values(size, algorithm=LEAST_SQUARE, sampling=LOGUNIFORM_LHS, seed=None)` has sbmlsim's signature and
+    return type (a list of arrays, `None` per run for another algorithm). Only `sampling=START` (every run at the
+    start values) is given: sbmlsim-core draws the other designs, its default `LOGUNIFORM_LHS` included, from its own
+    random streams, which are not reproduced, so they raise `UnsupportedError` naming the sampling. Draw them with
+    sbmlsim, or read the starts of an earlier run, and pass them to `fit`.
   - The core's own calls: `fit` (starts in model units, clipped into the box as the SciPy engine does), `fit_start`
     (held parameters), `evaluate` and `simulate`.
   - `fisher_information(problem, settings, ps, ...)` and `posterior_laplace(problem, settings, ps, ...)` take
     sbmlsim's arguments. The second gives `mean`, `covariance`, `standard_deviations`, `pids`, `k`, `problems` and
     `write(path)`, which writes sbmlsim's `posterior.json`.
-  - `Settings` has the fields of sbmlsim's `FitSettings`, so `dataclasses.replace` works on it. sbmlsim's own
-    `FitSettings` objects are read by attribute (below).
+  - `posterior_laplace` tests the rank of the precision as sbmlsim does (sbmlsim-core's `stats_posterior_laplace`,
+    probed on matrices of known spectrum): the eigenvalues of the precision itself, not equilibrated; one that is
+    not above `rank_tolerance` times the largest (a negative one too) is a direction the data and the priors do not
+    constrain; default `rank_tolerance` 1e-8, sbmlsim's `DEFAULT_RANK_TOLERANCE`. Such a direction raises
+    `UnconstrainedError` (a `ValueError`, as sbmlsim's, and an `InputError`) with sbmlsim's message, naming per
+    direction (smallest eigenvalue first) the parameters whose weight in the unit eigenvector is above 0.1. The core's
+    own `laplace` equilibrates the precision first and has the default 1e-12, so it keeps directions sbmlsim refuses:
+    on an invented problem with one weakly identified parameter (prior sd 1e3) sbmlsim refuses at 1e-8 and gives a
+    covariance at 1e-9, and so does the backend (tested). The precision is the core's (exact sensitivities and prior
+    Hessian); sbmlsim's is from difference quotients, so near the tolerance the two tests can still decide
+    differently. On that problem sbmlsim's covariance of the weak parameter is 6.2 % below the backend's: the inverse
+    of sbmlsim's covariance minus its Fisher matrix, its prior Hessian, is 1.0658e-6 there, where the prior
+    normal(0, 1000) has 1e-6 (the well-determined parameter's variance agrees to 1.8e-5).
+  - `Settings` has the fields of sbmlsim's `FitSettings`, so `dataclasses.replace` works on it, and is frozen, as
+    sbmlsim's: a changed setting is a new object given to `initialize`. sbmlsim's own `FitSettings` objects are read
+    by attribute (below).
 
 ### Settings, failed simulations and scales, as sbmlsim 0.84.0 has them
 
@@ -128,6 +152,12 @@ reviewer's three and three more, at rtol 1e-12, atol 1e-14).
   - `cost_least_square`: infinite, and sets the flag. Otherwise it is sbmlsim's `½ Σ r² - offset`, the negative
     log-likelihood (`likelihood`) or log-posterior (`posterior`). The backend returns the core's `nll`; for the
     likelihood, the `nll` of the problem without its priors.
+  - x outside the bounds (on x's scale; the bounds themselves are inside) under `posterior`: sbmlsim's priors are
+    truncated at the bounds, so its evaluation fails there. Measured on an invented one-parameter problem (k `log`
+    on [1e-3, 100], at k = 150 and 5e-4): the data rows computed, the prior row 1e3, `_last_evaluation_failed`
+    set, the cost infinite, the Jacobian's prior row NaN. The backend does the same (the prior rows of the
+    parameters outside; a parameter without a normal prior has no row, the evaluation still fails). Under
+    `likelihood` there is no prior and no such failure, as in sbmlsim.
   - The rows of the other experiments come from problems of each experiment's measurements alone. Where nothing
     fails they are the problem's rows bit for bit (tested).
 - **Sign.** sbmlsim's measurement residuals are prediction minus data, `(T(h) - T(y)) / σ`; the core's own are
@@ -137,9 +167,12 @@ reviewer's three and three more, at rtol 1e-12, atol 1e-14).
   the core's sign.
 - **Differences that remain** (from the probes):
   - Row layout. sbmlsim's residual vector is, per observable, its measurement rows and then a constant row per
-    measurement for the noise term, `sqrt(2 (ln σ + ½ ln 2π) + 100)` with 50 per row in `offset`; then its prior rows,
-    which have a form of their own. The core has one row per measurement in document order, then one per normal
-    prior. Constant rows do not move an optimum while σ is not estimated.
+    measurement for the noise term, `sqrt(2 (ln σ + ½ ln 2π) + 100)` with 50 per row in `offset` (9.860665 for
+    σ = 0.1); then its prior rows, which have a form of their own: `sqrt(c - 2 ln p(θ))`, with `c` twice the
+    largest log density on a grid of the bounds plus 1 (measured: 1.118034 and 1.414214 = `sqrt(z² + 1)` for
+    `normal(0.4, 0.2)` at z = 0.5 and 1; 1.0 for a uniform prior inside it; 1e3 where the density is 0). The core
+    has one row per measurement in document order, then one per normal prior, `(v - μ) / sd`. Constant rows do not
+    move an optimum while σ is not estimated.
   - Cost constants (`posterior`). The probe's likelihood cost was the PEtab sum `Σ ½ r² + ln σ + ½ ln 2π`, which is
     the core's data `nll`. The posterior costs differ by a constant: sbmlsim's minus the backend's is the sum over
     the estimated parameters of
@@ -148,7 +181,14 @@ reviewer's three and three more, at rtol 1e-12, atol 1e-14).
       ln 10 on log10; `Z = Φ((ln ub - m)/d) - Φ((ln lb - m)/d)`);
     - `ln(ub - lb)` for a parameter without a prior, when another has one (petab1to2 gives it a uniform prior on its
       bounds);
-    - 0 for a `uniform` prior inside the bounds.
+    - `ln(ub - lb) - ln(b - a)` for a `uniform` prior on [a, b] containing the bounds (v2 truncates it at the bounds;
+      0 at the bounds, PhosKinTime's export; measured with [-1, 10] on [0, 5]). A uniform prior narrower than the
+      bounds is refused (below).
+    The constant on the probes (sbmlsim's cost minus the backend's, from these terms; the prior parts then agreed to
+    1.9e-13 relative): -0.290967554752 (PhosKinTime's pattern, one `log` parameter with `parameterScaleNormal`(-1,
+    0.5) on [1e-3, 100], searched on `log10`), -0.193039554159 (a `log10` parameter), -1.125 (the first searched on
+    `log`), 0.147878323860 and -1.520186566636 (three parameters, two log-normal and one without a prior, on `log10`
+    and on `log`), 0.069258 (below).
     The first probe's posterior cost was 0.069258 above the core's data `nll` plus its normal prior term: `ln 2`
     (a parameter on [-1, 1] without a prior) plus `ln Z = -0.623889`. With these constants the prior part of the
     cost (posterior minus likelihood) agreed with sbmlsim's to 1.9e-13 relative in all five probes the core loads.
@@ -182,8 +222,14 @@ reviewer's three and three more, at rtol 1e-12, atol 1e-14).
     constant above. This is PhosKinTime's export with `log_parameters=False` (`log` parameters with
     `parameterScaleNormal` priors), which `load_petab` now loads under sbmlsim's default `LOG10`. PhosKinTime's
     `log_parameters=True` export (`ln_*` parameters, `lin`, `normal` priors) needs no conversion.
+  - Refused in both modes, naming the parameter: a `uniform` prior (or a `parameterScaleUniform` one, against the
+    bounds on its scale) of an estimated parameter whose interval does not contain the bounds. The core's uniform
+    prior is the constant `ln(b - a)` everywhere inside the bounds; PEtab and sbmlsim have no density outside
+    [a, b] (measured: uniform(0.3, 0.9) on [0, 5] at θ = 0.2 gives sbmlsim's cost 500021.44, prior row 1e3).
+    PhosKinTime's exports put the interval at the bounds, which loads.
   - Refused, naming the parameter and the prior, where the core's priors cannot give the density: a
     `parameterScaleUniform` prior of a log-scale parameter (log-uniform in v2: its negative logarithm is linear in v);
+    a `parameterScaleLaplace` or other prior the core has not (named as such);
     a log-scale `parameterScaleNormal` prior where sbmlsim searches the parameter on `lin` (a lower bound that is
     not positive, or `parameter_scale` `LINEAR`); and one in a `prior_correlation` (the core would correlate the
     shifted scores, not the log-normal's; not checked against sbmlsim). `scales="document"` reads all of them as
@@ -204,7 +250,8 @@ reviewer's three and three more, at rtol 1e-12, atol 1e-14).
    `residuals`, `optimizer_jacobian` and `cost_least_square` are then used unchanged (the backend tests run SciPy's
    `least_squares` this way). The Jacobian becomes exact (forward sensitivities) instead of a difference quotient.
    Two calls still need sbmlsim's problem:
-   - `problem.start_values(n, sampling=, seed=)`: sbmlsim's random designs are not reproduced, only `start`.
+   - `problem.start_values(n, sampling=, seed=)`: sbmlsim's random designs are not reproduced, only `START`; its
+     default `LOGUNIFORM_LHS` raises.
    - `_store_run(problem=...)`, which writes the run file.
 3. **A core fit engine** (`fit/fit_core.py` in `fit.ENGINES`, with `fit`, `unsupported` and `RUNS_DIR`):
    - `write_problem` as now;
