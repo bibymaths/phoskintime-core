@@ -157,24 +157,44 @@ impl<const W: usize> ShiftLu<W> {
     }
 
     /// Factor the matrix with diagonal `diag[i]` (same for all lanes) plus `vals[e]` at `entries[e]`.
+    #[inline]
     pub(crate) fn factor(&mut self, entries: &[(u32, u32)], diag: &[f64], vals: &[[f64; W]], scratch: &mut Vec<f64>) -> [bool; W] {
-        let n = self.n;
-        match &self.sp {
-            None => {
-                for v in self.lu.iter_mut() {
-                    *v = [0.0; W];
-                }
-                for i in 0..n {
-                    self.lu[i * n + i] = [diag[i]; W];
-                }
-                for (e, &(i, j)) in entries.iter().enumerate() {
-                    let x = &mut self.lu[i as usize * n + j as usize];
-                    for q in 0..W {
-                        x[q] += vals[e][q];
-                    }
-                }
-                lanes::factor::<W>(n, &mut self.lu, &mut self.piv)
+        // the dense path inline, with n a constant for the common block sizes (the same operations in the same
+        // order: the same bits); the sparse one out of line
+        match (&self.sp, self.n) {
+            (None, 1) => self.factor_dense::<1>(entries, diag, vals),
+            (None, 2) => self.factor_dense::<2>(entries, diag, vals),
+            (None, _) => self.factor_dense::<0>(entries, diag, vals),
+            (Some(_), _) => self.factor_sparse(entries, diag, vals, scratch),
+        }
+    }
+
+    /// The dense path of [`Self::factor`]; `N` the size when known (else 0).
+    #[inline(always)]
+    fn factor_dense<const N: usize>(&mut self, entries: &[(u32, u32)], diag: &[f64], vals: &[[f64; W]]) -> [bool; W] {
+        let n = if N > 0 { N } else { self.n };
+        let lu = &mut self.lu[..n * n];
+        for v in lu.iter_mut() {
+            *v = [0.0; W];
+        }
+        for i in 0..n {
+            lu[i * n + i] = [diag[i]; W];
+        }
+        for (&(i, j), v) in entries.iter().zip(vals) {
+            let x = &mut lu[i as usize * n + j as usize];
+            for q in 0..W {
+                x[q] += v[q];
             }
+        }
+        lanes::factor::<W>(n, lu, &mut self.piv[..n])
+    }
+
+    /// The sparse path of [`Self::factor`].
+    #[inline(never)]
+    fn factor_sparse(&mut self, entries: &[(u32, u32)], diag: &[f64], vals: &[[f64; W]], scratch: &mut Vec<f64>) -> [bool; W] {
+        let _ = entries;
+        match &self.sp {
+            None => unreachable!("factor_sparse on a dense block"),
             Some(sp) => {
                 let nnz = sp.pattern.row_idx().len();
                 scratch.resize(nnz.max(scratch.len()), 0.0);
@@ -232,10 +252,20 @@ impl<const W: usize> ShiftLu<W> {
 impl ShiftLu<1> {
     /// Solve with this one factorisation for V right-hand sides on the lanes (bit-identical to a `ShiftLu<V>`
     /// whose lanes all hold the same matrix).
+    #[inline]
     pub(crate) fn solve_bcast<const V: usize>(&self, rhs: &mut [[f64; V]], col: &mut Vec<f64>) {
+        match &self.sp {
+            // inline (lu_solve_bcast unrolls the common sizes)
+            None => pkt_linalg::linalg::lu_solve_bcast::<V>(self.n, &self.lu, &self.piv, &mut rhs[..self.n]),
+            Some(_) => self.solve_bcast_sparse(rhs, col),
+        }
+    }
+
+    #[inline(never)]
+    fn solve_bcast_sparse<const V: usize>(&self, rhs: &mut [[f64; V]], col: &mut Vec<f64>) {
         let n = self.n;
         match &self.sp {
-            None => pkt_linalg::linalg::lu_solve_bcast::<V>(n, &self.lu, &self.piv, &mut rhs[..n]),
+            None => unreachable!("solve_bcast_sparse on a dense block"),
             Some(_) => {
                 use faer::linalg::solvers::Solve;
                 col.resize(n.max(col.len()), 0.0);
