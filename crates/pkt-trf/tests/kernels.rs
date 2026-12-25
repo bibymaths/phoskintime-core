@@ -99,3 +99,13 @@ fn nrm2_without_overflow_or_underflow() {
     assert_eq!(kernels::nrm2(&[0.0, 0.0]), 0.0);
     assert!(kernels::nrm2(&[1.0, f64::NAN]).is_nan());
 }
+
+#[test]
+fn nrm2_of_a_nan_entry_is_nan() {
+    assert!(kernels::nrm2(&[f64::NAN]).is_nan());
+    assert!(kernels::nrm2(&[0.0, f64::NAN, 0.0]).is_nan());
+    assert!(kernels::nrm2(&[1e-200, f64::NAN]).is_nan());
+    assert!(kernels::nrm2(&[3.0, f64::NAN, 4.0]).is_nan());
+    assert_eq!(kernels::nrm2(&[f64::INFINITY, 1.0]), f64::INFINITY);
+    assert_eq!(kernels::nrm2(&[0.0, 0.0]), 0.0);
+}

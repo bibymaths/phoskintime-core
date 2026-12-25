@@ -342,6 +342,11 @@ pub fn nrm2(x: &[f64]) -> f64 {
     if ss.is_finite() && ss > 1e-280 {
         return ss.sqrt();
     }
+    // the squares are never negative, so a NaN sum means a NaN entry (the scaled sum below would drop it: max
+    // ignores NaN); the norm is NaN, as numpy's
+    if ss.is_nan() {
+        return f64::NAN;
+    }
     if ss == 0.0 && x.iter().all(|&v| v == 0.0) {
         return 0.0;
     }

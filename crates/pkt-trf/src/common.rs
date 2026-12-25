@@ -88,6 +88,7 @@ pub fn intersect_trust_region(x: &[f64], s: &[f64], delta: f64) -> Result<(f64, 
 /// `solve_lsq_trust_region(n, m, uf, s, V, Delta, initial_alpha=alpha)` with `rtol = 0.01`, `max_iter = 10`:
 /// writes the step into `p` and returns `(alpha, n_iter)`. `m` is the number of residuals (SciPy passes the
 /// Jacobian's, not the augmented matrix's). `suf` and `w` are scratch of length `k`.
+#[allow(clippy::too_many_arguments)] // SciPy's arguments, in its order
 pub fn solve_lsq_trust_region(
     n: usize,
     m: usize,
