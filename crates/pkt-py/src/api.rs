@@ -133,6 +133,25 @@ pub fn scale_name(s: Scale) -> &'static str {
     }
 }
 
+/// Per estimated parameter (x order), its `lower`, `upper` and `nominal` as the problem document `text` gives them
+/// (linear values). `p` must be the problem loaded from `text`.
+pub fn linear_table(p: &Problem, text: &str) -> Result<Vec<[f64; 3]>, CoreError> {
+    let v: serde_json::Value = serde_json::from_str(text).map_err(|e| CoreError::Invalid(format!("problem JSON: {e}")))?;
+    let rows = v["parameters"].as_array().ok_or_else(|| CoreError::Invalid("problem JSON: no parameters".into()))?;
+    if rows.len() != p.params.len() {
+        return Err(CoreError::Invalid("problem JSON: the parameter table changed".into()));
+    }
+    p.est
+        .iter()
+        .map(|&i| {
+            let f = |k: &str| {
+                rows[i][k].as_f64().ok_or_else(|| CoreError::Invalid(format!("parameter '{}': {k} is not a number", p.params[i].id)))
+            };
+            Ok([f("lower")?, f("upper")?, f("nominal")?])
+        })
+        .collect()
+}
+
 /// The registers of output names: a symbol of the model (state, constant, discrete variable, assignment, reaction,
 /// `__d_<state>`) or, when no symbol has the name, an observable id of the problem.
 pub fn selection_registers(p: &Problem, names: &[String]) -> Result<Vec<u32>, CoreError> {
