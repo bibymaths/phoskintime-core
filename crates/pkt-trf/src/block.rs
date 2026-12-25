@@ -88,6 +88,8 @@ pub enum Outcome {
     NoConvergence,
     /// overflow / underflow risk or a non-finite intermediate: dense
     NonFinite,
+    /// the Jacobian has a non-finite entry (the factorisation fails, as the dense one does)
+    NonFiniteInput,
 }
 
 /// One block: local coordinates `c0 .. c0 + b`, its `b x b` matrices at `roff`, its `J` rows `brows[r0 .. r0 + nr]`
@@ -351,12 +353,13 @@ impl BlockFactor {
         &self.sig[..self.nl]
     }
 
-    /// Factor `J_aug` on its block structure (inputs as [`crate::factor::AugFactor::factor`], already checked
-    /// finite). `forced`: use any structure found, worth it or not.
+    /// Factor `J_aug` on its block structure (inputs as [`crate::factor::AugFactor::factor`]; `d` and `diag_h`
+    /// checked finite, `jac` checked here: [`Outcome::NonFiniteInput`]). `forced`: use any structure found, worth
+    /// it or not.
     pub fn factor(&mut self, jac: &[f64], d: &[f64], diag_h: Option<&[f64]>, f: &[f64], forced: bool) -> Outcome {
         assert_eq!(diag_h.is_some(), self.augmented, "diag_h must be given exactly for an augmented workspace");
         if self.m < self.n {
-            return Outcome::NotWorth;
+            return if jac.iter().all(|v| v.is_finite()) { Outcome::NotWorth } else { Outcome::NonFiniteInput };
         }
         if let Err(o) = self.detect(jac, d, diag_h, forced) {
             return o;
@@ -376,20 +379,45 @@ impl BlockFactor {
     /// The structure from the exact zeros (module docs).
     fn detect(&mut self, jac: &[f64], d: &[f64], diag_h: Option<&[f64]>, forced: bool) -> Result<(), Outcome> {
         let (m, n) = (self.m, self.n);
-        // CSR of J diag(d), with the products the dense path forms
+        // CSR of J diag(d), with the products the dense path forms (a zero of J gives a zero product: d is finite);
+        // in chunks of four, skipping chunks of zeros, and checking that J is finite on the way
+        const EXP: u64 = 0x7FF0_0000_0000_0000;
         self.row_ptr.clear();
         self.cols.clear();
         self.vals.clear();
         self.row_ptr.push(0);
         self.colcount.iter_mut().for_each(|c| *c = 0);
+        let n4 = n & !3;
         for i in 0..m {
             let row = &jac[i * n..(i + 1) * n];
-            for j in 0..n {
-                let v = row[j] * d[j];
+            let mut j = 0;
+            while j < n4 {
+                let b = [row[j].to_bits(), row[j + 1].to_bits(), row[j + 2].to_bits(), row[j + 3].to_bits()];
+                let e = (b[0] & EXP).max(b[1] & EXP).max(b[2] & EXP).max(b[3] & EXP);
+                if e == EXP {
+                    return Err(Outcome::NonFiniteInput);
+                }
+                if (b[0] | b[1] | b[2] | b[3]) << 1 != 0 {
+                    for t in j..j + 4 {
+                        let v = row[t] * d[t];
+                        if v != 0.0 {
+                            self.cols.push(t as u32);
+                            self.vals.push(v);
+                            self.colcount[t] += 1;
+                        }
+                    }
+                }
+                j += 4;
+            }
+            for t in n4..n {
+                if !row[t].is_finite() {
+                    return Err(Outcome::NonFiniteInput);
+                }
+                let v = row[t] * d[t];
                 if v != 0.0 {
-                    self.cols.push(j as u32);
+                    self.cols.push(t as u32);
                     self.vals.push(v);
-                    self.colcount[j] += 1;
+                    self.colcount[t] += 1;
                 }
             }
             self.row_ptr.push(self.cols.len());

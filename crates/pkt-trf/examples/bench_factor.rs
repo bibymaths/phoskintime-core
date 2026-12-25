@@ -192,7 +192,8 @@ fn block_angular(n: usize, ng: usize, seed: u64) -> (usize, Vec<f64>, Vec<f64>) 
 }
 
 /// Dense against structured: factorisation plus one subproblem solve.
-fn bench_structured(label: &str, m: usize, n: usize, j: &[f64], f: &[f64], reps: usize, budget: f64) {
+#[allow(clippy::too_many_arguments)]
+fn bench_structured(label: &str, m: usize, n: usize, j: &[f64], f: &[f64], reps: usize, budget: f64, skip_dense: bool) {
     let mut g = vec![0.0; n];
     for i in 0..m {
         for k in 0..n {
@@ -214,10 +215,15 @@ fn bench_structured(label: &str, m: usize, n: usize, j: &[f64], f: &[f64], reps:
 
     let mut pd = vec![0.0; n];
     let mut rd = (0.0, 0);
-    let (t_d, t_d_min, n_d) = time_budget(reps, budget, || {
-        fd.factor(j, &d, Some(&diag), f).unwrap();
+    let (t_d, t_d_min, n_d) = if skip_dense {
         rd = solve_lsq_trust_region(n, m, &fd, delta, 0.0, &mut pd, &mut suf, &mut w).unwrap();
-    });
+        (f64::NAN, f64::NAN, 0)
+    } else {
+        time_budget(reps, budget, || {
+            fd.factor(j, &d, Some(&diag), f).unwrap();
+            rd = solve_lsq_trust_region(n, m, &fd, delta, 0.0, &mut pd, &mut suf, &mut w).unwrap();
+        })
+    };
     let mut fs = AugFactor::with_structure(m, n, true, Structure::Auto);
     let mut ps = vec![0.0; n];
     let mut rs = (0.0, 0);
@@ -258,17 +264,18 @@ fn main() {
     let reps: usize = get("--reps").map(|s| s.parse().unwrap()).unwrap_or(200);
     if args.iter().any(|a| a == "--structured") {
         let budget: f64 = get("--budget").map(|s| s.parse().unwrap()).unwrap_or(5.0);
+        let skip_dense = args.iter().any(|a| a == "--skip-dense"); // profiling the structured path
         for (i, a) in args.iter().enumerate() {
             if a == "--jac" {
                 let (m, n, j, f) = read_jac(&args[i + 1]);
                 let name = std::path::Path::new(&args[i + 1]).file_name().unwrap().to_string_lossy().to_string();
-                bench_structured(&format!("jacobian {name}"), m, n, &j, &f, reps, budget);
+                bench_structured(&format!("jacobian {name}"), m, n, &j, &f, reps, budget, skip_dense);
             }
             if a == "--blocks" {
                 let v: Vec<usize> = args[i + 1].split(',').map(|s| s.parse().unwrap()).collect();
                 let (n, ng) = (v[0], v[1]);
                 let (m, j, f) = block_angular(n, ng, (n * 100 + ng) as u64);
-                bench_structured(&format!("block-angular n {n}, {ng} global"), m, n, &j, &f, reps, budget);
+                bench_structured(&format!("block-angular n {n}, {ng} global"), m, n, &j, &f, reps, budget, skip_dense);
             }
         }
         return;

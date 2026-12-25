@@ -232,33 +232,43 @@ impl AugFactor {
     /// (`Some` exactly when the workspace is augmented; entries `>= 0`) and the residuals `f`: on the block structure
     /// when the structure choice allows it and the attempt succeeds ([`Self::is_structured`]), else densely.
     pub fn factor(&mut self, jac: &[f64], d: &[f64], diag_h: Option<&[f64]>, f: &[f64]) -> Result<(), FactorError> {
-        self.check(jac, d, diag_h, f)?;
-        if self.structure != Structure::Dense {
-            let (m, n, aug) = (self.m, self.n, self.augmented);
-            let blk = self.blk.get_or_insert_with(|| Box::new(BlockFactor::new(m, n, aug)));
-            let o = blk.factor(jac, d, diag_h, f, self.structure == Structure::Forced);
-            self.outcome = Some(o);
-            if o == Outcome::Structured {
-                self.structured = true;
-                return Ok(());
-            }
+        if self.structure == Structure::Dense {
+            self.check(jac, d, diag_h, f, true)?;
+            return self.dense(jac, d, diag_h, f);
         }
-        self.dense(jac, d, diag_h, f)
+        // the structured attempt checks `jac` while reading it
+        self.check(jac, d, diag_h, f, false)?;
+        let (m, n, aug) = (self.m, self.n, self.augmented);
+        let blk = self.blk.get_or_insert_with(|| Box::new(BlockFactor::new(m, n, aug)));
+        let o = blk.factor(jac, d, diag_h, f, self.structure == Structure::Forced);
+        self.outcome = Some(o);
+        match o {
+            Outcome::Structured => {
+                self.structured = true;
+                Ok(())
+            }
+            Outcome::NonFiniteInput => {
+                self.structured = false;
+                Err(FactorError::NonFinite)
+            }
+            _ => self.dense(jac, d, diag_h, f),
+        }
     }
 
     /// [`Self::factor`] with the dense factorisation whatever the structure choice.
     pub fn factor_dense(&mut self, jac: &[f64], d: &[f64], diag_h: Option<&[f64]>, f: &[f64]) -> Result<(), FactorError> {
-        self.check(jac, d, diag_h, f)?;
+        self.check(jac, d, diag_h, f, true)?;
         self.dense(jac, d, diag_h, f)
     }
 
-    fn check(&self, jac: &[f64], d: &[f64], diag_h: Option<&[f64]>, f: &[f64]) -> Result<(), FactorError> {
+    /// Shapes, and finite inputs (`jac` only if `with_jac`).
+    fn check(&self, jac: &[f64], d: &[f64], diag_h: Option<&[f64]>, f: &[f64], with_jac: bool) -> Result<(), FactorError> {
         let (m, n) = (self.m, self.n);
         assert_eq!(jac.len(), m * n);
         assert_eq!(d.len(), n);
         assert_eq!(f.len(), m);
         assert_eq!(diag_h.is_some(), self.augmented, "diag_h must be given exactly for an augmented workspace");
-        if !jac.iter().all(|v| v.is_finite()) || !d.iter().all(|v| v.is_finite()) {
+        if with_jac && !jac.iter().all(|v| v.is_finite()) || !d.iter().all(|v| v.is_finite()) {
             return Err(FactorError::NonFinite);
         }
         if let Some(dh) = diag_h {
