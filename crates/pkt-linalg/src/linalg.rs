@@ -214,6 +214,8 @@ pub fn lu_factor1(n: usize, m: &mut [f64], piv: &mut [f64]) -> bool {
 /// body, so the same bits.
 #[inline(always)]
 pub fn lu_factor1_small<const N: usize>(m: &mut [f64], piv: &mut [f64]) -> bool {
+    // N * N cannot overflow (the length check below relies on it)
+    const { assert!(N >= 1 && N <= 8) };
     assert!(m.len() >= N * N && piv.len() >= N, "lu_factor1: n = {N}, {} entries, {} pivots", m.len(), piv.len());
     // SAFETY: the length check above is the body's precondition
     unsafe { lu_factor1_body(N, m.as_mut_ptr(), piv.as_mut_ptr()) }
@@ -260,6 +262,8 @@ unsafe fn lu_factor1_body(n: usize, m: *mut f64, piv: *mut f64) -> bool {
 /// so the same bits.
 #[inline(always)]
 pub fn lu_solve1_small<const N: usize>(m: &[f64], piv: &[f64], b: &mut [f64]) {
+    // N * N cannot overflow (the length check below relies on it)
+    const { assert!(N >= 1 && N <= 8) };
     assert!(m.len() >= N * N && piv.len() >= N && b.len() >= N, "lu_solve1: n = {N}");
     // SAFETY: the length check above is the body's precondition
     unsafe { lu_solve1_body(N, m.as_ptr(), piv.as_ptr(), b.as_mut_ptr()) }

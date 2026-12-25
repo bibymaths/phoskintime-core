@@ -47,6 +47,12 @@ fn switches_after_compiling() {
     for (on, forced) in [(true, false), (false, false), (true, true), (false, true), (true, false)] {
         jit::set_enabled(on);
         lanes::force_portable(forced);
+        // which kernel `run` takes (the bits cannot tell: the code and the interpreter agree by design)
+        assert_eq!(lanes::runs_code::<1>(&t), on, "one lane, jit {on}, portable forced {forced}");
+        assert_eq!(lanes::runs_code::<8>(&t), on && wide && !forced, "8 lanes, jit {on}, portable forced {forced}");
+        assert_eq!(lanes::runs_code::<16>(&t), on && wide && !forced, "16 lanes, jit {on}, portable forced {forced}");
+        assert!(!lanes::runs_code::<4>(&t), "no code at 4 lanes");
+        assert_eq!(lanes::has_avx2(), wide && !forced, "the AVX2 kernels while portable is forced: {forced}");
         let (mut a1, mut a8) = (r1.clone(), r8.clone());
         run_all(&mut a1, &mut a8);
         // the one-lane code and interpreter are one kernel; the portable kernels replace the AVX2 ones when forced
@@ -59,7 +65,6 @@ fn switches_after_compiling() {
     }
     lanes::force_portable(false);
     jit::set_enabled(true);
-    let differs = !same(&i8, &p8);
-    eprintln!("8 lanes: the portable kernel's bits {} the AVX2 kernel's on this tape", if differs { "differ from" } else { "equal" });
-    let _ = (p1, wide);
+    assert!(lanes::runs_code::<1>(&t) && lanes::runs_code::<8>(&t) == wide, "the code again after switching back");
+    let _ = p1;
 }

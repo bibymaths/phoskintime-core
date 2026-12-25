@@ -755,8 +755,8 @@ impl Compiled {
     }
 }
 
-/// Most nonzero predictor terms of a stage ([`Compiled::implicit_stage`]; the tableaux have at most 7 stages
-/// before the last).
+/// Most nonzero predictor terms of a stage ([`Compiled::implicit_stage`]); the tableaux have at most 5
+/// (`max_pred_holds_every_tableau` checks them all).
 pub(crate) const MAX_PRED: usize = 16;
 
 /// Run-time check that a method can run with a controller.
@@ -789,4 +789,25 @@ pub(crate) fn check(method: Method, tab: Option<&Tableau>, c: &Controller) -> Re
 /// rtol < 10 eps / newton_tol (2.2e-12 at the default newton_tol 1e-3); above that the result is unchanged.
 pub(crate) fn newton_tol(o: &SimOptions) -> f64 {
     o.newton_tol.max(10.0 * f64::EPSILON / o.rtol)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every tableau's predictor fits `implicit_stage`'s fixed list of terms, and the most any stage has is 5
+    /// (so `MAX_PRED`'s doc stays true).
+    #[test]
+    fn max_pred_holds_every_tableau() {
+        let mut most = 0;
+        for m in Method::ALL {
+            let Some(t) = m.tableau() else { continue };
+            for p in &t.pred {
+                let n = p.iter().filter(|&&x| x != 0.0).count();
+                assert!(n <= MAX_PRED, "{}: {n} predictor terms", t.name);
+                most = most.max(n);
+            }
+        }
+        assert_eq!(most, 5, "the most nonzero predictor terms of a stage");
+    }
 }

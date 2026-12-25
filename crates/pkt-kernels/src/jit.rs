@@ -10,9 +10,12 @@
 //! - `Copy`, `Add`, `Sub`, `Mul`, `Div`, `Neg`: the IEEE operations themselves (`movsd`, `addsd`, `subsd`, `mulsd`,
 //!   `divsd`, sign flip). Cranelift forms a fused multiply-add only from its explicit `fma` instruction, which is
 //!   never emitted, and the code is generated at `opt_level = none` (no mid-end rewrites).
-//! - every other operation: a call of an `extern "C"` shim that runs [`apply`](crate::tape::apply) on that operation, the function
-//!   the interpreter calls (`libm` for the transcendental functions), so NaN, infinities and signed zeros come out
-//!   as there.
+//! - `Abs`, `Sign`, `Not`, `Min`, `Max`, the comparisons, `And`, `Or`, `Xor`, `Select`: compares and selects that
+//!   give [`apply`](crate::tape::apply)'s results, NaN, infinities and signed zeros included (Min and Max as
+//!   `<=` / `>=` with the canonical NaN, never x86's minsd/maxsd).
+//! - the transcendental functions, `Pow`, `Floor`, `Ceil`, `Sqrt`: a call of an `extern "C"` shim that runs
+//!   [`apply`](crate::tape::apply) on that operation, the function the interpreter calls (`libm`), so NaN,
+//!   infinities and signed zeros come out as there.
 //! - memory: every instruction stores its result into its destination register, as the interpreter does. Within
 //!   a chunk, a register written (or read) by one of the last [`WINDOW`] instructions is taken from the SSA value
 //!   instead of reloaded; values are not carried across a shim call (the call clobbers every vector register, so
@@ -289,7 +292,8 @@ mod imp {
 
     // The shims: exactly `apply` on one operation (unused operands as `Builder::emit` fills them).
     macro_rules! shims {
-        (unary: $($u:ident => $uo:ident),* ; binary: $($b:ident => $bo:ident),* ; ternary: $($t:ident => $to:ident),*) => {
+        (unary: $($u:ident => $uo:ident),* ; binary: $($b:ident => $bo:ident),* ; ternary: $($t:ident => $to:ident),* ;
+         native: $($n:ident),*) => {
             $(extern "C" fn $u(a: f64) -> f64 { apply(TOp::$uo, a, a, a) })*
             $(extern "C" fn $b(a: f64, b: f64) -> f64 { apply(TOp::$bo, a, b, b) })*
             $(extern "C" fn $t(a: f64, b: f64, c: f64) -> f64 { apply(TOp::$to, a, b, c) })*
@@ -299,18 +303,19 @@ mod imp {
                     $(TOp::$uo => Some(($u as extern "C" fn(f64) -> f64 as usize, 1)),)*
                     $(TOp::$bo => Some(($b as extern "C" fn(f64, f64) -> f64 as usize, 2)),)*
                     $(TOp::$to => Some(($t as extern "C" fn(f64, f64, f64) -> f64 as usize, 3)),)*
-                    TOp::Copy | TOp::Add | TOp::Sub | TOp::Mul | TOp::Div | TOp::Neg => None,
+                    $(TOp::$n)|* => None,
                 }
             }
         };
     }
     shims! {
-        unary: s_exp => Exp, s_ln => Ln, s_log10 => Log10, s_sqrt => Sqrt, s_abs => Abs, s_sign => Sign,
-            s_floor => Floor, s_ceil => Ceil, s_sin => Sin, s_cos => Cos, s_tan => Tan, s_sinh => Sinh,
-            s_cosh => Cosh, s_tanh => Tanh, s_not => Not;
-        binary: s_pow => Pow, s_min => Min, s_max => Max, s_lt => Lt, s_leq => Leq, s_gt => Gt, s_geq => Geq,
-            s_eq => Eq, s_neq => Neq, s_and => And, s_or => Or, s_xor => Xor;
-        ternary: s_select => Select
+        unary: s_exp => Exp, s_ln => Ln, s_log10 => Log10, s_sqrt => Sqrt, s_floor => Floor, s_ceil => Ceil,
+            s_sin => Sin, s_cos => Cos, s_tan => Tan, s_sinh => Sinh, s_cosh => Cosh, s_tanh => Tanh;
+        binary: s_pow => Pow;
+        ternary: ;
+        // emitted as code by `emit` (the match there handles each of them)
+        native: Copy, Add, Sub, Mul, Div, Neg, Abs, Sign, Not, Min, Max, Lt, Leq, Gt, Geq, Eq, Neq, And, Or, Xor,
+            Select
     }
 
     /// Per register: the SSA value that holds it in the current chunk and the instruction it was made at, valid

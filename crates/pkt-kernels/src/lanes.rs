@@ -720,35 +720,57 @@ fn as_k_ref<const W: usize, const K: usize>(r: &[[f64; W]]) -> &[[f64; K]] {
     unsafe { std::slice::from_raw_parts(r.as_ptr() as *const [f64; K], r.len()) }
 }
 
-/// Evaluate a [`Tape`]: with its native code when it has some for `W` lanes (one lane: `jit::compile`; 8 and 16:
-/// `jit::compile_wide`, used while the AVX2 kernels are) and the JIT is on ([`crate::jit`]; the same bits as the
-/// interpreter), else as [`eval`].
+/// The native code [`run`] uses for a tape at `W` lanes.
+enum Native<'a> {
+    One(&'a crate::jit::Code),
+    Wide(&'a crate::jit::WideCode),
+}
+
+/// The code `run` takes for `t` at `W` lanes: the tape has code for `W` lanes (one lane: `jit::compile`; 8 and 16:
+/// `jit::compile_wide`, and only while the AVX2 kernels are used, [`has_avx2`] / [`force_portable`]) and the JIT is
+/// on ([`crate::jit::set_enabled`]); None: the interpreter. The one decision of [`run`] and [`runs_code`].
 #[inline(always)]
-pub fn run<const W: usize>(t: &Tape, r: &mut [[f64; W]]) {
-    if r.len() < t.regs() {
-        short_file(r.len(), t.regs());
-    }
+fn native<const W: usize>(t: &Tape) -> Option<Native<'_>> {
     if W == 1 {
         if let Some(c) = &t.jit {
             if crate::jit::enabled() {
-                // SAFETY: the code uses the tape's registers (its register count is `t.regs()`, made from the same
-                // instructions), and r.len() >= t.regs() (checked above)
-                unsafe { c.run_unchecked(as_k::<W, 1>(r)) };
-                return;
+                return Some(Native::One(c));
             }
         }
     } else if W == 8 || W == 16 {
         if let Some(c) = &t.wide[usize::from(W == 16)] {
             if crate::jit::enabled() && has_avx2() {
-                // SAFETY: the slot of W holds code made for W lanes (`jit::compile_wide`, only where the CPU has
-                // AVX2); it uses the tape's registers, and r.len() >= t.regs() (checked above)
-                unsafe { c.run_unchecked::<W>(r) };
-                return;
+                return Some(Native::Wide(c));
             }
         }
     }
-    // SAFETY: every register index of `t` is below `t.regs()` <= r.len() (checked above)
-    unsafe { eval_unchecked::<W>(t, r) }
+    None
+}
+
+/// Whether [`run`] evaluates `t` at `W` lanes with native code (else with the interpreter): see `native`, the
+/// decision `run` itself makes.
+pub fn runs_code<const W: usize>(t: &Tape) -> bool {
+    native::<W>(t).is_some()
+}
+
+/// Evaluate a [`Tape`]: with its native code when [`runs_code`] (the same bits as the interpreter), else as
+/// [`eval`].
+#[inline(always)]
+pub fn run<const W: usize>(t: &Tape, r: &mut [[f64; W]]) {
+    if r.len() < t.regs() {
+        short_file(r.len(), t.regs());
+    }
+    match native::<W>(t) {
+        // SAFETY: the code uses the tape's registers (its register count is `t.regs()`, made from the same
+        // instructions), and r.len() >= t.regs() (checked above); `native` gives One only at W = 1
+        Some(Native::One(c)) => unsafe { c.run_unchecked(as_k::<W, 1>(r)) },
+        // SAFETY: `native` gives Wide only at W = 8 or 16 from the slot of W, which holds code made for W lanes
+        // (`jit::compile_wide`, only where the CPU has AVX2, and only while the AVX2 kernels are used); it uses the
+        // tape's registers, and r.len() >= t.regs() (checked above)
+        Some(Native::Wide(c)) => unsafe { c.run_unchecked::<W>(r) },
+        // SAFETY: every register index of `t` is below `t.regs()` <= r.len() (checked above)
+        None => unsafe { eval_unchecked::<W>(t, r) },
+    }
 }
 
 #[cold]
