@@ -945,6 +945,7 @@ impl Compiled {
         static NEXT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         let mut c = Compiled {
             id: NEXT_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+            supports: std::sync::OnceLock::new(),
             ia_const_deps,
             regs,
             const_ids,

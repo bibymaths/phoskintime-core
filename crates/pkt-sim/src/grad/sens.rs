@@ -15,7 +15,7 @@
 use pkt_model::error::CoreError;
 use pkt_kernels::lanes;
 use crate::multistep::ShiftLu;
-use crate::solver::{Compiled, SimOptions, SimResult, Work};
+use crate::solver::{Compiled, SimOptions, SimResult, Work, NO_TAN};
 
 /// Outputs and their forward sensitivities for a batch of `W` lanes.
 pub struct Sensitivity<const W: usize> {
@@ -29,6 +29,16 @@ pub struct Sensitivity<const W: usize> {
 }
 
 static POISON_STAGE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+static SHARE_LANES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// Test hook: with `on` (the default), [`Compiled::jacobian_lanes_from`] lets constants whose sensitivity directions
+/// never meet share a lane ([`Compiled::direction_colours`]); off, every constant gets a lane of its own. The
+/// derivatives are the same either way (tests compare them). Process-wide.
+#[doc(hidden)]
+pub fn share_lanes(on: bool) {
+    SHARE_LANES.store(on, std::sync::atomic::Ordering::Relaxed);
+}
 
 /// Test hook: with `on`, every tangent register is NaN at the start of each stage of the forward sensitivities,
 /// before the stage zeroes and seeds the ones it reads first. A register the stage reads without that (the
@@ -96,7 +106,7 @@ fn recording(o: &SimOptions) -> SimOptions {
 }
 
 /// Directions of one sweep: per lane, the constant whose unit tangent it carries (None: zero direction).
-pub type Seeds<const W: usize> = [Option<usize>; W];
+pub type Seeds<const W: usize> = [Vec<usize>; W];
 
 /// A block's reduced matrix Zᵀ J Z of one lane, LU-factored (factors, pivots).
 type RedLu = (Vec<[f64; 1]>, Vec<[f64; 1]>);
@@ -134,7 +144,7 @@ impl Compiled {
     /// The seeds of `seed_tan`, written over the registers as they are.
     fn seed_only<const W: usize>(&self, w: &mut Work<W>, dir: &Seeds<W>, sd: &[[f64; W]]) {
         for (q, d) in dir.iter().enumerate() {
-            if let Some(d) = *d {
+            for &d in d {
                 w.r[self.tan[self.const_regs[d] as usize] as usize][q] = 1.0;
             }
         }
@@ -236,7 +246,7 @@ impl Compiled {
             }
             for (j, &reg) in sel.iter().enumerate() {
                 let tr = self.tan[reg as usize];
-                if tr != crate::solver::NO_TAN {
+                if tr != NO_TAN {
                     out[j][d] = w.r[tr as usize];
                 }
             }
@@ -252,7 +262,7 @@ impl Compiled {
         selections: &[u32],
         o: &SimOptions,
     ) -> Result<Sensitivity<W>, CoreError> {
-        let dirs: Vec<Seeds<W>> = (0..self.const_regs.len()).map(|d| [Some(d); W]).collect();
+        let dirs: Vec<Seeds<W>> = (0..self.const_regs.len()).map(|d| std::array::from_fn(|_| vec![d])).collect();
         self.sensitivities_seeded(consts, times, selections, o, &dirs)
     }
 
@@ -306,16 +316,42 @@ impl Compiled {
         fwd: Option<Forward1>,
     ) -> Result<LaneJacobian, CoreError> {
         let c: Vec<[f64; W]> = consts.iter().map(|&v| [v; W]).collect();
+        // lanes shared by constants whose directions never meet (`direction_colours`): lane `colour % W` of sweep
+        // `colour / W` carries the sum of their directions
+        let colour = self.direction_colours(which);
+        let mut members: Vec<Vec<usize>> = vec![vec![]; colour.iter().max().map_or(0, |&m| m + 1)];
+        for (k, &col) in colour.iter().enumerate() {
+            members[col].push(which[k]);
+        }
         let dirs: Vec<Seeds<W>> =
-            which.chunks(W).map(|ch| std::array::from_fn(|q| ch.get(q).copied())).collect();
+            members.chunks(W).map(|ch| std::array::from_fn(|q| ch.get(q).cloned().unwrap_or_default())).collect();
         let sv = self.seeded_impl(Some(&c), times, selections, o, &dirs, true, fwd)?;
         let values = sv.values.iter().map(|row| row.iter().map(|v| v[0]).collect()).collect();
+        // which outputs belong to each constant of a shared lane: those whose tangent register is in its support (the
+        // other constants of the lane contribute exact zeros to it); a lane of one constant is all its own
+        let sup = self.direction_supports();
+        let own: Vec<Option<Vec<bool>>> = (0..which.len())
+            .map(|k| {
+                (members[colour[k]].len() > 1).then(|| {
+                    let v = sup[which[k]].as_ref().expect("a constant without a support has a lane of its own");
+                    selections.iter().map(|&r| v.binary_search(&self.tan[r as usize]).is_ok()).collect()
+                })
+            })
+            .collect();
         let d = sv
             .dvalues
             .iter()
             .map(|row| {
                 row.iter()
-                    .map(|per_b| (0..which.len()).map(|k| per_b[k / W][k % W]).collect())
+                    .enumerate()
+                    .map(|(j, per_b)| {
+                        (0..which.len())
+                            .map(|k| match &own[k] {
+                                Some(o) if !o[j] => 0.0,
+                                _ => per_b[colour[k] / W][colour[k] % W],
+                            })
+                            .collect()
+                    })
                     .collect()
             })
             .collect();
@@ -407,7 +443,7 @@ impl Compiled {
         let slots = self.ia_slots();
         let m = slots.len();
         let ns = self.n_states();
-        let none: Seeds<W> = [None; W];
+        let none: Seeds<W> = std::array::from_fn(|_| vec![]);
         // H, column by column: the ċ a pass gives from a unit ċ (no seed, ẏ0 = 0)
         let mut h: Vec<Vec<[f64; W]>> = Vec::with_capacity(m);
         for &slot in &slots {
@@ -534,6 +570,156 @@ impl Compiled {
     }
 
     /// Registers the tangent tapes read that are not tangents (primal values, literals, temporaries).
+    /// Structural support of each constant's forward-sensitivity direction: the tangent registers that can be
+    /// non-zero when the constant alone is seeded, sorted. The closure, over every register a tangent tape reads or
+    /// writes, follows each tangent tape's instructions (operands to destination), each block's solve (the block's
+    /// rates and states all-to-all: the stage solves, the rest state's), the events' assignments (value to target)
+    /// and the initial tapes; it ignores the order of the instructions and every coefficient, so it holds every
+    /// register the direction can reach (a temporary shared by unrelated values only joins supports). `None`: an
+    /// event's time reads the constant (forward sensitivities refuse it). Computed once per compiled model.
+    #[doc(hidden)]
+    pub fn direction_supports(&self) -> &[Option<Vec<u32>>] {
+        self.supports.get_or_init(|| self.compute_supports())
+    }
+
+    fn compute_supports(&self) -> Vec<Option<Vec<u32>>> {
+        use std::collections::HashSet;
+        let tapes = || {
+            [&self.time_jvp, &self.const_jvp, &self.time_var_jvp, &self.init_jvp, &self.rest_ia_jvp]
+                .into_iter()
+                .chain(self.blocks.iter().flat_map(|b| [&b.val_jvp, &b.post_jvp]))
+                .chain(self.events.iter().map(|e| &e.value_jvp))
+        };
+        let tan = |r: u32| self.tan[r as usize];
+        let mut edges: Vec<(u32, u32)> = vec![];
+        for t in tapes() {
+            for i in t {
+                for r in [i.a, i.b, i.c] {
+                    if r != i.d {
+                        edges.push((r, i.d));
+                    }
+                }
+            }
+        }
+        for blk in &self.blocks {
+            let regs: Vec<u32> = blk.sreg.iter().chain(&blk.freg).map(|&r| tan(r)).filter(|&r| r != NO_TAN).collect();
+            for &a in &regs {
+                for &b in &regs {
+                    if a != b {
+                        edges.push((a, b));
+                    }
+                }
+            }
+        }
+        for ev in &self.events {
+            for &(target, value) in &ev.assign {
+                let (v, t) = (tan(value), tan(target));
+                if v != NO_TAN && t != NO_TAN && v != t {
+                    edges.push((v, t));
+                }
+            }
+        }
+        // the tangent side: the tangent registers and the registers the tangent tapes write; a primal register a
+        // tape reads (a coefficient) is never reached, as no tangent flows into it
+        let side: HashSet<u32> =
+            self.tan_regs.iter().copied().chain(tapes().flat_map(|t| t.iter().map(|i| i.d))).collect();
+        let n = edges.iter().map(|&(a, b)| a.max(b) as usize + 1).chain(side.iter().map(|&r| r as usize + 1)).max().unwrap_or(0);
+        let mut start = vec![0usize; n + 1];
+        for &(a, b) in &edges {
+            if side.contains(&a) && side.contains(&b) {
+                start[a as usize + 1] += 1;
+            }
+        }
+        for i in 0..n {
+            start[i + 1] += start[i];
+        }
+        let mut fill = start.clone();
+        let mut to = vec![0u32; start[n]];
+        for &(a, b) in &edges {
+            if side.contains(&a) && side.contains(&b) {
+                to[fill[a as usize]] = b;
+                fill[a as usize] += 1;
+            }
+        }
+        let timed: HashSet<usize> = self.events.iter().flat_map(|e| e.consts.iter().copied()).collect();
+        let mut mark = vec![usize::MAX; n];
+        (0..self.const_regs.len())
+            .map(|c| {
+                if timed.contains(&c) {
+                    return None;
+                }
+                let r0 = tan(self.const_regs[c]);
+                let mut out = vec![];
+                if r0 == NO_TAN || !side.contains(&r0) {
+                    return Some(out);
+                }
+                let mut stack = vec![r0];
+                mark[r0 as usize] = c;
+                while let Some(r) = stack.pop() {
+                    out.push(r);
+                    for &x in &to[start[r as usize]..start[r as usize + 1]] {
+                        if mark[x as usize] != c {
+                            mark[x as usize] = c;
+                            stack.push(x);
+                        }
+                    }
+                }
+                out.sort_unstable();
+                Some(out)
+            })
+            .collect()
+    }
+
+    /// Lane colouring of the sensitivity directions of the constants `which`: constants of one colour have disjoint
+    /// [`direction_supports`](Self::direction_supports), so one lane can carry the sum of their directions and each
+    /// register (each output) gets the derivative of at most one of them. Greedy, largest support first; a constant
+    /// without a support (`None`) gets a colour of its own. With [`share_lanes`] off, every constant its own colour.
+    /// Returns the colour of each entry of `which`; colours are numbered from 0 in order of first use.
+    #[doc(hidden)]
+    pub fn direction_colours(&self, which: &[usize]) -> Vec<usize> {
+        if !SHARE_LANES.load(std::sync::atomic::Ordering::Relaxed) {
+            return (0..which.len()).collect();
+        }
+        let sup = self.direction_supports();
+        let words = sup.iter().flatten().flat_map(|v| v.last()).map(|&r| r as usize + 1).max().unwrap_or(0).div_ceil(64);
+        let mut order: Vec<usize> = (0..which.len()).collect();
+        order.sort_by_key(|&k| std::cmp::Reverse(sup[which[k]].as_ref().map_or(usize::MAX, |v| v.len())));
+        // per colour: the registers taken (None: a colour that takes no other constant)
+        let mut taken: Vec<Option<Vec<u64>>> = vec![];
+        let mut colour = vec![0usize; which.len()];
+        for k in order {
+            let Some(v) = &sup[which[k]] else {
+                colour[k] = taken.len();
+                taken.push(None);
+                continue;
+            };
+            let fits = |t: &Vec<u64>| v.iter().all(|&r| t[r as usize / 64] & (1 << (r % 64)) == 0);
+            let c = match taken.iter().position(|t| t.as_ref().is_some_and(fits)) {
+                Some(c) => c,
+                None => {
+                    taken.push(Some(vec![0; words]));
+                    taken.len() - 1
+                }
+            };
+            let t = taken[c].as_mut().expect("a colour that takes constants");
+            for &r in v {
+                t[r as usize / 64] |= 1 << (r % 64);
+            }
+            colour[k] = c;
+        }
+        // renumber by first use in `which` order
+        let mut renum = vec![usize::MAX; taken.len()];
+        let mut next = 0;
+        for c in colour.iter_mut() {
+            if renum[*c] == usize::MAX {
+                renum[*c] = next;
+                next += 1;
+            }
+            *c = renum[*c];
+        }
+        colour
+    }
+
     pub(crate) fn tangent_reads(&self) -> Vec<u32> {
         let tan: std::collections::HashSet<u32> = self.tan_regs.iter().copied().collect();
         let mut seen = std::collections::HashSet::new();
@@ -629,7 +815,7 @@ impl Compiled {
         // initial tangents: through the initial assignments (under a pre-equilibration's overrides)
         let rest = self.rest_phase(o)?;
         if let Some(pre) = &o.preequilibration {
-            if let Some(&(i, _)) = pre.constants.iter().find(|&&(i, _)| dirs.iter().any(|d| d.contains(&Some(i)))) {
+            if let Some(&(i, _)) = pre.constants.iter().find(|&&(i, _)| dirs.iter().any(|d| d.iter().any(|l| l.contains(&i)))) {
                 return Err(CoreError::unsupported(
                     "forward sensitivities of a constant the pre-equilibration overrides",
                     &self.const_ids[i],
