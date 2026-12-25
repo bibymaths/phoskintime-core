@@ -42,10 +42,13 @@ pub fn poison_stage_tangents(on: bool) {
 /// A recorded one-lane forward run ([`Compiled::forward_recorded`]): its outputs, as [`Compiled::simulate`] gives
 /// them for the same inputs, and what the broadcast sensitivities need of it (every accepted step, its start state,
 /// its stages and its end state), with the inputs it was made from. [`Compiled::jacobian_lanes_from`] uses it only
-/// for exactly those inputs (the bits of the constants and times, the selections and the options) and otherwise
-/// runs the forward run itself: a stale record costs a run, never a wrong result.
+/// for exactly those inputs (the compiled model that made it, the bits of the constants and times, the selections
+/// and the options) and otherwise runs the forward run itself: a stale record costs a run, not a wrong result.
+/// (A model whose public fields are changed between the record and its use is not detected.) A record holds at
+/// most [`FORWARD_RECORD_LIMIT`] numbers (or `SimOptions::record_limit`); a longer run's is dropped and not used.
 #[derive(Debug, Clone)]
 pub struct Forward1 {
+    model: u64,
     consts: Vec<u64>,
     times: Vec<u64>,
     selections: Vec<u32>,
@@ -59,13 +62,15 @@ impl Forward1 {
         &self.res
     }
 
-    fn matches(&self, c1: &[[f64; 1]], times: &[f64], selections: &[u32], fo: &SimOptions) -> bool {
-        self.consts.len() == c1.len()
+    fn matches(&self, model: u64, c1: &[[f64; 1]], times: &[f64], selections: &[u32], fo: &SimOptions) -> bool {
+        !self.res.record_truncated
+            && self.model == model
+            && self.consts.len() == c1.len()
             && self.consts.iter().zip(c1).all(|(&b, v)| b == v[0].to_bits())
             && self.times.len() == times.len()
             && self.times.iter().zip(times).all(|(&b, t)| b == t.to_bits())
             && self.selections == selections
-            && self.options == *fo
+            && self.options == SimOptions { record_limit: 0, ..fo.clone() }
     }
 }
 
@@ -73,9 +78,21 @@ impl Forward1 {
 /// with respect to constant `which[j]`).
 pub type LaneJacobian = (Vec<Vec<f64>>, Vec<Vec<Vec<f64>>>);
 
+/// The most numbers (states and stages, 8 bytes each: 32 MiB) a [`Forward1`] records unless the options set
+/// `record_limit`: a run that needs more (a stiff trial point of a large model) keeps no record.
+pub const FORWARD_RECORD_LIMIT: usize = 1 << 22;
+
+static RECORDS_USED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Test hook: how many recorded forward runs the sensitivities have used instead of running them (process-wide).
+#[doc(hidden)]
+pub fn forward_records_used() -> usize {
+    RECORDS_USED.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// The options of the sensitivities' forward run: `o`, recording every accepted step, its start state and stages.
 fn recording(o: &SimOptions) -> SimOptions {
-    SimOptions { record_steps: true, record_states: 1, record_stages: true, ..o.clone() }
+    SimOptions { record_steps: true, record_states: 1, record_stages: true, record_limit: 0, ..o.clone() }
 }
 
 /// Directions of one sweep: per lane, the constant whose unit tangent it carries (None: zero direction).
@@ -254,7 +271,8 @@ impl Compiled {
     }
 
     /// The one-lane forward run [`Compiled::jacobian_lanes_from`] can start from: [`Compiled::simulate`] at
-    /// `consts` with the run recorded. Its outputs are the same bits as `simulate`'s.
+    /// `consts` with the run recorded (at most [`FORWARD_RECORD_LIMIT`] numbers). Its outputs are the same bits as
+    /// `simulate`'s. Only Runge-Kutta methods have forward sensitivities: for another the record is never used.
     pub fn forward_recorded(
         &self,
         consts: &[f64],
@@ -263,13 +281,15 @@ impl Compiled {
         o: &SimOptions,
     ) -> Result<Forward1, CoreError> {
         let c1: Vec<[f64; 1]> = consts.iter().map(|&v| [v]).collect();
-        let fo = recording(o);
+        let limit = if o.record_limit > 0 { o.record_limit } else { FORWARD_RECORD_LIMIT };
+        let fo = SimOptions { record_limit: limit, ..recording(o) };
         let res = self.simulate_changes::<1>(Some(&c1), &[], times, selections, &fo)?;
         Ok(Forward1 {
+            model: self.id,
             consts: consts.iter().map(|v| v.to_bits()).collect(),
             times: times.iter().map(|v| v.to_bits()).collect(),
             selections: selections.to_vec(),
-            options: fo,
+            options: SimOptions { record_limit: 0, ..fo },
             res,
         })
     }
@@ -568,8 +588,11 @@ impl Compiled {
         let mut fwd_stages: Vec<Vec<Vec<[f64; W]>>> = vec![];
         let (fwd_values, steps, stored, stored1, forward_steps, start_y) = if bcast {
             // a recorded run for exactly these inputs (`forward_recorded`) is that run
-            let mut f = match fwd1.filter(|f| f.matches(&c1, times, selections, &fo)) {
-                Some(f) => f.res,
+            let mut f = match fwd1.filter(|f| f.matches(self.id, &c1, times, selections, &fo)) {
+                Some(f) => {
+                    RECORDS_USED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    f.res
+                }
                 None => self.simulate_changes::<1>(Some(&c1), &[], times, selections, &fo)?,
             };
             fwd_stages1 = std::mem::take(&mut f.step_stages);

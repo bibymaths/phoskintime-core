@@ -29,7 +29,7 @@
 
 use pkt_model::error::CoreError;
 use pkt_model::model::{Assign, Model};
-use pkt_sim::sens::Forward1;
+use pkt_sim::sens::{Forward1, FORWARD_RECORD_LIMIT};
 use pkt_sim::solver::{Compiled, PreEquilibration, SimOptions};
 use serde::Deserialize;
 
@@ -610,23 +610,34 @@ impl Problem {
     }
 
     /// [`Problem::evaluate`] that also keeps each experiment's forward run recorded, so that
-    /// [`Problem::jacobian_from`] at the same x need not run it again. The same residuals, bit for bit.
+    /// [`Problem::jacobian_from`] at the same x need not run it again. The same residuals, bit for bit. The
+    /// records hold at most `FORWARD_RECORD_LIMIT` numbers together (or `o.record_limit` each); an experiment's
+    /// record past its share is dropped and its Jacobian runs the forward pass itself.
     pub fn evaluate_recorded(&self, x: &[f64], o: &SimOptions) -> Result<(Eval, Vec<Forward1>), CoreError> {
+        if o.method.tableau().is_none() {
+            // no forward sensitivities for this method: nothing to record
+            return Ok((self.evaluate(x, o)?, Vec::new()));
+        }
+        let share = (FORWARD_RECORD_LIMIT / self.experiments.len().max(1)).max(1);
+        let o = &SimOptions { record_limit: if o.record_limit > 0 { o.record_limit } else { share }, ..o.clone() };
+        // every experiment first, then the lane errors: the errors `evaluate` gives, in its order
+        let fwd = (0..self.experiments.len())
+            .map(|e| {
+                self.compiled.forward_recorded(
+                    &self.experiment_constants(e, x),
+                    &self.experiments[e].times,
+                    &self.sel,
+                    &self.experiment_options(e, o),
+                )
+            })
+            .collect::<Result<Vec<_>, _>>()?;
         let mut outs = Vec::with_capacity(self.experiments.len());
-        let mut fwd = Vec::with_capacity(self.experiments.len());
-        for e in 0..self.experiments.len() {
-            let f = self.compiled.forward_recorded(
-                &self.experiment_constants(e, x),
-                &self.experiments[e].times,
-                &self.sel,
-                &self.experiment_options(e, o),
-            )?;
+        for f in &fwd {
             let res = f.result();
             if let Some(err) = &res.lane_errors[0] {
                 return Err(CoreError::SolveFailed { lane: Some(0), reason: err.clone(), time: 0.0 });
             }
             outs.push(res.values.iter().map(|row| row.iter().map(|v| v[0]).collect()).collect());
-            fwd.push(f);
         }
         Ok((self.terms(&outs, x), fwd))
     }
