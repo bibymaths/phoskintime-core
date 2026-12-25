@@ -875,6 +875,16 @@ impl Compiled {
             }
             first.into_iter().collect()
         };
+        // of the constant assignments' tangents (cached per direction), the ones a stage reads before it writes them:
+        // the only ones a stage must restore; the stage zeroes the rest
+        let stage_const_tan: Vec<u32> = {
+            let first: HashSet<u32> = stage_tan_zero.iter().copied().collect();
+            const_tan_regs.iter().copied().filter(|r| first.contains(r)).collect()
+        };
+        let stage_tan_zero: Vec<u32> = {
+            let restored: HashSet<u32> = stage_const_tan.iter().copied().collect();
+            stage_tan_zero.into_iter().filter(|r| !restored.contains(r)).collect()
+        };
         let tapes_ok = [&init_tape, &const_tape, &time_tape, &all_tape, &flux_tape].iter().all(|t| lanes::check_tape(t, nreg))
             && blocks.iter().all(|b| {
                 lanes::check_tape(&b.inner_jac, nreg)
@@ -968,6 +978,7 @@ impl Compiled {
             time_var_jvp,
             const_tan_regs,
             stage_tan_zero,
+            stage_const_tan,
             init_jvp,
             ia_const_regs,
             ia_target_regs,
