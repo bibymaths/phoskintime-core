@@ -26,12 +26,18 @@ x ("the optimizer's space") is on the parameters' scales (``lin``, ``log`` = ln,
 ``parameter_scale``); ``"sbmlsim"`` applies sbmlsim's rule for a PEtab v2 problem, which has no scales: an estimated
 parameter whose lower bound is not positive is searched on ``lin``, every other one on the settings'
 ``parameter_scale`` (sbmlsim's default ``log10``). It is the default of :func:`load_petab`, because PhosKinTime's
-sbmlsim steps read the PEtab v2 conversion of its PEtab v1 export, which drops the v1 ``parameterScale``.
+sbmlsim steps read the PEtab v2 conversion of its PEtab v1 export, which drops the v1 ``parameterScale``. The
+priors then are PEtab v2's too (densities of the linear value; :func:`sbmlsim_scales`): a ``parameterScaleNormal``
+prior of a log-scale parameter is sbmlsim's log-normal prior, exactly up to a constant, and what the core's priors
+cannot give is refused naming the parameter.
 
 Objectives: ``posterior`` uses every residual row of the problem (measurements, then the normal priors);
-``likelihood`` the measurement rows (the core's problem without its priors). sbmlsim's weighted least squares, its
+``likelihood`` the measurement rows (the core's problem without its priors). ``residuals`` and
+``optimizer_jacobian`` give the measurement rows in sbmlsim's sign, prediction minus data (the negative of the
+core's own calls, ``evaluate`` and ``core``). sbmlsim's weighted least squares, its
 weights, losses other than ``linear``, residuals other than ``absolute``, error models, a first step and data before
-a change are not in the core: a setting other than its default raises ``UnsupportedError`` naming it.
+a change are not in the core: a setting other than its default raises ``UnsupportedError`` naming it, as does a
+field :class:`Settings` does not know.
 
 A failed simulation is what sbmlsim makes of it: the residuals of the measurements of the failed experiments are
 ``FAILED_RESIDUAL`` (1e3), the other experiments' and the priors' rows are computed, ``_last_evaluation_failed`` is
@@ -42,7 +48,9 @@ between processes: create one per process (it pickles).
 from __future__ import annotations
 
 import csv
+import dataclasses
 import json
+import math
 import os
 from dataclasses import dataclass
 from pathlib import Path
@@ -123,10 +131,31 @@ class Settings:
 
     @classmethod
     def of(cls, settings: Any) -> "Settings":
-        """Settings from this class or any object with sbmlsim's field names (missing ones take the defaults), every
-        field checked: what the core does not have raises ``UnsupportedError`` naming the setting."""
+        """Settings from ``None`` (the defaults), this class, or sbmlsim's ``FitSettings`` (a dataclass; fields it
+        lacks take the defaults), every field checked: what the core does not have raises ``UnsupportedError``
+        naming the setting. A field this class does not know (a misspelled name, or a setting of a newer sbmlsim)
+        raises ``UnsupportedError`` naming it, and anything else (a dict, an object with attributes) ``TypeError``:
+        no setting is ignored."""
         base = cls()
-        src = base if settings is None else settings
+        if settings is None:
+            src = base
+        elif isinstance(settings, cls):
+            src = settings
+        elif dataclasses.is_dataclass(settings) and not isinstance(settings, type):
+            unknown = [f.name for f in dataclasses.fields(settings) if f.name not in cls.__dataclass_fields__]
+            if unknown:
+                raise UnsupportedError(
+                    f"unsupported: {type(settings).__name__} field(s) {', '.join(map(repr, unknown))}: not settings "
+                    f"the core knows ({', '.join(cls.__dataclass_fields__)})")
+            src = settings
+        else:
+            names = (list(settings) if isinstance(settings, Mapping) else
+                     [n for n in dir(settings) if not n.startswith("_") and not callable(getattr(settings, n))])
+            unknown = [str(n) for n in names if n not in cls.__dataclass_fields__]
+            raise TypeError(
+                f"settings: sbmlsim's FitSettings, this module's Settings or None, not {type(settings).__name__}"
+                + (f" (with {', '.join(map(repr, unknown))}, which are not settings)" if unknown else "")
+                + "; dataclasses.replace(Settings(), **fields) makes Settings from field values")
         s = cls(**{k: getattr(src, k, getattr(base, k)) for k in cls.__dataclass_fields__})
         for k in ("residual", "parameter_scale", "loss_function", "weighting_points", "data_at_change", "objective",
                   "count_weighting"):
@@ -194,30 +223,73 @@ def load(source: Any) -> Problem:
     return Problem.from_json(_source_text(source))
 
 
+#: ln θ = factor × (θ on the scale)
+_LN_FACTOR = {"log": 1.0, "log10": math.log(10.0)}
+
+
+def _log_normal_prior(q: dict, prior: dict, scale: str, correlated: set) -> dict:
+    """The core's prior of a ``parameterScaleNormal`` prior of a log-scale parameter, as PEtab v2 (``petab1to2``)
+    and so sbmlsim read it: the log-normal density of θ, ln θ ~ N(m, d), with ``m``, ``d`` the prior's mean and sd
+    in units of ln (times ln 10 for ``log10``), and its Jacobian 1/θ. As a function of v = ln θ / s (``scale``, the
+    scale searched, s its factor) its negative logarithm is ``½ ((v - μ') / σ')² + ln σ' + ½ ln 2π + C`` with
+    ``μ' = (m - d²) / s``, ``σ' = d / s`` and ``C = ln s + m - d² / 2``: the core's ``parameterScaleNormal`` (μ', σ')
+    on that scale, exactly, plus a constant (``docs/INTEGRATION.md``). Refused, naming the parameter and the
+    prior, where the core's priors cannot give that density: a ``parameterScaleUniform`` prior (a log-uniform
+    density, -ln of which is linear in v), a parameter searched on ``lin`` (lower bound not positive), and a
+    parameter in a ``prior_correlation`` (the core would correlate the shifted scores, not the log-normal's)."""
+    kind, pid, old = prior["type"], q["id"], q["scale"]
+    where = f"parameter '{pid}': a {kind} prior on the {old} scale"
+    if kind != "parameterScaleNormal":
+        raise UnsupportedError(
+            f"unsupported: {where} is a log-uniform density of the parameter in PEtab v2 and sbmlsim (petab1to2), "
+            "which the core's priors (normal, normal on the parameter's scale, uniform) cannot give; load with "
+            "scales='document' for PEtab v1's uniform density on the scale, or give the prior on the linear value")
+    if scale not in _LN_FACTOR:
+        raise UnsupportedError(
+            f"unsupported: {where} is a log-normal density of the parameter in PEtab v2 and sbmlsim, which the "
+            f"core cannot give on the {scale} scale sbmlsim searches it on (a lower bound that is not positive, or "
+            "parameter_scale linear)")
+    if pid in correlated:
+        raise UnsupportedError(
+            f"unsupported: {where} in a prior_correlation: its PEtab v2 density is log-normal, and the core would "
+            "correlate the shifted scores of its converted prior, not the log-normal's; load with scales='document'")
+    mu, sd = (float(v) for v in prior["parameters"])
+    f = _LN_FACTOR[old]
+    m, d = (mu * f, sd * f) if old == "log10" else (mu, sd)  # petab1to2: float(p) * math.log(10) for log10
+    s = _LN_FACTOR[scale]
+    return {**prior, "type": "parameterScaleNormal", "parameters": [(m - d * d) / s, d / s]}
+
+
 def sbmlsim_scales(document: Mapping, parameter_scale: Any = "log10") -> dict:
-    """The problem document with sbmlsim's scales of a PEtab v2 problem (``sbmlsim.fit.petab_v2.reader``,
-    ``_scale_of``): an estimated parameter whose lower bound is not positive on ``lin``, every other one on
-    ``parameter_scale``. Bounds, nominal values and priors on the linear scale are unchanged (the document gives
-    them in the model's units); a ``parameterScaleNormal`` / ``parameterScaleUniform`` prior of a ``lin`` parameter
-    becomes the same ``normal`` / ``uniform`` prior on the linear value. A ``parameterScale*`` prior of a parameter on
-    another scale would change with the scale and raises ``UnsupportedError`` naming it."""
+    """The problem document as sbmlsim has the PEtab v2 conversion of a PEtab v1 problem.
+
+    Scales (``sbmlsim.fit.petab_v2.reader``, ``_scale_of``; PEtab v2 has none): an estimated parameter whose lower
+    bound is not positive is searched on ``lin``, every other one on ``parameter_scale``. Priors (PEtab v2 and
+    sbmlsim define every prior as a density of the parameter's linear value; ``petab1to2`` converts the v1
+    ``parameterScale*`` priors): ``normal`` and ``uniform`` are unchanged; ``parameterScaleNormal`` /
+    ``parameterScaleUniform`` of a ``lin`` parameter become ``normal`` / ``uniform``; ``parameterScaleNormal`` of a
+    ``log`` / ``log10`` parameter, a log-normal density of θ, becomes the core's prior that gives the same density
+    up to a constant (:func:`_log_normal_prior`, which refuses what the core cannot give). Bounds and nominal values
+    are unchanged (the document gives them in the model's units). Fixed parameters keep their scale and prior
+    (a constant of the objective)."""
     scale = _SCALES.get(_choice(parameter_scale))
     if scale is None:
         raise UnsupportedError(f"unsupported: parameter_scale = {parameter_scale!r} (linear, log or log10)")
     doc = json.loads(json.dumps(document))
+    correlated = {str(i) for c in doc.get("prior_correlation") or [] for i in c[:2]}
     for q in doc["parameters"]:
         if not q.get("estimate"):
             continue
         new = "lin" if not float(q["lower"]) > 0.0 else scale
-        if new == q["scale"]:
-            continue
         prior = q.get("prior")
         if prior and str(prior.get("type", "")).startswith("parameterScale"):
-            if q["scale"] != "lin":
-                raise UnsupportedError(
-                    f"unsupported: parameter '{q['id']}': a {prior['type']} prior on the {q['scale']} scale, which "
-                    f"sbmlsim's search on the {new} scale would change (give the prior on the linear value)")
-            prior["type"] = {"parameterScaleNormal": "normal", "parameterScaleUniform": "uniform"}[prior["type"]]
+            if q["scale"] == "lin":
+                linear = {"parameterScaleNormal": "normal", "parameterScaleUniform": "uniform"}.get(prior["type"])
+                if linear is None:
+                    raise UnsupportedError(f"unsupported: parameter '{q['id']}': objective prior {prior['type']}")
+                q["prior"] = {**prior, "type": linear}
+            else:
+                q["prior"] = _log_normal_prior(q, prior, new, correlated)
         q["scale"] = new
     return doc
 
@@ -326,14 +398,22 @@ class CoreProblem:
         out = np.zeros((self._rows, self.core.n_x)) if jacobian else np.full(self._rows, FAILED_RESIDUAL)
         if len(self.core.experiments) > 1:
             for rows, sub in self._experiment_problems():
-                try:
-                    out[rows] = sub.jacobian(x, **sim) if jacobian else sub.residuals(x, **sim)
+                try:  # measurement rows: sbmlsim's sign (see _sbmlsim_sign)
+                    out[rows] = -(sub.jacobian(x, **sim) if jacobian else sub.residuals(x, **sim))
                 except SolveFailedError:
                     pass
         if self._rows > n:
             prior = self._prior_problem()
             out[n:] = prior.jacobian(x, **sim) if jacobian else prior.residuals(x, **sim)
         return out
+
+    def _sbmlsim_sign(self, a: np.ndarray) -> np.ndarray:
+        """Residual rows (or Jacobian rows) in sbmlsim's orientation: its measurement residuals are prediction minus
+        data, ``(T(h) - T(y)) / σ``, the negative of the core's ``(T(y) - T(h)) / σ``; the prior rows are the core's
+        (``(v - μ) / sd``; sbmlsim's prior rows have a form of their own). Negation is exact."""
+        a = np.array(a, dtype=float)
+        a[: self.core.n_measurements] *= -1.0
+        return a
 
     def _sanitized(self, r: np.ndarray, failed: bool) -> np.ndarray:
         """sbmlsim's ``_sanitized``: a residual which is not finite is ``FAILED_RESIDUAL`` and fails the evaluation."""
@@ -390,19 +470,21 @@ class CoreProblem:
         return self.core.from_scale(x)
 
     def residuals(self, x: Any) -> np.ndarray:
-        """The residual rows of the objective at x; a failed evaluation as sbmlsim's (see the module docstring), with
+        """The residual rows of the objective at x, the measurement rows in sbmlsim's sign (prediction minus data,
+        the negative of the core's); a failed evaluation as sbmlsim's (see the module docstring), with
         ``_last_evaluation_failed`` set."""
         try:
-            r, failed = self.core.residuals(x, **self.settings.simulation())[: self._rows], False
+            r, failed = self._sbmlsim_sign(self.core.residuals(x, **self.settings.simulation())[: self._rows]), False
         except SolveFailedError:
             r, failed = self._failed(x, jacobian=False), True
         return self._sanitized(r, failed)
 
     def optimizer_jacobian(self, x: Any) -> np.ndarray:
-        """d residuals / dx at x, ``(rows, n_x)``, from forward sensitivities; the rows of an experiment whose
-        simulation fails are 0. As sbmlsim's, it does not change ``_last_evaluation_failed``."""
+        """d residuals / dx at x, ``(rows, n_x)``, from forward sensitivities (the sign of :meth:`residuals`); the
+        rows of an experiment whose simulation fails are 0. As sbmlsim's, it does not change
+        ``_last_evaluation_failed``."""
         try:
-            return self.core.jacobian(x, **self.settings.simulation())[: self._rows]
+            return self._sbmlsim_sign(self.core.jacobian(x, **self.settings.simulation())[: self._rows])
         except SolveFailedError:
             return self._failed(x, jacobian=True)
 
@@ -603,13 +685,17 @@ SBMLSIM_SURFACE: dict[str, str] = {
     "problem.bounds": "covered (model units, the document's)",
     "problem.opid": "covered (the model id unless given)",
     "problem.initialize(settings)": "covered: every FitSettings field; a value the core does not have (weighted "
-                                    "least squares, weights, losses, error models, ...) raises naming the setting",
-    "problem.to_scale / from_scale": "covered (scales='sbmlsim': sbmlsim's rule for a PEtab v2 problem)",
-    "problem.residuals(x)": "covered (a failed experiment's rows 1e3 and _last_evaluation_failed, as sbmlsim; the "
-                            "row order is the problem's, without sbmlsim's constant rows of the noise)",
-    "problem.optimizer_jacobian(x)": "covered (forward sensitivities; a failed experiment's rows 0, as sbmlsim)",
-    "problem.cost_least_square(x)": "covered (the negative log-likelihood / -posterior, inf on failure; PEtab v1's "
-                                    "prior constants, see docs/INTEGRATION.md)",
+                                    "least squares, weights, losses, error models, ...) or a field it does not "
+                                    "know raises naming it",
+    "problem.to_scale / from_scale": "covered (scales='sbmlsim': sbmlsim's rule for a PEtab v2 problem, its priors "
+                                     "as PEtab v2's)",
+    "problem.residuals(x)": "covered (sbmlsim's sign, prediction minus data; a failed experiment's rows 1e3 and "
+                            "_last_evaluation_failed, as sbmlsim; the row order is the problem's, without sbmlsim's "
+                            "constant rows of the noise)",
+    "problem.optimizer_jacobian(x)": "covered (forward sensitivities, the sign of residuals; a failed experiment's "
+                                     "rows 0, as sbmlsim)",
+    "problem.cost_least_square(x)": "covered (the negative log-likelihood / -posterior, inf on failure; sbmlsim's "
+                                    "up to constants of the priors, see docs/INTEGRATION.md)",
     "problem._last_evaluation_failed": "covered (set by residuals and cost_least_square)",
     "problem.prior_correlation": "covered read-only (from the document; assigning raises)",
     "problem.start_values(n, sampling, seed)": "gap: only sampling 'start'; sbmlsim's random designs are not "
