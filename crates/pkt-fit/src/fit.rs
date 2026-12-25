@@ -591,7 +591,7 @@ fn fit_ptrf(
         ftol: o.ftol,
         xtol: o.xtol,
         gtol: o.gtol,
-        max_nfev: Some(max_nfev as usize),
+        max_nfev: Some(usize::try_from(max_nfev).unwrap_or(usize::MAX)),
         max_iter: usize::try_from(o.max_iter).unwrap_or(usize::MAX),
         x_scale: None,
     };
@@ -648,8 +648,9 @@ fn fit_ptrf(
             status: "failed",
             converged: false,
             iterations: 0,
-            residual_evals: 0,
-            jacobian_evals: 0,
+            // the start's residuals (and its Jacobian) are evaluated before these two are refused
+            residual_evals: u64::from(matches!(e, pkt_trf::InputError::StartResiduals | pkt_trf::InputError::StartJacobian)),
+            jacobian_evals: u64::from(matches!(e, pkt_trf::InputError::StartJacobian)),
             failed_simulations: failed.get(),
             seconds: secs,
         },

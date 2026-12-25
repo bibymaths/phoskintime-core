@@ -14,6 +14,22 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
   non-finite derivative (0 * inf) breaks the exact-zero argument, so a shared lane with one runs again with a lane
   per constant (`tests/shared_lanes.rs` fails without it).
 - `Problem::jacobian_width`: 8 lanes when the colours fit (k1s10: 5.5 vs 7.0 ms per Jacobian), else 16 (k1: equal).
+- Own trust-region solver `crates/pkt-trf` (owner request 2026-12-25; `741c388`, `e5966d1`, `357025d`, review fixes
+  after): SciPy 1.18.1's `least_squares(method="trf", tr_solver="exact")` ported decision by decision (bounded and
+  unbounded), its linear algebra a staircase Householder QR of the augmented Jacobian applied to f on the fly (no Q,
+  no U), then faer's SVD of the n x n R; AVX2 + FMA kernels behind runtime detection, portable for wasm32. Against
+  SciPy on 22 invented cases (`tools/gen_trf_refs.py`): status, nfev, njev, iterations and active set equal on the 18
+  determined ones, every iterate's cost within 1.7e-14; the 4 rank-deficient ones are decided by rounding (SciPy
+  disagrees with itself on permuted rows). A review fuzzed 3000 more: no decision differs. Factorisation on the real
+  Jacobians 1.54x (k1s10) and 1.56x (k1) faster than faer's thin SVD of J_aug. `--optimizer ptrf` on the k1s10 fit
+  (starts 0, 13; after shared lanes): 2.04-2.19 s vs basin TRF 2.26-2.47 s, the same optimum to 1e-12. Not the
+  default: that needs G3 on k1s10 and k1. Phase 2: a block-angular QR on the Jacobian's exact zeros (per-protein
+  factorisations, one per lane) and the secular equation from structured factorisations instead of the SVD of R.
+- globax (owner's JAX library, Apache-2.0, read at `1178d88`): no residual / Jacobian solver, so nothing replaces
+  TRF. Worth taking (not yet): profile diagnostics (branch jumps, unresolved slices), with warm starts and a tangent
+  predictor; deduplication of converged multistart optima; refusing derivative-based results when ill-conditioned
+  (on the free coordinates only). Not to take: its quasi-random starts (all on one curve in high dimension), its
+  L-BFGS / Newton-Krylov / Anderson stopping and step rules, branch-and-bound.
 
 ## Handoff (2026-12-24, 23:45 CET)
 

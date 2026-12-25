@@ -139,9 +139,9 @@ pub struct Solution {
     pub cost: f64,
     /// residuals at `x`
     pub fun: Vec<f64>,
-    /// `Jᵀ f` at `x`
+    /// `Jᵀ f` at `x` (after [`Status::JacobianFailed`]: at the last point whose Jacobian was evaluated)
     pub grad: Vec<f64>,
-    /// first-order optimality (`‖g v‖_∞` with bounds, `‖g‖_∞` without)
+    /// first-order optimality (`‖g v‖_∞` with bounds, `‖g‖_∞` without; after [`Status::JacobianFailed`]: of `grad`)
     pub optimality: f64,
     /// -1 / 0 / 1: lower bound active, free, upper bound active (relative tolerance `xtol`)
     pub active_mask: Vec<i8>,
@@ -231,7 +231,10 @@ pub fn least_squares_with_callback<P: Problem + ?Sized>(
     if o.max_nfev == Some(0) {
         return Err(InputError::MaxNfev);
     }
-    if lb.iter().zip(ub).any(|(l, u)| !(l < u)) {
+    // not `l >= u`: a NaN bound is refused too
+    #[allow(clippy::neg_cmp_op_on_partial_ord)]
+    let bad = lb.iter().zip(ub).any(|(l, u)| !(l < u));
+    if bad {
         return Err(InputError::Bounds);
     }
     if !common::in_bounds(x0, lb, ub) {
@@ -257,12 +260,11 @@ pub fn least_squares_with_callback<P: Problem + ?Sized>(
     let mut active = vec![0i8; n];
     common::make_strictly_feasible(&mut x0, lb, ub, 1e-10, &mut active);
     let mut f0 = vec![0.0; m];
-    let ok = prob.residual(&x0, &mut f0);
-    let mut j0 = vec![0.0; m * n];
-    let okj = prob.jacobian(&x0, &mut j0);
-    if !ok || !f0.iter().all(|v| v.is_finite()) {
+    if !prob.residual(&x0, &mut f0) || !f0.iter().all(|v| v.is_finite()) {
         return Err(InputError::StartResiduals);
     }
+    let mut j0 = vec![0.0; m * n];
+    let okj = prob.jacobian(&x0, &mut j0);
     if !okj || !j0.iter().all(|v| v.is_finite()) {
         return Err(InputError::StartJacobian);
     }
