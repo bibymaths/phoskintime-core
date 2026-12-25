@@ -94,6 +94,9 @@ earlier measurement stays on record.
   stretches (measured, issue #9).
 - 2026-12-24, **owner decision**: just before the release, simulation without a fit (`SimOptions`, `pktcore-run`)
   defaults to KenCarp5 as well; G1 is then rerun with that default for the release's result files.
+- 2026-12-25, **owner decision**: basin's TRF stays the fit optimizer default; `--optimizer ptrf` (pkt-trf) stays
+  opt-in. Its G3 (`gates/results/g3_fit_ptrf.json`, dense and structured) passes 7 of 8 and fails
+  k1_combinatorial on the rate (6/20 vs 7/20); basin's TRF passes all 8.
 - 2026-12-24, **owner decision**: every core-versus-reference agreement tolerance is **1e-6 relative**.
   - G2 objective, prior and likelihood terms change from 1e-8 to 1e-6.
   - G1 (1e-6 of each trajectory's largest value) and G3/G4 (1e-6) were already 1e-6.
