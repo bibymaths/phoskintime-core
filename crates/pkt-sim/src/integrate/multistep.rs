@@ -6,12 +6,16 @@
 //! block's stage equations see the earlier blocks' stage values; BDF's corrector `y = psi + c f(y)` is the same
 //! block Newton as the SDIRK stages (factors of `I - c J`).
 //!
+//! Step-size control: of `SimOptions::controller` these two methods (and LSODA) take `dtmax` only (SciPy's
+//! `max_step`); any other setting that differs from the default is refused (`check_controller`).
+//!
 //! Differences from SciPy, by design: the Jacobian is exact (no finite differences); Radau's error estimate solves
 //! with the block-diagonal part of `MU_REAL / h - J` (each block's own Jacobian); the collocation Newton starts at
 //! zero increments (SciPy: the previous step's collocation polynomial).
 
 use pkt_model::error::CoreError;
 use pkt_kernels::lanes;
+use crate::rk::{Controller, Method};
 use crate::solver::{Compiled, SimOptions, SimResult, SparseBlock, Work};
 
 /// SciPy radau.py
@@ -35,6 +39,39 @@ const BDF_NEWTON_MAXITER: usize = 4;
 const MIN_FACTOR: f64 = 0.2;
 const MAX_FACTOR: f64 = 10.0;
 const MAX_ORDER: usize = 5;
+
+/// The controller of Radau5, BDF and LSODA: `dtmax` (positive; infinity is no limit) is honoured; every other
+/// setting that differs from [`Controller::default`] belongs to the Runge-Kutta controller and is refused.
+pub(crate) fn check_controller(method: Method, c: &Controller) -> Result<(), CoreError> {
+    let d = Controller::default();
+    let refused: Vec<&str> = [
+        ("pcoeff", c.pcoeff != d.pcoeff),
+        ("icoeff", c.icoeff != d.icoeff),
+        ("dcoeff", c.dcoeff != d.dcoeff),
+        ("safety", c.safety != d.safety),
+        ("factormin", c.factormin != d.factormin),
+        ("factormax", c.factormax != d.factormax),
+        ("no_shrink_on_accept", c.no_shrink_on_accept != d.no_shrink_on_accept),
+        ("constant", c.constant.is_some()),
+    ]
+    .iter()
+    .filter(|s| s.1)
+    .map(|s| s.0)
+    .collect();
+    if !refused.is_empty() {
+        return Err(CoreError::Input(format!(
+            "method {} does not take controller.{}: only controller.dtmax applies to it",
+            method.name(),
+            refused.join(", controller.")
+        )));
+    }
+    if let Some(h) = c.dtmax {
+        if h.is_nan() || h <= 0.0 {
+            return Err(CoreError::Input(format!("controller.dtmax {h} must be positive (method {})", method.name())));
+        }
+    }
+    Ok(())
+}
 
 /// What the integrators share with the driver.
 pub(crate) struct Ctx<'a, const W: usize> {
@@ -283,6 +320,7 @@ impl Compiled {
         let mut rr1 = vec![[0.0f64; W]; nb];
         let mut scratch = vec![];
         let mut col = vec![];
+        let dtmax = o.controller.dtmax.unwrap_or(f64::INFINITY);
         let mut h_abs = ctx.h0;
         let mut h_old: Option<f64> = None;
         let mut err_old: Option<f64> = None;
@@ -293,7 +331,7 @@ impl Compiled {
         // the block Jacobians at the current registers
         let eval_jac = |c: &Compiled, w: &mut Work<W>, rb: &mut Vec<RadauBlock<W>>| {
             for (bi, blk) in c.blocks.iter().enumerate() {
-                lanes::eval::<W>(&blk.inner_jac, &mut w.r);
+                lanes::run::<W>(&blk.inner_jac, &mut w.r);
                 for (e, &reg) in blk.jreg.iter().enumerate() {
                     let v = w.r[reg as usize];
                     rb[bi].neg_j[e] = v.map(|x| -x);
@@ -319,6 +357,12 @@ impl Compiled {
                     break;
                 }
                 let hmin = 1e-13 * t.abs().max(1.0);
+                // SciPy's max_step: a clamped step also forgets the step-size predictor's history
+                if h_abs > dtmax {
+                    h_abs = dtmax;
+                    h_old = None;
+                    err_old = None;
+                }
                 let mut h = h_abs;
                 let mut last = false;
                 if t + h >= stop * (1.0 - 1e-14) || t + h >= stop {
@@ -385,7 +429,7 @@ impl Compiled {
                     for i in 0..3 {
                         r3[i].copy_from_slice(&w.r);
                         r3[i][0] = [t + C[i] * h; W];
-                        lanes::eval::<W>(&self.time_tape, &mut r3[i]);
+                        lanes::run::<W>(&self.time_tape, &mut r3[i]);
                     }
                     for zz in z.iter_mut() {
                         *zz = [[0.0; W]; 3];
@@ -412,7 +456,7 @@ impl Compiled {
                                     let zi = z[st][i];
                                     r3[i][blk.sreg[kk] as usize] = std::array::from_fn(|q| y[q] + zi[q]);
                                 }
-                                lanes::eval::<W>(&blk.inner_val, &mut r3[i]);
+                                lanes::run::<W>(&blk.inner_val, &mut r3[i]);
                                 for kk in 0..n {
                                     f[i][kk] = r3[i][blk.freg[kk] as usize];
                                     for q in 0..W {
@@ -495,7 +539,7 @@ impl Compiled {
                                 let zi = z[st][i];
                                 r3[i][blk.sreg[kk] as usize] = std::array::from_fn(|q| y[q] + zi[q]);
                             }
-                            lanes::eval::<W>(&blk.post, &mut r3[i]);
+                            lanes::run::<W>(&blk.post, &mut r3[i]);
                         }
                     }
                     if !converged {
@@ -553,14 +597,14 @@ impl Compiled {
                             let e = err_v[st];
                             r3[0][self.state_regs[st] as usize] = std::array::from_fn(|q| y[q] + e[q]);
                         }
-                        lanes::eval::<W>(&self.time_tape, &mut r3[0]);
+                        lanes::run::<W>(&self.time_tape, &mut r3[0]);
                         let mut f1 = vec![[0.0f64; W]; ns];
                         for blk in &self.blocks {
-                            lanes::eval::<W>(&blk.inner_val, &mut r3[0]);
+                            lanes::run::<W>(&blk.inner_val, &mut r3[0]);
                             for (kk, &st) in blk.states.iter().enumerate() {
                                 f1[st] = r3[0][blk.freg[kk] as usize];
                             }
-                            lanes::eval::<W>(&blk.post, &mut r3[0]);
+                            lanes::run::<W>(&blk.post, &mut r3[0]);
                         }
                         for (bi, blk) in self.blocks.iter().enumerate() {
                             let n = blk.states.len();
@@ -719,6 +763,7 @@ impl Compiled {
         let error_const: Vec<f64> = (0..=MAX_ORDER).map(|i| kappa[i] * gamma[i] + 1.0 / (i + 1) as f64).collect();
         let tol = newton_tol(o.rtol);
         let mut d = vec![vec![[0.0f64; W]; ns]; MAX_ORDER + 3];
+        let dtmax = o.controller.dtmax.unwrap_or(f64::INFINITY);
         let mut h_abs = ctx.h0;
         let mut t = o.t0;
         let mut order = 1usize;
@@ -752,6 +797,12 @@ impl Compiled {
                     break;
                 }
                 let hmin = 1e-13 * t.abs().max(1.0);
+                // SciPy's max_step
+                if h_abs > dtmax {
+                    change_d(&mut d, order, dtmax / h_abs);
+                    n_equal = 0;
+                    h_abs = dtmax;
+                }
                 let t_old = t;
                 // one accepted step
                 let (safety, t_new) = loop {
@@ -793,7 +844,7 @@ impl Compiled {
                         w.r[self.state_regs[i] as usize] = ypred[i];
                         dd[i] = [0.0; W];
                     }
-                    lanes::eval::<W>(&self.time_tape, &mut w.r);
+                    lanes::run::<W>(&self.time_tape, &mut w.r);
                     let mut converged = true;
                     let mut n_iter = 0;
                     'blocks: for (bi, blk) in self.blocks.iter().enumerate() {
@@ -820,7 +871,7 @@ impl Compiled {
                             for k in 0..BDF_NEWTON_MAXITER {
                                 n_iter = n_iter.max(k + 1);
                                 w.newton_iters += 1;
-                                lanes::eval::<W>(&blk.inner_val, &mut w.r);
+                                lanes::run::<W>(&blk.inner_val, &mut w.r);
                                 let mut fin = [true; W];
                                 for (kk, &st) in blk.states.iter().enumerate() {
                                     let fv = w.r[blk.freg[kk] as usize];
@@ -871,7 +922,7 @@ impl Compiled {
                             }
                             w.have[bi] = false;
                         }
-                        lanes::eval::<W>(&blk.post, &mut w.r);
+                        lanes::run::<W>(&blk.post, &mut w.r);
                     }
                     if !converged {
                         count_attempt(&mut limits, culprit);
@@ -981,7 +1032,7 @@ impl Compiled {
                         scratch[self.state_regs[i] as usize] = y;
                     }
                     scratch[0] = [to; W];
-                    lanes::eval::<W>(&self.all_tape, &mut scratch);
+                    lanes::run::<W>(&self.all_tape, &mut scratch);
                     res.values.push(ctx.selections.iter().map(|&reg| scratch[reg as usize]).collect());
                     ctx.next_out += 1;
                 }

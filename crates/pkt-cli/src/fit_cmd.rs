@@ -174,7 +174,7 @@ pub fn main(args: Vec<String>) {
             println!(
                 "{}",
                 json!({"starts": rows, "optima": optima, "unconverged_starts": unconverged, "wall_seconds": wall, "threads": threads, "rtol": o.rtol, "atol": o.atol,
-                       "method": o.method.name(), "optimizer": fo.optimizer.name(), "ptrf_structure": fo.ptrf_structure.name(),
+                       "method": o.method.name(), "optimizer": fo.optimizer.name(), "ptrf_structure": fo.ptrf_structure.name(), "jit": pktcore::jit::enabled(),
                        "ftol": fo.ftol, "xtol": fo.xtol, "gtol": fo.gtol,
                        "max_nfev": if fo.max_nfev > 0 { fo.max_nfev } else { 100 * p.n_x() as u64 },
                        "ids": p.est.iter().map(|&i| p.params[i].id.clone()).collect::<Vec<_>>()})

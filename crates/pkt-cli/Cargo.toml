@@ -6,6 +6,13 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[features]
+# native code for the one-lane tapes (pkt-kernels `jit`: Cranelift, x86-64 only, nothing elsewhere; bit-identical
+# to the interpreter). On by default for the binaries (owner decision 2026-12-25); `PKTCORE_JIT=0` switches it off
+# at run time, `--no-default-features` builds without it. The library crates stay without it unless asked.
+default = ["jit"]
+jit = ["phoskintime-core/jit"]
+
 [dependencies]
 phoskintime-core = { path = "../core" }
 serde_json = { version = "1", features = ["float_roundtrip"] }

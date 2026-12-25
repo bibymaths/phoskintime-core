@@ -61,7 +61,7 @@ impl Compiled {
     pub(crate) fn rest_state<const W: usize>(&self, w: &mut Work<W>, t_hold: f64, tol: f64) -> SteadyInfo<W> {
         let t_save = w.r[0];
         w.r[0] = [t_hold; W];
-        lanes::eval::<W>(&self.time_tape, &mut w.r);
+        lanes::run::<W>(&self.time_tape, &mut w.r);
         let mut iters = 0;
         let mut eig = [f64::NEG_INFINITY; W];
         let mut checked = true;
@@ -81,7 +81,7 @@ impl Compiled {
             let mut it = 0;
             loop {
                 // f and J at the current states
-                lanes::eval::<W>(&blk.inner_jac, &mut w.r);
+                lanes::run::<W>(&blk.inner_jac, &mut w.r);
                 for q in 0..W {
                     let mut m = 0.0f64;
                     for i in 0..n {
@@ -141,7 +141,7 @@ impl Compiled {
                     }
                     w.r[blk.sreg[i] as usize] = y;
                 }
-                lanes::eval::<W>(&blk.inner_val, &mut w.r);
+                lanes::run::<W>(&blk.inner_val, &mut w.r);
                 let mut restore = [false; W];
                 for q in 0..W {
                     if done[q] {
@@ -217,7 +217,7 @@ impl Compiled {
             if n > EIGEN_MAX_STATES {
                 checked = false;
             } else {
-                lanes::eval::<W>(&blk.inner_jac, &mut w.r);
+                lanes::run::<W>(&blk.inner_jac, &mut w.r);
                 for q in 0..W {
                     match self.block_max_real_eig::<W>(w, bi, q) {
                         Some(l) => eig[q] = eig[q].max(l),
@@ -228,7 +228,7 @@ impl Compiled {
                     }
                 }
             }
-            lanes::eval::<W>(&blk.post, &mut w.r);
+            lanes::run::<W>(&blk.post, &mut w.r);
         }
         self.accept(w, tol, eig, checked, bad, iters, t_save)
     }
@@ -308,7 +308,7 @@ impl Compiled {
     fn rest_check<const W: usize>(&self, w: &mut Work<W>, t_hold: f64, tol: f64) -> SteadyInfo<W> {
         let t_save = w.r[0];
         w.r[0] = [t_hold; W];
-        lanes::eval::<W>(&self.time_tape, &mut w.r);
+        lanes::run::<W>(&self.time_tape, &mut w.r);
         let mut eig = [f64::NEG_INFINITY; W];
         let mut checked = true;
         let mut bad: Vec<Option<String>> = vec![None; W];
@@ -316,7 +316,7 @@ impl Compiled {
             if blk.states.len() > EIGEN_MAX_STATES {
                 checked = false;
             } else {
-                lanes::eval::<W>(&blk.inner_jac, &mut w.r);
+                lanes::run::<W>(&blk.inner_jac, &mut w.r);
                 for q in 0..W {
                     match self.block_max_real_eig::<W>(w, bi, q) {
                         Some(l) => eig[q] = eig[q].max(l),
@@ -327,8 +327,8 @@ impl Compiled {
                     }
                 }
             }
-            lanes::eval::<W>(&blk.inner_val, &mut w.r);
-            lanes::eval::<W>(&blk.post, &mut w.r);
+            lanes::run::<W>(&blk.inner_val, &mut w.r);
+            lanes::run::<W>(&blk.post, &mut w.r);
         }
         self.accept(w, tol, eig, checked, bad, 0, t_save)
     }
@@ -365,8 +365,8 @@ impl Compiled {
             if k > 0 {
                 let t_save = w.r[0];
                 w.r[0] = [t0; W];
-                lanes::eval::<W>(&self.rest_ia_tape, &mut w.r);
-                lanes::eval::<W>(&self.const_tape, &mut w.r);
+                lanes::run::<W>(&self.rest_ia_tape, &mut w.r);
+                lanes::run::<W>(&self.const_tape, &mut w.r);
                 w.r[0] = t_save;
                 self.refresh(w);
             }
@@ -417,8 +417,8 @@ impl Compiled {
         }
         let t_save = w.r[0];
         w.r[0] = [t0; W];
-        lanes::eval::<W>(&self.rest_ia_tape, &mut w.r);
-        lanes::eval::<W>(&self.const_tape, &mut w.r);
+        lanes::run::<W>(&self.rest_ia_tape, &mut w.r);
+        lanes::run::<W>(&self.const_tape, &mut w.r);
         w.r[0] = t_save;
         self.refresh(w);
         let mut o = self.rest_check(w, t_hold, tol);
@@ -434,14 +434,14 @@ impl Compiled {
 
     /// Rates of every state with time held (the time register as set); block by block.
     fn rates_frozen<const W: usize>(&self, w: &mut Work<W>) -> Vec<[f64; W]> {
-        lanes::eval::<W>(&self.time_tape, &mut w.r);
+        lanes::run::<W>(&self.time_tape, &mut w.r);
         let mut f = vec![[0.0; W]; self.n_states()];
         for blk in &self.blocks {
-            lanes::eval::<W>(&blk.inner_val, &mut w.r);
+            lanes::run::<W>(&blk.inner_val, &mut w.r);
             for (k, &s) in blk.states.iter().enumerate() {
                 f[s] = w.r[blk.freg[k] as usize];
             }
-            lanes::eval::<W>(&blk.post, &mut w.r);
+            lanes::run::<W>(&blk.post, &mut w.r);
         }
         f
     }

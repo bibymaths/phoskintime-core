@@ -13,5 +13,8 @@ allow = [
     "Zlib",
     "Unlicense",
     "Unicode-3.0",
+    # Cranelift and its crates (the optional `jit` feature of pkt-kernels): Apache-2.0 with the LLVM exception, which
+    # only adds a permission (no attribution needed for object code); compatible with BSD-3-Clause
+    "Apache-2.0 WITH LLVM-exception",
 ]
 confidence-threshold = 0.93
