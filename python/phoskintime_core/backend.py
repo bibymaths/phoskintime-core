@@ -100,20 +100,25 @@ _DEFAULTS = _core.default_options()
 
 #: the residual of a measurement whose simulation failed or whose residual is not finite: sbmlsim's
 #: ``LIKELIHOOD_FAILURE_RESIDUAL`` (sbmlsim-core's ``FAILED_RESIDUAL``)
+# The value of sbmlsim 0.84.0 (MIT) `fit/optimization.py:LIKELIHOOD_FAILURE_RESIDUAL`, read from its Python source.
 FAILED_RESIDUAL = 1e3
 
 _LOG = logging.getLogger(__name__)
 
 #: sbmlsim's ``ParameterScaleType`` names and the core's scale names
+# The names of sbmlsim 0.84.0 (MIT) `fit/options.py:ParameterScaleType`, read from its Python source.
 _SCALES = {"linear": "lin", "lin": "lin", "log": "log", "log10": "log10"}
 
 #: sbmlsim's ``DEFAULT_RANK_TOLERANCE`` (``sbmlsim.fit.fisher``, sbmlsim-core's ``STATS_DEFAULT_RANK_TOLERANCE``)
+# The value of sbmlsim 0.84.0 (MIT) `fit/fisher.py:DEFAULT_RANK_TOLERANCE`, read from its Python source.
 SBMLSIM_RANK_TOLERANCE = 1e-8
 
 #: a uniform prior's interval may fall short of a bound by this (relative to max(1, |bound|)): rounding, not a choice
 _UNIFORM_SLACK = 1e-12
 
 
+# The errors below are ValueErrors as sbmlsim 0.84.0's (MIT) `fit/core_problem.py:CoreProblemError` and its other errors
+# are (read from its Python source); their messages are sbmlsim's where the raise says so.
 class UnconstrainedError(InputError, ValueError):
     """:func:`posterior_laplace`: the data and the priors do not constrain a direction (sbmlsim's ``ValueError``)."""
 
@@ -173,6 +178,8 @@ class _Member:
         return self._repr
 
 
+# The defaults of sbmlsim 0.84.0 (MIT) `fit/optimization.py:OptimizationProblem.start_values`, read from its Python
+# source.
 _LEAST_SQUARE = _Member("OptimizationAlgorithmType", "LEAST_SQUARE")
 _LOGUNIFORM_LHS = _Member("SamplingType", "LOGUNIFORM_LHS")
 
@@ -182,6 +189,7 @@ def _choice(v: Any) -> str:
     return str(getattr(v, "name", v)).lower()
 
 
+# The fields of sbmlsim 0.84.0 (MIT) `model/tolerances.py:AbsoluteTolerance`, read from its Python source.
 def _tolerance(v: Any) -> float:
     """The core's one absolute tolerance of sbmlsim's ``absolute_tolerance``: a number, or its ``AbsoluteTolerance``
     (``amount``, ``concentration``, ``other``, ``ids``, ``relative``, ``scales``) with one value for every kind and
@@ -200,6 +208,8 @@ def _tolerance(v: Any) -> float:
     return float(kinds[0])
 
 
+# The field names (frozen, as there) of sbmlsim 0.84.0 (MIT) `fit/options.py:FitSettings`, read from its Python source;
+# the defaults differ where the docstring says; reimplemented.
 @dataclass(frozen=True)
 class Settings:
     """sbmlsim's ``FitSettings`` as the core takes them (same field names, so ``dataclasses.replace`` works), plus
@@ -284,6 +294,8 @@ class Settings:
                 "max_steps": int(self.max_steps)}
 
 
+# The attributes PhosKinTime reads of sbmlsim 0.84.0 (MIT) `fit/objects.py:FitParameter` (pid, lower_bound, upper_bound,
+# start_value), read from its Python source.
 @dataclass
 class Parameter:
     """An estimated parameter as sbmlsim's problem lists it: ``pid``, bounds and start in the model's units, and the
@@ -321,6 +333,9 @@ def load(source: Any) -> Problem:
 _LN_FACTOR = {"log": 1.0, "log10": math.log(10.0)}
 
 
+# The conversion of a parameterScaleNormal prior is petab 0.11.0's (MIT) `petab/v2/petab1to2.py:v1v2_parameter_df` (mean
+# and sd times ln 10 for log10), which sbmlsim 0.84.0 (MIT) `fit/petab_v2/conversion.py` calls; read from its Python
+# source and reimplemented as the core's prior of the same density up to a constant.
 def _log_normal_prior(q: dict, prior: dict, scale: str, correlated: set) -> dict:
     """The core's prior of a ``parameterScaleNormal`` prior of a log-scale parameter, as PEtab v2 (``petab1to2``)
     and so sbmlsim read it: the log-normal density of θ, ln θ ~ N(m, d), with ``m``, ``d`` the prior's mean and sd
@@ -357,6 +372,8 @@ def _log_normal_prior(q: dict, prior: dict, scale: str, correlated: set) -> dict
     return {**prior, "type": "parameterScaleNormal", "parameters": [(m - d * d) / s, d / s]}
 
 
+# Matches the compiled sbmlsim-core 0.99.0 (MIT; no source read): rule measured on invented problems (279 priors);
+# reimplemented.
 def _sbmlsim_refused_prior(document: Mapping) -> tuple[str, str] | None:
     """The first estimated parameter (table order) whose prior sbmlsim-core 0.99 refuses to build under ``posterior``,
     and the prior's PEtab v2 name; None if there is none. sbmlsim's rule, reconstructed from its outcomes (279
@@ -420,6 +437,9 @@ def _refuse_uniform(pid: str, kind: str, a: float, b: float, lb: float, ub: floa
         f"[{lb!r}, {ub!r}]: {why}")
 
 
+# The row sqrt(c - 2 log p) is sbmlsim 0.84.0's (MIT) `fit/priors.py:JointPrior.residuals` (read from its Python
+# source); the values which the compiled sbmlsim-core 0.99.0 (MIT; no source read) evaluates (1e3 where the density is
+# 0, the value clipped into the bounds) are measured on invented problems; reimplemented.
 def _uniform_rows(document: Mapping, core: Problem) -> list[tuple[int, str, float, list[_UniformEdge]]]:
     """The uniform priors of the estimated parameters as sbmlsim 0.84.0 evaluates them, and the refusals.
 
@@ -490,6 +510,8 @@ def _uniform_rows(document: Mapping, core: Problem) -> list[tuple[int, str, floa
     return out
 
 
+# The scale rule is sbmlsim 0.84.0's (MIT) `fit/petab_v2/reader.py:PetabReader._scale_of`, the prior conversion petab
+# 0.11.0's (MIT) `petab/v2/petab1to2.py`; reimplemented from reading their Python source.
 def sbmlsim_scales(document: Mapping, parameter_scale: Any = "log10") -> dict:
     """The problem document as sbmlsim has the PEtab v2 conversion of a PEtab v1 problem.
 
@@ -581,6 +603,8 @@ class CoreProblem:
             a, b, c = float(a), float(b), float(c)
             if pid not in starts and not a <= c <= b:
                 clipped = min(max(c, a), b)
+                # The clip and its warning (text copied verbatim) are sbmlsim 0.84.0's (MIT)
+                # `fit/petab_v2/reader.py:PetabReader.fit_parameters`, read from its Python source.
                 _LOG.warning("The nominal value '%s' of the parameter '%s' is outside of its bounds [%s, %s], the fit "
                              "starts at '%s'.", c, pid, a, b, clipped)  # sbmlsim's PEtab reader's warning
                 c = clipped
@@ -675,6 +699,8 @@ class CoreProblem:
     def _objective_problem(self) -> Problem:
         return self._data_problem() if self.settings.objective == "likelihood" else self.core
 
+    # Matches the compiled sbmlsim-core 0.99.0 (MIT; no source read): the rows of a failed experiment and of the others,
+    # rule measured on invented problems; reimplemented.
     def _failed(self, x: Any, jacobian: bool) -> np.ndarray:
         """The rows of a failed evaluation, as sbmlsim makes them: per experiment whose simulation fails, its
         measurements' residuals ``FAILED_RESIDUAL`` and Jacobian rows 0; the other experiments' rows and the prior
@@ -730,6 +756,8 @@ class CoreProblem:
                 return FAILED_RESIDUAL if v in at else inside
 
             xj = float(xa[j])
+            # The difference quotient of the compiled sbmlsim-core 0.99.0 (MIT; no source read): step and direction
+            # measured on invented problems (bit for bit, the signs of zeros included); reimplemented.
             delta = 1e-3 * max(1.0, abs(xj))
             if xj + delta > hi[j]:
                 extra[i, j] = (row(xj - delta) - row(xj)) / -delta
@@ -737,6 +765,8 @@ class CoreProblem:
                 extra[i, j] = (row(xj + delta) - row(xj)) / delta
         return np.concatenate([a, extra])
 
+    # The sign of the residuals of the compiled sbmlsim-core 0.99.0 (MIT; no source read): prediction minus data,
+    # measured on invented problems.
     def _sbmlsim_sign(self, a: np.ndarray) -> np.ndarray:
         """Residual rows (or Jacobian rows) in sbmlsim's orientation: its measurement residuals are prediction minus
         data, ``(T(h) - T(y)) / σ``, the negative of the core's ``(T(y) - T(h)) / σ``; the prior rows are the core's
@@ -745,6 +775,9 @@ class CoreProblem:
         a[: self.core.n_measurements] *= -1.0
         return a
 
+    # Priors truncated at the bounds, NaN outside: sbmlsim 0.84.0 (MIT) `fit/priors.py` (read from its Python source);
+    # the rows 1e3 and Jacobian rows NaN of the compiled sbmlsim-core 0.99.0 (MIT; no source read): measured on invented
+    # problems; reimplemented.
     def _out_of_bounds(self, x: Any) -> list[int] | None:
         """As sbmlsim under the posterior (PEtab v2's priors are truncated at the bounds): x outside the box (on x's
         scale, so the box itself is inside) fails the evaluation when an estimated parameter has a prior (see
@@ -764,6 +797,7 @@ class CoreProblem:
         n = self.core.n_measurements
         return sorted({n + k for j in outside for k in self._prior_rows.get(self.pids[j], [])})
 
+    # sbmlsim 0.84.0 (MIT) `fit/optimization.py:_sanitized`, reimplemented from reading its Python source.
     def _sanitized(self, r: np.ndarray, failed: bool) -> np.ndarray:
         """sbmlsim's ``_sanitized``: a residual which is not finite is ``FAILED_RESIDUAL`` and fails the evaluation."""
         finite = np.isfinite(r)
@@ -781,6 +815,9 @@ class CoreProblem:
         if self._scales == "sbmlsim" and s.objective == "posterior":
             refused = _sbmlsim_refused_prior(self._document)
             if refused is not None:
+                # The message text is copied verbatim from sbmlsim 0.84.0's output: its prefix is sbmlsim's (MIT)
+                # `fit/core_problem.py:REFUSED_PROBLEM` (read from its source), the rest the refusal of the compiled
+                # sbmlsim-core 0.99.0 (MIT; no source read).
                 raise PriorRefusedError(
                     f"'{self.opid}': sbmlsim-core does not fit the problem: The document fitproblem/1 has the prior "
                     f"'{refused[1]}' of '{refused[0]}', which the engine does not evaluate.")
@@ -854,6 +891,9 @@ class CoreProblem:
             j[outside] = np.nan
         return j
 
+    # The cost ½ Σ r² - offset of sbmlsim 0.84.0 (MIT) `fit/optimization.py:OptimizationProblem.cost_least_square` and
+    # `fit/priors.py:JointPrior.offset` (read from its Python source), here the core's nll, equal up to constants of the
+    # priors (measured on invented problems).
     def cost_least_square(self, x: Any) -> float:
         """sbmlsim's cost at x, ``½ Σ r² - offset``: the negative log-likelihood (``likelihood``: of the data) or
         log-posterior (``posterior``), the core's ``nll`` (PEtab v1's terms); infinite for a failed evaluation, which
@@ -870,8 +910,12 @@ class CoreProblem:
         if self._last_evaluation_failed:
             return float("inf")
         # sbmlsim's uniform prior with density 0 at a bound (see _uniform_rows): its row 1e3 instead of `inside`
+        # (measured from the compiled sbmlsim-core 0.99.0 (MIT; no source read))
         return float(e["nll"]) + sum(edge.penalty for edge in self._zero_density(x))
 
+    # The signature, defaults and None per run of another algorithm: sbmlsim 0.84.0 (MIT)
+    # `fit/optimization.py:OptimizationProblem.start_values`, reimplemented from reading its Python source (only the
+    # START sampling).
     def start_values(self, size: int, algorithm: Any = _LEAST_SQUARE, sampling: Any = _LOGUNIFORM_LHS,
                      seed: int | None = None) -> list[np.ndarray | None]:
         """sbmlsim's ``start_values(size, algorithm=LEAST_SQUARE, sampling=LOGUNIFORM_LHS, seed=None)``: one start
@@ -892,6 +936,8 @@ class CoreProblem:
         if algo != "least_square":
             return [None] * int(size)
         if seed is not None and (isinstance(seed, bool) or not isinstance(seed, numbers.Integral) or seed < 0):
+            # The check and its message (copied verbatim): sbmlsim 0.84.0 (MIT) `fit/optimization.py:fit_seed`, read
+            # from its Python source.
             raise ValueError(f"The seed of a fit is a non-negative integer, not {seed!r}.")  # sbmlsim's fit_seed
         name = _choice(sampling)
         if name != "start":
@@ -1052,6 +1098,8 @@ def load_petab(petab_v1_dir: str | os.PathLike, settings: Any = None, *, opid: s
 
 
 #: sbmlsim's id of a PEtab problem without an id of its own (``sbmlsim.fit.petab_v2.reader.PetabReader``)
+# sbmlsim 0.84.0 (MIT) `fit/petab_v2/reader.py:PetabReader.__init__`: the extension's opid, else the problem's id, else
+# `PetabExperiment`; read from its Python source.
 SBMLSIM_PETAB_OPID = "PetabExperiment"
 
 
@@ -1068,6 +1116,8 @@ def _sbmlsim_opid(petab_v1_dir: Path) -> str:
     # sbmlsim's PEtab v2 problem config: a string (pydantic) matching PEtab's identifier pattern (its JSON schema,
     # which jsonschema tests with re.search); measured: 123, true, '' and '007' fail its validation
     if not isinstance(given, str):
+        # The bracketed text is pydantic's error of petab 0.11.0's (MIT) `petab/v2/core.py:ProblemConfig`, as sbmlsim
+        # 0.84.0 raises it: copied verbatim from its output on invented problems.
         raise PetabIdError(f"input: the problem's id {given!r} is not a string (sbmlsim's PEtab v2 validation: "
                            f"Input should be a valid string [type=string_type, input_value={given!r}, "
                            f"input_type={type(given).__name__}])")
@@ -1077,6 +1127,8 @@ def _sbmlsim_opid(petab_v1_dir: Path) -> str:
 
 
 #: PEtab's identifier pattern, as sbmlsim's PEtab v2 reader validates a problem's ``id``
+# The pattern and the schema below are copied verbatim from petab 0.11.0 (MIT) `petab/schemas/petab_schema.v2.0.0.yaml`,
+# which sbmlsim 0.84.0's reader validates with jsonschema.
 _PETAB_ID = r"^[a-zA-Z_]\w*$"
 
 #: the schema of a problem's ``id`` in PEtab v2's JSON schema, which jsonschema's error names
@@ -1088,6 +1140,8 @@ _PETAB_ID_SCHEMA = {"type": "string",
 _ID_ERRORS: dict = {}
 
 
+# jsonschema's (MIT) ValidationError of that pattern, as sbmlsim 0.84.0 (MIT) raises it: its class, message and str
+# measured on invented problems; built with jsonschema's own class where it is installed.
 def _id_pattern_error(given: str) -> Exception:
     """The error of a problem id which fails PEtab's pattern: sbmlsim's (measured) is jsonschema's ``ValidationError``
     of the pattern (not a ``ValueError``), its ``message`` ``'007' does not match '^[a-zA-Z_]\\\\w*$'``. Where
@@ -1118,6 +1172,8 @@ def _id_pattern_error(given: str) -> Exception:
     return cls(given)
 
 
+# The fields after sbmlsim 0.84.0 (MIT) `fit/fisher.py:FisherInformation` (matrix, pids, sid, values, objective), read
+# from its Python source.
 @dataclass
 class FisherResult:
     """sbmlsim's ``fisher_information`` result as PhosKinTime reads it: ``matrix`` (n x n, on x's scales: J_dᵀ J_d
@@ -1133,6 +1189,9 @@ class FisherResult:
     objective: str = "posterior"
 
 
+# The mean is sbmlsim 0.84.0's (MIT) `fit/posterior.py:ParameterPosterior.mean` (`to_scale` with Python's math, read
+# from its Python source); x_libm is libm's x as the compiled sbmlsim-core 0.99.0 (MIT; no source read) takes it (it
+# links libm 0.2.16): measured on invented problems.
 def _point(problem: CoreProblem, settings: Any, ps: Any) -> tuple[np.ndarray, np.ndarray]:
     """``(x, x_libm)`` of the parameter set ``ps``. x is the platform's (the core's ``to_scale``, Python's
     ``math.log`` / ``log10``), which sbmlsim reports (its posterior mean) and at which the core is evaluated: within
@@ -1155,11 +1214,15 @@ def _simulated(problem: CoreProblem, core: Any, ps: Any, x: np.ndarray) -> dict:
     try:
         return core.laplace(x, **problem.settings.simulation())
     except SolveFailedError as e:
+        # The message text is copied verbatim from the output of sbmlsim 0.84.0, made by the compiled sbmlsim-core
+        # 0.99.0 (MIT; no source read) (measured on invented problems).
         raise SimulationFailedError(
             f"'{problem.opid}': the simulations of the parameter set '{_sid(ps)}' failed (an integration of a condition "
             "failed), so the Fisher information of the complete data cannot be evaluated.") from e
 
 
+# The `step` of sbmlsim 0.84.0 (MIT) `fit/fisher.py:fisher_information` (central differences when given), read from its
+# Python source.
 def _no_step(step: Any, where: str) -> None:
     """sbmlsim takes the data's Jacobian by central differences of the relative ``step`` when one is given; the
     core's is from forward sensitivities, which a step does not change."""
@@ -1172,6 +1235,8 @@ def _sid(ps: Any) -> str:
     return str(getattr(ps, "sid", "values"))
 
 
+# The signature of sbmlsim 0.84.0 (MIT) `fit/fisher.py:fisher_information`, read from its Python source; the matrix is
+# the core's own (forward sensitivities).
 def fisher_information(problem: CoreProblem, settings: Any, ps: Any, alpha: float = 0.95, step: float | None = None,
                        rank_tolerance: float | None = SBMLSIM_RANK_TOLERANCE, n_cores: int | None = None,
                        require_sensitivities: bool = False) -> FisherResult:
@@ -1188,6 +1253,8 @@ def fisher_information(problem: CoreProblem, settings: Any, ps: Any, alpha: floa
                         values=np.asarray(problem.from_scale(x), dtype=float), objective=problem.settings.objective)
 
 
+# Matches the compiled sbmlsim-core 0.99.0 (MIT; no source read): the check (relative 1e-12) measured on invented
+# problems, its message copied verbatim from its output; reimplemented.
 def _check_fisher(problem: CoreProblem, ps: Any, x: np.ndarray, fisher: Any) -> None:
     """sbmlsim's check of a Fisher information given to ``posterior_laplace`` (sbmlsim-core's, measured): its
     parameters and objective are the problem's, and its values are the parameter set's to a relative 1e-12
@@ -1208,12 +1275,17 @@ def _check_fisher(problem: CoreProblem, ps: Any, x: np.ndarray, fisher: Any) -> 
 
 #: sbmlsim's distance of a parameter "at a bound" in a Laplace posterior, of the width of its bounds on x's scale
 #: (measured: at 1e-3 of the width, not at 1.1e-3, on log10 widths 5 and 2 and linear widths 5 and 50)
+# Matches the compiled sbmlsim-core 0.99.0 (MIT; no source read): value measured on invented problems.
 _AT_BOUND = 1e-3
 
 #: the 0.975 quantile of the standard normal (SciPy's ``norm.ppf(0.975)``; the 95 % interval of sbmlsim's problems)
+# SciPy's (BSD-3-Clause) `scipy.stats.norm.ppf(0.975)`, the quantile the problems of sbmlsim-core 0.99.0 (MIT, compiled)
+# use: measured on invented problems.
 _Z95 = 1.959963984540054
 
 
+# Matches the compiled sbmlsim-core 0.99.0 (MIT; no source read): the rule measured on invented problems, the two
+# messages copied verbatim from its output; reimplemented.
 def _laplace_problems(problem: CoreProblem, x: np.ndarray, sd: np.ndarray) -> list[str]:
     """sbmlsim's problems of a Laplace posterior, in its words: a parameter within ``_AT_BOUND`` of the width of its
     bounds (on x's scale) of a bound, else one whose 95 % interval reaches past a bound."""
@@ -1228,9 +1300,12 @@ def _laplace_problems(problem: CoreProblem, x: np.ndarray, sd: np.ndarray) -> li
 
 
 #: sbmlsim's relative step of the prior's Hessian in its Laplace posterior (``sbmlsim.fit.posterior.PRIOR_STEP``)
+# The value of sbmlsim 0.84.0 (MIT) `fit/posterior.py:PRIOR_STEP`, read from its Python source.
 _PRIOR_STEP = 1e-4
 
 
+# Rust's `{:e}` as the messages of the compiled sbmlsim-core 0.99.0 (MIT; no source read) show it: measured on invented
+# matrices; reimplemented.
 def _rust_exp(v: float) -> str:
     """``v`` as Rust's ``{:e}`` writes it (sbmlsim-core's matrix checks): the shortest digits in scientific notation,
     the exponent without a sign for positive powers and without padding (``5e0``, ``1.5560338499590869e3``,
@@ -1250,6 +1325,10 @@ def _rust_exp(v: float) -> str:
     return f"{sign}{mantissa}e{e}"
 
 
+# The first checks and their classes are sbmlsim 0.84.0's (MIT) `fit/fisher.py:FisherInformation.to_dict` and
+# `_fingerprint` (reimplemented from reading its Python source); then `fisher_decomposition` of the compiled
+# sbmlsim-core 0.99.0 (MIT; no source read): rule measured on invented matrices, messages copied verbatim from its
+# output; reimplemented.
 def _check_fisher_matrix(fisher: Any) -> np.ndarray:
     """sbmlsim's checks of the matrix of a Fisher information given to ``posterior_laplace``, which it makes first
     (``FisherInformation.to_dict``: sbmlsim-core's ``fisher_decomposition``; measured on 90 matrices): a square matrix
@@ -1284,6 +1363,9 @@ def _check_fisher_matrix(fisher: Any) -> np.ndarray:
     return a
 
 
+# Matches `stats_posterior_laplace` of the compiled sbmlsim-core 0.99.0 (MIT; no source read): stencil, supports and
+# refusal measured on invented problems, the message copied verbatim from its output; reimplemented. The step is sbmlsim
+# 0.84.0's `PRIOR_STEP`.
 def _laplace_prior_points(problem: CoreProblem, x_libm: np.ndarray) -> None:
     """sbmlsim's refusal of a Laplace posterior whose prior is not defined where its Hessian is taken (sbmlsim-core
     0.99's ``stats_posterior_laplace``, measured on invented problems: every refusal and its message).
@@ -1348,6 +1430,8 @@ def _laplace_prior_points(problem: CoreProblem, x_libm: np.ndarray) -> None:
                     "be computed.")
 
 
+# The fields after sbmlsim 0.84.0 (MIT) `fit/posterior.py:ParameterPosterior`, `write` as its `write` (JSON, indent 2, a
+# newline), read from its Python source.
 @dataclass
 class LaplacePosterior:
     """sbmlsim's ``posterior_laplace`` result as PhosKinTime reads it: ``pids``, ``mean`` (x, on the parameter
@@ -1369,6 +1453,8 @@ class LaplacePosterior:
         return p
 
 
+# Matches `stats_posterior_laplace` of the compiled sbmlsim-core 0.99.0 (MIT; no source read): the rank test measured on
+# matrices of known spectrum; reimplemented.
 def _unconstrained(precision: np.ndarray, pids: Sequence[str], rank_tolerance: float) -> list[list[str]]:
     """sbmlsim's rank test of a Laplace precision (sbmlsim-core's ``stats_posterior_laplace``, measured on matrices
     of known spectrum): the eigenvalues of the precision itself, not equilibrated; an eigenvalue not above
@@ -1387,6 +1473,9 @@ def _unconstrained(precision: np.ndarray, pids: Sequence[str], rank_tolerance: f
     return out
 
 
+# The signature of sbmlsim 0.84.0 (MIT) `fit/posterior.py:posterior_laplace` (read from its Python source); its order of
+# checks measured on invented problems, from the compiled sbmlsim-core 0.99.0 (MIT; no source read); reimplemented on
+# the core.
 def posterior_laplace(problem: CoreProblem, settings: Any, ps: Any, *, fisher: Any = None, step: float | None = None,
                       rank_tolerance: float | None = SBMLSIM_RANK_TOLERANCE,
                       n_cores: int | None = None) -> LaplacePosterior:
@@ -1436,6 +1525,8 @@ def posterior_laplace(problem: CoreProblem, settings: Any, ps: Any, *, fisher: A
         precision = given + (precision - np.asarray(lap["fisher"], dtype=float))
     weak = _unconstrained(precision, problem.pids, tol)
     if weak:
+        # The message text is copied verbatim from the output of sbmlsim 0.84.0, made by the compiled sbmlsim-core
+        # 0.99.0 (MIT; no source read) (measured on invented problems).
         raise UnconstrainedError(
             f"'{problem.opid}': the data and the priors do not constrain {len(weak)} direction(s) of the parameters, "
             f"of {weak}; the posterior is the uniform prior of the bounds there, which the Laplace approximation "
