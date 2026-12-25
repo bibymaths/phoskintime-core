@@ -1051,3 +1051,189 @@ def test_masked_values_inside_lists_and_string_algorithms_are_refused():
             p.start_values(2, algorithm, SamplingType.START)
     assert [v.tolist() for v in p.start_values(2, OptimizationAlgorithmType.LEAST_SQUARE, SamplingType.START)] == [
         [0.5], [0.5]]
+
+
+# --- fifth review: sbmlsim's prior-Hessian refusal, interior optimizers, the uniform row's quotient, fisher, opid ---
+_UNDEF = "The prior is not defined at [{}], its Hessian cannot be computed."
+
+#: sbmlsim 0.84.0's posterior_laplace of flat_prior_document(a, b) (PEtab v2, posterior, rtol 1e-12) on the
+#: parameter_scale given, measured outside the tests: per x, None (a posterior) or the value its refusal names;
+#: around the switch where its moved stencil (h = 1e-4 max(1, |x|)) reaches the bound
+SBMLSIM_LAPLACE_EDGES = {
+    (0.05, 3.0, "LOG10"): {0.4771212547196625: "3.0000000000000004", 0.4770712547196625: "3.0000000000000004",
+                           0.4770212547196625: "3.0000000000000004", 0.47702125471966245: None,
+                           0.4769212547196625: None},
+    (0.003, 0.4, "LOG10"): {-2.522878745280338: "0.0029999999999999983", -2.5227526013430737: "0.0029999999999999983",
+                            -2.5226264826320746: "0.0029999999999999983", -2.522626482632074: None,
+                            -2.5223741695312816: None},
+    (0.3, 30.0, "LOG"): {3.4011973816621555: "30.000000000000004", 3.4008572959325623: "30.000000000000004",
+                         3.400857295932562: None, 3.400517142185823: None},
+    (0.003, 0.4, "LOG"): {-5.809142990314028: "0.002999999999999999", -5.808562134100618: "0.002999999999999999",
+                          -5.808562134100617: None},
+    # sbmlsim's own libm reads exp(ln ub) as 3.0 here: no refusal, though its residuals have density 0 at ub
+    (0.05, 3.0, "LOG"): {1.0986122886681098: None, 1.0985024384242676: None},
+}
+
+#: the same for uniform priors exactly at the bounds (one_state_document(scale, lo, hi, uniform(lo, hi))): libm's round
+#: trip of a bound can leave [a, b] (no clipping into the bounds)
+SBMLSIM_LAPLACE_EXACT = {
+    (0.0005, 5.0, "LOG10"): {-3.3010299956639813: "0.0004999999999999999", -3.300864944164198: "0.0004999999999999999",
+                             -3.3003697896648485: None, 0.6989700043360189: "5.000000000000001",
+                             0.6988049528362357: None},
+    (0.0025, 3.0, "LOG10"): {-2.6020599913279625: "0.002499999999999999", -2.601539579329697: None,
+                             0.47712125471966244: None},
+    (0.0002, 2.0, "LOG"): {-8.517193191416238: "0.00019999999999999985", -8.515489752777954: None,
+                           0.6931471805599453: None},
+    (0.0006, 4.0, "LOG"): {-7.418580902748128: "0.0005999999999999997", -7.417097186567578: None},
+}
+
+
+def _with_k3(doc: dict, prior: dict | None, lower: float = 0.0005, upper: float = 5.0, scale: str = "log") -> dict:
+    """``doc`` with a third parameter k3, estimated, which the model does not use."""
+    doc["model"]["constants"].append({"id": "k3", "value": 0.5})
+    doc["parameters"].append({"id": "k3", "scale": scale, "lower": lower, "upper": upper, "nominal": 0.5,
+                              "estimate": True, "prior": prior, "init_prior": None})
+    return doc
+
+
+def _laplace_outcome(p, settings, x) -> str | None:
+    try:
+        backend.posterior_laplace(p, settings, {pid: float(v) for pid, v in zip(p.pids, p.from_scale(x))})
+    except backend.PriorUndefinedError as e:
+        assert isinstance(e, ValueError)
+        return str(e)
+    return None
+
+
+def test_laplace_refuses_where_sbmlsims_prior_stencil_reaches_density_0():
+    for table, make in ((SBMLSIM_LAPLACE_EDGES, flat_prior_document),
+                        (SBMLSIM_LAPLACE_EXACT, lambda a, b: one_state_document(
+                            "log", a, b, prior={"type": "uniform", "parameters": [a, b]}))):
+        for (a, b, scale), points in table.items():
+            s = dataclasses.replace(TIGHT, parameter_scale=scale)
+            p = load_core(make(a, b), s, scales="sbmlsim")[0]
+            for x, value in points.items():
+                assert _laplace_outcome(p, s, [x]) == (None if value is None else _UNDEF.format(value)), (a, b, x)
+    # the uniform prior of the bounds of an estimated parameter without a prior (petab1to2), named with the others'
+    # values at sbmlsim's moved centre; parameter by parameter, upper side first
+    doc = _with_k3(one_state_document("lin", 0.0, 5.0, prior={"type": "normal", "parameters": [0.4, 0.2]}), None)
+    p = load_core(doc, TIGHT, scales="sbmlsim")[0]
+    for k3, value in ((0.0005, "0.5, 0.0004999999999999999"), (5.0, "0.5, 5.000000000000001")):
+        assert _laplace_outcome(p, TIGHT, p.to_scale([0.5, k3])) == _UNDEF.format(value)
+    with pytest.raises(backend.UnconstrainedError):  # sbmlsim's next error there: k3 is not constrained
+        backend.posterior_laplace(p, TIGHT, {"k": 0.5, "k3": 0.5})
+    doc = _with_k3(flat_prior_document(0.05, 3.0), None)
+    p = load_core(doc, TIGHT, scales="sbmlsim")[0]
+    for x, value in (([0.0, 0.6989200043360189], "1.0, 5.000000000000001"),
+                     ([0.0, -3.300864944164198], "1.0, 0.0004999999999999999"),
+                     ([0.4770712547196625, -3.300864944164198], "3.0000000000000004, 0.0005003801705771692"),
+                     ([0.4770712547196625, 0.6989200043360189], "3.0000000000000004, 4.998848839990783"),
+                     ([-1.301029995663981, 0.6989700043360189], "0.05001498090519481, 5.000000000000001"),
+                     ([-1.3009649441641977, 0.6989700043360189], "0.05001498015603735, 5.000000000000001")):
+        assert _laplace_outcome(p, TIGHT, x) == _UNDEF.format(value), x
+    # no prior on any estimated parameter, or the likelihood: sbmlsim has no prior to differentiate
+    none = one_state_document("log", 0.0005, 5.0)
+    none["parameters"][0]["prior"] = None
+    for doc, s in ((none, TIGHT),
+                   (one_state_document("log", 0.0005, 5.0, prior={"type": "uniform", "parameters": [0.0005, 5.0]}),
+                    dataclasses.replace(TIGHT, objective=ObjectiveType.LIKELIHOOD))):
+        p = load_core(doc, s, scales="sbmlsim")[0]
+        assert _laplace_outcome(p, s, p.core.bounds[0]) is None
+
+
+def test_laplace_at_the_ptrf_map_next_to_a_bound_of_density_0_is_refused():
+    """PhosKinTime's path: the core's fit ends one ulp inside the bound (the optimum beyond it), where sbmlsim's
+    moved stencil reaches the bound and its Laplace posterior refuses; so does the backend's."""
+    doc = flat_prior_document(0.05, 3.0)
+    doc["measurements"] = [{"observable": "oA", "time": t, "value": y} for t, y in ((0.5, 0.05), (1.0, 0.002), (2.0, 0.0))]
+    p = load_core(doc, TIGHT, scales="sbmlsim")[0]
+    out = p.fit([[1.0]])["starts"][0]
+    assert 0.0 < p.core.bounds[1][0] - out["x"][0] < 1e-4  # within sbmlsim's step h of the bound
+    with pytest.raises(backend.PriorUndefinedError, match=r"not defined at \[3\.0000000000000004\]"):
+        backend.posterior_laplace(p, TIGHT, ParameterSetLike(sid="map", values=out["values"]))
+
+
+def test_optimizers_which_can_end_on_a_bound_of_density_0_are_refused(monkeypatch):
+    doc = flat_prior_document(0.05, 3.0)
+    doc["measurements"] = [{"observable": "oA", "time": t, "value": y} for t, y in ((0.5, 0.05), (1.0, 0.002), (2.0, 0.0))]
+    p = load_core(doc, TIGHT, scales="sbmlsim")[0]
+    for name in ("lbfgsb", "tnc", "blm"):
+        with pytest.raises(_core.UnsupportedError, match=f"optimizer '{name}'.*density is 0 at a bound"):
+            p.fit([[1.0]], optimizer=name)
+        with pytest.raises(_core.UnsupportedError, match=f"optimizer '{name}'"):
+            p.fit_start([1.0], optimizer=name)
+    for name in ("ptrf", "trf"):
+        assert p.fit([[1.0]], optimizer=name)["starts"][0]["x"][0] < p.core.bounds[1][0]
+    lik = load_core(doc, dataclasses.replace(TIGHT, objective=ObjectiveType.LIKELIHOOD), scales="sbmlsim")[0]
+    normal = load_core(one_state_document("log10"), TIGHT, scales="sbmlsim")[0]  # a posterior without such a bound
+    for q in (lik, normal):
+        for name in ("lbfgsb", "tnc", "blm"):
+            assert q.fit([[0.5]], optimizer=name)["starts"] and q.fit_start([0.5], optimizer=name)["x"].size == 1
+    # the guard: a result exactly on the bound (which ptrf and trf cannot give) raises rather than report the core's cost
+    xu = p.core.bounds[1][0]
+    real = p._objective_problem()
+
+    class EndsOnTheBound:
+        def fit(self, x0, **kw):
+            out = real.fit(x0, **kw)
+            out["starts"][0]["x"] = np.array([xu])
+            return out
+
+    monkeypatch.setattr(p, "_objective_problem", lambda: EndsOnTheBound())
+    with pytest.raises(_core.CoreError, match="ended exactly at the bound"):
+        p.fit([[1.0]])
+
+
+#: sbmlsim 0.84.0's Jacobian of the uniform row of flat_prior_document(a, b) where its forward step lands exactly on
+#: the bound (x + δ == ub, δ = 1e-3 max(1, |x|)), one ulp beside it (backward step, -0.0) and at the bounds
+SBMLSIM_UNIFORM_QUOTIENT = {
+    (0.05, 3.0, "LOG10"): {0.4761212547196625: 998221.3459187623, 0.47612125471966243: 0.0,
+                           0.47612125471966255: -0.0, 0.4771212547196625: 998221.3459187623},
+    (0.3, 30.0, "LOG"): {3.3977995820800753: 293487.0935053188, 3.397799582080075: 0.0, 3.3977995820800757: -0.0,
+                         3.4011973816621555: 293193.89960571314},
+    (0.003, 0.4, "LOG10"): {-2.522878745280338: -395976.2243305882, -2.5203583868934443: 0.0},
+    (0.003, 0.4, "LOG"): {-5.809142990314028: -171970.28919165864, -5.803339650663364: 0.0},
+    (0.05, 3.0, "LOG"): {1.0975147738942155: 909528.8461374063, 1.0975147738942153: 0.0, 1.0975147738942157: -0.0,
+                         1.0986122886681098: 908620.2259114949},
+    # no bound of density 0: sbmlsim's row is constant (Jacobian 0); the backend adds no row for it
+    (0.002, 20.0, "LOG10"): {-2.6989700043360187: 0.0, -2.696273730605414: 0.0},
+}
+
+
+def test_the_uniform_rows_jacobian_is_sbmlsims_difference_quotient():
+    for (a, b, scale), points in SBMLSIM_UNIFORM_QUOTIENT.items():
+        p = load_core(flat_prior_document(a, b), dataclasses.replace(TIGHT, parameter_scale=scale), scales="sbmlsim")[0]
+        for x, want in points.items():
+            jac = p.optimizer_jacobian([x])
+            got = jac[3, 0] if p._uniform else 0.0
+            assert jac.shape[0] == 3 + (1 if p._uniform else 0)
+            assert got == want and math.copysign(1.0, got) == math.copysign(1.0, want), (a, b, x, got)
+
+
+#: sbmlsim 0.84.0's posterior_laplace of one_state_document("log10") (PEtab v2, posterior, rtol 1e-12) at k = 0.48
+#: with a fisher given: its sd with its own fisher, with that matrix doubled, and with the fisher taken on LOG
+SBMLSIM_GIVEN_FISHER = {"as is": 0.04313198371, "doubled": 0.0305558162, "LOG": 0.09776257947}
+
+
+def test_a_given_fishers_matrix_is_used_as_sbmlsim_uses_it():
+    p = load_core(one_state_document("log10"), TIGHT, scales="sbmlsim")[0]
+    ps = ParameterSetLike(sid="p", values={"k": 0.48})
+    f = backend.fisher_information(p, TIGHT, ps)
+    fl = backend.fisher_information(p, dataclasses.replace(TIGHT, parameter_scale="LOG"), ps)
+    for name, g in (("as is", f), ("doubled", dataclasses.replace(f, matrix=2 * f.matrix)), ("LOG", fl)):
+        post = backend.posterior_laplace(p, TIGHT, ps, fisher=g)
+        assert post.standard_deviations[0] == pytest.approx(SBMLSIM_GIVEN_FISHER[name], rel=1e-8), name
+        assert post.document["covariance"] == post.covariance.tolist()
+    with pytest.raises(_core.InputError, match="Fisher matrix given is"):
+        backend.posterior_laplace(p, TIGHT, ps, fisher=dataclasses.replace(f, matrix=np.eye(2)))
+
+
+def test_load_petab_names_the_problem_as_sbmlsim(tmp_path):
+    d = tmp_path / "petab"
+    write_petab_v1(d)
+    p = backend.load_petab(d)[0]
+    assert p.opid == backend.SBMLSIM_PETAB_OPID == "PetabExperiment"
+    with pytest.raises(backend.FisherMismatchError, match="^'PetabExperiment': the Fisher information"):
+        backend.posterior_laplace(p, None, {"k": 0.48}, fisher=backend.fisher_information(p, None, {"k": 0.5}))
+    (d / "problem.yaml").write_text("id: mine\n" + (d / "problem.yaml").read_text())
+    assert backend.load_petab(d)[0].opid == "mine" and backend.load_petab(d, opid="given")[0].opid == "given"
