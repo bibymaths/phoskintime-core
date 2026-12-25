@@ -9,7 +9,7 @@
   "atol": 1e-12,
   "goldens": "<phoskintime-v074>, read at run time"
  },
- "commit": "ac29ad6",
+ "commit": "d9fc0ea",
  "core_binary_sha256": "2b464ec2499d207f643c3adda7bb5d99993f079fde2db3fdbfa447c7d31ebd1b",
  "goldens_the_rerun_does_not_reproduce (worst rel vs the stored file, 1e-6)": {
   "v0_7_1/sequential/observables.json": 1.0914165332164895e-06,
@@ -7575,6 +7575,7 @@
     },
     "note": "bit hashes: no size of the difference"
    },
+   "theta_bits_equal_to_golden": true,
    "case": "prior_groups:distributive"
   },
   {
@@ -7631,6 +7632,7 @@
      }
     }
    },
+   "theta_bits_equal_to_golden": true,
    "case": "prior_groups:distributive"
   },
   {
@@ -7759,6 +7761,7 @@
      }
     }
    },
+   "theta_bits_equal_to_golden": true,
    "case": "prior_groups:distributive"
   },
   {
@@ -7889,6 +7892,7 @@
      }
     }
    },
+   "theta_bits_equal_to_golden": true,
    "case": "prior_groups:distributive"
   },
   {
@@ -8041,6 +8045,7 @@
      }
     }
    },
+   "theta_bits_equal_to_golden": true,
    "case": "prior_groups:distributive"
   },
   {
@@ -8193,6 +8198,7 @@
      }
     }
    },
+   "theta_bits_equal_to_golden": true,
    "case": "prior_groups:distributive"
   },
   {
@@ -8297,6 +8303,7 @@
      }
     }
    },
+   "theta_bits_equal_to_golden": true,
    "case": "prior_groups:distributive"
   },
   {
@@ -8336,6 +8343,7 @@
      }
     }
    },
+   "theta_bits_equal_to_golden": true,
    "case": "prior_groups:distributive"
   },
   {
@@ -8381,6 +8389,7 @@
      }
     }
    },
+   "theta_bits_equal_to_golden": true,
    "case": "prior_groups:distributive"
   },
   {
@@ -8509,6 +8518,7 @@
      }
     }
    },
+   "theta_bits_equal_to_golden": true,
    "case": "prior_groups:distributive"
   },
   {
@@ -8637,6 +8647,7 @@
      }
     }
    },
+   "theta_bits_equal_to_golden": true,
    "case": "prior_groups:distributive"
   },
   {
@@ -8789,6 +8800,7 @@
      }
     }
    },
+   "theta_bits_equal_to_golden": true,
    "case": "prior_groups:distributive"
   },
   {
@@ -8917,6 +8929,7 @@
      }
     }
    },
+   "theta_bits_equal_to_golden": true,
    "case": "prior_groups:distributive"
   },
   {
@@ -8938,6 +8951,7 @@
      }
     }
    },
+   "theta_bits_equal_to_golden": true,
    "case": "prior_groups:distributive"
   },
   {
@@ -9066,6 +9080,7 @@
      }
     }
    },
+   "theta_bits_equal_to_golden": true,
    "case": "prior_groups:distributive"
   },
   {
@@ -9218,6 +9233,7 @@
      }
     }
    },
+   "theta_bits_equal_to_golden": true,
    "case": "prior_groups:distributive"
   },
   {
