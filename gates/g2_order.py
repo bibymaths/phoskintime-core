@@ -19,6 +19,9 @@ Problems: the finished study runs under ``--baselines`` (a copy in ``--work`` is
 every golden model of PhosKinTime that can be exported (``tests/golden``, ``tests/fixtures/multicondition_golden``,
 ``sim/golden``). One process per problem.
 
+A golden problem the core refuses by name has no core order: its outcome is ``refused`` (listed, not a pass; its
+plan model's states are still compared). The status is over the problems the core can load.
+
 The result file holds counts, positions and SHA-256 of the name lists: no names, no values, no local paths.
 
 Run (reference Python, after ``cargo build --release -p pkt-cli``)::
@@ -55,7 +58,8 @@ ROW_CASES = (*FAMILIES, "methylation_me1", "methylation_me2_relative", "combinat
 
 PROBE_MAIN = r'''
 use pktcore::problem::Problem;
-use pktcore::Compiled;
+use pktcore::rk::Method;
+use pktcore::{Compiled, SimOptions};
 use serde_json::{json, Value};
 
 fn main() {
@@ -78,6 +82,24 @@ fn main() {
             Err(e) => json!({"error": e.to_string()}),
             Ok(c) => json!({"states": c.state_ids, "assignments": c.assign_ids}),
         },
+        // residuals and terms at x (a[3]: {id: value} or "-" for the nominal values), rtol a[4], atol a[5]
+        "eval" => {
+            let p = Problem::from_json(&text).expect("problem");
+            let x = if a[3] == "-" {
+                p.x_nominal()
+            } else {
+                let v: Value = serde_json::from_str(&std::fs::read_to_string(&a[3]).expect("x")).expect("JSON");
+                p.est.iter().map(|&i| v[&p.params[i].id].as_f64().expect("x lacks a parameter")).collect()
+            };
+            let o = SimOptions { rtol: a[4].parse().unwrap(), atol: a[5].parse().unwrap(), method: Method::Sdirk4,
+                                 ..Default::default() };
+            match p.evaluate(&x, &o) {
+                Err(e) => json!({"error": e.to_string()}),
+                Ok(e) => json!({"residuals": e.residuals, "data_cost": e.data_cost, "prior_cost": e.prior_cost,
+                                "nll": e.nll, "data_by_observable": e.data_by_obs,
+                                "log_det_l": p.correlated.as_ref().map_or(0.0, |c| c.log_det_l)}),
+            }
+        }
         // rates and state Jacobian at the points of a[3]: [{"t": t, "y": [by state id order of the core]}]
         "rhs" => {
             let c = Compiled::from_json(&text).expect("compile");
@@ -307,8 +329,10 @@ def order_case(case: str, work: Path, exe: Path, stored: str) -> dict:
         checks["states (golden rhs.json)"] = compare_names(got["states"], rhs["state_map"])
         checks["parameters (golden bounds.json)"] = compare_names(
             [strip_ln(q["id"]) for q in got["parameters"]], [nm[n] for n in bounds["parameter_names"]])
+    refused = str(rec.get("core_import", "") or rec.get("core_load", "")).startswith("refused")
     rec["outcome"] = ("fail" if not all(c["equal"] for c in checks.values())
-                      else "pass" if {"states", "parameters", "observables"} <= set(checks) else "not run")
+                      else "pass" if {"states", "parameters", "observables"} <= set(checks)
+                      else "refused" if refused else "not run")
     return rec
 
 
