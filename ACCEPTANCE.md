@@ -32,7 +32,8 @@ sbmlsim-core 0.99.0, libroadrunner 2.12.0 (`.ref-env`). libroadrunner is the ref
   successive columns agree to 1e-7 relative (2-norm), at most 20 halvings; a column that does not converge is
   reported as such and counts as a fail of the check, not a pass.
 - State, parameter and observable order: exactly equal (names and positions) to PhosKinTime's.
-- Goldens: PhosKinTime's goldens reproduced at the G2 tolerance.
+- Goldens: PhosKinTime's goldens reproduced at the G2 tolerance. Reference (owner amendment 2026-12-25, below):
+  PhosKinTime v0.7.4 itself, run on each golden's inputs; the stored golden files are a diagnostic.
 
 ## G3 — fits
 
@@ -94,6 +95,18 @@ earlier measurement stays on record.
   stretches (measured, issue #9).
 - 2026-12-24, **owner decision**: just before the release, simulation without a fit (`SimOptions`, `pktcore-run`)
   defaults to KenCarp5 as well; G1 is then rerun with that default for the release's result files.
+- 2026-12-25, **owner decision** (G2 goldens; made after the first run, `gates/results/g2_goldens.json` at `da50278`:
+  69 pass, 5 fail, 5 refused): the reference of every golden is PhosKinTime v0.7.4 itself, as for G1, applied to
+  every golden of a kind, not only the failing values:
+  - values that depend on an integration (trajectories, predictions, observables, and objective terms computed
+    from them): v0.7.4's own code on the golden's inputs at rtol = atol = 1e-12;
+  - values from v0.7.4's derivative code (the rhs Jacobian): v0.7.4's own code on the golden's inputs;
+  - prior terms: the prior term of v0.7.4's objective (what the fit minimises), not `Prior.term`, which under mean
+    aggregation divides by the number of free parameters where the objective divides by all (`fit/priors.py`
+    vs `fit/objective_np.py`; recorded in `docs/INTEGRATION.md`).
+  Unchanged: 1e-6 relative per value (`max(|ref|, 1e-300)`), the core at rtol = atol = 1e-10, refused is not a
+  pass. Where v0.7.4 rerun reproduces a stored golden that the core misses, the fail stands. The comparison with
+  the stored goldens stays in the result file, beside the verdict.
 - 2026-12-25, **owner decision** (replacing the same day's first answer, basin's TRF): the fit optimizer default is
   pkt-trf (`ptrf`), because it is faster; one start's convergence missing on G3 is accepted for the default. Its G3
   (`gates/results/g3_fit_ptrf.json`, dense and structured) passes 7 of 8 and fails k1_combinatorial on the rate
