@@ -28,6 +28,25 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
   best); owner decision. The same G3 with basin's TRF on that binary (`2b8f06d`): all 160 fits bit-identical to
   `ba03b67`'s (before shared lanes), all pass. Phase 2: a block-angular QR on the Jacobian's exact zeros (per-protein
   factorisations, one per lane) and the secular equation from structured factorisations instead of the SVD of R.
+- pkt-trf phase 2 (branch `worktree-agent-ad83b8b2391fafaf8`, `Options::structure` Auto (default) / Dense /
+  Forced; pkt-fit `FitOptions::ptrf_structure`, `pktcore fit --ptrf-structure`): a block-angular `J_aug` (blocks
+  and global columns from the exact zeros of J, global columns chosen by a flop estimate, cached per sparsity
+  pattern) is factored by a Householder QR per block and of the global rows, a one-sided Jacobi SVD per block
+  triangle (4 blocks per AVX2 batch; portable for wasm32; batched = alone and AVX2 = fused portable, bit for bit),
+  and SciPy's subproblem on that structure (an `n_g x n_g` Schur complement per alpha); used only when full rank is
+  certain from rigorous singular-value bounds, else that iteration is dense, bit for bit as before (22 SciPy
+  fixtures unchanged). Structured vs dense: 15560 + 4720 subproblems (p, alpha within a priori tolerances,
+  n_iter equal), 80 whole runs and a 3000-problem fuzz with equal status / nfev / njev / iterations / active set,
+  cost within 4.5e-14. Factor + one subproblem, one thread, pinned, median: k1s10 1.076 -> 0.090 ms (11.9x),
+  k1 6.799 -> 0.275 ms (24.7x); synthetic blocks of 6, m = 4n, 1 / 8 global: n 200 20.7 / 21.5 -> 0.45 / 0.77 ms,
+  n 500 238 / 271 -> 1.77 / 2.60 ms, n 1000 2209 / 2262 -> 5.50 / 7.18 ms, n 1500 7155 / 9210 -> 11.1 / 13.4 ms.
+  k1s10 fit (`--optimizer ptrf`, starts 0, 13, 3 runs each, a loaded machine): auto 1.740-1.767 s vs dense
+  2.087-2.099 s, all factorisations structured; start 0 the same 132 iterations, cost within 2.9e-15; start 13
+  106 vs 118 iterations (rounding-level trajectory differences: dense with portable kernels takes 107), cost
+  within 1.7e-14. Dense gives the same bits as `6c9ca11` on this fit (x, cost, counts) and the same dense factor
+  time (k1s10 1.06 ms, k1 6.73 ms); its fit wall time is 3% higher (median of 5 interleaved runs 2.094 vs 2.033 s;
+  auto 1.746 s) with instructions +0.06% (callgrind, 30 evaluations): not explained, the factorisation is not it.
+  k1: no sbmlsim runs folder under `runs/g2`, not run.
 - globax (owner's JAX library, Apache-2.0, read at `1178d88`): no residual / Jacobian solver, so nothing replaces
   TRF. Taken (2026-12-25), each additive (no existing result changes):
   - distinct multistart optima (`pkt_fit::optima`, `aa71e46`; `optima` / `unconverged_starts` in `pktcore fit`):
