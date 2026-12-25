@@ -84,7 +84,12 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
     1.148 -> 1.140 s (loaded machine).
   - `5e0ceb9` eval_at as one concatenated tape (time tape, every block's value and post tapes; 41 calls -> 1).
     2,784.4M -> 2,753.4M; 1.134 -> 1.120 s.
-  Since the wide code: 3,342.4M -> 2,753.4M (-17.6%); since before it 3,729.9M (-26.2%); wall 1.355 -> 1.120 s. A review of the six
+  Since the wide code: 3,342.4M -> 2,753.4M (-17.6%); since before it 3,729.9M (-26.2%); wall 1.355 -> 1.120 s.
+  - Review of 3eb237c..a87690f (2026-12-25): no high or medium finding; bits and every new unsafe precondition
+    verified. Its low points done in `8c9fc30` (N bound of the small LU, JIT doc and dead shims, `lanes::runs_code`
+    tested by `jit_switch`, MAX_PRED pinned, factor_dense assert; Ir unchanged) and `ff89323` (golden bit hashes,
+    12 cases, equal at 3ed1f0c and now; mutation-checked: the broadcast solve's and the small factors' last bits
+    are seen, the Newton corrections' last bits round away). A review of the six
   commits is running. Left: `Work<8>` per Jacobian zeroes its buffers (~1.5%); the sweep's jac x dr loop
   (51M), its per-stage register broadcast (55M); `run`'s per-call checks (~65M over ~9M tape calls);
   `eval_at::<1>` (104M) and `seed_tan_stage::<8>` (63M) per stage.
