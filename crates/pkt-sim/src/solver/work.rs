@@ -31,9 +31,127 @@ pub(crate) fn splat<const W: usize>(v: f64) -> [f64; W] {
     [v; W]
 }
 
+static POISON_WORK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Test hook: with `on`, every buffer of a new or reused [`Work`] is NaN (the literals aside) instead of 0 or what
+/// the last run left, so a result that read a buffer entry before writing it would differ (`tests/work_poison.rs`).
+/// The reuse of [`Compiled::take_work`] rests on that never happening.
+pub fn poison_work(on: bool) {
+    POISON_WORK.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn poisoned() -> bool {
+    POISON_WORK.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// The most work buffers a [`WorkPool`] keeps (every lane width together).
+const POOL_MAX: usize = 64;
+
+/// The work buffers of finished runs of one [`Compiled`], of every lane width: [`Compiled::take_work`] takes one and
+/// gives it back when the run ends, so a run does not allocate and zero its buffers (register file, stages, factors)
+/// again. A clone of the model starts with an empty pool.
+#[derive(Default)]
+pub(crate) struct WorkPool(std::sync::Mutex<Vec<Box<dyn std::any::Any + Send>>>);
+
+impl Clone for WorkPool {
+    fn clone(&self) -> Self {
+        WorkPool::default()
+    }
+}
+
+impl std::fmt::Debug for WorkPool {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("WorkPool")
+    }
+}
+
+/// A [`Work`] of the pool, given back to it when dropped.
+pub(crate) struct Pooled<'a, const W: usize> {
+    c: &'a Compiled,
+    w: std::mem::ManuallyDrop<Work<W>>,
+}
+
+impl<const W: usize> std::ops::Deref for Pooled<'_, W> {
+    type Target = Work<W>;
+    #[inline(always)]
+    fn deref(&self) -> &Work<W> {
+        &self.w
+    }
+}
+
+impl<const W: usize> std::ops::DerefMut for Pooled<'_, W> {
+    #[inline(always)]
+    fn deref_mut(&mut self) -> &mut Work<W> {
+        &mut self.w
+    }
+}
+
+impl<const W: usize> Drop for Pooled<'_, W> {
+    fn drop(&mut self) {
+        // SAFETY: `w` is taken once, here, and not used after
+        let w = unsafe { std::mem::ManuallyDrop::take(&mut self.w) };
+        let mut p = self.c.pool.0.lock().unwrap_or_else(|e| e.into_inner());
+        if p.len() < POOL_MAX {
+            p.push(Box::new(w));
+        }
+    }
+}
+
 impl Compiled {
+    /// A [`Work`] for `W` lanes: one an earlier run gave back to the pool, else a new one ([`Compiled::work`]). A
+    /// reused one keeps the buffer values that run left (no computation reads a buffer entry before writing it;
+    /// [`poison_work`] tests that), with what `work` sets that runs rely on set again: the literals, no factors, the
+    /// counts at 0, no saved stages.
+    pub(crate) fn take_work<const W: usize>(&self) -> Pooled<'_, W> {
+        let got = {
+            let mut p = self.pool.0.lock().unwrap_or_else(|e| e.into_inner());
+            p.iter().position(|b| b.is::<Work<W>>()).map(|i| p.swap_remove(i))
+        };
+        let w = match got.and_then(|b| b.downcast::<Work<W>>().ok()) {
+            // the model's sizes (a model is not changed after compiling; checked anyway)
+            Some(b) if b.r.len() == self.regs.n as usize && b.lu.len() == self.blocks.len() => {
+                let mut w = *b;
+                self.reset_work(&mut w);
+                w
+            }
+            _ => self.work::<W>(),
+        };
+        Pooled { c: self, w: std::mem::ManuallyDrop::new(w) }
+    }
+
+    /// What `work` sets that a run relies on, for a reused [`Work`] (with [`poison_work`]: every buffer NaN first).
+    fn reset_work<const W: usize>(&self, w: &mut Work<W>) {
+        if poisoned() {
+            let nan = [f64::NAN; W];
+            for v in [&mut w.r, &mut w.y, &mut w.rr, &mut w.rhs, &mut w.yb] {
+                v.fill(nan);
+            }
+            for v in w.k.iter_mut().chain(w.lu.iter_mut()).chain(w.piv.iter_mut()) {
+                v.fill(nan);
+            }
+            w.col.fill(f64::NAN);
+            w.vals.fill(f64::NAN);
+        }
+        for &(reg, v) in &self.regs.literals {
+            w.r[reg as usize] = splat(v);
+        }
+        for f in &mut w.splu {
+            for l in f.iter_mut() {
+                *l = None;
+            }
+        }
+        w.have.fill(false);
+        w.g_fact.fill(0.0);
+        w.age.fill(0);
+        w.jac_evals = 0;
+        w.newton_iters = 0;
+        w.factor_secs = 0.0;
+        w.stage_save = None;
+    }
+
     pub(crate) fn work<const W: usize>(&self) -> Work<W> {
-        let mut r = vec![[0.0; W]; self.regs.n as usize];
+        let z = if poisoned() { f64::NAN } else { 0.0 };
+        let mut r = vec![[z; W]; self.regs.n as usize];
         for &(reg, v) in &self.regs.literals {
             r[reg as usize] = splat(v);
         }
@@ -41,20 +159,20 @@ impl Compiled {
         let nb = self.max_block;
         Work {
             r,
-            y: vec![[0.0; W]; ns],
-            k: vec![vec![[0.0; W]; ns]; NS],
-            rr: vec![[0.0; W]; ns],
-            rhs: vec![[0.0; W]; nb],
-            yb: vec![[0.0; W]; nb],
+            y: vec![[z; W]; ns],
+            k: vec![vec![[z; W]; ns]; NS],
+            rr: vec![[z; W]; ns],
+            rhs: vec![[z; W]; nb],
+            yb: vec![[z; W]; nb],
             lu: self
                 .blocks
                 .iter()
-                .map(|b| if b.sparse.is_none() { vec![[0.0; W]; b.states.len().pow(2)] } else { vec![] })
+                .map(|b| if b.sparse.is_none() { vec![[z; W]; b.states.len().pow(2)] } else { vec![] })
                 .collect(),
             piv: self
                 .blocks
                 .iter()
-                .map(|b| if b.sparse.is_none() { vec![[0.0; W]; b.states.len()] } else { vec![] })
+                .map(|b| if b.sparse.is_none() { vec![[z; W]; b.states.len()] } else { vec![] })
                 .collect(),
             splu: self.blocks.iter().map(|_| (0..W).map(|_| None).collect()).collect(),
             have: vec![false; self.blocks.len()],
@@ -63,8 +181,8 @@ impl Compiled {
             jac_evals: 0,
             newton_iters: 0,
             factor_secs: 0.0,
-            col: vec![0.0; nb],
-            vals: vec![0.0; self.blocks.iter().filter_map(|b| b.sparse.as_ref()).map(|s| s.pattern.row_idx().len()).max().unwrap_or(0)],
+            col: vec![z; nb],
+            vals: vec![z; self.blocks.iter().filter_map(|b| b.sparse.as_ref()).map(|s| s.pattern.row_idx().len()).max().unwrap_or(0)],
             stage_save: None,
         }
     }

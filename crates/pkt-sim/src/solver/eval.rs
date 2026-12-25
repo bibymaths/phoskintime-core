@@ -47,7 +47,7 @@ impl Compiled {
             })
             .collect();
         let mut res = self.simulate_changes::<W>(consts, changes, times, &inner, o)?;
-        let mut w = self.work::<W>();
+        let mut w = self.take_work::<W>();
         for (k, row) in res.values.iter_mut().enumerate() {
             for (i, &reg) in self.discrete_regs.iter().enumerate() {
                 w.r[reg as usize] = row[ns + i];
@@ -111,7 +111,7 @@ impl Compiled {
         consts: Option<&[[f64; W]]>,
         t0: f64,
     ) -> Result<Vec<[f64; W]>, CoreError> {
-        let mut w = self.work::<W>();
+        let mut w = self.take_work::<W>();
         self.start(&mut w, consts, t0)?;
         Ok(self.state_regs.iter().map(|&r| w.r[r as usize]).collect())
     }
@@ -129,7 +129,7 @@ impl Compiled {
             .steady
             .as_ref()
             .ok_or_else(|| CoreError::Input("the model has no steady_state start".into()))?;
-        let mut w = self.work::<W>();
+        let mut w = self.take_work::<W>();
         self.start(&mut w, consts, t0)?;
         let info = self.rest_state_settled(&mut w, spec.t_hold, spec.tol, t0);
         Ok((self.state_regs.iter().map(|&r| w.r[r as usize]).collect(), info))
