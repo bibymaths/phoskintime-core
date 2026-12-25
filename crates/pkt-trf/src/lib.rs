@@ -28,8 +28,12 @@
 //!
 //! The algorithm is SciPy's (BSD-3-Clause, notice in `LICENSE-SciPy`).
 
+#![deny(missing_docs)]
+
+pub mod block;
 pub mod common;
 pub mod factor;
+pub mod jacobi;
 pub mod kernels;
 mod trf;
 
@@ -63,11 +67,50 @@ pub struct Options {
     pub max_iter: usize,
     /// characteristic scale per parameter (`None`: ones)
     pub x_scale: Option<Vec<f64>>,
+    /// factorisation of the trust-region model (not in SciPy; default [`Structure::Auto`])
+    pub structure: Structure,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Options { ftol: 1e-8, xtol: 1e-8, gtol: 1e-8, max_nfev: None, max_iter: usize::MAX, x_scale: None }
+        Options {
+            ftol: 1e-8,
+            xtol: 1e-8,
+            gtol: 1e-8,
+            max_nfev: None,
+            max_iter: usize::MAX,
+            x_scale: None,
+            structure: Structure::Auto,
+        }
+    }
+}
+
+/// How the trust-region model is factored each outer iteration ([`factor`], [`block`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Structure {
+    /// on the block-angular structure of `J`'s exact zeros when it is worth it (at least [`block::AUTO_MIN_N`]
+    /// parameters, two blocks, a flop estimate below a quarter of the dense one) and full rank is certain; else
+    /// dense
+    #[default]
+    Auto,
+    /// always dense (the QR of `J_aug` and the SVD of `R`)
+    Dense,
+    /// on any block structure found whenever full rank is certain, worth it or not (tests and benchmarks)
+    Forced,
+}
+
+impl Structure {
+    /// `auto`, `dense` or `forced`.
+    pub fn name(self) -> &'static str {
+        match self {
+            Structure::Auto => "auto",
+            Structure::Dense => "dense",
+            Structure::Forced => "forced",
+        }
+    }
+    /// The structure choice with the [`Structure::name`] `s`.
+    pub fn from_name(s: &str) -> Option<Self> {
+        [Structure::Auto, Structure::Dense, Structure::Forced].into_iter().find(|c| c.name() == s)
     }
 }
 
@@ -157,6 +200,10 @@ pub struct Solution {
     pub iterations: usize,
     /// trial steps by kind: trust-region, reflected, Cauchy (diagnostics)
     pub step_kinds: [usize; 3],
+    /// factorisations on the block structure (diagnostics; [`Options::structure`])
+    pub structured_factorizations: usize,
+    /// dense factorisations, those after a structured subproblem solve gave up included (diagnostics)
+    pub dense_factorizations: usize,
 }
 
 /// The state after an outer iteration (SciPy's `callback` receives `x`, `cost`, `nit`, `nfev`).

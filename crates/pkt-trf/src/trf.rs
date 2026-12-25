@@ -191,6 +191,7 @@ fn finish(
     njev: usize,
     iterations: usize,
     step_kinds: [usize; 3],
+    factorizations: [usize; 2],
 ) -> Solution {
     let n = x.len();
     let mut active_mask = vec![0i8; n];
@@ -223,7 +224,31 @@ fn finish(
         njev,
         iterations,
         step_kinds,
+        dense_factorizations: factorizations[0],
+        structured_factorizations: factorizations[1],
     }
+}
+
+/// [`solve_lsq_trust_region`] on the iteration's factorisation; when a structured solve gives up, the iteration
+/// continues on the dense factorisation (`refactor`), counted in `kinds[0]`.
+#[allow(clippy::too_many_arguments)]
+fn solve_tr(
+    n: usize,
+    m: usize,
+    fac: &mut AugFactor,
+    refactor: &mut dyn FnMut(&mut AugFactor) -> Result<(), FactorError>,
+    delta: f64,
+    alpha: f64,
+    w: &mut Work,
+    kinds: &mut [usize; 2],
+) -> Result<f64, FactorError> {
+    if let Some((a, _)) = solve_lsq_trust_region(n, m, fac, delta, alpha, &mut w.p_h, &mut w.suf, &mut w.w) {
+        return Ok(a);
+    }
+    refactor(fac)?;
+    kinds[0] += 1;
+    let (a, _) = solve_lsq_trust_region(n, m, fac, delta, alpha, &mut w.p_h, &mut w.suf, &mut w.w).expect("dense solve");
+    Ok(a)
 }
 
 /// `trf_bounds`.
@@ -269,7 +294,8 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
     let mut alpha = 0.0f64;
     let mut stop: Option<Stop> = None;
     let mut iteration = 0usize;
-    let mut fac = AugFactor::new(m, n, true);
+    let mut fac = AugFactor::with_structure(m, n, true, o.structure);
+    let mut kinds = [0usize; 2];
     let mut w = Work::new(n, fac.k());
     let (mut d, mut diag_h, mut g_h, mut gv) = (vec![0.0; n], vec![0.0; n], vec![0.0; n], gv);
     let (mut x_new, mut f_new) = (vec![0.0; n], vec![0.0; m]);
@@ -305,12 +331,19 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
             stop = Some(Stop::Factor(e));
             break;
         }
+        kinds[fac.is_structured() as usize] += 1;
         let theta = py_max(0.995, 1.0 - g_norm);
 
         let mut actual_reduction = -1.0f64;
         while actual_reduction <= 0.0 && nfev < max_nfev {
-            let (a, _) = solve_lsq_trust_region(n, m, &fac, delta, alpha, &mut w.p_h, &mut w.suf, &mut w.w);
-            alpha = a;
+            let mut refactor = |fac: &mut AugFactor| fac.factor_dense(&j, &d, Some(&diag_h), &f);
+            alpha = match solve_tr(n, m, &mut fac, &mut refactor, delta, alpha, &mut w, &mut kinds) {
+                Ok(a) => a,
+                Err(e) => {
+                    stop = Some(Stop::Factor(e));
+                    break;
+                }
+            };
             for i in 0..n {
                 w.p[i] = d[i] * w.p_h[i];
             }
@@ -347,7 +380,7 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
             alpha *= delta / delta_new;
             delta = delta_new;
         }
-        if matches!(stop, Some(Stop::Intersect(_))) {
+        if matches!(stop, Some(Stop::Intersect(_)) | Some(Stop::Factor(_))) {
             break;
         }
         if actual_reduction > 0.0 {
@@ -370,7 +403,7 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
             break;
         }
     }
-    finish(x, cost, f_true, g, g_norm, lb, ub, true, o.xtol, stop, nfev, njev, iteration, step_kinds)
+    finish(x, cost, f_true, g, g_norm, lb, ub, true, o.xtol, stop, nfev, njev, iteration, step_kinds, kinds)
 }
 
 /// `trf_no_bounds`.
@@ -402,7 +435,8 @@ pub(crate) fn trf_no_bounds<P: Problem + ?Sized>(
     let mut alpha = 0.0f64;
     let mut stop: Option<Stop> = None;
     let mut iteration = 0usize;
-    let mut fac = AugFactor::new(m, n, false);
+    let mut fac = AugFactor::with_structure(m, n, false, o.structure);
+    let mut kinds = [0usize; 2];
     let mut w = Work::new(n, fac.k());
     let d = scale.to_vec();
     let mut g_h = vec![0.0; n];
@@ -430,10 +464,17 @@ pub(crate) fn trf_no_bounds<P: Problem + ?Sized>(
             stop = Some(Stop::Factor(e));
             break;
         }
+        kinds[fac.is_structured() as usize] += 1;
         let mut actual_reduction = -1.0f64;
         while actual_reduction <= 0.0 && nfev < max_nfev {
-            let (a, _) = solve_lsq_trust_region(n, m, &fac, delta, alpha, &mut w.p_h, &mut w.suf, &mut w.w);
-            alpha = a;
+            let mut refactor = |fac: &mut AugFactor| fac.factor_dense(&j, &d, None, &f);
+            alpha = match solve_tr(n, m, &mut fac, &mut refactor, delta, alpha, &mut w, &mut kinds) {
+                Ok(a) => a,
+                Err(e) => {
+                    stop = Some(Stop::Factor(e));
+                    break;
+                }
+            };
             let predicted_reduction = -evaluate_quadratic(&fac, &g_h, &w.p_h);
             step_kinds[0] += 1;
             for i in 0..n {
@@ -459,6 +500,9 @@ pub(crate) fn trf_no_bounds<P: Problem + ?Sized>(
             alpha *= delta / delta_new;
             delta = delta_new;
         }
+        if matches!(stop, Some(Stop::Factor(_))) {
+            break;
+        }
         if actual_reduction > 0.0 {
             std::mem::swap(&mut x, &mut x_new);
             std::mem::swap(&mut f, &mut f_new);
@@ -479,5 +523,5 @@ pub(crate) fn trf_no_bounds<P: Problem + ?Sized>(
             break;
         }
     }
-    finish(x, cost, f_true, g, g_norm, &[], &[], false, o.xtol, stop, nfev, njev, iteration, step_kinds)
+    finish(x, cost, f_true, g, g_norm, &[], &[], false, o.xtol, stop, nfev, njev, iteration, step_kinds, kinds)
 }
