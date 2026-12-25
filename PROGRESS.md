@@ -48,6 +48,12 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
   time (k1s10 1.06 ms, k1 6.73 ms); its fit wall time is 3% higher (median of 5 interleaved runs 2.094 vs 2.033 s;
   auto 1.746 s) with instructions +0.06% (callgrind, 30 evaluations): not explained, the factorisation is not it.
   k1: no sbmlsim runs folder under `runs/g2`, not run.
+- pkt-trf coverage (`ef93c98`, `4b8a765`): tests for blocks of every size up to `MAX_BLOCK` (64) and above, AVX2
+  batch boundaries, and a fuzz of the fallbacks (900 degenerate runs equal to dense bit for bit, 4964 fallen-back
+  factorisations; non-finite Jacobians; near-duplicate columns; structure lost mid-run); 38 tests pass. Bug found
+  and fixed: the dense path's faer SVD of R does not rescale, so Jacobians with entries above about 1e154 failed
+  (`NoConvergence`) and near 1e-200 gave wrong singular values; R is now scaled by a power of two when its largest
+  entry is outside 2^-400..2^400 (unchanged inside: all 20 k1s10 starts identical, structure auto and dense).
 - Sensitivities, same bits (`18f1ad6`): the tape at one lane on plain f64 (`eval1`), the one-lane LU on plain f64
   (`lu_factor1` / `lu_solve1`, bit for bit `lu_factor_lanes::<1>` on 400 matrices), the broadcast sensitivities
   copying per stage only the primal registers a stage can write (of 829 the tangent tapes read; a debug assertion
