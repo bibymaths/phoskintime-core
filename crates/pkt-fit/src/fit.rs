@@ -1,6 +1,9 @@
 //! Least-squares fits of a [`Problem`] with basin's trust-region-reflective solver (Coleman–Li, SciPy's dense
 //! TRF variant; owner decision 2026-12-23: the optimizer is basin's). Residuals and the Jacobian are the core's:
-//! the Jacobian from forward sensitivities with W directions on the lanes per sweep.
+//! the Jacobian from forward sensitivities with W directions on the lanes per sweep. TRF sees the problem with
+//! faer vectors and matrices (basin's `faer` backend), so that it factors its trust-region model with faer's thin
+//! SVD; the other optimizers see `Vec` and basin's dense matrix. The Jacobian at an accepted point starts from the
+//! forward runs its residual evaluation recorded.
 //!
 //! Tolerances map to SciPy's `least_squares` (as sbmlsim passes them): `gtol` the scaled-gradient test,
 //! `ftol` the relative cost change, `xtol` the relative step; `max_nfev` the residual evaluations.
@@ -213,9 +216,44 @@ impl Jacobian for Fit<'_> {
         Ok(self.residual_and_jacobian(x)?.1)
     }
     fn residual_and_jacobian(&self, x: &Vec<f64>) -> Result<(Vec<f64>, DenseMatrix), Infallible> {
+        let (r, j) = self.rows(x);
+        Ok((r, DenseMatrix::from_row_slice(self.p.n_residuals(), self.n_free(), &j)))
+    }
+}
+
+/// The fit as basin sees it with faer vectors and matrices (TRF): basin's TRF then factors its model with faer's
+/// thin SVD instead of its portable one-sided Jacobi (k1s10 starts 0 + 13: 5.6 -> 4.6 s).
+struct FaerFit<'a>(Fit<'a>);
+
+impl Residual for FaerFit<'_> {
+    type Param = faer::Col<f64>;
+    type Output = faer::Col<f64>;
+    type Error = Infallible;
+    fn residual(&self, x: &faer::Col<f64>) -> Result<faer::Col<f64>, Infallible> {
+        let r = self.0.residual(&x.iter().copied().collect())?;
+        Ok(faer::Col::from_fn(r.len(), |i| r[i]))
+    }
+}
+
+impl Jacobian for FaerFit<'_> {
+    type Jacobian = faer::Mat<f64>;
+    fn jacobian(&self, x: &faer::Col<f64>) -> Result<faer::Mat<f64>, Infallible> {
+        Ok(self.residual_and_jacobian(x)?.1)
+    }
+    fn residual_and_jacobian(&self, x: &faer::Col<f64>) -> Result<(faer::Col<f64>, faer::Mat<f64>), Infallible> {
+        let (r, j) = self.0.rows(&x.iter().copied().collect::<Vec<f64>>());
+        let (m, n) = (self.0.p.n_residuals(), self.0.n_free());
+        Ok((faer::Col::from_fn(m, |i| r[i]), faer::Mat::from_fn(m, n, |i, k| j[i * n + k])))
+    }
+}
+
+impl Fit<'_> {
+    /// Residuals and the Jacobian of the free coordinates (row-major) at the optimizer's z; NaN when the
+    /// simulation fails.
+    fn rows(&self, x: &[f64]) -> (Vec<f64>, Vec<f64>) {
         let (nx, n) = (self.p.n_x(), self.n_free());
         let m = self.p.n_residuals();
-        Ok(match self.jacobian_kept(&self.full(x)) {
+        match self.jacobian_kept(&self.full(x)) {
             Ok((e, j)) => {
                 let j = self.free_columns(j, nx);
                 if std::env::var_os("PKTCORE_TRACE_NONFINITE").is_some() {
@@ -228,10 +266,10 @@ impl Jacobian for Fit<'_> {
                     let c = 0.5 * e.residuals.iter().map(|r| r * r).sum::<f64>();
                     eprintln!("jacobian: cost {c:.6e} max|J| {mx:.3e} |J^T r| {g:.3e}");
                 }
-                (e.residuals, DenseMatrix::from_row_slice(m, n, &j))
+                (e.residuals, j)
             }
-            Err(_) => (self.nan(), DenseMatrix::from_row_slice(m, n, &vec![f64::NAN; m * n])),
-        })
+            Err(_) => (self.nan(), vec![f64::NAN; m * n]),
+        }
     }
 }
 
@@ -342,10 +380,10 @@ pub fn fit_start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions) -
     let n_free = lo.len();
     let max_nfev = if o.max_nfev > 0 { o.max_nfev } else { 100 * n_free as u64 };
     let failed = std::cell::Cell::new(0u64);
-    let fit = Fit { p, o: &o.sim, failed: &failed, hold: hold.clone(), last: Default::default() };
+    let fit = || Fit { p, o: &o.sim, failed: &failed, hold: hold.clone(), last: Default::default() };
     let x0_full = x0;
     let x0: &[f64] = &z0;
-    let problem = Constrained::new(fit, ConstraintSet::new().with_bounds(BoxBounds::new(Some(lo), Some(hi))));
+    let problem = || Constrained::new(fit(), ConstraintSet::new().with_bounds(BoxBounds::new(Some(lo.clone()), Some(hi.clone()))));
     // (x, termination, iterations, evaluations, gradient/Jacobian evaluations) or an error
     // (x, termination, iterations, evaluations, gradient/Jacobian evaluations, TRF stopped on a step that changes
     // no coordinate) or an error
@@ -356,9 +394,11 @@ pub fn fit_start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions) -
             let solver = TrustRegionReflective::new()
                 .with_trial_diagnostics(true)
                 .with_absolute_scaled_gradient_tolerance(o.gtol)
-                .with_relative_iterate_change_tolerance::<Vec<f64>, f64>(o.xtol)
+                .with_relative_iterate_change_tolerance::<faer::Col<f64>, f64>(o.xtol)
                 .with_relative_cost_change_tolerance(o.ftol);
-            Executor::from_start(problem, solver, x0.to_vec())
+            let col = |v: &[f64]| faer::Col::from_fn(v.len(), |i| v[i]);
+            let bounds = BoxBounds::new(Some(col(&lo)), Some(col(&hi)));
+            Executor::from_start(Constrained::new(FaerFit(fit()), ConstraintSet::new().with_bounds(bounds)), solver, col(x0))
                 .max_iter(o.max_iter)
                 .max_evaluations(EvaluationKind::Residual, max_nfev)
                 .run_with_solver()
@@ -382,13 +422,13 @@ pub fn fit_start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions) -
                             );
                         }
                     }
-                    (basin::State::param(&r.state).clone(), r.report.termination.clone(), r.report.iteration, r.counts.residual_evals, r.counts.jacobian_evals, roundoff)
+                    (basin::State::param(&r.state).iter().copied().collect(), r.report.termination.clone(), r.report.iteration, r.counts.residual_evals, r.counts.jacobian_evals, roundoff)
                 })
                 .map_err(|e| format!("{e:?}"))
         }
         Optimizer::Blm => {
             let solver = BoundedLevenbergMarquardt::new().with_absolute_scaled_gradient_tolerance(o.gtol);
-            Executor::from_start(problem, solver, x0.to_vec())
+            Executor::from_start(problem(), solver, x0.to_vec())
                 .max_iter(o.max_iter)
                 .max_evaluations(EvaluationKind::Residual, max_nfev)
                 .run()
@@ -399,7 +439,7 @@ pub fn fit_start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions) -
             let solver = Lbfgsb::new()
                 .with_absolute_projected_gradient_tolerance(o.gtol)
                 .with_relative_cost_reduction_tolerance(o.ftol);
-            Executor::from_start(problem, solver, x0.to_vec())
+            Executor::from_start(problem(), solver, x0.to_vec())
                 .max_iter(o.max_iter)
                 .max_evaluations(EvaluationKind::Cost, max_nfev)
                 .run()
@@ -408,7 +448,7 @@ pub fn fit_start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions) -
         }
         Optimizer::Tnc => {
             let solver = Tnc::new().with_absolute_projected_gradient_tolerance(o.gtol);
-            Executor::from_start(problem, solver, x0.to_vec())
+            Executor::from_start(problem(), solver, x0.to_vec())
                 .max_iter(o.max_iter)
                 .max_evaluations(EvaluationKind::Cost, max_nfev)
                 .run()
