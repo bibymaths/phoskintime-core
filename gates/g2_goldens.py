@@ -669,6 +669,8 @@ def rows_goldens(case: str, core: Core) -> list[dict]:
         verdicts.append("not run")
         errors.append("v0.7.4 rerun gave no value for some golden values")
     status = next((v for v in ("fail", "refused", "not run") if v in verdicts), "pass" if verdicts else "not run")
+    if not same:  # not the golden's inputs: no value of it can count as a pass
+        status = "fail"
     extra = {"theta_bits_equal_to_golden": same, "n_theta": len(thetas), "per_theta": verdicts,
              "note": "pred_sha256 is a hash of PhosKinTime's prediction bits, no tolerance comparison possible (not "
                      "compared)"}
