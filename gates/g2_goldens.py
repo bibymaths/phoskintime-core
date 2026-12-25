@@ -33,7 +33,6 @@ import math
 import os
 import subprocess
 import sys
-import traceback
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -50,24 +49,39 @@ MODALITY = {"protein": "protein", "rna": "mrna", "mrna": "mrna", "phospho": "pho
             "state": "phospho"}  # obs_state_*: a phospho row with a State
 
 
+def num(v) -> float:
+    """A number from the core's JSON (serde writes a non-finite one as null)."""
+    return math.nan if v is None else float(v)
+
+
 class Stats:
-    """Value-by-value comparison per quantity; ``diag``: the same at the tighter core tolerance (not gated)."""
+    """Value-by-value comparison per quantity; ``diag``: the same at the tighter core tolerance (not gated);
+    ``imp``: values the importer (not the core) produced (recorded, not counted)."""
 
     def __init__(self):
         self.q: dict[str, dict] = {}
         self.diag: dict[str, dict] = {}
+        self.imp: dict[str, dict] = {}
 
-    def add(self, quantity: str, core, ref, *, diag: bool = False):
-        d = (self.diag if diag else self.q).setdefault(
+    def add(self, quantity: str, core, ref, *, diag: bool = False, importer: bool = False):
+        if importer and diag:
+            return
+        d = (self.imp if importer else self.diag if diag else self.q).setdefault(
             quantity, {"n": 0, "n_fail": 0, "worst_rel": 0.0, "max_abs_diff": 0.0})
-        core, ref = float(core), float(ref)
+        core, ref = num(core), float(ref)
         d["n"] += 1
         if core == ref:
             return
+        if not math.isfinite(ref) or not math.isfinite(core):  # a non-finite reference only matches itself
+            if math.isnan(ref) and math.isnan(core):
+                return
+            d["n_fail"] += 1
+            d["non_finite_fails"] = d.get("non_finite_fails", 0) + 1
+            return
         diff = abs(core - ref)
-        rel = diff / max(abs(ref), 1e-300)
-        d["worst_rel"] = max(d["worst_rel"], rel) if math.isfinite(rel) else math.inf
-        d["max_abs_diff"] = max(d["max_abs_diff"], diff)
+        rel = min(diff / max(abs(ref), 1e-300), sys.float_info.max)
+        d["worst_rel"] = max(d["worst_rel"], rel)
+        d["max_abs_diff"] = max(d["max_abs_diff"], min(diff, sys.float_info.max))
         if not diff <= TOL * max(abs(ref), 1e-300):
             d["n_fail"] += 1
             d["max_abs_diff_of_fails"] = max(d.get("max_abs_diff_of_fails", 0.0), diff)
@@ -82,25 +96,35 @@ class Stats:
         d["n_fail"] += n
         d["no_core_value"] = d.get("no_core_value", 0) + n
 
+    def n_fail(self) -> int:
+        return sum(d["n_fail"] for d in self.q.values())
 
-def item(golden: str, stats: Stats | None = None, *, reason: str = "", in_scope: bool = True, **extra) -> dict:
-    """One golden (or part of one) of the result: in scope with its comparison, or listed with the reason."""
+
+def item(golden: str, stats: Stats | None = None, *, reason: str = "", in_scope: bool = True, status: str = "",
+         **extra) -> dict:
+    """One golden (or part of one) of the result: pass, fail, refused or not run. ``in_scope=False``: the core has no
+    counterpart (listed with the reason, never a pass)."""
     out = {"golden": golden, "in_scope": in_scope}
     if stats is not None and stats.q:
         n = sum(d["n"] for d in stats.q.values())
-        bad = sum(d["n_fail"] for d in stats.q.values())
-        out.update(status="fail" if bad else "pass", n=n, n_fail=bad,
+        out.update(status=status or ("fail" if stats.n_fail() else "pass"), n=n, n_fail=stats.n_fail(),
                    worst_rel=max(d["worst_rel"] for d in stats.q.values()), quantities=stats.q)
         if stats.diag:
             out["diagnostic_at_rtol_1e-12"] = {
                 "n_fail": sum(d["n_fail"] for d in stats.diag.values()),
                 "worst_rel": max(d["worst_rel"] for d in stats.diag.values()), "quantities": stats.diag}
     else:
-        out["status"] = "not run"
+        out["status"] = status or "not run"
+    if stats is not None and stats.imp:
+        out["importer_values (not counted)"] = stats.imp
     if reason:
         out["reason"] = reason
     out.update(extra)
     return out
+
+
+def refused(golden: str, feature: str, **extra) -> dict:
+    return item(golden, status="refused", reason=f"the core refuses it by name: {feature}", feature=feature, **extra)
 
 
 class Core:
@@ -147,7 +171,7 @@ def trajectories(family: str, core: Core) -> list[dict]:
             stored.setdefault(r["scenario"], {}).setdefault(float(r["time"]), {})[r["variable"]] = float(r["value"])
     model = load(golden / f"{family}.xml")
     experiments = read_spec(golden / f"{family}.experiments.json")
-    stats, seen, errors = Stats(), set(), []
+    stats, seen, errors, refusals = Stats(), set(), [], []
     for exp in experiments:
         for scenario, perts in exp.scenarios():
             want = stored.get(scenario)
@@ -165,7 +189,7 @@ def trajectories(family: str, core: Core) -> list[dict]:
             try:
                 cm = from_sbml(path)
             except Unsupported as exc:
-                errors.append(f"refused by name: {exc.feature}")
+                refusals.append(exc.feature)
                 continue
             case = {"name": scenario, "constants": before, "changes": [[t, v] for t, v in timed if t < times[-1]],
                     "times": times, "selections": variables}
@@ -187,9 +211,10 @@ def trajectories(family: str, core: Core) -> list[dict]:
         errors.append(f"{len(set(stored) - seen)} stored scenarios not run")
     if errors:
         extra["errors"] = sorted(set(errors))
+    if refusals:
+        extra["refused_features"] = sorted(set(refusals))
     out = item(f"sim/golden/{family}.reference.csv", stats, **extra)
-    if errors:
-        out["status"] = "fail"
+    out["status"] = "fail" if errors or stats.n_fail() else "refused" if refusals else out["status"]
     return [out]
 
 
@@ -227,7 +252,9 @@ class Point:
         count: dict[str, int] = {}
         sig: dict[str, float] = {}
         per_cond: dict[str, dict] = {}
-        for m, r in zip(meas, e["residuals"]):
+        if len(e["residuals"]) < len(meas):
+            raise RuntimeError("the core returned fewer residuals than measurements")
+        for m, r in zip(meas, map(num, e["residuals"])):
             mod = MODALITY[m["observable"].split("_")[1]]
             half = 0.5 * r * r
             count[mod] = count.get(mod, 0) + 1
@@ -251,11 +278,11 @@ class Point:
             else:
                 uniform += math.log(second - first)
         normal += e["log_det_l"]  # correlated priors (crates/pkt-problem: nll adds ln det L)
-        prior = e["prior_cost"] + (normal if prior_nll else 0.0)
+        prior = num(e["prior_cost"]) + (normal if prior_nll else 0.0)
         if noise_nll:
-            data = e["nll"] - e["prior_cost"] - normal - uniform - self.ref["constant_offset"]
+            data = num(e["nll"]) - num(e["prior_cost"]) - normal - uniform - self.ref["constant_offset"]
         else:
-            data = e["data_cost"]
+            data = num(e["data_cost"])
         out = {"objective": data + prior, "data_term": data, "prior_term": prior, "breakdown": dict(by_mod),
                "per_condition": per_cond}
         out["breakdown"]["prior"] = prior
@@ -275,7 +302,9 @@ def add_terms(stats: Stats, got: dict, want: dict, *, keys=("objective", "data_t
         if k in skip or k.startswith("mse_"):
             continue
         if k in got["breakdown"]:
-            stats.add(f"breakdown.{k}", got["breakdown"][k], val(v), diag=diag)
+            # n_* and sigma_* are counts and noise values of the importer's JSON, not core outputs
+            stats.add(f"breakdown.{k}", got["breakdown"][k], val(v), diag=diag,
+                      importer=k.startswith(("n_", "sigma_")))
         else:
             stats.missing(f"breakdown.{k}", diag=diag)
     for cond, mods in want.get("per_condition", {}).items():
@@ -358,11 +387,13 @@ def family_goldens(kind: str, family: str, core: Core) -> list[dict]:
     order = [s["id"] for s in model["states"]]
     gmap = rhs["state_map"]
     stats = Stats()
-    if sorted(order) != sorted(gmap):
+    if sorted(order) != sorted(gmap) or not rhs["points"]:
         stats.missing("states")
     else:
         pts = [{"t": p["t"], "y": [p["y"][gmap.index(s)] for s in order]} for p in rhs["points"]]
         got = go.probe(core.probe, "rhs", mpath, core.write(pts))
+        if len(got) != len(rhs["points"]):
+            stats.missing("points", len(rhs["points"]))
         for p, g in zip(rhs["points"], got):
             pos = [order.index(s) for s in gmap]
             for i, a in enumerate(pos):
@@ -421,6 +452,9 @@ def family_goldens(kind: str, family: str, core: Core) -> list[dict]:
                 continue
             mine = [r for r in ref_rows if r["modality"] == mod]
             series_id = {}
+            if int(df["in_likelihood"].sum()) != len(mine):
+                stats.missing("pred", len(g["pred"]), diag=diag)
+                continue
             for s, r in zip(df["series"][df["in_likelihood"]], mine):
                 series_id[s] = r["observableId"]
             for k, (s, ti) in enumerate(zip(df["series"], df["time_index"])):
@@ -432,10 +466,10 @@ def family_goldens(kind: str, family: str, core: Core) -> list[dict]:
             have = [m["value"] for m in point.doc["measurements"]
                     if MODALITY[m["observable"].split("_")[1]] == mod]
             if len(kept) != len(have):
-                stats.missing("obs", len(kept), diag=diag)
+                stats.missing("obs (count)", len(kept), diag=diag)
             else:
                 for a, b in zip(have, kept):
-                    stats.add("obs", a, b, diag=diag)
+                    stats.add("obs", a, b, diag=diag, importer=True)  # the measurements are the importer's
     extra = {"note": "weights w are PhosKinTime's data weights, not a core output"}
     if any(d["n_fail"] for d in stats.q.values()):
         extra["diagnosis (PhosKinTime itself at rtol 1e-12 / atol 1e-14, not gated)"] = reference_diagnosis(
@@ -449,7 +483,7 @@ def family_goldens(kind: str, family: str, core: Core) -> list[dict]:
     nm = name_map_of(prob)
     names = [nm[n] for n in bounds["parameter_names"]]
     mine = [go.strip_ln(p["id"]) for p in got["parameters"]]
-    if mine != names:
+    if mine != names or any(len(bounds[k]) != len(mine) for k in ("lower", "upper", "fixed_mask")):
         stats.missing("parameter_names")
     else:
         stats.add("parameter_names (equal)", 1, 1)
@@ -457,7 +491,7 @@ def family_goldens(kind: str, family: str, core: Core) -> list[dict]:
         for side in ("lower", "upper"):
             want = np.asarray(P.to_physical_np(np.asarray(bounds[side], float)), float)
             for k, p in enumerate(got["parameters"]):
-                v = unscale[p["scale"]](p[side])
+                v = unscale[p["scale"]](num(p[side]))
                 stats.add(side, math.exp(v) if p["id"].startswith("ln_") else v, want[k])
         for k, p in enumerate(got["parameters"]):
             stats.add("fixed_mask", float(not p["estimate"]), float(bounds["fixed_mask"][k]))
@@ -482,8 +516,7 @@ def likelihood_goldens(family: str, mode: str, core: Core) -> list[dict]:
     try:
         points = {n: Point(prob, eff, gold[f"theta_{k}"], core, n) for n, k in (("start", "start"), ("2", "2"))}
     except Unsupported as exc:
-        out.append(item(f"{name} (objective)", in_scope=False,
-                        reason=f"the core refuses the problem by name: {exc.feature}"))
+        out.append(refused(f"{name} (objective)", exc.feature))
         return out
     nm = name_map_of(prob)
     got = go.probe(core.probe, "problem", points["start"].path)
@@ -517,31 +550,38 @@ def rows_goldens(case: str, core: Core) -> list[dict]:
     prob, eff, _ = go.build(f"rows:{case}", core.work)
     thetas = cr._thetas(prob)
     same = hashlib.sha256(np.concatenate(thetas).tobytes()).hexdigest() == gold["theta_sha256"]
-    stats, errors = Stats(), []
+    stats, errors, verdicts, features = Stats(), [], [], set()
+    if len(thetas) != len(gold["at"]):
+        return [item(name, status="fail", reason=f"{len(thetas)} θ built, {len(gold['at'])} in the golden")]
     for k, (th, want) in enumerate(zip(thetas, gold["at"])):
+        before = stats.n_fail()
         try:
             p = Point(prob, eff, th, core, str(k))
             for diag, tol in ((False, GATE_TOL), (True, DIAG_TOL)):
                 add_terms(stats, p.terms(tol, **modes(prob)), want, diag=diag)
+            verdicts.append("fail" if stats.n_fail() > before else "pass")
         except Unsupported as exc:
-            return [item(name, in_scope=False, reason=f"the core refuses the problem by name: {exc.feature}")]
+            features.add(exc.feature)
+            verdicts.append("fail" if stats.n_fail() > before else "refused")
         except (SystemExit, Exception) as exc:  # noqa: BLE001 - recorded; the θ is not compared
             errors.append(f"theta {k}: {type(exc).__name__}: {str(exc)[:200]}")
-    extra = {"theta_bits_equal_to_golden": same, "n_theta": len(thetas),
+            verdicts.append("fail" if stats.n_fail() > before else "not run")
+    status = next((v for v in ("fail", "refused", "not run") if v in verdicts), "pass" if verdicts else "not run")
+    extra = {"theta_bits_equal_to_golden": same, "n_theta": len(thetas), "per_theta": verdicts,
              "note": "pred_sha256 is a hash of PhosKinTime's prediction bits, no tolerance comparison possible (not "
                      "compared)"}
     if errors:
         extra["errors"] = errors
-    out = item(name, stats, **extra)
-    if errors and out["status"] == "pass":
-        out["status"] = "not run"
-    return [out]
+    if features:
+        extra["refused_features"] = sorted(features)
+    return [item(name, stats, status=status, **extra)]
 
 
 def prior_goldens(core: Core) -> list[dict]:
     """``prior_groups/distributive.json``: the prior-off objective and each prior variant PEtab can carry."""
     from tests.golden import capture_objective_rows as cr
     from tests.golden import capture_prior_groups as cp
+    from phoskintime_core.sbml_import import Unsupported
 
     name = "prior_groups/distributive.json"
     gold = json.loads((PKT / "tests" / "golden" / name).read_text())
@@ -553,6 +593,8 @@ def prior_goldens(core: Core) -> list[dict]:
     for k, p in enumerate(points):
         xs.append(core.write({q["id"]: q["nominal"] for q in p.doc["parameters"]}, f"x_{k}.json"))
     stats = Stats()
+    if len(points) != len(gold["prior_off"]):
+        stats.missing("prior_off (number of θ differs from the golden)", len(gold["prior_off"]))
     for p, want in zip(points, gold["prior_off"]):
         for diag, tol in ((False, GATE_TOL), (True, DIAG_TOL)):
             stats.add("prior_off", p.terms(tol, **modes(prob))["data_term"], float.fromhex(want), diag=diag)
@@ -565,23 +607,35 @@ def prior_goldens(core: Core) -> list[dict]:
             out.append(item(label, in_scope=False, reason="pooling fixed_tau with its hyperparameter in θ: PhosKinTime "
                                                           "exports it with mu integrated out, another function"))
             continue
+        if len(want) != len(points):
+            out.append(item(label, status="fail", reason=f"{len(points)} θ built, {len(want)} in the golden"))
+            continue
         prob.prior = prior if prior.active else None
+        stats = Stats()
         try:
             variant = Point(prob, eff, thetas[0], core, f"v_{vname}")
-        except (SystemExit, Exception) as exc:  # noqa: BLE001 - no PEtab / core form
-            out.append(item(label, in_scope=False, reason=f"no core problem: {type(exc).__name__}: {str(exc)[:200]}"))
-            continue
+            prob.prior = shipped
+            for k, w in enumerate(want):
+                for diag, tol in ((False, GATE_TOL), (True, DIAG_TOL)):
+                    got = variant.terms(tol, noise_nll=False, prior_nll=prior.mode == "likelihood", x=xs[k])
+                    add_terms(stats, got, w["objective"], diag=diag)
+                    for key in ("term", "nld"):
+                        if w.get(key) is not None:
+                            stats.add(key, got["prior_term"], float.fromhex(w[key]), diag=diag)
+        except Unsupported as exc:
+            out.append(refused(label, exc.feature))
+        except ValueError as exc:
+            if "hierarchical_lognormal has no PEtab v1" not in str(exc):
+                out.append(item(label, status="not run", reason=f"error: {type(exc).__name__}"))
+                continue
+            out.append(item(label, in_scope=False, reason="PhosKinTime's PEtab export refuses the family "
+                                                          "hierarchical_lognormal (no PEtab v1 form)"))
+        except (SystemExit, Exception) as exc:  # noqa: BLE001
+            out.append(item(label, status="not run", reason=f"error: {type(exc).__name__}"))
+        else:
+            out.append(item(label, stats))
         finally:
             prob.prior = shipped
-        stats = Stats()
-        for k, w in enumerate(want):
-            for diag, tol in ((False, GATE_TOL), (True, DIAG_TOL)):
-                got = variant.terms(tol, noise_nll=False, prior_nll=prior.mode == "likelihood", x=xs[k])
-                add_terms(stats, got, w["objective"], diag=diag)
-                for key in ("term", "nld"):
-                    if w.get(key) is not None:
-                        stats.add(key, got["prior_term"], float.fromhex(w[key]), diag=diag)
-        out.append(item(label, stats))
     return out
 
 
@@ -593,11 +647,87 @@ def multicondition_golden(core: Core) -> list[dict]:
     prob, eff, _ = go.build("multicondition:example", core.work)
     p = Point(prob, eff, np.asarray(prob.theta_start, float), core, "start")
     stats = Stats()
-    stats.add("n_theta", len(p.doc["parameters"]), gold["n_theta"])
+    stats.add("n_theta", len(go.probe(core.probe, "problem", p.path)["parameters"]), gold["n_theta"])
     for diag, tol in ((False, GATE_TOL), (True, DIAG_TOL)):
         add_terms(stats, p.terms(tol, **modes(prob)), gold, diag=diag)
     return [item(name, stats, note="solver_times and n_obs (rows with baselines) are PhosKinTime's run grid and data "
                                    "counts (not compared)")]
+
+
+def state_reference_golden(variant: str, core: Core) -> list[dict]:
+    """``tests/test_state_reference.py`` ``BEFORE``: objective, data and prior term at θ_start."""
+    import numpy as np
+
+    from tests import test_state_reference as sr
+
+    want = sr.BEFORE["me1" if variant.startswith("me1") else "empty State"]
+    prob, eff, _ = go.build(f"state_ref:{variant}", core.work)
+    p = Point(prob, eff, np.asarray(prob.theta_start, float), core, "start")
+    stats = Stats()
+    for diag, tol in ((False, GATE_TOL), (True, DIAG_TOL)):
+        add_terms(stats, p.terms(tol, **modes(prob)), want, diag=diag)
+    return [item(f"test_state_reference.py BEFORE ({variant})", stats)]
+
+
+def jax_goldens(family: str, core: Core) -> list[dict]:
+    """``tests/fixtures/gate1/jax_reference.npz``: the right-hand side at 200 recorded points and the trajectories."""
+    import numpy as np
+
+    from phoskintime.networkmodel.exchange.sbml import sid
+
+    ref = np.load(PKT / "tests" / "fixtures" / "gate1" / "jax_reference.npz", allow_pickle=False)
+    code = go.JAX[family]
+    g = lambda k: ref[f"f{code}_{k}"]  # noqa: E731
+    name = f"fixtures/gate1/jax_reference.npz ({family}"
+    plan, s, model = go.jax_model(family, core.work)
+    mpath = core.write(model, "jax_model.json")
+    order = [q["id"] for q in model["states"]]
+    states = list(plan.state_map)
+    stats = Stats()
+    worst_flux = 0.0
+    if sorted(order) != sorted(states):
+        stats.missing("states")
+    else:
+        keys, sizes = [str(k) for k in g("param_keys")], g("param_sizes")
+        points = []
+        for row, y, t in zip(g("params"), g("states"), g("times")):
+            par, start = {}, 0
+            for k, n in zip(keys, sizes):
+                par[k] = row[start:start + int(n)]
+                start += int(n)
+            consts = {sid(k[0], gene): float(par[k][i]) for k in ("A_i", "B_i", "C_i", "D_i", "E_i")
+                      for i, gene in enumerate(s.idx.proteins)}
+            consts.update({sid("Dp", gene, site): float(par["Dp_i"][s.idx.offset_s[i] + j])
+                           for i, gene in enumerate(s.idx.proteins) for j, site in enumerate(s.idx.sites[i])})
+            consts.update({sid("ck", kin): float(par["c_k"][k]) for k, kin in enumerate(s.idx.kinases)})
+            consts["tf_scale"] = float(par["tf_scale"][0])
+            points.append({"t": float(t), "y": [float(y[states.index(q)]) for q in order], "constants": consts})
+        got = go.probe(core.probe, "rhs", mpath, core.write(points))
+        want = g("rhs")
+        if len(got) != len(want):
+            stats.missing("dydt", int(want.size))
+        for row, res in zip(want, got):
+            mine = [num(res["dydt"][order.index(q)]) for q in states]
+            for a, b in zip(mine, row):
+                stats.add("dydt", a, b)
+            worst_flux = max(worst_flux, float(np.max(np.abs(np.asarray(mine) - row)) / np.max(np.abs(row))))
+    out = [item(f"{name}, rhs)", stats,
+                **{"diagnosis: worst |diff| / max |rhs| of its point (not gated)": worst_flux})]
+
+    times, want = [float(t) for t in g("traj_times")], g("traj")
+    stats, errors = Stats(), []
+    case = {"name": "traj", "times": times, "selections": states}
+    for diag, tol in ((False, GATE_TOL), (True, DIAG_TOL)):
+        res = core.run(model, [case], tol)[0]
+        if not res["ok"] or len(res["values"]) != len(want) or want.shape != (len(times), len(states)):
+            stats.missing("trajectory", int(want.size), diag=diag)
+            errors.append(str(res.get("error"))[:200])
+            continue
+        for mine, row in zip(res["values"], want):
+            for a, b in zip(mine, row):
+                stats.add("trajectory", a, b, diag=diag)
+    out.append(item(f"{name}, trajectories)", stats, **({"errors": errors} if errors else {})))
+    return out
 
 
 #: goldens with no counterpart in the core, listed (not a pass)
@@ -606,28 +736,40 @@ OUT_OF_SCOPE = [
     ("fixtures/dataset_golden/*", "PhosKinTime's input tables (load_data); the core loads no input tables"),
     ("fixtures/dataset_golden/reference_digest.json", "digest of PhosKinTime's input tables"),
     ("test_remove_edge_renormalise.py BEFORE_GOLDEN", "text digests of PhosKinTime's SBML rewrite (apply_structure)"),
+    ("fixtures/mechanism/plans_v070.json", "reaction plans (ids, names, reactants, formulas) of PhosKinTime's model "
+                                           "builder; the core reads the SBML and builds no reaction plan"),
 ]
 
 CASES = ([f"sim:{f}" for f in FAMILIES] + [f"{k}:{f}" for k in ("v0_7_1", "pre_v29") for f in FAMILIES]
          + [f"likelihood:{f}/{m}" for f in FAMILIES for m in ("estimated", "fixed")]
-         + [f"rows:{c}" for c in go.ROW_CASES] + ["prior_groups:distributive", "multicondition:example"])
+         + [f"rows:{c}" for c in go.ROW_CASES] + ["prior_groups:distributive", "multicondition:example"]
+         + [f"state_ref:{v}" for v in go.STATE_REF] + [f"jax:{f}" for f in go.JAX])
 
 
 def one(case: str, work: Path, probe: Path) -> dict:
+    from phoskintime_core.sbml_import import Unsupported
+
     core = Core(work, probe)
     kind, _, rest = case.partition(":")
-    if kind == "sim":
-        items = trajectories(rest, core)
-    elif kind in ("v0_7_1", "pre_v29"):
-        items = family_goldens(kind, rest, core)
-    elif kind == "likelihood":
-        items = likelihood_goldens(*rest.split("/"), core)
-    elif kind == "rows":
-        items = rows_goldens(rest, core)
-    elif kind == "prior_groups":
-        items = prior_goldens(core)
-    else:
-        items = multicondition_golden(core)
+    try:
+        if kind == "sim":
+            items = trajectories(rest, core)
+        elif kind in ("v0_7_1", "pre_v29"):
+            items = family_goldens(kind, rest, core)
+        elif kind == "likelihood":
+            items = likelihood_goldens(*rest.split("/"), core)
+        elif kind == "rows":
+            items = rows_goldens(rest, core)
+        elif kind == "prior_groups":
+            items = prior_goldens(core)
+        elif kind == "state_ref":
+            items = state_reference_golden(rest, core)
+        elif kind == "jax":
+            items = jax_goldens(rest, core)
+        else:
+            items = multicondition_golden(core)
+    except Unsupported as exc:
+        items = [refused(case, exc.feature)]
     return {"case": case, "outcome": "done", "items": items}
 
 
@@ -638,10 +780,12 @@ def main() -> int:
     ap.add_argument("--jobs", type=int, default=16)
     ap.add_argument("--only", nargs="*", default=None)
     a = ap.parse_args()
+    partial = a.only is not None
+    go.refuse_partial_overwrite(partial, a.out)
     work = Path(a.work).resolve()
     work.mkdir(parents=True, exist_ok=True)
     exe = go.build_probe(work)
-    cases = [c for c in CASES if not a.only or c in a.only]
+    cases = [c for c in CASES if a.only is None or c in a.only]
 
     def run(case):
         rec = go.child(__file__, case, work, [str(exe)])
@@ -654,20 +798,26 @@ def main() -> int:
 
     with ThreadPoolExecutor(a.jobs) as pool:
         items = [i for group in pool.map(run, cases) for i in group]
-    if not a.only:
+    if not partial:
         items += [item(n, in_scope=False, reason=r) for n, r in OUT_OF_SCOPE]
     inside = [i for i in items if i["in_scope"]]
-    counts = {s: sum(i["status"] == s for i in inside) for s in ("pass", "fail", "not run")}
+    counts = {s: sum(i["status"] == s for i in inside) for s in ("pass", "fail", "refused", "not run")}
     counts["outside the core's scope (not a pass)"] = len(items) - len(inside)
-    status = "fail" if counts["fail"] else "not run" if counts["not run"] or not inside else "pass"
+    features: dict[str, int] = {}
+    for i in inside:
+        if i["status"] == "refused":
+            for f in i.get("refused_features", [i.get("feature", "?")]):
+                features[f] = features.get(f, 0) + 1
+    status = "partial (not a gate result)" if partial else go.gate_status([i["status"] for i in inside])
     out = {"gate": "G2 goldens", "status": status,
-           "rule": "|core - ref| <= 1e-6 max(|ref|, 1e-300) per value, core rtol = atol = 1e-10 (ACCEPTANCE.md G2)",
-           "command": "python -I -B gates/g2_goldens.py --work runs/g2order/goldens",
+           "rule": "|core - ref| <= 1e-6 max(|ref|, 1e-300) per value, core rtol = atol = 1e-10 (ACCEPTANCE.md G2); "
+                   "pass only if every item in scope passes, refused is not a pass",
+           "command": go.command_line({"--work": "<work>", "--out": "<out>"}),
            "reference": {"phoskintime": "v0.7.4 (aed9450)", "goldens": "<phoskintime-v074>, read at run time"},
            "commit": subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True,
                                     text=True).stdout.strip(),
            "core_binary_sha256": hashlib.sha256((ROOT / "target" / "release" / "pktcore-run").read_bytes()).hexdigest(),
-           "counts": counts, "items": items}
+           "counts": counts, "refused_by_feature (items)": features, "items": items}
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(go.scrub(out, work), indent=1) + "\n")
     print("G2 goldens:", status, counts)
@@ -680,8 +830,7 @@ if __name__ == "__main__":
         try:
             record = one(case_, Path(folder_), Path(exe_))
         except (SystemExit, Exception) as exc:  # noqa: BLE001
-            record = {"case": case_, "outcome": "not run", "error": f"{type(exc).__name__}: {exc}"[:600],
-                      "trace": traceback.format_exc()[-1500:]}
+            record = go.failure_record(case_, exc)
         print("@@" + json.dumps(record))
         sys.exit(0)
     sys.exit(main())

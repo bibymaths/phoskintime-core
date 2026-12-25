@@ -19,8 +19,10 @@ Problems: the finished study runs under ``--baselines`` (a copy in ``--work`` is
 every golden model of PhosKinTime that can be exported (``tests/golden``, ``tests/fixtures/multicondition_golden``,
 ``sim/golden``). One process per problem.
 
-A golden problem the core refuses by name has no core order: its outcome is ``refused`` (listed, not a pass; its
-plan model's states are still compared). The status is over the problems the core can load.
+Every case is pass, fail, refused or not run. A problem the core refuses by name is ``refused`` (not a pass; its plan
+model's states are still compared). The gate passes only if every case passes; any fail or refused fails it. A run of
+a subset (``--only``, or without ``--stored``) is not a gate result. Measurement rows are read from the importer's
+JSON (the loaded core does not list them): recorded as an importer check, not part of a verdict.
 
 The result file holds counts, positions and SHA-256 of the name lists: no names, no values, no local paths.
 
@@ -54,6 +56,9 @@ sys.path.append(str(PKT))  # tests.golden.*: the capture code of the goldens (ph
 FAMILIES = ("distributive", "sequential", "combinatorial", "saturation")
 DATASETS = tuple(f"{d}{f}" for d in ("tgfb_net_small_k1s10", "tgfb_net_small_k1")
                  for f in ("", "_sequential", "_combinatorial", "_saturation")) + ("tgfb_net_small_tf",)
+G3_DATASETS = DATASETS[:-1]  # the data sets that have a stored problem JSON
+STATE_REF = ("me1", "me1_option", "plain", "plain_option")  # tests/test_state_reference.py BEFORE
+JAX = {"distributive": 0, "sequential": 1, "combinatorial": 2, "saturation": 4}  # tests/fixtures/gate1
 ROW_CASES = (*FAMILIES, "methylation_me1", "methylation_me2_relative", "combinatorial_states", "observation_scale",
              "nuclear_transport", "two_conditions")
 
@@ -108,8 +113,19 @@ fn main() {
             let rows: Vec<Value> = pts.as_array().unwrap().iter().map(|pt| {
                 let t = pt["t"].as_f64().unwrap();
                 let y: Vec<[f64; 1]> = pt["y"].as_array().unwrap().iter().map(|v| [v.as_f64().unwrap()]).collect();
-                let f = c.rhs::<1>(None, 0.0, t, &y).expect("rhs");
-                let j = c.state_jacobian::<1>(None, 0.0, t, &y).expect("jacobian");
+                // "constants": {id: value} over the model's values
+                let consts: Vec<[f64; 1]> = {
+                    let mut v: Vec<[f64; 1]> = c.const_default.iter().map(|&d| [d]).collect();
+                    if let Some(m) = pt["constants"].as_object() {
+                        for (k, x) in m {
+                            let i = c.const_ids.iter().position(|q| q == k).expect("unknown constant");
+                            v[i] = [x.as_f64().unwrap()];
+                        }
+                    }
+                    v
+                };
+                let f = c.rhs::<1>(Some(&consts), 0.0, t, &y).expect("rhs");
+                let j = c.state_jacobian::<1>(Some(&consts), 0.0, t, &y).expect("jacobian");
                 json!({"dydt": f.iter().map(|v| v[0]).collect::<Vec<f64>>(),
                        "jacobian": j.iter().map(|r| r.iter().map(|v| v[0]).collect::<Vec<f64>>()).collect::<Vec<_>>()})
             }).collect();
@@ -177,6 +193,8 @@ def build(case: str, work: Path):
     kind, _, rest = case.partition(":")
     if kind == "data":
         src = BASELINES / f"{rest}-v0.7.4"
+        if not src.is_dir():
+            raise FileNotFoundError("the reference run of this data set is not present")
         copy = work / "run"
         shutil.copytree(src, copy, ignore=shutil.ignore_patterns("*.png", "*.pdf", "*.zip", "webapp", "plots"))
         conf = copy / "study" / "config.toml"
@@ -207,7 +225,20 @@ def build(case: str, work: Path):
         return cl._problem(run, conf), load_run_settings(run), None
     from phoskintime.networkmodel.run import api
 
-    if kind == "rows":
+    if kind == "state_ref":
+        from phoskintime.networkmodel.run.example import write_example_project
+        from tests.policy_pin import pin_data
+
+        conf = pin_data(write_example_project(work / "example"))
+        os.environ["PHOSKINTIME_NETWORKMODEL_CONFIG"] = str(conf)
+        from tests import test_state_reference as sr
+
+        # the installed package carries no example mechanisms: read the reference checkout's
+        sr.METHYL = PKT / "models" / "examples" / "methylation_chain.toml"
+        mech = sr._mech(work, sr.ME2_RELATIVE) if rest.endswith("_option") else sr.METHYL
+        ms = sr._ms(work, conf, "me1" if rest.startswith("me1") else None)
+        prob = sr._problem(work, conf, mech, ms, rest)
+    elif kind == "rows":
         from tests.golden import capture_objective_rows as cr
 
         conf = cr.example_config(work, cr._family(rest))
@@ -254,6 +285,20 @@ def export(prob, eff, out: Path):
     return out
 
 
+def refusal(kind: str, feature: str) -> str:
+    """What is recorded of a refusal: the named feature, on real data only that it was refused."""
+    return "refused by name" if kind == "data" else f"refused by name: {feature}"
+
+
+def core_error(rec: dict, kind: str, where: str, message: str):
+    """A problem / model the core did not load: ``refused`` (unsupported by name) or a failed load."""
+    if "unsupported" in message:
+        rec["refusals"].append({"where": where, "what": refusal(kind, message[-200:])})
+    else:
+        entry = {"where": where} if kind == "data" else {"where": where, "what": message[-300:]}
+        rec["load_failures"].append(entry)
+
+
 def order_case(case: str, work: Path, exe: Path, stored: str) -> dict:
     import numpy as np
 
@@ -261,23 +306,24 @@ def order_case(case: str, work: Path, exe: Path, stored: str) -> dict:
     from phoskintime_core.petab_import import from_petab
     from phoskintime_core.sbml_import import Unsupported
 
-    rec: dict = {"case": case, "checks": {}}
+    kind, _, rest = case.partition(":")
+    rec: dict = {"case": case, "checks": {}, "refusals": [], "load_failures": []}
     prob, eff, run = build(case, work)
     ref_ids, ref_free = reference_parameters(prob)
     checks = rec["checks"]
 
     # the model of PhosKinTime's plan (export_plan): states
+    ref_states = None
     try:
         model, _ = ex.export_plan(prob, np.asarray(prob.theta_start, float), eff, work / "plan")
         ref_states = list(model["state_order"])  # ExportPlan.state_map
         got = probe(exe, "model", work / "plan" / "model.core.json")
         if "error" in got:
-            rec["plan_model"] = "refused by the core: " + got["error"]
+            core_error(rec, kind, "plan model", got["error"])
         else:
             checks["states (plan model)"] = compare_names(got["states"], ref_states)
     except Unsupported as exc:
-        ref_states = None
-        rec["plan_model"] = f"refused by name: {exc.feature}"
+        rec["refusals"].append({"where": "plan model", "what": refusal(kind, exc.feature)})
 
     # the estimation problem (PEtab): states, parameters, observables
     problems = {}
@@ -288,38 +334,48 @@ def order_case(case: str, work: Path, exe: Path, stored: str) -> dict:
         problems["problem"] = folder
         if run is not None:
             problems["run_export"] = run / "problem" / "petab_v1"
-    except (SystemExit, Exception) as exc:  # noqa: BLE001 - PhosKinTime has no PEtab form of it
-        rec["petab"] = f"reference export refused: {type(exc).__name__}: {str(exc)[:200]}"
-    for label, folder in list(problems.items()) + ([("stored_problem", None)] if stored else []):
-        if label == "stored_problem":
-            path = Path(stored) / f"{case.partition(':')[2]}.problem.json"
-            if not (run is not None and path.exists()):
-                continue
-            doc = json.loads(path.read_text())
+    except (SystemExit, Exception) as exc:  # noqa: BLE001 - PhosKinTime gives no PEtab form: not run
+        rec["reference_export_failed"] = type(exc).__name__
+    if kind == "data":
+        path = Path(stored) / f"{rest}.problem.json" if stored else None
+        if path is None:
+            rec["stored_problem"] = "not requested"
+        elif path.exists():
+            rec["stored_problem"] = "compared"
+            problems["stored_problem"] = path
         else:
-            try:
-                doc = from_petab(folder)
-            except Unsupported as exc:
-                rec["core_import"] = f"refused by name: {exc.feature}"
-                continue
-            path = work / f"{label}.json"
-            path.write_text(json.dumps(doc))
+            rec["stored_problem"] = "no stored problem JSON"
+    for label, source in problems.items():
+        try:
+            if label == "stored_problem":
+                path, doc = source, json.loads(source.read_text())
+            else:
+                doc = from_petab(source)
+                path = work / f"{label}.json"
+                path.write_text(json.dumps(doc))
+        except Unsupported as exc:
+            rec["refusals"].append({"where": label, "what": refusal(kind, exc.feature)})
+            continue
+        except (SystemExit, Exception) as exc:  # noqa: BLE001
+            rec["load_failures"].append({"where": label, "what": type(exc).__name__})
+            continue
         got = probe(exe, "problem", path)
         if "error" in got:
-            rec["core_load"] = "refused by the core: " + got["error"]
+            core_error(rec, kind, label, got["error"])
             continue
         sfx = "" if label == "problem" else f" ({label})"
-        meas = [f'{m["observable"]}@{float(m["time"])!r}' for m in doc["measurements"]]
-        if ref_states is not None:
-            checks["states" + sfx] = compare_names(got["states"], ref_states)
-        checks["parameters" + sfx] = compare_names([strip_ln(q["id"]) for q in got["parameters"]], ref_ids)
-        checks["x (estimated parameters)" + sfx] = compare_names([strip_ln(q) for q in got["x"]], ref_free)
-        checks["observables" + sfx] = compare_names(got["observables"], ref_obs)
-        checks["measurement rows" + sfx] = compare_names(meas, ref_rows)
+        if "problem" in problems:
+            if ref_states is not None:
+                checks["states" + sfx] = compare_names(got["states"], ref_states)
+            checks["parameters" + sfx] = compare_names([strip_ln(q["id"]) for q in got["parameters"]], ref_ids)
+            checks["x (estimated parameters)" + sfx] = compare_names([strip_ln(q) for q in got["x"]], ref_free)
+            checks["observables" + sfx] = compare_names(got["observables"], ref_obs)
+            meas = [f'{m["observable"]}@{float(m["time"])!r}' for m in doc["measurements"]]
+            rec.setdefault("importer_checks (not part of the verdict)", {})["measurement rows" + sfx] = \
+                compare_names(meas, ref_rows)
 
     # the stored goldens' own order
-    kind, _, rest = case.partition(":")
-    if kind in ("v0_7_1", "pre_v29") and "problem" in problems:
+    if kind in ("v0_7_1", "pre_v29") and "problem" in problems and (work / "problem.json").exists():
         got = probe(exe, "problem", work / "problem.json")
         gold = PKT / "tests" / "golden" / kind / rest
         rhs = json.loads((gold / "rhs.json").read_text())
@@ -330,10 +386,12 @@ def order_case(case: str, work: Path, exe: Path, stored: str) -> dict:
         checks["states (golden rhs.json)"] = compare_names(got["states"], rhs["state_map"])
         checks["parameters (golden bounds.json)"] = compare_names(
             [strip_ln(q["id"]) for q in got["parameters"]], [nm[n] for n in bounds["parameter_names"]])
-    refused = str(rec.get("core_import", "") or rec.get("core_load", "")).startswith("refused")
-    rec["outcome"] = ("fail" if not all(c["equal"] for c in checks.values())
-                      else "pass" if {"states", "parameters", "observables"} <= set(checks)
-                      else "refused" if refused else "not run")
+
+    required = {"states", "parameters", "x (estimated parameters)", "observables"}
+    missing_stored = stored and kind == "data" and rest in G3_DATASETS and rec.get("stored_problem") != "compared"
+    rec["outcome"] = ("fail" if rec["load_failures"] or not all(c["equal"] for c in checks.values())
+                      else "refused" if rec["refusals"]
+                      else "pass" if required <= set(checks) and not missing_stored else "not run")
     return rec
 
 
@@ -342,15 +400,22 @@ def simxml_case(family: str, work: Path, exe: Path) -> dict:
     from phoskintime_core.sbml_import import Unsupported, from_sbml
 
     golden = PKT / "phoskintime" / "networkmodel" / "sim" / "golden"
-    rec: dict = {"case": f"simxml:{family}", "checks": {}}
+    rec: dict = {"case": f"simxml:{family}", "checks": {},
+                 "not_applicable": "parameters, x, observables of an estimation problem: a bare SBML model has no "
+                                   "PhosKinTime θ or PEtab problem"}
     try:
         model = from_sbml(golden / f"{family}.xml")
     except Unsupported as exc:
-        rec.update(outcome="not run", core_import=f"refused by name: {exc.feature}")
+        rec.update(outcome="refused", refusals=[{"where": "model", "what": refusal("simxml", exc.feature)}])
         return rec
     path = work / "model.json"
     path.write_text(json.dumps(model, allow_nan=False))
     got = probe(exe, "model", path)
+    if "error" in got:
+        rec.update(refusals=[], load_failures=[])
+        core_error(rec, "simxml", "model", got["error"])
+        rec["outcome"] = "refused" if rec["refusals"] else "fail"
+        return rec
     variables: list[str] = []
     with open(golden / f"{family}.reference.csv", newline="") as fh:
         for r in csv.DictReader(fh):
@@ -365,18 +430,66 @@ def simxml_case(family: str, work: Path, exe: Path) -> dict:
     return rec
 
 
+def jax_model(family: str, work: Path):
+    """(plan, System, core model) of the toy System of PhosKinTime's gate 1 (tests/fixtures/gate1)."""
+    from phoskintime.networkmodel.run.example import example_config_text
+
+    conf = work / "config.toml"  # as PhosKinTime's tests/conftest.py: the shipped config with the example grids
+    conf.write_text(example_config_text(), encoding="utf-8")
+    os.environ["PHOSKINTIME_NETWORKMODEL_CONFIG"] = str(conf)
+    from tests.test_export_petab import Sys
+
+    from phoskintime.networkmodel.exchange import sbml as ex
+    from phoskintime.networkmodel.exchange import sbml_model as sm
+    from phoskintime_core.export import plan_extras
+    from phoskintime_core.sbml_import import from_sbml
+
+    s = Sys(JAX[family])
+    plan = ex.make_plan(s, s.p, model_code=JAX[family])
+    path = work / "model.xml"
+    if sm.write_sbml(plan, s, path)["errors"]:
+        raise ValueError("SBML errors")
+    return plan, s, from_sbml(path, extras=plan_extras(plan))
+
+
+def jax_case(family: str, work: Path, exe: Path) -> dict:
+    from phoskintime_core.sbml_import import Unsupported
+
+    rec: dict = {"case": f"jax:{family}", "checks": {}, "refusals": [], "load_failures": [],
+                 "not_applicable": "parameters, x, observables: the recorded toy System has no PEtab problem"}
+    try:
+        plan, _, model = jax_model(family, work)
+    except Unsupported as exc:
+        rec.update(outcome="refused", refusals=[{"where": "model", "what": refusal("jax", exc.feature)}])
+        return rec
+    path = work / "model.json"
+    path.write_text(json.dumps(model, allow_nan=False))
+    got = probe(exe, "model", path)
+    if "error" in got:
+        core_error(rec, "jax", "model", got["error"])
+    else:
+        rec["checks"]["states"] = compare_names(got["states"], plan.state_map)
+    rec["outcome"] = ("fail" if rec["load_failures"] or not all(c["equal"] for c in rec["checks"].values())
+                      else "refused" if rec["refusals"] else "pass")
+    return rec
+
+
 def one(case: str, work: Path, exe: Path, stored: str) -> dict:
-    if case.startswith("simxml:"):
-        return simxml_case(case.partition(":")[2], work, exe)
+    kind, _, rest = case.partition(":")
+    if kind == "simxml":
+        return simxml_case(rest, work, exe)
+    if kind == "jax":
+        return jax_case(rest, work, exe)
     return order_case(case, work, exe, stored)
 
 
 def all_cases() -> list[str]:
-    cases = [f"data:{d}" for d in DATASETS if (BASELINES / f"{d}-v0.7.4").is_dir()]
+    cases = [f"data:{d}" for d in DATASETS]
     cases += [f"simxml:{f}" for f in FAMILIES]
     cases += [f"{k}:{f}" for k in ("v0_7_1", "pre_v29") for f in FAMILIES]
     cases += [f"likelihood:{f}/{m}" for f in FAMILIES for m in ("estimated", "fixed")]
     cases += [f"rows:{c}" for c in ROW_CASES]
+    cases += [f"state_ref:{v}" for v in STATE_REF] + [f"jax:{f}" for f in JAX]
     return cases + ["multicondition:example"]
 
 
@@ -393,31 +506,68 @@ def child(script: str, case: str, work: Path, extra: list[str]) -> dict:
     for line in reversed(cp.stdout.splitlines()):
         if line.startswith("@@"):
             return json.loads(line[2:])
-    return {"case": case, "outcome": "not run", "error": "harness: " + (cp.stderr or cp.stdout)[-800:]}
+    error = "harness failed" if case.startswith("data:") else "harness: " + (cp.stderr or cp.stdout)[-800:]
+    return {"case": case, "outcome": "not run", "error": error}
 
 
-def scrub(obj, work: Path):
+def failure_record(case: str, exc: BaseException) -> dict:
+    """A case that raised: ``not run``; on real data only the error's class is kept."""
+    rec = {"case": case, "outcome": "not run", "error_class": type(exc).__name__}
+    if not case.startswith("data:"):
+        rec.update(error=f"{type(exc).__name__}: {exc}"[:600], trace=traceback.format_exc()[-1500:])
+    return rec
+
+
+def scrub(obj, work: Path, extra: tuple = ()):
     text = json.dumps(obj)
-    for path, mark in ((str(work), "<work>"), (str(BASELINES), "<baselines>"), (str(PKT), "<phoskintime-v074>"),
-                       (str(ROOT), "<repo>"), (str(Path.home()), "<local>")):
+    for path, mark in (*extra, (str(work), "<work>"), (str(BASELINES), "<baselines>"),
+                       (str(PKT), "<phoskintime-v074>"), (str(ROOT), "<repo>"), (str(Path.home()), "<local>")):
         text = text.replace(path, mark)
     text = re.sub(r"\b\w+\[[A-Za-z0-9_]+\](?=:)", "<parameter>", text)  # a parameter named in an error message
     return json.loads(text)
+
+
+def command_line(values: dict) -> str:
+    """The command as run, the values of the path options replaced by placeholders."""
+    argv = list(sys.argv)
+    for k, word in enumerate(argv):
+        for flag, mark in values.items():
+            if word == flag and k + 1 < len(argv):
+                argv[k + 1] = mark
+            elif word.startswith(flag + "="):
+                argv[k] = f"{flag}={mark}"
+    argv[0] = os.path.relpath(Path(argv[0]).resolve(), ROOT)
+    return " ".join(["<ref-env-074>/bin/python", "-I", *(["-B"] if sys.flags.dont_write_bytecode else []), *argv])
+
+
+def gate_status(verdicts: list[str]) -> str:
+    """pass only if every verdict is pass; else fail if any is fail or refused; else not run."""
+    if verdicts and all(v == "pass" for v in verdicts):
+        return "pass"
+    return "fail" if {"fail", "refused"} & set(verdicts) else "not run"
+
+
+def refuse_partial_overwrite(partial: bool, out: str):
+    results = (ROOT / "gates" / "results").resolve()
+    if partial and results in Path(out).resolve().parents:
+        raise SystemExit("a subset is not a gate result: pass --out outside gates/results")
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--work", required=True)
     ap.add_argument("--out", default=str(ROOT / "gates" / "results" / "g2_order.json"))
-    ap.add_argument("--stored", default="", help="folder of earlier problem JSONs, compared as well")
+    ap.add_argument("--stored", default="", help="folder of the stored problem JSONs (required for a gate result)")
     ap.add_argument("--jobs", type=int, default=8)
     ap.add_argument("--only", nargs="*", default=None)
     a = ap.parse_args()
+    partial = a.only is not None or not a.stored
+    refuse_partial_overwrite(partial, a.out)
     work = Path(a.work).resolve()
     work.mkdir(parents=True, exist_ok=True)
     exe = build_probe(work)
     stored = str(Path(a.stored).resolve()) if a.stored else ""
-    cases = [c for c in all_cases() if not a.only or c in a.only]
+    cases = [c for c in all_cases() if a.only is None or c in a.only]
 
     def run(case):
         rec = child(__file__, case, work, [str(exe), stored])
@@ -426,21 +576,24 @@ def main() -> int:
 
     with ThreadPoolExecutor(a.jobs) as pool:
         results = list(pool.map(run, cases))
-    counts: dict[str, int] = {}
+    counts = {v: sum(r["outcome"] == v for r in results) for v in ("pass", "fail", "refused", "not run")}
+    features: dict[str, int] = {}
     for r in results:
-        counts[r["outcome"]] = counts.get(r["outcome"], 0) + 1
-    status = "fail" if counts.get("fail") else "not run" if counts.get("not run") or not results else "pass"
+        for what in sorted({x["what"] for x in r.get("refusals", [])}):
+            features[what] = features.get(what, 0) + 1
+    status = "partial (not a gate result)" if partial else gate_status([r["outcome"] for r in results])
     out = {"gate": "G2 state / parameter / observable order", "status": status,
-           "rule": "names and positions exactly equal to PhosKinTime's (ACCEPTANCE.md G2)",
-           "command": "python -I -B gates/g2_order.py --work runs/g2order/order"
-                      + (" --stored runs/problems" if stored else ""),
+           "rule": "names and positions exactly equal to PhosKinTime's (ACCEPTANCE.md G2); pass only if every case "
+                   "passes, refused is not a pass",
+           "command": command_line({"--work": "<work>", "--stored": "<problems>", "--out": "<out>"}),
            "reference": {"phoskintime": "v0.7.4 (aed9450)"},
            "commit": subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True,
                                     text=True).stdout.strip(),
-           "datasets_not_present": [d for d in DATASETS if not (BASELINES / f"{d}-v0.7.4").is_dir()],
-           "counts": counts, "summary": {r["case"]: r["outcome"] for r in results}, "results": results}
+           "counts": counts, "refused_by_feature (cases)": features,
+           "summary": {r["case"]: r["outcome"] for r in results}, "results": results}
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(a.out).write_text(json.dumps(scrub(out, work), indent=1) + "\n")
+    extra = ((stored, "<problems>"),) if stored else ()
+    Path(a.out).write_text(json.dumps(scrub(out, work, extra), indent=1) + "\n")
     print("G2 order:", status, counts)
     return 0 if status == "pass" else 1
 
@@ -451,8 +604,7 @@ if __name__ == "__main__":
         try:
             record = one(case_, Path(folder_), Path(exe_), stored_)
         except (SystemExit, Exception) as exc:  # noqa: BLE001
-            record = {"case": case_, "outcome": "not run", "error": f"{type(exc).__name__}: {exc}"[:600],
-                      "trace": traceback.format_exc()[-1500:]}
+            record = failure_record(case_, exc)
         print("@@" + json.dumps(record))
         sys.exit(0)
     sys.exit(main())
