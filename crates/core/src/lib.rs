@@ -20,6 +20,7 @@ pub use pkt_fit::laplace;
 pub use pkt_linalg::linalg;
 pub use pkt_sim::lsoda;
 pub use pkt_model::model;
+pub use pkt_fit::optima;
 pub use pkt_sim::multistep;
 pub use pkt_fit::profile;
 pub use pkt_problem::problem;
