@@ -12,10 +12,9 @@ Since the 14:00 pause:
   at rtol = atol = 1e-10 it is 1-4e-6 off. **Owner amendment:** G1 reference at rtol = atol = 1e-12, floor = the
   larger of the two runs' atol (1e-10); ACCEPTANCE.md, `gates/results/g1_reference_atol.json`.
 - G1 conformance at the new reference: pass, worst 4.6e-9.
+- **G1 default start at the new reference: pass** (25 of 25, 2026-12-25; `gates/results/g1_random.json`).
 
 **Running (tmux), binary `runs/pktcore-run-854a8d4` (sha256 a30529518aa1):**
-- `g1def12`: G1 default start at the 1e-12 reference -> `runs/g1_12_def.json` (log `runs/g1_12_def.log`).
-  When complete, copy to `gates/results/g1_random.json`, update GATES.md. Expect kinase_complex to pass now.
 - `g1ss12`: G1 steady_state_all at the 1e-12 reference, on `854a8d4`'s rest solve -> `runs/g1_12_steady.json`.
   When complete, copy to `gates/results/g1_random_steady.json`. Expected fails: the slow-mode class (1e-5..3e-4,
   PhosKinTime stops its rest simulation at max |dy/dt| <= 1e-8) and drug_inhibitor draws whose reference inhibitor
