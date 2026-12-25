@@ -161,6 +161,8 @@ fn jit_matches_the_interpreter_bitwise() {
         }
         tapes += 1;
     }
+    // every operation with its destination and operands aliased
+    tapes += aliased(|ins, nreg, rng, n| check(ins.to_vec(), nreg, rng, n), &mut rng, &mut n);
     // long tapes: several chunks, aliasing in a small register file and fresh destinations in a large one
     for (len, alias) in [(jit::CHUNK * 3 + 17, true), (20_000, true), (12_000, false), (50_000, false)] {
         let nin = 64;
@@ -271,33 +273,12 @@ fn wide_code_matches_the_interpreter_bitwise() {
         tapes += 1;
     }
     // every operation alone on every pair of special operands, the lanes holding different pairs
-    let specials = [f64::NAN, -f64::NAN, f64::from_bits(0x7ff8_0000_0000_1234), -0.0, 0.0, f64::INFINITY,
-        f64::NEG_INFINITY, f64::from_bits(1), 1.0, 2.0, 3.0, -2.0, 0.5, f64::from_bits(0xfff0_0000_0000_0001)];
-    let ns = specials.len();
-    for &op in &OPS {
-        let t = Tape::new(vec![Ins { op, d: 3, a: 0, b: 1, c: 2 }]);
-        let mut t = t;
-        jit::compile_wide(&mut [&mut t]).unwrap();
-        for a in 0..ns {
-            // lane q: (a, b = q-th special, c = a different one)
-            let mut r: Vec<[f64; 16]> = vec![[0.0; 16]; 4];
-            for q in 0..16 {
-                r[0][q] = specials[a];
-                r[1][q] = specials[q % ns];
-                r[2][q] = specials[(a + q + 5) % ns];
-                r[3][q] = specials[(q * 3) % ns];
-            }
-            let (mut rj, mut ri) = (r.clone(), r);
-            lanes::run::<16>(&t, &mut rj);
-            lanes::eval::<16>(&t, &mut ri);
-            for (k, (x, y)) in rj.iter().zip(&ri).enumerate() {
-                for q in 0..16 {
-                    assert!(x[q].to_bits() == y[q].to_bits(), "{op:?} register {k} lane {q}: {:e} vs {:e}", x[q], y[q]);
-                }
-            }
-        }
-        tapes += 1;
-    }
+    tapes += specials_wide::<8>() + specials_wide::<16>();
+    // every operation with its destination and operands aliased: d == a == b (== c), d == a, d == b
+    tapes += aliased(|ins, nreg, rng, n| {
+        check_wide::<8>(ins, nreg, rng, n);
+        check_wide::<16>(ins, nreg, rng, n);
+    }, &mut rng, &mut n);
     // long tapes, arithmetic only and everything
     for (len, alias) in [(5_000, true), (8_000, false)] {
         let nin = 64;
@@ -310,6 +291,112 @@ fn wide_code_matches_the_interpreter_bitwise() {
         }
     }
     eprintln!("{tapes} tapes at 8 and 16 lanes, {} register values compared bit for bit ({} of them NaN)", n.values, n.nan);
+}
+
+/// Every operation alone on every pair of special operands at `W` lanes, the lanes holding different pairs.
+fn specials_wide<const W: usize>() -> usize {
+    let specials = [f64::NAN, -f64::NAN, f64::from_bits(0x7ff8_0000_0000_1234), -0.0, 0.0, f64::INFINITY,
+        f64::NEG_INFINITY, f64::from_bits(1), 1.0, 2.0, 3.0, -2.0, 0.5, f64::from_bits(0xfff0_0000_0000_0001)];
+    let ns = specials.len();
+    for &op in &OPS {
+        let mut t = Tape::new(vec![Ins { op, d: 3, a: 0, b: 1, c: 2 }]);
+        jit::compile_wide(&mut [&mut t]).unwrap();
+        // two rounds per first operand, so every second operand meets it in some lane at 8 lanes too
+        for a in 0..ns {
+            for round in 0..2 {
+                // lane q: (a, b = a special that moves with q, c = a different one)
+                let mut r: Vec<[f64; W]> = vec![[0.0; W]; 4];
+                for q in 0..W {
+                    let j = q + round * W;
+                    r[0][q] = specials[a];
+                    r[1][q] = specials[j % ns];
+                    r[2][q] = specials[(a + j + 5) % ns];
+                    r[3][q] = specials[(j * 3) % ns];
+                }
+                let (mut rj, mut ri) = (r.clone(), r);
+                lanes::run::<W>(&t, &mut rj);
+                lanes::eval::<W>(&t, &mut ri);
+                for (k, (x, y)) in rj.iter().zip(&ri).enumerate() {
+                    for q in 0..W {
+                        assert!(
+                            x[q].to_bits() == y[q].to_bits(),
+                            "{W} lanes, {op:?} register {k} lane {q}: {:e} vs {:e}",
+                            x[q],
+                            y[q]
+                        );
+                    }
+                }
+            }
+        }
+    }
+    OPS.len()
+}
+
+/// Tapes of every operation with its destination aliasing its operands, each checked by `check`: d == a == b == c
+/// (chained, so each result feeds the next), d == a, d == b, d == c, and a == b with a fresh d. Returns the tapes.
+fn aliased(mut check: impl FnMut(&[Ins], usize, &mut Rng, &mut Count), rng: &mut Rng, n: &mut Count) -> usize {
+    let mut k = 0;
+    for &op in &OPS {
+        let shapes: [Vec<Ins>; 5] = [
+            (0..6).map(|_| Ins { op, d: 1, a: 1, b: 1, c: 1 }).collect(),
+            (0..6).map(|j| Ins { op, d: 1, a: 1, b: 2 + j % 3, c: 3 }).collect(),
+            (0..6).map(|j| Ins { op, d: 2, a: 1 + (j % 2) * 3, b: 2, c: 3 }).collect(),
+            (0..6).map(|_| Ins { op, d: 3, a: 1, b: 2, c: 3 }).collect(),
+            (0..6).map(|j| Ins { op, d: 5 + j, a: 4, b: 4, c: 4 }).collect(),
+        ];
+        for ins in &shapes {
+            check(ins, 11, rng, n);
+            k += 1;
+        }
+    }
+    k
+}
+
+#[test]
+fn wide_several_tapes_in_one_module_and_shared_code() {
+    if !lanes::has_avx2() {
+        return;
+    }
+    let mut rng = Rng(101);
+    let nreg = 64u32;
+    // tapes with calls (non-native operations) and without, one empty
+    let ins: Vec<Vec<Ins>> = (0..6)
+        .map(|k| {
+            let ops: &[TOp] = if k % 2 == 0 { &OPS } else { &[TOp::Exp, TOp::Pow, TOp::Ln, TOp::Mul, TOp::Add] };
+            tape(&mut rng, k * 40, nreg, 16, true, ops)
+        })
+        .collect();
+    let mut ts: Vec<Tape> = ins.into_iter().map(Tape::new).collect();
+    let st = {
+        let mut refs: Vec<&mut Tape> = ts.iter_mut().collect();
+        jit::compile_wide(&mut refs).unwrap()
+    };
+    // the empty tape gets no code; the five others do, at 8 and 16 lanes (counted once each)
+    assert_eq!(st.tapes, 5);
+    assert!(!ts[0].has_wide(8) && ts[1..].iter().all(|t| t.has_wide(8) && t.has_wide(16)));
+    let r0: Vec<[f64; 16]> = (0..nreg).map(|_| std::array::from_fn(|_| rng.value())).collect();
+    let r8: Vec<[f64; 8]> = r0.iter().map(|v| std::array::from_fn(|q| v[q + 8])).collect();
+    // clones share the code; drop the originals first, then run the clones from several threads in both widths
+    let clones: Vec<Tape> = ts.to_vec();
+    drop(ts);
+    std::thread::scope(|s| {
+        for _ in 0..4 {
+            s.spawn(|| {
+                let (mut rj, mut ri) = (r0.clone(), r0.clone());
+                let (mut qj, mut qi) = (r8.clone(), r8.clone());
+                for _ in 0..3 {
+                    for t in &clones {
+                        lanes::run::<16>(t, &mut rj);
+                        lanes::eval::<16>(t, &mut ri);
+                        lanes::run::<8>(t, &mut qj);
+                        lanes::eval::<8>(t, &mut qi);
+                    }
+                }
+                assert!(rj.iter().flatten().zip(ri.iter().flatten()).all(|(x, y)| x.to_bits() == y.to_bits()));
+                assert!(qj.iter().flatten().zip(qi.iter().flatten()).all(|(x, y)| x.to_bits() == y.to_bits()));
+            });
+        }
+    });
 }
 
 #[test]
