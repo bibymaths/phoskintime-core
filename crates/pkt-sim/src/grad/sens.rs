@@ -774,6 +774,13 @@ impl Compiled {
         let mut dk: Vec<Vec<Vec<[f64; W]>>> = vec![vec![vec![[0.0; W]; ns]; np]; tab.s];
         // the nonzero coefficients (stage, h a or h b) of a stage sum, in stage order
         let mut coef: Vec<(usize, f64)> = Vec::with_capacity(tab.s);
+        // b is the last row of A, bit for bit: S + h Σ b dk is the last stage's dr + g dk (the same sum, the same
+        // order), so the step's new S is taken from the last stage instead of summed again
+        let last_is_new = tab.stiffly_accurate
+            && (0..tab.s).all(|l| {
+                let a = if l + 1 == tab.s { tab.diag[l] } else { tab.a[tab.s - 1][l] };
+                a.to_bits() == tab.b[l].to_bits()
+            });
         // the block Jacobians at a stage, `jac[bi][e]` per lane (filled at every stage)
         let mut jac: Vec<Vec<[f64; W]>> = self.blocks.iter().map(|b| vec![[0.0; W]; b.jreg.len()]).collect();
         // per direction, the tangents of the constant assignments: they read only constants, which a run does not
@@ -890,17 +897,24 @@ impl Compiled {
                                 lu[bi].solve(rhs, &mut col);
                             }
                         }
+                        let new_s = last_is_new && st + 1 == tab.s;
                         for (kk, &sidx) in blk.states.iter().enumerate() {
                             dk[st][d][sidx] = rhs[kk];
                             let dy: [f64; W] = std::array::from_fn(|q| dr[sidx][q] + g * rhs[kk][q]);
                             w.r[self.tan[blk.sreg[kk] as usize] as usize] = dy;
+                            if new_s {
+                                // h b_last = g; b_last = 0 adds no term (and dr + 0 dk could flip a -0)
+                                s[d][sidx] = if g == 0.0 { dr[sidx] } else { dy };
+                            }
                         }
                         lanes::eval::<W>(&blk.post_jvp, &mut w.r);
                     }
                 }
             }
             coef.clear();
-            coef.extend((0..tab.s).map(|st| (st, h * tab.b[st])).filter(|&(_, b)| b != 0.0));
+            if !last_is_new {
+                coef.extend((0..tab.s).map(|st| (st, h * tab.b[st])).filter(|&(_, b)| b != 0.0));
+            }
             for d in 0..np {
                 // S += h Σ b dk, per state in registers as the stage sums
                 for (i, x) in s[d].iter_mut().enumerate() {
