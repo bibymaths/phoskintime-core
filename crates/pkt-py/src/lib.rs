@@ -18,8 +18,8 @@
 //! arguments simulate alike. The CLI's `pktcore eval` defaults differ (atol 1e-8): pass the values to compare.
 //!
 //! Arrays must hold real numbers: a complex, string or object array raises `TypeError` (NumPy's cast to float64
-//! would drop the imaginary part with a warning only, or parse strings), and so does a masked array (its mask would
-//! be dropped).
+//! would drop the imaginary part with a warning only, or parse strings), and so does a masked array, also inside lists
+//! and tuples (its mask would be dropped).
 //!
 //! # The JIT
 //!
@@ -62,7 +62,7 @@ use pktcore::laplace::{laplace, DEFAULT_RANK_TOLERANCE};
 use pktcore::problem::Problem;
 use pyo3::exceptions::{PyFileNotFoundError, PyOSError, PyPermissionError};
 use pyo3::prelude::*;
-use pyo3::types::{PyDict, PyList};
+use pyo3::types::{PyDict, PyList, PyTuple};
 use std::path::PathBuf;
 
 pub mod api;
@@ -127,10 +127,25 @@ pub struct Real1(Vec<f64>);
 /// A 2-D array argument of real numbers, copied as f64 row by row; refused as [`Real1`].
 pub struct Real2(Vec<Vec<f64>>);
 
+/// Whether `obj` is a masked array or holds one in nested lists and tuples (`depth` levels).
+fn holds_masked(obj: &Bound<'_, PyAny>, masked: &Bound<'_, PyAny>, depth: usize) -> PyResult<bool> {
+    if obj.is_instance(masked)? {
+        return Ok(true);
+    }
+    if depth > 0 && (obj.is_instance_of::<PyList>() || obj.is_instance_of::<PyTuple>()) {
+        for v in obj.try_iter()? {
+            if holds_masked(&v?, masked, depth - 1)? {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
 /// `numpy.asarray(obj)` when it is an `ndim`-dimensional array of real numbers, else a TypeError.
 fn real_array<'py>(obj: &Bound<'py, PyAny>, ndim: usize) -> PyResult<Bound<'py, PyAny>> {
     let np = obj.py().import("numpy")?;
-    if obj.is_instance(&np.getattr("ma")?.getattr("MaskedArray")?)? {
+    if holds_masked(obj, &np.getattr("ma")?.getattr("MaskedArray")?, ndim)? {
         // numpy.asarray would return the data under the mask as if it were values
         return Err(PyTypeError::new_err(
             "a masked array: the core does not take masks (pass a.filled(value) or the unmasked values)",

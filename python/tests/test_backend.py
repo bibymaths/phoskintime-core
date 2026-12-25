@@ -584,8 +584,9 @@ def test_fisher_and_laplace_with_sbmlsims_arguments(problem, tmp_path):
     with pytest.raises(_core.InputError, match="no value for s0"):
         problem.x_of({"k1": 0.5, "k2": 0.5})
     problem.initialize(dataclasses.replace(Settings(), objective="likelihood"))
-    with pytest.raises(_core.UnsupportedError, match="likelihood"):
-        backend.posterior_laplace(problem, None, ps)
+    lik = backend.posterior_laplace(problem, None, ps)  # sbmlsim's: the data's curvature alone
+    data = problem._data_problem().laplace(problem.x_of(ps), **problem.settings.simulation())
+    assert hexes(lik.standard_deviations) == hexes(data["sd"]) and lik.document["objective"] == "likelihood"
 
 
 def test_scipy_least_squares_as_phoskintimes_scipy_engine_calls_it(problem):
@@ -832,3 +833,221 @@ def test_masked_arrays_are_refused(problem):
         with pytest.raises(TypeError, match="masked array"):
             call()
     assert np.isfinite(problem.residuals(np.ma.array(X).filled())).all()
+
+
+# --- fourth review: sbmlsim 0.84.0's values at the bounds, its Laplace checks -----------------------------------------
+#: sbmlsim 0.84.0 on one_state_document("log", exp(ln a), exp(ln b), prior uniform(a, b)) (PhosKinTime's flat-prior
+#: pattern), PEtab v2, posterior, rtol 1e-12, atol 1e-14, measured outside the tests: per (a, b, parameter_scale),
+#: the bounds on x's scale and, at x, (the prior row, its Jacobian, the cost, the three data rows)
+SBMLSIM_UNIFORM_EDGES = {
+    (0.05, 3.0, "LOG10"): ((-1.301029995663981, 0.4771212547196625), {
+        0.4771212547196625: (1000.0, 998221.3459187623, 500143.3705724533,
+                             [-10.559654122751516, -11.014166424488254, -7.951406608068159]),
+        0.47712125471966244: (1.7786540812376803, 0.0, 144.9523776235675,
+                              [-10.559654122747535, -11.014166424486342, -7.951406608067942]),
+        -1.301029995663981: (1.7786540812376803, 0.0, 77.42901376197028,
+                             [4.408910670899948, 6.835290671568588, 9.738408734139547])}),
+    (0.3, 30.0, "LOG"): ((-1.2039728043259361, 3.4011973816621555), {
+        3.4011973816621555: (1000.0, 293193.89960571314, 500211.8489690076,
+                             [-14.999993912467062, -11.99999999999811, -7.9999999999999964]),
+        3.401197381662155: (2.7896763417316546, 0.0, 215.74011605344225,
+                            [-14.999993912467062, -11.999999999998105, -8.0])}),
+    (0.003, 0.4, "LOG10"): ((-2.522878745280338, -0.3979400086720376), {
+        -2.522878745280338: (1000.0, -395976.2243305882, 500102.2247290819,
+                             [4.870421586027103, 7.741682700320021, 11.486701792116607]),
+        -2.5228787452803374: (1.0, 0.0, 102.72472908188095, [4.8704215860271045, 7.741682700320025, 11.486701792116609]),
+        -0.3979400086720376: (1.0, 0.0, -3.101688967658191, [1.2929463280760745, 1.2730050029108253, 0.8086330906463923])}),
+    (0.001, 100.0, "LOG10"): ((-3.0, 2.0), {  # no point of density 0: no row in the backend
+        2.0: (3.195359192935308, -0.0, 216.9542205065701, [-15.00000000000001, -11.999999999999998, -8.0]),
+        -3.0: (3.195359192935308, 0.0, 109.55768105803935, [4.890301946146868, 7.781205575420584, 11.564804700966402])}),
+}
+
+
+def flat_prior_document(a: float, b: float, scale: str = "log", **kw) -> dict:
+    """PhosKinTime's flat prior: uniform(a, b), the bounds written as exp(ln a), exp(ln b)."""
+    return one_state_document(scale, math.exp(math.log(a)) if a > 0 else a, math.exp(math.log(b)),
+                              prior={"type": "uniform", "parameters": [a, b]}, **kw)
+
+
+def test_uniform_prior_at_a_bound_is_sbmlsims():
+    """sbmlsim reads the value as clip(from_scale(x), lower, upper) against [a, b]: at a bound a few ulps outside
+    [a, b] its density is 0 (prior row 1e3, cost about 5e5 higher, no failure); the backend gives its values there
+    (a row after the core's), up to the documented constant ln L - ln(b - a)."""
+    for (a, b, scale), ((xl, xu), points) in SBMLSIM_UNIFORM_EDGES.items():
+        doc = flat_prior_document(a, b)
+        p = load_core(doc, dataclasses.replace(TIGHT, parameter_scale=scale), scales="sbmlsim")[0]
+        assert [hexes(v) for v in p.core.bounds] == [hexes([xl]), hexes([xu])]
+        lb, ub = doc["parameters"][0]["lower"], doc["parameters"][0]["upper"]
+        C = math.log(min(b, ub) - max(a, lb)) - math.log(b - a)
+        for x, (row, jac, cost, data) in points.items():
+            r, j = p.residuals([x]), p.optimizer_jacobian([x])
+            assert not p._last_evaluation_failed, (a, b, x)
+            np.testing.assert_allclose(r[:3], data, rtol=1e-8)
+            assert p.cost_least_square([x]) + C == pytest.approx(cost, rel=1e-9), (a, b, x)
+            if (a, b) == (0.001, 100.0):
+                assert len(r) == 3 and j.shape == (3, 1)  # sbmlsim's density is positive on the whole box
+                continue
+            assert r[3] == pytest.approx(row, rel=1e-15) and j[3, 0] == pytest.approx(jac, rel=1e-12, abs=0.0)
+        # outside the bounds: failed, as sbmlsim (its row 1e3, Jacobian NaN)
+        x = np.nextafter(xu, np.inf)
+        r, j = p.residuals([x]), p.optimizer_jacobian([x])
+        assert p._last_evaluation_failed and p.cost_least_square([x]) == math.inf
+        if len(r) > 3:
+            assert r[3] == FAILED_RESIDUAL and np.isnan(j[3, 0])
+    # the likelihood has no prior, and no row
+    q = load_core(flat_prior_document(0.05, 3.0), dataclasses.replace(TIGHT, objective=ObjectiveType.LIKELIHOOD),
+                  scales="sbmlsim")[0]
+    assert len(q.residuals(q.core.bounds[1])) == 3
+
+
+def test_uniform_prior_short_of_the_bounds_on_more_than_the_bound_is_refused():
+    for lower, upper in ((-1e-17, 5.0), (0.0, 5.0 + 4e-15)):  # sbmlsim's density 0 on several points of the box
+        doc = one_state_document("lin", lower, upper, prior={"type": "uniform", "parameters": [0.0, 5.0]})
+        with pytest.raises(_core.UnsupportedError, match="density is 0 on more of the box than the bound itself"):
+            load_core(doc, TIGHT, scales="sbmlsim")
+    doc = one_state_document("lin", 0.0, np.nextafter(5.0, 6.0), prior={"type": "uniform", "parameters": [0.0, 5.0]})
+    p = load_core(doc, TIGHT, scales="sbmlsim")[0]  # one ulp: only the bound itself
+    assert p.residuals([np.nextafter(5.0, 6.0)])[3] == FAILED_RESIDUAL and p.residuals([5.0])[3] == 1.0 * math.sqrt(
+        1 + 2 * math.log(5.0))
+
+
+def test_the_cores_fit_does_not_end_at_a_bound_of_density_0():
+    """The core's fit moves its starts 1e-10 inside the bounds and keeps its steps at least one ulp inside, so it
+    cannot end on the one point where sbmlsim's density is 0, even with the optimum beyond it; a parameter held at
+    that bound (fit_start) would keep it, which raises; the backend's cost there is sbmlsim's."""
+    doc = flat_prior_document(0.05, 3.0)
+    doc["measurements"] = [{"observable": "oA", "time": t, "value": y} for t, y in ((0.5, 0.05), (1.0, 0.002), (2.0, 0.0))]
+    p = load_core(doc, TIGHT, scales="sbmlsim")[0]
+    xu = p.core.bounds[1][0]
+    for optimizer in ("ptrf", "trf"):
+        out = p.fit([[3.0000000000000004]], optimizer=optimizer, max_nfev=200)["starts"][0]
+        assert out["x0"][0] == xu and out["x"][0] < xu, optimizer  # the start clipped to the bound
+        assert xu - out["x"][0] < 1e-6  # the optimum is beyond the bound
+        assert p.cost_least_square(out["x"]) == pytest.approx(out["nll"], rel=1e-12)
+    edge = p._uniform[0][3][0]
+    assert p.cost_least_square([xu]) == pytest.approx(p.evaluate([xu])["nll"] + edge.penalty, rel=1e-15)
+    with pytest.raises(_core.UnsupportedError, match="held at its bound"):  # the core's fit would stay there
+        p.fit_start([3.0000000000000004], held=[0])
+    inside = p.fit_start([1.0], held=[0])
+    assert inside["x"][0] == p.to_scale([1.0])[0] and inside["nll"] == pytest.approx(p.cost_least_square(inside["x"]))
+    assert edge.penalty == 0.5e6 - 0.5 * (1 + 2 * math.log(3.0 - 0.05000000000000001))
+
+
+#: sbmlsim 0.84.0 with no prior on an estimated parameter (one_state_document("lin", 0, 5) without k's prior, k2 fixed
+#: with normal(0.01, 0.1)), posterior: the costs at k = 5.1, -0.1 (outside the bounds: no failure) and 2.0
+SBMLSIM_NO_ESTIMATED_PRIOR = {5.1: 188.80140501471953, -0.1: 189.3283084481921, 2.0: 97.95870326967417}
+
+
+def test_outside_the_bounds_fails_only_with_an_estimated_prior():
+    doc = one_state_document("lin", 0.0, 5.0)
+    doc["parameters"][0]["prior"] = None
+    doc["parameters"][1]["prior"] = {"type": "normal", "parameters": [0.01, 0.1]}  # a fixed parameter's prior
+    p = load_core(doc, TIGHT, scales="sbmlsim")[0]
+    assert p._has_priors() and not p._has_estimated_priors()
+    costs = {}
+    for x, cost in SBMLSIM_NO_ESTIMATED_PRIOR.items():
+        costs[x] = p.cost_least_square([x])
+        assert not p._last_evaluation_failed and np.isfinite(p.residuals([x])).all() and not p._last_evaluation_failed
+    for x in (5.1, -0.1):  # the fixed prior is a constant of the backend's cost, no part of sbmlsim's
+        assert costs[x] - costs[2.0] == pytest.approx(SBMLSIM_NO_ESTIMATED_PRIOR[x] - SBMLSIM_NO_ESTIMATED_PRIOR[2.0],
+                                                      rel=1e-9)
+    # an estimated parameter with a prior: every estimated parameter outside fails (petab1to2 gives the others the
+    # uniform prior of their bounds), as sbmlsim's ([0.5, 1.2]: k2 outside [0, 1], without a prior of its own)
+    doc = one_state_document("lin", 0.0, 5.0, prior={"type": "normal", "parameters": [0.4, 0.2]})
+    doc["parameters"][1].update(estimate=True, lower=0.0, upper=1.0)
+    q = load_core(doc, TIGHT, scales="sbmlsim")[0]
+    for x in ([0.5, 1.2], [0.5, -0.1], [5.5, 0.01]):
+        assert q.cost_least_square(x) == math.inf and q._last_evaluation_failed
+    assert q.cost_least_square([0.5, 0.01]) < math.inf and not q._last_evaluation_failed
+
+
+def test_a_step_is_refused_and_a_fisher_is_checked_as_sbmlsim():
+    p = load_core(one_state_document(), TIGHT, scales="sbmlsim")[0]
+    ps = ParameterSetLike(sid="p", values={"k": 0.48})
+    for call in (lambda: backend.fisher_information(p, TIGHT, ps, step=1e-2),
+                 lambda: backend.posterior_laplace(p, TIGHT, ps, step=1e-2)):
+        with pytest.raises(_core.UnsupportedError, match=r"step=0.01"):
+            call()
+    for rel, ok in ((0.0, True), (9.9e-13, True), (-9.9e-13, True), (1.01e-12, False), (-1.01e-12, False),
+                    (1e-6, False)):
+        f = backend.fisher_information(p, TIGHT, ParameterSetLike(sid="q", values={"k": 0.48 * (1 + rel)}))
+        if ok:
+            backend.posterior_laplace(p, TIGHT, ps, fisher=f)
+        else:
+            with pytest.raises(backend.FisherMismatchError) as err:
+                backend.posterior_laplace(p, TIGHT, ps, fisher=f)
+            assert isinstance(err.value, ValueError) and str(err.value) == (
+                "'one': the Fisher information of 'q' (objective 'posterior') is not the one of the parameter set 'p' "
+                "(objective 'posterior').")
+    lik = dataclasses.replace(TIGHT, objective=ObjectiveType.LIKELIHOOD)
+    f = backend.fisher_information(p, lik, ps)
+    with pytest.raises(backend.FisherMismatchError, match=r"of 'p' \(objective 'likelihood'\) is not the one of the "
+                                                          r"parameter set 'p' \(objective 'posterior'\)"):
+        backend.posterior_laplace(p, TIGHT, ps, fisher=f)
+
+
+#: sbmlsim 0.84.0's posterior_laplace of one_state_document() with the objective likelihood (rtol 1e-12): the
+#: covariance and the problems per k; its Fisher information at 0.48. Against the exact covariance (A = 2 exp(-(k + k2) t),
+#: J = dA/dlog10 k / 0.1) sbmlsim's is off by 1e-9 at 0.48 and 5, by up to 3.0e-6 near the lower bound.
+_AT = "'k' is at a bound, the posterior is cut off there and is no normal"
+SBMLSIM_LIKELIHOOD_LAPLACE = {0.48: (0.0018743156865104686, []), 5.0: (0.011015528242479325, []),
+                              0.001: (93.3110427394831, [_AT]), 0.00101: (91.47521226778638, [_AT]),
+                              0.0012: (64.8442060604483, ["the 95 % interval of 'k' reaches past a bound, which cuts off "
+                                                          "the posterior"])}
+
+
+def test_laplace_of_the_likelihood_is_sbmlsims():
+    lik = dataclasses.replace(TIGHT, objective=ObjectiveType.LIKELIHOOD)
+    p = load_core(one_state_document(), lik, scales="sbmlsim")[0]
+    for k, (cov, problems) in SBMLSIM_LIKELIHOOD_LAPLACE.items():
+        post = backend.posterior_laplace(p, lik, ParameterSetLike(sid="p", values={"k": k}))
+        fisher = sum((2 * t * math.exp(-(k + 0.01) * t) * k * LN10 / 0.1) ** 2 for t in (0.5, 1.0, 2.0))
+        assert post.covariance[0, 0] == pytest.approx(1 / fisher, rel=1e-8), k  # the exact one, to the solver
+        assert post.covariance[0, 0] == pytest.approx(cov, rel=5e-6) and post.problems == problems, k
+        assert post.document["objective"] == "likelihood" and post.document["sid"] == "p"
+    np.testing.assert_allclose(backend.fisher_information(p, lik, {"k": 0.48}).matrix, [[533.5280535701875]], rtol=1e-6)
+
+
+#: sbmlsim 0.84.0's problems of the Laplace posterior of one_state_document() (posterior), x = a bound -+ d on log10
+#: (width 5): at a bound to d = 0.005 (1e-3 of the width), the 95 % interval from 0.0055
+def test_laplace_problems_are_sbmlsims_words_and_distance():
+    p = load_core(one_state_document(), TIGHT, scales="sbmlsim")[0]
+    lo, hi = p.core.bounds[0][0], p.core.bounds[1][0]
+    at = "'k' is at a bound, the posterior is cut off there and is no normal"
+    past = "the 95 % interval of 'k' reaches past a bound, which cuts off the posterior"
+    for d, words in ((0.0, at), (0.001, at), (0.005, at), (0.0055, past), (0.05, past)):
+        for x in (hi - d, lo + d):
+            post = backend.posterior_laplace(p, TIGHT, {"k": float(p.from_scale([x])[0])})
+            assert post.problems == [words] == post.document["problems"], (d, x)
+    assert backend.posterior_laplace(p, TIGHT, {"k": 0.48}).problems == []
+    # the distance is inclusive (sbmlsim, k lin [0, 1000] normal(500, 300): at a bound at 999 and 1, not one ulp
+    # further inside)
+    q = load_core(one_state_document("lin", 0.0, 1000.0, prior={"type": "normal", "parameters": [500.0, 300.0]}),
+                  TIGHT, scales="sbmlsim")[0]
+    for k, words in ((999.0, [at]), (np.nextafter(999.0, 0.0), [past]), (1.0, [at]), (np.nextafter(1.0, 2.0), [])):
+        assert backend.posterior_laplace(q, TIGHT, {"k": float(k)}).problems == words, k
+
+
+def test_degenerate_null_space_count_is_sbmlsims():
+    """In a null space of more than one dimension the eigenvectors are arbitrary: the names can differ from sbmlsim's,
+    the number of directions cannot (sbmlsim-core's stats_posterior_laplace, measured: 2 for these)."""
+    rng = np.random.default_rng(5)
+    q = np.linalg.qr(rng.normal(size=(3, 1)))[0]
+    m = q @ q.T  # rank 1
+    assert len(backend._unconstrained(m, ["a", "b", "c"], 1e-8)) == 2
+    assert backend._unconstrained(np.diag([1.0, 0.0, 0.0]), ["a", "b", "c"], 1e-8) == [["b"], ["c"]]
+
+
+def test_masked_values_inside_lists_and_string_algorithms_are_refused():
+    p = load_core(one_state_document())[0]
+    x = p.to_scale([0.5])
+    for call in (lambda: p.fit([np.ma.array([0.5], mask=[True])]), lambda: p.residuals([np.ma.array(x[0], mask=True)]),
+                 lambda: p.core.residuals([np.ma.array(x[0], mask=True)]), lambda: p.cost_least_square([np.ma.masked]),
+                 lambda: p.fit_start([np.ma.array(0.5, mask=True)])):
+        with pytest.raises(TypeError, match="masked array"):
+            call()
+    for algorithm in ("LEAST_SQUARE", "least_square", None, 1):
+        with pytest.raises(_core.InputError, match="returns None per run for any other value, a string included"):
+            p.start_values(2, algorithm, SamplingType.START)
+    assert [v.tolist() for v in p.start_values(2, OptimizationAlgorithmType.LEAST_SQUARE, SamplingType.START)] == [
+        [0.5], [0.5]]

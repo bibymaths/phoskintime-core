@@ -15,12 +15,14 @@ and passes it to sbmlsim's ``run_optimization``, ``fisher_information``, ``poste
 ``profile_likelihood``. :func:`load_core` is the counterpart of ``load_sbmlsim`` for a ``phoskintime-core-problem/1``
 document, :func:`load_petab` for PhosKinTime's PEtab v1 export (through ``petab_import.from_petab``, which needs
 python-libsbml); both return ``(CoreProblem, Settings)``. :func:`fisher_information` and :func:`posterior_laplace`
-take sbmlsim's arguments; :func:`posterior_laplace` tests the rank of the precision as sbmlsim does (its test, its
-default 1e-8) and raises its error where it does. The fit itself is :meth:`CoreProblem.fit` (the core's multistart,
+take sbmlsim's arguments (a ``step``, sbmlsim's central differences, raises); :func:`posterior_laplace` takes both
+objectives as sbmlsim, checks a given ``fisher`` as sbmlsim, tests the rank of the precision as sbmlsim does (its
+test, its default 1e-8) and raises its error where it does, and gives sbmlsim's problems in its words. The fit itself is :meth:`CoreProblem.fit` (the core's multistart,
 ``ptrf`` by default) in place of ``run_optimization``. ``start_values`` has sbmlsim's signature and gives only the
-``START`` sampling: sbmlsim's random designs, its default included, raise. Start values are the nominal values
-clipped into the bounds, as sbmlsim's PEtab reader sets them. :class:`Settings` is frozen, as sbmlsim's. What is not covered is listed in :data:`SBMLSIM_SURFACE` and
-``docs/INTEGRATION.md``.
+``START`` sampling: sbmlsim's random designs, its default included, raise, and so does an algorithm which is not
+sbmlsim's enum member (sbmlsim returns None per run for a string). Start values are the nominal values clipped into
+the bounds, as sbmlsim's PEtab reader sets them. :class:`Settings` is frozen, as sbmlsim's. What is not covered is
+listed in :data:`SBMLSIM_SURFACE` and ``docs/INTEGRATION.md``.
 
 x ("the optimizer's space") is on the parameters' scales (``lin``, ``log`` = ln, ``log10``). Values (``start_value``,
 ``bounds``, ``start_values``, a ParameterSet) are in the model's units. Which scale a parameter is searched on
@@ -33,7 +35,9 @@ sbmlsim steps read the PEtab v2 conversion of its PEtab v1 export, which drops t
 priors then are PEtab v2's too (densities of the linear value; :func:`sbmlsim_scales`): a ``parameterScaleNormal``
 prior of a log-scale parameter is sbmlsim's log-normal prior, exactly up to a constant, and what the core's priors
 cannot give is refused naming the parameter; so is, in both modes, a uniform prior whose interval does not contain
-the parameter's bounds (the core's uniform prior is constant inside the bounds).
+the parameter's bounds (the core's uniform prior is constant inside the bounds), but for one short of them by
+rounding (PhosKinTime's flat priors, bounds exp(ln lo), exp(ln hi)) where sbmlsim's density is 0 only at the bound
+itself: there the backend gives sbmlsim's value (:func:`_uniform_rows`).
 
 Objectives: ``posterior`` uses every residual row of the problem (measurements, then the normal priors);
 ``likelihood`` the measurement rows (the core's problem without its priors). ``residuals`` and
@@ -46,9 +50,9 @@ field :class:`Settings` does not know.
 A failed simulation is what sbmlsim makes of it: the residuals of the measurements of the failed experiments are
 ``FAILED_RESIDUAL`` (1e3), the other experiments' and the priors' rows are computed, ``_last_evaluation_failed`` is
 set, ``cost_least_square`` is infinite, and the rows of the failed experiments in ``optimizer_jacobian`` are 0. A
-residual which is not finite fails the evaluation the same way, and so does, under ``posterior``, x outside the
-bounds (sbmlsim's priors are truncated there: the prior rows of the parameters outside are 1e3, their Jacobian rows
-NaN). Masked arrays raise ``TypeError``. Every other error raises. The object is not shared
+residual which is not finite fails the evaluation the same way, and so does, under ``posterior`` with a prior on an
+estimated parameter, x outside the bounds (sbmlsim's priors are truncated there: the prior rows of the parameters
+outside are 1e3, their Jacobian rows NaN). Masked arrays, also inside lists, raise ``TypeError``. Every other error raises. The object is not shared
 between processes: create one per process (it pickles).
 """
 from __future__ import annotations
@@ -105,11 +109,34 @@ class UnconstrainedError(InputError, ValueError):
     """:func:`posterior_laplace`: the data and the priors do not constrain a direction (sbmlsim's ``ValueError``)."""
 
 
+class FisherMismatchError(InputError, ValueError):
+    """:func:`posterior_laplace`: the Fisher information given is not the one of the parameter set (sbmlsim's
+    ``ValueError``)."""
+
+
 def _not_masked(a: Any) -> Any:
-    """``a``, unless it is a masked array (``numpy.asarray`` would drop the mask and read the data under it)."""
+    """``a``, unless it is or holds (in nested lists and tuples) a masked array: ``numpy.asarray`` would drop the mask
+    and read the data under it."""
     if isinstance(a, np.ma.MaskedArray):
         raise TypeError("a masked array: the core does not take masks (pass a.filled(value) or the unmasked values)")
+    if isinstance(a, (list, tuple)):
+        for v in a:
+            _not_masked(v)
     return a
+
+
+class _Member:
+    """A default that reads as sbmlsim's enum member of that name (``start_values``' defaults)."""
+
+    def __init__(self, enum: str, name: str):
+        self.name, self._repr = name, f"{enum}.{name}"
+
+    def __repr__(self) -> str:
+        return self._repr
+
+
+_LEAST_SQUARE = _Member("OptimizationAlgorithmType", "LEAST_SQUARE")
+_LOGUNIFORM_LHS = _Member("SamplingType", "LOGUNIFORM_LHS")
 
 
 def _choice(v: Any) -> str:
@@ -292,26 +319,91 @@ def _log_normal_prior(q: dict, prior: dict, scale: str, correlated: set) -> dict
     return {**prior, "type": "parameterScaleNormal", "parameters": [(m - d * d) / s, d / s]}
 
 
-def _check_uniform_priors(document: Mapping) -> None:
-    """Refuse, naming the parameter, a uniform prior (``uniform`` on the linear value, ``parameterScaleUniform`` on
-    the parameter's scale) of an estimated parameter whose interval does not contain the parameter's bounds: the
-    core's uniform prior is the constant ``ln(b - a)`` everywhere inside the bounds, where PEtab and sbmlsim have
-    no density outside [a, b] (sbmlsim: a prior row of 1e3 there). A prior at the bounds or wider (PhosKinTime's
-    exports put it at the bounds) is taken; the constant then differs from sbmlsim's (``docs/INTEGRATION.md``)."""
-    for q in document["parameters"]:
+@dataclass(frozen=True)
+class _UniformEdge:
+    """A bound of an estimated parameter at which sbmlsim's uniform prior has density 0 inside the bounds (see
+    :func:`_uniform_rows`): x[j] exactly ``x``, the bound on x's scale."""
+
+    j: int
+    pid: str
+    x: float
+    #: the parameter's prior row in sbmlsim inside [a, b], sqrt(c - 2 ln p)
+    inside: float
+    #: sbmlsim's cost there minus its cost with the density inside: 1e3² / 2 - inside² / 2
+    penalty: float
+    #: sbmlsim's Jacobian of the row there: (1e3 - inside) / δ toward the inside, δ = 1e-3 max(1, |x|)
+    jacobian: float
+
+
+def _refuse_uniform(pid: str, kind: str, a: float, b: float, lb: float, ub: float, why: str) -> None:
+    raise UnsupportedError(
+        f"unsupported: parameter '{pid}': a {kind} prior on [{a!r}, {b!r}], which does not contain its bounds "
+        f"[{lb!r}, {ub!r}]: {why}")
+
+
+def _uniform_rows(document: Mapping, core: Problem) -> list[tuple[int, str, float, list[_UniformEdge]]]:
+    """The uniform priors of the estimated parameters as sbmlsim 0.84.0 evaluates them, and the refusals.
+
+    The core's uniform prior is the constant ``ln(b - a)`` everywhere inside the bounds. sbmlsim's (PEtab v2's,
+    truncated at the bounds) has density 0 where its value is outside [a, b]; inside the bounds that is not a
+    failure: its prior row is 1e3 and its cost about 5e5 higher. sbmlsim reads the value as
+    ``clip(from_scale(x), lower, upper)`` (measured on 185 points of 22 invented problems: ``10 ** x`` / ``exp(x)``,
+    clipped into the linear bounds, against [a, b]). So a prior containing the bounds is constant there in both, and
+    one whose interval falls short of a bound is refused unless (1) by at most ``_UNIFORM_SLACK`` (rounding:
+    PhosKinTime writes the bounds of its flat priors as exp(ln lo), exp(ln hi)), and (2) sbmlsim's density is 0 at
+    no point of the box but the bound itself: there the backend reproduces sbmlsim's value (:class:`_UniformEdge`;
+    a row per such parameter after the core's rows). The core's fit never evaluates at a bound (its starts move
+    inside by 1e-10, its steps stay at least one ulp inside), so it cannot end there.
+
+    ``parameterScaleUniform`` of a log-scale parameter (``scales="document"``: PEtab v1's uniform on the scale) must
+    contain the bounds on that scale exactly. Returns, per parameter with such bounds, (index in x, pid, its row's
+    value inside, its edges)."""
+    by_id = {q["id"]: q for q in document["parameters"]}
+    xlo, xhi = (np.asarray(v, dtype=float) for v in core.bounds)
+    llo, lhi = (np.asarray(v, dtype=float) for v in core.bounds_linear)
+    out = []
+    for j, pid in enumerate(core.parameter_ids):
+        q = by_id[pid]
         prior = q.get("prior") or {}
-        if not q.get("estimate") or prior.get("type") not in ("uniform", "parameterScaleUniform"):
+        kind = prior.get("type")
+        if kind not in ("uniform", "parameterScaleUniform"):
             continue
         a, b = (float(v) for v in prior["parameters"])
-        lb, ub = float(q["lower"]), float(q["upper"])
-        if prior["type"] == "parameterScaleUniform" and q["scale"] != "lin":
-            f = math.log if q["scale"] == "log" else math.log10
-            lb, ub = (f(v) if v > 0 else -math.inf for v in (lb, ub))
+        if kind == "parameterScaleUniform" and q["scale"] != "lin":
+            if a > xlo[j] or b < xhi[j]:
+                _refuse_uniform(pid, kind, a, b, float(xlo[j]), float(xhi[j]),
+                                "PEtab v1's uniform prior on the scale has no density outside [a, b], the core's is "
+                                "constant inside the bounds; give the prior the bounds on the scale")
+            continue
+        lb, ub = float(llo[j]), float(lhi[j])
+        if a <= lb and b >= ub:
+            continue
+        why = ("the core's uniform prior is constant inside the bounds, sbmlsim's and PEtab's has no density outside "
+               "[a, b]")
         if a > lb + _UNIFORM_SLACK * max(1.0, abs(lb)) or b < ub - _UNIFORM_SLACK * max(1.0, abs(ub)):
-            raise UnsupportedError(
-                f"unsupported: parameter '{q['id']}': a {prior['type']} prior on [{a!r}, {b!r}], which does not "
-                f"contain its bounds [{lb!r}, {ub!r}]: the core's uniform prior is constant inside the bounds, sbmlsim's and PEtab's has "
-                "no density outside [a, b]; give the prior the bounds, or bounds inside the prior")
+            _refuse_uniform(pid, kind, a, b, lb, ub, why + "; give the prior the bounds, or bounds inside the prior")
+
+        def zero(v: float) -> bool:  # sbmlsim's density 0 at x[j] = v, inside the bounds
+            xs = core.x_nominal.copy()
+            xs[j] = v
+            theta = min(max(float(core.from_scale(xs)[j]), lb), ub)
+            return theta < a or theta > b
+
+        edges = []
+        inside = math.sqrt(1.0 + 2.0 * max(math.log(min(b, ub) - max(a, lb)), 0.0))
+        for side, xb in ((1.0, float(xhi[j])), (-1.0, float(xlo[j]))):
+            if not zero(xb):
+                continue
+            delta = 1e-3 * max(1.0, abs(xb))
+            if zero(float(np.nextafter(xb, -side * np.inf))) or zero(xb - side * delta) or not (
+                    xlo[j] <= xb - side * delta <= xhi[j]):
+                _refuse_uniform(pid, kind, a, b, lb, ub, why + "; sbmlsim's density is 0 on more of the box than "
+                                "the bound itself, where the core's fit can end; give the prior the bounds")
+            edges.append(_UniformEdge(j, pid, xb, inside, 0.5 * FAILED_RESIDUAL ** 2 - 0.5 * inside * inside,
+                                      side * (FAILED_RESIDUAL - inside) / delta))
+        if edges:
+            out.append((j, pid, inside, edges))
+    return out
 
 
 def sbmlsim_scales(document: Mapping, parameter_scale: Any = "log10") -> dict:
@@ -392,9 +484,9 @@ class CoreProblem:
         """Make ``doc`` (the document on the scales searched) the problem: compiled unless ``core`` is given; the
         parameters keep their start values. A new start value is the nominal value clipped into the bounds, as
         sbmlsim's PEtab reader does."""
-        _check_uniform_priors(doc)
-        self.core = Problem.from_json(json.dumps(doc)) if core is None else core
-        self._effective = doc
+        core = Problem.from_json(json.dumps(doc)) if core is None else core
+        uniform = _uniform_rows(doc, core)
+        self.core, self._effective, self._uniform = core, doc, uniform
         self._derived: dict = {}
         self._prior_rows = self._prior_rows_of(doc)
         starts = {p.pid: p.start_value for p in self.parameters}
@@ -428,7 +520,16 @@ class CoreProblem:
         if k + len(block) != self.core.n_residuals - self.core.n_measurements:  # pragma: no cover - a layout change
             every = list(range(self.core.n_residuals - self.core.n_measurements))
             rows = {q["id"]: every for q in doc["parameters"]}
+        n = self.core.n_residuals - self.core.n_measurements
+        for i, (_, pid, _, _) in enumerate(self._uniform):  # the uniform rows follow the core's
+            rows[pid] = rows.get(pid, []) + [n + i]
         return rows
+
+    def _has_estimated_priors(self) -> bool:
+        """Whether an estimated parameter has a prior: then PEtab v2's conversion (petab1to2) gives every other
+        estimated parameter the uniform prior of its bounds, and sbmlsim's posterior fails outside the bounds; a
+        fixed parameter's prior does not count (sbmlsim fits no fixed parameter)."""
+        return any(q.get("estimate") and q.get("prior") for q in self._effective["parameters"])
 
     def _derive(self, key: Any, change) -> Problem:
         """A problem of the effective document changed by ``change`` (same x, built once)."""
@@ -488,17 +589,44 @@ class CoreProblem:
         rows computed."""
         sim = self.settings.simulation()
         n = self.core.n_measurements
-        out = np.zeros((self._rows, self.core.n_x)) if jacobian else np.full(self._rows, FAILED_RESIDUAL)
+        m = self._core_rows
+        out = np.zeros((m, self.core.n_x)) if jacobian else np.full(m, FAILED_RESIDUAL)
         if len(self.core.experiments) > 1:
             for rows, sub in self._experiment_problems():
                 try:  # measurement rows: sbmlsim's sign (see _sbmlsim_sign)
                     out[rows] = -(sub.jacobian(x, **sim) if jacobian else sub.residuals(x, **sim))
                 except SolveFailedError:
                     pass
-        if self._rows > n:
+        if m > n:
             prior = self._prior_problem()
             out[n:] = prior.jacobian(x, **sim) if jacobian else prior.residuals(x, **sim)
-        return out
+        return self._with_uniform_rows(out, x, jacobian)
+
+    def _zero_density(self, x: Any) -> list[_UniformEdge]:
+        """The edges (see :func:`_uniform_rows`) x is exactly at, under the posterior: sbmlsim's uniform prior has
+        density 0 there."""
+        if self.settings.objective != "posterior" or not self._uniform:
+            return []
+        xa = np.asarray(_not_masked(x), dtype=float)
+        if xa.shape != (self.core.n_x,):
+            return []
+        return [e for _, _, _, edges in self._uniform for e in edges if xa[e.j] == e.x]
+
+    def _with_uniform_rows(self, a: np.ndarray, x: Any, jacobian: bool) -> np.ndarray:
+        """``a`` (the core's rows) and, under the posterior, a row per parameter of :func:`_uniform_rows`, as
+        sbmlsim has it: its value inside [a, b] (Jacobian 0), or 1e3 at the bound where its density is 0 (Jacobian
+        sbmlsim's difference quotient there)."""
+        if self._rows == self._core_rows:
+            return a
+        zero = {e.pid: e for e in self._zero_density(x)}
+        if jacobian:
+            extra = np.zeros((len(self._uniform), self.core.n_x))
+            for i, (j, pid, _, _) in enumerate(self._uniform):
+                if pid in zero:
+                    extra[i, j] = zero[pid].jacobian
+        else:
+            extra = np.array([FAILED_RESIDUAL if pid in zero else inside for _, pid, inside, _ in self._uniform])
+        return np.concatenate([a, extra])
 
     def _sbmlsim_sign(self, a: np.ndarray) -> np.ndarray:
         """Residual rows (or Jacobian rows) in sbmlsim's orientation: its measurement residuals are prediction minus
@@ -510,10 +638,12 @@ class CoreProblem:
 
     def _out_of_bounds(self, x: Any) -> list[int] | None:
         """As sbmlsim under the posterior (PEtab v2's priors are truncated at the bounds): x outside the box (on x's
-        scale, so the box itself is inside) fails the evaluation. Returns the rows sbmlsim marks, the prior rows of
-        the parameters outside (1e3 in the residuals, NaN in the Jacobian; none for a parameter without a normal
-        prior), or None when x is inside or the objective is the likelihood."""
-        if self.settings.objective != "posterior":
+        scale, so the box itself is inside) fails the evaluation when an estimated parameter has a prior (see
+        :meth:`_has_estimated_priors`; without, sbmlsim's posterior has no prior and does not fail). Returns the rows
+        sbmlsim marks, the prior rows of the parameters outside (1e3 in the residuals, NaN in the Jacobian; none for
+        a parameter without a normal prior or a uniform row), or None when x is inside, no estimated parameter has a
+        prior, or the objective is the likelihood."""
+        if self.settings.objective != "posterior" or not self._has_estimated_priors():
             return None
         xa = np.asarray(_not_masked(x), dtype=float)
         if xa.shape != (self.core.n_x,):
@@ -543,7 +673,8 @@ class CoreProblem:
         if self._effective is None or doc != self._effective:
             self._use(doc)
         self.settings = s
-        self._rows = self.core.n_measurements if s.objective == "likelihood" else self.core.n_residuals
+        self._core_rows = self.core.n_measurements if s.objective == "likelihood" else self.core.n_residuals
+        self._rows = self._core_rows + (0 if s.objective == "likelihood" else len(self._uniform))
 
     @property
     def pids(self) -> list[str]:
@@ -586,7 +717,8 @@ class CoreProblem:
         parameters outside are 1e3 (sbmlsim's prior is not defined there)."""
         outside = self._out_of_bounds(x)
         try:
-            r, failed = self._sbmlsim_sign(self.core.residuals(x, **self.settings.simulation())[: self._rows]), False
+            r = self._sbmlsim_sign(self.core.residuals(x, **self.settings.simulation())[: self._core_rows])
+            r, failed = self._with_uniform_rows(r, x, False), False
         except SolveFailedError:
             r, failed = self._failed(x, jacobian=False), True
         if outside is not None:
@@ -599,7 +731,8 @@ class CoreProblem:
         ``_last_evaluation_failed``."""
         outside = self._out_of_bounds(x)
         try:
-            j = self._sbmlsim_sign(self.core.jacobian(x, **self.settings.simulation())[: self._rows])
+            j = self._sbmlsim_sign(self.core.jacobian(x, **self.settings.simulation())[: self._core_rows])
+            j = self._with_uniform_rows(j, x, True)
         except SolveFailedError:
             j = self._failed(x, jacobian=True)
         if outside is not None:
@@ -619,21 +752,28 @@ class CoreProblem:
             self._last_evaluation_failed = True
             return float("inf")
         self._sanitized(np.asarray(e["residuals"]), False)
-        return float("inf") if self._last_evaluation_failed else float(e["nll"])
+        if self._last_evaluation_failed:
+            return float("inf")
+        # sbmlsim's uniform prior with density 0 at a bound (see _uniform_rows): its row 1e3 instead of `inside`
+        return float(e["nll"]) + sum(edge.penalty for edge in self._zero_density(x))
 
-    def start_values(self, size: int, algorithm: Any = "LEAST_SQUARE", sampling: Any = "LOGUNIFORM_LHS",
+    def start_values(self, size: int, algorithm: Any = _LEAST_SQUARE, sampling: Any = _LOGUNIFORM_LHS,
                      seed: int | None = None) -> list[np.ndarray | None]:
         """sbmlsim's ``start_values(size, algorithm=LEAST_SQUARE, sampling=LOGUNIFORM_LHS, seed=None)``: one start
         per run in the model's units, ``None`` per run for another algorithm (the global optimizer draws its own).
         Only ``sampling`` ``START`` (every run at the parameters' ``start_value``) is given: sbmlsim-core draws the
         other designs, its default ``LOGUNIFORM_LHS`` included, from its own random streams, which are not
         reproduced here, so they raise ``UnsupportedError`` naming the sampling; draw them with sbmlsim, or read
-        the starts of an earlier run, and pass them to :meth:`fit`."""
-        algo = _choice(algorithm)
+        the starts of an earlier run, and pass them to :meth:`fit`. ``algorithm`` is sbmlsim's enum member (an
+        object with ``name``): for a string sbmlsim returns ``None`` per run, which the backend does not copy, it
+        raises ``InputError``."""
+        algo = _choice(algorithm) if hasattr(algorithm, "name") else None
         if algo not in ("least_square", "differential_evolution"):
-            # sbmlsim returns None per run for anything but LEAST_SQUARE, a sampling given in its place included
-            raise InputError(f"input: algorithm is LEAST_SQUARE or DIFFERENTIAL_EVOLUTION, not {algorithm!r} "
-                             "(the sampling is the third argument)")
+            # sbmlsim returns None per run for anything but its LEAST_SQUARE member: a string such as
+            # 'LEAST_SQUARE' and a sampling given in its place included
+            raise InputError(f"input: algorithm is sbmlsim's OptimizationAlgorithmType LEAST_SQUARE or "
+                             f"DIFFERENTIAL_EVOLUTION, not {algorithm!r} (sbmlsim returns None per run for any "
+                             "other value, a string included; the sampling is the third argument)")
         if algo != "least_square":
             return [None] * int(size)
         if seed is not None and (isinstance(seed, bool) or not isinstance(seed, numbers.Integral) or seed < 0):
@@ -684,9 +824,18 @@ class CoreProblem:
 
     def fit_start(self, start: Any, *, held: Sequence[int] = (), clip: bool = True, **options) -> dict:
         """One fit of the objective from ``start`` (model units) with the parameters ``held`` (indices into x) kept:
-        a profile refit. Returns the per-start dict of :meth:`fit`."""
-        out = self._objective_problem().fit_start(self._x0(start, clip), held=list(held),
-                                                  **{**self.settings.simulation(), **options})
+        a profile refit. Returns the per-start dict of :meth:`fit`. A parameter held exactly at a bound where
+        sbmlsim's uniform prior has density 0 (see :func:`_uniform_rows`) raises ``UnsupportedError``: the core's fit
+        would stay there with its own cost, where sbmlsim's is about 5e5 higher."""
+        x0 = self._x0(start, clip)
+        held = [int(j) for j in held]
+        at = [e for e in self._zero_density(x0) if e.j in held]
+        if at:
+            raise UnsupportedError(
+                f"unsupported: fit_start with '{at[0].pid}' held at its bound {at[0].x!r}, where sbmlsim's uniform "
+                "prior has density 0 (its cost about 5e5 higher, the core's fit's its constant prior); hold it inside "
+                "the bounds")
+        out = self._objective_problem().fit_start(x0, held=held, **{**self.settings.simulation(), **options})
         return self._with_values(out)
 
     def x_of(self, values: Mapping[str, float] | Any) -> np.ndarray:
@@ -750,11 +899,15 @@ def load_petab(petab_v1_dir: str | os.PathLike, settings: Any = None, *, opid: s
 @dataclass
 class FisherResult:
     """sbmlsim's ``fisher_information`` result as PhosKinTime reads it: ``matrix`` (n x n, on x's scales: J_dᵀ J_d
-    of the data rows, from forward sensitivities), ``pids``, and the point ``x``."""
+    of the data rows, from forward sensitivities), ``pids``, the point ``x``, and what
+    :func:`posterior_laplace` checks a Fisher information by: ``sid``, ``values`` (model units) and ``objective``."""
 
     matrix: np.ndarray
     pids: list[str]
     x: np.ndarray
+    sid: str = "fisher"
+    values: np.ndarray | None = None
+    objective: str = "posterior"
 
 
 def _point(problem: CoreProblem, settings: Any, ps: Any) -> np.ndarray:
@@ -762,17 +915,70 @@ def _point(problem: CoreProblem, settings: Any, ps: Any) -> np.ndarray:
     return problem.x_of(ps)
 
 
+def _no_step(step: Any, where: str) -> None:
+    """sbmlsim takes the data's Jacobian by central differences of the relative ``step`` when one is given; the
+    core's is from forward sensitivities, which a step does not change."""
+    if step is not None:
+        raise UnsupportedError(f"unsupported: {where}(step={step!r}) (sbmlsim's central differences of the data's "
+                               "Jacobian; the core's Jacobian is from forward sensitivities: leave step None)")
+
+
+def _sid(ps: Any) -> str:
+    return str(getattr(ps, "sid", "values"))
+
+
 def fisher_information(problem: CoreProblem, settings: Any, ps: Any, alpha: float = 0.95, step: float | None = None,
                        rank_tolerance: float | None = SBMLSIM_RANK_TOLERANCE, n_cores: int | None = None,
                        require_sensitivities: bool = False) -> FisherResult:
     """sbmlsim's ``fisher_information(problem, settings, parameter_set, alpha=, step=, rank_tolerance=, n_cores=,
     require_sensitivities=)`` on the core: the Fisher information of the data rows at ``ps`` (values by pid in the
-    model's units). The other arguments are accepted and not used (the matrix does not depend on them; the core's
-    Jacobian is one call of exact sensitivities, so there is no step)."""
-    del alpha, step, rank_tolerance, n_cores, require_sensitivities
+    model's units), from the core's forward sensitivities. ``alpha``, ``rank_tolerance``, ``n_cores`` and
+    ``require_sensitivities`` do not change sbmlsim's matrix and are not used; a ``step`` (sbmlsim's central
+    differences) raises ``UnsupportedError``."""
+    del alpha, rank_tolerance, n_cores, require_sensitivities
+    _no_step(step, "fisher_information")
     x = _point(problem, settings, ps)
     lap = problem.core.laplace(x, **problem.settings.simulation())
-    return FisherResult(matrix=np.asarray(lap["fisher"]), pids=problem.pids, x=x)
+    return FisherResult(matrix=np.asarray(lap["fisher"]), pids=problem.pids, x=x, sid=_sid(ps),
+                        values=np.asarray(problem.from_scale(x), dtype=float), objective=problem.settings.objective)
+
+
+def _check_fisher(problem: CoreProblem, ps: Any, x: np.ndarray, fisher: Any) -> None:
+    """sbmlsim's check of a Fisher information given to ``posterior_laplace`` (sbmlsim-core's, measured): its
+    parameters and objective are the problem's, and its values are the parameter set's to a relative 1e-12
+    (accepted at 9.9e-13, refused at 1.01e-12, on a linear and a log10 parameter)."""
+    pids = list(getattr(fisher, "pids", []) or [])
+    values = getattr(fisher, "values", None)
+    objective = _choice(getattr(fisher, "objective", ""))
+    mine = np.asarray(problem.from_scale(x), dtype=float)
+    same = (pids == problem.pids and values is not None and len(values) == len(mine)
+            and all(math.isclose(float(a), float(b), rel_tol=1e-12, abs_tol=0.0) for a, b in zip(values, mine))
+            and objective == problem.settings.objective)
+    if not same:
+        raise FisherMismatchError(
+            f"'{problem.opid}': the Fisher information of '{getattr(fisher, 'sid', '?')}' (objective '{objective}') "
+            f"is not the one of the parameter set '{_sid(ps)}' (objective '{problem.settings.objective}').")
+
+
+#: sbmlsim's distance of a parameter "at a bound" in a Laplace posterior, of the width of its bounds on x's scale
+#: (measured: at 1e-3 of the width, not at 1.1e-3, on log10 widths 5 and 2 and linear widths 5 and 50)
+_AT_BOUND = 1e-3
+
+#: the 0.975 quantile of the standard normal (SciPy's ``norm.ppf(0.975)``; the 95 % interval of sbmlsim's problems)
+_Z95 = 1.959963984540054
+
+
+def _laplace_problems(problem: CoreProblem, x: np.ndarray, sd: np.ndarray) -> list[str]:
+    """sbmlsim's problems of a Laplace posterior, in its words: a parameter within ``_AT_BOUND`` of the width of its
+    bounds (on x's scale) of a bound, else one whose 95 % interval reaches past a bound."""
+    lo, hi = (np.asarray(v, dtype=float) for v in problem.core.bounds)
+    out = []
+    for k, pid in enumerate(problem.pids):
+        if min(x[k] - lo[k], hi[k] - x[k]) <= _AT_BOUND * (hi[k] - lo[k]):
+            out.append(f"'{pid}' is at a bound, the posterior is cut off there and is no normal")
+        elif x[k] - _Z95 * sd[k] < lo[k] or x[k] + _Z95 * sd[k] > hi[k]:
+            out.append(f"the 95 % interval of '{pid}' reaches past a bound, which cuts off the posterior")
+    return out
 
 
 @dataclass
@@ -801,7 +1007,9 @@ def _unconstrained(precision: np.ndarray, pids: Sequence[str], rank_tolerance: f
     of known spectrum): the eigenvalues of the precision itself, not equilibrated; an eigenvalue not above
     ``rank_tolerance`` times the largest one (a negative one too) is a direction the data and the priors do not
     constrain. Per such direction, smallest eigenvalue first, the parameters whose weight in the unit eigenvector
-    is above 0.1, largest weight first. Empty when every direction is constrained."""
+    is above 0.1, largest weight first. Empty when every direction is constrained. Where such directions share an
+    eigenvalue (a null space of more than one dimension) their basis is arbitrary, and the names can differ from
+    sbmlsim's (its eigenvectors are its own); their number cannot."""
     lam, vec = np.linalg.eigh(np.asarray(precision, dtype=float))
     top = lam[-1]
     out = []
@@ -817,19 +1025,23 @@ def posterior_laplace(problem: CoreProblem, settings: Any, ps: Any, *, fisher: A
                       n_cores: int | None = None) -> LaplacePosterior:
     """sbmlsim's ``posterior_laplace(problem, settings, parameter_set, *, fisher=, step=, rank_tolerance=,
     n_cores=)`` on the core (``pktcore::laplace`` and ``bands::posterior_json``): the Laplace posterior at ``ps``
-    (values by pid, model units). The objective must be ``posterior`` (the core's curvature holds the data and the
-    priors). The precision ``J'J + H_prior`` is the core's (exact sensitivities and prior Hessian, so ``fisher`` and
-    ``step``, which sbmlsim uses for its difference quotients, change nothing; ``n_cores`` is not used). Its rank is
-    tested as sbmlsim tests it (:func:`_unconstrained`, default ``SBMLSIM_RANK_TOLERANCE`` 1e-8): a direction it
-    does not constrain raises :class:`UnconstrainedError` (a ``ValueError``, as sbmlsim's) with sbmlsim's message;
-    otherwise the covariance is the inverse of the precision."""
-    del fisher, step, n_cores
+    (values by pid, model units) of the objective, as sbmlsim's: ``posterior``, the precision ``J'J + H_prior``;
+    ``likelihood``, ``J'J`` (the uniform priors of the bounds, no curvature; the problem's priors are left out). The
+    curvature is the core's (exact sensitivities and prior Hessian; ``n_cores`` is not used). A ``step`` (sbmlsim's
+    central differences) raises ``UnsupportedError``. A ``fisher`` is checked as sbmlsim checks it
+    (:func:`_check_fisher`, :class:`FisherMismatchError`, a ``ValueError``); its matrix is not used (the core's
+    is). The rank is tested as sbmlsim tests it (:func:`_unconstrained`, default ``SBMLSIM_RANK_TOLERANCE`` 1e-8):
+    a direction it does not constrain raises :class:`UnconstrainedError` (a ``ValueError``) with sbmlsim's
+    message; otherwise the covariance is the inverse of the precision. ``problems`` are sbmlsim's, in its words
+    (:func:`_laplace_problems`)."""
+    del n_cores
+    _no_step(step, "posterior_laplace")
     x = _point(problem, settings, ps)
-    if problem.settings.objective != "posterior":
-        raise UnsupportedError("unsupported: a Laplace posterior with objective likelihood (the core's curvature "
-                               "holds the data and the priors)")
+    if fisher is not None:
+        _check_fisher(problem, ps, x, fisher)
     sim = problem.settings.simulation()
-    lap = problem.core.laplace(x, **sim)
+    core = problem._objective_problem()
+    lap = core.laplace(x, **sim)
     tol = SBMLSIM_RANK_TOLERANCE if rank_tolerance is None else float(rank_tolerance)
     if not 0.0 <= tol < 1.0:
         raise InputError(f"input: rank_tolerance is in [0, 1), not {rank_tolerance!r}")
@@ -841,11 +1053,13 @@ def posterior_laplace(problem: CoreProblem, settings: Any, ps: Any, *, fisher: A
             "cannot describe. Give these parameters priors and fit the objective 'posterior', or see the profile "
             "likelihood.")
     # positive definite: the core keeps every direction (cutoff 0), its covariance is the inverse
-    doc = problem.core.posterior_json(x, opid=problem.opid, sid="laplace", rank_tolerance=0.0, **sim)
+    doc = core.posterior_json(x, opid=problem.opid, sid=_sid(ps), rank_tolerance=0.0, **sim)
     cov = np.asarray(doc["covariance"], dtype=float)
-    return LaplacePosterior(pids=list(doc["pids"]), mean=x, covariance=cov,
-                            standard_deviations=np.sqrt(np.diag(cov)), k=len(doc["pids"]),
-                            problems=list(doc["problems"]), document=doc)
+    sd = np.sqrt(np.diag(cov))
+    doc["objective"] = problem.settings.objective
+    doc["problems"] = _laplace_problems(problem, x, sd)
+    return LaplacePosterior(pids=list(doc["pids"]), mean=x, covariance=cov, standard_deviations=sd,
+                            k=len(doc["pids"]), problems=list(doc["problems"]), document=doc)
 
 
 #: The calls PhosKinTime makes on sbmlsim's problem and module functions, and how the core covers each
@@ -862,22 +1076,28 @@ SBMLSIM_SURFACE: dict[str, str] = {
     "problem.to_scale / from_scale": "covered (scales='sbmlsim': sbmlsim's rule for a PEtab v2 problem, its priors "
                                      "as PEtab v2's)",
     "problem.residuals(x)": "covered (sbmlsim's sign, prediction minus data; a failed experiment's rows 1e3 and "
-                            "_last_evaluation_failed, as sbmlsim; the row order is the problem's, without sbmlsim's "
-                            "constant rows of the noise)",
+                            "_last_evaluation_failed, as sbmlsim; x outside the bounds fails with an estimated "
+                            "parameter's prior, as sbmlsim; the row order is the problem's, without sbmlsim's "
+                            "constant rows of the noise; a uniform prior short of a bound by rounding has sbmlsim's "
+                            "row after the core's)",
     "problem.optimizer_jacobian(x)": "covered (forward sensitivities, the sign of residuals; a failed experiment's "
                                      "rows 0, as sbmlsim)",
     "problem.cost_least_square(x)": "covered (the negative log-likelihood / -posterior, inf on failure; sbmlsim's "
-                                    "up to constants of the priors, see docs/INTEGRATION.md)",
+                                    "up to constants of the priors, see docs/INTEGRATION.md; sbmlsim's ~5e5 where "
+                                    "its uniform density is 0 at a bound)",
     "problem._last_evaluation_failed": "covered (set by residuals and cost_least_square)",
     "problem.prior_correlation": "covered read-only (from the document; assigning raises)",
     "problem.start_values(size, algorithm, sampling, seed)": "gap: sbmlsim's signature; only sampling START (and "
-                                                             "None per run for another algorithm); its random "
-                                                             "designs, the default LOGUNIFORM_LHS included, raise",
+                                                             "None per run for DIFFERENTIAL_EVOLUTION); its random "
+                                                             "designs, the default LOGUNIFORM_LHS included, raise; "
+                                                             "an algorithm not an enum member (a string) raises",
     "sbmlsim.fit.runner.run_optimization": "replaced by CoreProblem.fit (ptrf multistart); no sbmlsim run files "
                                            "(_store_run, OptimizationResult.from_directory): the caller writes them",
-    "sbmlsim.fit.fisher.fisher_information": "covered: fisher_information (matrix on x's scales)",
-    "sbmlsim.fit.posterior.posterior_laplace": "covered: posterior_laplace (mean, covariance, sd, problems, write; "
-                                               "sbmlsim's rank test and default 1e-8)",
+    "sbmlsim.fit.fisher.fisher_information": "covered: fisher_information (matrix on x's scales; a step, "
+                                             "sbmlsim's central differences, raises)",
+    "sbmlsim.fit.posterior.posterior_laplace": "covered: posterior_laplace, objectives posterior and likelihood "
+                                               "(mean, covariance, sd, sbmlsim's problems, write; sbmlsim's rank "
+                                               "test and default 1e-8; a fisher checked as sbmlsim; a step raises)",
     "sbmlsim.fit.identifiability.profile_likelihood": "gap: not wrapped; the walk's refits are CoreProblem.fit_start"
                                                       " (held parameters); pktcore::profile has no binding yet",
     "algorithm differential_evolution, losses other than linear": "gap: not in the core",
