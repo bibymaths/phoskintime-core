@@ -55,6 +55,9 @@ pub struct SimOptions {
     /// Record the stage values of every accepted step (RK methods; the forward sensitivities read them instead of
     /// recomputing the steps).
     pub record_stages: bool,
+    /// Runge-Kutta methods: once the recorded states and stages exceed this many numbers, recording stops, what
+    /// was recorded is dropped and the result is marked `record_truncated`; 0: no limit
+    pub record_limit: usize,
     /// integration method (default [`crate::rk::Method::Sdirk4`])
     pub method: crate::rk::Method,
     /// step-size control of the Runge-Kutta methods; Radau5, BDF and LSODA use their own
@@ -95,6 +98,7 @@ impl Default for SimOptions {
             record_steps: false,
             record_states: 0,
             record_stages: false,
+            record_limit: 0,
             method: crate::rk::Method::Sdirk4,
             controller: crate::rk::Controller::default(),
             legacy_sdirk4: false,
@@ -224,6 +228,8 @@ pub(crate) const NO_TAN: u32 = u32::MAX;
 /// A compiled model: registers, instruction tapes and blocks in topological order.
 #[derive(Debug, Clone)]
 pub struct Compiled {
+    /// unique per compilation (a clone keeps it): which model a recorded forward run (`sens::Forward1`) was made by
+    pub(crate) id: u64,
     /// the register file layout: named symbols and literals
     pub regs: Regs,
     /// constant (parameter) ids in model order; the index used for constant values and overrides
@@ -425,6 +431,8 @@ pub struct SimResult<const W: usize> {
     /// the stage values of every accepted step and, last, its end state (before events), when recorded
     /// (`record_stages`)
     pub step_stages: Vec<Vec<Vec<[f64; W]>>>,
+    /// the recording passed `SimOptions::record_limit` and was dropped (`step_y`, `step_log`, `step_stages` empty)
+    pub record_truncated: bool,
     /// the start state before the events at t0 (the rest state of a steady-state start), when states are recorded
     pub start_y: Vec<[f64; W]>,
 }

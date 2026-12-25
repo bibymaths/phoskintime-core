@@ -196,7 +196,7 @@ impl Compiled {
 
         let mut res = SimResult { times: times.to_vec(), values: Vec::with_capacity(times.len()), steps: 0,
             rejected: 0, newton_failures: 0, jac_evals: 0, newton_iters: 0, factor_secs: 0.0, steady: steady_info.clone(), lane_errors: vec![None; W], step_log: Vec::new(), step_y: Vec::new(), step_stages: Vec::new(),
-            start_y: if o.record_states > 0 { w.y.clone() } else { Vec::new() } };
+            record_truncated: false, start_y: if o.record_states > 0 { w.y.clone() } else { Vec::new() } };
         let mut fired = vec![[false; W]; self.events.len()];
         // events at t0: a trigger true at t0 fires only when its initial value is false
         if self.events_at(&mut w, t0, &ev_time, &mut fired, true) {
@@ -347,20 +347,31 @@ impl Compiled {
                             ctl.factor(em, prev_err, accept, last_rejected, tab.err_order)
                         };
                         if accept {
-                            if o.record_states > 0 && res.steps % o.record_states == 0 {
+                            let rec = !res.record_truncated;
+                            if rec && o.record_states > 0 && res.steps % o.record_states == 0 {
                                 res.step_y.push((res.steps, w.y.clone()));
                             }
                             for i in 0..self.n_states() {
                                 w.y[i] = w.r[self.state_regs[i] as usize];
                             }
-                            if o.record_steps {
+                            if rec && o.record_steps {
                                 res.step_log.push((t, hh));
                             }
-                            if let Some(sv) = w.stage_save.as_ref().filter(|_| o.record_stages) {
+                            if let Some(sv) = w.stage_save.as_ref().filter(|_| rec && o.record_stages) {
                                 // the stages, then the step's end state (before any event at the step's end)
                                 let mut st = sv.clone();
                                 st.push(w.y.clone());
                                 res.step_stages.push(st);
+                            }
+                            if rec && o.record_limit > 0 {
+                                let ns = self.n_states();
+                                let n = (res.step_y.len() + res.step_stages.len() * (tab.s + 1)) * ns * W;
+                                if n > o.record_limit {
+                                    res.record_truncated = true;
+                                    res.step_y = Vec::new();
+                                    res.step_log = Vec::new();
+                                    res.step_stages = Vec::new();
+                                }
                             }
                             t = if last { stop } else { t + hh };
                             res.steps += 1;
@@ -401,7 +412,7 @@ impl Compiled {
                 next_out += 1;
             }
         }
-        if o.record_states > 0 {
+        if o.record_states > 0 && !res.record_truncated {
             res.step_y.push((res.steps, w.y.clone()));
         }
         res.jac_evals = w.jac_evals;

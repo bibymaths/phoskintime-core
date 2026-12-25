@@ -132,7 +132,9 @@ struct Fit<'a> {
     /// keep their values in; None: every parameter is free (x is the optimizer's vector itself)
     hold: Option<(Vec<usize>, Vec<f64>)>,
     /// the forward runs of the last residual or cost evaluation, with the bits of its full x: the Jacobian or
-    /// gradient at that x (the optimizers ask for it after accepting the point) starts from them
+    /// gradient at that x (the optimizers ask for it after accepting the point) starts from them. The previous set
+    /// is dropped once the next is made (dropping it first measured no faster); each set holds at most
+    /// `FORWARD_RECORD_LIMIT` numbers (32 MiB), so the records add at most 64 MiB per fit thread
     last: std::cell::RefCell<Option<(Vec<u64>, Vec<pkt_sim::sens::Forward1>)>>,
 }
 

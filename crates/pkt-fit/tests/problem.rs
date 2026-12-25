@@ -95,6 +95,33 @@ fn objective_terms_by_hand() {
 }
 
 #[test]
+fn recorded_evaluations_and_the_jacobian_from_them() {
+    // evaluate_recorded gives evaluate's residuals; jacobian_from those records gives jacobian's bits
+    let (p, _) = problem();
+    let bits = |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+    for x in [vec![(0.6f64).ln(), 0.4], vec![(1.3f64).ln(), 0.2]] {
+        for m in [Method::KenCarp5, Method::Tsit5, Method::Sdirk4] {
+            let o = SimOptions { method: m, rtol: 1e-8, atol: 1e-10, ..Default::default() };
+            let plain = p.evaluate(&x, &o).unwrap();
+            let (rec, fwd) = p.evaluate_recorded(&x, &o).unwrap();
+            assert_eq!(bits(&plain.residuals), bits(&rec.residuals), "{m:?}: residuals");
+            let (e1, j1) = p.jacobian::<8>(&x, &o).unwrap();
+            let used = pkt_sim::sens::forward_records_used();
+            let (e2, j2) = p.jacobian_from::<8>(&x, &o, fwd).unwrap();
+            assert_eq!((bits(&e1.residuals), bits(&j1)), (bits(&e2.residuals), bits(&j2)), "{m:?}: Jacobian");
+            assert!(pkt_sim::sens::forward_records_used() > used, "{m:?}: the records were not used");
+        }
+        // methods without forward sensitivities keep no records and give evaluate's residuals
+        for m in [Method::Bdf, Method::Lsoda, Method::Radau5] {
+            let o = SimOptions { method: m, rtol: 1e-8, atol: 1e-10, ..Default::default() };
+            let (rec, fwd) = p.evaluate_recorded(&x, &o).unwrap();
+            assert!(fwd.is_empty(), "{m:?}");
+            assert_eq!(bits(&p.evaluate(&x, &o).unwrap().residuals), bits(&rec.residuals), "{m:?}: residuals");
+        }
+    }
+}
+
+#[test]
 fn jacobian_against_fd() {
     let (p, _) = problem();
     let x = vec![(0.6f64).ln(), 0.4];
