@@ -14,6 +14,9 @@ version = "4.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4b5cdb79a9e77ee8c3a9f228cf28c56a7411e0f59a65a0a2f6eec6aec06e0195"
 dependencies = [
+ "faer",
+ "faer-traits",
+ "generativity",
  "libm",
  "num-complex",
  "num-traits",
