@@ -37,8 +37,8 @@ priors then are PEtab v2's too (densities of the linear value; :func:`sbmlsim_sc
 prior of a log-scale parameter is sbmlsim's log-normal prior, exactly up to a constant, and what the core's priors
 cannot give is refused naming the parameter; under ``posterior``, so is a normal or log-normal prior which
 sbmlsim-core refuses to build (its mean outside the bounds and its mass there or its density at their midpoint 0;
-:func:`_sbmlsim_refused_prior`, :class:`PriorRefusedError` in sbmlsim's words); so is, in both modes, a uniform prior whose interval does not contain
-the parameter's bounds (the core's uniform prior is constant inside the bounds), but for one short of them by
+:func:`_sbmlsim_refused_prior`, :class:`PriorRefusedError` in sbmlsim's words); so is, in both modes, a uniform
+prior whose interval does not contain the parameter's bounds (the core's uniform prior is constant inside the bounds), but for one short of them by
 rounding (PhosKinTime's flat priors, bounds exp(ln lo), exp(ln hi)) where sbmlsim's density is 0 only at the bound
 itself: there the backend gives sbmlsim's value (:func:`_uniform_rows`), and refuses the optimizers which can end on
 that bound. :func:`load_petab` names the problem as sbmlsim's PEtab reader does (``PetabExperiment`` for
@@ -142,13 +142,14 @@ class SimulationFailedError(SolveFailedError, ValueError):
 class PetabIdError(InputError, ValueError):
     """:func:`load_petab`: the problem's ``id`` is not one sbmlsim's PEtab v2 reader validates (a string of a letter or
     ``_`` and word characters). An id which is no string is a ``ValueError`` (as sbmlsim's pydantic error); one which
-    fails the pattern is, where ``jsonschema`` is importable, also jsonschema's ``ValidationError``, which sbmlsim
-    raises there (see :func:`_id_pattern_error`)."""
+    fails the pattern is, where ``jsonschema`` is importable, jsonschema's ``ValidationError`` instead (not a
+    ``ValueError``, as sbmlsim's; :func:`_id_pattern_error`)."""
 
 
 class PriorRefusedError(InputError, ValueError):
     """``scales="sbmlsim"`` under ``posterior``: an estimated parameter's normal or log-normal prior which sbmlsim-core
-    refuses to build (sbmlsim's ``CoreProblemError``, a ``ValueError``, in its words; :func:`_sbmlsim_refused_prior`)."""
+    refuses to build (sbmlsim's ``CoreProblemError``, a ``ValueError``, in its words;
+    :func:`_sbmlsim_refused_prior`)."""
 
 
 def _not_masked(a: Any) -> Any:
@@ -366,7 +367,8 @@ def _sbmlsim_refused_prior(document: Mapping) -> tuple[str, str] | None:
     outside [lo, hi] and either the normal's mass between the bounds, Φ((hi - μ) / σ) - Φ((lo - μ) / σ) with
     Φ(z) = erfc(-z / √2) / 2, is 0 (a mean more than about 8.29 σ below lo, where Φ rounds to 1; above hi Φ keeps its
     precision), or the density at the midpoint m of the bounds of θ, φ(z) / σ (divided by m for a log-normal prior),
-    underflows to 0 (|z| above about 38.6). A mean inside the bounds is not refused, whatever the density elsewhere.
+    underflows to 0 (|z| above about 38.6). A mean inside the bounds was refused in no measured case, whatever the
+    density elsewhere.
     Parameters of a ``prior_correlation`` are not checked (sbmlsim's rule for them was not measured)."""
     members = {str(i) for c in document.get("prior_correlation") or [] for i in c[:2]}
     for q in document["parameters"]:
@@ -1081,9 +1083,10 @@ _ID_ERRORS: dict = {}
 def _id_pattern_error(given: str) -> Exception:
     """The error of a problem id which fails PEtab's pattern: sbmlsim's (measured) is jsonschema's ``ValidationError``
     of the pattern (not a ``ValueError``), its ``message`` ``'007' does not match '^[a-zA-Z_]\\\\w*$'``. Where
-    ``jsonschema`` is importable (the package does not depend on it; sbmlsim does), the error is a
-    :class:`PetabIdError` which is also that ``ValidationError``, with its message, validator, instance, schema and
-    paths, so ``str`` is sbmlsim's too; otherwise a :class:`PetabIdError` with the message."""
+    ``jsonschema`` is importable (the package does not depend on it; sbmlsim does), the error is that
+    ``ValidationError`` (a subclass of it named so, not a ``ValueError``, and the backend's ``InputError``), with its
+    message, validator, instance, schema and paths, so ``str`` is sbmlsim's too; otherwise a :class:`PetabIdError`
+    (a ``ValueError``) with the message."""
     message = f"{given!r} does not match {_PETAB_ID!r}"
     try:
         from jsonschema import ValidationError  # noqa: PLC0415 (optional: sbmlsim's class where it is installed)
@@ -1092,8 +1095,8 @@ def _id_pattern_error(given: str) -> Exception:
     cls = _ID_ERRORS.get(ValidationError)
     if cls is None:
 
-        class PetabIdValidationError(PetabIdError, ValidationError):
-            """:class:`PetabIdError` of an id failing PEtab's pattern, and jsonschema's ``ValidationError`` (sbmlsim's)."""
+        class _ValidationError(InputError, ValidationError):
+            """jsonschema's ``ValidationError`` of an id failing PEtab's pattern (sbmlsim's), and an ``InputError``."""
 
             def __init__(self, given: str) -> None:
                 ValidationError.__init__(self, f"{given!r} does not match {_PETAB_ID!r}", validator="pattern",
@@ -1102,14 +1105,16 @@ def _id_pattern_error(given: str) -> Exception:
 
             __str__ = ValidationError.__str__
 
-        cls = _ID_ERRORS[ValidationError] = PetabIdValidationError
+        _ValidationError.__name__ = _ValidationError.__qualname__ = "ValidationError"  # as sbmlsim's class reads
+        cls = _ID_ERRORS[ValidationError] = _ValidationError
     return cls(given)
 
 
 @dataclass
 class FisherResult:
     """sbmlsim's ``fisher_information`` result as PhosKinTime reads it: ``matrix`` (n x n, on x's scales: J_dᵀ J_d
-    of the data rows, from forward sensitivities), ``pids``, the point ``x``, and what
+    of the data rows, from forward sensitivities), ``pids``, the point ``x`` (the platform's x of the values, as
+    sbmlsim's posterior mean is; :func:`_point`), and what
     :func:`posterior_laplace` checks a Fisher information by: ``sid``, ``values`` (model units) and ``objective``."""
 
     matrix: np.ndarray

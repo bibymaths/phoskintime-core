@@ -90,9 +90,10 @@ PhosKinTime change would do. The call sites come from reading PhosKinTime v0.7.4
     true, '' and '007') raises `PetabIdError` (a `ValueError`); `id: null` is `PetabExperiment`. sbmlsim raises
     pydantic's `ValidationError` (a `ValueError`) for an id which is no string, and jsonschema's `ValidationError`
     (not a `ValueError`) for one failing the pattern, its message `'007' does not match '^[a-zA-Z_]\\w*$'`. Where
-    jsonschema is importable (sbmlsim depends on it, the package does not), the backend's error for the pattern is a
-    `PetabIdError` that is also jsonschema's `ValidationError`, with sbmlsim's message and `str` (measured: equal for
-    '', '007', 'a-b' and 'é1'); without jsonschema, a `PetabIdError` with that message.
+    jsonschema is importable (sbmlsim depends on it, the package does not), the backend's error for the pattern is
+    jsonschema's `ValidationError` too (a subclass named so and an `InputError`, not a `ValueError`), with sbmlsim's
+    message and `str` (measured: equal for '', '007', 'a-b', 'a b' and 'é1'); without jsonschema, a `PetabIdError`
+    (a `ValueError`) with that message.
   - `CoreProblem` has `parameters` (`pid`, `lower_bound`, `upper_bound`, a writable `start_value`: the nominal
     value clipped into the bounds, as sbmlsim's PEtab reader sets it), `pids`, `bounds`, `opid`,
     `initialize(settings)`, `to_scale`, `from_scale`, `residuals`, `optimizer_jacobian`, `cost_least_square`,
@@ -165,7 +166,11 @@ PhosKinTime change would do. The call sites come from reading PhosKinTime v0.7.4
       backend's. The core is evaluated at the platform's x, which lies within its bounds wherever the values lie
       within theirs (with libm's x a parameter set on such a bound was outside the core's box, an `InputError`), and
       that x is the posterior mean and `FisherResult.x`, as sbmlsim reports them (its mean is `to_scale` of the
-      values with Python's `math`; measured, bit for bit). Every prior of sbmlsim is truncated at the parameter's
+      values with Python's `math`; measured, bit for bit). The stencil decides only sbmlsim's refusals: the
+      backend's prior Hessian is the core's exact one at x, so within h of a bound, where sbmlsim's quotients are
+      taken around the moved centre, a standard deviation can differ from sbmlsim's (measured: 2e-5 to 2e-4 relative
+      for normal(0.0835; 0.0835) of a log10 parameter on [0.0118, 0.590], within h of the upper bound; beyond h they
+      agree to 1e-6). Every prior of sbmlsim is truncated at the parameter's
       bounds, so every estimated parameter's density is 0 outside its bounds whatever its prior (normal, log-normal,
       uniform, or none: petab1to2's uniform prior of the bounds), and a uniform prior's outside [a, b] too: the
       support is [max(a, lb), min(b, ub)], closed (a `lin` value on a bound has density; measured). Its values at the
@@ -336,7 +341,8 @@ reviewer's three and three more, at rtol 1e-12, atol 1e-14).
     where the normal's mass between the bounds, `Φ((hi - μ)/σ) - Φ((lo - μ)/σ)` with `Φ(z) = erfc(-z/√2)/2`, is 0
     (a mean more than about 8.29 σ below the lower bound, where Φ rounds to 1; above the upper bound Φ keeps its
     precision), or the density at the midpoint m of the bounds of θ, `φ(z)/σ` (divided by m for a log-normal
-    prior), underflows to 0 (|z| above about 38.6). A mean inside the bounds is never refused. Examples: normal
+    prior), underflows to 0 (|z| above about 38.6). A mean inside the bounds was refused in no measured case (also
+    where the midpoint's density underflows, normal(1; 0.001) on [0.0005, 10]). Examples: normal
     (0.00049; 0.001) on [0.0005, 10] (the midpoint 5.0 is 5000 σ above the mean) and normal(-0.8295; 0.1) on [0, 1]
     (8.295 σ below) are refused, normal(-0.829; 0.1) and normal(4.3; 0.1) on [0, 1] are not. Fixed
     parameters are not checked (sbmlsim fits none), nor the members of a `prior_correlation` (not measured).
