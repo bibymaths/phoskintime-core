@@ -1,5 +1,20 @@
 # PROGRESS
 
+## Fit speed (2026-12-25)
+
+k1s10 fit, starts 0 and 13, one thread, pinned, same bits throughout (run baselines and fit identical apart from
+timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (faer's thin SVD in basin's TRF) -> 4.39
+(stage sums in registers, stiffly accurate S) -> **2.71 (shared lanes, `8538347`) -> 2.25 (8 lanes, `f1faecb`)**.
+- Shared lanes: constants whose sensitivity directions never meet (disjoint register-level supports:
+  `Compiled::direction_supports`, the closure through every tangent tape, block solves, events and the initial /
+  rest tapes) share one SIMD lane; each output goes to the constant whose support holds it. 7 colours for 61
+  parameters on the k1s10 family (1 sweep instead of 4), 9 for 132 on the k1 family (1 instead of 9): the
+  output-row lower bound. Jacobian 62.2M -> 36.7M instructions; real k1 Jacobians 245 -> 71 ms. Bit-identical to a
+  lane per constant on every real k1s10 / k1 problem (4 points each) and in `tests/shared_lanes.rs`. Review: a
+  non-finite derivative (0 * inf) breaks the exact-zero argument, so a shared lane with one runs again with a lane
+  per constant (`tests/shared_lanes.rs` fails without it).
+- `Problem::jacobian_width`: 8 lanes when the colours fit (k1s10: 5.5 vs 7.0 ms per Jacobian), else 16 (k1: equal).
+
 ## Handoff (2026-12-24, 23:45 CET)
 
 Branch `develop` (from `main`; `build/v0.1` fast-forwarded into it and deleted locally and on origin, owner
@@ -197,9 +212,8 @@ the method choice needs it; then the queue in "Next".
   - Measured 2026-12-25 (scratch benchmarks outside the repo): the core's exact least-squares Jacobian is 92.9%
     exact zeros on k1s10 (271 x 61) and 96.4% on k1 (608 x 132); the median parameter reaches 15 rows (one
     site's series and its prior). Colouring the parameters by disjoint output rows needs 7 colours on k1s10
-    and 9 on k1 (now 64 and 144 lanes): a lower bound for **sharing one SIMD lane between parameters whose
-    sensitivities never meet** (same bits when the supports are exact; the register-level support closure
-    decides the real count). This is the largest Jacobian item. TRF's SVD (332 x 61 with priors and the
+    and 9 on k1 (then 64 and 144 lanes): a lower bound for sharing one SIMD lane between parameters whose
+    sensitivities never meet. **Done** (`8538347`): the register-level closure reaches the bound (7 and 9). TRF's SVD (332 x 61 with priors and the
     diagonal): faer thin SVD 1.9 ms, a one-sided Jacobi (round-robin pairs, as proposed) 7.2 ms on one
     thread and 29 ms on 16 rayon threads (fork/join per round); fast-svd-3x3 (MIT, f32-tuned 3 x 3, four
     sweeps on A^T A): 4.5x faster than faer per 3 x 3 but the smallest singular value is 4e-2 off at
