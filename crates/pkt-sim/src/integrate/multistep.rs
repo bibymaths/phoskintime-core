@@ -180,6 +180,7 @@ impl<const W: usize> ShiftLu<W> {
         for i in 0..n {
             lu[i * n + i] = [diag[i]; W];
         }
+        debug_assert_eq!(entries.len(), vals.len(), "one value per entry");
         for (&(i, j), v) in entries.iter().zip(vals) {
             let x = &mut lu[i as usize * n + j as usize];
             for q in 0..W {
