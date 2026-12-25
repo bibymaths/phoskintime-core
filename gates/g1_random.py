@@ -224,6 +224,15 @@ def one(path: Path | None, family: str | None, work: Path, n_draws: int, lanes: 
     return rec
 
 
+def _shown(work: str) -> str:
+    """The work folder as the result file shows it: relative to the checkout, else a placeholder (no local path;
+    a work folder in another checkout, e.g. from a worktree, made `relative_to` raise after the whole run)."""
+    try:
+        return Path(work).resolve().relative_to(ROOT).as_posix()
+    except ValueError:
+        return "<work>"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(ROOT / "gates" / "results" / "g1_random.json"))
@@ -264,7 +273,7 @@ def main() -> int:
            "command": "python -I gates/g1_random.py" + (f" --draws {args.draws}" if args.draws != 100 else "")
                       + (f" --policy {args.policy}" if args.policy else "")
                       + (f" --method {args.method}" if args.method else "")
-                      + (f" --work {Path(args.work).resolve().relative_to(ROOT).as_posix()}"
+                      + (f" --work {_shown(args.work)}"
                          if Path(args.work).resolve() != (ROOT / "runs" / "g1_random").resolve() else ""),
            "policy": args.policy or "default",
            "method": args.method or "default",
