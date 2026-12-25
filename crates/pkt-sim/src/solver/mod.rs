@@ -16,7 +16,7 @@ use pkt_model::expr::{Expr, Op};
 use pkt_kernels::lanes;
 use pkt_model::model::Model;
 use crate::structure::sccs;
-use pkt_kernels::tape::{degrees, Builder, Ins, Regs};
+use pkt_kernels::tape::{degrees, Builder, Ins, Regs, Tape};
 use std::collections::{HashMap, HashSet};
 
 mod compile;
@@ -60,7 +60,8 @@ pub struct SimOptions {
     pub record_limit: usize,
     /// integration method (default [`crate::rk::Method::Sdirk4`])
     pub method: crate::rk::Method,
-    /// step-size control of the Runge-Kutta methods; Radau5, BDF and LSODA use their own
+    /// step-size control. The Runge-Kutta methods use all of it; Radau5, BDF and LSODA take only `dtmax` (no step
+    /// larger than it) and refuse any other non-default setting
     pub controller: crate::rk::Controller,
     /// use the pre-generalisation SDIRK4 step (kept for the bit-identity test only; it has no Newton floor, so it is
     /// bit-identical to `Method::Sdirk4` only while the floor is inactive, rtol >= 10 eps / newton_tol)
@@ -122,9 +123,9 @@ pub struct Block {
     /// structurally non-zero Jacobian entries (row, column) within the block, and their registers
     pub(crate) jent: Vec<(u32, u32)>,
     pub(crate) jreg: Vec<u32>,
-    pub(crate) inner_jac: Vec<Ins>,
-    pub(crate) inner_val: Vec<Ins>,
-    pub(crate) post: Vec<Ins>,
+    pub(crate) inner_jac: Tape,
+    pub(crate) inner_val: Tape,
+    pub(crate) post: Tape,
     pub(crate) sparse: Option<SparseBlock>,
     /// orthonormal basis (n x r, column-major) of the range of the block's stoichiometry: the subspace the
     /// block's states can move in (r < n: the block has n - r conservation laws)
@@ -132,13 +133,13 @@ pub struct Block {
     pub(crate) range_rank: usize,
     /// reverse mode: λ (in the adjoint registers of the block's rates) through the rates to everything they read
     /// except the block's own states (whose part is the block Jacobian, J_bb^T λ)
-    pub(crate) val_adj: Vec<Ins>,
+    pub(crate) val_adj: Tape,
     /// reverse mode: the adjoints of the assignments homed in the block to everything they read
-    pub(crate) post_adj: Vec<Ins>,
+    pub(crate) post_adj: Tape,
     /// forward mode: the rates' tangents from the tangents of everything they read except the block's own states
-    pub(crate) val_jvp: Vec<Ins>,
+    pub(crate) val_jvp: Tape,
     /// forward mode: the tangents of the assignments homed in the block
-    pub(crate) post_jvp: Vec<Ins>,
+    pub(crate) post_jvp: Tape,
 }
 
 /// Blocks above this size are factored with faer's sparse LU, one lane at a time; smaller ones with the dense
@@ -209,14 +210,14 @@ pub(crate) enum TriggerKind {
 pub(crate) struct TimeEvent {
     pub(crate) id: String,
     pub(crate) kind: TriggerKind,
-    pub(crate) time_tape: Vec<Ins>,
+    pub(crate) time_tape: Tape,
     pub(crate) time_reg: u32,
     pub(crate) initial_value: bool,
-    pub(crate) value_tape: Vec<Ins>,
+    pub(crate) value_tape: Tape,
     /// (target register, value register)
     pub(crate) assign: Vec<(u32, u32)>,
     /// forward mode: the values' tangents (into `tan_of[value register]`)
-    pub(crate) value_jvp: Vec<Ins>,
+    pub(crate) value_jvp: Tape,
     /// the constants the event time reads (its trigger's conditions included): computed once per run, so a timed
     /// change of one of them is refused
     pub(crate) consts: Vec<usize>,
@@ -253,20 +254,20 @@ pub struct Compiled {
     pub assign_ids: Vec<String>,
     /// register of each assignment target, in `assign_ids` order
     pub assign_regs: Vec<u32>,
-    init_tape: Vec<Ins>,
+    init_tape: Tape,
     /// constants set by an initial assignment (they overwrite a given value at the start) and the constants their
     /// values read, the target included; see [`Compiled::initial_assignment_constants`]
     pub(crate) ia_const_deps: Vec<(usize, Vec<usize>)>,
     /// constant assignments (run at the start and at every refresh)
-    pub(crate) const_tape: Vec<Ins>,
-    pub(crate) time_tape: Vec<Ins>,
-    pub(crate) all_tape: Vec<Ins>,
+    pub(crate) const_tape: Tape,
+    pub(crate) time_tape: Tape,
+    pub(crate) all_tape: Tape,
     /// reaction ids (model order) and their rate registers: outputs only (`reg_of(id)`), see `flux_tape`
     pub reaction_ids: Vec<String>,
     /// register of each reaction's rate, in `reaction_ids` order (consecutive registers)
     pub flux_regs: Vec<u32>,
     /// the reaction rates from the states, assignments and constants in the registers (run on request only)
-    pub(crate) flux_tape: Vec<Ins>,
+    pub(crate) flux_tape: Tape,
     /// start from the rest state (model "steady_state")
     pub steady: Option<pkt_model::model::SteadyStateSpec>,
     /// adjoint register of a state, assignment, constant or rate register
@@ -274,17 +275,17 @@ pub struct Compiled {
     /// every adjoint register (zeroed before a sweep)
     pub(crate) adj_regs: Vec<u32>,
     /// reverse mode of the time tape (drive assignments -> constants) and of the initial values (-> constants)
-    pub(crate) time_adj: Vec<Ins>,
-    pub(crate) init_adj: Vec<Ins>,
+    pub(crate) time_adj: Tape,
+    pub(crate) init_adj: Tape,
     /// tangent register of a state, assignment, constant or rate register (forward sensitivities)
     /// the tangent register of each register, as a table over all registers (`NO_TAN` where a register has no tangent)
     pub(crate) tan: Vec<u32>,
     pub(crate) tan_regs: Vec<u32>,
-    pub(crate) time_jvp: Vec<Ins>,
+    pub(crate) time_jvp: Tape,
     /// `time_jvp` in two parts: the constant assignments' tangents (`const_jvp`, into `const_tan_regs`) and the
     /// time-varying assignments' with those as inputs (`time_var_jvp`)
-    pub(crate) const_jvp: Vec<Ins>,
-    pub(crate) time_var_jvp: Vec<Ins>,
+    pub(crate) const_jvp: Tape,
+    pub(crate) time_var_jvp: Tape,
     pub(crate) const_tan_regs: Vec<u32>,
     /// the tangent registers a stage of the forward sensitivities reads before writing them, apart from
     /// `stage_const_tan` (zeroed per stage)
@@ -297,7 +298,7 @@ pub struct Compiled {
     pub(crate) tangent_reads: Vec<u32>,
     /// the part of `tangent_reads` a stage can change (`sens::tangent_reads_stage`), refreshed per stage
     pub(crate) tangent_reads_stage: Vec<u32>,
-    pub(crate) init_jvp: Vec<Ins>,
+    pub(crate) init_jvp: Tape,
     /// the registers of the constants an initial assignment sets (in the start's order); their tangents follow the
     /// discrete variables' in the forward sensitivities
     pub(crate) ia_const_regs: Vec<u32>,
@@ -306,8 +307,8 @@ pub struct Compiled {
     pub(crate) ia_target_regs: Vec<u32>,
     /// those initial assignments (and the rules they read) evaluated again from the current states, and its tangent
     /// tape (the targets' tangents from the states' tangents): the rest iteration of a steady-state start
-    pub(crate) rest_ia_tape: Vec<Ins>,
-    pub(crate) rest_ia_jvp: Vec<Ins>,
+    pub(crate) rest_ia_tape: Tape,
+    pub(crate) rest_ia_jvp: Tape,
     /// the blocks, each after the blocks it depends on
     pub blocks: Vec<Block>,
     pub(crate) events: Vec<TimeEvent>,
@@ -320,9 +321,44 @@ pub struct Compiled {
     pub const_reads_blocks: Vec<Vec<usize>>,
     /// per constant: read by an initial assignment (directly or through assignments) or directly by an event
     pub const_reads_init: Vec<bool>,
+    /// what compiling the one-lane tapes to native code did (`jit_compile`); None: not attempted (the JIT is not
+    /// built in, or was off when the model was compiled)
+    pub(crate) jit: Option<Result<pkt_kernels::jit::Stats, String>>,
 }
 
 impl Compiled {
+    /// Compile the tapes that run on one lane in a simulation and in the broadcast sensitivities' primal work (the
+    /// start, constant, time, all-assignment and flux tapes, the rest iteration's, every block's value, Jacobian and
+    /// post tapes, every event's time and value tapes) to native code with the JIT ([`pkt_kernels::jit`]; the same
+    /// bits as the interpreter). [`Compiled::new`] does this when [`pkt_kernels::jit::enabled`]; calling it again
+    /// recompiles. The tangent and adjoint tapes (run on W lanes) keep the interpreter. Errors: the JIT is not built
+    /// in, or a compile error (then no tape has code).
+    pub fn jit_compile(&mut self) -> Result<pkt_kernels::jit::Stats, String> {
+        let mut tapes: Vec<&mut Tape> = vec![
+            &mut self.init_tape,
+            &mut self.const_tape,
+            &mut self.time_tape,
+            &mut self.all_tape,
+            &mut self.flux_tape,
+            &mut self.rest_ia_tape,
+        ];
+        for b in &mut self.blocks {
+            tapes.extend([&mut b.inner_val, &mut b.inner_jac, &mut b.post]);
+        }
+        for e in &mut self.events {
+            tapes.extend([&mut e.time_tape, &mut e.value_tape]);
+        }
+        let r = pkt_kernels::jit::compile(&mut tapes);
+        self.jit = Some(r.clone());
+        r
+    }
+
+    /// What compiling the tapes to native code did when the model was compiled (or at the last
+    /// [`Compiled::jit_compile`]); None: not attempted.
+    pub fn jit_stats(&self) -> Option<&Result<pkt_kernels::jit::Stats, String>> {
+        self.jit.as_ref()
+    }
+
     /// Parse a model from its JSON and compile it; errors as from [`Model::from_json`] and [`Compiled::new`].
     pub fn from_json(text: &str) -> Result<Compiled, CoreError> {
         Compiled::new(&Model::from_json(text)?)

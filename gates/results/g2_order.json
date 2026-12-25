@@ -1,0 +1,2828 @@
+{
+ "gate": "G2 state / parameter / observable order",
+ "status": "fail",
+ "rule": "names and positions exactly equal to PhosKinTime's (ACCEPTANCE.md G2); pass only if every case passes, refused is not a pass",
+ "command": "<ref-env-074>/bin/python -I -B gates/g2_order.py --work <work> --stored <problems>",
+ "reference": {
+  "phoskintime": "v0.7.4 (aed9450)"
+ },
+ "commit": "b1e844b",
+ "counts": {
+  "pass": 43,
+  "fail": 0,
+  "refused": 5,
+  "not run": 0
+ },
+ "refused_by_feature (cases)": {
+  "refused by name: noise that depends on estimated parameters or states (not yet)": 4,
+  "refused by name: placeholder noise/observable parameters (not yet)": 1
+ },
+ "summary": {
+  "data:tgfb_net_small_k1s10": "pass",
+  "data:tgfb_net_small_k1s10_sequential": "pass",
+  "data:tgfb_net_small_k1s10_combinatorial": "pass",
+  "data:tgfb_net_small_k1s10_saturation": "pass",
+  "data:tgfb_net_small_k1": "pass",
+  "data:tgfb_net_small_k1_sequential": "pass",
+  "data:tgfb_net_small_k1_combinatorial": "pass",
+  "data:tgfb_net_small_k1_saturation": "pass",
+  "data:tgfb_net_small_tf": "pass",
+  "simxml:distributive": "pass",
+  "simxml:sequential": "pass",
+  "simxml:combinatorial": "pass",
+  "simxml:saturation": "pass",
+  "v0_7_1:distributive": "pass",
+  "v0_7_1:sequential": "pass",
+  "v0_7_1:combinatorial": "pass",
+  "v0_7_1:saturation": "pass",
+  "pre_v29:distributive": "pass",
+  "pre_v29:sequential": "pass",
+  "pre_v29:combinatorial": "pass",
+  "pre_v29:saturation": "pass",
+  "likelihood:distributive/estimated": "refused",
+  "likelihood:distributive/fixed": "pass",
+  "likelihood:sequential/estimated": "refused",
+  "likelihood:sequential/fixed": "pass",
+  "likelihood:combinatorial/estimated": "refused",
+  "likelihood:combinatorial/fixed": "pass",
+  "likelihood:saturation/estimated": "refused",
+  "likelihood:saturation/fixed": "pass",
+  "rows:distributive": "pass",
+  "rows:sequential": "pass",
+  "rows:combinatorial": "pass",
+  "rows:saturation": "pass",
+  "rows:methylation_me1": "pass",
+  "rows:methylation_me2_relative": "pass",
+  "rows:combinatorial_states": "pass",
+  "rows:observation_scale": "pass",
+  "rows:nuclear_transport": "pass",
+  "rows:two_conditions": "refused",
+  "state_ref:me1": "pass",
+  "state_ref:me1_option": "pass",
+  "state_ref:plain": "pass",
+  "state_ref:plain_option": "pass",
+  "jax:distributive": "pass",
+  "jax:sequential": "pass",
+  "jax:combinatorial": "pass",
+  "jax:saturation": "pass",
+  "multicondition:example": "pass"
+ },
+ "results": [
+  {
+   "case": "data:tgfb_net_small_k1s10",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 30,
+     "n_ref": 30,
+     "sha256_core": "fe130edfff0f13498021e3a154c424497502b25372192b366d745faa65880f49",
+     "sha256_ref": "fe130edfff0f13498021e3a154c424497502b25372192b366d745faa65880f49"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 30,
+     "n_ref": 30,
+     "sha256_core": "fe130edfff0f13498021e3a154c424497502b25372192b366d745faa65880f49",
+     "sha256_ref": "fe130edfff0f13498021e3a154c424497502b25372192b366d745faa65880f49"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 61,
+     "n_ref": 61,
+     "sha256_core": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c",
+     "sha256_ref": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 61,
+     "n_ref": 61,
+     "sha256_core": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c",
+     "sha256_ref": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 30,
+     "n_ref": 30,
+     "sha256_core": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957",
+     "sha256_ref": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957"
+    },
+    "states (run_export)": {
+     "equal": true,
+     "n_core": 30,
+     "n_ref": 30,
+     "sha256_core": "fe130edfff0f13498021e3a154c424497502b25372192b366d745faa65880f49",
+     "sha256_ref": "fe130edfff0f13498021e3a154c424497502b25372192b366d745faa65880f49"
+    },
+    "parameters (run_export)": {
+     "equal": true,
+     "n_core": 61,
+     "n_ref": 61,
+     "sha256_core": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c",
+     "sha256_ref": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c"
+    },
+    "x (estimated parameters) (run_export)": {
+     "equal": true,
+     "n_core": 61,
+     "n_ref": 61,
+     "sha256_core": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c",
+     "sha256_ref": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c"
+    },
+    "observables (run_export)": {
+     "equal": true,
+     "n_core": 30,
+     "n_ref": 30,
+     "sha256_core": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957",
+     "sha256_ref": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957"
+    },
+    "states (stored_problem)": {
+     "equal": true,
+     "n_core": 30,
+     "n_ref": 30,
+     "sha256_core": "fe130edfff0f13498021e3a154c424497502b25372192b366d745faa65880f49",
+     "sha256_ref": "fe130edfff0f13498021e3a154c424497502b25372192b366d745faa65880f49"
+    },
+    "parameters (stored_problem)": {
+     "equal": true,
+     "n_core": 61,
+     "n_ref": 61,
+     "sha256_core": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c",
+     "sha256_ref": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c"
+    },
+    "x (estimated parameters) (stored_problem)": {
+     "equal": true,
+     "n_core": 61,
+     "n_ref": 61,
+     "sha256_core": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c",
+     "sha256_ref": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c"
+    },
+    "observables (stored_problem)": {
+     "equal": true,
+     "n_core": 30,
+     "n_ref": 30,
+     "sha256_core": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957",
+     "sha256_ref": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "stored_problem": "compared",
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 210,
+     "n_ref": 210,
+     "sha256_core": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82",
+     "sha256_ref": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82"
+    },
+    "measurement rows (run_export)": {
+     "equal": true,
+     "n_core": 210,
+     "n_ref": 210,
+     "sha256_core": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82",
+     "sha256_ref": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82"
+    },
+    "measurement rows (stored_problem)": {
+     "equal": true,
+     "n_core": 210,
+     "n_ref": 210,
+     "sha256_core": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82",
+     "sha256_ref": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "data:tgfb_net_small_k1s10_sequential",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 30,
+     "n_ref": 30,
+     "sha256_core": "fe130edfff0f13498021e3a154c424497502b25372192b366d745faa65880f49",
+     "sha256_ref": "fe130edfff0f13498021e3a154c424497502b25372192b366d745faa65880f49"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 30,
+     "n_ref": 30,
+     "sha256_core": "fe130edfff0f13498021e3a154c424497502b25372192b366d745faa65880f49",
+     "sha256_ref": "fe130edfff0f13498021e3a154c424497502b25372192b366d745faa65880f49"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 61,
+     "n_ref": 61,
+     "sha256_core": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c",
+     "sha256_ref": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 61,
+     "n_ref": 61,
+     "sha256_core": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c",
+     "sha256_ref": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 30,
+     "n_ref": 30,
+     "sha256_core": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957",
+     "sha256_ref": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957"
+    },
+    "states (run_export)": {
+     "equal": true,
+     "n_core": 30,
+     "n_ref": 30,
+     "sha256_core": "fe130edfff0f13498021e3a154c424497502b25372192b366d745faa65880f49",
+     "sha256_ref": "fe130edfff0f13498021e3a154c424497502b25372192b366d745faa65880f49"
+    },
+    "parameters (run_export)": {
+     "equal": true,
+     "n_core": 61,
+     "n_ref": 61,
+     "sha256_core": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c",
+     "sha256_ref": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c"
+    },
+    "x (estimated parameters) (run_export)": {
+     "equal": true,
+     "n_core": 61,
+     "n_ref": 61,
+     "sha256_core": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c",
+     "sha256_ref": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c"
+    },
+    "observables (run_export)": {
+     "equal": true,
+     "n_core": 30,
+     "n_ref": 30,
+     "sha256_core": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957",
+     "sha256_ref": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957"
+    },
+    "states (stored_problem)": {
+     "equal": true,
+     "n_core": 30,
+     "n_ref": 30,
+     "sha256_core": "fe130edfff0f13498021e3a154c424497502b25372192b366d745faa65880f49",
+     "sha256_ref": "fe130edfff0f13498021e3a154c424497502b25372192b366d745faa65880f49"
+    },
+    "parameters (stored_problem)": {
+     "equal": true,
+     "n_core": 61,
+     "n_ref": 61,
+     "sha256_core": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c",
+     "sha256_ref": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c"
+    },
+    "x (estimated parameters) (stored_problem)": {
+     "equal": true,
+     "n_core": 61,
+     "n_ref": 61,
+     "sha256_core": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c",
+     "sha256_ref": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c"
+    },
+    "observables (stored_problem)": {
+     "equal": true,
+     "n_core": 30,
+     "n_ref": 30,
+     "sha256_core": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957",
+     "sha256_ref": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "stored_problem": "compared",
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 210,
+     "n_ref": 210,
+     "sha256_core": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82",
+     "sha256_ref": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82"
+    },
+    "measurement rows (run_export)": {
+     "equal": true,
+     "n_core": 210,
+     "n_ref": 210,
+     "sha256_core": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82",
+     "sha256_ref": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82"
+    },
+    "measurement rows (stored_problem)": {
+     "equal": true,
+     "n_core": 210,
+     "n_ref": 210,
+     "sha256_core": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82",
+     "sha256_ref": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "data:tgfb_net_small_k1s10_combinatorial",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 30,
+     "n_ref": 30,
+     "sha256_core": "dce15725470fc5a9dcc9e3b337b7db8a07d586e33776e44396e0ea2ad5b09461",
+     "sha256_ref": "dce15725470fc5a9dcc9e3b337b7db8a07d586e33776e44396e0ea2ad5b09461"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 30,
+     "n_ref": 30,
+     "sha256_core": "dce15725470fc5a9dcc9e3b337b7db8a07d586e33776e44396e0ea2ad5b09461",
+     "sha256_ref": "dce15725470fc5a9dcc9e3b337b7db8a07d586e33776e44396e0ea2ad5b09461"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 61,
+     "n_ref": 61,
+     "sha256_core": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c",
+     "sha256_ref": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 61,
+     "n_ref": 61,
+     "sha256_core": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c",
+     "sha256_ref": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 30,
+     "n_ref": 30,
+     "sha256_core": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957",
+     "sha256_ref": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957"
+    },
+    "states (run_export)": {
+     "equal": true,
+     "n_core": 30,
+     "n_ref": 30,
+     "sha256_core": "dce15725470fc5a9dcc9e3b337b7db8a07d586e33776e44396e0ea2ad5b09461",
+     "sha256_ref": "dce15725470fc5a9dcc9e3b337b7db8a07d586e33776e44396e0ea2ad5b09461"
+    },
+    "parameters (run_export)": {
+     "equal": true,
+     "n_core": 61,
+     "n_ref": 61,
+     "sha256_core": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c",
+     "sha256_ref": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c"
+    },
+    "x (estimated parameters) (run_export)": {
+     "equal": true,
+     "n_core": 61,
+     "n_ref": 61,
+     "sha256_core": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c",
+     "sha256_ref": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c"
+    },
+    "observables (run_export)": {
+     "equal": true,
+     "n_core": 30,
+     "n_ref": 30,
+     "sha256_core": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957",
+     "sha256_ref": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957"
+    },
+    "states (stored_problem)": {
+     "equal": true,
+     "n_core": 30,
+     "n_ref": 30,
+     "sha256_core": "dce15725470fc5a9dcc9e3b337b7db8a07d586e33776e44396e0ea2ad5b09461",
+     "sha256_ref": "dce15725470fc5a9dcc9e3b337b7db8a07d586e33776e44396e0ea2ad5b09461"
+    },
+    "parameters (stored_problem)": {
+     "equal": true,
+     "n_core": 61,
+     "n_ref": 61,
+     "sha256_core": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c",
+     "sha256_ref": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c"
+    },
+    "x (estimated parameters) (stored_problem)": {
+     "equal": true,
+     "n_core": 61,
+     "n_ref": 61,
+     "sha256_core": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c",
+     "sha256_ref": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c"
+    },
+    "observables (stored_problem)": {
+     "equal": true,
+     "n_core": 30,
+     "n_ref": 30,
+     "sha256_core": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957",
+     "sha256_ref": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "stored_problem": "compared",
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 210,
+     "n_ref": 210,
+     "sha256_core": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82",
+     "sha256_ref": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82"
+    },
+    "measurement rows (run_export)": {
+     "equal": true,
+     "n_core": 210,
+     "n_ref": 210,
+     "sha256_core": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82",
+     "sha256_ref": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82"
+    },
+    "measurement rows (stored_problem)": {
+     "equal": true,
+     "n_core": 210,
+     "n_ref": 210,
+     "sha256_core": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82",
+     "sha256_ref": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "data:tgfb_net_small_k1s10_saturation",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 30,
+     "n_ref": 30,
+     "sha256_core": "fe130edfff0f13498021e3a154c424497502b25372192b366d745faa65880f49",
+     "sha256_ref": "fe130edfff0f13498021e3a154c424497502b25372192b366d745faa65880f49"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 30,
+     "n_ref": 30,
+     "sha256_core": "fe130edfff0f13498021e3a154c424497502b25372192b366d745faa65880f49",
+     "sha256_ref": "fe130edfff0f13498021e3a154c424497502b25372192b366d745faa65880f49"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 61,
+     "n_ref": 61,
+     "sha256_core": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c",
+     "sha256_ref": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 61,
+     "n_ref": 61,
+     "sha256_core": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c",
+     "sha256_ref": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 30,
+     "n_ref": 30,
+     "sha256_core": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957",
+     "sha256_ref": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957"
+    },
+    "states (run_export)": {
+     "equal": true,
+     "n_core": 30,
+     "n_ref": 30,
+     "sha256_core": "fe130edfff0f13498021e3a154c424497502b25372192b366d745faa65880f49",
+     "sha256_ref": "fe130edfff0f13498021e3a154c424497502b25372192b366d745faa65880f49"
+    },
+    "parameters (run_export)": {
+     "equal": true,
+     "n_core": 61,
+     "n_ref": 61,
+     "sha256_core": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c",
+     "sha256_ref": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c"
+    },
+    "x (estimated parameters) (run_export)": {
+     "equal": true,
+     "n_core": 61,
+     "n_ref": 61,
+     "sha256_core": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c",
+     "sha256_ref": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c"
+    },
+    "observables (run_export)": {
+     "equal": true,
+     "n_core": 30,
+     "n_ref": 30,
+     "sha256_core": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957",
+     "sha256_ref": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957"
+    },
+    "states (stored_problem)": {
+     "equal": true,
+     "n_core": 30,
+     "n_ref": 30,
+     "sha256_core": "fe130edfff0f13498021e3a154c424497502b25372192b366d745faa65880f49",
+     "sha256_ref": "fe130edfff0f13498021e3a154c424497502b25372192b366d745faa65880f49"
+    },
+    "parameters (stored_problem)": {
+     "equal": true,
+     "n_core": 61,
+     "n_ref": 61,
+     "sha256_core": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c",
+     "sha256_ref": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c"
+    },
+    "x (estimated parameters) (stored_problem)": {
+     "equal": true,
+     "n_core": 61,
+     "n_ref": 61,
+     "sha256_core": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c",
+     "sha256_ref": "d2aee1f83c6833b1fdbfdacd17a6a7ea619b1d59a8b965dcf5cebe27c60d1f9c"
+    },
+    "observables (stored_problem)": {
+     "equal": true,
+     "n_core": 30,
+     "n_ref": 30,
+     "sha256_core": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957",
+     "sha256_ref": "b105000eab73e95d9f13aead12c4db5be342ac44c69844246da1ffa6576d6957"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "stored_problem": "compared",
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 210,
+     "n_ref": 210,
+     "sha256_core": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82",
+     "sha256_ref": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82"
+    },
+    "measurement rows (run_export)": {
+     "equal": true,
+     "n_core": 210,
+     "n_ref": 210,
+     "sha256_core": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82",
+     "sha256_ref": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82"
+    },
+    "measurement rows (stored_problem)": {
+     "equal": true,
+     "n_core": 210,
+     "n_ref": 210,
+     "sha256_core": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82",
+     "sha256_ref": "f304aae0bd0b1468752f9f2f0e3215fa911949fd640f0386a12097732a8ebd82"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "data:tgfb_net_small_k1",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 68,
+     "n_ref": 68,
+     "sha256_core": "0271b858b6796908b14bf08ceee14672610baa2496a397c5523debc509a04304",
+     "sha256_ref": "0271b858b6796908b14bf08ceee14672610baa2496a397c5523debc509a04304"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 68,
+     "n_ref": 68,
+     "sha256_core": "0271b858b6796908b14bf08ceee14672610baa2496a397c5523debc509a04304",
+     "sha256_ref": "0271b858b6796908b14bf08ceee14672610baa2496a397c5523debc509a04304"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 132,
+     "n_ref": 132,
+     "sha256_core": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec",
+     "sha256_ref": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 132,
+     "n_ref": 132,
+     "sha256_core": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec",
+     "sha256_ref": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 68,
+     "n_ref": 68,
+     "sha256_core": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30",
+     "sha256_ref": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30"
+    },
+    "states (run_export)": {
+     "equal": true,
+     "n_core": 68,
+     "n_ref": 68,
+     "sha256_core": "0271b858b6796908b14bf08ceee14672610baa2496a397c5523debc509a04304",
+     "sha256_ref": "0271b858b6796908b14bf08ceee14672610baa2496a397c5523debc509a04304"
+    },
+    "parameters (run_export)": {
+     "equal": true,
+     "n_core": 132,
+     "n_ref": 132,
+     "sha256_core": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec",
+     "sha256_ref": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec"
+    },
+    "x (estimated parameters) (run_export)": {
+     "equal": true,
+     "n_core": 132,
+     "n_ref": 132,
+     "sha256_core": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec",
+     "sha256_ref": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec"
+    },
+    "observables (run_export)": {
+     "equal": true,
+     "n_core": 68,
+     "n_ref": 68,
+     "sha256_core": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30",
+     "sha256_ref": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30"
+    },
+    "states (stored_problem)": {
+     "equal": true,
+     "n_core": 68,
+     "n_ref": 68,
+     "sha256_core": "0271b858b6796908b14bf08ceee14672610baa2496a397c5523debc509a04304",
+     "sha256_ref": "0271b858b6796908b14bf08ceee14672610baa2496a397c5523debc509a04304"
+    },
+    "parameters (stored_problem)": {
+     "equal": true,
+     "n_core": 132,
+     "n_ref": 132,
+     "sha256_core": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec",
+     "sha256_ref": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec"
+    },
+    "x (estimated parameters) (stored_problem)": {
+     "equal": true,
+     "n_core": 132,
+     "n_ref": 132,
+     "sha256_core": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec",
+     "sha256_ref": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec"
+    },
+    "observables (stored_problem)": {
+     "equal": true,
+     "n_core": 68,
+     "n_ref": 68,
+     "sha256_core": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30",
+     "sha256_ref": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "stored_problem": "compared",
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 476,
+     "n_ref": 476,
+     "sha256_core": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30",
+     "sha256_ref": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30"
+    },
+    "measurement rows (run_export)": {
+     "equal": true,
+     "n_core": 476,
+     "n_ref": 476,
+     "sha256_core": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30",
+     "sha256_ref": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30"
+    },
+    "measurement rows (stored_problem)": {
+     "equal": true,
+     "n_core": 476,
+     "n_ref": 476,
+     "sha256_core": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30",
+     "sha256_ref": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "data:tgfb_net_small_k1_sequential",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 68,
+     "n_ref": 68,
+     "sha256_core": "0271b858b6796908b14bf08ceee14672610baa2496a397c5523debc509a04304",
+     "sha256_ref": "0271b858b6796908b14bf08ceee14672610baa2496a397c5523debc509a04304"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 68,
+     "n_ref": 68,
+     "sha256_core": "0271b858b6796908b14bf08ceee14672610baa2496a397c5523debc509a04304",
+     "sha256_ref": "0271b858b6796908b14bf08ceee14672610baa2496a397c5523debc509a04304"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 132,
+     "n_ref": 132,
+     "sha256_core": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec",
+     "sha256_ref": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 132,
+     "n_ref": 132,
+     "sha256_core": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec",
+     "sha256_ref": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 68,
+     "n_ref": 68,
+     "sha256_core": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30",
+     "sha256_ref": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30"
+    },
+    "states (run_export)": {
+     "equal": true,
+     "n_core": 68,
+     "n_ref": 68,
+     "sha256_core": "0271b858b6796908b14bf08ceee14672610baa2496a397c5523debc509a04304",
+     "sha256_ref": "0271b858b6796908b14bf08ceee14672610baa2496a397c5523debc509a04304"
+    },
+    "parameters (run_export)": {
+     "equal": true,
+     "n_core": 132,
+     "n_ref": 132,
+     "sha256_core": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec",
+     "sha256_ref": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec"
+    },
+    "x (estimated parameters) (run_export)": {
+     "equal": true,
+     "n_core": 132,
+     "n_ref": 132,
+     "sha256_core": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec",
+     "sha256_ref": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec"
+    },
+    "observables (run_export)": {
+     "equal": true,
+     "n_core": 68,
+     "n_ref": 68,
+     "sha256_core": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30",
+     "sha256_ref": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30"
+    },
+    "states (stored_problem)": {
+     "equal": true,
+     "n_core": 68,
+     "n_ref": 68,
+     "sha256_core": "0271b858b6796908b14bf08ceee14672610baa2496a397c5523debc509a04304",
+     "sha256_ref": "0271b858b6796908b14bf08ceee14672610baa2496a397c5523debc509a04304"
+    },
+    "parameters (stored_problem)": {
+     "equal": true,
+     "n_core": 132,
+     "n_ref": 132,
+     "sha256_core": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec",
+     "sha256_ref": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec"
+    },
+    "x (estimated parameters) (stored_problem)": {
+     "equal": true,
+     "n_core": 132,
+     "n_ref": 132,
+     "sha256_core": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec",
+     "sha256_ref": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec"
+    },
+    "observables (stored_problem)": {
+     "equal": true,
+     "n_core": 68,
+     "n_ref": 68,
+     "sha256_core": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30",
+     "sha256_ref": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "stored_problem": "compared",
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 476,
+     "n_ref": 476,
+     "sha256_core": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30",
+     "sha256_ref": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30"
+    },
+    "measurement rows (run_export)": {
+     "equal": true,
+     "n_core": 476,
+     "n_ref": 476,
+     "sha256_core": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30",
+     "sha256_ref": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30"
+    },
+    "measurement rows (stored_problem)": {
+     "equal": true,
+     "n_core": 476,
+     "n_ref": 476,
+     "sha256_core": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30",
+     "sha256_ref": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "data:tgfb_net_small_k1_combinatorial",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 77,
+     "n_ref": 77,
+     "sha256_core": "c0ecba26fb1d262ebf3be0ba0685a30ed9cd704bc3ba712ab3d9bbf1a693769e",
+     "sha256_ref": "c0ecba26fb1d262ebf3be0ba0685a30ed9cd704bc3ba712ab3d9bbf1a693769e"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 77,
+     "n_ref": 77,
+     "sha256_core": "c0ecba26fb1d262ebf3be0ba0685a30ed9cd704bc3ba712ab3d9bbf1a693769e",
+     "sha256_ref": "c0ecba26fb1d262ebf3be0ba0685a30ed9cd704bc3ba712ab3d9bbf1a693769e"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 132,
+     "n_ref": 132,
+     "sha256_core": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec",
+     "sha256_ref": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 132,
+     "n_ref": 132,
+     "sha256_core": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec",
+     "sha256_ref": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 68,
+     "n_ref": 68,
+     "sha256_core": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30",
+     "sha256_ref": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30"
+    },
+    "states (run_export)": {
+     "equal": true,
+     "n_core": 77,
+     "n_ref": 77,
+     "sha256_core": "c0ecba26fb1d262ebf3be0ba0685a30ed9cd704bc3ba712ab3d9bbf1a693769e",
+     "sha256_ref": "c0ecba26fb1d262ebf3be0ba0685a30ed9cd704bc3ba712ab3d9bbf1a693769e"
+    },
+    "parameters (run_export)": {
+     "equal": true,
+     "n_core": 132,
+     "n_ref": 132,
+     "sha256_core": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec",
+     "sha256_ref": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec"
+    },
+    "x (estimated parameters) (run_export)": {
+     "equal": true,
+     "n_core": 132,
+     "n_ref": 132,
+     "sha256_core": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec",
+     "sha256_ref": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec"
+    },
+    "observables (run_export)": {
+     "equal": true,
+     "n_core": 68,
+     "n_ref": 68,
+     "sha256_core": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30",
+     "sha256_ref": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30"
+    },
+    "states (stored_problem)": {
+     "equal": true,
+     "n_core": 77,
+     "n_ref": 77,
+     "sha256_core": "c0ecba26fb1d262ebf3be0ba0685a30ed9cd704bc3ba712ab3d9bbf1a693769e",
+     "sha256_ref": "c0ecba26fb1d262ebf3be0ba0685a30ed9cd704bc3ba712ab3d9bbf1a693769e"
+    },
+    "parameters (stored_problem)": {
+     "equal": true,
+     "n_core": 132,
+     "n_ref": 132,
+     "sha256_core": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec",
+     "sha256_ref": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec"
+    },
+    "x (estimated parameters) (stored_problem)": {
+     "equal": true,
+     "n_core": 132,
+     "n_ref": 132,
+     "sha256_core": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec",
+     "sha256_ref": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec"
+    },
+    "observables (stored_problem)": {
+     "equal": true,
+     "n_core": 68,
+     "n_ref": 68,
+     "sha256_core": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30",
+     "sha256_ref": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "stored_problem": "compared",
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 476,
+     "n_ref": 476,
+     "sha256_core": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30",
+     "sha256_ref": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30"
+    },
+    "measurement rows (run_export)": {
+     "equal": true,
+     "n_core": 476,
+     "n_ref": 476,
+     "sha256_core": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30",
+     "sha256_ref": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30"
+    },
+    "measurement rows (stored_problem)": {
+     "equal": true,
+     "n_core": 476,
+     "n_ref": 476,
+     "sha256_core": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30",
+     "sha256_ref": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "data:tgfb_net_small_k1_saturation",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 68,
+     "n_ref": 68,
+     "sha256_core": "0271b858b6796908b14bf08ceee14672610baa2496a397c5523debc509a04304",
+     "sha256_ref": "0271b858b6796908b14bf08ceee14672610baa2496a397c5523debc509a04304"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 68,
+     "n_ref": 68,
+     "sha256_core": "0271b858b6796908b14bf08ceee14672610baa2496a397c5523debc509a04304",
+     "sha256_ref": "0271b858b6796908b14bf08ceee14672610baa2496a397c5523debc509a04304"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 132,
+     "n_ref": 132,
+     "sha256_core": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec",
+     "sha256_ref": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 132,
+     "n_ref": 132,
+     "sha256_core": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec",
+     "sha256_ref": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 68,
+     "n_ref": 68,
+     "sha256_core": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30",
+     "sha256_ref": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30"
+    },
+    "states (run_export)": {
+     "equal": true,
+     "n_core": 68,
+     "n_ref": 68,
+     "sha256_core": "0271b858b6796908b14bf08ceee14672610baa2496a397c5523debc509a04304",
+     "sha256_ref": "0271b858b6796908b14bf08ceee14672610baa2496a397c5523debc509a04304"
+    },
+    "parameters (run_export)": {
+     "equal": true,
+     "n_core": 132,
+     "n_ref": 132,
+     "sha256_core": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec",
+     "sha256_ref": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec"
+    },
+    "x (estimated parameters) (run_export)": {
+     "equal": true,
+     "n_core": 132,
+     "n_ref": 132,
+     "sha256_core": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec",
+     "sha256_ref": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec"
+    },
+    "observables (run_export)": {
+     "equal": true,
+     "n_core": 68,
+     "n_ref": 68,
+     "sha256_core": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30",
+     "sha256_ref": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30"
+    },
+    "states (stored_problem)": {
+     "equal": true,
+     "n_core": 68,
+     "n_ref": 68,
+     "sha256_core": "0271b858b6796908b14bf08ceee14672610baa2496a397c5523debc509a04304",
+     "sha256_ref": "0271b858b6796908b14bf08ceee14672610baa2496a397c5523debc509a04304"
+    },
+    "parameters (stored_problem)": {
+     "equal": true,
+     "n_core": 132,
+     "n_ref": 132,
+     "sha256_core": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec",
+     "sha256_ref": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec"
+    },
+    "x (estimated parameters) (stored_problem)": {
+     "equal": true,
+     "n_core": 132,
+     "n_ref": 132,
+     "sha256_core": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec",
+     "sha256_ref": "398de2c33892b3c03b6859714f0c06d38f05f030cb32b06548953287e60ab8ec"
+    },
+    "observables (stored_problem)": {
+     "equal": true,
+     "n_core": 68,
+     "n_ref": 68,
+     "sha256_core": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30",
+     "sha256_ref": "c37c5a0ccc6397c8003d007fa31c3912bf1b783442f27e1c419e20788d310a30"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "stored_problem": "compared",
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 476,
+     "n_ref": 476,
+     "sha256_core": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30",
+     "sha256_ref": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30"
+    },
+    "measurement rows (run_export)": {
+     "equal": true,
+     "n_core": 476,
+     "n_ref": 476,
+     "sha256_core": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30",
+     "sha256_ref": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30"
+    },
+    "measurement rows (stored_problem)": {
+     "equal": true,
+     "n_core": 476,
+     "n_ref": 476,
+     "sha256_core": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30",
+     "sha256_ref": "e5443a8b1bb72a7e05a176672f088ad9a0dda60a584cadd2c7d4971eeda56c30"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "data:tgfb_net_small_tf",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 31,
+     "n_ref": 31,
+     "sha256_core": "9db8003149410d0160b0a99edb8e9633662c2df2aeee75c52c170d77820686c8",
+     "sha256_ref": "9db8003149410d0160b0a99edb8e9633662c2df2aeee75c52c170d77820686c8"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 31,
+     "n_ref": 31,
+     "sha256_core": "9db8003149410d0160b0a99edb8e9633662c2df2aeee75c52c170d77820686c8",
+     "sha256_ref": "9db8003149410d0160b0a99edb8e9633662c2df2aeee75c52c170d77820686c8"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 79,
+     "n_ref": 79,
+     "sha256_core": "90ec9a331071171c0ee34dd5a4558a77628e9672c4c20bf7f937a46b6a991c79",
+     "sha256_ref": "90ec9a331071171c0ee34dd5a4558a77628e9672c4c20bf7f937a46b6a991c79"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 59,
+     "n_ref": 59,
+     "sha256_core": "5f5bcd9bc6cb6c6b42ffda8e882c7f64c54a2ffdcb1852f5c099b93d83b7bb69",
+     "sha256_ref": "5f5bcd9bc6cb6c6b42ffda8e882c7f64c54a2ffdcb1852f5c099b93d83b7bb69"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 25,
+     "n_ref": 25,
+     "sha256_core": "38fe4a7d381699f882becfaa00d2848775651e047ec13d58324af40be40a754a",
+     "sha256_ref": "38fe4a7d381699f882becfaa00d2848775651e047ec13d58324af40be40a754a"
+    },
+    "states (run_export)": {
+     "equal": true,
+     "n_core": 31,
+     "n_ref": 31,
+     "sha256_core": "9db8003149410d0160b0a99edb8e9633662c2df2aeee75c52c170d77820686c8",
+     "sha256_ref": "9db8003149410d0160b0a99edb8e9633662c2df2aeee75c52c170d77820686c8"
+    },
+    "parameters (run_export)": {
+     "equal": true,
+     "n_core": 79,
+     "n_ref": 79,
+     "sha256_core": "90ec9a331071171c0ee34dd5a4558a77628e9672c4c20bf7f937a46b6a991c79",
+     "sha256_ref": "90ec9a331071171c0ee34dd5a4558a77628e9672c4c20bf7f937a46b6a991c79"
+    },
+    "x (estimated parameters) (run_export)": {
+     "equal": true,
+     "n_core": 59,
+     "n_ref": 59,
+     "sha256_core": "5f5bcd9bc6cb6c6b42ffda8e882c7f64c54a2ffdcb1852f5c099b93d83b7bb69",
+     "sha256_ref": "5f5bcd9bc6cb6c6b42ffda8e882c7f64c54a2ffdcb1852f5c099b93d83b7bb69"
+    },
+    "observables (run_export)": {
+     "equal": true,
+     "n_core": 25,
+     "n_ref": 25,
+     "sha256_core": "38fe4a7d381699f882becfaa00d2848775651e047ec13d58324af40be40a754a",
+     "sha256_ref": "38fe4a7d381699f882becfaa00d2848775651e047ec13d58324af40be40a754a"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "stored_problem": "no stored problem JSON",
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 175,
+     "n_ref": 175,
+     "sha256_core": "74c85d5522148737ce6c30c62d43ac836605aabce6932e3b1c94510af1c4e065",
+     "sha256_ref": "74c85d5522148737ce6c30c62d43ac836605aabce6932e3b1c94510af1c4e065"
+    },
+    "measurement rows (run_export)": {
+     "equal": true,
+     "n_core": 175,
+     "n_ref": 175,
+     "sha256_core": "74c85d5522148737ce6c30c62d43ac836605aabce6932e3b1c94510af1c4e065",
+     "sha256_ref": "74c85d5522148737ce6c30c62d43ac836605aabce6932e3b1c94510af1c4e065"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "simxml:distributive",
+   "checks": {
+    "states and observables (golden reference.csv)": {
+     "equal": true,
+     "n_core": 9,
+     "n_ref": 9,
+     "sha256_core": "d52cbcb15563bef2d21b6a6b5c0055840a8399f79fdbd97924b3a97e9e170b44",
+     "sha256_ref": "d52cbcb15563bef2d21b6a6b5c0055840a8399f79fdbd97924b3a97e9e170b44"
+    }
+   },
+   "not_applicable": "parameters, x, observables of an estimation problem: a bare SBML model has no PhosKinTime \u03b8 or PEtab problem",
+   "outcome": "pass"
+  },
+  {
+   "case": "simxml:sequential",
+   "checks": {
+    "states and observables (golden reference.csv)": {
+     "equal": true,
+     "n_core": 9,
+     "n_ref": 9,
+     "sha256_core": "d52cbcb15563bef2d21b6a6b5c0055840a8399f79fdbd97924b3a97e9e170b44",
+     "sha256_ref": "d52cbcb15563bef2d21b6a6b5c0055840a8399f79fdbd97924b3a97e9e170b44"
+    }
+   },
+   "not_applicable": "parameters, x, observables of an estimation problem: a bare SBML model has no PhosKinTime \u03b8 or PEtab problem",
+   "outcome": "pass"
+  },
+  {
+   "case": "simxml:combinatorial",
+   "checks": {
+    "states and observables (golden reference.csv)": {
+     "equal": true,
+     "n_core": 10,
+     "n_ref": 10,
+     "sha256_core": "bcd0d5f18d5e03c0bb910910dffeb5c307099c89e693265f6509df30c4760d29",
+     "sha256_ref": "bcd0d5f18d5e03c0bb910910dffeb5c307099c89e693265f6509df30c4760d29"
+    }
+   },
+   "not_applicable": "parameters, x, observables of an estimation problem: a bare SBML model has no PhosKinTime \u03b8 or PEtab problem",
+   "outcome": "pass"
+  },
+  {
+   "case": "simxml:saturation",
+   "checks": {
+    "states and observables (golden reference.csv)": {
+     "equal": true,
+     "n_core": 9,
+     "n_ref": 9,
+     "sha256_core": "d52cbcb15563bef2d21b6a6b5c0055840a8399f79fdbd97924b3a97e9e170b44",
+     "sha256_ref": "d52cbcb15563bef2d21b6a6b5c0055840a8399f79fdbd97924b3a97e9e170b44"
+    }
+   },
+   "not_applicable": "parameters, x, observables of an estimation problem: a bare SBML model has no PhosKinTime \u03b8 or PEtab problem",
+   "outcome": "pass"
+  },
+  {
+   "case": "v0_7_1:distributive",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 12,
+     "n_ref": 12,
+     "sha256_core": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd",
+     "sha256_ref": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 12,
+     "n_ref": 12,
+     "sha256_core": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd",
+     "sha256_ref": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 27,
+     "n_ref": 27,
+     "sha256_core": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227",
+     "sha256_ref": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 22,
+     "n_ref": 22,
+     "sha256_core": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97",
+     "sha256_ref": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 10,
+     "n_ref": 10,
+     "sha256_core": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c",
+     "sha256_ref": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c"
+    },
+    "states (golden rhs.json)": {
+     "equal": true,
+     "n_core": 12,
+     "n_ref": 12,
+     "sha256_core": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd",
+     "sha256_ref": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd"
+    },
+    "parameters (golden bounds.json)": {
+     "equal": true,
+     "n_core": 27,
+     "n_ref": 27,
+     "sha256_core": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227",
+     "sha256_ref": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 115,
+     "n_ref": 115,
+     "sha256_core": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7",
+     "sha256_ref": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "v0_7_1:sequential",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 12,
+     "n_ref": 12,
+     "sha256_core": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd",
+     "sha256_ref": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 12,
+     "n_ref": 12,
+     "sha256_core": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd",
+     "sha256_ref": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 27,
+     "n_ref": 27,
+     "sha256_core": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227",
+     "sha256_ref": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 22,
+     "n_ref": 22,
+     "sha256_core": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97",
+     "sha256_ref": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 10,
+     "n_ref": 10,
+     "sha256_core": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c",
+     "sha256_ref": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c"
+    },
+    "states (golden rhs.json)": {
+     "equal": true,
+     "n_core": 12,
+     "n_ref": 12,
+     "sha256_core": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd",
+     "sha256_ref": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd"
+    },
+    "parameters (golden bounds.json)": {
+     "equal": true,
+     "n_core": 27,
+     "n_ref": 27,
+     "sha256_core": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227",
+     "sha256_ref": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 115,
+     "n_ref": 115,
+     "sha256_core": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7",
+     "sha256_ref": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "v0_7_1:combinatorial",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 13,
+     "n_ref": 13,
+     "sha256_core": "599353cc926234bfcd514f54ce7387ecdea263155a24e2757d65c68d49d1ef4d",
+     "sha256_ref": "599353cc926234bfcd514f54ce7387ecdea263155a24e2757d65c68d49d1ef4d"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 13,
+     "n_ref": 13,
+     "sha256_core": "599353cc926234bfcd514f54ce7387ecdea263155a24e2757d65c68d49d1ef4d",
+     "sha256_ref": "599353cc926234bfcd514f54ce7387ecdea263155a24e2757d65c68d49d1ef4d"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 27,
+     "n_ref": 27,
+     "sha256_core": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227",
+     "sha256_ref": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 22,
+     "n_ref": 22,
+     "sha256_core": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97",
+     "sha256_ref": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 10,
+     "n_ref": 10,
+     "sha256_core": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c",
+     "sha256_ref": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c"
+    },
+    "states (golden rhs.json)": {
+     "equal": true,
+     "n_core": 13,
+     "n_ref": 13,
+     "sha256_core": "599353cc926234bfcd514f54ce7387ecdea263155a24e2757d65c68d49d1ef4d",
+     "sha256_ref": "599353cc926234bfcd514f54ce7387ecdea263155a24e2757d65c68d49d1ef4d"
+    },
+    "parameters (golden bounds.json)": {
+     "equal": true,
+     "n_core": 27,
+     "n_ref": 27,
+     "sha256_core": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227",
+     "sha256_ref": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 115,
+     "n_ref": 115,
+     "sha256_core": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7",
+     "sha256_ref": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "v0_7_1:saturation",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 12,
+     "n_ref": 12,
+     "sha256_core": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd",
+     "sha256_ref": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 12,
+     "n_ref": 12,
+     "sha256_core": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd",
+     "sha256_ref": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 27,
+     "n_ref": 27,
+     "sha256_core": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227",
+     "sha256_ref": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 22,
+     "n_ref": 22,
+     "sha256_core": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97",
+     "sha256_ref": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 10,
+     "n_ref": 10,
+     "sha256_core": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c",
+     "sha256_ref": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c"
+    },
+    "states (golden rhs.json)": {
+     "equal": true,
+     "n_core": 12,
+     "n_ref": 12,
+     "sha256_core": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd",
+     "sha256_ref": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd"
+    },
+    "parameters (golden bounds.json)": {
+     "equal": true,
+     "n_core": 27,
+     "n_ref": 27,
+     "sha256_core": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227",
+     "sha256_ref": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 115,
+     "n_ref": 115,
+     "sha256_core": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7",
+     "sha256_ref": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "pre_v29:distributive",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 16,
+     "n_ref": 16,
+     "sha256_core": "3648ceda6537939a7bc8ec0d22834751b9194b5fb6382e0465d6fe2dffbd10db",
+     "sha256_ref": "3648ceda6537939a7bc8ec0d22834751b9194b5fb6382e0465d6fe2dffbd10db"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 16,
+     "n_ref": 16,
+     "sha256_core": "3648ceda6537939a7bc8ec0d22834751b9194b5fb6382e0465d6fe2dffbd10db",
+     "sha256_ref": "3648ceda6537939a7bc8ec0d22834751b9194b5fb6382e0465d6fe2dffbd10db"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 37,
+     "n_ref": 37,
+     "sha256_core": "db6529c3f3c2cc231a45bd4a4d6e62c1760bd8ea609bffe414c1088aafc82ffa",
+     "sha256_ref": "db6529c3f3c2cc231a45bd4a4d6e62c1760bd8ea609bffe414c1088aafc82ffa"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 30,
+     "n_ref": 30,
+     "sha256_core": "1d7c977451f555d02e4b210f9efccc353e2c8d28b97e3d09b3432f12bed8b438",
+     "sha256_ref": "1d7c977451f555d02e4b210f9efccc353e2c8d28b97e3d09b3432f12bed8b438"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 11,
+     "n_ref": 11,
+     "sha256_core": "bd2f550bf671fc45a74f29ea555aa0b61a08c81bd2b0a50f264abd886c42af90",
+     "sha256_ref": "bd2f550bf671fc45a74f29ea555aa0b61a08c81bd2b0a50f264abd886c42af90"
+    },
+    "states (golden rhs.json)": {
+     "equal": true,
+     "n_core": 16,
+     "n_ref": 16,
+     "sha256_core": "3648ceda6537939a7bc8ec0d22834751b9194b5fb6382e0465d6fe2dffbd10db",
+     "sha256_ref": "3648ceda6537939a7bc8ec0d22834751b9194b5fb6382e0465d6fe2dffbd10db"
+    },
+    "parameters (golden bounds.json)": {
+     "equal": true,
+     "n_core": 37,
+     "n_ref": 37,
+     "sha256_core": "db6529c3f3c2cc231a45bd4a4d6e62c1760bd8ea609bffe414c1088aafc82ffa",
+     "sha256_ref": "db6529c3f3c2cc231a45bd4a4d6e62c1760bd8ea609bffe414c1088aafc82ffa"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 128,
+     "n_ref": 128,
+     "sha256_core": "e9455d331bd1669b673600fbac370a0c18405cb8824f5ea555f2f29d560292f9",
+     "sha256_ref": "e9455d331bd1669b673600fbac370a0c18405cb8824f5ea555f2f29d560292f9"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "pre_v29:sequential",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 16,
+     "n_ref": 16,
+     "sha256_core": "3648ceda6537939a7bc8ec0d22834751b9194b5fb6382e0465d6fe2dffbd10db",
+     "sha256_ref": "3648ceda6537939a7bc8ec0d22834751b9194b5fb6382e0465d6fe2dffbd10db"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 16,
+     "n_ref": 16,
+     "sha256_core": "3648ceda6537939a7bc8ec0d22834751b9194b5fb6382e0465d6fe2dffbd10db",
+     "sha256_ref": "3648ceda6537939a7bc8ec0d22834751b9194b5fb6382e0465d6fe2dffbd10db"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 37,
+     "n_ref": 37,
+     "sha256_core": "db6529c3f3c2cc231a45bd4a4d6e62c1760bd8ea609bffe414c1088aafc82ffa",
+     "sha256_ref": "db6529c3f3c2cc231a45bd4a4d6e62c1760bd8ea609bffe414c1088aafc82ffa"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 30,
+     "n_ref": 30,
+     "sha256_core": "1d7c977451f555d02e4b210f9efccc353e2c8d28b97e3d09b3432f12bed8b438",
+     "sha256_ref": "1d7c977451f555d02e4b210f9efccc353e2c8d28b97e3d09b3432f12bed8b438"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 11,
+     "n_ref": 11,
+     "sha256_core": "bd2f550bf671fc45a74f29ea555aa0b61a08c81bd2b0a50f264abd886c42af90",
+     "sha256_ref": "bd2f550bf671fc45a74f29ea555aa0b61a08c81bd2b0a50f264abd886c42af90"
+    },
+    "states (golden rhs.json)": {
+     "equal": true,
+     "n_core": 16,
+     "n_ref": 16,
+     "sha256_core": "3648ceda6537939a7bc8ec0d22834751b9194b5fb6382e0465d6fe2dffbd10db",
+     "sha256_ref": "3648ceda6537939a7bc8ec0d22834751b9194b5fb6382e0465d6fe2dffbd10db"
+    },
+    "parameters (golden bounds.json)": {
+     "equal": true,
+     "n_core": 37,
+     "n_ref": 37,
+     "sha256_core": "db6529c3f3c2cc231a45bd4a4d6e62c1760bd8ea609bffe414c1088aafc82ffa",
+     "sha256_ref": "db6529c3f3c2cc231a45bd4a4d6e62c1760bd8ea609bffe414c1088aafc82ffa"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 128,
+     "n_ref": 128,
+     "sha256_core": "e9455d331bd1669b673600fbac370a0c18405cb8824f5ea555f2f29d560292f9",
+     "sha256_ref": "e9455d331bd1669b673600fbac370a0c18405cb8824f5ea555f2f29d560292f9"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "pre_v29:combinatorial",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 17,
+     "n_ref": 17,
+     "sha256_core": "dec4198e1d4c6ab4fa79e15ea5624764e330e19c95119d652ca4f809f19158de",
+     "sha256_ref": "dec4198e1d4c6ab4fa79e15ea5624764e330e19c95119d652ca4f809f19158de"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 17,
+     "n_ref": 17,
+     "sha256_core": "dec4198e1d4c6ab4fa79e15ea5624764e330e19c95119d652ca4f809f19158de",
+     "sha256_ref": "dec4198e1d4c6ab4fa79e15ea5624764e330e19c95119d652ca4f809f19158de"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 37,
+     "n_ref": 37,
+     "sha256_core": "db6529c3f3c2cc231a45bd4a4d6e62c1760bd8ea609bffe414c1088aafc82ffa",
+     "sha256_ref": "db6529c3f3c2cc231a45bd4a4d6e62c1760bd8ea609bffe414c1088aafc82ffa"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 30,
+     "n_ref": 30,
+     "sha256_core": "1d7c977451f555d02e4b210f9efccc353e2c8d28b97e3d09b3432f12bed8b438",
+     "sha256_ref": "1d7c977451f555d02e4b210f9efccc353e2c8d28b97e3d09b3432f12bed8b438"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 11,
+     "n_ref": 11,
+     "sha256_core": "bd2f550bf671fc45a74f29ea555aa0b61a08c81bd2b0a50f264abd886c42af90",
+     "sha256_ref": "bd2f550bf671fc45a74f29ea555aa0b61a08c81bd2b0a50f264abd886c42af90"
+    },
+    "states (golden rhs.json)": {
+     "equal": true,
+     "n_core": 17,
+     "n_ref": 17,
+     "sha256_core": "dec4198e1d4c6ab4fa79e15ea5624764e330e19c95119d652ca4f809f19158de",
+     "sha256_ref": "dec4198e1d4c6ab4fa79e15ea5624764e330e19c95119d652ca4f809f19158de"
+    },
+    "parameters (golden bounds.json)": {
+     "equal": true,
+     "n_core": 37,
+     "n_ref": 37,
+     "sha256_core": "db6529c3f3c2cc231a45bd4a4d6e62c1760bd8ea609bffe414c1088aafc82ffa",
+     "sha256_ref": "db6529c3f3c2cc231a45bd4a4d6e62c1760bd8ea609bffe414c1088aafc82ffa"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 128,
+     "n_ref": 128,
+     "sha256_core": "e9455d331bd1669b673600fbac370a0c18405cb8824f5ea555f2f29d560292f9",
+     "sha256_ref": "e9455d331bd1669b673600fbac370a0c18405cb8824f5ea555f2f29d560292f9"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "pre_v29:saturation",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 16,
+     "n_ref": 16,
+     "sha256_core": "3648ceda6537939a7bc8ec0d22834751b9194b5fb6382e0465d6fe2dffbd10db",
+     "sha256_ref": "3648ceda6537939a7bc8ec0d22834751b9194b5fb6382e0465d6fe2dffbd10db"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 16,
+     "n_ref": 16,
+     "sha256_core": "3648ceda6537939a7bc8ec0d22834751b9194b5fb6382e0465d6fe2dffbd10db",
+     "sha256_ref": "3648ceda6537939a7bc8ec0d22834751b9194b5fb6382e0465d6fe2dffbd10db"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 37,
+     "n_ref": 37,
+     "sha256_core": "db6529c3f3c2cc231a45bd4a4d6e62c1760bd8ea609bffe414c1088aafc82ffa",
+     "sha256_ref": "db6529c3f3c2cc231a45bd4a4d6e62c1760bd8ea609bffe414c1088aafc82ffa"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 30,
+     "n_ref": 30,
+     "sha256_core": "1d7c977451f555d02e4b210f9efccc353e2c8d28b97e3d09b3432f12bed8b438",
+     "sha256_ref": "1d7c977451f555d02e4b210f9efccc353e2c8d28b97e3d09b3432f12bed8b438"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 11,
+     "n_ref": 11,
+     "sha256_core": "bd2f550bf671fc45a74f29ea555aa0b61a08c81bd2b0a50f264abd886c42af90",
+     "sha256_ref": "bd2f550bf671fc45a74f29ea555aa0b61a08c81bd2b0a50f264abd886c42af90"
+    },
+    "states (golden rhs.json)": {
+     "equal": true,
+     "n_core": 16,
+     "n_ref": 16,
+     "sha256_core": "3648ceda6537939a7bc8ec0d22834751b9194b5fb6382e0465d6fe2dffbd10db",
+     "sha256_ref": "3648ceda6537939a7bc8ec0d22834751b9194b5fb6382e0465d6fe2dffbd10db"
+    },
+    "parameters (golden bounds.json)": {
+     "equal": true,
+     "n_core": 37,
+     "n_ref": 37,
+     "sha256_core": "db6529c3f3c2cc231a45bd4a4d6e62c1760bd8ea609bffe414c1088aafc82ffa",
+     "sha256_ref": "db6529c3f3c2cc231a45bd4a4d6e62c1760bd8ea609bffe414c1088aafc82ffa"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 128,
+     "n_ref": 128,
+     "sha256_core": "e9455d331bd1669b673600fbac370a0c18405cb8824f5ea555f2f29d560292f9",
+     "sha256_ref": "e9455d331bd1669b673600fbac370a0c18405cb8824f5ea555f2f29d560292f9"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "likelihood:distributive/estimated",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 12,
+     "n_ref": 12,
+     "sha256_core": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd",
+     "sha256_ref": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd"
+    }
+   },
+   "refusals": [
+    {
+     "where": "problem",
+     "what": "refused by name: noise that depends on estimated parameters or states (not yet)"
+    }
+   ],
+   "load_failures": [],
+   "outcome": "refused"
+  },
+  {
+   "case": "likelihood:distributive/fixed",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 12,
+     "n_ref": 12,
+     "sha256_core": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd",
+     "sha256_ref": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 12,
+     "n_ref": 12,
+     "sha256_core": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd",
+     "sha256_ref": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 27,
+     "n_ref": 27,
+     "sha256_core": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227",
+     "sha256_ref": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 22,
+     "n_ref": 22,
+     "sha256_core": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97",
+     "sha256_ref": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 10,
+     "n_ref": 10,
+     "sha256_core": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c",
+     "sha256_ref": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 115,
+     "n_ref": 115,
+     "sha256_core": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7",
+     "sha256_ref": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "likelihood:sequential/estimated",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 12,
+     "n_ref": 12,
+     "sha256_core": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd",
+     "sha256_ref": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd"
+    }
+   },
+   "refusals": [
+    {
+     "where": "problem",
+     "what": "refused by name: noise that depends on estimated parameters or states (not yet)"
+    }
+   ],
+   "load_failures": [],
+   "outcome": "refused"
+  },
+  {
+   "case": "likelihood:sequential/fixed",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 12,
+     "n_ref": 12,
+     "sha256_core": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd",
+     "sha256_ref": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 12,
+     "n_ref": 12,
+     "sha256_core": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd",
+     "sha256_ref": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 27,
+     "n_ref": 27,
+     "sha256_core": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227",
+     "sha256_ref": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 22,
+     "n_ref": 22,
+     "sha256_core": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97",
+     "sha256_ref": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 10,
+     "n_ref": 10,
+     "sha256_core": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c",
+     "sha256_ref": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 115,
+     "n_ref": 115,
+     "sha256_core": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7",
+     "sha256_ref": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "likelihood:combinatorial/estimated",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 13,
+     "n_ref": 13,
+     "sha256_core": "599353cc926234bfcd514f54ce7387ecdea263155a24e2757d65c68d49d1ef4d",
+     "sha256_ref": "599353cc926234bfcd514f54ce7387ecdea263155a24e2757d65c68d49d1ef4d"
+    }
+   },
+   "refusals": [
+    {
+     "where": "problem",
+     "what": "refused by name: noise that depends on estimated parameters or states (not yet)"
+    }
+   ],
+   "load_failures": [],
+   "outcome": "refused"
+  },
+  {
+   "case": "likelihood:combinatorial/fixed",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 13,
+     "n_ref": 13,
+     "sha256_core": "599353cc926234bfcd514f54ce7387ecdea263155a24e2757d65c68d49d1ef4d",
+     "sha256_ref": "599353cc926234bfcd514f54ce7387ecdea263155a24e2757d65c68d49d1ef4d"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 13,
+     "n_ref": 13,
+     "sha256_core": "599353cc926234bfcd514f54ce7387ecdea263155a24e2757d65c68d49d1ef4d",
+     "sha256_ref": "599353cc926234bfcd514f54ce7387ecdea263155a24e2757d65c68d49d1ef4d"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 27,
+     "n_ref": 27,
+     "sha256_core": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227",
+     "sha256_ref": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 22,
+     "n_ref": 22,
+     "sha256_core": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97",
+     "sha256_ref": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 10,
+     "n_ref": 10,
+     "sha256_core": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c",
+     "sha256_ref": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 115,
+     "n_ref": 115,
+     "sha256_core": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7",
+     "sha256_ref": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "likelihood:saturation/estimated",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 12,
+     "n_ref": 12,
+     "sha256_core": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd",
+     "sha256_ref": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd"
+    }
+   },
+   "refusals": [
+    {
+     "where": "problem",
+     "what": "refused by name: noise that depends on estimated parameters or states (not yet)"
+    }
+   ],
+   "load_failures": [],
+   "outcome": "refused"
+  },
+  {
+   "case": "likelihood:saturation/fixed",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 12,
+     "n_ref": 12,
+     "sha256_core": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd",
+     "sha256_ref": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 12,
+     "n_ref": 12,
+     "sha256_core": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd",
+     "sha256_ref": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 27,
+     "n_ref": 27,
+     "sha256_core": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227",
+     "sha256_ref": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 22,
+     "n_ref": 22,
+     "sha256_core": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97",
+     "sha256_ref": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 10,
+     "n_ref": 10,
+     "sha256_core": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c",
+     "sha256_ref": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 115,
+     "n_ref": 115,
+     "sha256_core": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7",
+     "sha256_ref": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "rows:distributive",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 12,
+     "n_ref": 12,
+     "sha256_core": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd",
+     "sha256_ref": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 12,
+     "n_ref": 12,
+     "sha256_core": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd",
+     "sha256_ref": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 27,
+     "n_ref": 27,
+     "sha256_core": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227",
+     "sha256_ref": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 22,
+     "n_ref": 22,
+     "sha256_core": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97",
+     "sha256_ref": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 10,
+     "n_ref": 10,
+     "sha256_core": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c",
+     "sha256_ref": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 115,
+     "n_ref": 115,
+     "sha256_core": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7",
+     "sha256_ref": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "rows:sequential",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 12,
+     "n_ref": 12,
+     "sha256_core": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd",
+     "sha256_ref": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 12,
+     "n_ref": 12,
+     "sha256_core": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd",
+     "sha256_ref": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 27,
+     "n_ref": 27,
+     "sha256_core": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227",
+     "sha256_ref": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 22,
+     "n_ref": 22,
+     "sha256_core": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97",
+     "sha256_ref": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 10,
+     "n_ref": 10,
+     "sha256_core": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c",
+     "sha256_ref": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 115,
+     "n_ref": 115,
+     "sha256_core": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7",
+     "sha256_ref": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "rows:combinatorial",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 13,
+     "n_ref": 13,
+     "sha256_core": "599353cc926234bfcd514f54ce7387ecdea263155a24e2757d65c68d49d1ef4d",
+     "sha256_ref": "599353cc926234bfcd514f54ce7387ecdea263155a24e2757d65c68d49d1ef4d"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 13,
+     "n_ref": 13,
+     "sha256_core": "599353cc926234bfcd514f54ce7387ecdea263155a24e2757d65c68d49d1ef4d",
+     "sha256_ref": "599353cc926234bfcd514f54ce7387ecdea263155a24e2757d65c68d49d1ef4d"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 27,
+     "n_ref": 27,
+     "sha256_core": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227",
+     "sha256_ref": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 22,
+     "n_ref": 22,
+     "sha256_core": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97",
+     "sha256_ref": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 10,
+     "n_ref": 10,
+     "sha256_core": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c",
+     "sha256_ref": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 115,
+     "n_ref": 115,
+     "sha256_core": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7",
+     "sha256_ref": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "rows:saturation",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 12,
+     "n_ref": 12,
+     "sha256_core": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd",
+     "sha256_ref": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 12,
+     "n_ref": 12,
+     "sha256_core": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd",
+     "sha256_ref": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 27,
+     "n_ref": 27,
+     "sha256_core": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227",
+     "sha256_ref": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 22,
+     "n_ref": 22,
+     "sha256_core": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97",
+     "sha256_ref": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 10,
+     "n_ref": 10,
+     "sha256_core": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c",
+     "sha256_ref": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 115,
+     "n_ref": 115,
+     "sha256_core": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7",
+     "sha256_ref": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "rows:methylation_me1",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 29,
+     "n_ref": 29,
+     "sha256_core": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f",
+     "sha256_ref": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 29,
+     "n_ref": 29,
+     "sha256_core": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f",
+     "sha256_ref": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 27,
+     "n_ref": 27,
+     "sha256_core": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227",
+     "sha256_ref": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 22,
+     "n_ref": 22,
+     "sha256_core": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97",
+     "sha256_ref": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 11,
+     "n_ref": 11,
+     "sha256_core": "cd498a0b760cd4cf3dbcd0937d140796fed7272e5ad63d2b1b0db8e9703b5c35",
+     "sha256_ref": "cd498a0b760cd4cf3dbcd0937d140796fed7272e5ad63d2b1b0db8e9703b5c35"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 128,
+     "n_ref": 128,
+     "sha256_core": "fab8c1106cf50721d32a21a9621953e3a414c8b921676f9bfb5e5cf9dc479980",
+     "sha256_ref": "fab8c1106cf50721d32a21a9621953e3a414c8b921676f9bfb5e5cf9dc479980"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "rows:methylation_me2_relative",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 29,
+     "n_ref": 29,
+     "sha256_core": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f",
+     "sha256_ref": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 29,
+     "n_ref": 29,
+     "sha256_core": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f",
+     "sha256_ref": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 27,
+     "n_ref": 27,
+     "sha256_core": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227",
+     "sha256_ref": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 22,
+     "n_ref": 22,
+     "sha256_core": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97",
+     "sha256_ref": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 11,
+     "n_ref": 11,
+     "sha256_core": "2905d994b0432bf98fbda0c55980277b2719283e05678351251db605eb3d3e33",
+     "sha256_ref": "2905d994b0432bf98fbda0c55980277b2719283e05678351251db605eb3d3e33"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 129,
+     "n_ref": 129,
+     "sha256_core": "a562e2a2027b9c99afa93563dcb094018d8de47876873e14cb66fce83cbbae73",
+     "sha256_ref": "a562e2a2027b9c99afa93563dcb094018d8de47876873e14cb66fce83cbbae73"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "rows:combinatorial_states",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 13,
+     "n_ref": 13,
+     "sha256_core": "599353cc926234bfcd514f54ce7387ecdea263155a24e2757d65c68d49d1ef4d",
+     "sha256_ref": "599353cc926234bfcd514f54ce7387ecdea263155a24e2757d65c68d49d1ef4d"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 13,
+     "n_ref": 13,
+     "sha256_core": "599353cc926234bfcd514f54ce7387ecdea263155a24e2757d65c68d49d1ef4d",
+     "sha256_ref": "599353cc926234bfcd514f54ce7387ecdea263155a24e2757d65c68d49d1ef4d"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 27,
+     "n_ref": 27,
+     "sha256_core": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227",
+     "sha256_ref": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 22,
+     "n_ref": 22,
+     "sha256_core": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97",
+     "sha256_ref": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 12,
+     "n_ref": 12,
+     "sha256_core": "a600aa6d7aae7647420806f347d12293cf81b93dc879be4fc612a780b652929d",
+     "sha256_ref": "a600aa6d7aae7647420806f347d12293cf81b93dc879be4fc612a780b652929d"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 141,
+     "n_ref": 141,
+     "sha256_core": "a3b8237923a3ca38df9411613b61a316e57ee3ae9f5499995c61f60cd2a785ef",
+     "sha256_ref": "a3b8237923a3ca38df9411613b61a316e57ee3ae9f5499995c61f60cd2a785ef"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "rows:observation_scale",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 12,
+     "n_ref": 12,
+     "sha256_core": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd",
+     "sha256_ref": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 12,
+     "n_ref": 12,
+     "sha256_core": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd",
+     "sha256_ref": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 32,
+     "n_ref": 32,
+     "sha256_core": "6a37346cda891ddec399d5d7a855bfc21e1bf4e165ef85493bac2be333814e91",
+     "sha256_ref": "6a37346cda891ddec399d5d7a855bfc21e1bf4e165ef85493bac2be333814e91"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 27,
+     "n_ref": 27,
+     "sha256_core": "93ae2176daa278bd5b680e1048fb7db018ebfc93ac726348b992c03a3a40250e",
+     "sha256_ref": "93ae2176daa278bd5b680e1048fb7db018ebfc93ac726348b992c03a3a40250e"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 10,
+     "n_ref": 10,
+     "sha256_core": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c",
+     "sha256_ref": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 119,
+     "n_ref": 119,
+     "sha256_core": "76960c12b32606ca41c7086b9c5bf91197fea2ad313bb74ffb1a1cfcc433930c",
+     "sha256_ref": "76960c12b32606ca41c7086b9c5bf91197fea2ad313bb74ffb1a1cfcc433930c"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "rows:nuclear_transport",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 20,
+     "n_ref": 20,
+     "sha256_core": "5adc35d9b5e325040078e5cdafd90136b39eb1851128a1166a3ac62cf3e5eae4",
+     "sha256_ref": "5adc35d9b5e325040078e5cdafd90136b39eb1851128a1166a3ac62cf3e5eae4"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 20,
+     "n_ref": 20,
+     "sha256_core": "5adc35d9b5e325040078e5cdafd90136b39eb1851128a1166a3ac62cf3e5eae4",
+     "sha256_ref": "5adc35d9b5e325040078e5cdafd90136b39eb1851128a1166a3ac62cf3e5eae4"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 35,
+     "n_ref": 35,
+     "sha256_core": "0ce273fe447f569e0d124c70767f39f71f5fc41aeefe0bfa250e6f0bd878f5f9",
+     "sha256_ref": "0ce273fe447f569e0d124c70767f39f71f5fc41aeefe0bfa250e6f0bd878f5f9"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 28,
+     "n_ref": 28,
+     "sha256_core": "fcb8a89215423a2f01fa0dc2468d697cdf955ffdf9f89ff23e0e0aaf325ec0c4",
+     "sha256_ref": "fcb8a89215423a2f01fa0dc2468d697cdf955ffdf9f89ff23e0e0aaf325ec0c4"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 10,
+     "n_ref": 10,
+     "sha256_core": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c",
+     "sha256_ref": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 115,
+     "n_ref": 115,
+     "sha256_core": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7",
+     "sha256_ref": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "rows:two_conditions",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 7,
+     "n_ref": 7,
+     "sha256_core": "6c9ca3e07a6b4cfab5ed06579c6eabc86a17b2ee9616355462f611fe2d0ffb3c",
+     "sha256_ref": "6c9ca3e07a6b4cfab5ed06579c6eabc86a17b2ee9616355462f611fe2d0ffb3c"
+    }
+   },
+   "refusals": [
+    {
+     "where": "problem",
+     "what": "refused by name: placeholder noise/observable parameters (not yet)"
+    }
+   ],
+   "load_failures": [],
+   "outcome": "refused"
+  },
+  {
+   "case": "state_ref:me1",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 29,
+     "n_ref": 29,
+     "sha256_core": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f",
+     "sha256_ref": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 29,
+     "n_ref": 29,
+     "sha256_core": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f",
+     "sha256_ref": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 27,
+     "n_ref": 27,
+     "sha256_core": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227",
+     "sha256_ref": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 22,
+     "n_ref": 22,
+     "sha256_core": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97",
+     "sha256_ref": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 11,
+     "n_ref": 11,
+     "sha256_core": "cd498a0b760cd4cf3dbcd0937d140796fed7272e5ad63d2b1b0db8e9703b5c35",
+     "sha256_ref": "cd498a0b760cd4cf3dbcd0937d140796fed7272e5ad63d2b1b0db8e9703b5c35"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 128,
+     "n_ref": 128,
+     "sha256_core": "fab8c1106cf50721d32a21a9621953e3a414c8b921676f9bfb5e5cf9dc479980",
+     "sha256_ref": "fab8c1106cf50721d32a21a9621953e3a414c8b921676f9bfb5e5cf9dc479980"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "state_ref:me1_option",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 29,
+     "n_ref": 29,
+     "sha256_core": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f",
+     "sha256_ref": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 29,
+     "n_ref": 29,
+     "sha256_core": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f",
+     "sha256_ref": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 27,
+     "n_ref": 27,
+     "sha256_core": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227",
+     "sha256_ref": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 22,
+     "n_ref": 22,
+     "sha256_core": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97",
+     "sha256_ref": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 11,
+     "n_ref": 11,
+     "sha256_core": "cd498a0b760cd4cf3dbcd0937d140796fed7272e5ad63d2b1b0db8e9703b5c35",
+     "sha256_ref": "cd498a0b760cd4cf3dbcd0937d140796fed7272e5ad63d2b1b0db8e9703b5c35"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 128,
+     "n_ref": 128,
+     "sha256_core": "fab8c1106cf50721d32a21a9621953e3a414c8b921676f9bfb5e5cf9dc479980",
+     "sha256_ref": "fab8c1106cf50721d32a21a9621953e3a414c8b921676f9bfb5e5cf9dc479980"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "state_ref:plain",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 29,
+     "n_ref": 29,
+     "sha256_core": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f",
+     "sha256_ref": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 29,
+     "n_ref": 29,
+     "sha256_core": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f",
+     "sha256_ref": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 27,
+     "n_ref": 27,
+     "sha256_core": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227",
+     "sha256_ref": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 22,
+     "n_ref": 22,
+     "sha256_core": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97",
+     "sha256_ref": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 10,
+     "n_ref": 10,
+     "sha256_core": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c",
+     "sha256_ref": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 115,
+     "n_ref": 115,
+     "sha256_core": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7",
+     "sha256_ref": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "state_ref:plain_option",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 29,
+     "n_ref": 29,
+     "sha256_core": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f",
+     "sha256_ref": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 29,
+     "n_ref": 29,
+     "sha256_core": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f",
+     "sha256_ref": "2bed7a611221f1e7ee581b6dc1c4947e2a0fc14391b114868bc8ed218ca6095f"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 27,
+     "n_ref": 27,
+     "sha256_core": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227",
+     "sha256_ref": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 22,
+     "n_ref": 22,
+     "sha256_core": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97",
+     "sha256_ref": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 10,
+     "n_ref": 10,
+     "sha256_core": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c",
+     "sha256_ref": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 115,
+     "n_ref": 115,
+     "sha256_core": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7",
+     "sha256_ref": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7"
+    }
+   },
+   "outcome": "pass"
+  },
+  {
+   "case": "jax:distributive",
+   "checks": {
+    "states": {
+     "equal": true,
+     "n_core": 7,
+     "n_ref": 7,
+     "sha256_core": "bf9202ce88a3a0ad63b9b3e3fbb40a37da0ba18144c1a36a78d372e08eddf3e9",
+     "sha256_ref": "bf9202ce88a3a0ad63b9b3e3fbb40a37da0ba18144c1a36a78d372e08eddf3e9"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "not_applicable": "parameters, x, observables: the recorded toy System has no PEtab problem",
+   "outcome": "pass"
+  },
+  {
+   "case": "jax:sequential",
+   "checks": {
+    "states": {
+     "equal": true,
+     "n_core": 7,
+     "n_ref": 7,
+     "sha256_core": "bf9202ce88a3a0ad63b9b3e3fbb40a37da0ba18144c1a36a78d372e08eddf3e9",
+     "sha256_ref": "bf9202ce88a3a0ad63b9b3e3fbb40a37da0ba18144c1a36a78d372e08eddf3e9"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "not_applicable": "parameters, x, observables: the recorded toy System has no PEtab problem",
+   "outcome": "pass"
+  },
+  {
+   "case": "jax:combinatorial",
+   "checks": {
+    "states": {
+     "equal": true,
+     "n_core": 8,
+     "n_ref": 8,
+     "sha256_core": "fe7c77e376dc1590ff3f3e109f4b3c0931849c0fa4528d040fc63a105b181885",
+     "sha256_ref": "fe7c77e376dc1590ff3f3e109f4b3c0931849c0fa4528d040fc63a105b181885"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "not_applicable": "parameters, x, observables: the recorded toy System has no PEtab problem",
+   "outcome": "pass"
+  },
+  {
+   "case": "jax:saturation",
+   "checks": {
+    "states": {
+     "equal": true,
+     "n_core": 7,
+     "n_ref": 7,
+     "sha256_core": "bf9202ce88a3a0ad63b9b3e3fbb40a37da0ba18144c1a36a78d372e08eddf3e9",
+     "sha256_ref": "bf9202ce88a3a0ad63b9b3e3fbb40a37da0ba18144c1a36a78d372e08eddf3e9"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "not_applicable": "parameters, x, observables: the recorded toy System has no PEtab problem",
+   "outcome": "pass"
+  },
+  {
+   "case": "multicondition:example",
+   "checks": {
+    "states (plan model)": {
+     "equal": true,
+     "n_core": 12,
+     "n_ref": 12,
+     "sha256_core": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd",
+     "sha256_ref": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd"
+    },
+    "states": {
+     "equal": true,
+     "n_core": 12,
+     "n_ref": 12,
+     "sha256_core": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd",
+     "sha256_ref": "a8eb72136612045c76bbbae0d9ad9b35c7c4faf6b1e344ce808a3cfb3da2d0fd"
+    },
+    "parameters": {
+     "equal": true,
+     "n_core": 27,
+     "n_ref": 27,
+     "sha256_core": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227",
+     "sha256_ref": "9db53e5723619453faf3bf64e87fe683df693853fb80ba46ca7e75360791a227"
+    },
+    "x (estimated parameters)": {
+     "equal": true,
+     "n_core": 22,
+     "n_ref": 22,
+     "sha256_core": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97",
+     "sha256_ref": "c36d9d244abcbf4344d9e778eb66c09e1fcf090a3b4be0340867eb20e30acc97"
+    },
+    "observables": {
+     "equal": true,
+     "n_core": 10,
+     "n_ref": 10,
+     "sha256_core": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c",
+     "sha256_ref": "1599124cea03815e66f16da2f268b0308127c14f733f6d5897e83802021e8e8c"
+    }
+   },
+   "refusals": [],
+   "load_failures": [],
+   "importer_checks (not part of the verdict)": {
+    "measurement rows": {
+     "equal": true,
+     "n_core": 115,
+     "n_ref": 115,
+     "sha256_core": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7",
+     "sha256_ref": "be744273afa69ba7b17a6d1f32c7ca96017f89bba3e58588fb02bf63f10e4af7"
+    }
+   },
+   "outcome": "pass"
+  }
+ ]
+}

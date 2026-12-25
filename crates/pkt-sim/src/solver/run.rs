@@ -23,7 +23,8 @@ impl Compiled {
     /// A lane whose solve fails is reported in `lane_errors` and the batch is solved again with that lane replaced
     /// by a copy of a lane that has not failed; a copy does not change the shared step control, so the other lanes'
     /// results are those of the batch without the failed set. The failed lane's values are NaN. Err only when every
-    /// lane fails or the input is invalid.
+    /// lane fails or the input is invalid; with one lane (`W = 1`) a failed solve is therefore the solver's own Err,
+    /// with its time, and `lane_errors` of an Ok result is all None.
     pub fn simulate_changes<const W: usize>(
         &self,
         consts: Option<&[[f64; W]]>,
@@ -155,7 +156,7 @@ impl Compiled {
                 // no event fires in the rest phase: refuse one whose trigger holds under the pre-equilibration
                 // constants at t0 (its state across the switch is not modelled)
                 for ev in &self.events {
-                    lanes::eval::<W>(&ev.time_tape, &mut w.r);
+                    lanes::run::<W>(&ev.time_tape, &mut w.r);
                     let te = w.r[ev.time_reg as usize];
                     if te.iter().any(|&te| match ev.kind {
                         TriggerKind::Rising => te <= t0,
@@ -173,7 +174,7 @@ impl Compiled {
         // event times per lane
         let mut ev_time: Vec<[f64; W]> = Vec::with_capacity(self.events.len());
         for ev in &self.events {
-            lanes::eval::<W>(&ev.time_tape, &mut w.r);
+            lanes::run::<W>(&ev.time_tape, &mut w.r);
             ev_time.push(w.r[ev.time_reg as usize]);
         }
         let tend = times.last().copied().unwrap_or(t0);
@@ -246,6 +247,7 @@ impl Compiled {
         let tab = o.method.tableau();
         crate::rk::check(o.method, tab.as_ref(), &o.controller)?;
         let Some(tab) = tab else {
+            crate::multistep::check_controller(o.method, &o.controller)?;
             // hard stops: knots, events, changes and the end (outputs come from the method's interpolant if it has one)
             let mut hard: Vec<f64> = self.breakpoints.iter().copied().filter(|&t| t > t0 && t < tend).collect();
             for (e, ev) in self.events.iter().enumerate() {
@@ -495,7 +497,7 @@ impl Compiled {
         // values of every due event from the state before any of them (use values from trigger time)
         let mut vals: Vec<Vec<[f64; W]>> = Vec::new();
         for ev in &self.events {
-            lanes::eval::<W>(&ev.value_tape, &mut w.r);
+            lanes::run::<W>(&ev.value_tape, &mut w.r);
             vals.push(ev.assign.iter().map(|&(_, v)| w.r[v as usize]).collect());
         }
         for (e, ev) in self.events.iter().enumerate() {
@@ -580,7 +582,7 @@ impl Compiled {
         for &(i, _) in &pre.constants {
             w.r[self.const_regs[i] as usize] = c_run[i];
         }
-        lanes::eval::<W>(&self.const_tape, &mut w.r);
+        lanes::run::<W>(&self.const_tape, &mut w.r);
         self.refresh(w);
     }
 }

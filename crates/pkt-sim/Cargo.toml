@@ -6,6 +6,10 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[features]
+# native code for the one-lane tapes (pkt-kernels `jit`: Cranelift, x86-64)
+jit = ["pkt-kernels/jit"]
+
 [dependencies]
 pkt-model = { path = "../pkt-model" }
 pkt-linalg = { path = "../pkt-linalg" }

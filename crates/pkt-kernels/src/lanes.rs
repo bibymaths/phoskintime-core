@@ -13,9 +13,12 @@
 //! is in the ISA modules below. Every kernel reproduces the portable one bit for bit: the arithmetic is IEEE
 //! add/sub/mul/div (no fused multiply-add), comparisons and selections are exact, and the transcendental functions
 //! run per lane through `libm` in every build. `tests/kernels.rs` checks this on random tapes.
+//!
+//! [`run`] evaluates a [`Tape`]: at one lane with the native code [`crate::jit`] compiled for it (the `jit` feature,
+//! x86-64), else with these kernels; the same bits (`tests/jit.rs`).
 
 use pkt_linalg::linalg;
-use crate::tape::{apply, Ins, TOp};
+use crate::tape::{apply, Ins, TOp, Tape};
 use std::sync::atomic::{AtomicU8, Ordering};
 
 static ISA: AtomicU8 = AtomicU8::new(0); // 0 unknown, 1 none, 2 avx2
@@ -101,15 +104,18 @@ pub trait Lanes<const W: usize>: Copy {
     fn logic(self, op: TOp, a: Self::V, b: Self::V, c: Self::V) -> Self::V;
 }
 
-/// The tape over a register file, written once for every instruction set. The register indices of `ins` must be
-/// below `r.len()` (checked when a model is compiled: [`check_tape`]).
+/// The tape over a register file, written once for every instruction set.
+///
+/// # Safety
+/// Every register index of `ins` (`d`, `a`, `b`, `c`) must be below `r.len()` ([`check_tape`] when a model is
+/// compiled; the safe entry points [`run`], [`eval`] and [`eval_portable`] check it).
 #[inline(always)]
-pub fn eval_lanes<const W: usize, L: Lanes<W>>(l: L, ins: &[Ins], r: &mut [[f64; W]]) {
+pub unsafe fn eval_lanes<const W: usize, L: Lanes<W>>(l: L, ins: &[Ins], r: &mut [[f64; W]]) {
     let n = r.len();
     let p = r.as_mut_ptr();
     for i in ins {
         debug_assert!((i.a as usize) < n && (i.b as usize) < n && (i.c as usize) < n && (i.d as usize) < n);
-        // SAFETY: indices are below r.len() (check_tape at compile time); one register is read before it is written
+        // SAFETY: indices are below r.len() (the caller's precondition); one register is read before it is written
         let (ra, rb, rc) = unsafe { (&*p.add(i.a as usize), &*p.add(i.b as usize), &*p.add(i.c as usize)) };
         let out: Option<L::V> = match i.op {
             TOp::Copy => Some(l.load(ra)),
@@ -686,7 +692,9 @@ mod simd128 {
         }
     }
 
-    pub fn eval(tok: Simd128, ins: &[Ins], r: &mut [[f64; 2]]) {
+    /// # Safety
+    /// As [`super::eval_lanes`].
+    pub unsafe fn eval(tok: Simd128, ins: &[Ins], r: &mut [[f64; 2]]) {
         super::eval_lanes::<2, Simd128>(tok, ins, r)
     }
 }
@@ -712,17 +720,57 @@ fn as_k_ref<const W: usize, const K: usize>(r: &[[f64; W]]) -> &[[f64; K]] {
     unsafe { std::slice::from_raw_parts(r.as_ptr() as *const [f64; K], r.len()) }
 }
 
+/// Evaluate a [`Tape`]: at one lane with its native code when it has some and the JIT is on ([`crate::jit`]; the
+/// same bits), else as [`eval`].
+#[inline(always)]
+pub fn run<const W: usize>(t: &Tape, r: &mut [[f64; W]]) {
+    if r.len() < t.regs() {
+        short_file(r.len(), t.regs());
+    }
+    if W == 1 {
+        if let Some(c) = &t.jit {
+            if crate::jit::enabled() {
+                c.run(as_k::<W, 1>(r));
+                return;
+            }
+        }
+    }
+    // SAFETY: every register index of `t` is below `t.regs()` <= r.len() (checked above)
+    unsafe { eval_unchecked::<W>(t, r) }
+}
+
+#[cold]
+#[inline(never)]
+fn short_file(len: usize, need: usize) -> ! {
+    panic!("register file of {len} for a tape that uses {need} registers")
+}
+
 /// Evaluate a tape with the best kernel for `W` lanes on this machine.
 #[inline]
 pub fn eval<const W: usize>(ins: &[Ins], r: &mut [[f64; W]]) {
+    let need = crate::tape::regs_used(ins);
+    if r.len() < need {
+        short_file(r.len(), need);
+    }
+    // SAFETY: every register index of `ins` is below `need` <= r.len() (checked above)
+    unsafe { eval_unchecked::<W>(ins, r) }
+}
+
+/// [`eval`] without the register check (the hot paths reach it through [`run`], which checks once per tape).
+///
+/// # Safety
+/// As [`eval_lanes`].
+#[inline(always)]
+unsafe fn eval_unchecked<const W: usize>(ins: &[Ins], r: &mut [[f64; W]]) {
     if W == 1 {
-        eval1(ins, as_k::<W, 1>(r));
+        // SAFETY: the caller's precondition
+        unsafe { eval1(ins, as_k::<W, 1>(r)) };
         return;
     }
     #[cfg(target_arch = "x86_64")]
     if W == 4 {
         if let Some(tok) = Avx2::detect() {
-            // SAFETY: the token proves AVX2
+            // SAFETY: the token proves AVX2; the registers: the caller's precondition
             unsafe { avx2::eval(tok, ins, as_k::<W, 4>(r)) };
             return;
         }
@@ -730,7 +778,7 @@ pub fn eval<const W: usize>(ins: &[Ins], r: &mut [[f64; W]]) {
     #[cfg(target_arch = "x86_64")]
     if W == 8 {
         if let Some(tok) = Avx2::detect() {
-            // SAFETY: the token proves AVX2
+            // SAFETY: the token proves AVX2; the registers: the caller's precondition
             unsafe { avx2::eval8(tok, ins, as_k::<W, 8>(r)) };
             return;
         }
@@ -760,23 +808,27 @@ pub fn eval<const W: usize>(ins: &[Ins], r: &mut [[f64; W]]) {
     #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
     if W == 2 {
         if let Some(tok) = Simd128::detect() {
-            simd128::eval(tok, ins, as_k::<W, 2>(r));
+            // SAFETY: the caller's precondition
+            unsafe { simd128::eval(tok, ins, as_k::<W, 2>(r)) };
             return;
         }
     }
-    eval_lanes::<W, Portable>(Portable, ins, r)
+    // SAFETY: the caller's precondition
+    unsafe { eval_lanes::<W, Portable>(Portable, ins, r) }
 }
 
 /// One lane, without the lane abstraction: per instruction exactly `apply(op, a, b, c)`, which is what the portable
 /// kernel computes per lane, so the bits are those of `eval_lanes::<1, Portable>` (`tests` compare them); only the
-/// operands an operation reads are loaded, and the result is stored directly. The register indices must be below
-/// `r.len()` ([`check_tape`]).
-fn eval1(ins: &[Ins], r: &mut [[f64; 1]]) {
+/// operands an operation reads are loaded, and the result is stored directly.
+///
+/// # Safety
+/// As [`eval_lanes`].
+unsafe fn eval1(ins: &[Ins], r: &mut [[f64; 1]]) {
     let n = r.len();
     let p = r.as_mut_ptr() as *mut f64;
     for i in ins {
         debug_assert!((i.a as usize) < n && (i.b as usize) < n && (i.c as usize) < n && (i.d as usize) < n);
-        // SAFETY: indices are below r.len() (check_tape at compile time); `[f64; 1]` is laid out as `f64`; the
+        // SAFETY: indices are below r.len() (the caller's precondition); `[f64; 1]` is laid out as `f64`; the
         // operands are read before the destination is written
         unsafe {
             let a = *p.add(i.a as usize);
@@ -816,7 +868,12 @@ fn apply_cold(op: TOp, a: f64, b: f64, c: f64) -> f64 {
 
 /// Evaluate a tape with the portable kernel (the reference of the kernel tests).
 pub fn eval_portable<const W: usize>(ins: &[Ins], r: &mut [[f64; W]]) {
-    eval_lanes::<W, Portable>(Portable, ins, r)
+    let need = crate::tape::regs_used(ins);
+    if r.len() < need {
+        short_file(r.len(), need);
+    }
+    // SAFETY: every register index of `ins` is below `need` <= r.len() (checked above)
+    unsafe { eval_lanes::<W, Portable>(Portable, ins, r) }
 }
 
 /// Factor `m` in place (see `linalg::lu_factor_lanes`).

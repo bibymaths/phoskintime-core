@@ -84,10 +84,10 @@ impl Compiled {
         for (i, &reg) in self.state_regs.iter().enumerate() {
             w.r[reg as usize] = y[i];
         }
-        lanes::eval::<W>(&self.time_tape, &mut w.r);
+        lanes::run::<W>(&self.time_tape, &mut w.r);
         for blk in &self.blocks {
-            lanes::eval::<W>(&blk.inner_val, &mut w.r);
-            lanes::eval::<W>(&blk.post, &mut w.r);
+            lanes::run::<W>(&blk.inner_val, &mut w.r);
+            lanes::run::<W>(&blk.post, &mut w.r);
         }
     }
 
@@ -135,10 +135,10 @@ impl Compiled {
             }
         }
         for blk in self.blocks.iter().rev() {
-            lanes::eval::<W>(&blk.post_adj, &mut w.r);
-            lanes::eval::<W>(&blk.val_adj, &mut w.r);
+            lanes::run::<W>(&blk.post_adj, &mut w.r);
+            lanes::run::<W>(&blk.val_adj, &mut w.r);
             // the block's own part: J_bb^T λ_b
-            lanes::eval::<W>(&blk.inner_jac, &mut w.r);
+            lanes::run::<W>(&blk.inner_jac, &mut w.r);
             for (e, &(i, j)) in blk.jent.iter().enumerate() {
                 let jv = w.r[blk.jreg[e] as usize];
                 let li = lam[blk.states[i as usize]];
@@ -148,7 +148,7 @@ impl Compiled {
                 }
             }
         }
-        lanes::eval::<W>(&self.time_adj, &mut w.r);
+        lanes::run::<W>(&self.time_adj, &mut w.r);
         self.collect(w, Some(ybar), pbar);
     }
 
@@ -172,9 +172,9 @@ impl Compiled {
             w.r[self.adj_of[&self.const_regs[c]] as usize] = [0.0; W];
         }
         for blk in self.blocks.iter().rev() {
-            lanes::eval::<W>(&blk.post_adj, &mut w.r);
+            lanes::run::<W>(&blk.post_adj, &mut w.r);
         }
-        lanes::eval::<W>(&self.time_adj, &mut w.r);
+        lanes::run::<W>(&self.time_adj, &mut w.r);
         self.collect(w, Some(ybar), pbar);
         for (c, v) in direct_p {
             for q in 0..W {
@@ -211,8 +211,8 @@ impl Compiled {
         self.zero_adj(w);
         for (bi, blk) in self.blocks.iter().enumerate().rev() {
             let n = blk.states.len();
-            lanes::eval::<W>(&blk.post_adj, &mut w.r);
-            lanes::eval::<W>(&blk.inner_jac, &mut w.r);
+            lanes::run::<W>(&blk.post_adj, &mut w.r);
+            lanes::run::<W>(&blk.inner_jac, &mut w.r);
             for e in 0..blk.jent.len() {
                 let jv = w.r[blk.jreg[e] as usize];
                 tb.vals[bi][e] = jv.map(|x| -g * x);
@@ -245,9 +245,9 @@ impl Compiled {
                     w.r[a][q] += jv[q] * ni[q];
                 }
             }
-            lanes::eval::<W>(&blk.val_adj, &mut w.r);
+            lanes::run::<W>(&blk.val_adj, &mut w.r);
         }
-        lanes::eval::<W>(&self.time_adj, &mut w.r);
+        lanes::run::<W>(&self.time_adj, &mut w.r);
         self.collect(w, None, pbar);
         // rbar = J^T ν (= (ν - k̄) / g, without the cancellation)
         for (i, &reg) in self.state_regs.iter().enumerate() {
@@ -273,7 +273,7 @@ impl Compiled {
         for (&c, &reg) in ia.iter().zip(&self.ia_const_regs) {
             w.r[self.adj_of[&reg] as usize] = pbar[c];
         }
-        lanes::eval::<W>(&self.init_adj, &mut w.r);
+        lanes::run::<W>(&self.init_adj, &mut w.r);
         for (c, &reg) in self.const_regs.iter().enumerate() {
             if ia.contains(&c) {
                 pbar[c] = [0.0; W];
