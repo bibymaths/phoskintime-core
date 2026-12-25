@@ -170,6 +170,27 @@ fn rank_deficient_block_falls_back() {
 }
 
 #[test]
+fn non_finite_jacobian_fails_as_dense() {
+    use pkt_trf::factor::FactorError;
+    for (seed, bad) in [(1u64, f64::NAN), (2, f64::INFINITY), (3, f64::NEG_INFINITY)] {
+        let mut c = linear(seed, 4, 2, 8, 2, Special::None);
+        // in a chunk of four and in the tail of a row
+        for &pos in &[c.n * 3 + 1, c.n * 5 - 1] {
+            let keep = c.j[pos];
+            c.j[pos] = bad;
+            for st in [Structure::Dense, Structure::Auto, Structure::Forced] {
+                for aug in [false, true] {
+                    let mut fac = AugFactor::with_structure(c.m, c.n, aug, st);
+                    let dh = if aug { Some(&c.diag[..]) } else { None };
+                    assert_eq!(fac.factor(&c.j, &c.d, dh, &c.f), Err(FactorError::NonFinite), "{st:?} aug {aug} pos {pos}");
+                }
+            }
+            c.j[pos] = keep;
+        }
+    }
+}
+
+#[test]
 fn block_with_zero_rows() {
     let mut seen = [0usize; 2];
     for seed in 0..60u64 {
