@@ -41,7 +41,7 @@ static SWITCH: AtomicU8 = AtomicU8::new(0); // 0 unknown, 1 off, 2 on
 /// Whether tapes are compiled and their native code used: [`AVAILABLE`], and not switched off (by
 /// [`set_enabled`], or by the environment variable `PKTCORE_JIT` set to `0`, `off`, `false` or `no` before the first
 /// query).
-#[inline]
+#[inline(always)]
 pub fn enabled() -> bool {
     if !AVAILABLE {
         return false;
@@ -49,14 +49,19 @@ pub fn enabled() -> bool {
     match SWITCH.load(Ordering::Relaxed) {
         1 => false,
         2 => true,
-        _ => {
-            let off = std::env::var("PKTCORE_JIT")
-                .map(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"))
-                .unwrap_or(false);
-            SWITCH.store(if off { 1 } else { 2 }, Ordering::Relaxed);
-            !off
-        }
+        _ => from_env(),
     }
+}
+
+/// The switch from `PKTCORE_JIT`, at the first query.
+#[cold]
+#[inline(never)]
+fn from_env() -> bool {
+    let off = std::env::var("PKTCORE_JIT")
+        .map(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"))
+        .unwrap_or(false);
+    SWITCH.store(if off { 1 } else { 2 }, Ordering::Relaxed);
+    !off
 }
 
 /// Switch the JIT on or off for the whole process (models compiled while it is off get no native code; tapes with
@@ -163,7 +168,9 @@ mod imp {
     /// Native code of one tape: its chunks in order, and the size of register file it reads and writes.
     #[derive(Clone)]
     pub struct Code {
-        fns: Arc<[Entry]>,
+        /// the first chunk, and the others (most tapes have one)
+        first: Entry,
+        rest: Arc<[Entry]>,
         nreg: usize,
         _owner: Arc<Owner>,
     }
@@ -171,18 +178,28 @@ mod imp {
     impl Code {
         /// Run the tape on the one-lane register file `r`, as `lanes::eval::<1>` would. Panics if `r` is shorter than
         /// the registers the tape uses.
-        #[inline]
+        #[inline(always)]
         pub fn run(&self, r: &mut [[f64; 1]]) {
-            assert!(r.len() >= self.nreg, "register file of {} for a tape that uses {}", r.len(), self.nreg);
+            if r.len() < self.nreg {
+                short(r.len(), self.nreg);
+            }
             let p = r.as_mut_ptr() as *mut f64;
-            for f in self.fns.iter() {
-                // SAFETY: the code reads and writes only registers below `nreg` (its offsets were computed from the
-                // tape's indices, all below `nreg`), and `r` has at least `nreg` (checked above); `[f64; 1]` is laid
-                // out as `f64`; `r` is borrowed mutably, so nothing else accesses it during the call; the module is
-                // alive (`_owner`).
+            // SAFETY: the code reads and writes only registers below `nreg` (its offsets were computed from the
+            // tape's indices, all below `nreg`), and `r` has at least `nreg` (checked above); `[f64; 1]` is laid out
+            // as `f64`; `r` is borrowed mutably, so nothing else accesses it during the call; the module is alive
+            // (`_owner`).
+            unsafe { (self.first)(p) };
+            for f in self.rest.iter() {
+                // SAFETY: as above
                 unsafe { f(p) }
             }
         }
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn short(len: usize, nreg: usize) -> ! {
+        panic!("register file of {len} for a tape that uses {nreg}")
     }
 
     // The shims: exactly `apply` on one operation (unused operands as `Builder::emit` fills them).
@@ -319,7 +336,8 @@ mod imp {
             .zip(fns)
             .map(|(t, f)| {
                 (!t.is_empty()).then(|| super::Code {
-                    fns: f.into(),
+                    first: f[0],
+                    rest: f[1..].into(),
                     nreg: t.iter().map(|i| i.a.max(i.b).max(i.c).max(i.d) as usize + 1).max().unwrap_or(0),
                     _owner: owner.clone(),
                 })

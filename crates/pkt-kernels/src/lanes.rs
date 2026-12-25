@@ -714,7 +714,7 @@ fn as_k_ref<const W: usize, const K: usize>(r: &[[f64; W]]) -> &[[f64; K]] {
 
 /// Evaluate a [`Tape`]: at one lane with its native code when it has some and the JIT is on ([`crate::jit`]; the
 /// same bits), else as [`eval`].
-#[inline]
+#[inline(always)]
 pub fn run<const W: usize>(t: &Tape, r: &mut [[f64; W]]) {
     if W == 1 {
         if let Some(c) = &t.jit {
