@@ -10,7 +10,7 @@ repository.workspace = true
 name = "pktcore"
 
 [features]
-# native code for the one-lane tapes (pkt-kernels `jit`: Cranelift, x86-64)
+# native code for the tapes (pkt-kernels `jit`: Cranelift at one lane, AVX2 at 8 and 16; x86-64)
 jit = ["pkt-sim/jit", "pkt-kernels/jit"]
 
 [dependencies]
