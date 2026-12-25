@@ -7,6 +7,7 @@ members = [
     "crates/pkt-sim",
     "crates/pkt-problem",
     "crates/pkt-fit",
+    "crates/pkt-trf",
     "crates/core",
     "crates/pkt-cli",
 ]

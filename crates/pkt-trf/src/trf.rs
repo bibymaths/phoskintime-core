@@ -1,0 +1,483 @@
+//! Ports of `trf_bounds`, `trf_no_bounds` and `select_step` of SciPy 1.18.1's `scipy/optimize/_lsq/trf.py` with
+//! `tr_solver='exact'`, `loss='linear'` and `x_scale` an array (SciPy's default for TRF is ones). Same decisions
+//! in the same order; the differences are listed in the crate docs.
+
+use crate::common::*;
+use crate::factor::{AugFactor, FactorError};
+use crate::kernels::dot;
+use crate::{Iterate, Options, Problem, Solution, Status};
+
+/// State of a run shared by the two loops.
+pub(crate) struct Start {
+    pub x0: Vec<f64>,
+    pub f0: Vec<f64>,
+    pub j0: Vec<f64>,
+}
+
+/// `g = Jᵀ f` for a row-major `m x n` Jacobian.
+fn compute_grad(j: &[f64], f: &[f64], n: usize, g: &mut [f64]) {
+    g.iter_mut().for_each(|v| *v = 0.0);
+    for (row, &fi) in j.chunks_exact(n).zip(f) {
+        crate::kernels::axpy(fi, row, g);
+    }
+}
+
+fn all_finite(v: &[f64]) -> bool {
+    v.iter().all(|x| x.is_finite())
+}
+
+/// Scratch vectors of the inner loop.
+struct Work {
+    p_h: Vec<f64>,
+    p: Vec<f64>,
+    r_h: Vec<f64>,
+    r: Vec<f64>,
+    ag_h: Vec<f64>,
+    ag: Vec<f64>,
+    tmp: Vec<f64>,
+    hits: Vec<i8>,
+    suf: Vec<f64>,
+    w: Vec<f64>,
+}
+
+impl Work {
+    fn new(n: usize, k: usize) -> Self {
+        Work {
+            p_h: vec![0.0; n],
+            p: vec![0.0; n],
+            r_h: vec![0.0; n],
+            r: vec![0.0; n],
+            ag_h: vec![0.0; n],
+            ag: vec![0.0; n],
+            tmp: vec![0.0; n],
+            hits: vec![0; n],
+            suf: vec![0.0; k],
+            w: vec![0.0; k],
+        }
+    }
+}
+
+/// Which step `select_step` returned.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum StepKind {
+    /// the trust-region step (inside the bounds, or contracted to stay strictly inside)
+    TrustRegion,
+    /// the step reflected at the first bound it crosses
+    Reflected,
+    /// the constrained Cauchy step along the scaled anti-gradient
+    Cauchy,
+}
+
+/// `select_step(x, J_h, diag_h, g_h, p, p_h, d, Delta, lb, ub, theta)`. `w.p`, `w.p_h` hold the trust-region step
+/// on entry; on return the chosen step and its hat-space form are in (`step`, `step_h`) of the returned kind's
+/// buffers and the predicted reduction is returned.
+#[allow(clippy::too_many_arguments)]
+fn select_step(
+    x: &[f64],
+    fac: &AugFactor,
+    g_h: &[f64],
+    d: &[f64],
+    delta: f64,
+    lb: &[f64],
+    ub: &[f64],
+    theta: f64,
+    w: &mut Work,
+) -> Result<(StepKind, f64), IntersectError> {
+    let n = x.len();
+    for i in 0..n {
+        w.tmp[i] = x[i] + w.p[i];
+    }
+    if in_bounds(&w.tmp, lb, ub) {
+        let p_value = evaluate_quadratic(fac, g_h, &w.p_h);
+        return Ok((StepKind::TrustRegion, -p_value));
+    }
+    let p_stride = step_size_to_bound(x, &w.p, lb, ub, &mut w.hits);
+
+    // reflected direction
+    for i in 0..n {
+        w.r_h[i] = if w.hits[i] != 0 { -w.p_h[i] } else { w.p_h[i] };
+        w.r[i] = d[i] * w.r_h[i];
+    }
+    // restrict the trust-region step so that it hits the bound
+    for i in 0..n {
+        w.p[i] *= p_stride;
+        w.p_h[i] *= p_stride;
+        w.tmp[i] = x[i] + w.p[i]; // x_on_bound
+    }
+    let (_, to_tr) = intersect_trust_region(&w.p_h, &w.r_h, delta)?;
+    let to_bound = step_size_to_bound(&w.tmp, &w.r, lb, ub, &mut w.hits);
+    let r_stride = py_min(to_bound, to_tr);
+    let (r_stride_l, r_stride_u) = if r_stride > 0.0 {
+        let l = (1.0 - theta) * p_stride / r_stride;
+        let u = if r_stride == to_bound { theta * to_bound } else { to_tr };
+        (l, u)
+    } else {
+        (0.0, -1.0)
+    };
+    let r_value = if r_stride_l <= r_stride_u {
+        let (a, b, c) = build_quadratic_1d_s0(fac, g_h, &w.r_h, &w.p_h);
+        let (r_stride, r_value) = minimize_quadratic_1d(a, b, r_stride_l, r_stride_u, c);
+        for i in 0..n {
+            w.r_h[i] *= r_stride;
+            w.r_h[i] += w.p_h[i];
+            w.r[i] = w.r_h[i] * d[i];
+        }
+        r_value
+    } else {
+        f64::INFINITY
+    };
+
+    // correct p_h to make it strictly interior
+    for i in 0..n {
+        w.p[i] *= theta;
+        w.p_h[i] *= theta;
+    }
+    let p_value = evaluate_quadratic(fac, g_h, &w.p_h);
+
+    for i in 0..n {
+        w.ag_h[i] = -g_h[i];
+        w.ag[i] = d[i] * w.ag_h[i];
+    }
+    let to_tr = delta / norm(&w.ag_h);
+    let to_bound = step_size_to_bound(x, &w.ag, lb, ub, &mut w.hits);
+    let ag_stride = if to_bound < to_tr { theta * to_bound } else { to_tr };
+    let (a, b) = build_quadratic_1d(fac, g_h, &w.ag_h);
+    let (ag_stride, ag_value) = minimize_quadratic_1d(a, b, 0.0, ag_stride, 0.0);
+    for i in 0..n {
+        w.ag_h[i] *= ag_stride;
+        w.ag[i] *= ag_stride;
+    }
+
+    if p_value < r_value && p_value < ag_value {
+        Ok((StepKind::TrustRegion, -p_value))
+    } else if r_value < p_value && r_value < ag_value {
+        Ok((StepKind::Reflected, -r_value))
+    } else {
+        Ok((StepKind::Cauchy, -ag_value))
+    }
+}
+
+fn step_of(w: &Work, kind: StepKind) -> (&[f64], &[f64]) {
+    match kind {
+        StepKind::TrustRegion => (&w.p, &w.p_h),
+        StepKind::Reflected => (&w.r, &w.r_h),
+        StepKind::Cauchy => (&w.ag, &w.ag_h),
+    }
+}
+
+/// What ended the loop besides SciPy's statuses.
+enum Stop {
+    Scipy(i32),
+    Callback,
+    MaxIter,
+    JacobianFailed,
+    Factor(FactorError),
+    Intersect(IntersectError),
+}
+
+#[allow(clippy::too_many_arguments)]
+fn finish(
+    x: Vec<f64>,
+    cost: f64,
+    f_true: Vec<f64>,
+    g: Vec<f64>,
+    g_norm: f64,
+    lb: &[f64],
+    ub: &[f64],
+    bounded: bool,
+    xtol: f64,
+    stop: Option<Stop>,
+    nfev: usize,
+    njev: usize,
+    iterations: usize,
+    step_kinds: [usize; 3],
+) -> Solution {
+    let n = x.len();
+    let mut active_mask = vec![0i8; n];
+    if bounded {
+        find_active_constraints(&x, lb, ub, xtol, &mut active_mask);
+    }
+    let status = match stop {
+        None => Status::MaxNfev,
+        Some(Stop::Scipy(1)) => Status::Gtol,
+        Some(Stop::Scipy(2)) => Status::Ftol,
+        Some(Stop::Scipy(3)) => Status::Xtol,
+        Some(Stop::Scipy(4)) => Status::FtolXtol,
+        Some(Stop::Scipy(_)) => unreachable!("check_termination returns 2, 3 or 4"),
+        Some(Stop::Callback) => Status::Callback,
+        Some(Stop::MaxIter) => Status::MaxIter,
+        Some(Stop::JacobianFailed) => Status::JacobianFailed,
+        Some(Stop::Factor(e)) => Status::LinAlg(format!("{e:?}")),
+        Some(Stop::Intersect(e)) => Status::LinAlg(format!("intersect_trust_region: {e:?}")),
+    };
+    Solution {
+        x,
+        cost,
+        fun: f_true,
+        grad: g,
+        optimality: g_norm,
+        active_mask,
+        message: status.message(),
+        status,
+        nfev,
+        njev,
+        iterations,
+        step_kinds,
+    }
+}
+
+/// `trf_bounds`.
+pub(crate) fn trf_bounds<P: Problem + ?Sized>(
+    prob: &mut P,
+    st: Start,
+    lb: &[f64],
+    ub: &[f64],
+    scale: &[f64],
+    o: &Options,
+    callback: &mut dyn FnMut(&Iterate) -> bool,
+) -> Solution {
+    let Start { x0, f0, j0 } = st;
+    let (m, n) = (f0.len(), x0.len());
+    let mut x = x0.clone();
+    let mut f = f0;
+    let mut f_true = f.clone();
+    let mut nfev = 1usize;
+    let mut j = j0;
+    let mut njev = 1usize;
+    let mut cost = 0.5 * dot(&f, &f);
+    let mut g = vec![0.0; n];
+    compute_grad(&j, &f, n, &mut g);
+    let scale_inv: Vec<f64> = scale.iter().map(|s| 1.0 / s).collect();
+
+    let (mut v, mut dv) = (vec![0.0; n], vec![0.0; n]);
+    cl_scaling_vector(&x, &g, lb, ub, &mut v, &mut dv);
+    for i in 0..n {
+        if dv[i] != 0.0 {
+            v[i] *= scale_inv[i];
+        }
+    }
+    let tmp: Vec<f64> = (0..n).map(|i| x0[i] * scale_inv[i] / v[i].sqrt()).collect();
+    let mut delta = norm(&tmp);
+    if delta == 0.0 {
+        delta = 1.0;
+    }
+    // SciPy computes `g_norm = norm(g * v, ord=np.inf)` here too; the loop recomputes it before reading it
+    let gv = vec![0.0; n];
+    let mut g_norm;
+
+    let max_nfev = o.max_nfev.unwrap_or(100 * n);
+    let mut alpha = 0.0f64;
+    let mut stop: Option<Stop> = None;
+    let mut iteration = 0usize;
+    let mut fac = AugFactor::new(m, n, true);
+    let mut w = Work::new(n, fac.k());
+    let (mut d, mut diag_h, mut g_h, mut gv) = (vec![0.0; n], vec![0.0; n], vec![0.0; n], gv);
+    let (mut x_new, mut f_new) = (vec![0.0; n], vec![0.0; m]);
+    let mut cost_new = 0.0;
+    let mut step_kinds = [0usize; 3];
+    let mut active = vec![0i8; n];
+
+    loop {
+        cl_scaling_vector(&x, &g, lb, ub, &mut v, &mut dv);
+        for i in 0..n {
+            gv[i] = g[i] * v[i];
+        }
+        g_norm = norm_inf(&gv);
+        if g_norm < o.gtol {
+            stop = Some(Stop::Scipy(1));
+        }
+        if stop.is_some() || nfev == max_nfev {
+            break;
+        }
+        if iteration >= o.max_iter {
+            stop = Some(Stop::MaxIter);
+            break;
+        }
+        for i in 0..n {
+            if dv[i] != 0.0 {
+                v[i] *= scale_inv[i];
+            }
+            d[i] = v[i].sqrt() * scale[i];
+            diag_h[i] = g[i] * dv[i] * scale[i];
+            g_h[i] = d[i] * g[i];
+        }
+        if let Err(e) = fac.factor(&j, &d, Some(&diag_h), &f) {
+            stop = Some(Stop::Factor(e));
+            break;
+        }
+        let theta = py_max(0.995, 1.0 - g_norm);
+
+        let mut actual_reduction = -1.0f64;
+        while actual_reduction <= 0.0 && nfev < max_nfev {
+            let (a, _) = solve_lsq_trust_region(n, m, &fac, delta, alpha, &mut w.p_h, &mut w.suf, &mut w.w);
+            alpha = a;
+            for i in 0..n {
+                w.p[i] = d[i] * w.p_h[i];
+            }
+            let (kind, predicted_reduction) = match select_step(&x, &fac, &g_h, &d, delta, lb, ub, theta, &mut w) {
+                Ok(r) => r,
+                Err(e) => {
+                    stop = Some(Stop::Intersect(e));
+                    break;
+                }
+            };
+            step_kinds[kind as usize] += 1;
+            let (step, step_h) = step_of(&w, kind);
+            for i in 0..n {
+                x_new[i] = x[i] + step[i];
+            }
+            // pure functions of the step: SciPy takes them after the evaluation
+            let step_h_norm = norm(step_h);
+            let step_norm = norm(step);
+            make_strictly_feasible(&mut x_new, lb, ub, 0.0, &mut active);
+            let ok = prob.residual(&x_new, &mut f_new);
+            nfev += 1;
+            if !ok || !all_finite(&f_new) {
+                delta = 0.25 * step_h_norm;
+                continue;
+            }
+            cost_new = 0.5 * dot(&f_new, &f_new);
+            actual_reduction = cost - cost_new;
+            let (delta_new, ratio) =
+                update_tr_radius(delta, actual_reduction, predicted_reduction, step_h_norm, step_h_norm > 0.95 * delta);
+            if let Some(s) = check_termination(actual_reduction, cost, step_norm, norm(&x), ratio, o.ftol, o.xtol) {
+                stop = Some(Stop::Scipy(s));
+                break;
+            }
+            alpha *= delta / delta_new;
+            delta = delta_new;
+        }
+        if matches!(stop, Some(Stop::Intersect(_))) {
+            break;
+        }
+        if actual_reduction > 0.0 {
+            std::mem::swap(&mut x, &mut x_new);
+            std::mem::swap(&mut f, &mut f_new);
+            f_true.copy_from_slice(&f);
+            cost = cost_new;
+            let ok = prob.jacobian(&x, &mut j);
+            njev += 1;
+            if !ok || !all_finite(&j) {
+                stop = Some(Stop::JacobianFailed);
+                iteration += 1;
+                break;
+            }
+            compute_grad(&j, &f, n, &mut g);
+        }
+        iteration += 1;
+        if callback(&Iterate { iteration, nfev, njev, x: &x, cost }) {
+            stop = Some(Stop::Callback);
+            break;
+        }
+    }
+    finish(x, cost, f_true, g, g_norm, lb, ub, true, o.xtol, stop, nfev, njev, iteration, step_kinds)
+}
+
+/// `trf_no_bounds`.
+pub(crate) fn trf_no_bounds<P: Problem + ?Sized>(
+    prob: &mut P,
+    st: Start,
+    scale: &[f64],
+    o: &Options,
+    callback: &mut dyn FnMut(&Iterate) -> bool,
+) -> Solution {
+    let Start { x0, f0, j0 } = st;
+    let (m, n) = (f0.len(), x0.len());
+    let mut x = x0.clone();
+    let mut f = f0;
+    let mut f_true = f.clone();
+    let mut nfev = 1usize;
+    let mut j = j0;
+    let mut njev = 1usize;
+    let mut cost = 0.5 * dot(&f, &f);
+    let mut g = vec![0.0; n];
+    compute_grad(&j, &f, n, &mut g);
+    let scale_inv: Vec<f64> = scale.iter().map(|s| 1.0 / s).collect();
+    let tmp: Vec<f64> = (0..n).map(|i| x0[i] * scale_inv[i]).collect();
+    let mut delta = norm(&tmp);
+    if delta == 0.0 {
+        delta = 1.0;
+    }
+    let max_nfev = o.max_nfev.unwrap_or(100 * n);
+    let mut alpha = 0.0f64;
+    let mut stop: Option<Stop> = None;
+    let mut iteration = 0usize;
+    let mut fac = AugFactor::new(m, n, false);
+    let mut w = Work::new(n, fac.k());
+    let d = scale.to_vec();
+    let mut g_h = vec![0.0; n];
+    let (mut x_new, mut f_new) = (vec![0.0; n], vec![0.0; m]);
+    let mut cost_new = 0.0;
+    let mut g_norm;
+    let mut step_kinds = [0usize; 3];
+
+    loop {
+        g_norm = norm_inf(&g);
+        if g_norm < o.gtol {
+            stop = Some(Stop::Scipy(1));
+        }
+        if stop.is_some() || nfev == max_nfev {
+            break;
+        }
+        if iteration >= o.max_iter {
+            stop = Some(Stop::MaxIter);
+            break;
+        }
+        for i in 0..n {
+            g_h[i] = d[i] * g[i];
+        }
+        if let Err(e) = fac.factor(&j, &d, None, &f) {
+            stop = Some(Stop::Factor(e));
+            break;
+        }
+        let mut actual_reduction = -1.0f64;
+        while actual_reduction <= 0.0 && nfev < max_nfev {
+            let (a, _) = solve_lsq_trust_region(n, m, &fac, delta, alpha, &mut w.p_h, &mut w.suf, &mut w.w);
+            alpha = a;
+            let predicted_reduction = -evaluate_quadratic(&fac, &g_h, &w.p_h);
+            step_kinds[0] += 1;
+            for i in 0..n {
+                w.p[i] = d[i] * w.p_h[i];
+                x_new[i] = x[i] + w.p[i];
+            }
+            let ok = prob.residual(&x_new, &mut f_new);
+            nfev += 1;
+            let step_h_norm = norm(&w.p_h);
+            if !ok || !all_finite(&f_new) {
+                delta = 0.25 * step_h_norm;
+                continue;
+            }
+            cost_new = 0.5 * dot(&f_new, &f_new);
+            actual_reduction = cost - cost_new;
+            let (delta_new, ratio) =
+                update_tr_radius(delta, actual_reduction, predicted_reduction, step_h_norm, step_h_norm > 0.95 * delta);
+            let step_norm = norm(&w.p);
+            if let Some(s) = check_termination(actual_reduction, cost, step_norm, norm(&x), ratio, o.ftol, o.xtol) {
+                stop = Some(Stop::Scipy(s));
+                break;
+            }
+            alpha *= delta / delta_new;
+            delta = delta_new;
+        }
+        if actual_reduction > 0.0 {
+            std::mem::swap(&mut x, &mut x_new);
+            std::mem::swap(&mut f, &mut f_new);
+            f_true.copy_from_slice(&f);
+            cost = cost_new;
+            let ok = prob.jacobian(&x, &mut j);
+            njev += 1;
+            if !ok || !all_finite(&j) {
+                stop = Some(Stop::JacobianFailed);
+                iteration += 1;
+                break;
+            }
+            compute_grad(&j, &f, n, &mut g);
+        }
+        iteration += 1;
+        if callback(&Iterate { iteration, nfev, njev, x: &x, cost }) {
+            stop = Some(Stop::Callback);
+            break;
+        }
+    }
+    finish(x, cost, f_true, g, g_norm, &[], &[], false, o.xtol, stop, nfev, njev, iteration, step_kinds)
+}
