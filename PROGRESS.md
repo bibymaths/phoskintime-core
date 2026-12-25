@@ -194,6 +194,18 @@ the method choice needs it; then the queue in "Next".
     its SVD hook is crate-private); conservation-law reduction changes the integrated state vector (rule 4:
     only inside the solver, outputs in the model's order, G1 rerun); mixed f32 -> f64 fits change the fits
     (G3 rerun); IMEX / multirate partitioning is a new method family (G1 per method).
+  - Measured 2026-12-25 (scratch benchmarks outside the repo): the core's exact least-squares Jacobian is 92.9%
+    exact zeros on k1s10 (271 x 61) and 96.4% on k1 (608 x 132); the median parameter reaches 15 rows (one
+    site's series and its prior). Colouring the parameters by disjoint output rows needs 7 colours on k1s10
+    and 9 on k1 (now 64 and 144 lanes): a lower bound for **sharing one SIMD lane between parameters whose
+    sensitivities never meet** (same bits when the supports are exact; the register-level support closure
+    decides the real count). This is the largest Jacobian item. TRF's SVD (332 x 61 with priors and the
+    diagonal): faer thin SVD 1.9 ms, a one-sided Jacobi (round-robin pairs, as proposed) 7.2 ms on one
+    thread and 29 ms on 16 rayon threads (fork/join per round); fast-svd-3x3 (MIT, f32-tuned 3 x 3, four
+    sweeps on A^T A): 4.5x faster than faer per 3 x 3 but the smallest singular value is 4e-2 off at
+    condition 1e3 and 0.18 at 1e6 (faer 4e-13, 5e-10), and the core has no 3 x 3 SVD. basin's TRF is dense
+    only ("no sparse, LSMR or subspace path"); its sparse support (faer CSC, sparse QR / Cholesky) is in
+    bounded LM. An FM-index (a substring index) has no role in the numerics; CSC fits basin's sparse LM.
   - Not for this workload (measured or structural): polar / Newton-Schulz SVD (TRF needs the small singular
     values for its rank cut-off); randomized or top-k SVD (TRF needs all of them); two-stage bidiagonalisation
     (pays at n in the thousands; 61 x 61 is 30 KB). After the faer switch the SVD is 10.8% of a k1s10 fit.
