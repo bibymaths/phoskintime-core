@@ -6,7 +6,19 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[features]
+# Cranelift JIT of the one-lane tapes (x86-64 only; never on wasm32). Bit-identical to the interpreter; the
+# interpreter stays the reference and the fallback (`jit::set_enabled(false)`, `PKTCORE_JIT=0`).
+jit = ["dep:cranelift-codegen", "dep:cranelift-frontend", "dep:cranelift-jit", "dep:cranelift-module", "dep:cranelift-native"]
+
 [dependencies]
 pkt-model = { path = "../pkt-model" }
 pkt-linalg = { path = "../pkt-linalg" }
 libm = "0.2"
+
+[target.'cfg(target_arch = "x86_64")'.dependencies]
+cranelift-codegen = { version = "0.139", optional = true, default-features = false, features = ["std", "host-arch"] }
+cranelift-frontend = { version = "0.139", optional = true }
+cranelift-jit = { version = "0.139", optional = true }
+cranelift-module = { version = "0.139", optional = true }
+cranelift-native = { version = "0.139", optional = true }
