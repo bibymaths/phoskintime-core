@@ -48,6 +48,22 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
   time (k1s10 1.06 ms, k1 6.73 ms); its fit wall time is 3% higher (median of 5 interleaved runs 2.094 vs 2.033 s;
   auto 1.746 s) with instructions +0.06% (callgrind, 30 evaluations): not explained, the factorisation is not it.
   k1: no sbmlsim runs folder under `runs/g2`, not run.
+- Cranelift JIT of the one-lane tapes (issue #10; `4854835..056dd65`, merge `cc8a0f4`, follow-ups `9edce2a`): cargo
+  feature `jit` (pkt-kernels, forwarded by pkt-sim, phoskintime-core, pkt-cli; x86-64; not a default feature),
+  `PKTCORE_JIT=0` / `jit::set_enabled(false)` switch it off. A `Tape` carries its native code; every one-lane
+  primal tape of a model (start, constant, time, rates, flux, rest; each block's value, Jacobian and post tapes;
+  event tapes) is compiled into one module when the model is compiled; the tangent and adjoint tapes (8 lanes)
+  stay on the AVX2 interpreter. Add/Sub/Mul/Div/Neg/Copy native (no FMA), every other operation through the
+  interpreter's own `apply`; every destination stored; values forwarded within 12 instructions. Bit for bit the
+  interpreter: 1542 random tapes (every op, NaN payloads, ±0, ±inf, subnormals, aliasing, up to 50k
+  instructions), 60 random invented models (413 simulations over 7 methods, 236 lane Jacobians, recorded runs,
+  pre-equilibrations, per-lane sensitivities, adjoints), a review's 150,000 aliasing tapes with NaN payloads; the
+  k1s10 fit's 20 starts identical with trf and ptrf. Callgrind k1s10 start 0 (ptrf): 4,443.6M -> 3,858.0M
+  (-13.2%, compile included); pinned starts 0,13 median of 5: 1.645 -> 1.405 s (-14.6%). Compile adds 11 ms to a
+  k1s10 load (67 tapes, 48 KB of code), 23 ms to k1 (133 tapes). Review fixes in `9edce2a` (see the commit), and
+  the interpreter's safe entry points now check the register file (they read out of bounds on a malformed tape
+  before; no caller did). Not done: the 8-lane tapes (Cranelift has 128-bit vectors only), Min/Max/Select natively
+  (`s_max` alone is 1.2% of instructions through its shim).
 - pkt-trf coverage (`ef93c98`, `4b8a765`): tests for blocks of every size up to `MAX_BLOCK` (64) and above, AVX2
   batch boundaries, and a fuzz of the fallbacks (900 degenerate runs equal to dense bit for bit, 4964 fallen-back
   factorisations; non-finite Jacobians; near-duplicate columns; structure lost mid-run); 38 tests pass. Bug found
