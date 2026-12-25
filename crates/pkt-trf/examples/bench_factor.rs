@@ -6,9 +6,20 @@
 //! residuals). Prints one JSON line per case.
 //!
 //! cargo run --release -p pkt-trf --example bench_factor -- --reps 200
+//!
+//! `--structured`: instead, the dense factorisation (`Structure::Dense`) against the structured one
+//! (`Structure::Auto`, the block-angular path of `pkt_trf::block`), each with one trust-region subproblem solve
+//! (radius half the Gauss-Newton step, initial alpha 0), on the `--jac` files and on synthetic block-angular shapes
+//! (`--blocks n,ng`, repeatable: blocks of 6 local columns, `ng` global columns, m about 4 n, shuffled columns,
+//! each row reaching a local column with probability 0.7 and a global one with 0.5). Median and minimum of
+//! `--reps` repetitions (at most as many as fit in `--budget` seconds, at least 3) after a warm-up.
+//!
+//! cargo run --release -p pkt-trf --example bench_factor -- --structured --jac a.jac --blocks 200,1 --blocks 200,8
 
 use faer::Mat;
+use pkt_trf::common::solve_lsq_trust_region;
 use pkt_trf::factor::AugFactor;
+use pkt_trf::Structure;
 use std::time::Instant;
 
 struct Rng(u64);
@@ -121,10 +132,147 @@ fn bench(label: &str, m: usize, n: usize, j: &[f64], f: &[f64], reps: usize) {
     );
 }
 
+/// Median and minimum of up to `reps` timed runs within `budget` seconds (at least 3), after warm-up runs.
+fn time_budget<F: FnMut()>(reps: usize, budget: f64, mut f: F) -> (f64, f64, usize) {
+    let s = Instant::now();
+    f();
+    let one = s.elapsed().as_secs_f64();
+    let warm = if one < 0.05 { 3 } else { 0 };
+    for _ in 0..warm {
+        f();
+    }
+    let n = reps.min(((budget / one.max(1e-9)) as usize).max(3));
+    let mut t = Vec::with_capacity(n);
+    for _ in 0..n {
+        let s = Instant::now();
+        f();
+        t.push(s.elapsed().as_secs_f64());
+    }
+    let min = t.iter().cloned().fold(f64::INFINITY, f64::min);
+    (median(t), min, n)
+}
+
+/// A synthetic block-angular Jacobian (see the module docs) with residuals.
+fn block_angular(n: usize, ng: usize, seed: u64) -> (usize, Vec<f64>, Vec<f64>) {
+    let mut r = Rng(seed);
+    let mut u = || 0.5 * (r.next() + 1.0);
+    let nl = n - ng;
+    let nb = nl.div_ceil(6);
+    let mut perm: Vec<usize> = (0..n).collect();
+    for i in (1..n).rev() {
+        let k = ((u() * (i + 1) as f64) as usize).min(i);
+        perm.swap(i, k);
+    }
+    let global = &perm[nl..];
+    let m = 4 * n;
+    let mut j = vec![0.0; m * n];
+    for i in 0..m {
+        let blk = i % nb;
+        let cols = &perm[blk * 6..((blk + 1) * 6).min(nl)];
+        if i + 1 == m {
+            // a row on the global columns only
+            for &g in global {
+                j[i * n + g] = 2.0 * u() - 1.0;
+            }
+            continue;
+        }
+        for &c in cols {
+            if u() < 0.7 {
+                j[i * n + c] = 2.0 * u() - 1.0;
+            }
+        }
+        for &g in global {
+            if u() < 0.5 {
+                j[i * n + g] = 0.3 * (2.0 * u() - 1.0);
+            }
+        }
+    }
+    let f: Vec<f64> = (0..m).map(|_| 2.0 * u() - 1.0).collect();
+    (m, j, f)
+}
+
+/// Dense against structured: factorisation plus one subproblem solve.
+fn bench_structured(label: &str, m: usize, n: usize, j: &[f64], f: &[f64], reps: usize, budget: f64) {
+    let mut g = vec![0.0; n];
+    for i in 0..m {
+        for k in 0..n {
+            g[k] += j[i * n + k] * f[i];
+        }
+    }
+    let mut r = Rng(7);
+    let d: Vec<f64> = (0..n).map(|_| (0.1 + r.next().abs()).sqrt()).collect();
+    let diag: Vec<f64> = g.iter().map(|v| v.abs()).collect();
+    let (mut suf, mut w) = (vec![0.0; n], vec![0.0; n]);
+    // the radius: half the Gauss-Newton step (dense)
+    let mut fd = AugFactor::with_structure(m, n, true, Structure::Dense);
+    fd.factor(j, &d, Some(&diag), f).unwrap();
+    let mut p_gn = vec![0.0; n];
+    solve_lsq_trust_region(n, m, &fd, f64::INFINITY, 0.0, &mut p_gn, &mut suf, &mut w).unwrap();
+    let delta = 0.5 * p_gn.iter().map(|v| v * v).sum::<f64>().sqrt();
+    let s = fd.s();
+    let kappa = s[0] / s[n - 1];
+
+    let mut pd = vec![0.0; n];
+    let mut rd = (0.0, 0);
+    let (t_d, t_d_min, n_d) = time_budget(reps, budget, || {
+        fd.factor(j, &d, Some(&diag), f).unwrap();
+        rd = solve_lsq_trust_region(n, m, &fd, delta, 0.0, &mut pd, &mut suf, &mut w).unwrap();
+    });
+    let mut fs = AugFactor::with_structure(m, n, true, Structure::Auto);
+    let mut ps = vec![0.0; n];
+    let mut rs = (0.0, 0);
+    let (t_s, t_s_min, n_s) = time_budget(reps, budget, || {
+        fs.factor(j, &d, Some(&diag), f).unwrap();
+        rs = solve_lsq_trust_region(n, m, &fs, delta, 0.0, &mut ps, &mut suf, &mut w).unwrap();
+    });
+    // the structured factorisation alone
+    let (t_sf, _, _) = time_budget(reps, budget, || {
+        fs.factor(j, &d, Some(&diag), f).unwrap();
+    });
+    let (nb, ng, bmax) = fs.block().map(|b| b.summary()).unwrap_or((0, 0, 0));
+    let dp = pd.iter().zip(&ps).map(|(a, b)| (a - b) * (a - b)).sum::<f64>().sqrt() / pd.iter().map(|v| v * v).sum::<f64>().sqrt();
+    let da = (rs.0 - rd.0).abs() / rd.0.abs();
+    println!(
+        "{{\"case\": \"{label}\", \"m\": {m}, \"n\": {n}, \"kernels\": \"{}\", \"outcome\": \"{:?}\", \"blocks\": {nb}, \
+         \"global\": {ng}, \"largest_block\": {bmax}, \"kappa\": {kappa:.2e}, \"dense_ms\": {:.4}, \"dense_min_ms\": {:.4}, \
+         \"dense_reps\": {n_d}, \"structured_ms\": {:.4}, \"structured_min_ms\": {:.4}, \"structured_reps\": {n_s}, \
+         \"structured_factor_only_ms\": {:.4}, \"speedup\": {:.1}, \"alpha_dense\": {:.6e}, \"alpha_rel_diff\": {da:.1e}, \
+         \"n_iter\": [{}, {}], \"p_rel_diff\": {dp:.1e}}}",
+        pkt_trf::kernels::isa_name(),
+        fs.outcome().unwrap(),
+        t_d * 1e3,
+        t_d_min * 1e3,
+        t_s * 1e3,
+        t_s_min * 1e3,
+        t_sf * 1e3,
+        t_d / t_s,
+        rd.0,
+        rd.1,
+        rs.1
+    );
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let get = |k: &str| args.iter().position(|a| a == k).map(|i| args[i + 1].clone());
     let reps: usize = get("--reps").map(|s| s.parse().unwrap()).unwrap_or(200);
+    if args.iter().any(|a| a == "--structured") {
+        let budget: f64 = get("--budget").map(|s| s.parse().unwrap()).unwrap_or(5.0);
+        for (i, a) in args.iter().enumerate() {
+            if a == "--jac" {
+                let (m, n, j, f) = read_jac(&args[i + 1]);
+                let name = std::path::Path::new(&args[i + 1]).file_name().unwrap().to_string_lossy().to_string();
+                bench_structured(&format!("jacobian {name}"), m, n, &j, &f, reps, budget);
+            }
+            if a == "--blocks" {
+                let v: Vec<usize> = args[i + 1].split(',').map(|s| s.parse().unwrap()).collect();
+                let (n, ng) = (v[0], v[1]);
+                let (m, j, f) = block_angular(n, ng, (n * 100 + ng) as u64);
+                bench_structured(&format!("block-angular n {n}, {ng} global"), m, n, &j, &f, reps, budget);
+            }
+        }
+        return;
+    }
     let mut shapes: Vec<(usize, usize)> = Vec::new();
     let mut jacs: Vec<String> = Vec::new();
     for (i, a) in args.iter().enumerate() {
