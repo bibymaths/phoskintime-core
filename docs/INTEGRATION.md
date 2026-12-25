@@ -215,7 +215,20 @@ For the core to take them over, either:
   whose only correlated term is the latent TFs' RW2 would export its marginals without the correlation, and
   neither sbmlsim nor the core could tell.
 - With `aggregation = "mean"`, `_sigma_eff` / `_kappa` divide by `n` while `term()` divides by `n_free`; they differ
-  when some parameters are fixed.
+  when some parameters are fixed. The objective (`fit/objective_np.py`) divides by `n`, so the `prior_groups`
+  golden's `term` (from `Prior.term`) is 0.185 off what the fit minimises (gate G2 goldens compares against the
+  objective's prior term, owner amendment 2026-12-25). Make the two agree, or document the difference.
+
+## Upstream observations (gate G2 goldens, 2026-12-25; v0.7.4 rerun on the goldens' inputs)
+
+- Stale goldens: 3 predictions in `tests/golden/v0_7_1/{sequential,saturation}/observables.json` differ by
+  1.06-1.09e-6 from v0.7.4 itself at rtol = atol = 1e-12 (they reproduce at the default 1e-8). Regenerating them at
+  tighter tolerances would make them a 1e-6 reference.
+- The rhs Jacobian of the sequential golden (`v0_7_1` and `pre_v29` `rhs.json`): one entry differs by 5.9e-6 from
+  a central difference of the rates, while v0.7.4's own Jacobian code reproduces the stored value. Worth checking
+  that entry's accuracy (a numerical Jacobian at that point would explain it; not investigated here).
+- `tests/golden/prior_groups`: 85 of 308 residual SHA-256 values are not reproduced bit for bit in the reference
+  environment (the θ bytes are the golden's); the numeric prior values are. Not investigated.
 - A `parameterScaleNormal` prior on a log-scale parameter is PhosKinTime's density on ln θ (no Jacobian); sbmlsim
   reads it as log-normal in the linear value, whose cost has an extra `Σ ln θ`. The core follows PhosKinTime. The
   `log_parameters` export (priors normal on ℓ = ln θ) has no such difference.
