@@ -342,11 +342,16 @@ the method choice needs it; then the queue in "Next".
   run and the Jacobian at that x starts from it; fit starts 0 + 13 6.04 -> 5.59 s, bit-identical). Code alignment
   moves the Jacobian microbenchmark by +-5%: judge by instructions, misses and the pinned fit time. Left: the
   tangent tapes (interpreter, 26% of a Jacobian), the stage sums, the LU solves; basin's SVD (18.5% of a fit).
-- From the docs pass (2026-12-25, read, not yet tested): Radau5, BDF and LSODA ignore `SimOptions::controller`
-  (`dtmax`, `constant`, the PID coefficients) without an error: honour `dtmax` (SciPy's `max_step` applies to all
-  methods) and refuse the rest, with tests. LSODA compares Newton against the raw `newton_tol`, without the RK
-  path's `10 eps / rtol` floor (`lsoda.rs` ~290): check at tight rtol. `Problem::evaluate` reports `SolveFailed`
-  with `time: 0.0` and `lane: Some(0)` whatever the failure was.
+- Solver options (`188df9d`): Radau5, BDF and LSODA honour `controller.dtmax` (as SciPy's `max_step`) and refuse
+  every other non-default controller setting by name (so `pktcore-run`'s `scipy` / `diffrax` presets now error with
+  `radau` / `bdf` / `lsoda`); default results unchanged (2880 runs on invented models, bit for bit). LSODA's Newton
+  test keeps the raw `newton_tol`: the RK floor fixed none of the failures at tight rtol and made some runs at 1e-13
+  take many times the steps or fail. `Problem::evaluate`'s `time: 0.0` branch is not reached (a one-lane failure is
+  already an Err with its time). Open: LSODA's Adams mode fails on an invented Lotka-Volterra-type model at rtol 1e-11
+  ("step size below its minimum", order 11, a Nordsieck history that rescaling never repairs; LSODE restarts at
+  order 1 after repeated error-test failures: untested). After the JIT merge (its files): the `SimOptions::controller`
+  doc, `rk::check` refusing `dtmax` <= 0 or NaN, and the real time in the batched lane errors (`grad/adjoint.rs`,
+  `grad/sens.rs`, now `time: 0.0` with the time only in the reason).
 - Lane naming, from review (predates `b17433a`): `implicit_stage` flags every lane above the Newton tolerance and
   its callers name the first flagged one, not the worst. The adjoint's backward failures name no lane; the adjoint
   gradient has no production caller yet (scans and fits use forward sensitivities), so this waits for the bindings.

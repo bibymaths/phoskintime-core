@@ -18,8 +18,8 @@ pub enum CoreError {
         lane: Option<usize>,
         /// The solver's description of the failure.
         reason: String,
-        /// Model time reported with the failure. It is 0 where the raiser does not know the time, as in
-        /// `Problem::evaluate` of `pkt-problem`.
+        /// Model time reported with the failure. It is 0 where the raiser does not know the time, as in the
+        /// batched lane errors of the gradient routines of `pkt-sim` (the time is then in `reason`).
         time: f64,
     },
     /// Input of a call is wrong (sizes, ...).
