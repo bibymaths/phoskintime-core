@@ -109,6 +109,8 @@ pub struct Tape {
     /// [`regs_used`] of `ins`
     nreg: usize,
     pub(crate) jit: Option<crate::jit::Code>,
+    /// machine code on [`crate::jit::WIDE_LANES`] lanes (`jit::compile_wide`)
+    pub(crate) wide: [Option<crate::jit::WideCode>; 2],
 }
 
 /// Registers a tape reads or writes: one more than its largest index (`d`, `a`, `b`, `c` of every instruction,
@@ -121,7 +123,7 @@ impl Tape {
     /// The tape of `ins`, without native code.
     pub fn new(ins: Vec<Ins>) -> Tape {
         let nreg = regs_used(&ins);
-        Tape { ins, nreg, jit: None }
+        Tape { ins, nreg, jit: None, wide: [None, None] }
     }
     /// Registers the tape uses ([`regs_used`]): a register file for it needs at least this many.
     pub fn regs(&self) -> usize {
@@ -134,6 +136,10 @@ impl Tape {
     /// Native code is attached ([`crate::jit::compile`]).
     pub fn has_jit(&self) -> bool {
         self.jit.is_some()
+    }
+    /// Whether the tape has machine code for `lanes` lanes ([`crate::jit::compile_wide`]; 8 or 16).
+    pub fn has_wide(&self, lanes: usize) -> bool {
+        crate::jit::WIDE_LANES.iter().position(|&w| w == lanes).is_some_and(|k| self.wide[k].is_some())
     }
 }
 

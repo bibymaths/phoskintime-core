@@ -574,6 +574,7 @@ impl Compiled {
     }
 
     /// Solve the implicit stage `s`: Y = r + g f(ts, Y), block by block; k_s = (Y - r) / g. `w.rr` holds r.
+    /// (Panics if a predictor has more than [`MAX_PRED`] nonzero terms: no tableau has.)
     pub(crate) fn implicit_stage<const W: usize>(
         &self,
         w: &mut Work<W>,
@@ -587,6 +588,25 @@ impl Compiled {
         w.r[0] = [ts; W];
         lanes::run::<W>(&self.time_tape, &mut w.r);
         let gl = [g; W];
+        // the predictor's terms of this stage: (earlier stage, g p_l) for the nonzero p_l, in order (`g * pl * kp`
+        // is `(g * pl) * kp`, so the product is the same computed once); without a predictor the previous stage's
+        // derivative with g
+        let mut pc = [(0usize, 0.0f64); MAX_PRED];
+        let mut npc = 0;
+        if s > 0 {
+            if tab.pred.is_empty() {
+                pc[0] = (s - 1, g);
+                npc = 1;
+            } else {
+                for (l, &pl) in tab.pred[s].iter().enumerate() {
+                    if pl != 0.0 {
+                        pc[npc] = (l, g * pl);
+                        npc += 1;
+                    }
+                }
+            }
+        }
+        let pc = &pc[..npc];
         for (bi, blk) in self.blocks.iter().enumerate() {
             let n = blk.states.len();
             if w.have[bi] && w.g_fact[bi] != g && (g / w.g_fact[bi] - 1.0).abs() > 0.3 {
@@ -594,28 +614,19 @@ impl Compiled {
             }
             // start of Newton: Y0 = r + g k_pred, k_pred the predictor's combination of earlier stage derivatives
             // (the previous stage's derivative without a predictor)
-            for (k, &st) in blk.states.iter().enumerate() {
-                let mut y0 = w.rr[st];
-                if s > 0 {
-                    if tab.pred.is_empty() {
-                        let kp = w.k[s - 1][st];
+            {
+                let Work { r, rr, yb, k: kst, .. } = &mut *w;
+                for ((&st, &reg), yk) in blk.states.iter().zip(&blk.sreg).zip(&mut yb[..n]) {
+                    let mut y0 = rr[st];
+                    for &(l, gp) in pc {
+                        let kp = kst[l][st];
                         for q in 0..W {
-                            y0[q] += g * kp[q];
-                        }
-                    } else {
-                        for (l, &pl) in tab.pred[s].iter().enumerate() {
-                            if pl == 0.0 {
-                                continue;
-                            }
-                            let kp = w.k[l][st];
-                            for q in 0..W {
-                                y0[q] += g * pl * kp[q];
-                            }
+                            y0[q] += gp * kp[q];
                         }
                     }
+                    *yk = y0;
+                    r[reg as usize] = y0;
                 }
-                w.yb[k] = y0;
-                w.r[blk.sreg[k] as usize] = y0;
             }
             let mut fresh = false;
             if !w.have[bi] {
@@ -628,32 +639,35 @@ impl Compiled {
             loop {
                 w.newton_iters += 1;
                 lanes::run::<W>(&blk.inner_val, &mut w.r);
-                for i in 0..n {
-                    let f = w.r[blk.freg[i] as usize];
-                    let st = blk.states[i];
-                    let mut res = [0.0; W];
-                    for q in 0..W {
-                        res[q] = -(w.yb[i][q] - w.rr[st][q] - gl[q] * f[q]);
+                {
+                    let Work { r, rr, yb, rhs, .. } = &mut *w;
+                    for (((&fr, &st), y), out) in blk.freg.iter().zip(&blk.states).zip(&yb[..n]).zip(&mut rhs[..n]) {
+                        let f = r[fr as usize];
+                        let rv = rr[st];
+                        let mut res = [0.0; W];
+                        for q in 0..W {
+                            res[q] = -(y[q] - rv[q] - gl[q] * f[q]);
+                        }
+                        *out = res;
                     }
-                    w.rhs[i] = res;
                 }
                 self.solve_block(w, bi);
                 let mut bad = [false; W];
                 let mut norm = [0.0f64; W];
-                for i in 0..n {
-                    let d = w.rhs[i];
-                    for q in 0..W {
-                        let ynew = w.yb[i][q] + d[q];
-                        w.yb[i][q] = ynew;
-                        let sc = o.atol + o.rtol * ynew.abs();
-                        norm[q] += (d[q] / sc) * (d[q] / sc);
-                        if !ynew.is_finite() {
-                            bad[q] = true;
+                {
+                    let Work { r, yb, rhs, .. } = &mut *w;
+                    for ((y, d), &reg) in yb[..n].iter_mut().zip(&rhs[..n]).zip(&blk.sreg) {
+                        for q in 0..W {
+                            let ynew = y[q] + d[q];
+                            y[q] = ynew;
+                            let sc = o.atol + o.rtol * ynew.abs();
+                            norm[q] += (d[q] / sc) * (d[q] / sc);
+                            if !ynew.is_finite() {
+                                bad[q] = true;
+                            }
                         }
+                        r[reg as usize] = *y;
                     }
-                }
-                for (k, &reg) in blk.sreg.iter().enumerate() {
-                    w.r[reg as usize] = w.yb[k];
                 }
                 let worst = norm.iter().map(|x| (x / n as f64).sqrt()).fold(0.0f64, f64::max);
                 let exact = blk.linear && blk.jac_const && w.g_fact[bi] == g;
@@ -712,6 +726,10 @@ impl Compiled {
         Ok(())
     }
 }
+
+/// Most nonzero predictor terms of a stage ([`Compiled::implicit_stage`]; the tableaux have at most 7 stages
+/// before the last).
+pub(crate) const MAX_PRED: usize = 16;
 
 /// Run-time check that a method can run with a controller.
 pub(crate) fn check(method: Method, tab: Option<&Tableau>, c: &Controller) -> Result<(), CoreError> {

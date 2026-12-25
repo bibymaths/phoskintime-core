@@ -1061,6 +1061,8 @@ impl Compiled {
             .collect();
         // the nonzero coefficients (stage, h a or h b) of a stage sum, in stage order
         let mut coef: Vec<(usize, f64)> = Vec::with_capacity(tab.s);
+        // the same terms as (offset into dk of the direction, coefficient)
+        let mut offs: Vec<(usize, f64)> = Vec::with_capacity(tab.s);
         // b is the last row of A, bit for bit: S + h Σ b dk is the last stage's dr + g dk (the same sum, the same
         // order), so the step's new S is taken from the last stage instead of summed again
         let last_is_new = tab.stiffly_accurate
@@ -1154,15 +1156,18 @@ impl Compiled {
                 coef.clear();
                 coef.extend((0..st).map(|l| (l, h * tab.a[st][l])).filter(|&(_, a)| a != 0.0));
                 for d in 0..np {
-                    // dr = S + h Σ a dk: the terms in stage order (per state the same sum as one in registers)
-                    dr.copy_from_slice(&s[d]);
-                    for &(l, a) in &coef {
-                        let y = &dk[dk_at(l, d)..][..ns];
-                        for (x, y) in dr.iter_mut().zip(y) {
+                    // dr = S + h Σ a dk: per state the terms in stage order, the sum kept in registers
+                    offs.clear();
+                    offs.extend(coef.iter().map(|&(l, a)| (dk_at(l, d), a)));
+                    for (i, (x, s0)) in dr.iter_mut().zip(&s[d]).enumerate() {
+                        let mut v = *s0;
+                        for &(o, a) in &offs {
+                            let y = dk[o + i];
                             for q in 0..W {
-                                x[q] += a * y[q];
+                                v[q] += a * y[q];
                             }
                         }
+                        *x = v;
                     }
                     self.seed_tan_stage(&mut w, &dirs[d], &sd[d]);
                     for (&r, v) in self.stage_const_tan.iter().zip(&const_tan[d]) {
