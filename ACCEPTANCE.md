@@ -169,3 +169,40 @@ earlier measurement stays on record.
   - The FD columns of G2 Jacobian checks made before this fix do not reproduce bitwise. Those result files stay as
     recorded, and the checks are rerun with the fix before they are cited for this code.
 
+- 2026-12-25, **G5** (fixed before any G5 measurement; no tolerance changed: G1's tolerance as written; script
+  `gates/g5_robustness.py`, result `gates/results/g5_robustness.json`). What the text leaves open:
+  - Builds. f64x4 native = the default binary; scalar native = the same binary with `PKTCORE_PORTABLE=1` (portable
+    kernels: no AVX2 kernel and no wide JIT code; the one-lane JIT is scalar code and stays on; pkt-trf's own AVX2
+    kernels of the fit's linear algebra are not switched, they take no part in G1). "Passes G1" = G1's three scripts
+    as they are (`g1_conformance.py`, `g1_random.py` at the default start and with `--policy steady_state_all`),
+    each with its own verdict. "Any two agree": per case and selection `max_t |a - b| <= 1e-6 min(max_t |a|,
+    max_t |b|) + 1e-10` (G1's rule with either build as the reference, the stricter scale), on every case of those
+    runs (their core jobs rerun with both builds); a case that fails in one build only is a disagreement, one that
+    fails in both is not compared and is not a pass. The two wasm builds are `not run` until a wasm host exists, so
+    G5 is `not run` or `fail` until then, never `pass`.
+  - Batch composition. Cases: G1's random-θ sets at the default start (25 mechanisms × 101 θ; a mechanism's sets
+    share one model, so they can share a batch; G1's conformance scenarios cannot, pktcore-run batches only cases with
+    the same times, changes and selections). Reference: each set alone (1 lane). Compositions: 4 lanes in G1's order
+    (G1's own batches), 4 lanes reversed, and 2, 8, 16, 32 lanes in one shuffled order (seed 20261225): other
+    companions, lane positions and widths. Pass per set and selection: `max_t |batched - alone| <= 1e-6
+    max_t |alone| + 1e-10`; a set that fails in one run only fails; one failed in both is not compared, not a pass.
+    Both native builds.
+  - Failed lane. "Does not change the other lanes' results" = bit for bit (every selection at every output time,
+    IEEE bits) the same sets' results in the same job without the failing set (pktcore-run fills the free lane with
+    the batch's first set; the solver replaces a failed lane by a copy of a good one). Invented models: a finite-time
+    blow-up (X' = k X^2 with k past 1 / t_end) and a NaN rate (sqrt k, k < 0). Widths 2, 4, 8, 16, 32, one failing
+    set at every lane position, and two (first and last lane) at widths 4 to 32; the failing set must be reported
+    (ok false, an error, no values). Both native builds.
+  - Threads and seed. "Identical" = the same sha256 of the canonical output (keys sorted) without `seconds`,
+    `wall_seconds` and `threads`. Commands: `pktcore fit` on `tgfb_net_small_k1s10` and `tgfb_net_small_k1` from the
+    reference's 20 starts at 1, 2, 4, 8 threads and 8 again; the seeded and threaded library functions (profiles,
+    the scans of a scrambled Saltelli design and of a Morris design with their bootstrap indices, Laplace draws and
+    their scan; `crates/core/examples/g5_seeded.rs`) at 1, 2, 4, 8 threads with seed 1, again at 8, and at 8 with
+    seed 2. Same seed: identical. Seed 2: every seeded draw (designs, resamples, Laplace draws) must differ; a
+    profile need not (its best refit can come from the unjittered restart 0): reported, not gated. Both native
+    builds.
+  - Failed solve. On invented problems whose simulation fails at some x: `pktcore eval`, `jaccheck` and `timing` at
+    a failing x, `pktcore fit` with every optimizer from a failing start and from starts whose trials can fail, and
+    the library functions of `g5_seeded` from the fit's best point. Reported = an error exit naming the failure, or
+    a status / count / flag in the output; never scored = no number in place of the failed cost (null, absent or
+    NaN), never among the optima, every optimum's cost that of a successful evaluation at its point (bit for bit).
