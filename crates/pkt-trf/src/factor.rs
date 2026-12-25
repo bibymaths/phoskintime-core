@@ -35,6 +35,10 @@ use crate::Structure;
 use faer::linalg::svd::{svd, svd_scratch, ComputeSvdVectors};
 use faer::{dyn_stack::MemBuffer, dyn_stack::MemStack, Mat, Par};
 
+/// Largest entry of `R` outside `SVD_MIN..=SVD_MAX` (`2^∓400`): `R` is rescaled for the SVD.
+const SVD_MIN: f64 = f64::from_bits((1023 - 400) << 52);
+const SVD_MAX: f64 = f64::from_bits((1023 + 400) << 52);
+
 /// Why a factorisation failed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FactorError {
@@ -404,14 +408,31 @@ impl AugFactor {
             self.c[i] = if i < kmax { qtf[i] } else { 0.0 };
         }
 
-        // 5. SVD of R
-        let rm = faer::MatRef::from_row_major_slice(&self.r, kk, n);
+        // 5. SVD of R. faer's SVD squares entries without rescaling (unlike LAPACK's `gesdd`, which SciPy calls):
+        // far from 1 it fails to converge or returns wrong values, so such an R is scaled by a power of two
+        // (exact) and the singular values are scaled back
+        let mx = self.r.iter().fold(0.0f64, |a, v| a.max(v.abs()));
+        let exp = if mx > 0.0 && mx.is_finite() && !(SVD_MIN..=SVD_MAX).contains(&mx) {
+            (mx.log2().floor() as i32).clamp(-1022, 1022)
+        } else {
+            0
+        };
+        let scaled: Vec<f64>;
+        let entries = if exp == 0 {
+            &self.r
+        } else {
+            let down = 2f64.powi(-exp);
+            scaled = self.r.iter().map(|v| v * down).collect();
+            &scaled
+        };
+        let rm = faer::MatRef::from_row_major_slice(entries, kk, n);
         let stack = MemStack::new(&mut self.mem);
         svd(rm, self.sd.as_mut(), Some(self.u.as_mut()), Some(self.v.as_mut()), Par::Seq, stack, Default::default())
             .map_err(|_| FactorError::NoConvergence)?;
         let sc = self.sd.column_vector();
+        let up = 2f64.powi(exp);
         for i in 0..kk {
-            self.s[i] = sc[i];
+            self.s[i] = sc[i] * up;
         }
         for i in 0..kk {
             self.uf[i] = kernels::dot(self.u.col_as_slice(i), &self.c);
