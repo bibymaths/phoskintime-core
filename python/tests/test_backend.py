@@ -1438,3 +1438,42 @@ def test_optimizer_none_is_the_default_and_problem_ids_are_validated_as_sbmlsim(
         with pytest.raises(backend.PetabIdError) as e:
             backend.load_petab(d)
         assert isinstance(e.value, ValueError)
+
+
+def _independent_document(scale: str, lo: float, hi: float, nominal: float, prior: dict) -> dict:
+    """An invented one-parameter problem (the sixth review's probes): S' = -k S, S(0) = 2, observed with noise 0.05 at
+    t / nominal for t = 0.5, 1, 2, the data 2 exp(-1.1 nominal t / nominal)."""
+    doc = one_state_document(scale, lo, hi, nominal=nominal, prior=prior)
+    doc["model"]["constants"][1]["value"] = 0.0  # k2
+    doc["parameters"][1]["nominal"] = 0.0
+    doc["model"]["observables"][0]["noise"] = 0.05
+    doc["measurements"] = [{"observable": "oA", "time": t / nominal, "value": 2.0 * math.exp(-1.1 * nominal * (t / nominal))}
+                           for t in (0.5, 1.0, 2.0)]
+    return doc
+
+
+#: sbmlsim 0.84.0's cost_least_square on the bounds (x_lo, x_hi) of _independent_document (posterior, rtol 1e-12):
+#: finite, no 5e5 (its residuals clip the value into the bounds, so the truncation of its priors at the bounds adds no
+#: density 0 there); the backend's differs by a constant of the prior, so the difference of the two is sbmlsim's
+SBMLSIM_COST_ON_BOUNDS = [
+    ("log", 0.01, 5.0, 3.0, "LOG10", {"type": "normal", "parameters": [3.0, 1.0]}, (1116.8108327099033, 33.97857080901434)),
+    ("log10", 0.01, 5.0, 3.0, "LOG10", {"type": "parameterScaleNormal", "parameters": [0.0, 1.0]},
+     (1110.286153150148, 34.38282888116217)),
+    ("log", 0.0005, 10.0, 0.01, "LOG10", {"type": "uniform", "parameters": [0.0001, 10.0]},
+     (933.3107248625306, 360.83341944148043)),
+    ("log", 0.0006, 4.0, 0.01, "LOG", {"type": "normal", "parameters": [0.5, 1.0]}, (896.80218665896, 365.20523428890465)),
+    ("lin", 0.0, 4.0, 0.5, "LOG10", {"type": "normal", "parameters": [1.0, 2.0]}, (1126.7989307926457, 343.9796625629908)),
+]
+
+
+def test_a_prior_truncated_at_the_bounds_has_density_on_them_in_the_residuals():
+    """The truncation at the bounds (HIGH of the sixth review) applies to sbmlsim's Laplace stencil, whose values are
+    not clipped; its residuals clip the value into the bounds, so on a bound the cost is finite for every prior
+    (measured), the backend adds no row, and lbfgsb (which can end on a bound) is not refused."""
+    for scale, lo, hi, nominal, setting, prior, (c_lo, c_hi) in SBMLSIM_COST_ON_BOUNDS:
+        s = dataclasses.replace(TIGHT, parameter_scale=setting)
+        p = load_core(_independent_document(scale, lo, hi, nominal, prior), s, scales="sbmlsim")[0]
+        xl, xu = p.core.bounds[0][0], p.core.bounds[1][0]
+        assert not p._uniform and p.residuals([xu]).shape == (p.core.n_residuals,)
+        assert p.cost_least_square([xl]) - p.cost_least_square([xu]) == pytest.approx(c_lo - c_hi, rel=1e-9), prior
+        assert p.fit([[nominal]], optimizer="lbfgsb")["starts"]

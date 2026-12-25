@@ -1333,8 +1333,8 @@ SBMLSIM_SURFACE: dict[str, str] = {
     "problem.parameters[*].pid / lower_bound / upper_bound / start_value": "covered (start_value writable)",
     "problem.pids": "covered",
     "problem.bounds": "covered (model units, the document's)",
-    "problem.opid": "covered (load_petab: sbmlsim's, PetabExperiment unless the problem has an id; load_core: the "
-                    "model id; unless given)",
+    "problem.opid": "covered (load_petab: sbmlsim's, PetabExperiment unless the problem has an id, an id sbmlsim's "
+                    "validation refuses raises; load_core: the model id; unless given)",
     "problem.initialize(settings)": "covered: every FitSettings field; a value the core does not have (weighted "
                                     "least squares, weights, losses, error models, ...) or a field it does not "
                                     "know raises naming it",
@@ -1359,13 +1359,15 @@ SBMLSIM_SURFACE: dict[str, str] = {
     "sbmlsim.fit.runner.run_optimization": "replaced by CoreProblem.fit (ptrf multistart); no sbmlsim run files "
                                            "(_store_run, OptimizationResult.from_directory): the caller writes them; "
                                            "with a uniform prior of density 0 at a bound, only ptrf and trf",
-    "sbmlsim.fit.fisher.fisher_information": "covered: fisher_information (matrix on x's scales; a step, "
-                                             "sbmlsim's central differences, raises)",
+    "sbmlsim.fit.fisher.fisher_information": "covered: fisher_information (matrix on x's scales, at libm's x of the "
+                                             "values; a failed simulation in sbmlsim's words; a step, sbmlsim's "
+                                             "central differences, raises)",
     "sbmlsim.fit.posterior.posterior_laplace": "covered: posterior_laplace, objectives posterior and likelihood "
                                                "(mean, covariance, sd, sbmlsim's problems, write; sbmlsim's rank "
-                                               "test and default 1e-8; a fisher checked and its matrix used as "
-                                               "sbmlsim; its refusal where the prior's Hessian reaches density 0, "
-                                               "but for a normal density's underflow; a step raises)",
+                                               "test and default 1e-8; a fisher and its matrix checked and the "
+                                               "matrix used as sbmlsim; its refusal where the prior's Hessian reaches "
+                                               "density 0, every prior truncated at the bounds, but for a normal "
+                                               "density's underflow; sbmlsim's order and words; a step raises)",
     "sbmlsim.fit.identifiability.profile_likelihood": "gap: not wrapped; the walk's refits are CoreProblem.fit_start"
                                                       " (held parameters); pktcore::profile has no binding yet",
     "algorithm differential_evolution, losses other than linear": "gap: not in the core",
