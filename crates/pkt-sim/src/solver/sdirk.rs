@@ -1,8 +1,8 @@
-//! The default method: the 5-stage, order-4 SDIRK of Hairer and Wanner (Solving ODEs II, Table 6.5).
+//! The default method: the 5-stage, order-4, L-stable SDIRK (γ = 1/4) of #110's prototype.
 
 use super::*;
 
-// Hairer-Wanner SDIRK4 (5 stages), as in #110's prototype
+// SDIRK4 (5 stages, γ = 1/4), as in #110's prototype
 pub(super) const NS: usize = 5;
 const GAMMA: f64 = 0.25;
 const C: [f64; NS] = [0.25, 0.75, 11.0 / 20.0, 0.5, 1.0];
@@ -113,7 +113,7 @@ impl Compiled {
                         break;
                     } else if iter >= 1 && prev.is_finite() && worst < prev {
                         // the iteration contracts at rate theta: the error left in the iterate is at most
-                        // theta / (1 - theta) times the last correction (Hairer & Wanner, IV.8)
+                        // theta / (1 - theta) times the last correction (the simplified-Newton stopping test)
                         let theta = worst / prev;
                         if theta < 0.9 && theta / (1.0 - theta) * worst <= o.newton_tol {
                             break;

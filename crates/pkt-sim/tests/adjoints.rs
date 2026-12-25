@@ -229,7 +229,7 @@ fn adjoint_lanes_independent() {
     }
 }
 
-/// Stiff (Robertson, rates as parameters, log-loss on the outputs): implicit discrete and interpolated adjoints.
+/// Stiff (the ROBER benchmark, rates as parameters, log-loss on the outputs): implicit discrete and interpolated adjoints.
 #[test]
 fn stiff_adjoints() {
     let m = r#"{"format":"phoskintime-core-model/1","id":"t","source":{"sbml_sha256":"0"},

@@ -48,7 +48,7 @@ the method choice needs it; then the queue in "Next".
   - tapes with CSE, exact rewrites, dead-code removal, forward-mode AD (exact block Jacobians, sparse entries);
   - lane kernels over a `Lanes` trait (alignwave pattern): AVX2 f64x4 and 2 x f64x4, NEON, simd128, portable;
     bit-identical to portable on random tapes (`tests/kernels.rs`);
-  - Tarjan blocks, SDIRK4 (Hairer-Wanner, L-stable), worst-lane error control, time events, breakpoints;
+  - strongly-connected-component blocks, SDIRK4 (5 stages, L-stable), worst-lane error control, time events, breakpoints;
   - factors of I - g J kept across steps (CVODE-style), faer sparse LU per lane above 16 states.
   - All 25 exported models load and simulate (`cargo run --release --example inspect -- runs/export_examples/*/core/model.core.json`).
   - Measured (8 identical parameter sets, distributive, 8 proteins): W=8 AVX2 45.9 ms, W=4 66.7 ms, scalar 195 ms.
@@ -62,7 +62,7 @@ the method choice needs it; then the queue in "Next".
 - Methods (`rk.rs`, `multistep.rs`, `lsoda.rs`), all on the lane/block machinery: SDIRK4 (default), diffrax's
   Euler, Heun, Midpoint, Ralston, Bosh3, Tsit5, Dopri5, Dopri8, ImplicitEuler, Kvaerno3/4/5, KenCarp3/4/5, Sil3;
   SciPy's RK23, RK45, DOP853, Radau, BDF, LSODA (re-implemented). Controllers: diffrax PID, SciPy I, classic I,
-  constant. Tests: Butcher order conditions to order 8 (b and embedded), observed orders, Robertson for every
+  constant. Tests: Butcher order conditions to order 8 (b and embedded), observed orders, ROBER for every
   implicit method, LSODE coefficients; the generic SDIRK4 step is bit-identical to the original one.
 - Gradients (`adjoint.rs`, `sens.rs`, reverse/forward-mode tapes in `tape.rs`), all on the lanes:
   - discrete adjoint of every RK method (explicit and DIRK; implicit stages by transposed block solves in reverse
@@ -72,7 +72,7 @@ the method choice needs it; then the queue in "Next".
   - forward sensitivities = tangent of the discrete RK map.
   - Tests (`tests/adjoints.rs`, invented models): discrete adjoint vs central FD with constant steps ~1e-10 for
     14 methods; schedules agree to 1e-12; adaptive (rtol 1e-10) vs FD of a tight solve: discrete 3e-10,
-    interpolated 3e-10..1.5e-9 (incl. Radau/BDF/LSODA), backsolve 9e-8; Robertson (stiff) for implicit discrete
+    interpolated 3e-10..1.5e-9 (incl. Radau/BDF/LSODA), backsolve 9e-8; ROBER (stiff) for implicit discrete
     and interpolated; forward sensitivities vs FD ~1e-10 and J^T seed = adjoint gradient to 1e-14.
   - Measured, not asserted: backsolve after a BDF forward 2.8e-6 (inherits the forward end-state error).
   - Not yet: gradients with events, timed changes, steady-state starts; forward sensitivities for multistep.

@@ -1,5 +1,5 @@
-//! Least-squares fits of a [`Problem`] with basin's trust-region-reflective solver (Coleman–Li, SciPy's dense
-//! TRF variant; owner decision 2026-12-23: the optimizer is basin's). Residuals and the Jacobian are the core's:
+//! Least-squares fits of a [`Problem`] with basin's trust-region-reflective solver (the algorithm of SciPy's dense
+//! `least_squares(method="trf")`; owner decision 2026-12-23: the optimizer is basin's). Residuals and the Jacobian are the core's:
 //! the Jacobian from forward sensitivities with W directions on the lanes per sweep. TRF sees the problem with
 //! faer vectors and matrices (basin's `faer` backend), so that it factors its trust-region model with faer's thin
 //! SVD; the other optimizers see `Vec` and basin's dense matrix. The Jacobian at an accepted point starts from the
