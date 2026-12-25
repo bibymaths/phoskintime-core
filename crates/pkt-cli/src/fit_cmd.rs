@@ -6,7 +6,7 @@
 //!
 //! `pktcore-fit fit <problem.json> --sbmlsim-runs <dir> [--threads n] [--ftol f --xtol f --gtol f --max-nfev n]
 //! [--only k,k,..] [--optimizer trf|ptrf|blm|lbfgsb|tnc] [--ptrf-structure auto|dense|forced]`: a least-squares fit
-//! (basin TRF by default) from the start x0 of every sbmlsim run file
+//! (pkt-trf, `ptrf`, by default; `trf` is basin's) from the start x0 of every sbmlsim run file
 //! (`*_run_<k>.json`, by parameter id): the same starts as the reference. Output (stdout): per start x0, x, cost
 //! terms, termination, evaluations, seconds.
 //!
@@ -131,7 +131,7 @@ pub fn main(args: Vec<String>) {
             let fo = FitOptions {
                 optimizer: arg(&args, "--optimizer")
                     .map(|m| pktcore::fit::Optimizer::from_name(m).expect("optimizer: trf | ptrf | blm | lbfgsb | tnc"))
-                    .unwrap_or(pktcore::fit::Optimizer::Trf),
+                    .unwrap_or(FitOptions::default().optimizer),
                 sim: o.clone(),
                 ftol: f("--ftol", 1e-12),
                 xtol: f("--xtol", 1e-12),

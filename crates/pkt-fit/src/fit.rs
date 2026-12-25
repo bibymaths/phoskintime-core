@@ -1,6 +1,8 @@
-//! Least-squares fits of a [`Problem`] with basin's trust-region-reflective solver (the algorithm of SciPy's dense
-//! `least_squares(method="trf")`; owner decision 2026-12-23: the optimizer is basin's). Residuals and the Jacobian are the core's:
-//! the Jacobian from forward sensitivities with W directions on the lanes per sweep. TRF sees the problem with
+//! Least-squares fits of a [`Problem`] with a trust-region-reflective solver (the algorithm of SciPy's dense
+//! `least_squares(method="trf")`): by default phoskintime-core's own, `ptrf` (crate `pkt-trf`; owner decision
+//! 2026-12-25, for its speed), or basin's (`trf`; the default before, owner decision 2026-12-23), or another of
+//! basin's optimizers ([`FitOptions::optimizer`]). Residuals and the Jacobian are the core's:
+//! the Jacobian from forward sensitivities with W directions on the lanes per sweep. basin's TRF sees the problem with
 //! faer vectors and matrices (basin's `faer` backend), so that it factors its trust-region model with faer's thin
 //! SVD; the other optimizers see `Vec` and basin's dense matrix. The Jacobian at an accepted point starts from the
 //! forward runs its residual evaluation recorded.
@@ -17,12 +19,12 @@
 //! same condition on a second path: a trial model whose step, rounded to the coordinates, is zero
 //! (`invalid_trial_model`, then no step published); read from the TRF diagnostics, that is `xtol` too.
 //!
-//! `ptrf` ([`Optimizer::Ptrf`]): phoskintime-core's own port of the same SciPy algorithm (crate `pkt-trf`: a staircase
-//! QR of the augmented Jacobian, then the SVD of the small triangle; AVX2 kernels). Same problem, tolerances, budget
-//! and forward-run reuse; a failed simulation is a failed evaluation (non-finite residuals for SciPy). Its statuses:
-//! SciPy's 1 (gtol), 2 (ftol), 4 (ftol and xtol) are `converged`, 3 (xtol) is `xtol`, 0 (evaluation budget) and the
-//! iteration cap are `limit`, a failed Jacobian or factorisation is `failed`. Not the default: owner decision
-//! 2026-12-25, after its G3 (7 of 8).
+//! `ptrf` ([`Optimizer::Ptrf`], the default): phoskintime-core's own port of the same SciPy algorithm (crate
+//! `pkt-trf`: a staircase QR of the augmented Jacobian, then the SVD of the small triangle; AVX2 kernels). Same
+//! problem, tolerances, budget and forward-run reuse; a failed simulation is a failed evaluation (non-finite residuals
+//! for SciPy). Its statuses: SciPy's 1 (gtol), 2 (ftol), 4 (ftol and xtol) are `converged`, 3 (xtol) is `xtol`, 0
+//! (evaluation budget) and the iteration cap are `limit`, a failed Jacobian or factorisation is `failed`. Its G3:
+//! 7 of 8 data sets, basin's TRF 8 of 8 (`GATES.md`); the owner chose it as the default with that result.
 //! [`FitOptions::ptrf_structure`] chooses its factorisation of the trust-region model: `auto` (default) factors a
 //! block-angular Jacobian (per-protein blocks of local parameters plus a few shared ones) on its structure, with the
 //! same subproblem solutions up to rounding, and the dense QR + SVD otherwise; `dense` always the latter. Its
@@ -49,9 +51,9 @@ pub use pkt_trf::Structure as PtrfStructure;
 /// The optimizer of a fit (see the module docs).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Optimizer {
-    /// trust-region-reflective (SciPy's `least_squares(method="trf")`; the default)
+    /// basin's trust-region-reflective (SciPy's `least_squares(method="trf")`)
     Trf,
-    /// phoskintime-core's port of SciPy's TRF (crate `pkt-trf`)
+    /// phoskintime-core's port of SciPy's TRF (crate `pkt-trf`; the default)
     Ptrf,
     /// bounded Levenberg–Marquardt
     Blm,
@@ -80,8 +82,8 @@ impl Optimizer {
     }
 }
 
-/// Settings of a fit. Defaults: TRF, KenCarp5 with the other [`SimOptions`] defaults, `ftol` = `xtol` = `gtol` = 1e-8,
-/// `max_nfev` 0 (per parameter), `max_iter` 100000.
+/// Settings of a fit. Defaults: `ptrf` (structure `auto`), KenCarp5 with the other [`SimOptions`] defaults,
+/// `ftol` = `xtol` = `gtol` = 1e-8, `max_nfev` 0 (per parameter), `max_iter` 100000.
 #[derive(Debug, Clone)]
 pub struct FitOptions {
     /// the optimizer
@@ -104,9 +106,10 @@ pub struct FitOptions {
 
 impl Default for FitOptions {
     fn default() -> Self {
-        // owner decision 2026-12-24 (fit benchmark on k1s10, bench/fit_matrix.sh): KenCarp5 + TRF
+        // owner decisions: KenCarp5 (2026-12-24, fit benchmark on k1s10, bench/fit_matrix.sh) and pkt-trf
+        // (2026-12-25, faster than basin's TRF; its G3 7 of 8)
         FitOptions {
-            optimizer: Optimizer::Trf,
+            optimizer: Optimizer::Ptrf,
             sim: SimOptions { method: pkt_sim::rk::Method::KenCarp5, ..SimOptions::default() },
             ftol: 1e-8, xtol: 1e-8, gtol: 1e-8, max_nfev: 0, max_iter: 100_000, ptrf_structure: PtrfStructure::Auto }
     }

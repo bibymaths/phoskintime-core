@@ -11,7 +11,7 @@
 #   4. G3 best objective + convergence rate (gates/g3_fit.py)
 #   5. G2 Jacobian at θ_start and at the reference's best start (pktcore-fit jaccheck, ACCEPTANCE.md G2 protocol)
 # The binary (PKTCORE_FIT, default target/release/pktcore-fit) is copied to runs/g23/<name>/ first, so a rebuild
-# during the run changes nothing. PKTCORE_FIT_ARGS is appended to the fit command (e.g. "--optimizer ptrf");
+# during the run changes nothing. PKTCORE_FIT_ARGS is appended to the fit command (e.g. "--optimizer trf");
 # G23_SKIP_JAC=1 skips step 5 (the Jacobian check does not depend on the optimizer).
 set -u
 RUN=$(realpath "$1"); NAME=$2; THREADS=${3:-20}
