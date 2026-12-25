@@ -111,5 +111,11 @@ table is distributed under its authors' BSD-style licence, as bundled with SciPy
 `tools/sobol_directions.py`. That licence's notice is reproduced verbatim in `crates/pkt-fit/LICENSE-sobol-directions`,
 which is packaged with the crate.
 
+Ported code: `crates/pkt-trf` is a port of SciPy 1.18.1's trust-region-reflective least squares
+(`scipy/optimize/_lsq/trf.py`, the helpers it uses in `common.py` and the input checks of `least_squares.py`).
+SciPy is BSD-3-Clause; its copyright and licence notice is reproduced verbatim in `crates/pkt-trf/LICENSE-SciPy`
+(the first section of SciPy's `LICENSE.txt`), which is packaged with the crate. The crate adds no dependency (faer is
+listed above).
+
 Not used and never packaged: libsbml (LGPL; the exporter imports it only where PhosKinTime is installed),
 Kinase Library data (CC BY-NC-SA), DoRothEA (GPL-3).

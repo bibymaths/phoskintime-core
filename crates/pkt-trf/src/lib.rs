@@ -1,0 +1,276 @@
+//! Trust-region-reflective least squares: a port of SciPy 1.18.1's
+//! `least_squares(method="trf", tr_solver="exact", loss="linear")` (bounded `trf_bounds` and unbounded
+//! `trf_no_bounds`, with `x_scale` an array, ones by default as in SciPy), with its own linear algebra.
+//!
+//! SciPy factors the augmented, scaled Jacobian `J_aug` with a dense SVD once per outer iteration and keeps
+//! `s`, `V` and `uf = Uᵀ f_aug` for the inner radius loop. Here ([`factor`]) the rows of `J_aug` are sorted into a
+//! staircase by their first nonzero column, a Householder QR runs over the staircase applying each reflector to
+//! `f_aug` as it is made (no `Q`, no `U`), and the `n x n` triangle `R` is decomposed with faer's SVD:
+//! `s`, `V = V_R`, `uf = U_Rᵀ (Qᵀ f_aug)[..n]`. The hot vector kernels ([`kernels`]) use AVX2 + FMA when the CPU
+//! has them, else a portable version (wasm32 included) with the same order of operations.
+//!
+//! Same decisions in the same order as SciPy; the differences, all on purpose:
+//!
+//! - Linear algebra: the factorisation above instead of LAPACK's `gesdd` on `J_aug`; the quadratic models
+//!   (`evaluate_quadratic`, `build_quadratic_1d`) as `‖R p‖²` instead of `‖J_h p‖² + pᵀ diag(diag_h) p`; dot
+//!   products and norms in this crate's order. All of these change rounding only: the iterates agree with
+//!   SciPy's to rounding where the problem is well conditioned (see `tests/scipy.rs`).
+//! - A residual evaluation can fail ([`Problem::residual`] returns `false`): handled as SciPy handles non-finite
+//!   residuals (the trial is rejected, the radius becomes a quarter of the step).
+//! - A Jacobian evaluation can fail (`false` or a non-finite entry): SciPy raises; here the run stops with
+//!   [`Status::JacobianFailed`] at the accepted point. A failed factorisation (SciPy raises `LinAlgError`) or
+//!   `intersect_trust_region`'s `ValueError` stop the run with [`Status::LinAlg`].
+//! - [`Options::max_iter`] caps the outer iterations ([`Status::MaxIter`]; SciPy's TRF has no such cap; the default
+//!   is unlimited).
+//! - Invalid input (SciPy's `ValueError`s before the first iteration) is an [`InputError`]; SciPy's warnings
+//!   (a tolerance below machine epsilon) are not reported.
+//! - Not ported: robust losses, `x_scale='jac'`, `tr_solver='lsmr'`, finite-difference Jacobians, `verbose`.
+//!
+//! The algorithm is SciPy's (BSD-3-Clause, notice in `LICENSE-SciPy`).
+
+pub mod common;
+pub mod factor;
+pub mod kernels;
+mod trf;
+
+pub use trf::StepKind;
+
+/// A least-squares problem `min ½ ‖f(x)‖²` with `m` residuals and `n` parameters.
+pub trait Problem {
+    /// Number of residuals.
+    fn m(&self) -> usize;
+    /// Number of parameters.
+    fn n(&self) -> usize;
+    /// Residuals at `x` into `r` (length `m`); `false`: the evaluation failed (treated as non-finite residuals).
+    fn residual(&mut self, x: &[f64], r: &mut [f64]) -> bool;
+    /// Jacobian at `x` into `j` (row-major `m x n`); `false`: the evaluation failed. The solver asks for it only at
+    /// a point whose residuals it has just evaluated (the start or an accepted trial).
+    fn jacobian(&mut self, x: &[f64], j: &mut [f64]) -> bool;
+}
+
+/// Settings (SciPy's defaults: `ftol = xtol = gtol = 1e-8`, `max_nfev = 100 n`, `x_scale = 1`).
+#[derive(Debug, Clone)]
+pub struct Options {
+    /// relative cost-change tolerance (`dF < ftol F` with a gain ratio above 0.25)
+    pub ftol: f64,
+    /// relative step tolerance (`‖dx‖ < xtol (xtol + ‖x‖)`)
+    pub xtol: f64,
+    /// scaled-gradient tolerance (`‖g v‖_∞ < gtol`)
+    pub gtol: f64,
+    /// residual evaluations, the start's included; `None`: `100 n`
+    pub max_nfev: Option<usize>,
+    /// cap on the outer iterations (not in SciPy; default `usize::MAX`)
+    pub max_iter: usize,
+    /// characteristic scale per parameter (`None`: ones)
+    pub x_scale: Option<Vec<f64>>,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Options { ftol: 1e-8, xtol: 1e-8, gtol: 1e-8, max_nfev: None, max_iter: usize::MAX, x_scale: None }
+    }
+}
+
+/// How a run ended. [`Status::code`] is SciPy's `status` where SciPy has one.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Status {
+    /// 0: the evaluation budget `max_nfev` is used up
+    MaxNfev,
+    /// 1: `gtol` test
+    Gtol,
+    /// 2: `ftol` test
+    Ftol,
+    /// 3: `xtol` test
+    Xtol,
+    /// 4: `ftol` and `xtol` tests
+    FtolXtol,
+    /// -2: the callback asked to stop
+    Callback,
+    /// -3 (not SciPy): [`Options::max_iter`] reached
+    MaxIter,
+    /// -4 (not SciPy, where it raises): the Jacobian at an accepted point failed or is not finite
+    JacobianFailed,
+    /// -5 (not SciPy, where it raises): the factorisation failed or `intersect_trust_region` was called outside its
+    /// domain
+    LinAlg(String),
+}
+
+impl Status {
+    /// SciPy's status code (negative codes below -2 are this crate's).
+    pub fn code(&self) -> i32 {
+        match self {
+            Status::MaxNfev => 0,
+            Status::Gtol => 1,
+            Status::Ftol => 2,
+            Status::Xtol => 3,
+            Status::FtolXtol => 4,
+            Status::Callback => -2,
+            Status::MaxIter => -3,
+            Status::JacobianFailed => -4,
+            Status::LinAlg(_) => -5,
+        }
+    }
+    /// SciPy's `success` (`status > 0`).
+    pub fn success(&self) -> bool {
+        self.code() > 0
+    }
+    /// SciPy's message where SciPy has one.
+    pub fn message(&self) -> String {
+        match self {
+            Status::MaxNfev => "The maximum number of function evaluations is exceeded.".into(),
+            Status::Gtol => "`gtol` termination condition is satisfied.".into(),
+            Status::Ftol => "`ftol` termination condition is satisfied.".into(),
+            Status::Xtol => "`xtol` termination condition is satisfied.".into(),
+            Status::FtolXtol => "Both `ftol` and `xtol` termination conditions are satisfied.".into(),
+            Status::Callback => "Stopped because `callback` function raised `StopIteration` or returned `True`".into(),
+            Status::MaxIter => "The maximum number of iterations is exceeded.".into(),
+            Status::JacobianFailed => "The Jacobian evaluation failed at an accepted point.".into(),
+            Status::LinAlg(e) => format!("Linear algebra failed: {e}"),
+        }
+    }
+}
+
+/// The result (SciPy's `OptimizeResult` fields where they exist).
+#[derive(Debug, Clone)]
+pub struct Solution {
+    /// the solution
+    pub x: Vec<f64>,
+    /// `½ ‖f(x)‖²`
+    pub cost: f64,
+    /// residuals at `x`
+    pub fun: Vec<f64>,
+    /// `Jᵀ f` at `x`
+    pub grad: Vec<f64>,
+    /// first-order optimality (`‖g v‖_∞` with bounds, `‖g‖_∞` without)
+    pub optimality: f64,
+    /// -1 / 0 / 1: lower bound active, free, upper bound active (relative tolerance `xtol`)
+    pub active_mask: Vec<i8>,
+    /// how the run ended
+    pub status: Status,
+    /// SciPy's message
+    pub message: String,
+    /// residual evaluations (the start's included)
+    pub nfev: usize,
+    /// Jacobian evaluations (the start's included)
+    pub njev: usize,
+    /// outer iterations
+    pub iterations: usize,
+    /// trial steps by kind: trust-region, reflected, Cauchy (diagnostics)
+    pub step_kinds: [usize; 3],
+}
+
+/// The state after an outer iteration (SciPy's `callback` receives `x`, `cost`, `nit`, `nfev`).
+pub struct Iterate<'a> {
+    /// iterations done
+    pub iteration: usize,
+    /// residual evaluations so far
+    pub nfev: usize,
+    /// Jacobian evaluations so far
+    pub njev: usize,
+    /// current point
+    pub x: &'a [f64],
+    /// cost at `x`
+    pub cost: f64,
+}
+
+/// Refused input (SciPy raises `ValueError` before the first iteration).
+#[derive(Debug, Clone, PartialEq)]
+pub enum InputError {
+    /// shapes of `x0`, bounds, `x_scale` or the problem disagree
+    Shape(String),
+    /// a lower bound is not strictly below its upper bound
+    Bounds,
+    /// `x0` is outside the bounds (or not a number)
+    Infeasible,
+    /// `max_nfev` is zero
+    MaxNfev,
+    /// every tolerance is below machine epsilon
+    Tolerances,
+    /// `x_scale` has a non-positive or non-finite entry
+    XScale,
+    /// the residuals at the start failed or are not finite
+    StartResiduals,
+    /// the Jacobian at the start failed or is not finite
+    StartJacobian,
+}
+
+/// [`least_squares_with_callback`] without a callback.
+pub fn least_squares<P: Problem + ?Sized>(
+    prob: &mut P,
+    x0: &[f64],
+    lb: &[f64],
+    ub: &[f64],
+    o: &Options,
+) -> Result<Solution, InputError> {
+    least_squares_with_callback(prob, x0, lb, ub, o, &mut |_| false)
+}
+
+/// `least_squares(fun, x0, jac, bounds=(lb, ub), method="trf", ftol, xtol, gtol, x_scale, max_nfev,
+/// callback)`: checks the input as SciPy does, moves `x0` strictly inside the bounds (`make_strictly_feasible`
+/// with `rstep = 1e-10`), evaluates the residuals and the Jacobian there, and runs `trf_no_bounds` if every bound
+/// is infinite, else `trf_bounds`. The callback runs after every outer iteration; returning `true` stops the run
+/// ([`Status::Callback`]).
+pub fn least_squares_with_callback<P: Problem + ?Sized>(
+    prob: &mut P,
+    x0: &[f64],
+    lb: &[f64],
+    ub: &[f64],
+    o: &Options,
+    callback: &mut dyn FnMut(&Iterate) -> bool,
+) -> Result<Solution, InputError> {
+    let (m, n) = (prob.m(), prob.n());
+    if x0.len() != n || lb.len() != n || ub.len() != n {
+        return Err(InputError::Shape(format!(
+            "x0 {}, lb {}, ub {}, problem n {}",
+            x0.len(),
+            lb.len(),
+            ub.len(),
+            n
+        )));
+    }
+    if o.max_nfev == Some(0) {
+        return Err(InputError::MaxNfev);
+    }
+    if lb.iter().zip(ub).any(|(l, u)| !(l < u)) {
+        return Err(InputError::Bounds);
+    }
+    if !common::in_bounds(x0, lb, ub) {
+        return Err(InputError::Infeasible);
+    }
+    let scale = match &o.x_scale {
+        None => vec![1.0; n],
+        Some(s) => {
+            if s.len() != n {
+                return Err(InputError::Shape(format!("x_scale {} for n {}", s.len(), n)));
+            }
+            if !s.iter().all(|v| v.is_finite() && *v > 0.0) {
+                return Err(InputError::XScale);
+            }
+            s.clone()
+        }
+    };
+    let eps = common::EPS;
+    if o.ftol < eps && o.xtol < eps && o.gtol < eps {
+        return Err(InputError::Tolerances);
+    }
+    let mut x0 = x0.to_vec();
+    let mut active = vec![0i8; n];
+    common::make_strictly_feasible(&mut x0, lb, ub, 1e-10, &mut active);
+    let mut f0 = vec![0.0; m];
+    let ok = prob.residual(&x0, &mut f0);
+    let mut j0 = vec![0.0; m * n];
+    let okj = prob.jacobian(&x0, &mut j0);
+    if !ok || !f0.iter().all(|v| v.is_finite()) {
+        return Err(InputError::StartResiduals);
+    }
+    if !okj || !j0.iter().all(|v| v.is_finite()) {
+        return Err(InputError::StartJacobian);
+    }
+    let st = trf::Start { x0, f0, j0 };
+    let unbounded = lb.iter().all(|&l| l == f64::NEG_INFINITY) && ub.iter().all(|&u| u == f64::INFINITY);
+    Ok(if unbounded {
+        trf::trf_no_bounds(prob, st, &scale, o, callback)
+    } else {
+        trf::trf_bounds(prob, st, lb, ub, &scale, o, callback)
+    })
+}
