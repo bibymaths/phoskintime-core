@@ -809,6 +809,44 @@ impl Compiled {
         bcast: bool,
         fwd1: Option<Forward1>,
     ) -> Result<Sensitivity<W>, CoreError> {
+        #[cfg(target_arch = "x86_64")]
+        if W > 1 && lanes::has_avx2() {
+            // SAFETY: AVX2 was detected at run time
+            return unsafe { self.seeded_avx2::<W>(consts, times, selections, o, dirs, bcast, fwd1) };
+        }
+        self.seeded_body::<W>(consts, times, selections, o, dirs, bcast, fwd1)
+    }
+
+    /// [`Self::seeded_body`] compiled for AVX2: the lane loops four wide instead of two. The same IEEE operations
+    /// in the same order (Rust neither fuses a multiply and an add nor reorders a sum), so the same bits.
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "avx2")]
+    #[allow(clippy::too_many_arguments)]
+    unsafe fn seeded_avx2<const W: usize>(
+        &self,
+        consts: Option<&[[f64; W]]>,
+        times: &[f64],
+        selections: &[u32],
+        o: &SimOptions,
+        dirs: &[Seeds<W>],
+        bcast: bool,
+        fwd1: Option<Forward1>,
+    ) -> Result<Sensitivity<W>, CoreError> {
+        self.seeded_body::<W>(consts, times, selections, o, dirs, bcast, fwd1)
+    }
+
+    #[inline(always)]
+    #[allow(clippy::too_many_arguments)]
+    fn seeded_body<const W: usize>(
+        &self,
+        consts: Option<&[[f64; W]]>,
+        times: &[f64],
+        selections: &[u32],
+        o: &SimOptions,
+        dirs: &[Seeds<W>],
+        bcast: bool,
+        fwd1: Option<Forward1>,
+    ) -> Result<Sensitivity<W>, CoreError> {
         self.refuse_flux_derivatives(selections, "forward sensitivities")?;
         let tab = o.method.tableau().ok_or_else(|| {
             CoreError::Input(format!("forward sensitivities need a Runge-Kutta method, not {}", o.method.name()))
