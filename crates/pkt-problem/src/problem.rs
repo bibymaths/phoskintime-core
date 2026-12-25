@@ -685,6 +685,29 @@ impl Problem {
             .collect())
     }
 
+    /// The lane width of [`Problem::jacobian_auto_from`]: 8 when the estimated parameters' sensitivity directions
+    /// fit in 8 shared lanes ([`Compiled::direction_colours`]), else 16. Every width gives the same bits. Measured
+    /// (one thread, pinned): 7 colours (k1s10), 5.5 ms per Jacobian at 8 lanes against 7.0 ms at 16; 9 colours (k1),
+    /// 8 lanes in two sweeps as fast as 16 in one.
+    pub fn jacobian_width(&self) -> usize {
+        let which: Vec<usize> = self.est.iter().map(|&i| self.params[i].constant).collect();
+        let colours = self.compiled.direction_colours(&which).into_iter().max().map_or(0, |m| m + 1);
+        if colours <= 8 { 8 } else { 16 }
+    }
+
+    /// [`Problem::jacobian_from`] at the width [`Problem::jacobian_width`] picks.
+    pub fn jacobian_auto_from(&self, x: &[f64], o: &SimOptions, fwd: Vec<Forward1>) -> Result<(Eval, Vec<f64>), CoreError> {
+        match self.jacobian_width() {
+            8 => self.jacobian_from::<8>(x, o, fwd),
+            _ => self.jacobian_from::<16>(x, o, fwd),
+        }
+    }
+
+    /// [`Problem::jacobian`] at the width [`Problem::jacobian_width`] picks.
+    pub fn jacobian_auto(&self, x: &[f64], o: &SimOptions) -> Result<(Eval, Vec<f64>), CoreError> {
+        self.jacobian_auto_from(x, o, Vec::new())
+    }
+
     /// Residuals and their Jacobian (row-major, n_residuals x n_x) at x: forward sensitivities with W directions
     /// on the lanes per sweep.
     pub fn jacobian<const W: usize>(&self, x: &[f64], o: &SimOptions) -> Result<(Eval, Vec<f64>), CoreError> {
