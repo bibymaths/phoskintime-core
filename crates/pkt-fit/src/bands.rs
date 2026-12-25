@@ -284,6 +284,8 @@ pub fn delta_band(
 /// tolerance, sbmlsim's is on the precision with 1e-8, so a badly scaled problem sbmlsim refuses can pass here) and a
 /// point with negative curvature. PhosKinTime's MCMC start (`posterior_zeus`) reads the covariance as one in ln θ:
 /// for it, every parameter should be on the `log` scale.
+// Keys and checks match sbmlsim 0.84.0 (MIT) `sbmlsim/fit/posterior.py:ParameterPosterior.to_dict`; the two
+// `problems` messages are sbmlsim-core 0.99.0's (MIT) wording. Reimplemented; see docs/LICENCES.md.
 pub fn posterior_json(p: &Problem, l: &Laplace, opid: &str, sid: &str) -> Result<serde_json::Value, CoreError> {
     let n = l.x.len();
     if n != p.n_x() {

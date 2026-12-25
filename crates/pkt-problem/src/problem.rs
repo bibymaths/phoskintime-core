@@ -13,7 +13,9 @@
 //! `z = (v - mu) / sd` with the correlation `R = L L'` (a Gaussian copula of the marginals). Their rows are the
 //! whitened scores `w = L⁻¹ z`, after the independent prior rows (sbmlsim's `JointPrior` order), so `½ Σ w² =
 //! ½ z' R⁻¹ z`; `nll` adds `Σ ln(sd √(2π)) + ln det L` of the members. Without a correlation the rows are those
-//! above. This is the problem PhosKinTime exports for pooling `fixed_tau` (mu integrated out); PhosKinTime's own
+//! above. (The correlated rows match sbmlsim 0.84.0 (MIT) `sbmlsim/fit/priors.py` `JointPrior`,
+//! `_Correlated.whitened` and `_correlated_term`: reimplemented from their behaviour, not their code;
+//! `docs/LICENCES.md`.) This is the problem PhosKinTime exports for pooling `fixed_tau` (mu integrated out); PhosKinTime's own
 //! objective keeps mu and the truncation of the members' priors to their bounds, so the two agree only where the
 //! bounds are far from the priors (`docs/INTEGRATION.md`). A fixed member is accepted (its score is a constant).
 //!
@@ -780,6 +782,8 @@ impl Problem {
     }
 }
 
+// The refusals (normal priors only, |rho| < 1, positive definite) match sbmlsim 0.84.0 (MIT)
+// `sbmlsim/fit/priors.py:_correlated_term`, which also takes log-normal priors; reimplemented.
 /// The correlated block of `pairs` (None without pairs): every name a parameter with a normal prior, no pair of a
 /// name with itself or twice, |ρ| < 1, and the correlation positive definite.
 fn correlation(params: &[Param], pairs: &[(String, String, f64)]) -> Result<Option<Correlated>, CoreError> {
