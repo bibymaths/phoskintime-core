@@ -21,7 +21,8 @@
 //! QR of the augmented Jacobian, then the SVD of the small triangle; AVX2 kernels). Same problem, tolerances, budget
 //! and forward-run reuse; a failed simulation is a failed evaluation (non-finite residuals for SciPy). Its statuses:
 //! SciPy's 1 (gtol), 2 (ftol), 4 (ftol and xtol) are `converged`, 3 (xtol) is `xtol`, 0 (evaluation budget) and the
-//! iteration cap are `limit`, a failed Jacobian or factorisation is `failed`. Not the default: switching needs G3.
+//! iteration cap are `limit`, a failed Jacobian or factorisation is `failed`. Not the default: owner decision
+//! 2026-12-25, after its G3 (7 of 8).
 //! [`FitOptions::ptrf_structure`] chooses its factorisation of the trust-region model: `auto` (default) factors a
 //! block-angular Jacobian (per-protein blocks of local parameters plus a few shared ones) on its structure, with the
 //! same subproblem solutions up to rounding, and the dense QR + SVD otherwise; `dense` always the latter. Its

@@ -25,9 +25,10 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
   (starts 0, 13; after shared lanes): 2.04-2.19 s vs basin TRF 2.26-2.47 s, the same optimum to 1e-12. Not the
   default: G3 with it (2026-12-25, `gates/results/g3_fit_ptrf.json`) passes 7 of the 8 data sets and fails
   k1_combinatorial on the rate by one start (6/20 vs 7/20: start 13 ends at the second optimum, basin's TRF at the
-  best); owner decision. The same G3 with basin's TRF on that binary (`2b8f06d`): all 160 fits bit-identical to
-  `ba03b67`'s (before shared lanes), all pass. Phase 2: a block-angular QR on the Jacobian's exact zeros (per-protein
-  factorisations, one per lane) and the secular equation from structured factorisations instead of the SVD of R.
+  best); owner decision 2026-12-25: basin's TRF stays the default, ptrf opt-in. The same G3 with basin's TRF on
+  that binary (`2b8f06d`): all 160 fits bit-identical to `ba03b67`'s (before shared lanes), all pass. Phase 2: a
+  block-angular QR on the Jacobian's exact zeros (per-protein factorisations, one per lane) and the secular
+  equation from structured factorisations instead of the SVD of R.
 - pkt-trf phase 2 (on develop `df51694..198640d`, review fixes `d80ba72`; `Options::structure` Auto (default) / Dense /
   Forced; pkt-fit `FitOptions::ptrf_structure`, `pktcore fit --ptrf-structure`): a block-angular `J_aug` (blocks
   and global columns from the exact zeros of J, global columns chosen by a flop estimate, cached per sparsity
