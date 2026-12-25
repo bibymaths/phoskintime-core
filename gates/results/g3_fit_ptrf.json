@@ -1,56 +1,113 @@
 {
  "gate": "G3 fits with --optimizer ptrf (informs the optimizer default, not the gate of the default)",
- "optimizer": "ptrf (pkt-trf, dense path)",
- "core_commit": "2b8f06d",
- "core_binary_sha256": "eebde2d59655f2dbcc9e742dba91c870d96f0a6124d00cc7023063d103f7ab0f",
- "command": "runs/g3ptrf/run_all.sh: PKTCORE_FIT=runs/g3ptrf/pktcore-fit-2b8f06d PKTCORE_FIT_ARGS='--optimizer ptrf' G23_SKIP_JAC=1 G23_WORK=runs/g3ptrf/<name> gates/g23_dataset.sh <baselines>/<name>-v0.7.4 <name> 16",
+ "optimizer": "ptrf (pkt-trf, structure Auto: the block-angular factorisation where certified, else dense)",
+ "core_commit": "d80ba72",
+ "core_binary_sha256": "7a7f8ccde13db21fd9e1cfa4dadd98676633ae57103367f062936adb09a6f8be",
+ "command": "runs/g3ptrf2/run_all.sh: PKTCORE_FIT=runs/g3ptrf2/pktcore-fit-d80ba72 PKTCORE_FIT_ARGS='--optimizer ptrf' G23_SKIP_JAC=1 G23_WORK=runs/g3ptrf2/<name> gates/g23_dataset.sh <baselines>/<name>-v0.7.4 <name> 16",
  "status": "fail",
+ "note": "k1_combinatorial: start 13 again ends at the second optimum (the best is reached by starts 3, 7, 10, 17, 18, 19; basin TRF also by 13)",
+ "earlier": {
+  "commit": "d147889",
+  "core_commit": "2b8f06d",
+  "optimizer": "ptrf (pkt-trf, dense path)",
+  "status": "fail",
+  "summary": {
+   "tgfb_net_small_k1s10": {
+    "status": "pass",
+    "best_rel": -7.542608226884795e-08,
+    "rate_core": 1.0,
+    "rate_ref": 0.9
+   },
+   "tgfb_net_small_k1s10_sequential": {
+    "status": "pass",
+    "best_rel": -7.542608226884795e-08,
+    "rate_core": 1.0,
+    "rate_ref": 0.9
+   },
+   "tgfb_net_small_k1s10_combinatorial": {
+    "status": "pass",
+    "best_rel": -7.658822820388878e-08,
+    "rate_core": 1.0,
+    "rate_ref": 0.85
+   },
+   "tgfb_net_small_k1s10_saturation": {
+    "status": "pass",
+    "best_rel": -4.419502009911369e-07,
+    "rate_core": 1.0,
+    "rate_ref": 0.15
+   },
+   "tgfb_net_small_k1": {
+    "status": "pass",
+    "best_rel": -5.896298127527899e-08,
+    "rate_core": 0.45,
+    "rate_ref": 0.35
+   },
+   "tgfb_net_small_k1_combinatorial": {
+    "status": "fail",
+    "best_rel": -7.872834795197292e-08,
+    "rate_core": 0.3,
+    "rate_ref": 0.35
+   },
+   "tgfb_net_small_k1_sequential": {
+    "status": "pass",
+    "best_rel": -4.3284296924461785e-08,
+    "rate_core": 0.3,
+    "rate_ref": 0.25
+   },
+   "tgfb_net_small_k1_saturation": {
+    "status": "pass",
+    "best_rel": -9.668652454219995e-07,
+    "rate_core": 0.9,
+    "rate_ref": 0.1
+   }
+  }
+ },
  "summary": {
   "tgfb_net_small_k1s10": {
    "status": "pass",
-   "best_rel": -7.542608226884795e-08,
+   "best_rel": -7.54283570048031e-08,
    "rate_core": 1.0,
    "rate_ref": 0.9
   },
   "tgfb_net_small_k1s10_sequential": {
    "status": "pass",
-   "best_rel": -7.542608226884795e-08,
+   "best_rel": -7.54283570048031e-08,
    "rate_core": 1.0,
    "rate_ref": 0.9
   },
   "tgfb_net_small_k1s10_combinatorial": {
    "status": "pass",
-   "best_rel": -7.658822820388878e-08,
+   "best_rel": -7.658909362273647e-08,
    "rate_core": 1.0,
    "rate_ref": 0.85
   },
   "tgfb_net_small_k1s10_saturation": {
    "status": "pass",
-   "best_rel": -4.419502009911369e-07,
+   "best_rel": -4.4195025761251117e-07,
    "rate_core": 1.0,
    "rate_ref": 0.15
   },
   "tgfb_net_small_k1": {
    "status": "pass",
-   "best_rel": -5.896298127527899e-08,
+   "best_rel": -5.896303700847483e-08,
    "rate_core": 0.45,
    "rate_ref": 0.35
   },
   "tgfb_net_small_k1_combinatorial": {
    "status": "fail",
-   "best_rel": -7.872834795197292e-08,
+   "best_rel": -7.872843299505661e-08,
    "rate_core": 0.3,
    "rate_ref": 0.35
   },
   "tgfb_net_small_k1_sequential": {
    "status": "pass",
-   "best_rel": -4.3284296924461785e-08,
+   "best_rel": -4.3290883877666886e-08,
    "rate_core": 0.3,
    "rate_ref": 0.25
   },
   "tgfb_net_small_k1_saturation": {
    "status": "pass",
-   "best_rel": -9.668652454219995e-07,
+   "best_rel": -9.668698187637048e-07,
    "rate_core": 0.9,
    "rate_ref": 0.1
   }
@@ -60,12 +117,12 @@
    "gate": "G3 fits (best objective, convergence rate)",
    "dataset": "tgfb_net_small_k1s10",
    "status": "pass",
-   "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g3ptrf/tgfb_net_small_k1s10/g2_objective.json --summary <baselines>/tgfb_net_small_k1s10-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g3ptrf/tgfb_net_small_k1s10/fit.json --dataset tgfb_net_small_k1s10 --out runs/g3ptrf/tgfb_net_small_k1s10/g3.json",
+   "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g3ptrf2/tgfb_net_small_k1s10/g2_objective.json --summary <baselines>/tgfb_net_small_k1s10-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g3ptrf2/tgfb_net_small_k1s10/fit.json --dataset tgfb_net_small_k1s10 --out runs/g3ptrf2/tgfb_net_small_k1s10/g3.json",
    "scored_by": "PhosKinTime Problem.terms at rtol = atol = 1e-10 (0.7.4)",
    "best": {
-    "core": 0.035769000973662354,
+    "core": 0.03576900097358099,
     "ref": 0.03576900367157817,
-    "rel": -7.542608226884795e-08,
+    "rel": -7.54283570048031e-08,
     "pass": true
    },
    "rate": {
@@ -74,7 +131,8 @@
     "pass": true
    },
    "core_status_counts": {
-    "converged": 20
+    "converged": 18,
+    "xtol": 2
    },
    "ref_status_counts": {
     "budget_exhausted": 1,
@@ -232,140 +290,140 @@
     "core": [
      {
       "start": 0,
-      "objective": 0.03576900098530493,
+      "objective": 0.035769000985428276,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 1,
-      "objective": 0.03576900098079182,
+      "objective": 0.03576900098067626,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 2,
-      "objective": 0.035769000981990144,
+      "objective": 0.03576900098204731,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 3,
-      "objective": 0.035769000984548285,
+      "objective": 0.03576900098461596,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 4,
-      "objective": 0.03576900097694208,
+      "objective": 0.0357690009770217,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 5,
-      "objective": 0.035769000984482435,
+      "objective": 0.035769000984529065,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 6,
-      "objective": 0.03576900097793249,
+      "objective": 0.03576900097783967,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 7,
-      "objective": 0.035769000983357606,
+      "objective": 0.03576900098338155,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 8,
-      "objective": 0.03576900097948873,
+      "objective": 0.03576900097626947,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 9,
-      "objective": 0.035769000984921834,
+      "objective": 0.035769000984105084,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 10,
-      "objective": 0.035769000978023234,
+      "objective": 0.03576900097805024,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 11,
-      "objective": 0.03576900097942297,
+      "objective": 0.035769000979481325,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 12,
-      "objective": 0.03576900098014106,
+      "objective": 0.03576900098018243,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 13,
-      "objective": 0.035769000982232055,
+      "objective": 0.035769000980288915,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 14,
-      "objective": 0.0357690009790197,
+      "objective": 0.03576900097901176,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 15,
-      "objective": 0.03576900098128214,
+      "objective": 0.035769000981150156,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 16,
-      "objective": 0.035769000985183805,
+      "objective": 0.03576900098528475,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 17,
-      "objective": 0.035769000973662354,
+      "objective": 0.03576900097358099,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 18,
-      "objective": 0.03576900097963918,
+      "objective": 0.035769000979629595,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 19,
-      "objective": 0.03576900097861845,
+      "objective": 0.035769000978576146,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
@@ -377,12 +435,12 @@
    "gate": "G3 fits (best objective, convergence rate)",
    "dataset": "tgfb_net_small_k1s10_sequential",
    "status": "pass",
-   "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g3ptrf/tgfb_net_small_k1s10_sequential/g2_objective.json --summary <baselines>/tgfb_net_small_k1s10_sequential-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g3ptrf/tgfb_net_small_k1s10_sequential/fit.json --dataset tgfb_net_small_k1s10_sequential --out runs/g3ptrf/tgfb_net_small_k1s10_sequential/g3.json",
+   "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g3ptrf2/tgfb_net_small_k1s10_sequential/g2_objective.json --summary <baselines>/tgfb_net_small_k1s10_sequential-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g3ptrf2/tgfb_net_small_k1s10_sequential/fit.json --dataset tgfb_net_small_k1s10_sequential --out runs/g3ptrf2/tgfb_net_small_k1s10_sequential/g3.json",
    "scored_by": "PhosKinTime Problem.terms at rtol = atol = 1e-10 (0.7.4)",
    "best": {
-    "core": 0.035769000973662354,
+    "core": 0.03576900097358099,
     "ref": 0.03576900367157817,
-    "rel": -7.542608226884795e-08,
+    "rel": -7.54283570048031e-08,
     "pass": true
    },
    "rate": {
@@ -391,7 +449,8 @@
     "pass": true
    },
    "core_status_counts": {
-    "converged": 20
+    "converged": 18,
+    "xtol": 2
    },
    "ref_status_counts": {
     "budget_exhausted": 1,
@@ -549,140 +608,140 @@
     "core": [
      {
       "start": 0,
-      "objective": 0.03576900098530493,
+      "objective": 0.035769000985428276,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 1,
-      "objective": 0.03576900098079182,
+      "objective": 0.03576900098067626,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 2,
-      "objective": 0.035769000981990144,
+      "objective": 0.03576900098204731,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 3,
-      "objective": 0.035769000984548285,
+      "objective": 0.03576900098461596,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 4,
-      "objective": 0.03576900097694208,
+      "objective": 0.0357690009770217,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 5,
-      "objective": 0.035769000984482435,
+      "objective": 0.035769000984529065,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 6,
-      "objective": 0.03576900097793249,
+      "objective": 0.03576900097783967,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 7,
-      "objective": 0.035769000983357606,
+      "objective": 0.03576900098338155,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 8,
-      "objective": 0.03576900097948873,
+      "objective": 0.03576900097626947,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 9,
-      "objective": 0.035769000984921834,
+      "objective": 0.035769000984105084,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 10,
-      "objective": 0.035769000978023234,
+      "objective": 0.03576900097805024,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 11,
-      "objective": 0.03576900097942297,
+      "objective": 0.035769000979481325,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 12,
-      "objective": 0.03576900098014106,
+      "objective": 0.03576900098018243,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 13,
-      "objective": 0.035769000982232055,
+      "objective": 0.035769000980288915,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 14,
-      "objective": 0.0357690009790197,
+      "objective": 0.03576900097901176,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 15,
-      "objective": 0.03576900098128214,
+      "objective": 0.035769000981150156,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 16,
-      "objective": 0.035769000985183805,
+      "objective": 0.03576900098528475,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 17,
-      "objective": 0.035769000973662354,
+      "objective": 0.03576900097358099,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 18,
-      "objective": 0.03576900097963918,
+      "objective": 0.035769000979629595,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 19,
-      "objective": 0.03576900097861845,
+      "objective": 0.035769000978576146,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
@@ -694,12 +753,12 @@
    "gate": "G3 fits (best objective, convergence rate)",
    "dataset": "tgfb_net_small_k1s10_combinatorial",
    "status": "pass",
-   "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g3ptrf/tgfb_net_small_k1s10_combinatorial/g2_objective.json --summary <baselines>/tgfb_net_small_k1s10_combinatorial-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g3ptrf/tgfb_net_small_k1s10_combinatorial/fit.json --dataset tgfb_net_small_k1s10_combinatorial --out runs/g3ptrf/tgfb_net_small_k1s10_combinatorial/g3.json",
+   "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g3ptrf2/tgfb_net_small_k1s10_combinatorial/g2_objective.json --summary <baselines>/tgfb_net_small_k1s10_combinatorial-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g3ptrf2/tgfb_net_small_k1s10_combinatorial/fit.json --dataset tgfb_net_small_k1s10_combinatorial --out runs/g3ptrf2/tgfb_net_small_k1s10_combinatorial/g3.json",
    "scored_by": "PhosKinTime Problem.terms at rtol = atol = 1e-10 (0.7.4)",
    "best": {
-    "core": 0.03576900097360772,
+    "core": 0.03576900097357676,
     "ref": 0.035769003713092336,
-    "rel": -7.658822820388878e-08,
+    "rel": -7.658909362273647e-08,
     "pass": true
    },
    "rate": {
@@ -708,7 +767,8 @@
     "pass": true
    },
    "core_status_counts": {
-    "converged": 20
+    "converged": 17,
+    "xtol": 3
    },
    "ref_status_counts": {
     "converged": 20
@@ -865,140 +925,140 @@
     "core": [
      {
       "start": 0,
-      "objective": 0.03576900098538219,
+      "objective": 0.035769000985374215,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 1,
-      "objective": 0.03576900098058294,
+      "objective": 0.035769000980585504,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 2,
-      "objective": 0.03576900098194286,
+      "objective": 0.03576900098194732,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 3,
-      "objective": 0.03576900098468702,
+      "objective": 0.03576900098464103,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 4,
-      "objective": 0.03576900097687217,
+      "objective": 0.035769000977047,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 5,
-      "objective": 0.03576900098453979,
+      "objective": 0.035769000984424974,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 6,
-      "objective": 0.03576900097777269,
+      "objective": 0.03576900097793406,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 7,
-      "objective": 0.03576900098333058,
+      "objective": 0.035769000983408995,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 8,
-      "objective": 0.03576900097802869,
+      "objective": 0.0357690009762781,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 9,
-      "objective": 0.03576900098427538,
+      "objective": 0.035769000987256244,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 10,
-      "objective": 0.03576900097795942,
+      "objective": 0.03576900097808093,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 11,
-      "objective": 0.03576900097939857,
+      "objective": 0.03576900097955303,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 12,
-      "objective": 0.03576900098002864,
+      "objective": 0.03576900098007257,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 13,
-      "objective": 0.03576900098031632,
+      "objective": 0.035769000979883225,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 14,
-      "objective": 0.03576900097896751,
+      "objective": 0.03576900097916707,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 15,
-      "objective": 0.03576900098147377,
+      "objective": 0.035769000981242624,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 16,
-      "objective": 0.03576900098498797,
+      "objective": 0.035769000985302286,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 17,
-      "objective": 0.03576900097360772,
+      "objective": 0.03576900097357676,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 18,
-      "objective": 0.03576900097953877,
+      "objective": 0.03576900097960259,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 19,
-      "objective": 0.03576900097861206,
+      "objective": 0.035769000978498576,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
@@ -1010,12 +1070,12 @@
    "gate": "G3 fits (best objective, convergence rate)",
    "dataset": "tgfb_net_small_k1s10_saturation",
    "status": "pass",
-   "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g3ptrf/tgfb_net_small_k1s10_saturation/g2_objective.json --summary <baselines>/tgfb_net_small_k1s10_saturation-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g3ptrf/tgfb_net_small_k1s10_saturation/fit.json --dataset tgfb_net_small_k1s10_saturation --out runs/g3ptrf/tgfb_net_small_k1s10_saturation/g3.json",
+   "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g3ptrf2/tgfb_net_small_k1s10_saturation/g2_objective.json --summary <baselines>/tgfb_net_small_k1s10_saturation-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g3ptrf2/tgfb_net_small_k1s10_saturation/fit.json --dataset tgfb_net_small_k1s10_saturation --out runs/g3ptrf2/tgfb_net_small_k1s10_saturation/g3.json",
    "scored_by": "PhosKinTime Problem.terms at rtol = atol = 1e-10 (0.7.4)",
    "best": {
-    "core": 0.03944470142341251,
+    "core": 0.03944470142341028,
     "ref": 0.03944471885601394,
-    "rel": -4.419502009911369e-07,
+    "rel": -4.4195025761251117e-07,
     "pass": true
    },
    "rate": {
@@ -1182,140 +1242,140 @@
     "core": [
      {
       "start": 0,
-      "objective": 0.03944470142352149,
+      "objective": 0.03944470142352659,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 1,
-      "objective": 0.03944470142360518,
+      "objective": 0.039444701423605,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 2,
-      "objective": 0.03944470142341251,
+      "objective": 0.03944470142341028,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 3,
-      "objective": 0.03944470142349911,
+      "objective": 0.03944470142350051,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 4,
-      "objective": 0.039444701423475274,
+      "objective": 0.039444701423479306,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 5,
-      "objective": 0.03944470142349756,
+      "objective": 0.03944470142349579,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 6,
-      "objective": 0.03944470142347595,
+      "objective": 0.039444701423477994,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 7,
-      "objective": 0.0394447014234386,
+      "objective": 0.03944470142344018,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 8,
-      "objective": 0.03944470142349352,
+      "objective": 0.03944470142349456,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 9,
-      "objective": 0.039444701423485225,
+      "objective": 0.039444701423486966,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 10,
-      "objective": 0.039444701423460925,
+      "objective": 0.03944470142346674,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 11,
-      "objective": 0.03944470142368953,
+      "objective": 0.03944470142368579,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 12,
-      "objective": 0.039444701423461695,
+      "objective": 0.039444701423465234,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 13,
-      "objective": 0.03944470142368628,
+      "objective": 0.03944470142367976,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 14,
-      "objective": 0.039444701423564286,
+      "objective": 0.039444701423562684,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 15,
-      "objective": 0.03944470142347799,
+      "objective": 0.039444701423472256,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 16,
-      "objective": 0.03944470142353433,
+      "objective": 0.03944470142353605,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 17,
-      "objective": 0.039444701423465636,
+      "objective": 0.03944470142346996,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 18,
-      "objective": 0.03944470142363009,
+      "objective": 0.039444701423633884,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 19,
-      "objective": 0.03944470142342976,
+      "objective": 0.039444701423427604,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
@@ -1327,12 +1387,12 @@
    "gate": "G3 fits (best objective, convergence rate)",
    "dataset": "tgfb_net_small_k1",
    "status": "pass",
-   "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g3ptrf/tgfb_net_small_k1/g2_objective.json --summary <baselines>/tgfb_net_small_k1-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g3ptrf/tgfb_net_small_k1/fit.json --dataset tgfb_net_small_k1 --out runs/g3ptrf/tgfb_net_small_k1/g3.json",
+   "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g3ptrf2/tgfb_net_small_k1/g2_objective.json --summary <baselines>/tgfb_net_small_k1-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g3ptrf2/tgfb_net_small_k1/fit.json --dataset tgfb_net_small_k1 --out runs/g3ptrf2/tgfb_net_small_k1/g3.json",
    "scored_by": "PhosKinTime Problem.terms at rtol = atol = 1e-10 (0.7.4)",
    "best": {
-    "core": 0.03508102359579168,
+    "core": 0.035081023595789726,
     "ref": 0.03508102566427354,
-    "rel": -5.896298127527899e-08,
+    "rel": -5.896303700847483e-08,
     "pass": true
    },
    "rate": {
@@ -1498,140 +1558,140 @@
     "core": [
      {
       "start": 0,
-      "objective": 0.03508102359579834,
+      "objective": 0.03508102359579246,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 1,
-      "objective": 0.035242521609099686,
+      "objective": 0.03524252160909884,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 2,
-      "objective": 0.03508102359597214,
+      "objective": 0.03508102359586985,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 3,
-      "objective": 0.03508102359585308,
+      "objective": 0.03508102359586004,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 4,
-      "objective": 0.035242521609153275,
+      "objective": 0.03524252160909444,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 5,
-      "objective": 0.03524252160910533,
+      "objective": 0.03524252160910536,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 6,
-      "objective": 0.035242521609115715,
+      "objective": 0.0352425216091172,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 7,
-      "objective": 0.035242521609092435,
+      "objective": 0.03524252160909486,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 8,
-      "objective": 0.03524252160916849,
+      "objective": 0.035242521609173245,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 9,
-      "objective": 0.03589114439326112,
+      "objective": 0.03589114439502791,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 10,
-      "objective": 0.03508102359579168,
+      "objective": 0.035081023595789726,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 11,
-      "objective": 0.035891144393289526,
+      "objective": 0.03589114439327055,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 12,
-      "objective": 0.03524252160912942,
+      "objective": 0.03524252160913063,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 13,
-      "objective": 0.035081023595832456,
+      "objective": 0.035081023595828084,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 14,
-      "objective": 0.03524252160906521,
+      "objective": 0.0352425216090628,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 15,
-      "objective": 0.03508102359594656,
+      "objective": 0.03508102359593682,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 16,
-      "objective": 0.03508102359580348,
+      "objective": 0.03508102359588189,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 17,
-      "objective": 0.035081023596011555,
+      "objective": 0.03508102359600436,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 18,
-      "objective": 0.03508102359597825,
+      "objective": 0.03508102359597704,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 19,
-      "objective": 0.03524252160911291,
+      "objective": 0.03524252160911222,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
@@ -1643,12 +1703,12 @@
    "gate": "G3 fits (best objective, convergence rate)",
    "dataset": "tgfb_net_small_k1_combinatorial",
    "status": "fail",
-   "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g3ptrf/tgfb_net_small_k1_combinatorial/g2_objective.json --summary <baselines>/tgfb_net_small_k1_combinatorial-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g3ptrf/tgfb_net_small_k1_combinatorial/fit.json --dataset tgfb_net_small_k1_combinatorial --out runs/g3ptrf/tgfb_net_small_k1_combinatorial/g3.json",
+   "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g3ptrf2/tgfb_net_small_k1_combinatorial/g2_objective.json --summary <baselines>/tgfb_net_small_k1_combinatorial-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g3ptrf2/tgfb_net_small_k1_combinatorial/fit.json --dataset tgfb_net_small_k1_combinatorial --out runs/g3ptrf2/tgfb_net_small_k1_combinatorial/g3.json",
    "scored_by": "PhosKinTime Problem.terms at rtol = atol = 1e-10 (0.7.4)",
    "best": {
-    "core": 0.035290397676200756,
+    "core": 0.03529039767619776,
     "ref": 0.035290400454555684,
-    "rel": -7.872834795197292e-08,
+    "rel": -7.872843299505661e-08,
     "pass": true
    },
    "rate": {
@@ -1657,8 +1717,7 @@
     "pass": false
    },
    "core_status_counts": {
-    "converged": 19,
-    "xtol": 1
+    "converged": 20
    },
    "ref_status_counts": {
     "converged": 20
@@ -1815,140 +1874,140 @@
     "core": [
      {
       "start": 0,
-      "objective": 0.03545127308268282,
+      "objective": 0.03545127308268322,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 1,
-      "objective": 0.035451273082617606,
+      "objective": 0.03545127308261609,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 2,
-      "objective": 0.035451273082619375,
+      "objective": 0.03545127308262023,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 3,
-      "objective": 0.03529039767628558,
+      "objective": 0.035290397676287937,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 4,
-      "objective": 0.03545127308275712,
+      "objective": 0.03545127308275626,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 5,
-      "objective": 0.03545127308268046,
+      "objective": 0.03545127308267937,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 6,
-      "objective": 0.0354512730826208,
+      "objective": 0.03545127308261933,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 7,
-      "objective": 0.03529039767641779,
+      "objective": 0.03529039767641895,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 8,
-      "objective": 0.03545127308269403,
+      "objective": 0.03545127308269598,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 9,
-      "objective": 0.03610083254503992,
+      "objective": 0.03610083254504129,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 10,
-      "objective": 0.035290397676564535,
+      "objective": 0.03529039767656667,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 11,
-      "objective": 0.036100832544489814,
+      "objective": 0.03610083254050187,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 12,
-      "objective": 0.03545127308276349,
+      "objective": 0.03545127308276234,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 13,
-      "objective": 0.035451273082654326,
+      "objective": 0.03545127308265393,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 14,
-      "objective": 0.035451273082669245,
+      "objective": 0.035451273082669814,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 15,
-      "objective": 0.035451273082623906,
+      "objective": 0.03545127308262393,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 16,
-      "objective": 0.0354512730827066,
+      "objective": 0.03545127308270736,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 17,
-      "objective": 0.035290397676200756,
+      "objective": 0.03529039767619776,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 18,
-      "objective": 0.035290397676295805,
+      "objective": 0.035290397676296235,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 19,
-      "objective": 0.03529039767626287,
+      "objective": 0.03529039767625626,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
@@ -1960,12 +2019,12 @@
    "gate": "G3 fits (best objective, convergence rate)",
    "dataset": "tgfb_net_small_k1_sequential",
    "status": "pass",
-   "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g3ptrf/tgfb_net_small_k1_sequential/g2_objective.json --summary <baselines>/tgfb_net_small_k1_sequential-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g3ptrf/tgfb_net_small_k1_sequential/fit.json --dataset tgfb_net_small_k1_sequential --out runs/g3ptrf/tgfb_net_small_k1_sequential/g3.json",
+   "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g3ptrf2/tgfb_net_small_k1_sequential/g2_objective.json --summary <baselines>/tgfb_net_small_k1_sequential-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g3ptrf2/tgfb_net_small_k1_sequential/fit.json --dataset tgfb_net_small_k1_sequential --out runs/g3ptrf2/tgfb_net_small_k1_sequential/g3.json",
    "scored_by": "PhosKinTime Problem.terms at rtol = atol = 1e-10 (0.7.4)",
    "best": {
-    "core": 0.038687803477553184,
+    "core": 0.038687803477298346,
     "ref": 0.03868780515212763,
-    "rel": -4.3284296924461785e-08,
+    "rel": -4.3290883877666886e-08,
     "pass": true
    },
    "rate": {
@@ -1974,8 +2033,8 @@
     "pass": true
    },
    "core_status_counts": {
-    "converged": 19,
-    "xtol": 1
+    "converged": 18,
+    "xtol": 2
    },
    "ref_status_counts": {
     "converged": 20
@@ -2132,140 +2191,140 @@
     "core": [
      {
       "start": 0,
-      "objective": 0.038687803479985426,
+      "objective": 0.03868780347911829,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 1,
-      "objective": 0.03879355889344727,
+      "objective": 0.03879355889404439,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 2,
-      "objective": 0.03868780347782899,
+      "objective": 0.038687803479586225,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 3,
-      "objective": 0.038687803477553184,
+      "objective": 0.038687803477298346,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 4,
-      "objective": 0.038793558895481285,
+      "objective": 0.038793558897668695,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 5,
-      "objective": 0.038793558893460145,
+      "objective": 0.038793558893875514,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 6,
-      "objective": 0.03879355889298044,
+      "objective": 0.03879355889426088,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 7,
-      "objective": 0.038687803479017895,
+      "objective": 0.038687803478398265,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 8,
-      "objective": 0.03879355889360615,
+      "objective": 0.03879355889473812,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 9,
-      "objective": 0.03945464865781866,
+      "objective": 0.03945464865697076,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 10,
-      "objective": 0.03879355889314001,
+      "objective": 0.038793558893480254,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 11,
-      "objective": 0.03945464865751089,
+      "objective": 0.03945464865694819,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 12,
-      "objective": 0.03879355889321444,
+      "objective": 0.03879355889335944,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 13,
-      "objective": 0.03879355889336543,
+      "objective": 0.0387935588939338,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 14,
-      "objective": 0.03879355889321307,
+      "objective": 0.03879355889293326,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 15,
-      "objective": 0.038793558895152985,
+      "objective": 0.03879355889272115,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 16,
-      "objective": 0.03879355889267183,
+      "objective": 0.03879355889355428,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 17,
-      "objective": 0.038687803477932645,
+      "objective": 0.03868780348114801,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 18,
-      "objective": 0.03879355889385845,
+      "objective": 0.03879355889478647,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 19,
-      "objective": 0.03868780347841172,
+      "objective": 0.03868780347813762,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
@@ -2277,12 +2336,12 @@
    "gate": "G3 fits (best objective, convergence rate)",
    "dataset": "tgfb_net_small_k1_saturation",
    "status": "pass",
-   "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g3ptrf/tgfb_net_small_k1_saturation/g2_objective.json --summary <baselines>/tgfb_net_small_k1_saturation-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g3ptrf/tgfb_net_small_k1_saturation/fit.json --dataset tgfb_net_small_k1_saturation --out runs/g3ptrf/tgfb_net_small_k1_saturation/g3.json",
+   "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g3ptrf2/tgfb_net_small_k1_saturation/g2_objective.json --summary <baselines>/tgfb_net_small_k1_saturation-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g3ptrf2/tgfb_net_small_k1_saturation/fit.json --dataset tgfb_net_small_k1_saturation --out runs/g3ptrf2/tgfb_net_small_k1_saturation/g3.json",
    "scored_by": "PhosKinTime Problem.terms at rtol = atol = 1e-10 (0.7.4)",
    "best": {
-    "core": 0.041578405241219314,
+    "core": 0.04157840524102916,
     "ref": 0.04157844544197317,
-    "rel": -9.668652454219995e-07,
+    "rel": -9.668698187637048e-07,
     "pass": true
    },
    "rate": {
@@ -2448,140 +2507,140 @@
     "core": [
      {
       "start": 0,
-      "objective": 0.04157840527661293,
+      "objective": 0.04157840527982314,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 1,
-      "objective": 0.041578405247914264,
+      "objective": 0.04157840527549876,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 2,
-      "objective": 0.041578405280747945,
+      "objective": 0.041578405262758564,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 3,
-      "objective": 0.041578405300607274,
+      "objective": 0.041578405294070905,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 4,
-      "objective": 0.04157840527827466,
+      "objective": 0.04157840525428047,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 5,
-      "objective": 0.04157840525175369,
+      "objective": 0.041578405281246546,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 6,
-      "objective": 0.04157840526854267,
+      "objective": 0.041578405265439614,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 7,
-      "objective": 0.041578405282938054,
+      "objective": 0.04157840526703824,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 8,
-      "objective": 0.04157840525676925,
+      "objective": 0.041578405241050366,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 9,
-      "objective": 0.042246406606228436,
+      "objective": 0.04224640660643762,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 10,
-      "objective": 0.041578405241219314,
+      "objective": 0.04157840524102916,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 11,
-      "objective": 0.04224640660010725,
+      "objective": 0.042246406599736136,
       "reports_converged": true,
       "within_1e-6": false,
       "counts": false
      },
      {
       "start": 12,
-      "objective": 0.04157840527982751,
+      "objective": 0.04157840525856258,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 13,
-      "objective": 0.04157840528772862,
+      "objective": 0.041578405272497586,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 14,
-      "objective": 0.04157840526275751,
+      "objective": 0.04157840527995586,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 15,
-      "objective": 0.04157840526324652,
+      "objective": 0.041578405254089894,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 16,
-      "objective": 0.04157840528502277,
+      "objective": 0.04157840528258835,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 17,
-      "objective": 0.041578405246076845,
+      "objective": 0.04157840527856011,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 18,
-      "objective": 0.0415784052701298,
+      "objective": 0.04157840526099798,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
      },
      {
       "start": 19,
-      "objective": 0.04157840525145775,
+      "objective": 0.04157840525146808,
       "reports_converged": true,
       "within_1e-6": true,
       "counts": true
