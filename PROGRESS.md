@@ -85,6 +85,9 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
   - `5e0ceb9` eval_at as one concatenated tape (time tape, every block's value and post tapes; 41 calls -> 1).
     2,784.4M -> 2,753.4M; 1.134 -> 1.120 s.
   Since the wide code: 3,342.4M -> 2,753.4M (-17.6%); since before it 3,729.9M (-26.2%); wall 1.355 -> 1.120 s.
+  - `e876520` runs reuse finished runs' work buffers (Compiled's pool, `take_work`); safe because nothing reads a
+    buffer entry before writing it (NaN-filled buffers: all tests and fits identical; `tests/work_poison.rs`).
+    2,753.2M -> 2,689.4M Ir (-2.3%); wall not measured on an idle machine (load 43-49).
   - Review of 3eb237c..a87690f (2026-12-25): no high or medium finding; bits and every new unsafe precondition
     verified. Its low points done in `8c9fc30` (N bound of the small LU, JIT doc and dead shims, `lanes::runs_code`
     tested by `jit_switch`, MAX_PRED pinned, factor_dense assert; Ir unchanged) and `ff89323` (golden bit hashes,
