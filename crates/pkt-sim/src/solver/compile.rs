@@ -942,7 +942,7 @@ impl Compiled {
             }
             out
         };
-        Ok(Compiled {
+        let mut c = Compiled {
             ia_const_deps,
             regs,
             const_ids,
@@ -979,6 +979,7 @@ impl Compiled {
             const_tan_regs,
             stage_tan_zero,
             stage_const_tan,
+            tangent_reads: Vec::new(),
             init_jvp,
             ia_const_regs,
             ia_target_regs,
@@ -988,7 +989,9 @@ impl Compiled {
             block_of_state,
             const_reads_blocks,
             const_reads_init,
-        })
+        };
+        c.tangent_reads = c.tangent_reads();
+        Ok(c)
     }
 
 }

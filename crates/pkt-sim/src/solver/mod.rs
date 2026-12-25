@@ -284,6 +284,9 @@ pub struct Compiled {
     /// the constant assignments' tangent registers a stage reads before writing them (of `const_tan_regs`), restored
     /// per stage from the per-direction cache
     pub(crate) stage_const_tan: Vec<u32>,
+    /// the primal registers the tangent tapes read (copied from the one-lane run in the broadcast sensitivities),
+    /// computed once at compile time
+    pub(crate) tangent_reads: Vec<u32>,
     pub(crate) init_jvp: Vec<Ins>,
     /// the registers of the constants an initial assignment sets (in the start's order); their tangents follow the
     /// discrete variables' in the forward sensitivities
@@ -376,6 +379,15 @@ impl Compiled {
         m.insert("stage_tan_zero", self.stage_tan_zero.len());
         m.insert("stage_const_tan", self.stage_const_tan.len());
         m.insert("const_tan", self.const_tan_regs.len());
+        let mut stage: std::collections::HashSet<u32> = std::collections::HashSet::new();
+        for t in std::iter::once(&self.time_var_jvp).chain(self.blocks.iter().flat_map(|b| [&b.val_jvp, &b.post_jvp])) {
+            for i in t {
+                stage.extend([i.a, i.b, i.c, i.d]);
+            }
+        }
+        m.insert("stage_registers", stage.len());
+        let ins: usize = std::iter::once(&self.time_var_jvp).chain(self.blocks.iter().flat_map(|b| [&b.val_jvp, &b.post_jvp])).map(|t| t.len()).sum();
+        m.insert("stage_instructions", ins);
         m.insert("registers", self.regs.n as usize);
         m
     }
