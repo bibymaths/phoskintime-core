@@ -1,0 +1,2593 @@
+{
+ "gate": "G3 fits with --optimizer ptrf (informs the optimizer default, not the gate of the default)",
+ "optimizer": "ptrf (pkt-trf, dense path)",
+ "core_commit": "2b8f06d",
+ "core_binary_sha256": "eebde2d59655f2dbcc9e742dba91c870d96f0a6124d00cc7023063d103f7ab0f",
+ "command": "runs/g3ptrf/run_all.sh: PKTCORE_FIT=runs/g3ptrf/pktcore-fit-2b8f06d PKTCORE_FIT_ARGS='--optimizer ptrf' G23_SKIP_JAC=1 G23_WORK=runs/g3ptrf/<name> gates/g23_dataset.sh <baselines>/<name>-v0.7.4 <name> 16",
+ "status": "fail",
+ "summary": {
+  "tgfb_net_small_k1s10": {
+   "status": "pass",
+   "best_rel": -7.542608226884795e-08,
+   "rate_core": 1.0,
+   "rate_ref": 0.9
+  },
+  "tgfb_net_small_k1s10_sequential": {
+   "status": "pass",
+   "best_rel": -7.542608226884795e-08,
+   "rate_core": 1.0,
+   "rate_ref": 0.9
+  },
+  "tgfb_net_small_k1s10_combinatorial": {
+   "status": "pass",
+   "best_rel": -7.658822820388878e-08,
+   "rate_core": 1.0,
+   "rate_ref": 0.85
+  },
+  "tgfb_net_small_k1s10_saturation": {
+   "status": "pass",
+   "best_rel": -4.419502009911369e-07,
+   "rate_core": 1.0,
+   "rate_ref": 0.15
+  },
+  "tgfb_net_small_k1": {
+   "status": "pass",
+   "best_rel": -5.896298127527899e-08,
+   "rate_core": 0.45,
+   "rate_ref": 0.35
+  },
+  "tgfb_net_small_k1_combinatorial": {
+   "status": "fail",
+   "best_rel": -7.872834795197292e-08,
+   "rate_core": 0.3,
+   "rate_ref": 0.35
+  },
+  "tgfb_net_small_k1_sequential": {
+   "status": "pass",
+   "best_rel": -4.3284296924461785e-08,
+   "rate_core": 0.3,
+   "rate_ref": 0.25
+  },
+  "tgfb_net_small_k1_saturation": {
+   "status": "pass",
+   "best_rel": -9.668652454219995e-07,
+   "rate_core": 0.9,
+   "rate_ref": 0.1
+  }
+ },
+ "datasets": {
+  "tgfb_net_small_k1s10": {
+   "gate": "G3 fits (best objective, convergence rate)",
+   "dataset": "tgfb_net_small_k1s10",
+   "status": "pass",
+   "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g3ptrf/tgfb_net_small_k1s10/g2_objective.json --summary <baselines>/tgfb_net_small_k1s10-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g3ptrf/tgfb_net_small_k1s10/fit.json --dataset tgfb_net_small_k1s10 --out runs/g3ptrf/tgfb_net_small_k1s10/g3.json",
+   "scored_by": "PhosKinTime Problem.terms at rtol = atol = 1e-10 (0.7.4)",
+   "best": {
+    "core": 0.035769000973662354,
+    "ref": 0.03576900367157817,
+    "rel": -7.542608226884795e-08,
+    "pass": true
+   },
+   "rate": {
+    "core": 1.0,
+    "ref": 0.9,
+    "pass": true
+   },
+   "core_status_counts": {
+    "converged": 20
+   },
+   "ref_status_counts": {
+    "budget_exhausted": 1,
+    "converged": 19
+   },
+   "not_run": [
+    "fitted parameters (identifiability)",
+    "profiles",
+    "Laplace",
+    "MCMC"
+   ],
+   "starts": {
+    "ref": [
+     {
+      "start": 0,
+      "objective": 0.03576900386486946,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 1,
+      "objective": 0.03576900375035681,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 2,
+      "objective": 0.03576900371153371,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 3,
+      "objective": 0.03576900390938146,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 4,
+      "objective": 0.03576900383699793,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 5,
+      "objective": 0.03576900419716576,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 6,
+      "objective": 0.03576900413795643,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 7,
+      "objective": 0.03576900375182915,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 8,
+      "objective": 0.03576900421146575,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 9,
+      "objective": 0.03576900420059959,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 10,
+      "objective": 0.035769003966965564,
+      "reports_converged": false,
+      "within_1e-6": true,
+      "counts": false
+     },
+     {
+      "start": 11,
+      "objective": 0.03576900390408733,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 12,
+      "objective": 0.03576900386469924,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 13,
+      "objective": 0.03576900367157817,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 14,
+      "objective": 0.03576900411958944,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 15,
+      "objective": 0.0357690037515908,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 16,
+      "objective": 0.035769003957909384,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 17,
+      "objective": 0.03576900376577169,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 18,
+      "objective": 0.035769147810803925,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 19,
+      "objective": 0.03576900390640606,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     }
+    ],
+    "core": [
+     {
+      "start": 0,
+      "objective": 0.03576900098530493,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 1,
+      "objective": 0.03576900098079182,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 2,
+      "objective": 0.035769000981990144,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 3,
+      "objective": 0.035769000984548285,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 4,
+      "objective": 0.03576900097694208,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 5,
+      "objective": 0.035769000984482435,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 6,
+      "objective": 0.03576900097793249,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 7,
+      "objective": 0.035769000983357606,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 8,
+      "objective": 0.03576900097948873,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 9,
+      "objective": 0.035769000984921834,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 10,
+      "objective": 0.035769000978023234,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 11,
+      "objective": 0.03576900097942297,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 12,
+      "objective": 0.03576900098014106,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 13,
+      "objective": 0.035769000982232055,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 14,
+      "objective": 0.0357690009790197,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 15,
+      "objective": 0.03576900098128214,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 16,
+      "objective": 0.035769000985183805,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 17,
+      "objective": 0.035769000973662354,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 18,
+      "objective": 0.03576900097963918,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 19,
+      "objective": 0.03576900097861845,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     }
+    ]
+   }
+  },
+  "tgfb_net_small_k1s10_sequential": {
+   "gate": "G3 fits (best objective, convergence rate)",
+   "dataset": "tgfb_net_small_k1s10_sequential",
+   "status": "pass",
+   "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g3ptrf/tgfb_net_small_k1s10_sequential/g2_objective.json --summary <baselines>/tgfb_net_small_k1s10_sequential-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g3ptrf/tgfb_net_small_k1s10_sequential/fit.json --dataset tgfb_net_small_k1s10_sequential --out runs/g3ptrf/tgfb_net_small_k1s10_sequential/g3.json",
+   "scored_by": "PhosKinTime Problem.terms at rtol = atol = 1e-10 (0.7.4)",
+   "best": {
+    "core": 0.035769000973662354,
+    "ref": 0.03576900367157817,
+    "rel": -7.542608226884795e-08,
+    "pass": true
+   },
+   "rate": {
+    "core": 1.0,
+    "ref": 0.9,
+    "pass": true
+   },
+   "core_status_counts": {
+    "converged": 20
+   },
+   "ref_status_counts": {
+    "budget_exhausted": 1,
+    "converged": 19
+   },
+   "not_run": [
+    "fitted parameters (identifiability)",
+    "profiles",
+    "Laplace",
+    "MCMC"
+   ],
+   "starts": {
+    "ref": [
+     {
+      "start": 0,
+      "objective": 0.03576900386486946,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 1,
+      "objective": 0.03576900375035681,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 2,
+      "objective": 0.03576900371153371,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 3,
+      "objective": 0.03576900390938146,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 4,
+      "objective": 0.03576900383699793,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 5,
+      "objective": 0.03576900419716576,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 6,
+      "objective": 0.03576900413795643,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 7,
+      "objective": 0.03576900375182915,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 8,
+      "objective": 0.03576900421146575,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 9,
+      "objective": 0.03576900420059959,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 10,
+      "objective": 0.035769003966965564,
+      "reports_converged": false,
+      "within_1e-6": true,
+      "counts": false
+     },
+     {
+      "start": 11,
+      "objective": 0.03576900390408733,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 12,
+      "objective": 0.03576900386469924,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 13,
+      "objective": 0.03576900367157817,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 14,
+      "objective": 0.03576900411958944,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 15,
+      "objective": 0.0357690037515908,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 16,
+      "objective": 0.035769003957909384,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 17,
+      "objective": 0.03576900376577169,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 18,
+      "objective": 0.035769147810803925,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 19,
+      "objective": 0.03576900390640606,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     }
+    ],
+    "core": [
+     {
+      "start": 0,
+      "objective": 0.03576900098530493,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 1,
+      "objective": 0.03576900098079182,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 2,
+      "objective": 0.035769000981990144,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 3,
+      "objective": 0.035769000984548285,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 4,
+      "objective": 0.03576900097694208,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 5,
+      "objective": 0.035769000984482435,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 6,
+      "objective": 0.03576900097793249,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 7,
+      "objective": 0.035769000983357606,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 8,
+      "objective": 0.03576900097948873,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 9,
+      "objective": 0.035769000984921834,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 10,
+      "objective": 0.035769000978023234,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 11,
+      "objective": 0.03576900097942297,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 12,
+      "objective": 0.03576900098014106,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 13,
+      "objective": 0.035769000982232055,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 14,
+      "objective": 0.0357690009790197,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 15,
+      "objective": 0.03576900098128214,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 16,
+      "objective": 0.035769000985183805,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 17,
+      "objective": 0.035769000973662354,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 18,
+      "objective": 0.03576900097963918,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 19,
+      "objective": 0.03576900097861845,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     }
+    ]
+   }
+  },
+  "tgfb_net_small_k1s10_combinatorial": {
+   "gate": "G3 fits (best objective, convergence rate)",
+   "dataset": "tgfb_net_small_k1s10_combinatorial",
+   "status": "pass",
+   "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g3ptrf/tgfb_net_small_k1s10_combinatorial/g2_objective.json --summary <baselines>/tgfb_net_small_k1s10_combinatorial-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g3ptrf/tgfb_net_small_k1s10_combinatorial/fit.json --dataset tgfb_net_small_k1s10_combinatorial --out runs/g3ptrf/tgfb_net_small_k1s10_combinatorial/g3.json",
+   "scored_by": "PhosKinTime Problem.terms at rtol = atol = 1e-10 (0.7.4)",
+   "best": {
+    "core": 0.03576900097360772,
+    "ref": 0.035769003713092336,
+    "rel": -7.658822820388878e-08,
+    "pass": true
+   },
+   "rate": {
+    "core": 1.0,
+    "ref": 0.85,
+    "pass": true
+   },
+   "core_status_counts": {
+    "converged": 20
+   },
+   "ref_status_counts": {
+    "converged": 20
+   },
+   "not_run": [
+    "fitted parameters (identifiability)",
+    "profiles",
+    "Laplace",
+    "MCMC"
+   ],
+   "starts": {
+    "ref": [
+     {
+      "start": 0,
+      "objective": 0.0357690037711172,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 1,
+      "objective": 0.03576900450151298,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 2,
+      "objective": 0.0357690042587344,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 3,
+      "objective": 0.03576900414406479,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 4,
+      "objective": 0.035769003713092336,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 5,
+      "objective": 0.035769004663926136,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 6,
+      "objective": 0.03576917262691617,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 7,
+      "objective": 0.03576900389404753,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 8,
+      "objective": 0.03576900393806093,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 9,
+      "objective": 0.03576900382690315,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 10,
+      "objective": 0.03576915215326623,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 11,
+      "objective": 0.0357691595516138,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 12,
+      "objective": 0.0357690037721791,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 13,
+      "objective": 0.03576900389087428,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 14,
+      "objective": 0.03576900460985035,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 15,
+      "objective": 0.03576900435328715,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 16,
+      "objective": 0.035769003723409895,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 17,
+      "objective": 0.03576900457836534,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 18,
+      "objective": 0.03576900407197323,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 19,
+      "objective": 0.035769004018908195,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     }
+    ],
+    "core": [
+     {
+      "start": 0,
+      "objective": 0.03576900098538219,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 1,
+      "objective": 0.03576900098058294,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 2,
+      "objective": 0.03576900098194286,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 3,
+      "objective": 0.03576900098468702,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 4,
+      "objective": 0.03576900097687217,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 5,
+      "objective": 0.03576900098453979,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 6,
+      "objective": 0.03576900097777269,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 7,
+      "objective": 0.03576900098333058,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 8,
+      "objective": 0.03576900097802869,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 9,
+      "objective": 0.03576900098427538,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 10,
+      "objective": 0.03576900097795942,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 11,
+      "objective": 0.03576900097939857,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 12,
+      "objective": 0.03576900098002864,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 13,
+      "objective": 0.03576900098031632,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 14,
+      "objective": 0.03576900097896751,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 15,
+      "objective": 0.03576900098147377,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 16,
+      "objective": 0.03576900098498797,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 17,
+      "objective": 0.03576900097360772,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 18,
+      "objective": 0.03576900097953877,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 19,
+      "objective": 0.03576900097861206,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     }
+    ]
+   }
+  },
+  "tgfb_net_small_k1s10_saturation": {
+   "gate": "G3 fits (best objective, convergence rate)",
+   "dataset": "tgfb_net_small_k1s10_saturation",
+   "status": "pass",
+   "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g3ptrf/tgfb_net_small_k1s10_saturation/g2_objective.json --summary <baselines>/tgfb_net_small_k1s10_saturation-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g3ptrf/tgfb_net_small_k1s10_saturation/fit.json --dataset tgfb_net_small_k1s10_saturation --out runs/g3ptrf/tgfb_net_small_k1s10_saturation/g3.json",
+   "scored_by": "PhosKinTime Problem.terms at rtol = atol = 1e-10 (0.7.4)",
+   "best": {
+    "core": 0.03944470142341251,
+    "ref": 0.03944471885601394,
+    "rel": -4.419502009911369e-07,
+    "pass": true
+   },
+   "rate": {
+    "core": 1.0,
+    "ref": 0.15,
+    "pass": true
+   },
+   "core_status_counts": {
+    "converged": 19,
+    "xtol": 1
+   },
+   "ref_status_counts": {
+    "converged": 20
+   },
+   "not_run": [
+    "fitted parameters (identifiability)",
+    "profiles",
+    "Laplace",
+    "MCMC"
+   ],
+   "starts": {
+    "ref": [
+     {
+      "start": 0,
+      "objective": 0.03944474298309603,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 1,
+      "objective": 0.03944482128428147,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 2,
+      "objective": 0.03944498313324054,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 3,
+      "objective": 0.039444808999529804,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 4,
+      "objective": 0.03944508175977041,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 5,
+      "objective": 0.039444729263815405,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 6,
+      "objective": 0.03944479149251627,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 7,
+      "objective": 0.03944482792455353,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 8,
+      "objective": 0.03944471885601394,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 9,
+      "objective": 0.03944485944941634,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 10,
+      "objective": 0.03944515930454986,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 11,
+      "objective": 0.03944482983182589,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 12,
+      "objective": 0.03944518611587147,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 13,
+      "objective": 0.03944479941789616,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 14,
+      "objective": 0.03944500675311016,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 15,
+      "objective": 0.03944494782415489,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 16,
+      "objective": 0.039444981483917195,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 17,
+      "objective": 0.039444813097421004,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 18,
+      "objective": 0.03944481552241639,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 19,
+      "objective": 0.03944489681049033,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     }
+    ],
+    "core": [
+     {
+      "start": 0,
+      "objective": 0.03944470142352149,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 1,
+      "objective": 0.03944470142360518,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 2,
+      "objective": 0.03944470142341251,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 3,
+      "objective": 0.03944470142349911,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 4,
+      "objective": 0.039444701423475274,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 5,
+      "objective": 0.03944470142349756,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 6,
+      "objective": 0.03944470142347595,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 7,
+      "objective": 0.0394447014234386,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 8,
+      "objective": 0.03944470142349352,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 9,
+      "objective": 0.039444701423485225,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 10,
+      "objective": 0.039444701423460925,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 11,
+      "objective": 0.03944470142368953,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 12,
+      "objective": 0.039444701423461695,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 13,
+      "objective": 0.03944470142368628,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 14,
+      "objective": 0.039444701423564286,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 15,
+      "objective": 0.03944470142347799,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 16,
+      "objective": 0.03944470142353433,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 17,
+      "objective": 0.039444701423465636,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 18,
+      "objective": 0.03944470142363009,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 19,
+      "objective": 0.03944470142342976,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     }
+    ]
+   }
+  },
+  "tgfb_net_small_k1": {
+   "gate": "G3 fits (best objective, convergence rate)",
+   "dataset": "tgfb_net_small_k1",
+   "status": "pass",
+   "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g3ptrf/tgfb_net_small_k1/g2_objective.json --summary <baselines>/tgfb_net_small_k1-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g3ptrf/tgfb_net_small_k1/fit.json --dataset tgfb_net_small_k1 --out runs/g3ptrf/tgfb_net_small_k1/g3.json",
+   "scored_by": "PhosKinTime Problem.terms at rtol = atol = 1e-10 (0.7.4)",
+   "best": {
+    "core": 0.03508102359579168,
+    "ref": 0.03508102566427354,
+    "rel": -5.896298127527899e-08,
+    "pass": true
+   },
+   "rate": {
+    "core": 0.45,
+    "ref": 0.35,
+    "pass": true
+   },
+   "core_status_counts": {
+    "converged": 20
+   },
+   "ref_status_counts": {
+    "converged": 20
+   },
+   "not_run": [
+    "fitted parameters (identifiability)",
+    "profiles",
+    "Laplace",
+    "MCMC"
+   ],
+   "starts": {
+    "ref": [
+     {
+      "start": 0,
+      "objective": 0.03508102699370011,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 1,
+      "objective": 0.03508102656157242,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 2,
+      "objective": 0.035081027627745995,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 3,
+      "objective": 0.035081025950943444,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 4,
+      "objective": 0.03524256156087662,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 5,
+      "objective": 0.03524259307543841,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 6,
+      "objective": 0.0352425256041782,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 7,
+      "objective": 0.03508102727275023,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 8,
+      "objective": 0.03524256505951684,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 9,
+      "objective": 0.03589114793852519,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 10,
+      "objective": 0.03524252506586841,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 11,
+      "objective": 0.03524271175402452,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 12,
+      "objective": 0.03524253845453008,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 13,
+      "objective": 0.03508102566427354,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 14,
+      "objective": 0.03524254280406292,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 15,
+      "objective": 0.03524252492442335,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 16,
+      "objective": 0.03524255300080041,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 17,
+      "objective": 0.03508102710985185,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 18,
+      "objective": 0.035242556830507296,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 19,
+      "objective": 0.035242636763066555,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     }
+    ],
+    "core": [
+     {
+      "start": 0,
+      "objective": 0.03508102359579834,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 1,
+      "objective": 0.035242521609099686,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 2,
+      "objective": 0.03508102359597214,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 3,
+      "objective": 0.03508102359585308,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 4,
+      "objective": 0.035242521609153275,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 5,
+      "objective": 0.03524252160910533,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 6,
+      "objective": 0.035242521609115715,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 7,
+      "objective": 0.035242521609092435,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 8,
+      "objective": 0.03524252160916849,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 9,
+      "objective": 0.03589114439326112,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 10,
+      "objective": 0.03508102359579168,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 11,
+      "objective": 0.035891144393289526,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 12,
+      "objective": 0.03524252160912942,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 13,
+      "objective": 0.035081023595832456,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 14,
+      "objective": 0.03524252160906521,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 15,
+      "objective": 0.03508102359594656,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 16,
+      "objective": 0.03508102359580348,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 17,
+      "objective": 0.035081023596011555,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 18,
+      "objective": 0.03508102359597825,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 19,
+      "objective": 0.03524252160911291,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     }
+    ]
+   }
+  },
+  "tgfb_net_small_k1_combinatorial": {
+   "gate": "G3 fits (best objective, convergence rate)",
+   "dataset": "tgfb_net_small_k1_combinatorial",
+   "status": "fail",
+   "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g3ptrf/tgfb_net_small_k1_combinatorial/g2_objective.json --summary <baselines>/tgfb_net_small_k1_combinatorial-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g3ptrf/tgfb_net_small_k1_combinatorial/fit.json --dataset tgfb_net_small_k1_combinatorial --out runs/g3ptrf/tgfb_net_small_k1_combinatorial/g3.json",
+   "scored_by": "PhosKinTime Problem.terms at rtol = atol = 1e-10 (0.7.4)",
+   "best": {
+    "core": 0.035290397676200756,
+    "ref": 0.035290400454555684,
+    "rel": -7.872834795197292e-08,
+    "pass": true
+   },
+   "rate": {
+    "core": 0.3,
+    "ref": 0.35,
+    "pass": false
+   },
+   "core_status_counts": {
+    "converged": 19,
+    "xtol": 1
+   },
+   "ref_status_counts": {
+    "converged": 20
+   },
+   "not_run": [
+    "fitted parameters (identifiability)",
+    "profiles",
+    "Laplace",
+    "MCMC"
+   ],
+   "starts": {
+    "ref": [
+     {
+      "start": 0,
+      "objective": 0.035290400556889916,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 1,
+      "objective": 0.03545127667179315,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 2,
+      "objective": 0.0352904017401801,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 3,
+      "objective": 0.035290400471474484,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 4,
+      "objective": 0.03545127688247215,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 5,
+      "objective": 0.03545127661901523,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 6,
+      "objective": 0.03529040167876127,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 7,
+      "objective": 0.035290400454555684,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 8,
+      "objective": 0.035451276532347316,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 9,
+      "objective": 0.0361008357990453,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 10,
+      "objective": 0.035290400739598465,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 11,
+      "objective": 0.03610083587711567,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 12,
+      "objective": 0.03545127691654141,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 13,
+      "objective": 0.035290400649213335,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 14,
+      "objective": 0.03545127611314562,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 15,
+      "objective": 0.03545127723446338,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 16,
+      "objective": 0.03545127698409522,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 17,
+      "objective": 0.035939558023496486,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 18,
+      "objective": 0.03545127645125055,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 19,
+      "objective": 0.03545127643593113,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     }
+    ],
+    "core": [
+     {
+      "start": 0,
+      "objective": 0.03545127308268282,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 1,
+      "objective": 0.035451273082617606,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 2,
+      "objective": 0.035451273082619375,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 3,
+      "objective": 0.03529039767628558,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 4,
+      "objective": 0.03545127308275712,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 5,
+      "objective": 0.03545127308268046,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 6,
+      "objective": 0.0354512730826208,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 7,
+      "objective": 0.03529039767641779,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 8,
+      "objective": 0.03545127308269403,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 9,
+      "objective": 0.03610083254503992,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 10,
+      "objective": 0.035290397676564535,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 11,
+      "objective": 0.036100832544489814,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 12,
+      "objective": 0.03545127308276349,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 13,
+      "objective": 0.035451273082654326,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 14,
+      "objective": 0.035451273082669245,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 15,
+      "objective": 0.035451273082623906,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 16,
+      "objective": 0.0354512730827066,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 17,
+      "objective": 0.035290397676200756,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 18,
+      "objective": 0.035290397676295805,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 19,
+      "objective": 0.03529039767626287,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     }
+    ]
+   }
+  },
+  "tgfb_net_small_k1_sequential": {
+   "gate": "G3 fits (best objective, convergence rate)",
+   "dataset": "tgfb_net_small_k1_sequential",
+   "status": "pass",
+   "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g3ptrf/tgfb_net_small_k1_sequential/g2_objective.json --summary <baselines>/tgfb_net_small_k1_sequential-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g3ptrf/tgfb_net_small_k1_sequential/fit.json --dataset tgfb_net_small_k1_sequential --out runs/g3ptrf/tgfb_net_small_k1_sequential/g3.json",
+   "scored_by": "PhosKinTime Problem.terms at rtol = atol = 1e-10 (0.7.4)",
+   "best": {
+    "core": 0.038687803477553184,
+    "ref": 0.03868780515212763,
+    "rel": -4.3284296924461785e-08,
+    "pass": true
+   },
+   "rate": {
+    "core": 0.3,
+    "ref": 0.25,
+    "pass": true
+   },
+   "core_status_counts": {
+    "converged": 19,
+    "xtol": 1
+   },
+   "ref_status_counts": {
+    "converged": 20
+   },
+   "not_run": [
+    "fitted parameters (identifiability)",
+    "profiles",
+    "Laplace",
+    "MCMC"
+   ],
+   "starts": {
+    "ref": [
+     {
+      "start": 0,
+      "objective": 0.03868780775889618,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 1,
+      "objective": 0.038793565195677775,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 2,
+      "objective": 0.038793562130533414,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 3,
+      "objective": 0.03879356466077823,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 4,
+      "objective": 0.038793566987016345,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 5,
+      "objective": 0.03879356152758747,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 6,
+      "objective": 0.038793564492395016,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 7,
+      "objective": 0.03868780515212763,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 8,
+      "objective": 0.038687805920392684,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 9,
+      "objective": 0.03945465070916611,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 10,
+      "objective": 0.0387935619525062,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 11,
+      "objective": 0.03945465041067406,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 12,
+      "objective": 0.03879356228767133,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 13,
+      "objective": 0.03868780968840045,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 14,
+      "objective": 0.03879356799611131,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 15,
+      "objective": 0.03879356183320966,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 16,
+      "objective": 0.03879356224527511,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 17,
+      "objective": 0.03868780642844766,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 18,
+      "objective": 0.03879356098822345,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 19,
+      "objective": 0.038793562215583256,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     }
+    ],
+    "core": [
+     {
+      "start": 0,
+      "objective": 0.038687803479985426,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 1,
+      "objective": 0.03879355889344727,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 2,
+      "objective": 0.03868780347782899,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 3,
+      "objective": 0.038687803477553184,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 4,
+      "objective": 0.038793558895481285,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 5,
+      "objective": 0.038793558893460145,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 6,
+      "objective": 0.03879355889298044,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 7,
+      "objective": 0.038687803479017895,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 8,
+      "objective": 0.03879355889360615,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 9,
+      "objective": 0.03945464865781866,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 10,
+      "objective": 0.03879355889314001,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 11,
+      "objective": 0.03945464865751089,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 12,
+      "objective": 0.03879355889321444,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 13,
+      "objective": 0.03879355889336543,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 14,
+      "objective": 0.03879355889321307,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 15,
+      "objective": 0.038793558895152985,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 16,
+      "objective": 0.03879355889267183,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 17,
+      "objective": 0.038687803477932645,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 18,
+      "objective": 0.03879355889385845,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 19,
+      "objective": 0.03868780347841172,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     }
+    ]
+   }
+  },
+  "tgfb_net_small_k1_saturation": {
+   "gate": "G3 fits (best objective, convergence rate)",
+   "dataset": "tgfb_net_small_k1_saturation",
+   "status": "pass",
+   "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g3ptrf/tgfb_net_small_k1_saturation/g2_objective.json --summary <baselines>/tgfb_net_small_k1_saturation-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g3ptrf/tgfb_net_small_k1_saturation/fit.json --dataset tgfb_net_small_k1_saturation --out runs/g3ptrf/tgfb_net_small_k1_saturation/g3.json",
+   "scored_by": "PhosKinTime Problem.terms at rtol = atol = 1e-10 (0.7.4)",
+   "best": {
+    "core": 0.041578405241219314,
+    "ref": 0.04157844544197317,
+    "rel": -9.668652454219995e-07,
+    "pass": true
+   },
+   "rate": {
+    "core": 0.9,
+    "ref": 0.1,
+    "pass": true
+   },
+   "core_status_counts": {
+    "converged": 20
+   },
+   "ref_status_counts": {
+    "converged": 20
+   },
+   "not_run": [
+    "fitted parameters (identifiability)",
+    "profiles",
+    "Laplace",
+    "MCMC"
+   ],
+   "starts": {
+    "ref": [
+     {
+      "start": 0,
+      "objective": 0.04157844544197317,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 1,
+      "objective": 0.041579394446279276,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 2,
+      "objective": 0.04157919118266778,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 3,
+      "objective": 0.04157930297500305,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 4,
+      "objective": 0.041578816168781826,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 5,
+      "objective": 0.041579211565141286,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 6,
+      "objective": 0.04157898267150756,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 7,
+      "objective": 0.041578446001407456,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 8,
+      "objective": 0.041578861781368395,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 9,
+      "objective": 0.04224683378126954,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 10,
+      "objective": 0.041578549691424695,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 11,
+      "objective": 0.042246589938914454,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 12,
+      "objective": 0.041580134576958076,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 13,
+      "objective": 0.04157890988940886,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 14,
+      "objective": 0.04157861301717958,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 15,
+      "objective": 0.0415794035053332,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 16,
+      "objective": 0.04157949380599508,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 17,
+      "objective": 0.041579317097440734,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 18,
+      "objective": 0.04157850612206685,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 19,
+      "objective": 0.041578502955030426,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     }
+    ],
+    "core": [
+     {
+      "start": 0,
+      "objective": 0.04157840527661293,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 1,
+      "objective": 0.041578405247914264,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 2,
+      "objective": 0.041578405280747945,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 3,
+      "objective": 0.041578405300607274,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 4,
+      "objective": 0.04157840527827466,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 5,
+      "objective": 0.04157840525175369,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 6,
+      "objective": 0.04157840526854267,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 7,
+      "objective": 0.041578405282938054,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 8,
+      "objective": 0.04157840525676925,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 9,
+      "objective": 0.042246406606228436,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 10,
+      "objective": 0.041578405241219314,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 11,
+      "objective": 0.04224640660010725,
+      "reports_converged": true,
+      "within_1e-6": false,
+      "counts": false
+     },
+     {
+      "start": 12,
+      "objective": 0.04157840527982751,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 13,
+      "objective": 0.04157840528772862,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 14,
+      "objective": 0.04157840526275751,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 15,
+      "objective": 0.04157840526324652,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 16,
+      "objective": 0.04157840528502277,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 17,
+      "objective": 0.041578405246076845,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 18,
+      "objective": 0.0415784052701298,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     },
+     {
+      "start": 19,
+      "objective": 0.04157840525145775,
+      "reports_converged": true,
+      "within_1e-6": true,
+      "counts": true
+     }
+    ]
+   }
+  }
+ }
+}
