@@ -200,6 +200,12 @@ pub fn simulate(
     o: &SimOptions,
 ) -> Result<Vec<Trajectory>, CoreError> {
     check_x(p, x, "x")?;
+    if let Some(t) = times {
+        // the solver's own check (sorted, not before t0) lets NaN and infinities through
+        if let Some((i, v)) = t.iter().enumerate().find(|(_, v)| !v.is_finite()) {
+            return Err(CoreError::Input(format!("output time times[{i}] = {v:?} is not finite")));
+        }
+    }
     let sel = selection_registers(p, selections)?;
     let all: Vec<usize> = (0..p.experiments.len()).collect();
     let which = experiments.unwrap_or(&all);

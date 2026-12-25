@@ -1,45 +1,132 @@
 """``phoskintime_core.backend``: the sbmlsim problem surface PhosKinTime calls, on invented problems: the same numbers
-as the compiled module, the objective's rows, settings in sbmlsim's shape, failed simulations, starts, fits, Fisher
-and Laplace with sbmlsim's arguments, SciPy's least squares on it (as PhosKinTime's SciPy engine calls it)."""
+as the compiled module, the objective's rows, settings in sbmlsim's shape (stand-ins with the attribute structure of
+sbmlsim 0.84.0's ``FitSettings``; sbmlsim itself is not imported), failed simulations as sbmlsim makes them, the
+search scales, starts, fits, Fisher and Laplace with sbmlsim's arguments, SciPy's least squares on it (as
+PhosKinTime's SciPy engine calls it)."""
 from __future__ import annotations
 
 import dataclasses
 import enum
 import json
+import math
 import pickle
+from collections.abc import Mapping
+from typing import Any
 
 import numpy as np
 import pytest
 
 import phoskintime_core
 from phoskintime_core import _core, backend
-from phoskintime_core.backend import CoreProblem, Settings, load_core
-from conftest import TRUE, hexes, x_of
+from phoskintime_core.backend import FAILED_RESIDUAL, CoreProblem, Settings, load_core, sbmlsim_scales
+from conftest import BLOWUP_DATA, TRUE, blowup_document, decay_document, hexes, x_of
 
 X = x_of(0.6, 0.4, 1.8)
 
 
-class Objective(enum.Enum):
-    """A stand-in for sbmlsim's option enums (only the member names are read)."""
+# --- stand-ins with the structure of sbmlsim 0.84.0's options (sbmlsim.fit.options, sbmlsim.model.tolerances) ------
+class ResidualType(enum.Enum):
+    ABSOLUTE = 1
+    NORMALIZED = 2
+    ABSOLUTE_TO_BASELINE = 3
+    NORMALIZED_TO_BASELINE = 4
 
+
+class ParameterScaleType(enum.Enum):
+    LINEAR = 1
+    LOG = 2
+    LOG10 = 3
+
+
+class LossFunctionType(enum.Enum):
+    LINEAR = 1
+    SOFT_L1 = 2
+    CAUCHY = 3
+    ARCTAN = 4
+
+
+class WeightingCurvesType(enum.Enum):
+    MAPPING = 1
+    POINTS = 2
+
+
+class WeightingPointsType(enum.Enum):
+    NO_WEIGHTING = 1
+    ERROR_WEIGHTING = 2
+
+
+class CountWeightingType(enum.StrEnum):
+    ROW = "row"
+    SMALLEST = "smallest"
+
+
+class DataAtChangeType(enum.StrEnum):
+    BEFORE = "before"
+    AFTER = "after"
+
+
+class ObjectiveType(enum.StrEnum):
+    LEAST_SQUARES = "least_squares"
     LIKELIHOOD = "likelihood"
     POSTERIOR = "posterior"
 
 
-class Loss(enum.Enum):
-    LINEAR = "linear"
-    SOFT_L1 = "soft_l1"
+class SamplingType(enum.Enum):
+    LOGUNIFORM = 1
+    UNIFORM = 2
+    LOGUNIFORM_LHS = 3
+    UNIFORM_LHS = 4
+    START = 5
 
 
-@dataclasses.dataclass
-class FitSettingsLike:
-    """The fields of sbmlsim's FitSettings PhosKinTime sets (a stand-in; sbmlsim is not a dependency here)."""
+@dataclasses.dataclass(frozen=True)
+class AbsoluteTolerance:
+    amount: float = 1e-10
+    concentration: float = 1e-10
+    other: float = 1e-10
+    ids: Mapping[str, float] | tuple = ()
+    relative: float | None = None
+    scales: Mapping[str, float] | tuple = ()
 
-    objective: Objective = Objective.POSTERIOR
+    def __post_init__(self) -> None:
+        for name in ("ids", "scales"):
+            object.__setattr__(self, name, tuple(sorted(dict(getattr(self, name)).items())))
+
+    @classmethod
+    def of(cls, value: Any) -> "AbsoluteTolerance":
+        return value if isinstance(value, AbsoluteTolerance) else cls(float(value), float(value), float(value))
+
+
+@dataclasses.dataclass(frozen=True)
+class FitSettings:
+    """sbmlsim's ``FitSettings``: its fields, defaults and the normalization of its ``__post_init__``."""
+
+    residual: ResidualType = ResidualType.ABSOLUTE
+    parameter_scale: ParameterScaleType = ParameterScaleType.LOG10
+    loss_function: LossFunctionType = LossFunctionType.LINEAR
+    weighting_curves: Any = dataclasses.field(default_factory=tuple)
+    weighting_points: WeightingPointsType = WeightingPointsType.NO_WEIGHTING
     relative_tolerance: float = 1e-6
-    absolute_tolerance: float = 1e-8
-    loss_function: Loss = Loss.LINEAR
-    residual: str = "ABSOLUTE"
+    absolute_tolerance: Any = 1e-10
+    initial_time_step: float = 0.0
+    data_at_change: DataAtChangeType = DataAtChangeType.BEFORE
+    objective: ObjectiveType = ObjectiveType.LEAST_SQUARES
+    count_weighting: CountWeightingType = CountWeightingType.ROW
+    error_model: Any = None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "objective", ObjectiveType(self.objective))
+        object.__setattr__(self, "weighting_curves", tuple(self.weighting_curves))
+        object.__setattr__(self, "absolute_tolerance", AbsoluteTolerance.of(self.absolute_tolerance))
+        object.__setattr__(self, "data_at_change", DataAtChangeType(self.data_at_change))
+        object.__setattr__(self, "count_weighting", CountWeightingType(self.count_weighting))
+
+
+def from_petab_settings(**changes) -> FitSettings:
+    """The settings sbmlsim's PEtab v2 reader gives a problem without its extension (priors: the posterior), changed
+    as PhosKinTime changes them (``dataclasses.replace``)."""
+    s = FitSettings(data_at_change=DataAtChangeType.AFTER, objective=ObjectiveType.POSTERIOR)
+    return dataclasses.replace(s, **changes)
 
 
 @dataclasses.dataclass
@@ -55,6 +142,11 @@ def problem(decay_file) -> CoreProblem:
     return p
 
 
+@pytest.fixture()
+def blowup() -> CoreProblem:
+    return load_core(blowup_document(), from_petab_settings(relative_tolerance=1e-8, absolute_tolerance=1e-10))[0]
+
+
 def test_lazy_package_access(decay_file):
     assert phoskintime_core.native_available()
     assert phoskintime_core.load_core is backend.load_core
@@ -68,13 +160,17 @@ def test_load_from_path_text_dict(decay_doc, decay_file):
     for source in (str(decay_file), decay_file.read_text(), decay_doc):
         p, _ = load_core(source)
         assert hexes(p.residuals(X)) == ref
+    assert hexes(CoreProblem(_core.Problem.from_json(json.dumps(decay_doc))).residuals(X)) == ref
     assert backend.load(decay_doc).n_x == 3
     with pytest.raises(_core.InputError):
         load_core(42)
+    with pytest.raises(_core.InputError, match="scales is 'document' or 'sbmlsim'"):
+        load_core(decay_doc, scales="petab")
 
 
 def test_parameters_and_scales(problem):
     assert problem.opid == "decay" and problem.pids == ["k1", "k2", "s0"]
+    assert problem.scales == ["log", "lin", "log10"]
     assert [(q.pid, q.lower_bound, q.upper_bound, q.start_value, q.scale) for q in problem.parameters] == [
         ("k1", 1e-3, 1e2, 0.5, "log"), ("k2", 0.01, 5.0, 0.5, "lin"), ("s0", 0.1, 10.0, 2.5, "log10")]
     problem.parameters[0].start_value = 0.7
@@ -91,63 +187,184 @@ def test_parameters_and_scales(problem):
         problem.prior_correlation = [("k1", "k2", 0.5)]
 
 
-def test_residual_rows_follow_the_objective(problem):
+def test_residual_rows_and_cost_follow_the_objective(problem, decay_doc):
     core = problem.core
     sim = problem.settings.simulation()
     full = core.residuals(X, **sim)
-    assert hexes(problem.residuals(X)) == hexes(full)
+    e = core.evaluate(X, **sim)
+    assert hexes(problem.residuals(X)) == hexes(full) and not problem._last_evaluation_failed
     assert hexes(problem.optimizer_jacobian(X)) == hexes(core.jacobian(X, **sim))
-    assert float(problem.cost_least_square(X)).hex() == float(core.evaluate(X, **sim)["cost"]).hex()
-    problem.initialize(FitSettingsLike(objective=Objective.LIKELIHOOD, relative_tolerance=1e-8,
-                                       absolute_tolerance=1e-10))
+    # sbmlsim's cost is ½ Σ r² less its offset: the negative log-posterior, the core's nll
+    assert float(problem.cost_least_square(X)).hex() == float(e["nll"]).hex()
+    problem.initialize(from_petab_settings(objective=ObjectiveType.LIKELIHOOD, relative_tolerance=1e-8))
     assert problem.settings.objective == "likelihood"
     r = problem.residuals(X)
     assert len(r) == core.n_measurements and hexes(r) == hexes(full[: core.n_measurements])
-    assert problem.optimizer_jacobian(X).shape == (core.n_measurements, core.n_x)
-    assert float(problem.cost_least_square(X)).hex() == float(core.evaluate(X, **sim)["data_cost"]).hex()
-    with pytest.raises(_core.UnsupportedError, match="likelihood fit of a problem with priors"):
-        problem.fit()
+    assert hexes(problem.optimizer_jacobian(X)) == hexes(core.jacobian(X, **sim)[: core.n_measurements])
+    # the likelihood's cost: the data's terms of the nll, Σ ½ r² + ln σ + ½ ln 2π (+ ln y of a log observable)
+    data = 0.0
+    for m, ri in zip(decay_doc["measurements"], r):
+        sigma, log = (0.05, False) if m["observable"] == "oa" else (0.1, True)
+        data += 0.5 * ri * ri + math.log(sigma) + 0.5 * math.log(2 * math.pi) + (math.log(m["value"]) if log else 0.0)
+    cost = problem.cost_least_square(X)
+    assert cost == pytest.approx(data, rel=1e-13) and cost < e["nll"]
+    # the likelihood fits the data alone (the problem without its priors)
+    fitted = problem.fit(None)["starts"][0]
+    assert fitted["converged"] and fitted["prior_cost"] == 0.0
 
 
-def test_settings_in_sbmlsims_shape(problem):
-    s = Settings.of(FitSettingsLike())
-    assert (s.objective, s.relative_tolerance, s.absolute_tolerance, s.loss_function, s.residual) == \
-        ("posterior", 1e-6, 1e-8, "linear", "absolute")
+def test_settings_of_sbmlsims_fit_settings(problem):
+    s = Settings.of(from_petab_settings())
+    assert (s.objective, s.relative_tolerance, s.absolute_tolerance, s.loss_function, s.residual, s.parameter_scale,
+            s.data_at_change) == ("posterior", 1e-6, 1e-10, "linear", "absolute", "log10", "after")
     assert s.method == _core.default_options()["method"]
-    # PhosKinTime changes settings with dataclasses.replace
-    t = dataclasses.replace(Settings(), objective=Objective.LIKELIHOOD, relative_tolerance=1e-9)
+    # PhosKinTime: replace(settings, objective=..., relative_tolerance=float(rtol), absolute_tolerance=float(atol))
+    t = from_petab_settings(objective=ObjectiveType.LIKELIHOOD, relative_tolerance=1e-9, absolute_tolerance=1e-12)
+    assert isinstance(t.absolute_tolerance, AbsoluteTolerance)
     problem.initialize(t)
-    assert problem.settings.objective == "likelihood" and problem.settings.relative_tolerance == 1e-9
+    assert problem.settings.objective == "likelihood" and problem.settings.absolute_tolerance == 1e-12
     assert hexes(problem.residuals(X)) == hexes(
-        problem.core.residuals(X, rtol=1e-9, atol=Settings().absolute_tolerance)[: problem.core.n_measurements])
-    with pytest.raises(_core.UnsupportedError, match="loss function"):
-        problem.initialize(FitSettingsLike(loss_function=Loss.SOFT_L1))
-    with pytest.raises(_core.UnsupportedError, match="residual"):
-        Settings.of(FitSettingsLike(residual="normalized"))
-    with pytest.raises(_core.UnsupportedError, match="objective"):
-        Settings.of(dataclasses.replace(Settings(), objective="map"))
+        problem.core.residuals(X, rtol=1e-9, atol=1e-12)[: problem.core.n_measurements])
+    # this module's own Settings take dataclasses.replace as well
+    u = dataclasses.replace(Settings(), objective="likelihood", relative_tolerance=1e-9)
+    assert Settings.of(u).relative_tolerance == 1e-9
 
 
-def test_a_failed_simulation_gives_nan_and_the_flag(problem):
+@pytest.mark.parametrize("name, value", [
+    ("objective", ObjectiveType.LEAST_SQUARES),
+    ("loss_function", LossFunctionType.SOFT_L1),
+    ("residual", ResidualType.NORMALIZED),
+    ("weighting_curves", (WeightingCurvesType.MAPPING,)),
+    ("weighting_points", WeightingPointsType.ERROR_WEIGHTING),
+    ("count_weighting", CountWeightingType.SMALLEST),
+    ("error_model", object()),
+    ("initial_time_step", 1e-3),
+    ("data_at_change", DataAtChangeType.BEFORE),
+    ("absolute_tolerance", AbsoluteTolerance(1e-10, 1e-12, 1e-10)),
+    ("absolute_tolerance", AbsoluteTolerance(ids={"A": 1e-14})),
+    ("absolute_tolerance", AbsoluteTolerance(relative=1e-6)),
+])
+def test_a_setting_the_core_does_not_have_raises_by_name(problem, name, value):
+    with pytest.raises(_core.UnsupportedError, match=f"unsupported: {name}"):
+        problem.initialize(from_petab_settings(**{name: value}))
+
+
+def test_failed_experiments_as_sbmlsim(blowup):
+    good, bad = blowup.to_scale([0.1, 0.02]), blowup.to_scale([5.0, 0.02])
+    with pytest.raises(_core.SolveFailedError):
+        blowup.core.residuals(bad)
+    rows_bad = [k for k, (c, _, _) in enumerate(BLOWUP_DATA) if c == "c_bad"]
+    rows_ok = [k for k, (c, _, _) in enumerate(BLOWUP_DATA) if c == "c_ok"]
+    r = blowup.residuals(bad)
+    assert blowup._last_evaluation_failed and r.shape == (6,)
+    assert r[rows_bad].tolist() == [FAILED_RESIDUAL] * 3
+    # the experiment which did not fail: its residuals, from its simulation (another path of the core)
+    ok = [e["condition"] for e in blowup.core.experiments].index("c_ok")
+    (tr,) = blowup.core.simulate(bad, selections=["obsA"], experiments=[ok], **blowup.settings.simulation())
+    at = dict(zip(tr["times"].tolist(), tr["values"][:, 0]))
+    expect = [(BLOWUP_DATA[k][2] - at[BLOWUP_DATA[k][1]]) / 0.1 for k in rows_ok]
+    assert hexes(r[rows_ok]) == hexes(expect)
+    assert r[5] == (5.0 - 0.1) / 1.0  # the prior row
+    assert blowup.cost_least_square(bad) == math.inf and blowup._last_evaluation_failed
+    # a good point clears the flag; the jacobian does not change it (as sbmlsim's)
+    assert np.isfinite(blowup.residuals(good)).all() and not blowup._last_evaluation_failed
+    j = blowup.optimizer_jacobian(bad)
+    assert not blowup._last_evaluation_failed and j.shape == (6, 2)
+    assert (j[rows_bad] == 0.0).all() and j[5].tolist() == [1.0, 0.0]
+    h = 1e-6
+    for k in range(2):
+        a, b = bad.copy(), bad.copy()
+        a[k] += h
+        b[k] -= h
+        fd = (blowup.residuals(a) - blowup.residuals(b))[rows_ok] / (2 * h)
+        np.testing.assert_allclose(j[rows_ok, k], fd, rtol=1e-5, atol=1e-8)
+
+
+def test_the_rows_of_a_failed_evaluation_are_the_problems(blowup, problem):
+    # where nothing fails, the per-experiment problems and the prior problem give the problem's rows bit for bit
+    x = blowup.to_scale([0.3, -0.1])
+    sim = blowup.settings.simulation()
+    assert hexes(blowup._failed(x, jacobian=False)) == hexes(blowup.core.residuals(x, **sim))
+    assert hexes(blowup._failed(x, jacobian=True)) == hexes(blowup.core.jacobian(x, **sim))
+    # one experiment: every data row fails, the prior rows are the problem's
     problem.initialize(dataclasses.replace(Settings(), max_steps=2))
-    r = problem.residuals(X)
-    assert problem._last_evaluation_failed and r.shape == (problem.core.n_residuals,) and np.isnan(r).all()
-    j = problem.optimizer_jacobian(X)
-    assert problem._last_evaluation_failed and j.shape == (problem.core.n_residuals, 3) and np.isnan(j).all()
-    problem.initialize(Settings())
-    assert np.isfinite(problem.residuals(X)).all() and not problem._last_evaluation_failed
+    r, j = problem.residuals(X), problem.optimizer_jacobian(X)
+    full = problem.core.residuals(X, rtol=Settings().relative_tolerance, atol=Settings().absolute_tolerance)
+    assert problem._last_evaluation_failed and (r[:12] == FAILED_RESIDUAL).all() and hexes(r[12:]) == hexes(full[12:])
+    assert (j[:12] == 0.0).all() and hexes(j[12:]) == hexes(problem.core.jacobian(X)[12:])
+    assert problem.cost_least_square(X) == math.inf
     with pytest.raises(_core.InputError):  # other errors raise
         problem.residuals(X[:2])
 
 
-def test_start_values(problem):
-    class Sampling(enum.Enum):
-        START = 1
-        LOGUNIFORM_LHS = 2
+def test_a_residual_which_is_not_finite_fails_the_evaluation():
+    doc = decay_document([1.0] * 12)
+    doc["model"]["observables"][1]["math"] = ["-", "B", 0.5]  # log of a negative value before B reaches 0.5
+    p = load_core(doc)[0]
+    raw = p.core.residuals(X)
+    assert np.isnan(raw).any()
+    r = p.residuals(X)
+    assert p._last_evaluation_failed and np.isfinite(r).all()
+    assert hexes(r[np.isnan(raw)]) == hexes([FAILED_RESIDUAL] * int(np.isnan(raw).sum()))
+    assert hexes(r[~np.isnan(raw)]) == hexes(raw[~np.isnan(raw)])
+    assert p.cost_least_square(X) == math.inf and p._last_evaluation_failed
 
-    assert problem.start_values(3, sampling=Sampling.START, seed=1).tolist() == [[0.5, 0.5, 2.5]] * 3
+
+def test_scipy_continues_from_a_failed_start(blowup):
+    least_squares = pytest.importorskip("scipy.optimize").least_squares
+    lower, upper = (np.asarray(blowup.to_scale(b), dtype=float) for b in blowup.bounds)
+    lsq = {"bounds": (lower, upper), "method": "trf", "ftol": 1e-10, "xtol": 1e-10, "gtol": 1e-10}
+    ref = least_squares(blowup.residuals, blowup.to_scale([0.1, 0.0]), jac=blowup.optimizer_jacobian, **lsq)
+    x0 = blowup.to_scale([5.0, 0.0])
+    blowup.residuals(x0)
+    assert blowup._last_evaluation_failed  # the start fails, with NaN SciPy would stop here
+    r = least_squares(blowup.residuals, x0, jac=blowup.optimizer_jacobian, **lsq)
+    assert r.status > 0 and np.isfinite(r.cost) and not blowup._last_evaluation_failed
+    assert blowup.cost_least_square(r.x) == pytest.approx(blowup.cost_least_square(ref.x), rel=1e-8)
+
+
+def test_sbmlsim_scales(decay_doc):
+    doc = json.loads(json.dumps(decay_doc))
+    doc["parameters"][0]["prior"] = {"type": "normal", "parameters": [1.0, 2.0]}  # on the linear value
+    doc["parameters"][1]["prior"] = {"type": "parameterScaleNormal", "parameters": [0.25, 1.0]}  # k2: lin
+    p = load_core(doc, scales="sbmlsim")[0]
+    assert p.scales == ["log10", "log10", "log10"]  # every lower bound positive: sbmlsim's default log10
+    assert sbmlsim_scales(doc)["parameters"][1]["prior"]["type"] == "normal"  # the same prior on the linear value
+    ref = load_core(doc)[0]
+    theta = [0.6, 0.4, 1.8]
+    a, b = ref.evaluate(ref.to_scale(theta)), p.evaluate(p.to_scale(theta))
+    for k in ("data_cost", "prior_cost", "nll"):
+        assert b[k] == pytest.approx(a[k], rel=1e-12), k  # the same objective at the same parameters
+    lo, hi = p.bounds
+    assert hexes(p.to_scale(lo)) == hexes(p.core.bounds[0]) and lo.tolist() == ref.bounds[0].tolist()
+    # a lower bound which is not positive: lin; the settings' scale for the others, recompiled by initialize
+    doc["parameters"][1]["lower"] = 0.0
+    p = load_core(doc, from_petab_settings(parameter_scale=ParameterScaleType.LOG), scales="sbmlsim")[0]
+    assert p.scales == ["log", "lin", "log"]
+    p.parameters[0].start_value = 0.9
+    p.initialize(from_petab_settings(parameter_scale=ParameterScaleType.LINEAR))
+    assert p.scales == ["lin", "lin", "lin"] and p.parameters[0].start_value == 0.9
+    # the document's scales are the default of load_core: the settings' parameter_scale applies to no parameter
+    q = load_core(doc, from_petab_settings(parameter_scale=ParameterScaleType.LINEAR))[0]
+    assert q.scales == ["log", "lin", "log10"]
+    # a prior on the scale of a parameter whose scale would change is refused by name
+    with pytest.raises(_core.UnsupportedError, match="parameter 'k1': a parameterScaleNormal prior on the log scale"):
+        load_core(decay_doc, scales="sbmlsim")
+
+
+def test_load_petab_refuses_a_v1_table_without_scales(tmp_path):
+    pytest.importorskip("yaml")
+    (tmp_path / "problem.yaml").write_text("format_version: 1\nparameter_file: parameters.tsv\nproblems: []\n")
+    (tmp_path / "parameters.tsv").write_text("parameterId\tlowerBound\tupperBound\tnominalValue\testimate\n"
+                                             "k1\t0.1\t10\t1\t1\nk2\t0.1\t10\t1\t0\n")
+    with pytest.raises(_core.UnsupportedError, match="no parameterScale for the estimated parameters k1"):
+        backend.load_petab(tmp_path, scales="document")
+
+
+def test_start_values(problem):
+    assert problem.start_values(3, sampling=SamplingType.START, seed=1).tolist() == [[0.5, 0.5, 2.5]] * 3
     with pytest.raises(_core.UnsupportedError, match="start sampling"):
-        problem.start_values(3, sampling=Sampling.LOGUNIFORM_LHS, seed=1)
+        problem.start_values(3, sampling=SamplingType.LOGUNIFORM_LHS, seed=1)
 
 
 def test_fit_from_model_units_is_the_cores(problem):
@@ -200,14 +417,19 @@ def test_scipy_least_squares_as_phoskintimes_scipy_engine_calls_it(problem):
     assert r.status > 0 and not problem._last_evaluation_failed
     core = problem.fit([[0.5, 0.5, 2.5]], ftol=1e-10, xtol=1e-10, gtol=1e-10)["starts"][0]
     # SciPy's TRF and the core's port of it reach the same optimum
-    assert abs(problem.cost_least_square(r.x) - core["cost"]) <= 1e-9 * core["cost"]
+    assert r.cost == pytest.approx(core["cost"], rel=1e-9)
     np.testing.assert_allclose(r.x, core["x"], rtol=1e-5, atol=1e-7)
 
 
-def test_pickles_for_worker_processes(problem):
-    q = pickle.loads(pickle.dumps(problem))
-    assert hexes(q.residuals(X)) == hexes(problem.residuals(X))
-    assert q.settings == problem.settings and q.pids == problem.pids
+def test_pickles_for_worker_processes(problem, blowup):
+    for p in (problem, blowup):
+        x = p.to_scale(p.start_values(1)[0])
+        p.residuals(x)
+        q = pickle.loads(pickle.dumps(p))
+        assert hexes(q.residuals(x)) == hexes(p.residuals(x))
+        assert q.settings == p.settings and q.pids == p.pids and q.scales == p.scales
+    bad = blowup.to_scale([5.0, 0.02])
+    assert hexes(pickle.loads(pickle.dumps(blowup)).residuals(bad)) == hexes(blowup.residuals(bad))
 
 
 def test_surface_table_names_real_methods():

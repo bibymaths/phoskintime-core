@@ -45,6 +45,7 @@
 
 use numpy::ndarray::Array2;
 use numpy::{AllowTypeChange, IntoPyArray, PyArray1, PyArray2, PyArrayLike1, PyArrayLike2};
+use pyo3::exceptions::PyTypeError;
 use pktcore::fit::StartResult;
 use pktcore::laplace::{laplace, DEFAULT_RANK_TOLERANCE};
 use pktcore::problem::Problem;
@@ -107,12 +108,53 @@ pub fn py_err(e: pktcore::CoreError) -> PyErr {
     }
 }
 
-fn vec1(a: &PyArrayLike1<'_, f64, AllowTypeChange>) -> Vec<f64> {
-    a.as_array().iter().copied().collect()
+/// A 1-D array argument of real numbers, copied as f64: anything `numpy.asarray` makes an array of booleans,
+/// integers or floats of. A complex array is refused with a TypeError (NumPy's cast to float64 would drop the
+/// imaginary parts with a warning only), and so are arrays of strings or objects (which the cast would parse).
+pub struct Real1(Vec<f64>);
+
+/// A 2-D array argument of real numbers, copied as f64 row by row; refused as [`Real1`].
+pub struct Real2(Vec<Vec<f64>>);
+
+/// `numpy.asarray(obj)` when it is an `ndim`-dimensional array of real numbers, else a TypeError.
+fn real_array<'py>(obj: &Bound<'py, PyAny>, ndim: usize) -> PyResult<Bound<'py, PyAny>> {
+    let a = obj.py().import("numpy")?.call_method1("asarray", (obj,))?;
+    let dtype = a.getattr("dtype")?;
+    let kind: String = dtype.getattr("kind")?.extract()?;
+    match kind.as_str() {
+        "b" | "i" | "u" | "f" => {}
+        "c" => {
+            return Err(PyTypeError::new_err(
+                "complex values: the core takes real numbers (pass the real part explicitly to drop the imaginary one)",
+            ))
+        }
+        _ => return Err(PyTypeError::new_err(format!("an array of dtype {}: the core takes real numbers", dtype.str()?))),
+    }
+    let nd: usize = a.getattr("ndim")?.extract()?;
+    if nd != ndim {
+        return Err(PyTypeError::new_err(format!("a {nd}-dimensional array, where a {ndim}-dimensional one is expected")));
+    }
+    Ok(a)
 }
 
-fn rows2(a: &PyArrayLike2<'_, f64, AllowTypeChange>) -> Vec<Vec<f64>> {
-    a.as_array().rows().into_iter().map(|r| r.iter().copied().collect()).collect()
+impl<'a, 'py> FromPyObject<'a, 'py> for Real1 {
+    type Error = PyErr;
+
+    fn extract(obj: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
+        let a = real_array(&obj.to_owned(), 1)?;
+        let v: PyArrayLike1<'py, f64, AllowTypeChange> = a.extract()?;
+        Ok(Real1(v.as_array().iter().copied().collect()))
+    }
+}
+
+impl<'a, 'py> FromPyObject<'a, 'py> for Real2 {
+    type Error = PyErr;
+
+    fn extract(obj: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
+        let a = real_array(&obj.to_owned(), 2)?;
+        let v: PyArrayLike2<'py, f64, AllowTypeChange> = a.extract()?;
+        Ok(Real2(v.as_array().rows().into_iter().map(|r| r.iter().copied().collect()).collect()))
+    }
 }
 
 fn matrix<'py>(py: Python<'py>, rows: usize, cols: usize, v: Vec<f64>) -> PyResult<Bound<'py, PyArray2<f64>>> {
@@ -178,8 +220,8 @@ impl PyProblem {
         Ok(PyProblem { problem, source: text, linear })
     }
 
-    fn x_from(&self, x: &PyArrayLike1<'_, f64, AllowTypeChange>, what: &str) -> PyResult<Vec<f64>> {
-        let v = vec1(x);
+    fn x_from(&self, x: Real1, what: &str) -> PyResult<Vec<f64>> {
+        let v = x.0;
         if v.len() != self.problem.n_x() {
             return Err(exceptions::InputError::new_err(format!(
                 "input: {what} has {} values, the problem estimates {}",
@@ -216,6 +258,12 @@ impl PyProblem {
     /// Pickle as the problem document.
     fn __reduce__<'py>(slf: &Bound<'py, Self>) -> PyResult<(Bound<'py, PyAny>, (String,))> {
         Ok((slf.get_type().getattr("from_json")?, (slf.get().source.clone(),)))
+    }
+
+    /// The problem document's JSON text, as loaded.
+    #[getter]
+    fn json(&self) -> &str {
+        &self.source
     }
 
     fn __repr__(&self) -> String {
@@ -298,16 +346,16 @@ impl PyProblem {
     /// Linear values of the estimated parameters on their scales (x order): v, ln v or log10 v, with the core's
     /// functions (the ones the problem's bounds and nominal values are made with).
     #[pyo3(name = "to_scale")]
-    fn scaled<'py>(&self, py: Python<'py>, values: PyArrayLike1<'py, f64, AllowTypeChange>) -> PyResult<Bound<'py, PyArray1<f64>>> {
-        let v = self.x_from(&values, "values")?;
+    fn scaled<'py>(&self, py: Python<'py>, values: Real1) -> PyResult<Bound<'py, PyArray1<f64>>> {
+        let v = self.x_from(values, "values")?;
         let p = &self.problem;
         Ok(p.est.iter().zip(&v).map(|(&i, &a)| p.params[i].scale.apply(a)).collect::<Vec<f64>>().into_pyarray(py))
     }
 
     /// x on the parameter scales to linear values: x, exp x or 10^x.
     #[pyo3(name = "from_scale")]
-    fn unscaled<'py>(&self, py: Python<'py>, x: PyArrayLike1<'py, f64, AllowTypeChange>) -> PyResult<Bound<'py, PyArray1<f64>>> {
-        let v = self.x_from(&x, "x")?;
+    fn unscaled<'py>(&self, py: Python<'py>, x: Real1) -> PyResult<Bound<'py, PyArray1<f64>>> {
+        let v = self.x_from(x, "x")?;
         let p = &self.problem;
         Ok(p.est.iter().zip(&v).map(|(&i, &a)| p.params[i].scale.unscale(a)).collect::<Vec<f64>>().into_pyarray(py))
     }
@@ -360,13 +408,13 @@ impl PyProblem {
     fn residuals<'py>(
         &self,
         py: Python<'py>,
-        x: PyArrayLike1<'py, f64, AllowTypeChange>,
+        x: Real1,
         rtol: Option<f64>,
         atol: Option<f64>,
         method: Option<String>,
         max_steps: Option<usize>,
     ) -> PyResult<Bound<'py, PyArray1<f64>>> {
-        let x = vec1(&x);
+        let x = x.0;
         let o = SimArgs { rtol, atol, method, max_steps }.options().map_err(py_err)?;
         let p = &self.problem;
         let e = py
@@ -385,13 +433,13 @@ impl PyProblem {
     fn evaluate<'py>(
         &self,
         py: Python<'py>,
-        x: PyArrayLike1<'py, f64, AllowTypeChange>,
+        x: Real1,
         rtol: Option<f64>,
         atol: Option<f64>,
         method: Option<String>,
         max_steps: Option<usize>,
     ) -> PyResult<Bound<'py, PyDict>> {
-        let x = vec1(&x);
+        let x = x.0;
         let o = SimArgs { rtol, atol, method, max_steps }.options().map_err(py_err)?;
         let p = &self.problem;
         let e = py
@@ -420,7 +468,7 @@ impl PyProblem {
     fn jacobian<'py>(
         &self,
         py: Python<'py>,
-        x: PyArrayLike1<'py, f64, AllowTypeChange>,
+        x: Real1,
         rtol: Option<f64>,
         atol: Option<f64>,
         method: Option<String>,
@@ -435,13 +483,13 @@ impl PyProblem {
     fn residuals_and_jacobian<'py>(
         &self,
         py: Python<'py>,
-        x: PyArrayLike1<'py, f64, AllowTypeChange>,
+        x: Real1,
         rtol: Option<f64>,
         atol: Option<f64>,
         method: Option<String>,
         max_steps: Option<usize>,
     ) -> PyResult<ResidualsJacobian<'py>> {
-        let x = vec1(&x);
+        let x = x.0;
         let o = SimArgs { rtol, atol, method, max_steps }.options().map_err(py_err)?;
         let p = &self.problem;
         let (e, j) = py
@@ -465,9 +513,9 @@ impl PyProblem {
     fn simulate<'py>(
         &self,
         py: Python<'py>,
-        x: Option<PyArrayLike1<'py, f64, AllowTypeChange>>,
+        x: Option<Real1>,
         selections: Option<Vec<String>>,
-        times: Option<PyArrayLike1<'py, f64, AllowTypeChange>>,
+        times: Option<Real1>,
         experiments: Option<Vec<usize>>,
         rtol: Option<f64>,
         atol: Option<f64>,
@@ -475,9 +523,9 @@ impl PyProblem {
         max_steps: Option<usize>,
     ) -> PyResult<Bound<'py, PyList>> {
         let p = &self.problem;
-        let x = x.as_ref().map(vec1).unwrap_or_else(|| p.x_nominal());
+        let x = x.map(|v| v.0).unwrap_or_else(|| p.x_nominal());
         let sel = selections.unwrap_or_else(|| p.compiled.state_ids.clone());
-        let times = times.as_ref().map(vec1);
+        let times = times.map(|v| v.0);
         let o = SimArgs { rtol, atol, method, max_steps }.options().map_err(py_err)?;
         let trajs = py
             .detach(|| api::simulate(p, &x, &sel, times.as_deref(), experiments.as_deref(), &o))
@@ -512,7 +560,7 @@ impl PyProblem {
     fn fit<'py>(
         &self,
         py: Python<'py>,
-        starts: PyArrayLike2<'py, f64, AllowTypeChange>,
+        starts: Real2,
         threads: usize,
         optimizer: Option<String>,
         ptrf_structure: Option<String>,
@@ -526,7 +574,7 @@ impl PyProblem {
         method: Option<String>,
         max_steps: Option<usize>,
     ) -> PyResult<Bound<'py, PyDict>> {
-        let starts = rows2(&starts);
+        let starts = starts.0;
         let args = FitArgs {
             optimizer, ptrf_structure, ftol, xtol, gtol, max_nfev, max_iter, sim: SimArgs { rtol, atol, method, max_steps },
         };
@@ -569,7 +617,7 @@ impl PyProblem {
     fn fit_start<'py>(
         &self,
         py: Python<'py>,
-        x0: PyArrayLike1<'py, f64, AllowTypeChange>,
+        x0: Real1,
         held: Vec<usize>,
         optimizer: Option<String>,
         ptrf_structure: Option<String>,
@@ -583,7 +631,7 @@ impl PyProblem {
         method: Option<String>,
         max_steps: Option<usize>,
     ) -> PyResult<Bound<'py, PyDict>> {
-        let x0 = vec1(&x0);
+        let x0 = x0.0;
         let args = FitArgs {
             optimizer, ptrf_structure, ftol, xtol, gtol, max_nfev, max_iter, sim: SimArgs { rtol, atol, method, max_steps },
         };
@@ -603,14 +651,14 @@ impl PyProblem {
     fn laplace<'py>(
         &self,
         py: Python<'py>,
-        x: PyArrayLike1<'py, f64, AllowTypeChange>,
+        x: Real1,
         rank_tolerance: f64,
         rtol: Option<f64>,
         atol: Option<f64>,
         method: Option<String>,
         max_steps: Option<usize>,
     ) -> PyResult<Bound<'py, PyDict>> {
-        let x = vec1(&x);
+        let x = x.0;
         let o = SimArgs { rtol, atol, method, max_steps }.options().map_err(py_err)?;
         let p = &self.problem;
         let l = py.detach(|| laplace(p, &x, &o, rank_tolerance)).map_err(py_err)?;
@@ -648,7 +696,7 @@ impl PyProblem {
     fn posterior_json<'py>(
         &self,
         py: Python<'py>,
-        x: PyArrayLike1<'py, f64, AllowTypeChange>,
+        x: Real1,
         opid: &str,
         sid: &str,
         rank_tolerance: f64,
@@ -657,7 +705,7 @@ impl PyProblem {
         method: Option<String>,
         max_steps: Option<usize>,
     ) -> PyResult<Bound<'py, PyAny>> {
-        let x = vec1(&x);
+        let x = x.0;
         let o = SimArgs { rtol, atol, method, max_steps }.options().map_err(py_err)?;
         let p = &self.problem;
         let (opid, sid) = (opid.to_string(), sid.to_string());

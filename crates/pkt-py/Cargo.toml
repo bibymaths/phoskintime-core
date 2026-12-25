@@ -1,10 +1,16 @@
+# A workspace of its own, excluded from the root workspace (`exclude` there): pyo3's build script needs a Python
+# interpreter, so the core's `cargo build` / `cargo test --workspace --release` must not build this crate. The core
+# crates are path dependencies; this workspace has its own Cargo.lock and the root's release profile.
+[workspace]
+resolver = "2"
+
 [package]
 name = "pkt-py"
 description = "Python bindings of phoskintime-core (PyO3, maturin): the module phoskintime_core._core"
-version.workspace = true
-edition.workspace = true
-license.workspace = true
-repository.workspace = true
+version = "0.1.0"
+edition = "2021"
+license = "BSD-3-Clause"
+repository = "https://github.com/bibymaths/phoskintime-core"
 publish = false
 
 [lib]
@@ -24,3 +30,10 @@ phoskintime-core = { path = "../core" }
 pyo3 = { version = "0.30", features = ["abi3-py311"] }
 numpy = "0.30"
 serde_json = { version = "1", features = ["float_roundtrip"] }
+
+# the root workspace's release profile (a profile of a dependency's workspace does not apply here)
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+debug = false

@@ -4,11 +4,13 @@ example to compare with.
 Build first (release profile, as the comparisons are bit for bit against these binaries):
 
     cargo build --release -p pkt-cli
-    cargo build --release -p pkt-py --example pktpy_dump
+    cargo build --release --manifest-path crates/pkt-py/Cargo.toml --example pktpy_dump
     maturin develop --release      # or: maturin build --release, then pip install the wheel
 
-Binaries: ``target/release/pktcore`` and ``target/release/examples/pktpy_dump`` of the repository (or the
-environment variables ``PKTCORE_BIN`` / ``PKTPY_DUMP_BIN``); a missing one fails the test that needs it.
+Binaries: ``target/release/pktcore`` and ``crates/pkt-py/target/release/examples/pktpy_dump`` (pkt-py is a workspace
+of its own) of the repository, or the environment variables ``PKTCORE_BIN`` / ``PKTPY_DUMP_BIN``; a missing one
+fails the test that needs it. The JIT: as the environment says (``PKTCORE_JIT=0`` switches it off in the CLI, the
+dump example and the module alike).
 """
 from __future__ import annotations
 
@@ -151,6 +153,37 @@ def conditions() -> _core.Problem:
     return _core.Problem.from_json(json.dumps(conditions_document()))
 
 
+#: the blow-up problem's measurements: (condition, time, value)
+BLOWUP_DATA = [("c_ok", 0.5, 1.01), ("c_bad", 0.5, 1.06), ("c_ok", 1.0, 1.02), ("c_bad", 1.0, 1.10), ("c_bad", 2.0, 1.27)]
+
+
+def blowup_document() -> dict:
+    """An invented problem whose simulation fails for some x: A' = k1 u A² (A(0) = 1) blows up at t = 1 / (k1 u);
+    observable A + off (noise 0.1); conditions c_ok (u = 0.01) and c_bad (u = 1); estimated k1 (lin, [0.01, 10],
+    normal prior 0.1 +- 1) and off (lin, [-1, 1], no prior). At k1 = 5 the experiment c_bad fails before t = 0.5,
+    c_ok does not (blow-up at t = 20)."""
+    model = {
+        "format": "phoskintime-core-model/1", "id": "blowup", "source": {"invented": "python/tests"},
+        "constants": [{"id": "k1", "value": 0.1}, {"id": "u", "value": 1.0}, {"id": "off", "value": 0.0}],
+        "discrete": [], "states": [{"id": "A", "initial": 1.0}], "assignments": [], "initial_assignments": [],
+        "reactions": [{"id": "r", "rate": ["*", "k1", "u", "A", "A"], "stoichiometry": [["A", 1]]}],
+        "rate_rules": [], "events": [],
+        "observables": [{"id": "obsA", "math": ["+", "A", "off"], "transformation": "lin", "noise": 0.1,
+                         "distribution": "normal"}],
+        "breakpoints": [],
+    }
+    meas = [{"observable": "obsA", "time": t, "value": y, "condition": c} for c, t, y in BLOWUP_DATA]
+    params = [
+        {"id": "k1", "scale": "lin", "lower": 0.01, "upper": 10.0, "nominal": 0.1, "estimate": True,
+         "prior": {"type": "normal", "parameters": [0.1, 1.0]}, "init_prior": None},
+        {"id": "off", "scale": "lin", "lower": -1.0, "upper": 1.0, "nominal": 0.0, "estimate": True,
+         "prior": None, "init_prior": None},
+    ]
+    return {"format": "phoskintime-core-problem/1", "source": {"invented": "python/tests"}, "model": model,
+            "parameters": params, "measurements": meas, "t0": 0.0,
+            "conditions": [{"id": "c_ok", "constants": {"u": 0.01}}, {"id": "c_bad", "constants": {"u": 1.0}}]}
+
+
 def _binary(env: str, rel: str, build: str) -> Path:
     p = Path(os.environ.get(env, ROOT / rel))
     if not p.is_file():
@@ -165,8 +198,8 @@ def cli() -> Path:
 
 @pytest.fixture(scope="session")
 def dump() -> Path:
-    return _binary("PKTPY_DUMP_BIN", "target/release/examples/pktpy_dump",
-                   "cargo build --release -p pkt-py --example pktpy_dump")
+    return _binary("PKTPY_DUMP_BIN", "crates/pkt-py/target/release/examples/pktpy_dump",
+                   "cargo build --release --manifest-path crates/pkt-py/Cargo.toml --example pktpy_dump")
 
 
 def run_json(*cmd) -> dict:
