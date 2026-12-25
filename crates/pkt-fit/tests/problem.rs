@@ -180,3 +180,39 @@ fn trf_fit_recovers() {
     eprintln!("second start: {} ({})", r2.status, r2.termination);
     assert!(r2.converged && (r2.cost - r.cost).abs() <= 1e-8 * r.cost, "{} {} {}", r2.termination, r2.cost, r.cost);
 }
+
+#[test]
+fn ptrf_fit_recovers_the_trf_optimum() {
+    // pkt-trf (`--optimizer ptrf`) on the problem of `trf_fit_recovers`: converged, the same optimum as basin's TRF
+    // from both starts, a stationary point, held parameters respected
+    let (p, _) = problem();
+    let base = FitOptions {
+        sim: SimOptions { rtol: 1e-10, atol: 1e-12, ..Default::default() },
+        ftol: 1e-12,
+        xtol: 1e-12,
+        gtol: 1e-10,
+        ..Default::default()
+    };
+    let o = FitOptions { optimizer: pkt_fit::fit::Optimizer::Ptrf, ..base.clone() };
+    assert_eq!(pkt_fit::fit::Optimizer::from_name("ptrf"), Some(pkt_fit::fit::Optimizer::Ptrf));
+    for x0 in [[(3.0f64).ln(), 2.0], [(0.01f64).ln(), 0.05]] {
+        let r = fit_start(&p, &x0, &o);
+        let rb = fit_start(&p, &x0, &base);
+        eprintln!(
+            "ptrf: {} {} cost {:.15e} it {} nfev {} njev {} | trf: {} cost {:.15e} it {} nfev {} njev {}",
+            r.status, r.termination, r.cost, r.iterations, r.residual_evals, r.jacobian_evals, rb.status, rb.cost,
+            rb.iterations, rb.residual_evals, rb.jacobian_evals
+        );
+        assert!(r.converged, "{}", r.termination);
+        assert!((r.cost - rb.cost).abs() <= 1e-8 * rb.cost, "{} vs {}", r.cost, rb.cost);
+        let (e, j) = p.jacobian::<8>(&r.x, &o.sim).unwrap();
+        let n = p.n_x();
+        for k in 0..n {
+            let g: f64 = (0..e.residuals.len()).map(|i| j[i * n + k] * e.residuals[i]).sum();
+            assert!(g.abs() < 1e-6, "gradient {k}: {g:e}");
+        }
+    }
+    let h = pkt_fit::fit::fit_start_held(&p, &[(3.0f64).ln(), 2.0], &[1], &o);
+    assert!(h.converged, "{}", h.termination);
+    assert_eq!(h.x[1], 2.0, "held parameter moved");
+}

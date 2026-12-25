@@ -129,7 +129,7 @@ pub fn main(args: Vec<String>) {
             let f = |k: &str, d: f64| arg(&args, k).map(|s| s.parse().unwrap()).unwrap_or(d);
             let fo = FitOptions {
                 optimizer: arg(&args, "--optimizer")
-                    .map(|m| pktcore::fit::Optimizer::from_name(m).expect("optimizer: trf | blm | lbfgsb | tnc"))
+                    .map(|m| pktcore::fit::Optimizer::from_name(m).expect("optimizer: trf | ptrf | blm | lbfgsb | tnc"))
                     .unwrap_or(pktcore::fit::Optimizer::Trf),
                 sim: o.clone(),
                 ftol: f("--ftol", 1e-12),

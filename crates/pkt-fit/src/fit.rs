@@ -17,6 +17,12 @@
 //! same condition on a second path: a trial model whose step, rounded to the coordinates, is zero
 //! (`invalid_trial_model`, then no step published); read from the TRF diagnostics, that is `xtol` too.
 //!
+//! `ptrf` ([`Optimizer::Ptrf`]): phoskintime-core's own port of the same SciPy algorithm (crate `pkt-trf`: a staircase
+//! QR of the augmented Jacobian, then the SVD of the small triangle; AVX2 kernels). Same problem, tolerances, budget
+//! and forward-run reuse; a failed simulation is a failed evaluation (non-finite residuals for SciPy). Its statuses:
+//! SciPy's 1 (gtol), 2 (ftol), 4 (ftol and xtol) are `converged`, 3 (xtol) is `xtol`, 0 (evaluation budget) and the
+//! iteration cap are `limit`, a failed Jacobian or factorisation is `failed`. Not the default: switching needs G3.
+//!
 //! Other basin optimizers on the same bounded problem ([`Optimizer`], for benchmarks): bounded Levenberg–Marquardt
 //! (residuals and Jacobian; `gtol` its scaled-gradient test), and L-BFGS-B and TNC on the cost ½Σr² with gradient
 //! Jᵀr from the same Jacobian (`gtol` the projected-gradient test, `ftol` L-BFGS-B's relative cost reduction).
@@ -38,6 +44,8 @@ use web_time::Instant;
 pub enum Optimizer {
     /// trust-region-reflective (SciPy's `least_squares(method="trf")`; the default)
     Trf,
+    /// phoskintime-core's port of SciPy's TRF (crate `pkt-trf`)
+    Ptrf,
     /// bounded Levenberg–Marquardt
     Blm,
     /// L-BFGS-B on ½Σr²
@@ -48,11 +56,12 @@ pub enum Optimizer {
 
 impl Optimizer {
     /// Every optimizer.
-    pub const ALL: [Optimizer; 4] = [Optimizer::Trf, Optimizer::Blm, Optimizer::Lbfgsb, Optimizer::Tnc];
-    /// Short lower-case name: `trf`, `blm`, `lbfgsb` or `tnc`.
+    pub const ALL: [Optimizer; 5] = [Optimizer::Trf, Optimizer::Ptrf, Optimizer::Blm, Optimizer::Lbfgsb, Optimizer::Tnc];
+    /// Short lower-case name: `trf`, `ptrf`, `blm`, `lbfgsb` or `tnc`.
     pub fn name(self) -> &'static str {
         match self {
             Optimizer::Trf => "trf",
+            Optimizer::Ptrf => "ptrf",
             Optimizer::Blm => "blm",
             Optimizer::Lbfgsb => "lbfgsb",
             Optimizer::Tnc => "tnc",
@@ -247,6 +256,42 @@ impl Jacobian for FaerFit<'_> {
     }
 }
 
+/// The fit as pkt-trf sees it: a failed simulation is a failed evaluation (counted in `failed`).
+struct PtrfFit<'a>(Fit<'a>);
+
+impl pkt_trf::Problem for PtrfFit<'_> {
+    fn m(&self) -> usize {
+        self.0.p.n_residuals()
+    }
+    fn n(&self) -> usize {
+        self.0.n_free()
+    }
+    fn residual(&mut self, x: &[f64], r: &mut [f64]) -> bool {
+        match self.0.evaluate_keep(&self.0.full(x)) {
+            Ok(e) => {
+                r.copy_from_slice(&e.residuals);
+                true
+            }
+            Err(_) => {
+                self.0.failed.set(self.0.failed.get() + 1);
+                false
+            }
+        }
+    }
+    fn jacobian(&mut self, x: &[f64], j: &mut [f64]) -> bool {
+        match self.0.jacobian_kept(&self.0.full(x)) {
+            Ok((_, jac)) => {
+                j.copy_from_slice(&self.0.free_columns(jac, self.0.p.n_x()));
+                true
+            }
+            Err(_) => {
+                self.0.failed.set(self.0.failed.get() + 1);
+                false
+            }
+        }
+    }
+}
+
 impl Fit<'_> {
     /// Residuals and the Jacobian of the free coordinates (row-major) at the optimizer's z; NaN when the
     /// simulation fails.
@@ -384,6 +429,9 @@ pub fn fit_start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions) -
     let x0_full = x0;
     let x0: &[f64] = &z0;
     let problem = || Constrained::new(fit(), ConstraintSet::new().with_bounds(BoxBounds::new(Some(lo.clone()), Some(hi.clone()))));
+    if o.optimizer == Optimizer::Ptrf {
+        return fit_ptrf(p, x0_full, x0, &lo, &hi, &hold, o, max_nfev, &failed, PtrfFit(fit()), t);
+    }
     // (x, termination, iterations, evaluations, gradient/Jacobian evaluations) or an error
     // (x, termination, iterations, evaluations, gradient/Jacobian evaluations, TRF stopped on a step that changes
     // no coordinate) or an error
@@ -426,6 +474,7 @@ pub fn fit_start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions) -
                 })
                 .map_err(|e| format!("{e:?}"))
         }
+        Optimizer::Ptrf => unreachable!("handled above"),
         Optimizer::Blm => {
             let solver = BoundedLevenbergMarquardt::new().with_absolute_scaled_gradient_tolerance(o.gtol);
             Executor::from_start(problem(), solver, x0.to_vec())
@@ -500,6 +549,90 @@ pub fn fit_start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions) -
                 iterations,
                 residual_evals: nfev,
                 jacobian_evals: njev,
+                failed_simulations: failed.get(),
+                seconds: secs,
+            }
+        }
+        Err(e) => StartResult {
+            x0: x0_full.to_vec(),
+            x: x0_full.to_vec(),
+            cost: f64::NAN,
+            data_cost: f64::NAN,
+            prior_cost: f64::NAN,
+            nll: f64::NAN,
+            termination: format!("error: {e:?}"),
+            status: "failed",
+            converged: false,
+            iterations: 0,
+            residual_evals: 0,
+            jacobian_evals: 0,
+            failed_simulations: failed.get(),
+            seconds: secs,
+        },
+    }
+}
+
+/// The `ptrf` fit of [`fit_start_held`] (see the module docs for its statuses).
+#[allow(clippy::too_many_arguments)]
+fn fit_ptrf(
+    p: &Problem,
+    x0_full: &[f64],
+    z0: &[f64],
+    lo: &[f64],
+    hi: &[f64],
+    hold: &Option<(Vec<usize>, Vec<f64>)>,
+    o: &FitOptions,
+    max_nfev: u64,
+    failed: &std::cell::Cell<u64>,
+    mut prob: PtrfFit<'_>,
+    t: Instant,
+) -> StartResult {
+    let opts = pkt_trf::Options {
+        ftol: o.ftol,
+        xtol: o.xtol,
+        gtol: o.gtol,
+        max_nfev: Some(max_nfev as usize),
+        max_iter: usize::try_from(o.max_iter).unwrap_or(usize::MAX),
+        x_scale: None,
+    };
+    let res = pkt_trf::least_squares(&mut prob, z0, lo, hi, &opts);
+    let secs = t.elapsed().as_secs_f64();
+    let full = |z: &[f64]| -> Vec<f64> {
+        match hold {
+            None => z.to_vec(),
+            Some((free, base)) => {
+                let mut x = base.clone();
+                for (k, &i) in free.iter().enumerate() {
+                    x[i] = z[k];
+                }
+                x
+            }
+        }
+    };
+    match res {
+        Ok(sol) => {
+            use pkt_trf::Status;
+            let status = match sol.status {
+                Status::Gtol | Status::Ftol | Status::FtolXtol => "converged",
+                Status::Xtol => "xtol",
+                Status::MaxNfev | Status::MaxIter => "limit",
+                Status::Callback | Status::JacobianFailed | Status::LinAlg(_) => "failed",
+            };
+            let x = full(&sol.x);
+            let ev = p.evaluate(&x, &o.sim).ok();
+            StartResult {
+                x0: x0_full.to_vec(),
+                cost: ev.as_ref().map(|e| e.cost()).unwrap_or(f64::NAN),
+                data_cost: ev.as_ref().map(|e| e.data_cost).unwrap_or(f64::NAN),
+                prior_cost: ev.as_ref().map(|e| e.prior_cost).unwrap_or(f64::NAN),
+                nll: ev.as_ref().map(|e| e.nll).unwrap_or(f64::NAN),
+                x,
+                termination: format!("ptrf status {}: {}", sol.status.code(), sol.message),
+                status,
+                converged: status == "converged" || status == "xtol",
+                iterations: sol.iterations as u64,
+                residual_evals: sol.nfev as u64,
+                jacobian_evals: sol.njev as u64,
                 failed_simulations: failed.get(),
                 seconds: secs,
             }
