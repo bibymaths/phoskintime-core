@@ -792,6 +792,30 @@ fn set_jit(on: bool) {
     pktcore::jit::set_enabled(on)
 }
 
+/// `values` mapped one by one with `f(value, scale)` for the scales `scales` (`lin`, `log`, `log10`).
+fn libm_map<'py>(
+    py: Python<'py>,
+    values: Real1,
+    scales: Vec<String>,
+    f: fn(f64, &str) -> Option<f64>,
+) -> PyResult<Bound<'py, PyArray1<f64>>> {
+    if scales.len() != values.0.len() {
+        return Err(exceptions::InputError::new_err(format!(
+            "input: {} scales for {} values",
+            scales.len(),
+            values.0.len()
+        )));
+    }
+    let mut out = Vec::with_capacity(values.0.len());
+    for (&v, s) in values.0.iter().zip(&scales) {
+        match f(v, s) {
+            Some(y) => out.push(y),
+            None => return Err(exceptions::InputError::new_err(format!("input: scale '{s}' is lin, log or log10"))),
+        }
+    }
+    Ok(out.into_pyarray(py))
+}
+
 /// `x` on the scales `scales` (`lin`, `log`, `log10`, one per value) to linear values with the `libm` crate's
 /// functions: x, `libm::exp(x)` or `libm::pow(10, x)`. These are the values sbmlsim-core 0.99 (sbmlsim 0.84's
 /// compiled engine, which links libm 0.2.16) checks its priors' supports with in its Laplace posterior; they can
@@ -799,23 +823,25 @@ fn set_jit(on: bool) {
 /// is 3.0, the platform's 3.0000000000000004). `phoskintime_core.backend` uses them to refuse where sbmlsim refuses.
 #[pyfunction]
 fn libm_from_scale<'py>(py: Python<'py>, x: Real1, scales: Vec<String>) -> PyResult<Bound<'py, PyArray1<f64>>> {
-    if scales.len() != x.0.len() {
-        return Err(exceptions::InputError::new_err(format!(
-            "input: {} scales for {} values",
-            scales.len(),
-            x.0.len()
-        )));
-    }
-    let mut out = Vec::with_capacity(x.0.len());
-    for (&v, s) in x.0.iter().zip(&scales) {
-        out.push(match s.as_str() {
-            "lin" => v,
-            "log" => libm::exp(v),
-            "log10" => libm::pow(10.0, v),
-            _ => return Err(exceptions::InputError::new_err(format!("input: scale '{s}' is lin, log or log10"))),
-        });
-    }
-    Ok(out.into_pyarray(py))
+    libm_map(py, x, scales, |v, s| match s {
+        "lin" => Some(v),
+        "log" => Some(libm::exp(v)),
+        "log10" => Some(libm::pow(10.0, v)),
+        _ => None,
+    })
+}
+
+/// Linear `values` to x on the scales `scales` with the `libm` crate's functions: the value, `libm::log(v)` or
+/// `libm::log10(v)`, as sbmlsim-core 0.99 takes x of a parameter set's values (measured: at v = 0.0006004452354609654
+/// libm's ln is one ulp above the platform's, and sbmlsim's Laplace posterior refuses there as from libm's x).
+#[pyfunction]
+fn libm_to_scale<'py>(py: Python<'py>, values: Real1, scales: Vec<String>) -> PyResult<Bound<'py, PyArray1<f64>>> {
+    libm_map(py, values, scales, |v, s| match s {
+        "lin" => Some(v),
+        "log" => Some(libm::log(v)),
+        "log10" => Some(libm::log10(v)),
+        _ => None,
+    })
 }
 
 /// The module `phoskintime_core._core`.
@@ -833,6 +859,7 @@ fn core_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(jit_available, m)?)?;
     m.add_function(wrap_pyfunction!(set_jit, m)?)?;
     m.add_function(wrap_pyfunction!(libm_from_scale, m)?)?;
+    m.add_function(wrap_pyfunction!(libm_to_scale, m)?)?;
     m.add("CoreError", py.get_type::<CoreError>())?;
     m.add("UnsupportedError", py.get_type::<UnsupportedError>())?;
     m.add("InvalidError", py.get_type::<InvalidError>())?;
