@@ -29,6 +29,7 @@
 
 use pkt_model::error::CoreError;
 use pkt_model::model::{Assign, Model};
+use pkt_sim::sens::Forward1;
 use pkt_sim::solver::{Compiled, PreEquilibration, SimOptions};
 use serde::Deserialize;
 
@@ -608,6 +609,28 @@ impl Problem {
         Ok(self.terms(&outs, x))
     }
 
+    /// [`Problem::evaluate`] that also keeps each experiment's forward run recorded, so that
+    /// [`Problem::jacobian_from`] at the same x need not run it again. The same residuals, bit for bit.
+    pub fn evaluate_recorded(&self, x: &[f64], o: &SimOptions) -> Result<(Eval, Vec<Forward1>), CoreError> {
+        let mut outs = Vec::with_capacity(self.experiments.len());
+        let mut fwd = Vec::with_capacity(self.experiments.len());
+        for e in 0..self.experiments.len() {
+            let f = self.compiled.forward_recorded(
+                &self.experiment_constants(e, x),
+                &self.experiments[e].times,
+                &self.sel,
+                &self.experiment_options(e, o),
+            )?;
+            let res = f.result();
+            if let Some(err) = &res.lane_errors[0] {
+                return Err(CoreError::SolveFailed { lane: Some(0), reason: err.clone(), time: 0.0 });
+            }
+            outs.push(res.values.iter().map(|row| row.iter().map(|v| v[0]).collect()).collect());
+            fwd.push(f);
+        }
+        Ok((self.terms(&outs, x), fwd))
+    }
+
     /// The simulations behind `evaluate`, one per experiment (statistics: steps, rejections, Newton iterations,
     /// factor time).
     pub fn simulate_x(&self, x: &[f64], o: &SimOptions) -> Result<Vec<pkt_sim::solver::SimResult<1>>, CoreError> {
@@ -654,16 +677,29 @@ impl Problem {
     /// Residuals and their Jacobian (row-major, n_residuals x n_x) at x: forward sensitivities with W directions
     /// on the lanes per sweep.
     pub fn jacobian<const W: usize>(&self, x: &[f64], o: &SimOptions) -> Result<(Eval, Vec<f64>), CoreError> {
+        self.jacobian_from::<W>(x, o, Vec::new())
+    }
+
+    /// [`Problem::jacobian`] starting from the forward runs [`Problem::evaluate_recorded`] kept (one per experiment,
+    /// in order; fewer or none: those experiments run theirs). A record made at another x is not used. The same bits.
+    pub fn jacobian_from<const W: usize>(
+        &self,
+        x: &[f64],
+        o: &SimOptions,
+        fwd: Vec<Forward1>,
+    ) -> Result<(Eval, Vec<f64>), CoreError> {
         let which: Vec<usize> = self.est.iter().map(|&i| self.params[i].constant).collect();
         let mut outs = Vec::with_capacity(self.experiments.len());
         let mut ds = Vec::with_capacity(self.experiments.len());
+        let mut fwd = fwd.into_iter();
         for e in 0..self.experiments.len() {
-            let (out, d) = self.compiled.jacobian_lanes::<W>(
+            let (out, d) = self.compiled.jacobian_lanes_from::<W>(
                 &self.experiment_constants(e, x),
                 &which,
                 &self.experiments[e].times,
                 &self.sel,
                 &self.experiment_options(e, o),
+                fwd.next(),
             )?;
             outs.push(out);
             ds.push(d);
