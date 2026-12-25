@@ -720,6 +720,8 @@ impl PyProblem {
         Ok(d)
     }
 
+    // The document's keys match sbmlsim 0.84.0 (MIT) `fit/posterior.py:ParameterPosterior.to_dict`, by way of
+    // `pktcore::bands::posterior_json`; reimplemented from reading its Python source.
     /// The Laplace posterior at x as sbmlsim writes it (`posterior.json`: `pktcore::bands::posterior_json`), as a
     /// dict: values and bounds in the model's units, the covariance on the parameter scale. Raises `InputError`
     /// for a direction the data and priors do not determine or negative curvature (naming the parameters).
@@ -845,6 +847,8 @@ fn libm_map<'py>(
     Ok(out.into_pyarray(py))
 }
 
+// The values the compiled sbmlsim-core 0.99.0 (MIT; no source read) checks its priors' supports with: measured on
+// invented problems (it links libm 0.2.16); reimplemented with the same crate.
 /// `x` on the scales `scales` (`lin`, `log`, `log10`, one per value) to linear values with the `libm` crate's
 /// functions: x, `libm::exp(x)` or `libm::pow(10, x)`. These are the values sbmlsim-core 0.99 (sbmlsim 0.84's
 /// compiled engine, which links libm 0.2.16) checks its priors' supports with in its Laplace posterior; they can
@@ -860,6 +864,8 @@ fn libm_from_scale<'py>(py: Python<'py>, x: Real1, scales: Vec<String>) -> PyRes
     })
 }
 
+// x of a parameter set's values as the compiled sbmlsim-core 0.99.0 (MIT; no source read) takes it: measured on
+// invented problems; reimplemented with the same crate.
 /// Linear `values` to x on the scales `scales` with the `libm` crate's functions: the value, `libm::log(v)` or
 /// `libm::log10(v)`, as sbmlsim-core 0.99 takes x of a parameter set's values (measured: at v = 0.0006004452354609654
 /// libm's ln is one ulp above the platform's, and sbmlsim's Laplace posterior refuses there as from libm's x).
