@@ -6,6 +6,10 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[features]
+# native code for the one-lane tapes (pkt-kernels `jit`: Cranelift, x86-64; `PKTCORE_JIT=0` switches it off)
+jit = ["phoskintime-core/jit"]
+
 [dependencies]
 phoskintime-core = { path = "../core" }
 serde_json = { version = "1", features = ["float_roundtrip"] }

@@ -55,9 +55,9 @@ impl Compiled {
             for (i, &reg) in self.const_regs.iter().enumerate() {
                 w.r[reg as usize] = row[ns + nd + i];
             }
-            lanes::eval::<W>(&self.const_tape, &mut w.r);
+            lanes::run::<W>(&self.const_tape, &mut w.r);
             self.eval_at(&mut w, times[k], &row[..ns]);
-            lanes::eval::<W>(&self.flux_tape, &mut w.r);
+            lanes::run::<W>(&self.flux_tape, &mut w.r);
             *row = selections.iter().zip(&pos).map(|(&r, p)| p.map_or(w.r[r as usize], |j| row[j])).collect();
             // a failed lane's values are NaN, its rates too (a rate need not read a NaN input)
             for (q, e) in res.lane_errors.iter().enumerate() {
@@ -168,7 +168,7 @@ impl Compiled {
         }
         let mut w = self.at_point(consts, t0, t, y)?;
         if regs.iter().any(|&r| self.is_flux(r)) {
-            lanes::eval::<W>(&self.flux_tape, &mut w.r);
+            lanes::run::<W>(&self.flux_tape, &mut w.r);
         }
         Ok(regs.iter().map(|&r| w.r[r as usize]).collect())
     }
@@ -189,7 +189,7 @@ impl Compiled {
         // the blocks' own Jacobians at this point
         let mut jb: Vec<Vec<[f64; W]>> = Vec::with_capacity(self.blocks.len());
         for blk in &self.blocks {
-            lanes::eval::<W>(&blk.inner_jac, &mut w.r);
+            lanes::run::<W>(&blk.inner_jac, &mut w.r);
             jb.push(blk.jreg.iter().map(|&r| w.r[r as usize]).collect());
         }
         let mut jac = vec![vec![[0.0; W]; ns]; ns];
@@ -200,9 +200,9 @@ impl Compiled {
             for (i, &reg) in self.state_regs.iter().enumerate() {
                 w.r[self.tan[reg as usize] as usize] = [if i == j { 1.0 } else { 0.0 }; W];
             }
-            lanes::eval::<W>(&self.time_jvp, &mut w.r);
+            lanes::run::<W>(&self.time_jvp, &mut w.r);
             for (bi, blk) in self.blocks.iter().enumerate() {
-                lanes::eval::<W>(&blk.val_jvp, &mut w.r);
+                lanes::run::<W>(&blk.val_jvp, &mut w.r);
                 for (k, &st) in blk.states.iter().enumerate() {
                     jac[st][j] = w.r[self.tan[blk.freg[k] as usize] as usize];
                 }
@@ -214,7 +214,7 @@ impl Compiled {
                         }
                     }
                 }
-                lanes::eval::<W>(&blk.post_jvp, &mut w.r);
+                lanes::run::<W>(&blk.post_jvp, &mut w.r);
             }
         }
         Ok(jac)

@@ -419,13 +419,13 @@ impl Compiled {
         for (i, &reg) in self.state_regs.iter().enumerate() {
             w.r[reg as usize] = if y_is_stage { w.rr[i] } else { w.y[i] };
         }
-        lanes::eval::<W>(&self.time_tape, &mut w.r);
+        lanes::run::<W>(&self.time_tape, &mut w.r);
         for blk in &self.blocks {
-            lanes::eval::<W>(&blk.inner_val, &mut w.r);
+            lanes::run::<W>(&blk.inner_val, &mut w.r);
             for (k, &s) in blk.states.iter().enumerate() {
                 w.k[stage][s] = w.r[blk.freg[k] as usize];
             }
-            lanes::eval::<W>(&blk.post, &mut w.r);
+            lanes::run::<W>(&blk.post, &mut w.r);
         }
     }
 
@@ -517,7 +517,7 @@ impl Compiled {
                 for (i, &reg) in self.state_regs.iter().enumerate() {
                     w.r[reg as usize] = w.rr[i];
                 }
-                lanes::eval::<W>(&self.all_tape, &mut w.r);
+                lanes::run::<W>(&self.all_tape, &mut w.r);
             }
         }
         // error estimate
@@ -585,7 +585,7 @@ impl Compiled {
     ) -> Result<(), [bool; W]> {
         let ns = self.n_states();
         w.r[0] = [ts; W];
-        lanes::eval::<W>(&self.time_tape, &mut w.r);
+        lanes::run::<W>(&self.time_tape, &mut w.r);
         let gl = [g; W];
         for (bi, blk) in self.blocks.iter().enumerate() {
             let n = blk.states.len();
@@ -627,7 +627,7 @@ impl Compiled {
             let ntol = newton_tol(o);
             loop {
                 w.newton_iters += 1;
-                lanes::eval::<W>(&blk.inner_val, &mut w.r);
+                lanes::run::<W>(&blk.inner_val, &mut w.r);
                 for i in 0..n {
                     let f = w.r[blk.freg[i] as usize];
                     let st = blk.states[i];
@@ -697,7 +697,7 @@ impl Compiled {
                     prev = f64::INFINITY;
                 }
             }
-            lanes::eval::<W>(&blk.post, &mut w.r);
+            lanes::run::<W>(&blk.post, &mut w.r);
         }
         let ig = 1.0 / g;
         for i in 0..ns {

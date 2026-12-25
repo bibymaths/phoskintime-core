@@ -13,9 +13,12 @@
 //! is in the ISA modules below. Every kernel reproduces the portable one bit for bit: the arithmetic is IEEE
 //! add/sub/mul/div (no fused multiply-add), comparisons and selections are exact, and the transcendental functions
 //! run per lane through `libm` in every build. `tests/kernels.rs` checks this on random tapes.
+//!
+//! [`run`] evaluates a [`Tape`]: at one lane with the native code [`crate::jit`] compiled for it (the `jit` feature,
+//! x86-64), else with these kernels; the same bits (`tests/jit.rs`).
 
 use pkt_linalg::linalg;
-use crate::tape::{apply, Ins, TOp};
+use crate::tape::{apply, Ins, TOp, Tape};
 use std::sync::atomic::{AtomicU8, Ordering};
 
 static ISA: AtomicU8 = AtomicU8::new(0); // 0 unknown, 1 none, 2 avx2
@@ -710,6 +713,21 @@ fn as_k_ref<const W: usize, const K: usize>(r: &[[f64; W]]) -> &[[f64; K]] {
     assert_eq!(W, K);
     // SAFETY: W == K
     unsafe { std::slice::from_raw_parts(r.as_ptr() as *const [f64; K], r.len()) }
+}
+
+/// Evaluate a [`Tape`]: at one lane with its native code when it has some and the JIT is on ([`crate::jit`]; the
+/// same bits), else as [`eval`].
+#[inline(always)]
+pub fn run<const W: usize>(t: &Tape, r: &mut [[f64; W]]) {
+    if W == 1 {
+        if let Some(c) = &t.jit {
+            if crate::jit::enabled() {
+                c.run(as_k::<W, 1>(r));
+                return;
+            }
+        }
+    }
+    eval::<W>(t, r)
 }
 
 /// Evaluate a tape with the best kernel for `W` lanes on this machine.

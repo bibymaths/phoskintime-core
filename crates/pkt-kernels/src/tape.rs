@@ -99,6 +99,61 @@ pub struct Ins {
     pub c: u32,
 }
 
+/// A finished tape: its instructions in execution order and, once [`crate::jit::compile`] has run on it (the `jit`
+/// feature), native code compiled from exactly these instructions for one lane. The instructions cannot change
+/// after that (no mutable access), so the code always matches them; a clone shares the code. Reads as a slice of
+/// instructions (`Deref`); [`crate::lanes::run`] evaluates it with the code where it applies.
+#[derive(Clone, Default)]
+pub struct Tape {
+    ins: Vec<Ins>,
+    pub(crate) jit: Option<crate::jit::Code>,
+}
+
+impl Tape {
+    /// The tape of `ins`, without native code.
+    pub fn new(ins: Vec<Ins>) -> Tape {
+        Tape { ins, jit: None }
+    }
+    /// The instructions.
+    pub fn ins(&self) -> &[Ins] {
+        &self.ins
+    }
+    /// Native code is attached ([`crate::jit::compile`]).
+    pub fn has_jit(&self) -> bool {
+        self.jit.is_some()
+    }
+}
+
+impl From<Vec<Ins>> for Tape {
+    fn from(ins: Vec<Ins>) -> Tape {
+        Tape::new(ins)
+    }
+}
+
+impl std::ops::Deref for Tape {
+    type Target = [Ins];
+    fn deref(&self) -> &[Ins] {
+        &self.ins
+    }
+}
+
+impl<'a> IntoIterator for &'a Tape {
+    type Item = &'a Ins;
+    type IntoIter = std::slice::Iter<'a, Ins>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.ins.iter()
+    }
+}
+
+impl std::fmt::Debug for Tape {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if self.jit.is_some() {
+            write!(f, "(jit) ")?;
+        }
+        f.debug_list().entries(&self.ins).finish()
+    }
+}
+
 /// Scalar semantics of every operation (used for constant folding and by the lane kernel).
 #[inline(always)]
 pub fn apply(op: TOp, a: f64, b: f64, c: f64) -> f64 {

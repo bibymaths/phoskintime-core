@@ -98,8 +98,8 @@ impl Compiled {
         for (i, &reg) in self.state_regs.iter().enumerate() {
             w.r[reg as usize] = splat(self.state_default[i]);
         }
-        lanes::eval::<W>(&self.init_tape, &mut w.r);
-        lanes::eval::<W>(&self.const_tape, &mut w.r);
+        lanes::run::<W>(&self.init_tape, &mut w.r);
+        lanes::run::<W>(&self.const_tape, &mut w.r);
         for (i, &reg) in self.state_regs.iter().enumerate() {
             w.y[i] = w.r[reg as usize];
         }
@@ -108,20 +108,20 @@ impl Compiled {
 
     /// All assignments at the current time and states (after the start or an event).
     pub(crate) fn refresh<const W: usize>(&self, w: &mut Work<W>) {
-        lanes::eval::<W>(&self.all_tape, &mut w.r);
-        lanes::eval::<W>(&self.const_tape, &mut w.r);
+        lanes::run::<W>(&self.all_tape, &mut w.r);
+        lanes::run::<W>(&self.const_tape, &mut w.r);
     }
 
     /// Rates of every state at the current registers (for the first step size).
     pub(crate) fn rates<const W: usize>(&self, w: &mut Work<W>) -> Vec<[f64; W]> {
-        lanes::eval::<W>(&self.time_tape, &mut w.r);
+        lanes::run::<W>(&self.time_tape, &mut w.r);
         let mut f = vec![[0.0; W]; self.n_states()];
         for blk in &self.blocks {
-            lanes::eval::<W>(&blk.inner_val, &mut w.r);
+            lanes::run::<W>(&blk.inner_val, &mut w.r);
             for (k, &s) in blk.states.iter().enumerate() {
                 f[s] = w.r[blk.freg[k] as usize];
             }
-            lanes::eval::<W>(&blk.post, &mut w.r);
+            lanes::run::<W>(&blk.post, &mut w.r);
         }
         f
     }
@@ -141,7 +141,7 @@ impl Compiled {
     pub(crate) fn factor_inner<const W: usize>(&self, w: &mut Work<W>, bi: usize, g: f64) -> Result<(), [bool; W]> {
         let blk = &self.blocks[bi];
         let n = blk.states.len();
-        lanes::eval::<W>(&blk.inner_jac, &mut w.r);
+        lanes::run::<W>(&blk.inner_jac, &mut w.r);
         w.jac_evals += 1;
         w.have[bi] = true;
         w.g_fact[bi] = g;

@@ -5,14 +5,32 @@ phoskintime-core is BSD-3-Clause. Its Rust dependencies (normal and build, all f
 
 | crate | version | licence |
 |---|---|---|
+| anyhow | 1.0.105 | MIT OR Apache-2.0 |
+| arbitrary | 1.5.0 | MIT OR Apache-2.0 |
 | autocfg | 1.5.2 | Apache-2.0 OR MIT |
 | basin | 4.2.0 | MIT OR Apache-2.0 |
+| bitflags | 1.3.2 | MIT/Apache-2.0 |
 | bitflags | 2.13.2 | MIT OR Apache-2.0 |
 | bumpalo | 3.20.4 | MIT OR Apache-2.0 |
 | bytemuck | 1.25.2 | Zlib OR Apache-2.0 OR MIT |
 | bytemuck_derive | 1.12.1 | Zlib OR Apache-2.0 OR MIT |
 | byteorder | 1.5.1 | Unlicense OR MIT |
 | cfg-if | 1.0.5 | MIT OR Apache-2.0 |
+| cranelift-assembler-x64 | 0.139.1 | Apache-2.0 WITH LLVM-exception |
+| cranelift-assembler-x64-meta | 0.139.1 | Apache-2.0 WITH LLVM-exception |
+| cranelift-bforest | 0.139.1 | Apache-2.0 WITH LLVM-exception |
+| cranelift-bitset | 0.139.1 | Apache-2.0 WITH LLVM-exception |
+| cranelift-codegen | 0.139.1 | Apache-2.0 WITH LLVM-exception |
+| cranelift-codegen-meta | 0.139.1 | Apache-2.0 WITH LLVM-exception |
+| cranelift-codegen-shared | 0.139.1 | Apache-2.0 WITH LLVM-exception |
+| cranelift-control | 0.139.1 | Apache-2.0 WITH LLVM-exception |
+| cranelift-entity | 0.139.1 | Apache-2.0 WITH LLVM-exception |
+| cranelift-frontend | 0.139.1 | Apache-2.0 WITH LLVM-exception |
+| cranelift-isle | 0.139.1 | Apache-2.0 WITH LLVM-exception |
+| cranelift-jit | 0.139.1 | Apache-2.0 WITH LLVM-exception |
+| cranelift-module | 0.139.1 | Apache-2.0 WITH LLVM-exception |
+| cranelift-native | 0.139.1 | Apache-2.0 WITH LLVM-exception |
+| cranelift-srcgen | 0.139.1 | Apache-2.0 WITH LLVM-exception |
 | crossbeam-deque | 0.8.8 | MIT OR Apache-2.0 |
 | crossbeam-epoch | 0.9.21 | MIT OR Apache-2.0 |
 | crossbeam-utils | 0.8.23 | MIT OR Apache-2.0 |
@@ -26,8 +44,11 @@ phoskintime-core is BSD-3-Clause. Its Rust dependencies (normal and build, all f
 | equator | 0.6.0 | MIT |
 | equator-macro | 0.2.1 | MIT |
 | equator-macro | 0.6.0 | MIT |
+| equivalent | 1.0.3 | Apache-2.0 OR MIT |
 | faer | 0.24.4 | MIT |
 | faer-traits | 0.24.0 | MIT |
+| fnv | 1.0.7 | Apache-2.0 / MIT |
+| foldhash | 0.2.0 | Zlib |
 | futures-core | 0.3.34 | MIT OR Apache-2.0 |
 | futures-task | 0.3.34 | MIT OR Apache-2.0 |
 | futures-util | 0.3.34 | MIT OR Apache-2.0 |
@@ -39,15 +60,23 @@ phoskintime-core is BSD-3-Clause. Its Rust dependencies (normal and build, all f
 | gemm-f32 | 0.19.0 | MIT |
 | gemm-f64 | 0.19.0 | MIT |
 | generativity | 1.2.1 | MIT OR Apache-2.0 |
+| gimli | 0.33.0 | MIT OR Apache-2.0 |
 | half | 2.7.1 | MIT OR Apache-2.0 |
+| hashbrown | 0.16.1 | MIT OR Apache-2.0 |
+| hashbrown | 0.17.2 | MIT OR Apache-2.0 |
 | heck | 0.5.0 | MIT OR Apache-2.0 |
 | hermit-abi | 0.5.3 | MIT OR Apache-2.0 |
+| indexmap | 2.15.0 | Apache-2.0 OR MIT |
 | interpol | 0.2.1 | MIT |
 | itoa | 1.0.19 | MIT OR Apache-2.0 |
 | js-sys | 0.3.107 | MIT OR Apache-2.0 |
 | libc | 0.2.192 | MIT OR Apache-2.0 |
 | libm | 0.2.16 | MIT |
+| log | 0.4.35 | MIT OR Apache-2.0 |
+| mach2 | 0.4.3 | BSD-2-Clause OR MIT OR Apache-2.0 |
+| mach2 | 0.6.0 | BSD-2-Clause OR MIT OR Apache-2.0 |
 | memchr | 2.8.4 | Unlicense OR MIT |
+| memmap2 | 0.9.12 | MIT OR Apache-2.0 |
 | nano-gemm | 0.2.2 | MIT |
 | nano-gemm-c32 | 0.2.1 | MIT |
 | nano-gemm-c64 | 0.2.1 | MIT |
@@ -76,6 +105,9 @@ phoskintime-core is BSD-3-Clause. Its Rust dependencies (normal and build, all f
 | rayon | 1.12.0 | MIT OR Apache-2.0 |
 | rayon-core | 1.13.0 | MIT OR Apache-2.0 |
 | reborrow | 0.5.5 | MIT |
+| regalloc2 | 0.15.4 | Apache-2.0 WITH LLVM-exception |
+| region | 3.0.2 | MIT |
+| rustc-hash | 2.1.5 | Apache-2.0 OR MIT |
 | rustversion | 1.0.23 | MIT OR Apache-2.0 |
 | same-file | 1.0.6 | Unlicense/MIT |
 | seq-macro | 0.3.6 | MIT OR Apache-2.0 |
@@ -84,10 +116,13 @@ phoskintime-core is BSD-3-Clause. Its Rust dependencies (normal and build, all f
 | serde_derive | 1.0.230 | MIT OR Apache-2.0 |
 | serde_json | 1.0.157 | MIT OR Apache-2.0 |
 | slab | 0.4.12 | MIT |
+| smallvec | 1.16.7 | MIT OR Apache-2.0 |
+| stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 |
 | syn | 1.0.109 | MIT OR Apache-2.0 |
 | syn | 2.0.119 | MIT OR Apache-2.0 |
 | syn | 3.0.10 | MIT OR Apache-2.0 |
 | sysctl | 0.6.0 | MIT |
+| target-lexicon | 0.13.6 | Apache-2.0 WITH LLVM-exception |
 | thiserror | 1.0.69 | MIT OR Apache-2.0 |
 | thiserror-impl | 1.0.69 | MIT OR Apache-2.0 |
 | unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 |
@@ -97,13 +132,30 @@ phoskintime-core is BSD-3-Clause. Its Rust dependencies (normal and build, all f
 | wasm-bindgen-macro | 0.2.130 | MIT OR Apache-2.0 |
 | wasm-bindgen-macro-support | 0.2.130 | MIT OR Apache-2.0 |
 | wasm-bindgen-shared | 0.2.130 | MIT OR Apache-2.0 |
+| wasmtime-internal-core | 52.0.1 | Apache-2.0 WITH LLVM-exception |
+| wasmtime-internal-jit-icache-coherence | 52.0.1 | Apache-2.0 WITH LLVM-exception |
 | web-time | 1.1.0 | MIT OR Apache-2.0 |
 | winapi-util | 0.1.11 | Unlicense OR MIT |
 | windows-link | 0.2.1 | MIT OR Apache-2.0 |
+| windows-sys | 0.52.0 | MIT OR Apache-2.0 |
 | windows-sys | 0.61.2 | MIT OR Apache-2.0 |
+| windows-targets | 0.52.6 | MIT OR Apache-2.0 |
+| windows_aarch64_gnullvm | 0.52.6 | MIT OR Apache-2.0 |
+| windows_aarch64_msvc | 0.52.6 | MIT OR Apache-2.0 |
+| windows_i686_gnu | 0.52.6 | MIT OR Apache-2.0 |
+| windows_i686_gnullvm | 0.52.6 | MIT OR Apache-2.0 |
+| windows_i686_msvc | 0.52.6 | MIT OR Apache-2.0 |
+| windows_x86_64_gnu | 0.52.6 | MIT OR Apache-2.0 |
+| windows_x86_64_gnullvm | 0.52.6 | MIT OR Apache-2.0 |
+| windows_x86_64_msvc | 0.52.6 | MIT OR Apache-2.0 |
 | zerocopy | 0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT |
 | zerocopy-derive | 0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT |
 | zmij | 1.0.23 | MIT |
+
+The optional `jit` feature (pkt-kernels, forwarded by pkt-sim, phoskintime-core and pkt-cli; x86-64 only) adds
+Cranelift (`cranelift-*`, `regalloc2`, `target-lexicon`, `wasmtime-internal-*`: Apache-2.0 WITH LLVM-exception, a
+permissive licence whose exception only adds permissions; allowed in `deny.toml`) and the crates they use, all listed
+above. Without the feature none of them is built.
 
 Data compiled into the crates: `crates/pkt-fit/src/sobol_directions.bin`, the Sobol' direction numbers of the first
 2048 dimensions as SciPy ships them (`scipy/stats/_sobol_direction_numbers.npz`; SciPy is BSD-3-Clause and the
