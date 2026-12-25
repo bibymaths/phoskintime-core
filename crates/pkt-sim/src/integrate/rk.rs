@@ -587,7 +587,6 @@ impl Compiled {
         let ns = self.n_states();
         w.r[0] = [ts; W];
         lanes::run::<W>(&self.time_tape, &mut w.r);
-        let gl = [g; W];
         // the predictor's terms of this stage: (earlier stage, g p_l) for the nonzero p_l, in order (`g * pl * kp`
         // is `(g * pl) * kp`, so the product is the same computed once); without a predictor the previous stage's
         // derivative with g
@@ -607,111 +606,14 @@ impl Compiled {
             }
         }
         let pc = &pc[..npc];
+        let ntol = newton_tol(o);
         for (bi, blk) in self.blocks.iter().enumerate() {
-            let n = blk.states.len();
-            if w.have[bi] && w.g_fact[bi] != g && (g / w.g_fact[bi] - 1.0).abs() > 0.3 {
-                w.have[bi] = false;
+            // the common block sizes with n a constant (the same operations in the same order: the same bits)
+            match (blk.states.len(), blk.sparse.is_none()) {
+                (1, true) => self.stage_block::<W, 1>(w, bi, g, pc, ntol, o)?,
+                (2, true) => self.stage_block::<W, 2>(w, bi, g, pc, ntol, o)?,
+                _ => self.stage_block::<W, 0>(w, bi, g, pc, ntol, o)?,
             }
-            // start of Newton: Y0 = r + g k_pred, k_pred the predictor's combination of earlier stage derivatives
-            // (the previous stage's derivative without a predictor)
-            {
-                let Work { r, rr, yb, k: kst, .. } = &mut *w;
-                for ((&st, &reg), yk) in blk.states.iter().zip(&blk.sreg).zip(&mut yb[..n]) {
-                    let mut y0 = rr[st];
-                    for &(l, gp) in pc {
-                        let kp = kst[l][st];
-                        for q in 0..W {
-                            y0[q] += gp * kp[q];
-                        }
-                    }
-                    *yk = y0;
-                    r[reg as usize] = y0;
-                }
-            }
-            let mut fresh = false;
-            if !w.have[bi] {
-                self.factor(w, bi, g)?;
-                fresh = true;
-            }
-            let mut iter = 0;
-            let mut prev = f64::INFINITY;
-            let ntol = newton_tol(o);
-            loop {
-                w.newton_iters += 1;
-                lanes::run::<W>(&blk.inner_val, &mut w.r);
-                {
-                    let Work { r, rr, yb, rhs, .. } = &mut *w;
-                    for (((&fr, &st), y), out) in blk.freg.iter().zip(&blk.states).zip(&yb[..n]).zip(&mut rhs[..n]) {
-                        let f = r[fr as usize];
-                        let rv = rr[st];
-                        let mut res = [0.0; W];
-                        for q in 0..W {
-                            res[q] = -(y[q] - rv[q] - gl[q] * f[q]);
-                        }
-                        *out = res;
-                    }
-                }
-                self.solve_block(w, bi);
-                let mut bad = [false; W];
-                let mut norm = [0.0f64; W];
-                {
-                    let Work { r, yb, rhs, .. } = &mut *w;
-                    for ((y, d), &reg) in yb[..n].iter_mut().zip(&rhs[..n]).zip(&blk.sreg) {
-                        for q in 0..W {
-                            let ynew = y[q] + d[q];
-                            y[q] = ynew;
-                            let sc = o.atol + o.rtol * ynew.abs();
-                            norm[q] += (d[q] / sc) * (d[q] / sc);
-                            if !ynew.is_finite() {
-                                bad[q] = true;
-                            }
-                        }
-                        r[reg as usize] = *y;
-                    }
-                }
-                let worst = norm.iter().map(|x| (x / n as f64).sqrt()).fold(0.0f64, f64::max);
-                let exact = blk.linear && blk.jac_const && w.g_fact[bi] == g;
-                if bad.iter().any(|&b| b) {
-                    if fresh {
-                        return Err(bad);
-                    }
-                } else if exact || worst <= ntol {
-                    break;
-                } else if iter >= 1 && prev.is_finite() && worst < prev {
-                    // contraction at rate theta: the error left is at most theta / (1 - theta) times the last
-                    // correction (the simplified-Newton stopping test)
-                    let theta = worst / prev;
-                    if theta < 0.9 && theta / (1.0 - theta) * worst <= ntol {
-                        break;
-                    }
-                }
-                iter += 1;
-                let slow = bad.iter().any(|&b| b)
-                    || iter >= o.newton_max
-                    || (iter >= 2 && worst > 0.9 * prev)
-                    || !worst.is_finite();
-                prev = worst;
-                if slow {
-                    if fresh {
-                        let mut lanes_bad = [false; W];
-                        for q in 0..W {
-                            lanes_bad[q] = bad[q] || !((norm[q] / n as f64).sqrt() <= ntol);
-                        }
-                        return Err(lanes_bad);
-                    }
-                    if bad.iter().any(|&b| b) {
-                        for (k, &st) in blk.states.iter().enumerate() {
-                            w.yb[k] = w.rr[st];
-                            w.r[blk.sreg[k] as usize] = w.rr[st];
-                        }
-                    }
-                    self.factor(w, bi, g)?;
-                    fresh = true;
-                    iter = 0;
-                    prev = f64::INFINITY;
-                }
-            }
-            lanes::run::<W>(&blk.post, &mut w.r);
         }
         let ig = 1.0 / g;
         for i in 0..ns {
@@ -723,6 +625,132 @@ impl Compiled {
             }
             w.k[s][i] = kk;
         }
+        Ok(())
+    }
+
+    /// Newton on block `bi` of an implicit stage ([`Self::implicit_stage`]): `N` its number of states when the
+    /// caller knows it is `N` and the block dense, 0 for any block.
+    #[inline(always)]
+    fn stage_block<const W: usize, const N: usize>(
+        &self,
+        w: &mut Work<W>,
+        bi: usize,
+        g: f64,
+        pc: &[(usize, f64)],
+        ntol: f64,
+        o: &SimOptions,
+    ) -> Result<(), [bool; W]> {
+        let blk = &self.blocks[bi];
+        let n = if N > 0 { N } else { blk.states.len() };
+        let (states, sreg, freg) = (&blk.states[..n], &blk.sreg[..n], &blk.freg[..n]);
+        let gl = [g; W];
+        if w.have[bi] && w.g_fact[bi] != g && (g / w.g_fact[bi] - 1.0).abs() > 0.3 {
+            w.have[bi] = false;
+        }
+        // start of Newton: Y0 = r + g k_pred, k_pred the predictor's combination of earlier stage derivatives
+        // (the previous stage's derivative without a predictor)
+        {
+            let Work { r, rr, yb, k: kst, .. } = &mut *w;
+            for ((&st, &reg), yk) in states.iter().zip(sreg).zip(&mut yb[..n]) {
+                let mut y0 = rr[st];
+                for &(l, gp) in pc {
+                    let kp = kst[l][st];
+                    for q in 0..W {
+                        y0[q] += gp * kp[q];
+                    }
+                }
+                *yk = y0;
+                r[reg as usize] = y0;
+            }
+        }
+        let mut fresh = false;
+        if !w.have[bi] {
+            self.factor(w, bi, g)?;
+            fresh = true;
+        }
+        let mut iter = 0;
+        let mut prev = f64::INFINITY;
+        loop {
+            w.newton_iters += 1;
+            lanes::run::<W>(&blk.inner_val, &mut w.r);
+            {
+                let Work { r, rr, yb, rhs, .. } = &mut *w;
+                for (((&fr, &st), y), out) in freg.iter().zip(states).zip(&yb[..n]).zip(&mut rhs[..n]) {
+                    let f = r[fr as usize];
+                    let rv = rr[st];
+                    let mut res = [0.0; W];
+                    for q in 0..W {
+                        res[q] = -(y[q] - rv[q] - gl[q] * f[q]);
+                    }
+                    *out = res;
+                }
+            }
+            if N > 0 {
+                // a dense block (the dispatch's condition): solve_block's dense path with n a constant
+                lanes::lu_solve::<W>(N, &w.lu[bi], &w.piv[bi], &mut w.rhs[..N]);
+            } else {
+                self.solve_block(w, bi);
+            }
+            let mut bad = [false; W];
+            let mut norm = [0.0f64; W];
+            {
+                let Work { r, yb, rhs, .. } = &mut *w;
+                for ((y, d), &reg) in yb[..n].iter_mut().zip(&rhs[..n]).zip(sreg) {
+                    for q in 0..W {
+                        let ynew = y[q] + d[q];
+                        y[q] = ynew;
+                        let sc = o.atol + o.rtol * ynew.abs();
+                        norm[q] += (d[q] / sc) * (d[q] / sc);
+                        if !ynew.is_finite() {
+                            bad[q] = true;
+                        }
+                    }
+                    r[reg as usize] = *y;
+                }
+            }
+            let worst = norm.iter().map(|x| (x / n as f64).sqrt()).fold(0.0f64, f64::max);
+            let exact = blk.linear && blk.jac_const && w.g_fact[bi] == g;
+            if bad.iter().any(|&b| b) {
+                if fresh {
+                    return Err(bad);
+                }
+            } else if exact || worst <= ntol {
+                break;
+            } else if iter >= 1 && prev.is_finite() && worst < prev {
+                // contraction at rate theta: the error left is at most theta / (1 - theta) times the last
+                // correction (the simplified-Newton stopping test)
+                let theta = worst / prev;
+                if theta < 0.9 && theta / (1.0 - theta) * worst <= ntol {
+                    break;
+                }
+            }
+            iter += 1;
+            let slow = bad.iter().any(|&b| b)
+                || iter >= o.newton_max
+                || (iter >= 2 && worst > 0.9 * prev)
+                || !worst.is_finite();
+            prev = worst;
+            if slow {
+                if fresh {
+                    let mut lanes_bad = [false; W];
+                    for q in 0..W {
+                        lanes_bad[q] = bad[q] || !((norm[q] / n as f64).sqrt() <= ntol);
+                    }
+                    return Err(lanes_bad);
+                }
+                if bad.iter().any(|&b| b) {
+                    for (k, &st) in blk.states.iter().enumerate() {
+                        w.yb[k] = w.rr[st];
+                        w.r[blk.sreg[k] as usize] = w.rr[st];
+                    }
+                }
+                self.factor(w, bi, g)?;
+                fresh = true;
+                iter = 0;
+                prev = f64::INFINITY;
+            }
+        }
+        lanes::run::<W>(&blk.post, &mut w.r);
         Ok(())
     }
 }

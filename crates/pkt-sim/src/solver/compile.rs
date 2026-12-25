@@ -942,6 +942,9 @@ impl Compiled {
             }
             out
         };
+        // the time tape and every block's value and post tapes in order, as one tape (`Compiled::eval_at`)
+        let eval_tape: Vec<_> =
+            time_tape.iter().chain(blocks.iter().flat_map(|b| b.inner_val.iter().chain(b.post.iter()))).copied().collect();
         static NEXT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         let mut c = Compiled {
             id: NEXT_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
@@ -963,6 +966,7 @@ impl Compiled {
             const_tape: const_tape.into(),
             time_tape: time_tape.into(),
             all_tape: all_tape.into(),
+            eval_tape: eval_tape.into(),
             reaction_ids,
             flux_regs,
             flux_tape: flux_tape.into(),
