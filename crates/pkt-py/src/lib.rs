@@ -1,0 +1,621 @@
+//! Python bindings of phoskintime-core: the extension module `phoskintime_core._core` (PyO3, built with maturin
+//! from the repository's `pyproject.toml`). The Python package around it is `python/phoskintime_core`; its
+//! `backend` module gives the object PhosKinTime calls on sbmlsim's problem (`docs/INTEGRATION.md`).
+//!
+//! # What it exposes
+//!
+//! `Problem` (a loaded `phoskintime-core-problem/1`: `Problem.from_json(text)`, `Problem.from_file(path)`) with
+//! `residuals(x)`, `jacobian(x)`, `residuals_and_jacobian(x)` (forward sensitivities), `evaluate(x)` (residuals
+//! and the objective terms: data cost, prior cost, cost, nll), `simulate(x)` (trajectories per experiment),
+//! `fit(starts)` (multistart: optimizer `ptrf` by default, every [`pktcore::fit::FitOptions`] field),
+//! `fit_start(x0, held=...)` (one fit, some parameters held: a profile refit) and `laplace(x)` (Fisher information
+//! and the Laplace approximation). x is on the parameter scales of the problem (lin, ln, log10), as the optimizer
+//! sees it. Arrays come in as anything `numpy.asarray` takes (copied to f64) and go out as new NumPy arrays
+//! (row-major `(n_residuals, n_x)` for the Jacobian); the numbers are the core's, bit for bit.
+//!
+//! Simulation keyword arguments (`rtol`, `atol`, `method`, `max_steps`) default to the fit's
+//! (`FitOptions::default().sim`: KenCarp5 at rtol 1e-8, atol 1e-10), so an evaluation and a fit with the same
+//! arguments simulate alike. The CLI's `pktcore eval` defaults differ (atol 1e-8): pass the values to compare.
+//!
+//! # Errors
+//!
+//! A core error raises a subclass of `phoskintime_core._core.CoreError` with the core's message:
+//! `UnsupportedError` ([`pktcore::CoreError::Unsupported`]), `InvalidError` (`Invalid`), `SolveFailedError`
+//! (`SolveFailed`), `InputError` (`Input`, and the bindings' own argument checks: lengths, non-finite values,
+//! unknown names). A file that cannot be read raises `OSError` (`FileNotFoundError`, ...). A fit does not raise for a
+//! start that fails: its status is `failed` and its `termination` the reason, as in `pktcore fit`.
+//!
+//! # The GIL and threads
+//!
+//! Every call that loads, simulates, evaluates or fits releases the GIL ([`Python::detach`]) for the Rust part;
+//! the arguments are copied into Rust values first and the results converted after, so no Python object is touched
+//! while the GIL is released. A `Problem` is immutable after loading (a frozen class; the Rust `Problem` is `Sync`)
+//! and each call makes its own work buffers, so one `Problem` can be used from several Python threads at once, and
+//! the calls run in parallel. `fit(threads=n)` runs its starts on `n` Rust threads inside the call (each start on
+//! one thread, as `pktcore fit`); no thread outlives a call, so a process can fork between calls. A call cannot be
+//! interrupted (Ctrl-C is seen when it returns). A `Problem` pickles as its problem document (it is compiled again
+//! when unpickled), so it can be sent to worker processes.
+//!
+//! # Stable ABI
+//!
+//! `abi3-py311`: one wheel per platform for CPython 3.11 and later. 3.11 is the oldest CPython with security support
+//! (3.10's ended in October 2026), it puts the buffer protocol in the limited API, and PhosKinTime requires 3.14,
+//! which the wheel covers. Free-threaded CPython (3.13t / 3.14t) is not an abi3 target. wasm is out of scope here
+//! (the web build is its own crate).
+
+use numpy::ndarray::Array2;
+use numpy::{AllowTypeChange, IntoPyArray, PyArray1, PyArray2, PyArrayLike1, PyArrayLike2};
+use pktcore::fit::StartResult;
+use pktcore::laplace::{laplace, DEFAULT_RANK_TOLERANCE};
+use pktcore::problem::Problem;
+use pyo3::exceptions::{PyFileNotFoundError, PyOSError, PyPermissionError};
+use pyo3::prelude::*;
+use pyo3::types::{PyDict, PyList};
+use std::path::PathBuf;
+
+pub mod api;
+
+use api::{FitArgs, SimArgs};
+
+/// The Python exceptions of the module.
+pub mod exceptions {
+    use pyo3::create_exception;
+    use pyo3::exceptions::PyException;
+
+    create_exception!(
+        phoskintime_core._core,
+        CoreError,
+        PyException,
+        "An error of phoskintime-core; the message is the core's. Subclasses: UnsupportedError, InvalidError, \
+         SolveFailedError, InputError."
+    );
+    create_exception!(
+        phoskintime_core._core,
+        UnsupportedError,
+        CoreError,
+        "A model or problem construct, or an option, the core does not implement (refused by name)."
+    );
+    create_exception!(
+        phoskintime_core._core,
+        InvalidError,
+        CoreError,
+        "The model or problem document is invalid (unknown symbol, wrong format, ...)."
+    );
+    create_exception!(
+        phoskintime_core._core,
+        SolveFailedError,
+        CoreError,
+        "A simulation failed (step size underflow, Newton divergence, non-finite values)."
+    );
+    create_exception!(
+        phoskintime_core._core,
+        InputError,
+        CoreError,
+        "An argument is wrong: sizes, non-finite values, unknown names."
+    );
+}
+
+/// The Python exception of a core error, with the core's message.
+pub fn py_err(e: pktcore::CoreError) -> PyErr {
+    use exceptions::*;
+    let msg = e.to_string();
+    match e {
+        pktcore::CoreError::Unsupported { .. } => UnsupportedError::new_err(msg),
+        pktcore::CoreError::Invalid(_) => InvalidError::new_err(msg),
+        pktcore::CoreError::SolveFailed { .. } => SolveFailedError::new_err(msg),
+        pktcore::CoreError::Input(_) => InputError::new_err(msg),
+    }
+}
+
+fn vec1(a: &PyArrayLike1<'_, f64, AllowTypeChange>) -> Vec<f64> {
+    a.as_array().iter().copied().collect()
+}
+
+fn rows2(a: &PyArrayLike2<'_, f64, AllowTypeChange>) -> Vec<Vec<f64>> {
+    a.as_array().rows().into_iter().map(|r| r.iter().copied().collect()).collect()
+}
+
+fn matrix<'py>(py: Python<'py>, rows: usize, cols: usize, v: Vec<f64>) -> PyResult<Bound<'py, PyArray2<f64>>> {
+    let a = Array2::from_shape_vec((rows, cols), v)
+        .map_err(|e| exceptions::InputError::new_err(format!("internal: a {rows} x {cols} matrix: {e}")))?;
+    Ok(a.into_pyarray(py))
+}
+
+fn start_dict<'py>(py: Python<'py>, k: usize, r: &StartResult) -> PyResult<Bound<'py, PyDict>> {
+    let d = PyDict::new(py);
+    d.set_item("start", k)?;
+    d.set_item("x0", r.x0.clone().into_pyarray(py))?;
+    d.set_item("x", r.x.clone().into_pyarray(py))?;
+    d.set_item("cost", r.cost)?;
+    d.set_item("data_cost", r.data_cost)?;
+    d.set_item("prior_cost", r.prior_cost)?;
+    d.set_item("nll", r.nll)?;
+    d.set_item("termination", &r.termination)?;
+    d.set_item("status", r.status)?;
+    d.set_item("converged", r.converged)?;
+    d.set_item("iterations", r.iterations)?;
+    d.set_item("residual_evals", r.residual_evals)?;
+    d.set_item("jacobian_evals", r.jacobian_evals)?;
+    d.set_item("failed_simulations", r.failed_simulations)?;
+    d.set_item("seconds", r.seconds)?;
+    Ok(d)
+}
+
+fn options_dict<'py>(py: Python<'py>, o: &pktcore::fit::FitOptions) -> PyResult<Bound<'py, PyDict>> {
+    let d = PyDict::new(py);
+    d.set_item("optimizer", o.optimizer.name())?;
+    d.set_item("ptrf_structure", o.ptrf_structure.name())?;
+    d.set_item("ftol", o.ftol)?;
+    d.set_item("xtol", o.xtol)?;
+    d.set_item("gtol", o.gtol)?;
+    d.set_item("max_nfev", o.max_nfev)?;
+    d.set_item("max_iter", o.max_iter)?;
+    d.set_item("method", o.sim.method.name())?;
+    d.set_item("rtol", o.sim.rtol)?;
+    d.set_item("atol", o.sim.atol)?;
+    d.set_item("max_steps", o.sim.max_steps)?;
+    Ok(d)
+}
+
+/// A loaded estimation problem (`phoskintime-core-problem/1`): the compiled model, the parameter table, the
+/// experiments and the measurements. Immutable; safe to share between threads.
+#[pyclass(frozen, name = "Problem", module = "phoskintime_core._core")]
+pub struct PyProblem {
+    problem: Problem,
+    /// the problem document (pickling)
+    source: String,
+}
+
+#[pymethods]
+impl PyProblem {
+    /// Load a problem from its JSON text (compiles the model; the GIL is released meanwhile).
+    #[staticmethod]
+    fn from_json(py: Python<'_>, text: String) -> PyResult<Self> {
+        let problem = py.detach(|| Problem::from_json(&text)).map_err(py_err)?;
+        Ok(PyProblem { problem, source: text })
+    }
+
+    /// Load a problem from a JSON file (a path or `os.PathLike`).
+    #[staticmethod]
+    fn from_file(py: Python<'_>, path: PathBuf) -> PyResult<Self> {
+        let text = py.detach(|| std::fs::read_to_string(&path)).map_err(|e| {
+            let msg = format!("{}: {e}", path.display());
+            match e.kind() {
+                std::io::ErrorKind::NotFound => PyFileNotFoundError::new_err(msg),
+                std::io::ErrorKind::PermissionDenied => PyPermissionError::new_err(msg),
+                _ => PyOSError::new_err(msg),
+            }
+        })?;
+        Self::from_json(py, text)
+    }
+
+    /// Pickle as the problem document.
+    fn __reduce__<'py>(slf: &Bound<'py, Self>) -> PyResult<(Bound<'py, PyAny>, (String,))> {
+        Ok((slf.get_type().getattr("from_json")?, (slf.get().source.clone(),)))
+    }
+
+    fn __repr__(&self) -> String {
+        let p = &self.problem;
+        format!(
+            "Problem(n_x={}, n_residuals={}, n_measurements={}, experiments={}, states={})",
+            p.n_x(),
+            p.n_residuals(),
+            p.n_measurements(),
+            p.experiments.len(),
+            p.compiled.n_states()
+        )
+    }
+
+    /// Number of estimated parameters (the length of x).
+    #[getter]
+    fn n_x(&self) -> usize {
+        self.problem.n_x()
+    }
+
+    /// Number of residuals: one per measurement, then one per normal prior.
+    #[getter]
+    fn n_residuals(&self) -> usize {
+        self.problem.n_residuals()
+    }
+
+    /// Number of measurements (the data rows, first among the residuals).
+    #[getter]
+    fn n_measurements(&self) -> usize {
+        self.problem.n_measurements()
+    }
+
+    /// Ids of the estimated parameters, in the order of x.
+    #[getter]
+    fn parameter_ids(&self) -> Vec<String> {
+        self.problem.est.iter().map(|&i| self.problem.params[i].id.clone()).collect()
+    }
+
+    /// Scale of each estimated parameter (`lin`, `log` = natural, `log10`), in the order of x.
+    #[getter]
+    fn parameter_scales(&self) -> Vec<&'static str> {
+        self.problem.est.iter().map(|&i| api::scale_name(self.problem.params[i].scale)).collect()
+    }
+
+    /// Ids of every parameter of the table (estimated and fixed), in table order.
+    #[getter]
+    fn table_ids(&self) -> Vec<String> {
+        self.problem.params.iter().map(|q| q.id.clone()).collect()
+    }
+
+    /// x at the nominal values (on the parameter scales).
+    #[getter]
+    fn x_nominal<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>> {
+        self.problem.x_nominal().into_pyarray(py)
+    }
+
+    /// (lower, upper) bounds of x, on the parameter scales.
+    #[getter]
+    fn bounds<'py>(&self, py: Python<'py>) -> (Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<f64>>) {
+        let (lo, hi) = self.problem.bounds();
+        (lo.into_pyarray(py), hi.into_pyarray(py))
+    }
+
+    /// Ids of the observables, in model order.
+    #[getter]
+    fn observable_ids(&self) -> Vec<String> {
+        self.problem.observable_ids().to_vec()
+    }
+
+    /// Ids of the model's states, in model order (the default selections of `simulate`).
+    #[getter]
+    fn state_ids(&self) -> Vec<String> {
+        self.problem.compiled.state_ids.clone()
+    }
+
+    /// Start time of every experiment.
+    #[getter]
+    fn t0(&self) -> f64 {
+        self.problem.t0
+    }
+
+    /// The experiments: per experiment `condition`, `preequilibration_condition` (None when absent) and `times`
+    /// (its measurement times and t0, sorted).
+    #[getter]
+    fn experiments<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyList>> {
+        let out = PyList::empty(py);
+        for ex in &self.problem.experiments {
+            let d = PyDict::new(py);
+            d.set_item("condition", ex.condition.clone())?;
+            d.set_item("preequilibration_condition", ex.preequilibration_condition.clone())?;
+            d.set_item("times", ex.times.clone().into_pyarray(py))?;
+            out.append(d)?;
+        }
+        Ok(out)
+    }
+
+    /// The problem document's `reference` (PhosKinTime's objective values, when the importer found them), as
+    /// Python objects; None when absent.
+    #[getter]
+    fn reference<'py>(&self, py: Python<'py>) -> PyResult<Option<Bound<'py, PyAny>>> {
+        match &self.problem.reference {
+            None => Ok(None),
+            Some(v) => Ok(Some(py.import("json")?.call_method1("loads", (v.to_string(),))?)),
+        }
+    }
+
+    /// The residuals at x: `(T(y) - T(h)) / sigma` per measurement (document order), then the prior rows.
+    #[pyo3(signature = (x, *, rtol=None, atol=None, method=None, max_steps=None))]
+    fn residuals<'py>(
+        &self,
+        py: Python<'py>,
+        x: PyArrayLike1<'py, f64, AllowTypeChange>,
+        rtol: Option<f64>,
+        atol: Option<f64>,
+        method: Option<String>,
+        max_steps: Option<usize>,
+    ) -> PyResult<Bound<'py, PyArray1<f64>>> {
+        let x = vec1(&x);
+        let o = SimArgs { rtol, atol, method, max_steps }.options().map_err(py_err)?;
+        let p = &self.problem;
+        let e = py
+            .detach(|| {
+                api::check_x(p, &x, "x")?;
+                p.evaluate(&x, &o)
+            })
+            .map_err(py_err)?;
+        Ok(e.residuals.into_pyarray(py))
+    }
+
+    /// The residuals and the objective terms at x: a dict with `residuals`, `data_cost` (½ Σ r² of the
+    /// measurements), `prior_cost` (of the prior rows), `cost` (their sum), `nll` (the PEtab negative
+    /// log-likelihood / posterior) and `data_by_observable` (½ Σ r² per observable id).
+    #[pyo3(signature = (x, *, rtol=None, atol=None, method=None, max_steps=None))]
+    fn evaluate<'py>(
+        &self,
+        py: Python<'py>,
+        x: PyArrayLike1<'py, f64, AllowTypeChange>,
+        rtol: Option<f64>,
+        atol: Option<f64>,
+        method: Option<String>,
+        max_steps: Option<usize>,
+    ) -> PyResult<Bound<'py, PyDict>> {
+        let x = vec1(&x);
+        let o = SimArgs { rtol, atol, method, max_steps }.options().map_err(py_err)?;
+        let p = &self.problem;
+        let e = py
+            .detach(|| {
+                api::check_x(p, &x, "x")?;
+                p.evaluate(&x, &o)
+            })
+            .map_err(py_err)?;
+        let d = PyDict::new(py);
+        d.set_item("data_cost", e.data_cost)?;
+        d.set_item("prior_cost", e.prior_cost)?;
+        d.set_item("cost", e.cost())?;
+        d.set_item("nll", e.nll)?;
+        let by = PyDict::new(py);
+        for (k, v) in p.observable_ids().iter().zip(&e.data_by_obs) {
+            by.set_item(k, *v)?;
+        }
+        d.set_item("data_by_observable", by)?;
+        d.set_item("residuals", e.residuals.into_pyarray(py))?;
+        Ok(d)
+    }
+
+    /// The Jacobian of the residuals at x, `(n_residuals, n_x)` row-major, from forward sensitivities (Runge-Kutta
+    /// methods only; `bdf`, `lsoda` and `radau` have none and raise).
+    #[pyo3(signature = (x, *, rtol=None, atol=None, method=None, max_steps=None))]
+    fn jacobian<'py>(
+        &self,
+        py: Python<'py>,
+        x: PyArrayLike1<'py, f64, AllowTypeChange>,
+        rtol: Option<f64>,
+        atol: Option<f64>,
+        method: Option<String>,
+        max_steps: Option<usize>,
+    ) -> PyResult<Bound<'py, PyArray2<f64>>> {
+        Ok(self.residuals_and_jacobian(py, x, rtol, atol, method, max_steps)?.1)
+    }
+
+    /// `(residuals, jacobian)` at x from one forward-sensitivity run (the residuals are `residuals(x)`'s, bit for
+    /// bit).
+    #[pyo3(signature = (x, *, rtol=None, atol=None, method=None, max_steps=None))]
+    fn residuals_and_jacobian<'py>(
+        &self,
+        py: Python<'py>,
+        x: PyArrayLike1<'py, f64, AllowTypeChange>,
+        rtol: Option<f64>,
+        atol: Option<f64>,
+        method: Option<String>,
+        max_steps: Option<usize>,
+    ) -> PyResult<(Bound<'py, PyArray1<f64>>, Bound<'py, PyArray2<f64>>)> {
+        let x = vec1(&x);
+        let o = SimArgs { rtol, atol, method, max_steps }.options().map_err(py_err)?;
+        let p = &self.problem;
+        let (e, j) = py
+            .detach(|| {
+                api::check_x(p, &x, "x")?;
+                p.jacobian_auto(&x, &o)
+            })
+            .map_err(py_err)?;
+        let m = e.residuals.len();
+        Ok((e.residuals.into_pyarray(py), matrix(py, m, p.n_x(), j)?))
+    }
+
+    /// Trajectories at x (default: the nominal x), one dict per experiment: `experiment` (its index),
+    /// `condition`, `preequilibration_condition`, `times`, `selections` and `values` (`(len(times),
+    /// len(selections))`). `selections`: model symbols (states, constants, assignments, reactions, `__d_<state>`) or
+    /// observable ids; default the states. `times`: sorted, not before t0; default each experiment's own times.
+    /// `experiments`: indices; default all.
+    #[pyo3(signature = (x=None, *, selections=None, times=None, experiments=None, rtol=None, atol=None, method=None,
+                        max_steps=None))]
+    #[allow(clippy::too_many_arguments)]
+    fn simulate<'py>(
+        &self,
+        py: Python<'py>,
+        x: Option<PyArrayLike1<'py, f64, AllowTypeChange>>,
+        selections: Option<Vec<String>>,
+        times: Option<PyArrayLike1<'py, f64, AllowTypeChange>>,
+        experiments: Option<Vec<usize>>,
+        rtol: Option<f64>,
+        atol: Option<f64>,
+        method: Option<String>,
+        max_steps: Option<usize>,
+    ) -> PyResult<Bound<'py, PyList>> {
+        let p = &self.problem;
+        let x = x.as_ref().map(vec1).unwrap_or_else(|| p.x_nominal());
+        let sel = selections.unwrap_or_else(|| p.compiled.state_ids.clone());
+        let times = times.as_ref().map(vec1);
+        let o = SimArgs { rtol, atol, method, max_steps }.options().map_err(py_err)?;
+        let trajs = py
+            .detach(|| api::simulate(p, &x, &sel, times.as_deref(), experiments.as_deref(), &o))
+            .map_err(py_err)?;
+        let out = PyList::empty(py);
+        for t in trajs {
+            let d = PyDict::new(py);
+            d.set_item("experiment", t.experiment)?;
+            d.set_item("condition", t.condition)?;
+            d.set_item("preequilibration_condition", t.preequilibration_condition)?;
+            let n = t.times.len();
+            d.set_item("times", t.times.into_pyarray(py))?;
+            d.set_item("selections", sel.clone())?;
+            d.set_item("values", matrix(py, n, sel.len(), t.values)?)?;
+            out.append(d)?;
+        }
+        Ok(out)
+    }
+
+    /// A multistart least-squares fit from every row of `starts` (`(k, n_x)`, on the parameter scales), each start
+    /// on one of `threads` threads (0: every core; at most one per start). Options as `FitOptions` (None: its
+    /// default): `optimizer` (`ptrf`, `trf`, `blm`, `lbfgsb`, `tnc`), `ptrf_structure` (`auto`, `dense`,
+    /// `forced`), `ftol`, `xtol`, `gtol`, `max_nfev` (0: 100 per parameter), `max_iter`, and the simulation's
+    /// `rtol`, `atol`, `method`, `max_steps`. Returns a dict: `starts` (per start: `start`, `x0`, `x`, `cost`,
+    /// `data_cost`, `prior_cost`, `nll`, `termination`, `status`, `converged`, `iterations`, `residual_evals`,
+    /// `jacobian_evals`, `failed_simulations`, `seconds`), `optima` (the distinct optima: `rank`, `cost`,
+    /// `cost_gap`, `representative`, `starts`, `spread`, `same_cost_as`), `unconverged_starts`, `options`, `threads`
+    /// and `wall_seconds`.
+    #[pyo3(signature = (starts, *, threads=1, optimizer=None, ptrf_structure=None, ftol=None, xtol=None, gtol=None,
+                        max_nfev=None, max_iter=None, rtol=None, atol=None, method=None, max_steps=None))]
+    #[allow(clippy::too_many_arguments)]
+    fn fit<'py>(
+        &self,
+        py: Python<'py>,
+        starts: PyArrayLike2<'py, f64, AllowTypeChange>,
+        threads: usize,
+        optimizer: Option<String>,
+        ptrf_structure: Option<String>,
+        ftol: Option<f64>,
+        xtol: Option<f64>,
+        gtol: Option<f64>,
+        max_nfev: Option<u64>,
+        max_iter: Option<u64>,
+        rtol: Option<f64>,
+        atol: Option<f64>,
+        method: Option<String>,
+        max_steps: Option<usize>,
+    ) -> PyResult<Bound<'py, PyDict>> {
+        let starts = rows2(&starts);
+        let args = FitArgs {
+            optimizer, ptrf_structure, ftol, xtol, gtol, max_nfev, max_iter, sim: SimArgs { rtol, atol, method, max_steps },
+        };
+        let o = args.options().map_err(py_err)?;
+        let p = &self.problem;
+        let t = std::time::Instant::now();
+        let mf = py.detach(|| api::fit_multistart(p, &starts, &o, threads)).map_err(py_err)?;
+        let wall = t.elapsed().as_secs_f64();
+        let d = PyDict::new(py);
+        let rows = PyList::empty(py);
+        for (k, r) in mf.results.iter().enumerate() {
+            rows.append(start_dict(py, k, r)?)?;
+        }
+        d.set_item("starts", rows)?;
+        let optima = PyList::empty(py);
+        for opt in &mf.optima.optima {
+            let od = PyDict::new(py);
+            od.set_item("rank", opt.rank)?;
+            od.set_item("cost", opt.cost)?;
+            od.set_item("cost_gap", opt.cost_gap)?;
+            od.set_item("representative", opt.representative)?;
+            od.set_item("starts", opt.members.clone())?;
+            od.set_item("spread", opt.spread)?;
+            od.set_item("same_cost_as", opt.same_cost_as)?;
+            optima.append(od)?;
+        }
+        d.set_item("optima", optima)?;
+        d.set_item("unconverged_starts", mf.optima.unconverged.clone())?;
+        d.set_item("options", options_dict(py, &mf.options)?)?;
+        d.set_item("threads", mf.threads)?;
+        d.set_item("wall_seconds", wall)?;
+        Ok(d)
+    }
+
+    /// One fit from x0 with the parameters `held` (indices into x) kept at their x0 values (a profile refit); the
+    /// options as in `fit`. Returns the per-start dict of `fit` (`start` 0); `x` and `x0` are full vectors.
+    #[pyo3(signature = (x0, *, held=Vec::new(), optimizer=None, ptrf_structure=None, ftol=None, xtol=None, gtol=None,
+                        max_nfev=None, max_iter=None, rtol=None, atol=None, method=None, max_steps=None))]
+    #[allow(clippy::too_many_arguments)]
+    fn fit_start<'py>(
+        &self,
+        py: Python<'py>,
+        x0: PyArrayLike1<'py, f64, AllowTypeChange>,
+        held: Vec<usize>,
+        optimizer: Option<String>,
+        ptrf_structure: Option<String>,
+        ftol: Option<f64>,
+        xtol: Option<f64>,
+        gtol: Option<f64>,
+        max_nfev: Option<u64>,
+        max_iter: Option<u64>,
+        rtol: Option<f64>,
+        atol: Option<f64>,
+        method: Option<String>,
+        max_steps: Option<usize>,
+    ) -> PyResult<Bound<'py, PyDict>> {
+        let x0 = vec1(&x0);
+        let args = FitArgs {
+            optimizer, ptrf_structure, ftol, xtol, gtol, max_nfev, max_iter, sim: SimArgs { rtol, atol, method, max_steps },
+        };
+        let o = args.options().map_err(py_err)?;
+        let p = &self.problem;
+        let r = py.detach(|| api::fit_one(p, &x0, &held, &o)).map_err(py_err)?;
+        start_dict(py, 0, &r)
+    }
+
+    /// Fisher information and the Laplace approximation at x (`pktcore::laplace`): a dict with `x`, `cost`,
+    /// `fisher` and `precision` (n x n), `eigenvalues`, `rank`, `rank_tolerance`, `covariance` (n x n), `factor`
+    /// (n x rank, `covariance = factor @ factor.T`), `sd`, `undetermined`, `negative_curvature`, `n_negative`,
+    /// `at_bound`, `free`, `free_eigenvalues`, `free_rank`, `free_negative`, `free_undetermined`,
+    /// `free_determined`.
+    #[pyo3(signature = (x, *, rank_tolerance=DEFAULT_RANK_TOLERANCE, rtol=None, atol=None, method=None, max_steps=None))]
+    #[allow(clippy::too_many_arguments)]
+    fn laplace<'py>(
+        &self,
+        py: Python<'py>,
+        x: PyArrayLike1<'py, f64, AllowTypeChange>,
+        rank_tolerance: f64,
+        rtol: Option<f64>,
+        atol: Option<f64>,
+        method: Option<String>,
+        max_steps: Option<usize>,
+    ) -> PyResult<Bound<'py, PyDict>> {
+        let x = vec1(&x);
+        let o = SimArgs { rtol, atol, method, max_steps }.options().map_err(py_err)?;
+        let p = &self.problem;
+        let l = py.detach(|| laplace(p, &x, &o, rank_tolerance)).map_err(py_err)?;
+        let n = p.n_x();
+        let d = PyDict::new(py);
+        d.set_item("free_determined", l.free_determined())?;
+        d.set_item("x", l.x.into_pyarray(py))?;
+        d.set_item("cost", l.cost)?;
+        d.set_item("fisher", matrix(py, n, n, l.fisher)?)?;
+        d.set_item("precision", matrix(py, n, n, l.precision)?)?;
+        d.set_item("eigenvalues", l.eigenvalues.into_pyarray(py))?;
+        d.set_item("rank", l.rank)?;
+        d.set_item("rank_tolerance", l.rank_tolerance)?;
+        d.set_item("covariance", matrix(py, n, n, l.covariance)?)?;
+        d.set_item("factor", matrix(py, n, l.rank, l.factor)?)?;
+        d.set_item("sd", l.sd.into_pyarray(py))?;
+        d.set_item("undetermined", l.undetermined.into_pyarray(py))?;
+        d.set_item("negative_curvature", l.negative_curvature.into_pyarray(py))?;
+        d.set_item("n_negative", l.n_negative)?;
+        d.set_item("at_bound", l.at_bound.into_pyarray(py))?;
+        d.set_item("free", l.free.into_pyarray(py))?;
+        d.set_item("free_eigenvalues", l.free_eigenvalues.into_pyarray(py))?;
+        d.set_item("free_rank", l.free_rank)?;
+        d.set_item("free_negative", l.free_negative)?;
+        d.set_item("free_undetermined", l.free_undetermined.into_pyarray(py))?;
+        Ok(d)
+    }
+}
+
+/// The fit defaults (`FitOptions::default()`), which every keyword argument left out takes.
+#[pyfunction]
+fn default_options(py: Python<'_>) -> PyResult<Bound<'_, PyDict>> {
+    options_dict(py, &pktcore::fit::FitOptions::default())
+}
+
+/// The names of the integration methods.
+#[pyfunction]
+fn method_names() -> Vec<&'static str> {
+    api::method_names()
+}
+
+/// The names of the fit optimizers.
+#[pyfunction]
+fn optimizer_names() -> Vec<&'static str> {
+    api::optimizer_names()
+}
+
+/// The module `phoskintime_core._core`.
+#[pymodule]
+#[pyo3(name = "_core")]
+fn core_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    use exceptions::*;
+    let py = m.py();
+    m.add("__version__", pktcore::VERSION)?;
+    m.add_class::<PyProblem>()?;
+    m.add_function(wrap_pyfunction!(default_options, m)?)?;
+    m.add_function(wrap_pyfunction!(method_names, m)?)?;
+    m.add_function(wrap_pyfunction!(optimizer_names, m)?)?;
+    m.add("CoreError", py.get_type::<CoreError>())?;
+    m.add("UnsupportedError", py.get_type::<UnsupportedError>())?;
+    m.add("InvalidError", py.get_type::<InvalidError>())?;
+    m.add("SolveFailedError", py.get_type::<SolveFailedError>())?;
+    m.add("InputError", py.get_type::<InputError>())?;
+    Ok(())
+}

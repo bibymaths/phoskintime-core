@@ -10,6 +10,7 @@ members = [
     "crates/pkt-trf",
     "crates/core",
     "crates/pkt-cli",
+    "crates/pkt-py",
 ]
 
 [workspace.package]
