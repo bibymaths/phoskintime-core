@@ -5,6 +5,7 @@ phoskintime-core is BSD-3-Clause. Its Rust dependencies (normal and build, all f
 
 | crate | version | licence |
 |---|---|---|
+| allocator-api2 | 0.2.22 | MIT OR Apache-2.0 |
 | anyhow | 1.0.105 | MIT OR Apache-2.0 |
 | arbitrary | 1.5.0 | MIT OR Apache-2.0 |
 | autocfg | 1.5.2 | Apache-2.0 OR MIT |
@@ -31,14 +32,10 @@ phoskintime-core is BSD-3-Clause. Its Rust dependencies (normal and build, all f
 | cranelift-module | 0.139.1 | Apache-2.0 WITH LLVM-exception |
 | cranelift-native | 0.139.1 | Apache-2.0 WITH LLVM-exception |
 | cranelift-srcgen | 0.139.1 | Apache-2.0 WITH LLVM-exception |
-| crossbeam-deque | 0.8.8 | MIT OR Apache-2.0 |
-| crossbeam-epoch | 0.9.21 | MIT OR Apache-2.0 |
-| crossbeam-utils | 0.8.23 | MIT OR Apache-2.0 |
 | crunchy | 0.2.4 | MIT |
 | defer | 0.2.1 | MIT/Apache-2.0 |
 | dyn-stack | 0.13.2 | MIT |
 | dyn-stack-macros | 0.1.3 | MIT |
-| either | 1.19.0 | MIT OR Apache-2.0 |
 | enum-as-inner | 0.6.1 | MIT/Apache-2.0 |
 | equator | 0.2.2 | MIT |
 | equator | 0.6.0 | MIT |
@@ -102,8 +99,6 @@ phoskintime-core is BSD-3-Clause. Its Rust dependencies (normal and build, all f
 | rand_core | 0.10.1 | MIT OR Apache-2.0 |
 | rand_distr | 0.6.0 | MIT OR Apache-2.0 |
 | raw-cpuid | 11.6.0 | MIT |
-| rayon | 1.12.0 | MIT OR Apache-2.0 |
-| rayon-core | 1.13.0 | MIT OR Apache-2.0 |
 | reborrow | 0.5.5 | MIT |
 | regalloc2 | 0.15.4 | Apache-2.0 WITH LLVM-exception |
 | region | 3.0.2 | MIT |

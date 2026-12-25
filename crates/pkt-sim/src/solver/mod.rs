@@ -60,7 +60,8 @@ pub struct SimOptions {
     pub record_limit: usize,
     /// integration method (default [`crate::rk::Method::Sdirk4`])
     pub method: crate::rk::Method,
-    /// step-size control of the Runge-Kutta methods; Radau5, BDF and LSODA use their own
+    /// step-size control. The Runge-Kutta methods use all of it; Radau5, BDF and LSODA take only `dtmax` (no step
+    /// larger than it) and refuse any other non-default setting
     pub controller: crate::rk::Controller,
     /// use the pre-generalisation SDIRK4 step (kept for the bit-identity test only; it has no Newton floor, so it is
     /// bit-identical to `Method::Sdirk4` only while the floor is inactive, rtol >= 10 eps / newton_tol)

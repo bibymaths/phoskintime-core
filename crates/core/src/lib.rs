@@ -15,6 +15,7 @@ pub use pkt_model::error;
 pub use pkt_model::expr;
 pub use pkt_fit::fit;
 pub use pkt_fit::gsa;
+pub use pkt_kernels::jit;
 pub use pkt_kernels::lanes;
 pub use pkt_fit::laplace;
 pub use pkt_linalg::linalg;

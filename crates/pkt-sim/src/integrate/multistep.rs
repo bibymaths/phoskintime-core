@@ -331,7 +331,7 @@ impl Compiled {
         // the block Jacobians at the current registers
         let eval_jac = |c: &Compiled, w: &mut Work<W>, rb: &mut Vec<RadauBlock<W>>| {
             for (bi, blk) in c.blocks.iter().enumerate() {
-                lanes::eval::<W>(&blk.inner_jac, &mut w.r);
+                lanes::run::<W>(&blk.inner_jac, &mut w.r);
                 for (e, &reg) in blk.jreg.iter().enumerate() {
                     let v = w.r[reg as usize];
                     rb[bi].neg_j[e] = v.map(|x| -x);
@@ -429,7 +429,7 @@ impl Compiled {
                     for i in 0..3 {
                         r3[i].copy_from_slice(&w.r);
                         r3[i][0] = [t + C[i] * h; W];
-                        lanes::eval::<W>(&self.time_tape, &mut r3[i]);
+                        lanes::run::<W>(&self.time_tape, &mut r3[i]);
                     }
                     for zz in z.iter_mut() {
                         *zz = [[0.0; W]; 3];
@@ -456,7 +456,7 @@ impl Compiled {
                                     let zi = z[st][i];
                                     r3[i][blk.sreg[kk] as usize] = std::array::from_fn(|q| y[q] + zi[q]);
                                 }
-                                lanes::eval::<W>(&blk.inner_val, &mut r3[i]);
+                                lanes::run::<W>(&blk.inner_val, &mut r3[i]);
                                 for kk in 0..n {
                                     f[i][kk] = r3[i][blk.freg[kk] as usize];
                                     for q in 0..W {
@@ -539,7 +539,7 @@ impl Compiled {
                                 let zi = z[st][i];
                                 r3[i][blk.sreg[kk] as usize] = std::array::from_fn(|q| y[q] + zi[q]);
                             }
-                            lanes::eval::<W>(&blk.post, &mut r3[i]);
+                            lanes::run::<W>(&blk.post, &mut r3[i]);
                         }
                     }
                     if !converged {
@@ -597,14 +597,14 @@ impl Compiled {
                             let e = err_v[st];
                             r3[0][self.state_regs[st] as usize] = std::array::from_fn(|q| y[q] + e[q]);
                         }
-                        lanes::eval::<W>(&self.time_tape, &mut r3[0]);
+                        lanes::run::<W>(&self.time_tape, &mut r3[0]);
                         let mut f1 = vec![[0.0f64; W]; ns];
                         for blk in &self.blocks {
-                            lanes::eval::<W>(&blk.inner_val, &mut r3[0]);
+                            lanes::run::<W>(&blk.inner_val, &mut r3[0]);
                             for (kk, &st) in blk.states.iter().enumerate() {
                                 f1[st] = r3[0][blk.freg[kk] as usize];
                             }
-                            lanes::eval::<W>(&blk.post, &mut r3[0]);
+                            lanes::run::<W>(&blk.post, &mut r3[0]);
                         }
                         for (bi, blk) in self.blocks.iter().enumerate() {
                             let n = blk.states.len();
@@ -844,7 +844,7 @@ impl Compiled {
                         w.r[self.state_regs[i] as usize] = ypred[i];
                         dd[i] = [0.0; W];
                     }
-                    lanes::eval::<W>(&self.time_tape, &mut w.r);
+                    lanes::run::<W>(&self.time_tape, &mut w.r);
                     let mut converged = true;
                     let mut n_iter = 0;
                     'blocks: for (bi, blk) in self.blocks.iter().enumerate() {
@@ -871,7 +871,7 @@ impl Compiled {
                             for k in 0..BDF_NEWTON_MAXITER {
                                 n_iter = n_iter.max(k + 1);
                                 w.newton_iters += 1;
-                                lanes::eval::<W>(&blk.inner_val, &mut w.r);
+                                lanes::run::<W>(&blk.inner_val, &mut w.r);
                                 let mut fin = [true; W];
                                 for (kk, &st) in blk.states.iter().enumerate() {
                                     let fv = w.r[blk.freg[kk] as usize];
@@ -922,7 +922,7 @@ impl Compiled {
                             }
                             w.have[bi] = false;
                         }
-                        lanes::eval::<W>(&blk.post, &mut w.r);
+                        lanes::run::<W>(&blk.post, &mut w.r);
                     }
                     if !converged {
                         count_attempt(&mut limits, culprit);
@@ -1032,7 +1032,7 @@ impl Compiled {
                         scratch[self.state_regs[i] as usize] = y;
                     }
                     scratch[0] = [to; W];
-                    lanes::eval::<W>(&self.all_tape, &mut scratch);
+                    lanes::run::<W>(&self.all_tape, &mut scratch);
                     res.values.push(ctx.selections.iter().map(|&reg| scratch[reg as usize]).collect());
                     ctx.next_out += 1;
                 }
