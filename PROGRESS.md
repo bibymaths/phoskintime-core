@@ -119,15 +119,10 @@ Done today (details in "Fit speed" above and the commits):
   (`b658313`, ACCEPTANCE.md 2026-12-25), written before any rerun.
 
 Next, in order:
-1. **G2 goldens rerun at the amended reference** (nothing implemented yet; `gates/results/g2_goldens.json` is still
-   the da50278 run). Notes from the reading: `.ref-env-074` has phoskintime 0.7.4 at aed9450; tight reference via
-   `run.config.ODE_REL_TOL` / `ODE_ABS_TOL` = 1e-12 with `prob._objectives` cleared (PEtab export at defaults);
-   reuse v0.7.4's `capture.capture` (rhs, observables, bounds), `capture_objective_rows._at` / `_terms_hex`,
-   `capture_prior_groups._at` (the objective's `prior_term` for `term` / `nld`), `conformance.simulate_roadrunner`
-   (patch `conformance.TOLERANCES`), `tests/standards/test_sbml_gate1.py` (JAX npz). Per golden: a stored golden
-   v0.7.4 rerun reproduces and the core misses stays a fail. Keep the stored-golden comparison as a diagnostic.
-   Then GATES.md rows, INTEGRATION.md (PhosKinTime's `Prior.term` divides by n_free, its objective by n; any stale
-   stored goldens).
+1. Done 2026-12-25 (merge `1b9ed1b`): G2 goldens against v0.7.4 rerun: **fail**, 72 pass, 2 fail (the sequential
+   rhs-Jacobian entry, which v0.7.4's own Jacobian reproduces; a central difference sides with the core), 5 refused;
+   two review rounds, no false pass. Open: an owner decision on the rhs-Jacobian reference if wanted (the amendment
+   says v0.7.4's derivative code); the refused noise forms for G2 order.
 2. **PyO3 bindings** (worktree `.claude/worktrees/agent-afbc1844b2e6c25dc`, branch
    `worktree-agent-afbc1844b2e6c25dc`, WIP commit `54a9a89`; not merged, not pushed). Review findings: done in
    code: (A) pkt-py out of the root workspace (own `[workspace]`, `Cargo.lock`, same release profile; maturin
