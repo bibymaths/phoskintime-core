@@ -730,7 +730,9 @@ pub fn run<const W: usize>(t: &Tape, r: &mut [[f64; W]]) {
     if W == 1 {
         if let Some(c) = &t.jit {
             if crate::jit::enabled() {
-                c.run(as_k::<W, 1>(r));
+                // SAFETY: the code uses the tape's registers (its register count is `t.regs()`, made from the same
+                // instructions), and r.len() >= t.regs() (checked above)
+                unsafe { c.run_unchecked(as_k::<W, 1>(r)) };
                 return;
             }
         }
@@ -851,13 +853,24 @@ unsafe fn eval1(ins: &[Ins], r: &mut [[f64; 1]]) {
 #[inline(always)]
 pub fn broadcast_regs<const W: usize>(dst: &mut [[f64; W]], src: &[[f64; 1]], regs: &[u32]) {
     let len = dst.len().min(src.len());
+    // one check for all of them: the largest index (a vectorised maximum, not a branch per register)
+    // (`fold` with `u32::max` vectorises; `Iterator::max` keeps the last of equal elements and does not)
+    let m = regs.iter().fold(0u32, |m, &r| m.max(r));
+    if !regs.is_empty() && m as usize >= len {
+        reg_out_of_range(m, len);
+    }
     let (d, s) = (dst.as_mut_ptr(), src.as_ptr());
     for &r in regs {
         let r = r as usize;
-        assert!(r < len, "register {r} out of range");
-        // SAFETY: r < len of both (checked)
+        // SAFETY: r <= the largest index < len of both (checked above)
         unsafe { *d.add(r) = [(*s.add(r))[0]; W] };
     }
+}
+
+#[cold]
+#[inline(never)]
+fn reg_out_of_range(r: u32, len: usize) -> ! {
+    panic!("register {r} out of range (register files of {len})")
 }
 
 /// [`apply`] out of line: the rarer operations stay out of [`eval1`]'s loop.
