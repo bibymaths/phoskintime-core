@@ -64,6 +64,20 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
   pinned starts 0,13 median of 5: 1.355 -> 1.281 s (-5.4%). Code: k1s10 578 KB in 2.0 ms, k1 1.2 MB in 4.1 ms
   (`examples/jit_stats.rs`). Before it (`e746c78`): one register check per broadcast / JIT call, 3,858.0M ->
   3,729.9M (-3.3%; `Iterator::max` did not vectorise and first made it worse, +0.6%).
+- After the wide code (2026-12-25), same bits on every step (20 k1s10 starts with trf and ptrf, 8 k1 saturation
+  starts), callgrind start 0 (ptrf) and pinned starts 0,13 (median of 5):
+  - `3eb237c` Newton start and sweep stage sums: the predictor's nonzero terms (stage, g p) once per stage, the
+    Newton residual / update loops zipped (no index checks), the sensitivity stage sums per state with the sum in
+    registers. 3,342.4M -> 3,170.0M; 1.282 -> 1.240 s.
+  - `370bbb6` native one-lane Cranelift code for the comparisons, And/Or/Xor/Not, Select, Min, Max, Abs, Sign
+    (fcmp + select, `apply`'s results; the shims also reset the register forwarding). 3,170.0M -> 3,116.9M; 1.244
+    -> 1.223 s. With the tests the wide-code review asked for (it found the code sound and bit-identical):
+    several wide tapes in one module run from threads, specials at 8 lanes, every op aliased, the switches after
+    compiling (`tests/jit_switch.rs`).
+  - `921cd02` one-lane LU solve inlined for blocks of 1 and 2 states (the fit models' sizes: k1s10 10 + 10, k1
+    21 + 18 + three of 3-4), the pivot checked on the float. 3,116.9M -> 3,034.4M; 1.223 -> 1.182 s.
+  Left: `Work<8>` per Jacobian zeroes its buffers (~1.3%); the sweep's jac x dr loop (51M), the pivot conversion
+  in `lu_solve_bcast`; `ShiftLu<1>::factor` (36M self, 714k calls).
 - Cranelift JIT of the one-lane tapes (issue #10; `4854835..056dd65`, merge `cc8a0f4`, follow-ups `9edce2a`): cargo
   feature `jit` (pkt-kernels, forwarded by pkt-sim, phoskintime-core, pkt-cli; x86-64; default for pkt-cli's binaries,
   owner 2026-12-25, the library crates opt in; outputs record `"jit"`),
@@ -135,7 +149,12 @@ Next, in order:
    two review rounds, no false pass. Open: an owner decision on the rhs-Jacobian reference if wanted (the amendment
    says v0.7.4's derivative code); the refused noise forms for G2 order.
 2. **PyO3 bindings** (worktree `.claude/worktrees/agent-afbc1844b2e6c25dc`, branch
-   `worktree-agent-afbc1844b2e6c25dc`, WIP commit `54a9a89`; not merged, not pushed). Review findings: done in
+   `worktree-agent-afbc1844b2e6c25dc`, WIP commit `54a9a89`; not merged, not pushed). Status 2026-12-25 evening:
+   second review's 4 findings fixed (`5ff7938`: PEtab v2 log-normal priors converted exactly in scales="sbmlsim",
+   sbmlsim's residual sign, strict Settings.of; 59 Python tests with the JIT on and off); the third independent
+   review says **not ready**: `prior_correlation=` ignored and a uniform prior narrower than the bounds not
+   refused (both silently wrong numbers), Laplace rank test and `start_values` signature differ from sbmlsim's,
+   and smaller items; the agent is fixing them. Earlier notes: Review findings: done in
    code: (A) pkt-py out of the root workspace (own `[workspace]`, `Cargo.lock`, same release profile; maturin
    builds from the root pyproject.toml); (C) backend.py reads sbmlsim's real `FitSettings` (incl.
    `AbsoluteTolerance`), a setting the core lacks raises with its name; (D) failed simulations as sbmlsim 0.84.0
