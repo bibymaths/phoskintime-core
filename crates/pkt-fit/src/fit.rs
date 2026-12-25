@@ -156,7 +156,7 @@ impl Fit<'_> {
             Some((bits, fwd)) if bits.len() == full.len() && bits.iter().zip(full).all(|(&b, v)| b == v.to_bits()) => fwd,
             _ => Vec::new(),
         };
-        self.p.jacobian_from::<16>(full, self.o, fwd)
+        self.p.jacobian_auto_from(full, self.o, fwd)
     }
 
     fn nan(&self) -> Vec<f64> {

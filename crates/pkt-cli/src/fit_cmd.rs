@@ -98,7 +98,7 @@ pub fn main(args: Vec<String>) {
             );
             if args.iter().any(|a| a == "--jacobian") {
                 // diagnosis: non-finite residuals / Jacobian entries (per column) and the largest |entry|
-                let (e2, j) = p.jacobian::<16>(&x, &o).expect("jacobian");
+                let (e2, j) = p.jacobian_auto(&x, &o).expect("jacobian");
                 let n = p.n_x();
                 let bad_r = e2.residuals.iter().filter(|v| !v.is_finite()).count();
                 let bad_cols: Vec<(usize, usize)> = (0..n)
@@ -232,7 +232,7 @@ pub fn main(args: Vec<String>) {
         }
         "jaccheck" => {
             let t = std::time::Instant::now();
-            let (e, j) = p.jacobian::<16>(&x, &o).expect("jacobian");
+            let (e, j) = p.jacobian_auto(&x, &o).expect("jacobian");
             let secs = t.elapsed().as_secs_f64();
             let n = p.n_x();
             let m = e.residuals.len();

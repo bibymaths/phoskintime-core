@@ -80,7 +80,7 @@ pub fn laplace(p: &Problem, x: &[f64], o: &SimOptions, rank_tolerance: f64) -> R
     if let Some(k) = (0..n).find(|&k| x[k] < lo[k] || x[k] > hi[k]) {
         return Err(CoreError::Input(format!("x[{k}] = {} is outside its bounds [{}, {}]", x[k], lo[k], hi[k])));
     }
-    let (ev, jac) = p.jacobian::<16>(x, o)?;
+    let (ev, jac) = p.jacobian_auto(x, o)?;
     // a non-finite residual (an observable at or below 0 under a log transformation, a failed lane) would make
     // every matrix below NaN and read as determined: refuse it
     if let Some(i) = ev.residuals.iter().position(|v| !v.is_finite()) {
