@@ -236,6 +236,12 @@ impl AugFactor {
             self.check(jac, d, diag_h, f, true)?;
             return self.dense(jac, d, diag_h, f);
         }
+        if self.structure == Structure::Auto && self.n < crate::block::AUTO_MIN_N {
+            // too small to be worth it whatever the structure: skip the detection
+            self.check(jac, d, diag_h, f, true)?;
+            self.outcome = Some(Outcome::NotWorth);
+            return self.dense(jac, d, diag_h, f);
+        }
         // the structured attempt checks `jac` while reading it
         self.check(jac, d, diag_h, f, false)?;
         let (m, n, aug) = (self.m, self.n, self.augmented);
