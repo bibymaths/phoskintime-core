@@ -919,6 +919,7 @@ dependencies = [
 name = "pkt-py"
 version = "0.1.0"
 dependencies = [
+ "libm",
  "numpy",
  "phoskintime-core",
  "pyo3",
