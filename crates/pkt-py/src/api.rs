@@ -97,7 +97,7 @@ impl FitArgs {
         }
         for (k, v, slot) in [("ftol", self.ftol, &mut o.ftol), ("xtol", self.xtol, &mut o.xtol), ("gtol", self.gtol, &mut o.gtol)] {
             if let Some(v) = v {
-                if !(v >= 0.0) {
+                if v.is_nan() || v < 0.0 {
                     return Err(CoreError::Input(format!("{k} must be >= 0, got {v}")));
                 }
                 *slot = v;

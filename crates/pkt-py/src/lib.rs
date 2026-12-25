@@ -157,6 +157,9 @@ fn options_dict<'py>(py: Python<'py>, o: &pktcore::fit::FitOptions) -> PyResult<
     Ok(d)
 }
 
+/// `(residuals, jacobian)` as NumPy arrays.
+type ResidualsJacobian<'py> = (Bound<'py, PyArray1<f64>>, Bound<'py, PyArray2<f64>>);
+
 /// A loaded estimation problem (`phoskintime-core-problem/1`): the compiled model, the parameter table, the
 /// experiments and the measurements. Immutable; safe to share between threads.
 #[pyclass(frozen, name = "Problem", module = "phoskintime_core._core")]
@@ -294,14 +297,16 @@ impl PyProblem {
 
     /// Linear values of the estimated parameters on their scales (x order): v, ln v or log10 v, with the core's
     /// functions (the ones the problem's bounds and nominal values are made with).
-    fn to_scale<'py>(&self, py: Python<'py>, values: PyArrayLike1<'py, f64, AllowTypeChange>) -> PyResult<Bound<'py, PyArray1<f64>>> {
+    #[pyo3(name = "to_scale")]
+    fn scaled<'py>(&self, py: Python<'py>, values: PyArrayLike1<'py, f64, AllowTypeChange>) -> PyResult<Bound<'py, PyArray1<f64>>> {
         let v = self.x_from(&values, "values")?;
         let p = &self.problem;
         Ok(p.est.iter().zip(&v).map(|(&i, &a)| p.params[i].scale.apply(a)).collect::<Vec<f64>>().into_pyarray(py))
     }
 
     /// x on the parameter scales to linear values: x, exp x or 10^x.
-    fn from_scale<'py>(&self, py: Python<'py>, x: PyArrayLike1<'py, f64, AllowTypeChange>) -> PyResult<Bound<'py, PyArray1<f64>>> {
+    #[pyo3(name = "from_scale")]
+    fn unscaled<'py>(&self, py: Python<'py>, x: PyArrayLike1<'py, f64, AllowTypeChange>) -> PyResult<Bound<'py, PyArray1<f64>>> {
         let v = self.x_from(&x, "x")?;
         let p = &self.problem;
         Ok(p.est.iter().zip(&v).map(|(&i, &a)| p.params[i].scale.unscale(a)).collect::<Vec<f64>>().into_pyarray(py))
@@ -435,7 +440,7 @@ impl PyProblem {
         atol: Option<f64>,
         method: Option<String>,
         max_steps: Option<usize>,
-    ) -> PyResult<(Bound<'py, PyArray1<f64>>, Bound<'py, PyArray2<f64>>)> {
+    ) -> PyResult<ResidualsJacobian<'py>> {
         let x = vec1(&x);
         let o = SimArgs { rtol, atol, method, max_steps }.options().map_err(py_err)?;
         let p = &self.problem;
