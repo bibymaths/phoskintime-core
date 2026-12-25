@@ -439,6 +439,13 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
   gradient has no production caller yet (scans and fits use forward sensitivities), so this waits for the bindings.
 - G4: finished-run mode for `bench/baseline_scipy.py` under v0.7.4; >= 5 runs per side on an idle machine.
 - Profiles, Laplace, MCMC; PyO3 bindings (in review); G5; CI; wasm; docs. G2 order/goldens: the refused noise forms.
+- GSA estimators (owner 2026-12-25: better methods for what is a free choice; literature via OpenAlex). The defaults
+  stay SALib's / sbmlsim-core's (PhosKinTime's results). ST is already the estimator a 2021 comparison of total-order
+  estimators ranks among the most accurate (doi:10.1615/int.j.uncertaintyquantification.2021038133). Opt-in
+  candidates: the first- and total-order pair of doi:10.1016/j.envsoft.2021.105167 (shown more accurate; it uses
+  A, B, AB_j and BA_j, which the second-order design already has, so no extra simulations); the three-sample
+  estimator for small S1 (doi:10.1145/2457459.2457460); rank-statistics S1 from one sample of n runs whatever d
+  (doi:10.3150/21-bej1421). Morris: radial / optimised trajectories not yet searched (OpenAlex budget spent).
 - G3 (owner suggestion): KinOpt/TFOpt weights for the TGF-β networks with their latest versions.
 
 ## Blockers
