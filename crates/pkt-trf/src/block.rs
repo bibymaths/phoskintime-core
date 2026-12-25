@@ -1008,8 +1008,8 @@ impl BlockFactor {
         if !forward_solve_t(&self.rg, ng, &mut sc.tmp) {
             return None;
         }
-        for g in 0..ng {
-            t += sc.tmp[g] * sc.tmp[g];
+        for &z in &sc.tmp[..ng] {
+            t += z * z;
         }
         Some(t)
     }
