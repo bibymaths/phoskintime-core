@@ -332,3 +332,20 @@ fn a_switch_of_valley_is_a_branch_jump() {
     assert!(std::ptr::eq(&r.points[r.branch_jumps[0]], above[k]));
     eprintln!("switch at a = {:.3}, jump {:.3}, agree {}, unresolved {:?}", above[k].value, above[k].jump, above[k].n_agree, r.unresolved);
 }
+
+#[test]
+fn a_jump_on_the_first_point_is_tested_by_its_distance() {
+    // one step from the reference past the switch (rises up to the threshold accepted; restarts uniform in the
+    // box, so both valleys are tried): the first point, which has no prediction, is already in the other valley
+    let p = switching_valleys();
+    let (x, c0) = reference(&p);
+    let s = ProfileSettings {
+        fit: fitopts(), restarts: 8, jitter: vec![f64::INFINITY], initial_step: 1.5, max_step: 2.0, max_cost_fraction: 1.0,
+        ..ProfileSettings::default()
+    };
+    let r = profile(&p, &x, &[0], c0, 1.92, 1.0, None, &s).unwrap();
+    let first = r.points.iter().find(|q| q.side == Side::Above).unwrap();
+    assert!(first.x[1] > 0.0 && first.predictor_error.is_nan(), "{first:?}");
+    assert!(first.branch_jump && first.jump > 1.5, "{first:?}");
+    assert!(r.branch_jumps.contains(&r.points.iter().position(|q| std::ptr::eq(q, first)).unwrap()));
+}
