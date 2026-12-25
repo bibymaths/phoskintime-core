@@ -62,11 +62,13 @@ from __future__ import annotations
 
 import csv
 import dataclasses
+import decimal
 import json
 import logging
 import math
 import numbers
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -81,12 +83,14 @@ except ImportError as exc:  # pragma: no cover - only without the compiled modul
         "(`maturin develop --release`, see pyproject.toml), or use sbmlsim, the fallback"
     ) from exc
 
-from ._core import CoreError, InputError, InvalidError, Problem, SolveFailedError, UnsupportedError, libm_from_scale
+from ._core import (CoreError, InputError, InvalidError, Problem, SolveFailedError, UnsupportedError, libm_from_scale,
+                    libm_to_scale)
 
 __all__ = [
     "CoreError", "InputError", "InvalidError", "SolveFailedError", "UnsupportedError", "Problem",
     "Settings", "Parameter", "CoreProblem", "FisherResult", "LaplacePosterior", "SBMLSIM_SURFACE", "FAILED_RESIDUAL",
     "SBMLSIM_RANK_TOLERANCE", "UnconstrainedError", "FisherMismatchError", "PriorUndefinedError", "SBMLSIM_PETAB_OPID",
+    "FisherMatrixError", "SimulationFailedError", "PetabIdError",
     "load", "load_core", "load_petab", "sbmlsim_scales", "fisher_information", "posterior_laplace",
 ]
 
@@ -118,8 +122,24 @@ class FisherMismatchError(InputError, ValueError):
 
 
 class PriorUndefinedError(InputError, ValueError):
-    """:func:`posterior_laplace`: sbmlsim's difference quotients of the prior's Hessian reach a point where a uniform
-    prior has density 0 (sbmlsim's ``ValueError``, see :func:`_laplace_prior_points`)."""
+    """:func:`posterior_laplace`: sbmlsim's difference quotients of the prior's Hessian reach a point where the prior
+    has density 0 (outside the bounds, or outside a uniform prior's interval; sbmlsim's ``ValueError``, see
+    :func:`_laplace_prior_points`)."""
+
+
+class FisherMatrixError(InputError, ValueError):
+    """:func:`posterior_laplace`: the matrix of a Fisher information given is not a square, finite and symmetric
+    matrix of the problem's parameters (sbmlsim's ``ValueError``, see :func:`_check_fisher_matrix`)."""
+
+
+class SimulationFailedError(SolveFailedError, ValueError):
+    """:func:`fisher_information`, :func:`posterior_laplace`: a simulation at the parameter set failed (sbmlsim's
+    ``ValueError``, in its words; the core's ``SolveFailedError`` too)."""
+
+
+class PetabIdError(InputError, ValueError):
+    """:func:`load_petab`: the problem's ``id`` is not one sbmlsim's PEtab v2 reader validates (a string of a letter or
+    ``_`` and word characters)."""
 
 
 def _not_masked(a: Any) -> Any:
@@ -626,9 +646,11 @@ class CoreProblem:
     def _with_uniform_rows(self, a: np.ndarray, x: Any, jacobian: bool) -> np.ndarray:
         """``a`` (the core's rows) and, under the posterior, a row per parameter of :func:`_uniform_rows`, as
         sbmlsim has it: its value inside [a, b], or 1e3 at the bound where its density is 0; its Jacobian is
-        sbmlsim's difference quotient of the row (measured, bit for bit): the forward step δ = 1e-3 max(1, |x_j|),
-        backward (``(r(x - δ) - r(x)) / -δ``) when ``x_j + δ`` is above the upper bound; so it is not 0 at a bound of
-        density 0 and where the step lands exactly on one."""
+        sbmlsim's difference quotient of the row (measured, bit for bit, the signs of zeros included): in every column
+        k the forward step δ_k = 1e-3 max(1, |x_k|), backward (``(r(x - δ_k e_k) - r(x)) / -δ_k``) when
+        ``x_k + δ_k`` is above the upper bound; so it is not 0 at a bound of density 0 and where the step lands
+        exactly on one, and the other columns, where the row does not change, are 0.0, or -0.0 where their step is
+        backward."""
         if self._rows == self._core_rows:
             return a
         if not jacobian:
@@ -637,7 +659,9 @@ class CoreProblem:
             return np.concatenate([a, extra])
         xa = np.asarray(_not_masked(x), dtype=float)
         hi = np.asarray(self.core.bounds[1], dtype=float)
-        extra = np.zeros((len(self._uniform), self.core.n_x))
+        # a column whose step is backward: sbmlsim's 0.0 / -δ, -0.0, where the row does not change
+        backward = xa + 1e-3 * np.maximum(1.0, np.abs(xa)) > hi
+        extra = np.where(backward, -0.0, 0.0) * np.ones((len(self._uniform), 1))
         for i, (j, _, inside, edges) in enumerate(self._uniform):
             at = {e.x for e in edges}
 
@@ -860,7 +884,8 @@ class CoreProblem:
         :func:`_uniform_rows`): the core's result would report its own cost there, about 5e5 below sbmlsim's."""
         if self.settings.objective != "posterior" or not self._uniform:
             return
-        name = str(options.get("optimizer", "ptrf"))
+        name = options.get("optimizer")
+        name = "ptrf" if name is None else str(name)  # None: the core's default
         if name not in self._INTERIOR_OPTIMIZERS:
             pids = [pid for _, pid, _, _ in self._uniform]
             raise UnsupportedError(
@@ -898,13 +923,17 @@ class CoreProblem:
     def x_of(self, values: Mapping[str, float] | Any) -> np.ndarray:
         """x of model-unit values given by pid (a mapping, or an object with ``values`` such as sbmlsim's
         ParameterSet); every estimated parameter must be named."""
+        return self.to_scale(self._values_of(values))
+
+    def _values_of(self, values: Mapping[str, float] | Any) -> np.ndarray:
+        """The model-unit values of :meth:`x_of`, in the order of ``pids``."""
         vals = values if isinstance(values, Mapping) else getattr(values, "values", None)
         if not isinstance(vals, Mapping):
             raise InputError(f"input: values by pid (a mapping or a ParameterSet), not {type(values).__name__}")
         missing = [p for p in self.pids if p not in vals]
         if missing:
             raise InputError(f"input: no value for {', '.join(missing)}")
-        return self.to_scale(np.array([float(vals[p]) for p in self.pids], dtype=float))
+        return np.array([float(vals[p]) for p in self.pids], dtype=float)
 
 
 def _with_settings(problem: CoreProblem, settings: Any) -> CoreProblem:
@@ -967,7 +996,22 @@ def _sbmlsim_opid(petab_v1_dir: Path) -> str:
 
     spec = yaml.safe_load((petab_v1_dir / "problem.yaml").read_text()) or {}
     given = spec.get("id") if isinstance(spec, dict) else None
-    return str(given) if given else SBMLSIM_PETAB_OPID
+    if given is None:
+        return SBMLSIM_PETAB_OPID
+    # sbmlsim's PEtab v2 problem config: a string (pydantic) matching PEtab's identifier pattern (its JSON schema,
+    # which jsonschema tests with re.search); measured: 123, true, '' and '007' fail its validation
+    if not isinstance(given, str):
+        raise PetabIdError(f"input: the problem's id {given!r} is not a string (sbmlsim's PEtab v2 validation: "
+                           f"Input should be a valid string [type=string_type, input_value={given!r}, "
+                           f"input_type={type(given).__name__}])")
+    if not re.search(_PETAB_ID, given):
+        raise PetabIdError(f"input: the problem's id {given!r} does not match {_PETAB_ID!r} (sbmlsim's PEtab v2 "
+                           "validation)")
+    return given
+
+
+#: PEtab's identifier pattern, as sbmlsim's PEtab v2 reader validates a problem's ``id``
+_PETAB_ID = r"^[a-zA-Z_]\w*$"
 
 
 @dataclass
@@ -985,8 +1029,21 @@ class FisherResult:
 
 
 def _point(problem: CoreProblem, settings: Any, ps: Any) -> np.ndarray:
+    """x of the parameter set ``ps`` as sbmlsim-core takes it, with libm's ``log`` / ``log10`` of its values
+    (:func:`libm_to_scale`; one ulp from the platform's at some values, which moves sbmlsim's stencil)."""
     _with_settings(problem, settings)
-    return problem.x_of(ps)
+    return np.asarray(libm_to_scale(problem._values_of(ps), list(problem.core.parameter_scales)), dtype=float)
+
+
+def _simulated(problem: CoreProblem, core: Any, ps: Any, x: np.ndarray) -> dict:
+    """``core.laplace`` at x (the data's curvature and the prior's Hessian); a failed simulation raises sbmlsim's
+    error in its words (:class:`SimulationFailedError`)."""
+    try:
+        return core.laplace(x, **problem.settings.simulation())
+    except SolveFailedError as e:
+        raise SimulationFailedError(
+            f"'{problem.opid}': the simulations of the parameter set '{_sid(ps)}' failed (an integration of a condition "
+            "failed), so the Fisher information of the complete data cannot be evaluated.") from e
 
 
 def _no_step(step: Any, where: str) -> None:
@@ -1012,7 +1069,7 @@ def fisher_information(problem: CoreProblem, settings: Any, ps: Any, alpha: floa
     del alpha, rank_tolerance, n_cores, require_sensitivities
     _no_step(step, "fisher_information")
     x = _point(problem, settings, ps)
-    lap = problem.core.laplace(x, **problem.settings.simulation())
+    lap = _simulated(problem, problem.core, ps, x)
     return FisherResult(matrix=np.asarray(lap["fisher"]), pids=problem.pids, x=x, sid=_sid(ps),
                         values=np.asarray(problem.from_scale(x), dtype=float), objective=problem.settings.objective)
 
@@ -1024,7 +1081,8 @@ def _check_fisher(problem: CoreProblem, ps: Any, x: np.ndarray, fisher: Any) -> 
     pids = list(getattr(fisher, "pids", []) or [])
     values = getattr(fisher, "values", None)
     objective = _choice(getattr(fisher, "objective", ""))
-    mine = np.asarray(problem.from_scale(x), dtype=float)
+    del x
+    mine = problem._values_of(ps)
     same = (pids == problem.pids and values is not None and len(values) == len(mine)
             and all(math.isclose(float(a), float(b), rel_tol=1e-12, abs_tol=0.0) for a, b in zip(values, mine))
             and objective == problem.settings.objective)
@@ -1059,31 +1117,68 @@ def _laplace_problems(problem: CoreProblem, x: np.ndarray, sd: np.ndarray) -> li
 _PRIOR_STEP = 1e-4
 
 
-def _rust_debug(v: float) -> str:
-    """``v`` as Rust's ``{:?}`` writes it (sbmlsim-core's messages): Python's shortest repr, the exponent without
-    its sign padding (``1e-5``, ``1e16``)."""
-    r = repr(float(v))
-    if "e" in r:
-        m, e = r.split("e")
-        r = f"{m}e{int(e)}"
-    return r
+def _rust_exp(v: float) -> str:
+    """``v`` as Rust's ``{:e}`` writes it (sbmlsim-core's matrix checks): the shortest digits in scientific notation,
+    the exponent without a sign for positive powers and without padding (``5e0``, ``1.5560338499590869e3``,
+    ``-1e-3``, ``0e0``, ``NaN``, ``inf``)."""
+    v = float(v)
+    if math.isnan(v):
+        return "NaN"
+    if math.isinf(v):
+        return "inf" if v > 0 else "-inf"
+    sign = "-" if math.copysign(1.0, v) < 0 else ""
+    if v == 0.0:
+        return f"{sign}0e0"
+    t = decimal.Decimal(repr(abs(v))).normalize().as_tuple()
+    digits = "".join(map(str, t.digits))
+    e = len(digits) - 1 + t.exponent
+    mantissa = digits[0] + ("." + digits[1:] if len(digits) > 1 else "")
+    return f"{sign}{mantissa}e{e}"
+
+
+def _check_fisher_matrix(fisher: Any) -> np.ndarray:
+    """sbmlsim's checks of the matrix of a Fisher information given to ``posterior_laplace``, which it makes first
+    (``FisherInformation.to_dict``: sbmlsim-core's ``fisher_decomposition``; measured on 90 matrices): a square matrix
+    of at least one parameter, finite (the first entry in row-major order which is not), symmetric to 1e-12 of its
+    largest entry (``|a[i, j] - a[j, i]| <= 1e-12 max |a|``, i > j in row-major order; the threshold measured to the
+    ulp at four scales); otherwise :class:`FisherMatrixError` with sbmlsim's message. Returns the matrix."""
+    a = np.asarray(getattr(fisher, "matrix", None), dtype=float)
+    if a.ndim != 2 or a.shape[0] != a.shape[1]:
+        raise FisherMatrixError(f"The Fisher information must be a square matrix, not of the shape {tuple(a.shape)}.")
+    if a.size == 0:
+        raise FisherMatrixError("The Fisher information of no parameters has no statistics.")
+    bad = np.argwhere(~np.isfinite(a))
+    if bad.size:
+        i, j = (int(v) for v in bad[0])
+        raise FisherMatrixError(f"The matrix is not finite: a[{i}, {j}] = {_rust_exp(a[i, j])}.")
+    tol = 1e-12 * float(np.max(np.abs(a)))
+    for i in range(a.shape[0]):
+        for j in range(i):
+            if abs(a[i, j] - a[j, i]) > tol:
+                raise FisherMatrixError(f"The matrix is not symmetric: a[{i}, {j}] = {_rust_exp(a[i, j])}, "
+                                        f"a[{j}, {i}] = {_rust_exp(a[j, i])}.")
+    return a
 
 
 def _laplace_prior_points(problem: CoreProblem, x: np.ndarray) -> None:
     """sbmlsim's refusal of a Laplace posterior whose prior is not defined where its Hessian is taken (sbmlsim-core
-    0.99's ``stats_posterior_laplace``, measured on invented problems: 95 points of 12 problems, every refusal and its
-    message).
+    0.99's ``stats_posterior_laplace``, measured on invented problems: every refusal and its message).
 
     Under ``posterior``, with a prior on an estimated parameter (else sbmlsim has no prior there), sbmlsim takes the
     prior's Hessian by central differences of the step h_j = 1e-4 max(1, |x_j|) around a centre moved inside the
     bounds (on x's scale: c_j = x_j, then ``ub - h`` if ``c_j + h > ub``, then ``lb + h`` if ``c_j - h < lb``), at the
     points c ± h_j e_j, parameter by parameter (upper first), with every other parameter at its c_k. A point where
-    a uniform prior has density 0 raises sbmlsim's ``ValueError`` ``The prior is not defined at [values], its Hessian
-    cannot be computed.``, naming the values of the first such point. Its uniform priors are the ``uniform`` priors
-    of the estimated parameters, and the uniform prior of the bounds of every estimated parameter without a prior
-    (petab1to2); its values are libm's (``libm_from_scale``), not clipped into the bounds: so a uniform prior on
-    exactly the bounds is refused within h of a bound whose libm round trip leaves it (lower bounds 0.0005 and 0.0025,
-    and ln 0.0002, measured), and a flat prior a few ulps inside the bounds within h of that bound."""
+    the prior has density 0 raises sbmlsim's ``ValueError`` ``The prior is not defined at [values], its Hessian
+    cannot be computed.``, naming the values of the first such point (Python's repr). Every prior of sbmlsim is
+    truncated at the parameter's bounds, so the density of every estimated parameter is 0 outside its bounds, and
+    a uniform prior's outside its interval too: the support is [max(a, lb), min(b, ub)], [lb, ub] for a normal or
+    log-normal prior and for a parameter without a prior (petab1to2's uniform prior of the bounds), closed (a lin
+    value on a bound has density; measured). Its values are libm's (``libm_from_scale``), not clipped into the
+    bounds: so it refuses within h of a bound which libm's round trip leaves (measured: 0.0005, 0.0025 and 5 on log10,
+    0.0002 and 0.0006 on ln), whatever the prior, and within h of a bound outside a flat prior a few ulps inside the
+    bounds. x is
+    libm's of the parameter set's values (:func:`_point`). A normal prior's density underflowing to 0 (|z| above
+    about 38) is not reproduced."""
     s = problem.settings
     if s.objective != "posterior" or not problem._has_estimated_priors():
         return
@@ -1092,29 +1187,25 @@ def _laplace_prior_points(problem: CoreProblem, x: np.ndarray) -> None:
     lo, hi = (np.asarray(v, dtype=float) for v in core.bounds)
     llo, lhi = (np.asarray(v, dtype=float) for v in core.bounds_linear)
     scales = list(core.parameter_scales)
-    support = []  # (a, b) of the linear value, or None (a density positive everywhere)
+    support = []  # (lower, upper) of the linear value, and (a, b) on x's scale or None
     for j, pid in enumerate(core.parameter_ids):
-        prior = by_id[pid].get("prior")
-        if not prior:
-            support.append((float(llo[j]), float(lhi[j])))
-        elif prior.get("type") == "uniform" or (prior.get("type") == "parameterScaleUniform" and scales[j] == "lin"):
-            support.append(tuple(float(v) for v in prior["parameters"]))
-        elif prior.get("type") == "parameterScaleUniform":  # PEtab v1's uniform on the scale (scales="document")
-            support.append(("scale",) + tuple(float(v) for v in prior["parameters"]))
-        else:
-            support.append(None)
+        prior = by_id[pid].get("prior") or {}
+        kind = prior.get("type")
+        lin_lo, lin_hi, on_scale = float(llo[j]), float(lhi[j]), None
+        if kind == "uniform" or (kind == "parameterScaleUniform" and scales[j] == "lin"):
+            a, b = (float(v) for v in prior["parameters"])
+            lin_lo, lin_hi = max(a, lin_lo), min(b, lin_hi)
+        elif kind == "parameterScaleUniform":  # PEtab v1's uniform on the scale (scales="document")
+            on_scale = tuple(float(v) for v in prior["parameters"])
+        support.append((lin_lo, lin_hi, on_scale))
     h = _PRIOR_STEP * np.maximum(1.0, np.abs(x))
     c = np.array(x, dtype=float)
     c = np.where(c + h > hi, hi - h, c)
     c = np.where(c - h < lo, lo + h, c)
 
     def zero(j: int, xj: float, vj: float) -> bool:
-        sup = support[j]
-        if sup is None:
-            return False
-        if sup[0] == "scale":
-            return xj < sup[1] or xj > sup[2]
-        return vj < sup[0] or vj > sup[1]
+        lin_lo, lin_hi, on_scale = support[j]
+        return vj < lin_lo or vj > lin_hi or (on_scale is not None and (xj < on_scale[0] or xj > on_scale[1]))
 
     vc = np.asarray(libm_from_scale(c, scales), dtype=float)
     at_c = [zero(k, c[k], vc[k]) for k in range(core.n_x)]
@@ -1127,7 +1218,7 @@ def _laplace_prior_points(problem: CoreProblem, x: np.ndarray) -> None:
                 values = vc.copy()
                 values[j] = vj
                 raise PriorUndefinedError(
-                    f"The prior is not defined at [{', '.join(_rust_debug(v) for v in values)}], its Hessian cannot "
+                    f"The prior is not defined at [{', '.join(repr(float(v)) for v in values)}], its Hessian cannot "
                     "be computed.")
 
 
@@ -1178,33 +1269,42 @@ def posterior_laplace(problem: CoreProblem, settings: Any, ps: Any, *, fisher: A
     (values by pid, model units) of the objective, as sbmlsim's: ``posterior``, the precision ``J'J + H_prior``;
     ``likelihood``, ``J'J`` (the uniform priors of the bounds, no curvature; the problem's priors are left out). The
     curvature is the core's (exact sensitivities and prior Hessian; ``n_cores`` is not used). A ``step`` (sbmlsim's
-    central differences) raises ``UnsupportedError``. A ``fisher`` is checked as sbmlsim checks it
-    (:func:`_check_fisher`, :class:`FisherMismatchError`, a ``ValueError``), and its matrix is used as sbmlsim uses
-    it, in place of the data's curvature (as given, on whatever scales it was taken), with the core's prior Hessian.
-    Where sbmlsim's difference quotients of the prior's Hessian reach a point of density 0 it raises
-    :class:`PriorUndefinedError` (a ``ValueError``) with sbmlsim's message (:func:`_laplace_prior_points`). The
-    rank is tested as sbmlsim tests it (:func:`_unconstrained`, default ``SBMLSIM_RANK_TOLERANCE`` 1e-8): a
-    direction it does not constrain raises :class:`UnconstrainedError` (a ``ValueError``) with sbmlsim's message;
-    otherwise the covariance is the inverse of the precision. ``problems`` are sbmlsim's, in its words
-    (:func:`_laplace_problems`)."""
+    central differences) raises ``UnsupportedError``. x is libm's of the values, as sbmlsim's (:func:`_point`).
+
+    sbmlsim's checks, in its order (measured): a given ``fisher``'s matrix (:func:`_check_fisher_matrix`,
+    :class:`FisherMatrixError`), then the fisher itself (:func:`_check_fisher`, :class:`FisherMismatchError`); without
+    a fisher, the simulation (a failed one raises :class:`SimulationFailedError` in sbmlsim's words; with a fisher
+    sbmlsim does not simulate, see below); where sbmlsim's difference quotients of the prior's Hessian reach a point
+    of density 0, :class:`PriorUndefinedError` with sbmlsim's message (:func:`_laplace_prior_points`); then the size
+    of a given matrix (``FisherMatrixError``, sbmlsim's words). All are ``ValueError``. A given fisher's matrix is
+    used as sbmlsim uses it, in place of the data's curvature (as given, on whatever scales it was taken), with the
+    core's prior Hessian, for which the backend simulates (so a point whose simulation fails raises there, where
+    sbmlsim, which does not simulate, answers). The rank is tested as sbmlsim tests it (:func:`_unconstrained`,
+    default ``SBMLSIM_RANK_TOLERANCE`` 1e-8): a direction it does not constrain raises :class:`UnconstrainedError`
+    (a ``ValueError``) with sbmlsim's message; otherwise the covariance is the inverse of the precision. ``problems``
+    are sbmlsim's, in its words (:func:`_laplace_problems`)."""
     del n_cores
     _no_step(step, "posterior_laplace")
     x = _point(problem, settings, ps)
-    if fisher is not None:
-        _check_fisher(problem, ps, x, fisher)
-    _laplace_prior_points(problem, x)
-    sim = problem.settings.simulation()
     core = problem._objective_problem()
-    lap = core.laplace(x, **sim)
+    lap = None
+    if fisher is not None:
+        given = _check_fisher_matrix(fisher)
+        _check_fisher(problem, ps, x, fisher)
+    else:
+        lap = _simulated(problem, core, ps, x)
+    _laplace_prior_points(problem, x)
+    n = problem.core.n_x
+    if fisher is not None:
+        if given.shape != (n, n):
+            raise FisherMatrixError(f"A matrix of {n} x {n} needs {n * n} values, not {given.size}.")
+        lap = _simulated(problem, core, ps, x)  # the core's prior Hessian
+    sim = problem.settings.simulation()
     tol = SBMLSIM_RANK_TOLERANCE if rank_tolerance is None else float(rank_tolerance)
     if not 0.0 <= tol < 1.0:
         raise InputError(f"input: rank_tolerance is in [0, 1), not {rank_tolerance!r}")
     precision = np.asarray(lap["precision"], dtype=float)
     if fisher is not None:  # sbmlsim reuses the matrix given (on whatever scale it was taken): the core's prior part
-        given = np.asarray(getattr(fisher, "matrix"), dtype=float)
-        if given.shape != precision.shape:
-            raise InputError(f"input: the Fisher matrix given is {given.shape}, the problem has {problem.core.n_x} "
-                             "parameters")
         precision = given + (precision - np.asarray(lap["fisher"], dtype=float))
     weak = _unconstrained(precision, problem.pids, tol)
     if weak:

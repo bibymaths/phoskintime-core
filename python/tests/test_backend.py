@@ -1097,8 +1097,11 @@ def _with_k3(doc: dict, prior: dict | None, lower: float = 0.0005, upper: float 
 
 
 def _laplace_outcome(p, settings, x) -> str | None:
+    """sbmlsim's refusal message at x (on x's scale; its values as sbmlsim's from_scale gives them), or at the values
+    given by pid; None for a posterior."""
+    values = x if isinstance(x, Mapping) else {pid: float(v) for pid, v in zip(p.pids, p.from_scale(x))}
     try:
-        backend.posterior_laplace(p, settings, {pid: float(v) for pid, v in zip(p.pids, p.from_scale(x))})
+        backend.posterior_laplace(p, settings, values)
     except backend.PriorUndefinedError as e:
         assert isinstance(e, ValueError)
         return str(e)
@@ -1224,7 +1227,7 @@ def test_a_given_fishers_matrix_is_used_as_sbmlsim_uses_it():
         post = backend.posterior_laplace(p, TIGHT, ps, fisher=g)
         assert post.standard_deviations[0] == pytest.approx(SBMLSIM_GIVEN_FISHER[name], rel=1e-8), name
         assert post.document["covariance"] == post.covariance.tolist()
-    with pytest.raises(_core.InputError, match="Fisher matrix given is"):
+    with pytest.raises(backend.FisherMatrixError, match=r"^A matrix of 1 x 1 needs 1 values, not 4\.$"):
         backend.posterior_laplace(p, TIGHT, ps, fisher=dataclasses.replace(f, matrix=np.eye(2)))
 
 
@@ -1237,3 +1240,201 @@ def test_load_petab_names_the_problem_as_sbmlsim(tmp_path):
         backend.posterior_laplace(p, None, {"k": 0.48}, fisher=backend.fisher_information(p, None, {"k": 0.5}))
     (d / "problem.yaml").write_text("id: mine\n" + (d / "problem.yaml").read_text())
     assert backend.load_petab(d)[0].opid == "mine" and backend.load_petab(d, opid="given")[0].opid == "given"
+
+
+# --- sixth review: priors truncated at the bounds, libm's x, sbmlsim's order and words, signed zeros, inputs ---
+
+#: sbmlsim 0.84.0's posterior_laplace of one_state_document(scale, lo, hi, prior) (PEtab v2, posterior, rtol 1e-12),
+#: measured outside the tests: per k, None (a posterior) or the value its refusal names. Every prior is truncated at
+#: the bounds, so where libm's round trip of a bound leaves it the stencil refuses whatever the prior
+SBMLSIM_TRUNCATED = [
+    ("log", 0.01, 5.0, "LOG10", [{"type": "normal", "parameters": [3.0, 1.0]},
+                                 {"type": "uniform", "parameters": [0.001, 9.0]},
+                                 {"type": "parameterScaleNormal", "parameters": [0.5, 0.3]}],
+     {5.0: "5.000000000000001", 4.999424386862343: "5.000000000000001", 4.998848839990783: "5.000000000000001",
+      4.998273359377691: None, 4.9965473150129505: None}),
+    ("log", 0.0005, 10.0, "LOG10", [{"type": "normal", "parameters": [0.01, 1.0]},
+                                    {"type": "uniform", "parameters": [0.0001, 10.0]}],
+     {0.0005: "0.0004999999999999999", 0.000500190058674637: "0.0004999999999999999", 0.000500380189593874: None,
+      10.0: None}),
+    # libm's ln of 0.0006004452354609654 is one ulp above the platform's: from it, sbmlsim's stencil reaches the bound
+    ("log", 0.0006, 4.0, "LOG", [{"type": "normal", "parameters": [0.5, 1.0]}],
+     {0.0006: "0.0005999999999999997", 0.0006004452354609653: "0.0005999999999999997",
+      0.0006004452354609654: "0.0005999999999999997", 0.0006004452354609655: None, 4.0: None}),
+    # lin: the round trip is exact and the support closed, a value on a bound has density
+    ("lin", 0.0, 4.0, "LOG10", [{"type": "normal", "parameters": [1.0, 2.0]}, {"type": "uniform", "parameters": [0.0, 4.0]}],
+     {0.0: None, 1e-4: None, 4.0: None, 3.9996: None}),
+]
+
+
+def test_every_prior_is_truncated_at_the_bounds_in_sbmlsims_stencil():
+    for scale, lo, hi, setting, priors, points in SBMLSIM_TRUNCATED:
+        s = dataclasses.replace(TIGHT, parameter_scale=setting)
+        for prior in priors:
+            p = load_core(one_state_document(scale, lo, hi, prior=prior), s, scales="sbmlsim")[0]
+            for k, value in points.items():
+                got = _laplace_outcome(p, s, {"k": k})
+                assert got == (None if value is None else _UNDEF.format(value)), (lo, hi, prior["type"], k)
+
+
+def test_the_ptrf_map_on_a_bound_which_libm_leaves_is_refused():
+    """PhosKinTime's default prior family: a log-normal prior (parameterScaleNormal on log10), the optimum beyond the
+    upper bound 5: the core's fit ends within an ulp of it, where sbmlsim's stencil reaches libm's 5.000000000000001,
+    outside the bounds; so the Laplace posterior is refused, as sbmlsim refuses it."""
+    doc = one_state_document("log", 0.01, 5.0, prior={"type": "parameterScaleNormal", "parameters": [0.0, 1.0]})
+    doc["measurements"] = [{"observable": "oA", "time": t, "value": y} for t, y in ((0.5, 0.05), (1.0, 0.002), (2.0, 0.0))]
+    p = load_core(doc, TIGHT, scales="sbmlsim")[0]
+    out = p.fit([[1.0]])["starts"][0]
+    assert 0.0 <= p.core.bounds[1][0] - out["x"][0] < 1e-4  # within sbmlsim's step h of the bound
+    assert _laplace_outcome(p, TIGHT, out["values"]) == _UNDEF.format("5.000000000000001")
+
+
+def test_sbmlsims_x_is_libms_and_its_message_pythons_repr():
+    # two flat priors (sbmlsim measured): k's value printed from libm's round trip of libm's x
+    doc = _with_k3(flat_prior_document(0.05, 3.0), {"type": "uniform", "parameters": [0.003, 0.4]},
+                   lower=math.exp(math.log(0.003)), upper=math.exp(math.log(0.4)))
+    p = load_core(doc, TIGHT, scales="sbmlsim")[0]
+    assert _laplace_outcome(p, TIGHT, {"k": 2.9972381699533854, "k3": 0.002999999999999999}) == _UNDEF.format(
+        "2.997238169953386, 0.0029999999999999983")
+    x = backend._point(p, None, {"k": 2.9972381699533854, "k3": 0.002999999999999999})
+    assert x.tolist() == _core.libm_to_scale([2.9972381699533854, 0.002999999999999999], ["log10", "log10"]).tolist()
+    v = 0.0006004452354609654  # libm's ln one ulp from the platform's (and sbmlsim refuses from libm's)
+    assert abs(_core.libm_to_scale([v], ["log"])[0] - math.log(v)) == np.spacing(abs(math.log(v)))
+    # sbmlsim's message writes Python's repr (measured): 2.0000000000000004e+16, 2.4999999999999994e-07, -1e-05
+    doc = one_state_document("log", 0.0005, 10.0, prior={"type": "uniform", "parameters": [0.0005, 10.0]})
+    for pid, scale, lo, hi, prior in (("big", "log", math.exp(math.log(1e15)), math.exp(math.log(3e17)),
+                                       {"type": "uniform", "parameters": [1e15, 3e17]}),
+                                      ("small", "log", math.exp(math.log(1e-9)), math.exp(math.log(1e-3)),
+                                       {"type": "uniform", "parameters": [1e-9, 1e-3]}),
+                                      ("neg", "lin", -5.0, 5.0, None)):
+        doc["model"]["constants"].append({"id": pid, "value": 1.0})
+        doc["parameters"].append({"id": pid, "scale": scale, "lower": lo, "upper": hi, "nominal": 1.0,
+                                  "estimate": True, "prior": prior, "init_prior": None})
+    p = load_core(doc, TIGHT, scales="sbmlsim")[0]
+    for vals, msg in (({"k": 0.0005, "big": 2e16, "small": 2.5e-7, "neg": -1e-5},
+                       "0.0004999999999999999, 2.0000000000000004e+16, 2.4999999999999994e-07, -1e-05"),
+                      ({"k": 0.0005, "big": 1.234e17, "small": 1e-5, "neg": 1e-7},
+                       "0.0004999999999999999, 1.2340000000000035e+17, 9.999999999999999e-06, 1e-07"),
+                      ({"k": 0.0005, "big": 1e16, "small": 0.0001, "neg": -0.0},
+                       "0.0004999999999999999, 1e+16, 0.0001, -0.0"),
+                      ({"k": 0.0005, "big": 9.99e15, "small": 0.00011, "neg": 1.23456},
+                       "0.0004999999999999999, 9990000000000012.0, 0.00010999999999999996, 1.23456")):
+        assert _laplace_outcome(p, TIGHT, vals) == _UNDEF.format(msg), vals
+
+
+def _blowup_with_k3():
+    """blowup_document (its simulation fails at k1 = 5) with k3, unused, log10 [0.0005, 5], no prior: k1's prior
+    makes sbmlsim differentiate k3's uniform prior of the bounds, refused at 0.0005."""
+    doc = blowup_document()
+    doc["model"]["constants"].append({"id": "k3", "value": 0.5})
+    doc["parameters"].append({"id": "k3", "scale": "log10", "lower": 0.0005, "upper": 5.0, "nominal": 0.5,
+                              "estimate": True, "prior": None, "init_prior": None})
+    return load_core(doc, TIGHT)[0]
+
+
+#: sbmlsim 0.84.0's words for a failed simulation in fisher_information and posterior_laplace (measured)
+_FAILED = ("'{}': the simulations of the parameter set 'p' failed (an integration of a condition failed), so the "
+           "Fisher information of the complete data cannot be evaluated.")
+
+
+def test_sbmlsims_order_a_failed_simulation_before_the_priors_support():
+    p = _blowup_with_k3()
+    failing = ParameterSetLike(sid="p", values={"k1": 5.0, "off": 0.02, "k3": 0.0005})
+    for fn in (backend.fisher_information, backend.posterior_laplace):
+        with pytest.raises(backend.SimulationFailedError) as e:
+            fn(p, TIGHT, failing)
+        assert str(e.value) == _FAILED.format(p.opid) and isinstance(e.value, (ValueError, _core.SolveFailedError))
+    good = ParameterSetLike(sid="p", values={"k1": 0.1, "off": 0.02, "k3": 0.0005})
+    with pytest.raises(backend.PriorUndefinedError, match=r"\[0\.1, 0\.02, 0\.0004999999999999999\]"):
+        backend.posterior_laplace(p, TIGHT, good)
+    # a given fisher: sbmlsim does not simulate, its prior is refused at the failing point (the backend's check
+    # precedes its simulation)
+    f = backend.fisher_information(p, TIGHT, ParameterSetLike(sid="p", values={"k1": 0.1, "off": 0.02, "k3": 0.5}))
+    at = dataclasses.replace(f, values=np.array([5.0, 0.02, 0.0005]))
+    with pytest.raises(backend.PriorUndefinedError):
+        backend.posterior_laplace(p, TIGHT, failing, fisher=at)
+
+
+def test_a_given_matrix_is_checked_as_sbmlsim_in_its_order():
+    """sbmlsim-core's fisher_decomposition (measured): square, then finite (row-major), then symmetric to 1e-12 of the
+    largest entry (i > j, row-major), each a ValueError in its words; then the fisher's identity; the size last."""
+    from types import SimpleNamespace as N
+
+    def msg(m):
+        try:
+            backend._check_fisher_matrix(N(matrix=m))
+        except backend.FisherMatrixError as e:
+            assert isinstance(e, ValueError)
+            return str(e)
+        return None
+
+    nan, inf = math.nan, math.inf
+    for m, want in (
+            (np.ones((2, 3)), "The Fisher information must be a square matrix, not of the shape (2, 3)."),
+            (np.ones(3), "The Fisher information must be a square matrix, not of the shape (3,)."),
+            (np.zeros((0, 0)), "The Fisher information of no parameters has no statistics."),
+            ([[1.0, nan], [inf, 1.0]], "The matrix is not finite: a[0, 1] = NaN."),
+            ([[1.0, 0.0], [inf, nan]], "The matrix is not finite: a[1, 0] = inf."),
+            ([[1.0, 0.0], [0.0, -inf]], "The matrix is not finite: a[1, 1] = -inf."),
+            ([[1.0, 1.0, nan], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], "The matrix is not finite: a[0, 2] = NaN."),
+            ([[1556.0338499590869, 5.0], [0.0, 2591.2085019322985]],
+             "The matrix is not symmetric: a[1, 0] = 0e0, a[0, 1] = 5e0."),
+            ([[1.0, -0.001], [0.0, 1.0]], "The matrix is not symmetric: a[1, 0] = 0e0, a[0, 1] = -1e-3."),
+            ([[1.0, 1556.0338499590869], [0.0, 1.0]],
+             "The matrix is not symmetric: a[1, 0] = 0e0, a[0, 1] = 1.5560338499590869e3."),
+            ([[1.0, 1e21], [0.0, 1.0]], "The matrix is not symmetric: a[1, 0] = 0e0, a[0, 1] = 1e21."),
+            ([[1, 0, 0, 5], [0, 1, 7, 0], [0, 0, 1, 0], [0, 0, 0, 1]],
+             "The matrix is not symmetric: a[2, 1] = 0e0, a[1, 2] = 7e0."),
+            ([[1.0, -0.0], [0.0, 1.0]], None), ([[1.0, 5e-324], [0.0, 1.0]], None),
+            ([[1, 0, 0], [5e-11, 1, 0], [0, 0, 100]], None),
+            ([[1, 0, 0], [5e-11, 1, 0], [0, 0, 1]], "The matrix is not symmetric: a[1, 0] = 5e-11, a[0, 1] = 0e0.")):
+        assert msg(np.asarray(m, dtype=float)) == want, m
+    for big in (1e6, 3.0, 1000.0, 7.3):  # the threshold, to the ulp
+        tol = 1e-12 * big
+        assert msg(np.array([[big, 0.0], [tol, big]])) is None
+        assert msg(np.array([[big, 0.0], [np.nextafter(tol, 1.0), big]])) is not None
+    # in posterior_laplace: the matrix before the identity, the identity before the size
+    p = load_core(one_state_document("log10"), TIGHT, scales="sbmlsim")[0]
+    ps = ParameterSetLike(sid="p", values={"k": 0.48})
+    f = backend.fisher_information(p, TIGHT, ps)
+    other = dataclasses.replace(f, values=np.array([0.5]))
+    with pytest.raises(backend.FisherMatrixError, match="not finite"):
+        backend.posterior_laplace(p, TIGHT, ps, fisher=dataclasses.replace(other, matrix=np.array([[nan]])))
+    with pytest.raises(backend.FisherMismatchError):
+        backend.posterior_laplace(p, TIGHT, ps, fisher=dataclasses.replace(other, matrix=np.eye(3)))
+    with pytest.raises(backend.FisherMatrixError, match=r"^A matrix of 1 x 1 needs 1 values, not 9\.$"):
+        backend.posterior_laplace(p, TIGHT, ps, fisher=dataclasses.replace(f, matrix=np.eye(3)))
+
+
+def test_the_uniform_rows_other_columns_have_sbmlsims_signed_zeros():
+    """sbmlsim's quotient in a column whose step is backward (x_k + δ_k above its upper bound) is 0.0 / -δ: -0.0
+    (measured: 42 entries with k2 at its upper bound)."""
+    doc = _with_k3(flat_prior_document(0.05, 3.0), {"type": "uniform", "parameters": [0.003, 0.4]},
+                   lower=math.exp(math.log(0.003)), upper=math.exp(math.log(0.4)))
+    p = load_core(doc, TIGHT, scales="sbmlsim")[0]
+    lo, hi = p.core.bounds
+    rows = {pid: 3 + i for i, (_, pid, _, _) in enumerate(p._uniform)}
+    for xk in (0.4751212547196625, 0.4761202547196625, 0.4761212547196625, 0.47612125471966243, float(hi[0])):
+        for xk3, sign in ((float(hi[1]), -1.0), (float(hi[1]) - 2e-3, 1.0), (float(lo[1]), 1.0)):
+            j = p.optimizer_jacobian([xk, xk3])
+            assert j[rows["k"], 1] == 0.0 and math.copysign(1.0, j[rows["k"], 1]) == sign, (xk, xk3)
+            back = xk + 1e-3 * max(1.0, abs(xk)) > hi[0]
+            assert math.copysign(1.0, j[rows["k3"], 0]) == (-1.0 if back else 1.0), (xk, xk3)
+
+
+def test_optimizer_none_is_the_default_and_problem_ids_are_validated_as_sbmlsim(tmp_path):
+    doc = flat_prior_document(0.05, 3.0)
+    p = load_core(doc, TIGHT, scales="sbmlsim")[0]
+    assert p.fit([[1.0]], optimizer=None)["starts"][0]["x"].tolist() == p.fit([[1.0]])["starts"][0]["x"].tolist()
+    assert p.fit_start([1.0], optimizer=None)["x"].tolist() == p.fit_start([1.0])["x"].tolist()
+    d = tmp_path / "petab"
+    write_petab_v1(d)
+    body = (d / "problem.yaml").read_text()
+    for given, want in (("null", "PetabExperiment"), ("_a1", "_a1"), ("my_problem", "my_problem")):
+        (d / "problem.yaml").write_text(f"id: {given}\n" + body)
+        assert backend.load_petab(d)[0].opid == want
+    for given in ("123", "true", "''", "'007'", "1.5", "'a-b'"):  # sbmlsim's validation fails (measured: the first four)
+        (d / "problem.yaml").write_text(f"id: {given}\n" + body)
+        with pytest.raises(backend.PetabIdError) as e:
+            backend.load_petab(d)
+        assert isinstance(e.value, ValueError)
