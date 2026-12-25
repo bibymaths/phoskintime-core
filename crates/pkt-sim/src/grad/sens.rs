@@ -315,10 +315,41 @@ impl Compiled {
         o: &SimOptions,
         fwd: Option<Forward1>,
     ) -> Result<LaneJacobian, CoreError> {
-        let c: Vec<[f64; W]> = consts.iter().map(|&v| [v; W]).collect();
-        // lanes shared by constants whose directions never meet (`direction_colours`): lane `colour % W` of sweep
-        // `colour / W` carries the sum of their directions
         let colour = self.direction_colours(which);
+        let ncol = colour.iter().max().map_or(0, |&m| m + 1);
+        if ncol == which.len() {
+            return self.coloured_lanes::<W>(consts, which, &colour, times, selections, o, fwd).map(|(j, _)| j);
+        }
+        // a shared lane with a non-finite derivative: a lane per constant instead. In a lane of its own a constant's
+        // registers outside its support are exact zeros only while every coefficient is finite (0 * inf is NaN), and
+        // a block's solve can mix in another constant's inf as 0 * inf; tangents propagate linearly, so a non-finite
+        // value in any constant's own lane shows as a non-finite value of the shared lane too
+        match self.coloured_lanes::<W>(consts, which, &colour, times, selections, o, fwd) {
+            Ok((j, true)) => Ok(j),
+            Ok((_, false)) => {
+                let own: Vec<usize> = (0..which.len()).collect();
+                self.coloured_lanes::<W>(consts, which, &own, times, selections, o, None).map(|(j, _)| j)
+            }
+            Err(e) => Err(e),
+        }
+    }
+
+    /// [`Compiled::jacobian_lanes_from`] with the lane colouring `colour` (one entry per constant of `which`: lane
+    /// `colour % W` of sweep `colour / W`); also whether every derivative of a shared lane is finite.
+    #[allow(clippy::too_many_arguments)]
+    fn coloured_lanes<const W: usize>(
+        &self,
+        consts: &[f64],
+        which: &[usize],
+        colour: &[usize],
+        times: &[f64],
+        selections: &[u32],
+        o: &SimOptions,
+        fwd: Option<Forward1>,
+    ) -> Result<(LaneJacobian, bool), CoreError> {
+        let c: Vec<[f64; W]> = consts.iter().map(|&v| [v; W]).collect();
+        // lanes shared by constants whose directions never meet (`direction_colours`): a lane carries the sum of
+        // their directions
         let mut members: Vec<Vec<usize>> = vec![vec![]; colour.iter().max().map_or(0, |&m| m + 1)];
         for (k, &col) in colour.iter().enumerate() {
             members[col].push(which[k]);
@@ -327,6 +358,9 @@ impl Compiled {
             members.chunks(W).map(|ch| std::array::from_fn(|q| ch.get(q).cloned().unwrap_or_default())).collect();
         let sv = self.seeded_impl(Some(&c), times, selections, o, &dirs, true, fwd)?;
         let values = sv.values.iter().map(|row| row.iter().map(|v| v[0]).collect()).collect();
+        let shared: Vec<(usize, usize)> =
+            (0..members.len()).filter(|&col| members[col].len() > 1).map(|col| (col / W, col % W)).collect();
+        let finite = sv.dvalues.iter().flatten().all(|per_b| shared.iter().all(|&(b, q)| per_b[b][q].is_finite()));
         // which outputs belong to each constant of a shared lane: those whose tangent register is in its support (the
         // other constants of the lane contribute exact zeros to it); a lane of one constant is all its own
         let sup = self.direction_supports();
@@ -355,7 +389,7 @@ impl Compiled {
                     .collect()
             })
             .collect();
-        Ok((values, d))
+        Ok(((values, d), finite))
     }
 
     /// Outputs and their derivatives in the directions `dirs` (one sweep each).
@@ -569,7 +603,6 @@ impl Compiled {
             .collect()
     }
 
-    /// Registers the tangent tapes read that are not tangents (primal values, literals, temporaries).
     /// Structural support of each constant's forward-sensitivity direction: the tangent registers that can be
     /// non-zero when the constant alone is seeded, sorted. The closure, over every register a tangent tape reads or
     /// writes, follows each tangent tape's instructions (operands to destination), each block's solve (the block's
@@ -720,6 +753,7 @@ impl Compiled {
         colour
     }
 
+    /// Registers the tangent tapes read that are not tangents (primal values, literals, temporaries).
     pub(crate) fn tangent_reads(&self) -> Vec<u32> {
         let tan: std::collections::HashSet<u32> = self.tan_regs.iter().copied().collect();
         let mut seen = std::collections::HashSet::new();
