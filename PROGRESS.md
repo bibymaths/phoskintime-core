@@ -53,6 +53,17 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
   GATES.md. To pass: the core loads noise that depends on estimated parameters and placeholder noise / observable
   parameters; the 5 golden fails need an owner decision on the reference side (regenerated goldens or PhosKinTime's
   prior-term inconsistency), the tolerance stays.
+- Wide-tape code (2026-12-25, after the JIT): AVX2 machine code for every tape at 8 and 16 lanes, written directly
+  (`crates/pkt-kernels/src/jit_wide.rs`; Cranelift's x86-64 backend has 128-bit vectors only), placed in a
+  Cranelift module. The AVX2 interpreter's own instructions per group of four lanes (vmovupd, vadd/sub/mul/divpd
+  with the same operand order, xor/and masks, vcmppd with the same predicates, vblendvpd for Min/Max/Select);
+  the rest through the interpreter on that one instruction. Measured op mix of the k1s10 fit's 8-lane tapes:
+  Copy 23%, Mul 22%, Sub 16%, Add 11%, Geq 11%, Select 11%, Div 6%, the rest < 1%. Same bits as the interpreter:
+  638 random tapes at 8 and 16 lanes, 1,042,296 register values (344,379 NaN) bit for bit; all 20 k1s10 starts
+  identical with trf, ptrf and `PKTCORE_JIT=0`. Callgrind start 0 (ptrf): 3,729.9M -> 3,342.4M Ir (-10.4%);
+  pinned starts 0,13 median of 5: 1.355 -> 1.281 s (-5.4%). Code: k1s10 578 KB in 2.0 ms, k1 1.2 MB in 4.1 ms
+  (`examples/jit_stats.rs`). Before it (`e746c78`): one register check per broadcast / JIT call, 3,858.0M ->
+  3,729.9M (-3.3%; `Iterator::max` did not vectorise and first made it worse, +0.6%).
 - Cranelift JIT of the one-lane tapes (issue #10; `4854835..056dd65`, merge `cc8a0f4`, follow-ups `9edce2a`): cargo
   feature `jit` (pkt-kernels, forwarded by pkt-sim, phoskintime-core, pkt-cli; x86-64; default for pkt-cli's binaries,
   owner 2026-12-25, the library crates opt in; outputs record `"jit"`),

@@ -223,3 +223,121 @@ fn short_register_file_is_refused() {
     let mut r = vec![[1.0f64; 1]; 9];
     lanes::run::<1>(&t, &mut r);
 }
+
+/// The wide code (8 and 16 lanes, `jit::compile_wide`) against the AVX2 interpreter (`lanes::eval::<W>`), every lane
+/// with its own random value, bit for bit (NaN payloads and signs included).
+fn check_wide<const W: usize>(ins: &[Ins], nreg: usize, rng: &mut Rng, n: &mut Count) {
+    let r0: Vec<[f64; W]> = (0..nreg).map(|_| std::array::from_fn(|_| rng.value())).collect();
+    let mut t = Tape::new(ins.to_vec());
+    let st = jit::compile_wide(&mut [&mut t]).expect("compiles");
+    assert!(t.has_wide(8) && t.has_wide(16) && st.tapes == 1 && st.instructions == t.len());
+    let (mut rj, mut ri) = (r0.clone(), r0);
+    lanes::run::<W>(&t, &mut rj);
+    lanes::eval::<W>(&t, &mut ri);
+    for (k, (x, y)) in rj.iter().zip(&ri).enumerate() {
+        for q in 0..W {
+            let (x, y) = (x[q], y[q]);
+            assert!(
+                x.to_bits() == y.to_bits(),
+                "{W} lanes, register {k} lane {q}: code {x:e} ({:#x}) vs interpreter {y:e} ({:#x}); last write {:?}",
+                x.to_bits(),
+                y.to_bits(),
+                t.iter().rev().find(|i| i.d as usize == k)
+            );
+            n.values += 1;
+            n.nan += usize::from(x.is_nan());
+        }
+    }
+}
+
+#[test]
+fn wide_code_matches_the_interpreter_bitwise() {
+    if !lanes::has_avx2() {
+        eprintln!("no AVX2: wide code not made");
+        assert!(jit::compile_wide(&mut [&mut Tape::new(vec![])]).is_err());
+        return;
+    }
+    let mut rng = Rng(23);
+    let mut n = Count::default();
+    let mut tapes = 0;
+    for _ in 0..600 {
+        let len = 1 + rng.below(80) as usize;
+        let alias = rng.below(2) == 0;
+        let nin = 24;
+        let nreg = if alias { 8 + rng.below(40) as u32 } else { nin + len as u32 };
+        let ins = tape(&mut rng, len, nreg, nin, alias, &OPS);
+        check_wide::<8>(&ins, nreg as usize, &mut rng, &mut n);
+        check_wide::<16>(&ins, nreg as usize, &mut rng, &mut n);
+        tapes += 1;
+    }
+    // every operation alone on every pair of special operands, the lanes holding different pairs
+    let specials = [f64::NAN, -f64::NAN, f64::from_bits(0x7ff8_0000_0000_1234), -0.0, 0.0, f64::INFINITY,
+        f64::NEG_INFINITY, f64::from_bits(1), 1.0, 2.0, 3.0, -2.0, 0.5, f64::from_bits(0xfff0_0000_0000_0001)];
+    let ns = specials.len();
+    for &op in &OPS {
+        let t = Tape::new(vec![Ins { op, d: 3, a: 0, b: 1, c: 2 }]);
+        let mut t = t;
+        jit::compile_wide(&mut [&mut t]).unwrap();
+        for a in 0..ns {
+            // lane q: (a, b = q-th special, c = a different one)
+            let mut r: Vec<[f64; 16]> = vec![[0.0; 16]; 4];
+            for q in 0..16 {
+                r[0][q] = specials[a];
+                r[1][q] = specials[q % ns];
+                r[2][q] = specials[(a + q + 5) % ns];
+                r[3][q] = specials[(q * 3) % ns];
+            }
+            let (mut rj, mut ri) = (r.clone(), r);
+            lanes::run::<16>(&t, &mut rj);
+            lanes::eval::<16>(&t, &mut ri);
+            for (k, (x, y)) in rj.iter().zip(&ri).enumerate() {
+                for q in 0..16 {
+                    assert!(x[q].to_bits() == y[q].to_bits(), "{op:?} register {k} lane {q}: {:e} vs {:e}", x[q], y[q]);
+                }
+            }
+        }
+        tapes += 1;
+    }
+    // long tapes, arithmetic only and everything
+    for (len, alias) in [(5_000, true), (8_000, false)] {
+        let nin = 64;
+        let nreg = if alias { 300 } else { nin + len as u32 };
+        for ops in [&OPS[..], &[TOp::Add, TOp::Sub, TOp::Mul, TOp::Div, TOp::Neg, TOp::Copy][..]] {
+            let ins = tape(&mut rng, len, nreg, nin, alias, ops);
+            check_wide::<8>(&ins, nreg as usize, &mut rng, &mut n);
+            check_wide::<16>(&ins, nreg as usize, &mut rng, &mut n);
+            tapes += 1;
+        }
+    }
+    eprintln!("{tapes} tapes at 8 and 16 lanes, {} register values compared bit for bit ({} of them NaN)", n.values, n.nan);
+}
+
+#[test]
+fn wide_code_falls_back_to_the_interpreter() {
+    if !lanes::has_avx2() {
+        return;
+    }
+    let mut rng = Rng(5);
+    let ins = tape(&mut rng, 200, 64, 16, true, &OPS);
+    let mut t = Tape::new(ins);
+    jit::compile_wide(&mut [&mut t]).unwrap();
+    // other lane counts and the one-lane file: no wide code (the interpreter)
+    assert!(t.has_wide(8) && t.has_wide(16) && !t.has_wide(4) && !t.has_jit());
+    let r0: Vec<[f64; 4]> = (0..64).map(|_| std::array::from_fn(|_| rng.value())).collect();
+    let (mut a, mut b) = (r0.clone(), r0);
+    lanes::run::<4>(&t, &mut a);
+    lanes::eval::<4>(&t, &mut b);
+    assert!(a.iter().flatten().zip(b.iter().flatten()).all(|(x, y)| x.to_bits() == y.to_bits()));
+}
+
+#[test]
+#[should_panic(expected = "register file of")]
+fn wide_short_register_file_is_refused() {
+    if !lanes::has_avx2() {
+        panic!("register file of (no AVX2: nothing to test)");
+    }
+    let mut t = Tape::new(vec![Ins { op: TOp::Mul, d: 9, a: 0, b: 1, c: 1 }]);
+    jit::compile_wide(&mut [&mut t]).unwrap();
+    let mut r = vec![[1.0f64; 8]; 9];
+    lanes::run::<8>(&t, &mut r);
+}

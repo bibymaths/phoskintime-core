@@ -6,7 +6,7 @@ phoskintime-core is a Cargo workspace. Each crate depends only on the crates abo
 |---|---|---|
 | `pkt-model` | `crates/pkt-model` | The model format `phoskintime-core-model/1` (`model`), its expressions (`expr`), and `CoreError`. |
 | `pkt-linalg` | `crates/pkt-linalg` | Small dense LU over lanes, including broadcast solves (`linalg`). |
-| `pkt-kernels` | `crates/pkt-kernels` | Register tapes and their builder (`tape`); lane kernels for AVX2, NEON, simd128 and portable code, with ISA dispatch (`lanes`); feature `jit`: Cranelift native code for the one-lane tapes, bit-identical to the interpreter (`jit`; x86-64, `PKTCORE_JIT=0` switches it off). |
+| `pkt-kernels` | `crates/pkt-kernels` | Register tapes and their builder (`tape`); lane kernels for AVX2, NEON, simd128 and portable code, with ISA dispatch (`lanes`); feature `jit`: Cranelift native code for the one-lane tapes and AVX2 machine code for 8 and 16 lanes (`jit`, `jit_wide.rs`), bit-identical to the interpreter (x86-64; `PKTCORE_JIT=0` switches it off). |
 | `pkt-sim` | `crates/pkt-sim` | Compiling a model into blocks and running it. See the table below. |
 | `pkt-problem` | `crates/pkt-problem` | The problem format `phoskintime-core-problem/1`: parameters, measurements, residuals, priors and the Jacobian (`problem`). |
 | `pkt-fit` | `crates/pkt-fit` | the fit optimizers: pkt-trf (`ptrf`, the default) and basin's TRF, BLM, L-BFGS-B and TNC; multistart, and the status mapping (`fit`). |
