@@ -28,7 +28,7 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
   best); owner decision. The same G3 with basin's TRF on that binary (`2b8f06d`): all 160 fits bit-identical to
   `ba03b67`'s (before shared lanes), all pass. Phase 2: a block-angular QR on the Jacobian's exact zeros (per-protein
   factorisations, one per lane) and the secular equation from structured factorisations instead of the SVD of R.
-- pkt-trf phase 2 (branch `worktree-agent-ad83b8b2391fafaf8`, `Options::structure` Auto (default) / Dense /
+- pkt-trf phase 2 (on develop `df51694..198640d`, review fixes `d80ba72`; `Options::structure` Auto (default) / Dense /
   Forced; pkt-fit `FitOptions::ptrf_structure`, `pktcore fit --ptrf-structure`): a block-angular `J_aug` (blocks
   and global columns from the exact zeros of J, global columns chosen by a flop estimate, cached per sparsity
   pattern) is factored by a Householder QR per block and of the global rows, a one-sided Jacobi SVD per block
@@ -47,6 +47,16 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
   time (k1s10 1.06 ms, k1 6.73 ms); its fit wall time is 3% higher (median of 5 interleaved runs 2.094 vs 2.033 s;
   auto 1.746 s) with instructions +0.06% (callgrind, 30 evaluations): not explained, the factorisation is not it.
   k1: no sbmlsim runs folder under `runs/g2`, not run.
+- Sensitivities, same bits (`18f1ad6`): the tape at one lane on plain f64 (`eval1`), the one-lane LU on plain f64
+  (`lu_factor1` / `lu_solve1`, bit for bit `lu_factor_lanes::<1>` on 400 matrices), the broadcast sensitivities
+  copying per stage only the primal registers a stage can write (of 829 the tangent tapes read; a debug assertion
+  checks the rest every stage), the flattened `dk`. Callgrind Ir, k1s10 `--only 0 --optimizer ptrf`: 5,707.9M ->
+  5,272.6M (-7.6%); all 20 starts bit-identical with trf and ptrf; pinned starts 0,13 median 2.045 -> 2.012 s.
+  With phase 2 (structured factorisation): 4,669.8M (`AugFactor::factor` 681M -> 79M). G3 with `--optimizer ptrf`
+  (Auto) at `d80ba72`: the same verdict as the dense path, 7 of 8 (k1_combinatorial's start 13, the rate 6/20 vs
+  7/20); summed per-start fit time k1 41.9 s vs 54.8 s dense ptrf vs 64.9 s basin TRF (16 threads, indicative). What is left: residuals
+  38% (the primal stage solves), sensitivities 52% (the stage re-evaluation `eval_at::<1>`, the exact LU of
+  I - g J_bb per stage and block, the tangent tapes at 8 lanes); allocation about 4%.
 - globax (owner's JAX library, Apache-2.0, read at `1178d88`): no residual / Jacobian solver, so nothing replaces
   TRF. Taken (2026-12-25), each additive (no existing result changes):
   - distinct multistart optima (`pkt_fit::optima`, `aa71e46`; `optima` / `unconverged_starts` in `pktcore fit`):
