@@ -152,6 +152,9 @@ fn bounds_and_a_reference_that_is_not_the_minimum() {
     assert!(profile(&p, &x, &[0], c0, 0.0, 1.0, None, &s).is_err());
     let bad = ProfileSettings { min_step: 0.5, ..s.clone() };
     assert!(profile(&p, &x, &[0], c0, 1.92, 1.0, None, &bad).is_err());
+    for bad in [ProfileSettings { agree_fraction: f64::NAN, ..s.clone() }, ProfileSettings { jump_tolerance: -1.0, ..s.clone() }] {
+        assert!(profile(&p, &x, &[0], c0, 1.92, 1.0, None, &bad).is_err());
+    }
 }
 
 
@@ -243,4 +246,89 @@ fn one_estimated_parameter() {
         assert_eq!(q.cost, e.cost());
     }
     assert!(r.stopped.iter().all(|s| s.2 == Stop::Crossed), "{:?}", r.stopped);
+}
+
+#[test]
+fn diagnostics_on_the_exact_parabola_and_the_predictor() {
+    let p = problem(-10.0, false);
+    let (x, c0) = reference(&p);
+    let threshold = 3.841458820694124 / 2.0;
+    let s = ProfileSettings { fit: fitopts(), restarts: 2, ..ProfileSettings::default() };
+    let r = profile(&p, &x, &[0], c0, threshold, 1.0, Some(1e-6), &s).unwrap();
+    // b is refitted to the same value at every a: no jump, no prediction error, every refit agrees
+    for (k, pt) in r.points.iter().enumerate() {
+        assert!(pt.jump < 1e-8, "{k}: jump {}", pt.jump);
+        let first = !r.points[..k].iter().any(|q| q.side == pt.side); // no branch jumps here
+        assert_eq!(pt.predictor_error.is_nan(), first, "{k}");
+        assert!(first || pt.predictor_error < 1e-8, "{k}: {}", pt.predictor_error);
+        assert!(!pt.branch_jump && pt.n_agree == 3, "{k}: {pt:?}");
+    }
+    assert!(r.unresolved.is_empty() && r.branch_jumps.is_empty());
+    // the predictor start: one more refit per step that has two earlier points, the same profile
+    let sp = ProfileSettings { predictor: true, ..s.clone() };
+    let q = profile(&p, &x, &[0], c0, threshold, 1.0, Some(1e-6), &sp).unwrap();
+    assert_eq!(q.points.len(), r.points.len());
+    let with_prediction = q.points.iter().filter(|pt| !pt.predictor_error.is_nan()).count();
+    assert!(with_prediction > 0);
+    // a prediction per step attempt (rejected ones too) from the second point of a side on
+    let attempts: usize = [Side::Below, Side::Above]
+        .iter()
+        .map(|&sd| q.points.iter().filter(|pt| pt.side == sd).map(|pt| pt.step_number).max().unwrap_or(0))
+        .sum();
+    assert!(q.n_refits > r.n_refits && q.n_refits - r.n_refits < attempts, "{} {} {attempts}", q.n_refits, r.n_refits);
+    for (a, b) in r.points.iter().zip(&q.points) {
+        assert_eq!(a.value, b.value);
+        assert!((a.delta - b.delta).abs() < 1e-9 * a.delta.abs().max(1.0), "{} {}", a.delta, b.delta);
+        assert!(b.n_agree >= 3 && b.n_agree <= 4);
+    }
+    // off by default (PhosKinTime's walk has no predictor start); the walk is deterministic
+    let again = profile(&p, &x, &[0], c0, threshold, 1.0, Some(1e-6), &s).unwrap();
+    assert_eq!(again.n_refits, r.n_refits);
+    assert!(again.points.iter().zip(&r.points).all(|(a, b)| a.delta.to_bits() == b.delta.to_bits()));
+}
+
+/// c (ln) has two valleys, c = e and c = 1/e (o1 = (c − e)(c − 1/e), data 0, σ = 0.01); o2 = c − a (data 0, σ = 1)
+/// tilts them: c = 1/e is the lower one while a < (e + 1/e) / 2 ≈ 1.54, c = e above; o3 = a (data 0.4, σ = 1).
+fn switching_valleys() -> Problem {
+    let e = std::f64::consts::E;
+    let model = json!({"format":"phoskintime-core-model/1","id":"sv","source":{"sbml_sha256":"0"},
+        "constants":[{"id":"a","value":0.4},{"id":"c","value":0.37}],
+        "discrete":[],"states":[{"id":"X","initial":1.0}],"assignments":[],"initial_assignments":[],
+        "reactions":[{"id":"r","rate":["*",0.0,"X"],"stoichiometry":[["X",-1]]}],"rate_rules":[],"events":[],
+        "observables":[{"id":"o1","math":["*",["-","c",e],["-","c",1.0 / e]],"transformation":"lin","noise":0.01,"distribution":"normal"},
+                       {"id":"o2","math":["-","c","a"],"transformation":"lin","noise":1.0,"distribution":"normal"},
+                       {"id":"o3","math":["+","a",["*",0.0,"X"]],"transformation":"lin","noise":1.0,"distribution":"normal"}],
+        "breakpoints":[]});
+    let meas: Vec<Value> = vec![
+        json!({"observable":"o1","time":1.0,"value":0.0}),
+        json!({"observable":"o2","time":1.0,"value":0.0}),
+        json!({"observable":"o3","time":1.0,"value":0.4}),
+    ];
+    let p = json!({"format":"phoskintime-core-problem/1","source":{},"model":model,"measurements":meas,"t0":0.0,
+        "parameters":[
+            {"id":"a","scale":"lin","lower":0.0,"upper":10.0,"nominal":0.4,"estimate":true,"prior":null,"init_prior":null},
+            {"id":"c","scale":"log","lower":1e-3,"upper":1e3,"nominal":0.37,"estimate":true,"prior":null,"init_prior":null}]});
+    Problem::from_json(&p.to_string()).unwrap()
+}
+
+#[test]
+fn a_switch_of_valley_is_a_branch_jump() {
+    let p = switching_valleys();
+    let (x, c0) = reference(&p);
+    assert!((x[1] + 1.0).abs() < 0.05, "{x:?}"); // ln c ≈ −1
+    let s = ProfileSettings { fit: fitopts(), restarts: 8, ..ProfileSettings::default() };
+    let r = profile(&p, &x, &[0], c0, 1.92, 1.0, None, &s).unwrap();
+    assert!(r.beat.is_none());
+    let above: Vec<&pkt_fit::profile::ProfilePoint> = r.points.iter().filter(|q| q.side == Side::Above && q.ok).collect();
+    // the walk follows c = 1/e, then the refits move to c = e: one branch jump, at the switch, of about 2 e-folds
+    let k = above.iter().position(|q| q.x[1] > 0.0).expect("the walk reaches the other valley");
+    assert!(k >= 2, "{k}");
+    assert!(above[..k].iter().all(|q| !q.branch_jump && q.x[1] < 0.0));
+    assert!(above[k].branch_jump && above[k].jump > 1.5 && above[k].predictor_error > 1.5, "{:?}", above[k]);
+    assert!(above[k + 1..].iter().all(|q| !q.branch_jump && q.x[1] > 0.0));
+    // the jump point starts a new branch: no prediction across it for the next point
+    assert!(above[k + 1].predictor_error.is_nan());
+    assert_eq!(r.branch_jumps.len(), 1);
+    assert!(std::ptr::eq(&r.points[r.branch_jumps[0]], above[k]));
+    eprintln!("switch at a = {:.3}, jump {:.3}, agree {}, unresolved {:?}", above[k].value, above[k].jump, above[k].n_agree, r.unresolved);
 }

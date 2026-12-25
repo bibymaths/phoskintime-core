@@ -23,6 +23,16 @@
 //! is additive, `sd × max(|x|, 1e-2 × (upper − lower))` (1 when a bound is infinite), so that a value at or near
 //! 0 moves too; an infinite jitter draws a start uniformly in the box.
 //!
+//! Diagnostics (they change no point): `jump` is the distance (as [`crate::optima::distance`], over the
+//! coordinates other than the profiled one) of a point from the side's previous point (the reference for the
+//! first); `predictor_error` its distance from the linear extrapolation of the side's two previous points (the
+//! reference counts as one; NaN before there are two on the current branch), a large error (`> jump_tolerance`)
+//! marks a branch jump: the refitted parameters left the branch they were following, so the profile between the
+//! two points is not one curve, and the jump point starts a new branch. `n_agree` counts the converged refits within `agree_fraction × threshold` of the point's (in profile
+//! units); with restarts, a point that only one refit reached is unresolved: another start could still go lower.
+//! `predictor` (off by default; PhosKinTime's walk has no such start) adds one refit per step from the linear
+//! extrapolation, restart number `restarts + 1`.
+//!
 //! [`fit_start_held`]: crate::fit::fit_start_held
 
 use crate::fit::{fit_start_held, FitOptions, StartResult};
@@ -32,7 +42,8 @@ use pkt_problem::problem::{Problem, Scale};
 
 /// Settings of a profile walk (see the module docs). Steps are in decades for ln / log10 parameters and in the
 /// parameter's own units for lin ones. Defaults: 8 restarts, jitter 0.5, 2, 6, steps 0.1 (0.01 to 1), factor 2,
-/// fraction 0.2, 100 points, seed 42, `fit` as [`FitOptions::default`] with `max_nfev` 200, 1 thread.
+/// fraction 0.2, 100 points, seed 42, `fit` as [`FitOptions::default`] with `max_nfev` 200, 1 thread, no predictor,
+/// agreement 1e-3 of the threshold, jump tolerance 0.5.
 #[derive(Debug, Clone)]
 pub struct ProfileSettings {
     /// jittered refits per step, besides the one from the previous point's solution
@@ -57,6 +68,12 @@ pub struct ProfileSettings {
     pub fit: FitOptions,
     /// refits run on this many threads (1: on the calling thread; wasm32: always 1)
     pub threads: usize,
+    /// one more refit per step from the linear extrapolation of the side's last two points (restart `restarts + 1`)
+    pub predictor: bool,
+    /// a refit agrees with a point when its value is within this fraction of the threshold
+    pub agree_fraction: f64,
+    /// a point whose distance from the linear extrapolation exceeds this is a branch jump
+    pub jump_tolerance: f64,
 }
 
 impl Default for ProfileSettings {
@@ -73,6 +90,9 @@ impl Default for ProfileSettings {
             seed: 42,
             fit: FitOptions { ftol: 1e-8, xtol: 1e-8, gtol: 1e-8, max_nfev: 200, ..FitOptions::default() },
             threads: 1,
+            predictor: false,
+            agree_fraction: 1e-3,
+            jump_tolerance: 0.5,
         }
     }
 }
@@ -109,6 +129,15 @@ pub struct ProfilePoint {
     pub best_restart: Option<usize>,
     /// refits of the step that did not converge or had a non-finite cost
     pub n_failed: usize,
+    /// converged refits within `agree_fraction × threshold` of the point (0 if every refit failed)
+    pub n_agree: usize,
+    /// distance from the side's previous point (the reference for the first), the profiled coordinate left out
+    pub jump: f64,
+    /// distance from the linear extrapolation of the side's two previous points; NaN before there are two on the
+    /// current branch (a branch jump starts a new one)
+    pub predictor_error: f64,
+    /// `predictor_error > jump_tolerance`
+    pub branch_jump: bool,
 }
 
 /// Why a side of a profile ended.
@@ -139,6 +168,10 @@ pub struct ProfileResult {
     pub beat: Option<ProfilePoint>,
     /// number of refits run
     pub n_refits: usize,
+    /// points (indices into `points`) that only one refit reached although there were restarts
+    pub unresolved: Vec<usize>,
+    /// points (indices into `points`) that are branch jumps
+    pub branch_jumps: Vec<usize>,
 }
 
 impl ProfileResult {
@@ -166,6 +199,8 @@ struct Walker {
     index: usize,
     side: Side,
     x: Vec<f64>,
+    /// the point before `x` on this side (None while `x` is the reference)
+    prev: Option<Vec<f64>>,
     delta: f64,
     step: f64,
     step_number: usize,
@@ -206,6 +241,9 @@ pub fn profile(
     if s.restarts > 0 && (s.jitter.is_empty() || s.jitter.iter().any(|&j| !(j > 0.0))) {
         return Err(CoreError::Input("jitter must be positive standard deviations".into()));
     }
+    if s.agree_fraction.is_nan() || s.agree_fraction < 0.0 || s.jump_tolerance.is_nan() || s.jump_tolerance < 0.0 {
+        return Err(CoreError::Input("agree_fraction and jump_tolerance must be >= 0".into()));
+    }
     if !(threshold > 0.0 && factor > 0.0 && cost_ref.is_finite()) {
         return Err(CoreError::Input("threshold and factor must be > 0 and cost_ref finite".into()));
     }
@@ -216,7 +254,22 @@ pub fn profile(
         Scale::Log => step * std::f64::consts::LN_10,
         Scale::Log10 | Scale::Lin => step,
     };
-    let mut out = ProfileResult { points: vec![], stopped: vec![], beat: None, n_refits: 0 };
+    let mut out = ProfileResult { points: vec![], stopped: vec![], beat: None, n_refits: 0, unresolved: vec![], branch_jumps: vec![] };
+    let far = |a: &[f64], b: &[f64], held: usize| {
+        let mut a = a.to_vec();
+        a[held] = b[held];
+        crate::optima::distance(&scales, &lo, &hi, &a, b)
+    };
+    // the linear extrapolation of the walker's last two points to `value` (None before there are two)
+    let predict = |w: &Walker, value: f64| -> Option<Vec<f64>> {
+        let prev = w.prev.as_ref()?;
+        let i = w.index;
+        let t = (value - w.x[i]) / (w.x[i] - prev[i]);
+        if !t.is_finite() {
+            return None;
+        }
+        Some((0..n).map(|k| if k == i { value } else { (w.x[k] + t * (w.x[k] - prev[k])).clamp(lo[k], hi[k]) }).collect())
+    };
     let mut sides = vec![];
     for &i in indices {
         for side in [Side::Below, Side::Above] {
@@ -224,7 +277,7 @@ pub fn profile(
             if (x_ref[i] - bound).abs() <= 1e-9 {
                 out.stopped.push((i, side, Stop::Bound));
             } else {
-                sides.push(Walker { index: i, side, x: x_ref.to_vec(), delta: 0.0, step: s.initial_step, step_number: 0, n_points: 0 });
+                sides.push(Walker { index: i, side, x: x_ref.to_vec(), prev: None, delta: 0.0, step: s.initial_step, step_number: 0, n_points: 0 });
             }
         }
     }
@@ -246,6 +299,11 @@ pub fn profile(
                 };
                 start[i] = value;
                 tasks.push(Task { side: k, index: i, value, start });
+            }
+            if s.predictor {
+                if let Some(start) = predict(w, value) {
+                    tasks.push(Task { side: k, index: i, value, start });
+                }
             }
         }
         let results = run_refits(p, &tasks, &s.fit, s.threads);
@@ -269,7 +327,8 @@ pub fn profile(
                     out.stopped.push((w.index, w.side, Stop::Failed));
                     out.points.push(ProfilePoint {
                         index: w.index, side: w.side, value, x: refits[0].1.x.clone(), cost: f64::NAN, delta: f64::NAN,
-                        ok: false, step_number: w.step_number, best_restart: None, n_failed: refits.len(),
+                        ok: false, step_number: w.step_number, best_restart: None, n_failed: refits.len(), n_agree: 0,
+                        jump: f64::NAN, predictor_error: f64::NAN, branch_jump: false,
                     });
                 } else {
                     w.step = (w.step / 2.0).max(s.min_step);
@@ -282,9 +341,13 @@ pub fn profile(
                 .min_by(|a, b| a.1.cost.partial_cmp(&b.1.cost).unwrap().then(a.0.cmp(&b.0)))
                 .unwrap();
             let delta = (best.cost - cost_ref) / factor;
+            let agree = s.agree_fraction * threshold;
+            let n_agree = good.iter().filter(|(_, f)| (f.cost - best.cost) / factor <= agree).count();
+            let predictor_error = predict(&w, value).map_or(f64::NAN, |q| far(&best.x, &q, w.index));
             let point = ProfilePoint {
                 index: w.index, side: w.side, value, x: best.x.clone(), cost: best.cost, delta, ok: true,
-                step_number: w.step_number, best_restart: Some(r), n_failed: refits.len() - good.len(),
+                step_number: w.step_number, best_restart: Some(r), n_failed: refits.len() - good.len(), n_agree,
+                jump: far(&best.x, &w.x, w.index), predictor_error, branch_jump: predictor_error > s.jump_tolerance,
             };
             let beating = abort_below.is_some_and(|a| delta < -a);
             if !beating && delta - w.delta > max_rise && !at_min {
@@ -292,12 +355,20 @@ pub fn profile(
                 still.push(w);
                 continue;
             }
+            if refits.len() > 1 && n_agree == 1 {
+                out.unresolved.push(out.points.len());
+            }
+            if point.branch_jump {
+                out.branch_jumps.push(out.points.len());
+            }
             out.points.push(point.clone());
             w.n_points += 1;
             if delta - w.delta < max_rise / 2.0 {
                 w.step = (w.step * s.step_factor).min(s.max_step);
             }
-            w.x = point.x.clone();
+            // a branch jump starts a new branch: the next prediction does not reach across it
+            let before = std::mem::replace(&mut w.x, point.x.clone());
+            w.prev = if point.branch_jump { None } else { Some(before) };
             w.delta = delta;
             let bound = if w.side == Side::Below { lo[w.index] } else { hi[w.index] };
             if beating {
