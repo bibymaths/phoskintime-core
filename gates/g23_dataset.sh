@@ -3,7 +3,7 @@
 #
 #   gates/g23_dataset.sh <run folder> <name> [threads]
 #
-# Steps (outputs under runs/g23/<name>/, nothing from the run folder is written to):
+# Steps (outputs under runs/g23/<name>/, or $G23_WORK when set; nothing from the run folder is written to):
 #   1. import the run's problem/petab_v1 -> runs/problems/<name>.problem.json (phoskintime_core.petab_import)
 #   2. core multistart from the reference's own x0 of every start (pktcore-fit fit, sim tolerances as the run's)
 #   3. G2 objective: PhosKinTime's Problem.terms at 1e-10 vs the core at 1e-10 on θ_start, every sbmlsim fit, every
@@ -15,7 +15,7 @@
 set -u
 RUN=$(realpath "$1"); NAME=$2; THREADS=${3:-20}
 ROOT=$(cd "$(dirname "$0")/.." && pwd); cd "$ROOT"
-W=runs/g23/$NAME; mkdir -p "$W" runs/problems
+W=${G23_WORK:-runs/g23/$NAME}; mkdir -p "$W" runs/problems
 P=runs/problems/$NAME.problem.json
 cp "${PKTCORE_FIT:-target/release/pktcore-fit}" "$W/pktcore-fit"; BIN=$W/pktcore-fit
 git rev-parse --short HEAD > "$W/commit"
