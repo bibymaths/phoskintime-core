@@ -6,7 +6,7 @@
 //! "cases": [{"name": s, "constants": {id: v}, "changes": [[t, {id: v}], ...], "times": [...],
 //! "selections": [id, ...]}]}`. Cases with the same times, change times and selections share a batch of lanes;
 //! a lane past the last case of a batch repeats the batch's first case and its result is dropped.
-//! Output (stdout): `{"isa": s, "jit": b (native one-lane tapes), "method": s, "controller": s, "lanes": n, "rtol": f, "atol": f, "results": [{"name": s,
+//! Output (stdout): `{"isa": s, "portable": b (portable kernels forced: `PKTCORE_PORTABLE=1`), "jit": b (native one-lane tapes), "method": s, "controller": s, "lanes": n, "rtol": f, "atol": f, "results": [{"name": s,
 //! "ok": bool, "error": s|null, "values": [[...per selection] per time], "steps": n, "rejected": n}]}`.
 use pktcore::rk::{Controller, Method};
 use pktcore::{Compiled, SimOptions};
@@ -178,7 +178,7 @@ pub fn main(args: Vec<String>) {
     }
     println!(
         "{}",
-        json!({"isa": pktcore::lanes::isa_name(lanes), "jit": pktcore::jit::enabled(), "lanes": lanes, "rtol": o.rtol, "atol": o.atol,
+        json!({"isa": pktcore::lanes::isa_name(lanes), "portable": pktcore::lanes::portable_forced(), "jit": pktcore::jit::enabled(), "lanes": lanes, "rtol": o.rtol, "atol": o.atol,
                "method": o.method.name(), "controller": format!("{:?}", o.controller),
                "core_version": pktcore::VERSION, "results": results})
     );
