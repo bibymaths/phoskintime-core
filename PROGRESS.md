@@ -48,6 +48,11 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
   time (k1s10 1.06 ms, k1 6.73 ms); its fit wall time is 3% higher (median of 5 interleaved runs 2.094 vs 2.033 s;
   auto 1.746 s) with instructions +0.06% (callgrind, 30 evaluations): not explained, the factorisation is not it.
   k1: no sbmlsim runs folder under `runs/g2`, not run.
+- G2 order and goldens (`18c9316..da50278`, merge `090a389`; review: refused is not a pass, no false-pass paths):
+  order **fail** (43 pass, 5 refused), goldens **fail** (69 pass, 5 fail, 5 refused, 36 outside scope); details in
+  GATES.md. To pass: the core loads noise that depends on estimated parameters and placeholder noise / observable
+  parameters; the 5 golden fails need an owner decision on the reference side (regenerated goldens or PhosKinTime's
+  prior-term inconsistency), the tolerance stays.
 - Cranelift JIT of the one-lane tapes (issue #10; `4854835..056dd65`, merge `cc8a0f4`, follow-ups `9edce2a`): cargo
   feature `jit` (pkt-kernels, forwarded by pkt-sim, phoskintime-core, pkt-cli; x86-64; not a default feature),
   `PKTCORE_JIT=0` / `jit::set_enabled(false)` switch it off. A `Tape` carries its native code; every one-lane
@@ -372,7 +377,7 @@ the method choice needs it; then the queue in "Next".
   its callers name the first flagged one, not the worst. The adjoint's backward failures name no lane; the adjoint
   gradient has no production caller yet (scans and fits use forward sensitivities), so this waits for the bindings.
 - G4: finished-run mode for `bench/baseline_scipy.py` under v0.7.4; >= 5 runs per side on an idle machine.
-- G2 order check and goldens; profiles, Laplace, MCMC; PyO3 bindings; G5; CI; wasm; docs.
+- Profiles, Laplace, MCMC; PyO3 bindings (in review); G5; CI; wasm; docs. G2 order/goldens: the refused noise forms.
 - G3 (owner suggestion): KinOpt/TFOpt weights for the TGF-β networks with their latest versions.
 
 ## Blockers
