@@ -1,6 +1,6 @@
 //! What the JIT made for a model: `cargo run --release -p phoskintime-core --features jit --example jit_stats --
 //! <model.json | problem.json> ...` (a problem file's `model` is used). Prints the one-lane code (Cranelift) and the
-//! 8- and 16-lane code (AVX2) statistics: tapes, instructions, functions, bytes, compile time.
+//! 8- and 16-lane code (AVX2) statistics: tapes, instructions, functions, bytes, compile time; and the blocks by size.
 use pktcore::Compiled;
 
 fn main() {
@@ -12,6 +12,11 @@ fn main() {
         let c = Compiled::from_json(&model).unwrap();
         let total = t0.elapsed().as_secs_f64();
         println!("{path}: model compiled in {:.1} ms (JIT included)", total * 1e3);
+        let mut sizes = std::collections::BTreeMap::new();
+        for n in c.block_sizes() {
+            *sizes.entry(n).or_insert(0usize) += 1;
+        }
+        println!("  blocks by number of states: {sizes:?}");
         for (name, s) in [("one lane", c.jit_stats()), ("8 and 16 lanes", c.jit_wide_stats())] {
             match s {
                 Some(Ok(s)) => println!(

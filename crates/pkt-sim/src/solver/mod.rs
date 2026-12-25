@@ -422,6 +422,11 @@ impl Compiled {
         self.state_ids.len()
     }
 
+    /// The number of states of each block, in solve order.
+    pub fn block_sizes(&self) -> Vec<usize> {
+        self.blocks.iter().map(|b| b.states.len()).collect()
+    }
+
     /// Summary of the structure: (blocks, largest block, nonlinear blocks).
     pub fn structure_summary(&self) -> (usize, usize, usize) {
         (
