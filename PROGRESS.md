@@ -88,6 +88,9 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
   - `e876520` runs reuse finished runs' work buffers (Compiled's pool, `take_work`); safe because nothing reads a
     buffer entry before writing it (NaN-filled buffers: all tests and fits identical; `tests/work_poison.rs`).
     2,753.2M -> 2,689.4M Ir (-2.3%); wall not measured on an idle machine (load 43-49).
+  - `c40ec89` output tangents and the lane Jacobian in flat buffers (`FlatJacobian`, `jacobian_flat_from`; the
+    nested results kept as conversions): ~850 allocations per Jacobian gone, the colour gather a plain loop.
+    2,689.4M -> 2,577.3M Ir (-4.2%); max RSS 12.7 -> 11.8 MB; pinned 1.111 -> 1.074 s (load 14).
   - Review of 3eb237c..a87690f (2026-12-25): no high or medium finding; bits and every new unsafe precondition
     verified. Its low points done in `8c9fc30` (N bound of the small LU, JIT doc and dead shims, `lanes::runs_code`
     tested by `jit_switch`, MAX_PRED pinned, factor_dense assert; Ir unchanged) and `ff89323` (golden bit hashes,
