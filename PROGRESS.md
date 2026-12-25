@@ -76,8 +76,16 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
     compiling (`tests/jit_switch.rs`).
   - `921cd02` one-lane LU solve inlined for blocks of 1 and 2 states (the fit models' sizes: k1s10 10 + 10, k1
     21 + 18 + three of 3-4), the pivot checked on the float. 3,116.9M -> 3,034.4M; 1.223 -> 1.182 s.
-  Left: `Work<8>` per Jacobian zeroes its buffers (~1.3%); the sweep's jac x dr loop (51M), the pivot conversion
-  in `lu_solve_bcast`; `ShiftLu<1>::factor` (36M self, 714k calls).
+  - `f34dcb1` one-lane LU factor and the broadcast solve (`lu_solve_bcast`) inlined for 1 and 2 states.
+    3,034.4M -> 2,955.9M; 1.190 -> 1.179 s.
+  - `861258e` an implicit stage's Newton per block (`stage_block::<W, N>`) with the size a constant for dense blocks
+    of 1 and 2 states. 2,955.9M -> 2,832.0M; 1.176 -> 1.156 s.
+  - `a87690f` ShiftLu's dense factor / broadcast solve inline (sparse paths out of line). 2,832.0M -> 2,784.4M;
+    1.148 -> 1.140 s (loaded machine).
+  Since the wide code: 3,342.4M -> 2,784.4M (-16.7%); since before it 3,729.9M (-25.4%). A review of the six
+  commits is running. Left: `Work<8>` per Jacobian zeroes its buffers (~1.5%); the sweep's jac x dr loop
+  (51M), its per-stage register broadcast (55M); `run`'s per-call checks (~65M over ~9M tape calls);
+  `eval_at::<1>` (104M) and `seed_tan_stage::<8>` (63M) per stage.
 - Cranelift JIT of the one-lane tapes (issue #10; `4854835..056dd65`, merge `cc8a0f4`, follow-ups `9edce2a`): cargo
   feature `jit` (pkt-kernels, forwarded by pkt-sim, phoskintime-core, pkt-cli; x86-64; default for pkt-cli's binaries,
   owner 2026-12-25, the library crates opt in; outputs record `"jit"`),
