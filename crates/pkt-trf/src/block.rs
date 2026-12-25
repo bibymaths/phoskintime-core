@@ -113,6 +113,17 @@ struct Scratch {
     tmp: Vec<f64>,
 }
 
+/// The pattern of the last detection and the global set chosen for it.
+#[derive(Default)]
+struct Cache {
+    valid: bool,
+    cols: Vec<u32>,
+    row_ptr: Vec<usize>,
+    dh: Vec<bool>,
+    global: Vec<usize>,
+    est: f64,
+}
+
 /// Workspace and result of the structured factorisation (see the module docs).
 pub struct BlockFactor {
     m: usize,
@@ -162,6 +173,7 @@ pub struct BlockFactor {
     gram: Vec<f64>,
     ginv: Vec<f64>,
     sc: RefCell<Scratch>,
+    cache: Cache,
 }
 
 /// Path-halving find.
@@ -314,6 +326,7 @@ impl BlockFactor {
             gram: Vec::new(),
             ginv: Vec::new(),
             sc: RefCell::new(Scratch::default()),
+            cache: Cache::default(),
         }
     }
 
@@ -381,61 +394,36 @@ impl BlockFactor {
             }
             self.row_ptr.push(self.cols.len());
         }
-        // global columns: the densest column of the largest block while it is too large
+        // global columns: greedily the column with the most nonzeros in the largest block; of the configurations
+        // passed (no global column, one, two, ...) the one with the smallest flop estimate is kept
+        let dh_nz = |j: usize| diag_h.is_some_and(|dh| dh[j].sqrt() != 0.0);
         self.is_global.iter_mut().for_each(|g| *g = false);
         self.global.clear();
-        loop {
-            for j in 0..n {
-                self.parent[j] = j;
+        // the same pattern as the last detection (J's zeros and the diagonal's): the same global set
+        let same = self.cache.valid
+            && self.cache.cols == self.cols
+            && self.cache.row_ptr == self.row_ptr
+            && (0..n).all(|j| self.cache.dh[j] == dh_nz(j));
+        let est = if same {
+            for &c in &self.cache.global {
+                self.is_global[c] = true;
             }
-            for i in 0..m {
-                let mut first = usize::MAX;
-                for &c in &self.cols[self.row_ptr[i]..self.row_ptr[i + 1]] {
-                    let c = c as usize;
-                    if self.is_global[c] {
-                        continue;
-                    }
-                    if first == usize::MAX {
-                        first = c;
-                    } else {
-                        let (a, b) = (find(&mut self.parent, first), find(&mut self.parent, c));
-                        if a != b {
-                            // the smaller index as root: deterministic
-                            let (lo, hi) = if a < b { (a, b) } else { (b, a) };
-                            self.parent[hi] = lo;
-                        }
-                    }
-                }
-            }
-            self.size.iter_mut().for_each(|s| *s = 0);
-            let (mut big, mut big_root) = (0usize, usize::MAX);
-            for j in 0..n {
-                if !self.is_global[j] {
-                    let r = find(&mut self.parent, j);
-                    self.size[r] += 1;
-                    if self.size[r] > big {
-                        big = self.size[r];
-                        big_root = r;
-                    }
-                }
-            }
-            if big <= MAX_BLOCK {
-                break;
-            }
-            let mut best = usize::MAX;
-            for j in 0..n {
-                if !self.is_global[j]
-                    && find(&mut self.parent, j) == big_root
-                    && (best == usize::MAX || self.colcount[j] > self.colcount[best])
-                {
-                    best = j;
-                }
-            }
-            self.is_global[best] = true;
-            self.global.push(best);
-            if self.global.len() > MAX_GLOBAL || 2 * self.global.len() > n {
-                return Err(Outcome::NotWorth);
-            }
+            self.global.extend_from_slice(&self.cache.global);
+            self.union_find();
+            self.cache.est
+        } else {
+            let e = self.select_global(&dh_nz);
+            self.cache.valid = true;
+            self.cache.cols.clone_from(&self.cols);
+            self.cache.row_ptr.clone_from(&self.row_ptr);
+            self.cache.dh.clear();
+            self.cache.dh.extend((0..n).map(&dh_nz));
+            self.cache.global.clone_from(&self.global);
+            self.cache.est = e;
+            e
+        };
+        if !est.is_finite() {
+            return Err(Outcome::NotWorth);
         }
         self.global.sort_unstable();
         let ng = self.global.len();
@@ -444,6 +432,49 @@ impl BlockFactor {
             self.gpos[c] = g;
             self.blk_of[c] = usize::MAX;
         }
+        self.build_blocks(diag_h, forced, est)
+    }
+
+    /// The global set (module docs): greedily the column with the most nonzeros in the largest block; of the
+    /// configurations passed (no global column, one, two, ...; up to 8 past the best feasible one) the one with the smallest
+    /// flop estimate is kept (returned; infinite: none has every block within [`MAX_BLOCK`]). Leaves the union-find
+    /// of that configuration.
+    fn select_global(&mut self, dh_nz: &dyn Fn(usize) -> bool) -> f64 {
+        let n = self.n;
+        let limit = MAX_GLOBAL.min(n / 2);
+        let mut best = (f64::INFINITY, 0usize);
+        loop {
+            let (cost, big_root) = self.config_cost(&dh_nz);
+            if cost < best.0 {
+                best = (cost, self.global.len());
+            }
+            let ng = self.global.len();
+            if big_root == usize::MAX || ng >= limit || best.0.is_finite() && ng >= best.1 + 8 {
+                break;
+            }
+            let mut pick = usize::MAX;
+            for j in 0..n {
+                if !self.is_global[j]
+                    && find(&mut self.parent, j) == big_root
+                    && (pick == usize::MAX || self.colcount[j] > self.colcount[pick])
+                {
+                    pick = j;
+                }
+            }
+            self.is_global[pick] = true;
+            self.global.push(pick);
+        }
+        for &c in &self.global[best.1..] {
+            self.is_global[c] = false;
+        }
+        self.global.truncate(best.1);
+        self.union_find();
+        best.0
+    }
+
+    /// Blocks, rows and the structural checks for the global set chosen (its union-find done).
+    fn build_blocks(&mut self, diag_h: Option<&[f64]>, forced: bool, est: f64) -> Result<(), Outcome> {
+        let (m, n, ng) = (self.m, self.n, self.ng);
         // blocks in the order of their smallest column; `size` is reused as root -> block
         self.size.iter_mut().for_each(|s| *s = usize::MAX);
         self.blocks.clear();
@@ -538,21 +569,105 @@ impl BlockFactor {
             return Err(Outcome::NotWorth);
         }
         if !forced {
-            // a rough flop model: the dense SVD of R (about 20 n³) against the block QRs, the Jacobi sweeps and the
-            // subproblem's stacked QRs (a dozen per outer iteration)
             let nf = n as f64;
-            let dense = 20.0 * nf * nf * nf;
-            let gf = ng as f64;
-            let mut st = 2.0 * rows_g as f64 * gf * (gf + 1.0) + 24.0 * 2.0 * (self.nl as f64 + 2.0 * gf) * (gf + 1.0) * (gf + 1.0);
-            for b in &self.blocks {
-                let bf = b.b as f64;
-                st += 2.0 * (b.nr + b.nd) as f64 * bf * (bf + gf + 1.0) + 60.0 * bf * bf * bf;
-            }
-            if n < AUTO_MIN_N || nb < 2 || 4.0 * st > dense {
+            if n < AUTO_MIN_N || nb < 2 || 4.0 * est > 20.0 * nf * nf * nf {
                 return Err(Outcome::NotWorth);
             }
         }
         Ok(())
+    }
+
+    /// Union-find of the non-global columns linked by rows (roots: the smallest column of each component).
+    fn union_find(&mut self) {
+        for j in 0..self.n {
+            self.parent[j] = j;
+        }
+        for i in 0..self.m {
+            let mut first = usize::MAX;
+            for &c in &self.cols[self.row_ptr[i]..self.row_ptr[i + 1]] {
+                let c = c as usize;
+                if self.is_global[c] {
+                    continue;
+                }
+                if first == usize::MAX {
+                    first = c;
+                } else {
+                    let (a, b) = (find(&mut self.parent, first), find(&mut self.parent, c));
+                    if a != b {
+                        let (lo, hi) = if a < b { (a, b) } else { (b, a) };
+                        self.parent[hi] = lo;
+                    }
+                }
+            }
+        }
+    }
+
+    /// The flop estimate of the structure with the current global set (infinite if a block exceeds
+    /// [`MAX_BLOCK`]) and the root of the largest block (`usize::MAX`: every block has one column). A rough model
+    /// per outer iteration: per block the QR (`2 r b (b + n_g + 1)`) and the Jacobi sweeps (`60 b³`), the global QR
+    /// (`2 r_G n_g (n_g + 1)`), two dozen stacked QRs of the subproblem (`48 (n_L + 2 n_g) (n_g + 1)²`); the dense
+    /// path's SVD of `R` is about `20 n³`.
+    fn config_cost(&mut self, dh_nz: &dyn Fn(usize) -> bool) -> (f64, usize) {
+        let (m, n) = (self.m, self.n);
+        self.union_find();
+        // columns per root in `size`, rows per root in `gpos` (scratch until the structure is built)
+        self.size.iter_mut().for_each(|s| *s = 0);
+        let mut nl = 0usize;
+        for j in 0..n {
+            if !self.is_global[j] {
+                let r = find(&mut self.parent, j);
+                self.size[r] += 1;
+                nl += 1;
+            }
+        }
+        let ng = n - nl;
+        let mut rows_g = 0usize;
+        let rr = &mut self.gpos;
+        rr.iter_mut().for_each(|v| *v = 0);
+        for j in 0..n {
+            if dh_nz(j) {
+                if self.is_global[j] {
+                    rows_g += 1;
+                } else {
+                    let r = find(&mut self.parent, j);
+                    rr[r] += 1;
+                }
+            }
+        }
+        for i in 0..m {
+            let cs = &self.cols[self.row_ptr[i]..self.row_ptr[i + 1]];
+            if cs.is_empty() {
+                continue;
+            }
+            match cs.iter().find(|&&c| !self.is_global[c as usize]) {
+                Some(&c) => {
+                    let r = find(&mut self.parent, c as usize);
+                    rr[r] += 1;
+                }
+                None => rows_g += 1,
+            }
+        }
+        let gf = ng as f64;
+        let mut est = 0.0;
+        let (mut big, mut big_root) = (1usize, usize::MAX);
+        for j in 0..n {
+            let b = self.size[j];
+            if b == 0 {
+                continue;
+            }
+            if b > MAX_BLOCK {
+                est = f64::INFINITY;
+            }
+            if b > big {
+                big = b;
+                big_root = j;
+            }
+            let (bf, r) = (b as f64, rr[j]);
+            rows_g += r.saturating_sub(b);
+            est += 2.0 * r as f64 * bf * (bf + gf + 1.0) + 60.0 * bf * bf * bf;
+        }
+        est += 2.0 * rows_g as f64 * gf * (gf + 1.0) + 48.0 * (nl as f64 + 2.0 * gf) * (gf + 1.0) * (gf + 1.0);
+        (est, big_root)
     }
 
     /// Block QRs and the global QR.
