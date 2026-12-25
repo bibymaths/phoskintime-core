@@ -13,6 +13,9 @@
 //! is in the ISA modules below. Every kernel reproduces the portable one bit for bit: the arithmetic is IEEE
 //! add/sub/mul/div (no fused multiply-add), comparisons and selections are exact, and the transcendental functions
 //! run per lane through `libm` in every build. `tests/kernels.rs` checks this on random tapes.
+//!
+//! [`run`] evaluates a [`Tape`]: at one lane with the native code [`crate::jit`] compiled for it (the `jit` feature,
+//! x86-64), else with these kernels; the same bits (`tests/jit.rs`).
 
 use pkt_linalg::linalg;
 use crate::tape::{apply, Ins, TOp, Tape};
