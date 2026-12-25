@@ -11,6 +11,7 @@ pkt-model = { path = "../pkt-model" }
 pkt-kernels = { path = "../pkt-kernels" }
 pkt-sim = { path = "../pkt-sim" }
 pkt-problem = { path = "../pkt-problem" }
+pkt-trf = { path = "../pkt-trf" }
 basin = { version = "4.2", default-features = false, features = ["faer"] }
 web-time = "1"
 faer = { version = "0.24", default-features = false, features = ["std", "linalg"] }
