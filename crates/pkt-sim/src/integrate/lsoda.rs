@@ -155,7 +155,9 @@ impl Compiled {
         let fams = [fam(false), fam(true)];
         let mut mode = 0usize; // 0 Adams, 1 BDF
         let mut q = 1usize;
-        let mut h = ctx.h0;
+        // the step grows only where the order and step are selected, so it is limited there and here
+        let dtmax = o.controller.dtmax.unwrap_or(f64::INFINITY);
+        let mut h = ctx.h0.min(dtmax);
         let mut t = o.t0;
         let mut z: Vec<Vec<[f64; W]>> = vec![vec![[0.0; W]; ns]; MAX_ADAMS + 2];
         let mut e = vec![[0.0f64; W]; ns];
@@ -287,6 +289,9 @@ impl Compiled {
                             if !dn.is_finite() {
                                 break;
                             }
+                            // newton_tol as given: the floor of 10 eps / rtol (`rk::newton_tol`, which the BDF
+                            // corrector has) is not used here: it fixed none of the failures seen at tight rtol, and
+                            // with it some runs at rtol 1e-13 took many times the steps or failed
                             if dn <= o.newton_tol || (m > 0 && dn / old < 0.9 && (dn / old) / (1.0 - dn / old) * dn <= o.newton_tol) {
                                 conv = true;
                                 break;
@@ -470,6 +475,13 @@ impl Compiled {
                             jnorm_ad = jn;
                             rh = (h_ad / h).min(10.0);
                         }
+                    }
+                }
+                // controller.dtmax; a factor within rounding of 1 is 1 (no rescaling, the step count goes on)
+                if h * rh > dtmax {
+                    rh = dtmax / h;
+                    if (rh - 1.0).abs() <= 1e-12 {
+                        rh = 1.0;
                     }
                 }
                 e_prev.copy_from_slice(&e);
