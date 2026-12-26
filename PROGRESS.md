@@ -95,6 +95,13 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
     state with one comparison, `lanes::run_unchecked` with one register-file check per Newton block
     (`stage_block`). 2,577.3M -> 2,524.6M Ir (-2.0%); 68 starts identical (ptrf, trf, JIT=0, k1 saturation);
     pinned fastest 1.075 -> 1.062 s (load 12-15). Harness review (high): no important findings.
+  - The G5 merge's `PKTCORE_PORTABLE` check put two loads in `has_avx2` (not inlined): 2,524.6M -> 2,535.7M Ir
+    on merged develop (measured in its own target dir: a target dir shared with a worktree gives the worktree's
+    binary). `fa19542` Work.k flat (stage l, state i at l * n_states + i): 2,535.7M -> 2,502.7M; `308eb88`
+    has_avx2 one load of a cached answer, inlined: -> 2,481.8M (-2.1% for both). 88 starts identical (ptrf, trf,
+    JIT=0, PORTABLE=1, k1 saturation). Harness review (high): one important finding, fixed in the next commit
+    (another thread's first query could cache an answer of the old switch just after a `force_portable`; now
+    the cache is written only over 0 or by `force_portable` itself; 2,481.6M Ir, bits unchanged).
   - Review of 3eb237c..a87690f (2026-12-25): no high or medium finding; bits and every new unsafe precondition
     verified. Its low points done in `8c9fc30` (N bound of the small LU, JIT doc and dead shims, `lanes::runs_code`
     tested by `jit_switch`, MAX_PRED pinned, factor_dense assert; Ir unchanged) and `ff89323` (golden bit hashes,
