@@ -421,6 +421,11 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
             nfev += 1;
             if !ok || !all_finite(&f_new) {
                 delta = 0.25 * step_h_norm;
+                if secant_run > 0 {
+                    // a failed trial on an updated Jacobian: an exact one at x before the next trial
+                    refresh = true;
+                    break;
+                }
                 continue;
             }
             cost_new = 0.5 * dot(&f_new, &f_new);

@@ -88,7 +88,8 @@ pub struct Options {
     /// An experiment (not in SciPy; default 0, off): with bounds, after an accepted step whose gain ratio is at least
     /// 0.25, up to this many Jacobians in a row are Schubert's sparse secant update of the last one (per row, on the
     /// nonzero pattern of the exact Jacobians so far: `J_i += (df_i - J_i s) s_i / (s_i . s_i)`) instead of an
-    /// evaluation; an exact Jacobian follows a rejected trial on an updated one, and comes before a `gtol` stop.
+    /// evaluation; an exact Jacobian follows a rejected or failed trial on an updated one, and comes before a `gtol`
+    /// stop.
     pub secant: usize,
 }
 
