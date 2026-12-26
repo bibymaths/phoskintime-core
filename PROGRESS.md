@@ -154,6 +154,12 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
     terms, each state's in the predictor's order, a contiguous loop over the states) instead of per state inside
     each block: 1,854.8M -> 1,841.4M Ir (-0.7%); pinned median 0.829 -> 0.825 s (within noise). 88 starts
     identical; newton_paths, golden_bits and work_poison (yp poisoned too) unchanged.
+  - The forward record flat (`SimResult::step_stages` one Vec, `(stages + 1) * n_states` entries a step, instead of
+    a clone of the stage buffer per accepted step), the sweep's recorded states moved into its map instead of
+    cloned, the one-lane run's end state broadcast only when an event is due: 1,841.4M -> 1,814.1M Ir (-1.5%);
+    pinned median 0.826 -> 0.804 s (5 runs each; between builds with forced code alignment 1.013 -> 0.988 s, 7 runs).
+    88 starts identical. Both event branches reached by the FD and bit tests (checked with a panic per branch);
+    reading the first stage instead of the end state fails `forward_sensitivities_with_events`.
   - `99ebbb2` (G5 failed-solve finding): a start whose final point cannot be evaluated, or has a non-finite cost,
     is `failed` whatever the optimizer reported (BLM called such a start converged). Test failed_start.rs (all
     five optimizers); no fit changes (88 starts identical, the same statuses). G5 stays fail.
