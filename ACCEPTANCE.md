@@ -224,3 +224,7 @@ earlier measurement stays on record.
     the library functions of `g5_seeded` from the fit's best point. Reported = an error exit naming the failure, or
     a status / count / flag in the output; never scored = no number in place of the failed cost (null, absent or
     NaN), never among the optima, every optimum's cost that of a successful evaluation at its point (bit for bit).
+- 2026-12-26, G4 timer (no tolerance changed): `/usr/bin/time` was no longer present on the machine for the second
+  G4 run (the first, `gates/results/g4_tf.json`, used it). `gates/g4_speed.sh` uses GNU time where it is installed,
+  else `gates/rtime.py`, which writes the same two numbers: wall seconds, and the child's peak RSS as the kernel
+  reports it to `wait4` (`ru_maxrss`, the source of GNU time's `%M`). Each run records its timer (`timer`).
