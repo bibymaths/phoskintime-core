@@ -106,6 +106,8 @@ pub struct FitOptions {
     pub max_iter: u64,
     /// `ptrf` only: its factorisation of the trust-region model (see the module docs)
     pub ptrf_structure: PtrfStructure,
+    /// pkt-trf's secant experiment ([`pkt_trf::Options::secant`]; 0: off, the default)
+    pub ptrf_secant: usize,
 }
 
 impl Default for FitOptions {
@@ -115,7 +117,7 @@ impl Default for FitOptions {
         FitOptions {
             optimizer: Optimizer::Ptrf,
             sim: SimOptions { method: pkt_sim::rk::Method::KenCarp5, ..SimOptions::default() },
-            ftol: 1e-8, xtol: 1e-8, gtol: 1e-8, max_nfev: 0, max_iter: 100_000, ptrf_structure: PtrfStructure::Auto }
+            ftol: 1e-8, xtol: 1e-8, gtol: 1e-8, max_nfev: 0, max_iter: 100_000, ptrf_structure: PtrfStructure::Auto, ptrf_secant: 0 }
     }
 }
 
@@ -624,6 +626,7 @@ fn fit_ptrf(
         max_iter: usize::try_from(o.max_iter).unwrap_or(usize::MAX),
         x_scale: None,
         structure: o.ptrf_structure,
+        secant: o.ptrf_secant,
     };
     let res = pkt_trf::least_squares(&mut prob, z0, lo, hi, &opts);
     let secs = t.elapsed().as_secs_f64();
@@ -653,11 +656,12 @@ fn fit_ptrf(
             let (status, termination) = evaluated_status(
                 status,
                 format!(
-                    "ptrf status {}: {} (factorisations: {} structured, {} dense)",
+                    "ptrf status {}: {} (factorisations: {} structured, {} dense{})",
                     sol.status.code(),
                     sol.message,
                     sol.structured_factorizations,
-                    sol.dense_factorizations
+                    sol.dense_factorizations,
+                    if o.ptrf_secant > 0 { format!("; secant updates {}", sol.secant_updates) } else { String::new() }
                 ),
                 &ev,
             );

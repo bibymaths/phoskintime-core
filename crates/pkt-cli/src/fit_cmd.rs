@@ -143,6 +143,8 @@ pub fn main(args: Vec<String>) {
                 ptrf_structure: arg(&args, "--ptrf-structure")
                     .map(|v| pktcore::fit::PtrfStructure::from_name(v).expect("--ptrf-structure: auto | dense | forced"))
                     .unwrap_or_default(),
+                // pkt-trf's secant-update experiment (0: off, the default)
+                ptrf_secant: f("--ptrf-secant", 0.0) as usize,
                 ..Default::default()
             };
             let threads = f("--threads", 4.0) as usize;
@@ -178,7 +180,7 @@ pub fn main(args: Vec<String>) {
                 "{}",
                 json!({"starts": rows, "optima": optima, "unconverged_starts": unconverged, "wall_seconds": wall, "threads": threads, "rtol": o.rtol, "atol": o.atol,
                        "method": o.method.name(), "optimizer": fo.optimizer.name(), "ptrf_structure": fo.ptrf_structure.name(), "jit": pktcore::jit::enabled(), "portable": pktcore::lanes::portable_forced(),
-                       "ftol": fo.ftol, "xtol": fo.xtol, "gtol": fo.gtol, "newton_tol": o.newton_tol,
+                       "ftol": fo.ftol, "xtol": fo.xtol, "gtol": fo.gtol, "newton_tol": o.newton_tol, "ptrf_secant": fo.ptrf_secant,
                        "max_nfev": if fo.max_nfev > 0 { fo.max_nfev } else { 100 * p.n_x() as u64 },
                        "ids": p.est.iter().map(|&i| p.params[i].id.clone()).collect::<Vec<_>>()})
             );

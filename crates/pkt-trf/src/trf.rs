@@ -229,6 +229,30 @@ fn finish(
         step_kinds,
         dense_factorizations: factorizations[0],
         structured_factorizations: factorizations[1],
+        secant_updates: 0,
+    }
+}
+
+/// Schubert's sparse secant update of the row-major `m x n` Jacobian `j` for the step `s` and residual change `df`:
+/// per row, on its nonzero `pattern`, `J_i += (df_i - J_i s) s_i / (s_i . s_i)` (`s_i`: `s` on the row's pattern).
+fn schubert_update(j: &mut [f64], pattern: &[bool], s: &[f64], df: &[f64], n: usize) {
+    for ((row, pat), &dfi) in j.chunks_exact_mut(n).zip(pattern.chunks_exact(n)).zip(df) {
+        let mut js = 0.0;
+        let mut den = 0.0;
+        for k in 0..n {
+            js += row[k] * s[k];
+            if pat[k] {
+                den += s[k] * s[k];
+            }
+        }
+        if den > 0.0 {
+            let c = (dfi - js) / den;
+            for k in 0..n {
+                if pat[k] {
+                    row[k] += c * s[k];
+                }
+            }
+        }
     }
 }
 
@@ -289,9 +313,10 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
     if delta == 0.0 {
         delta = 1.0;
     }
-    // SciPy computes `g_norm = norm(g * v, ord=np.inf)` here too; the loop recomputes it before reading it
+    // SciPy computes `g_norm = norm(g * v, ord=np.inf)` here too; the loop recomputes it before reading it (NaN is
+    // read only when the secant experiment's exact Jacobian fails before the first)
     let gv = vec![0.0; n];
-    let mut g_norm;
+    let mut g_norm = f64::NAN;
 
     let max_nfev = o.max_nfev.unwrap_or(100 * n);
     let mut alpha = 0.0f64;
@@ -305,14 +330,39 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
     let mut cost_new = 0.0;
     let mut step_kinds = [0usize; 3];
     let mut active = vec![0i8; n];
+    // the secant experiment (`Options::secant`): the exact Jacobians' nonzero pattern, the updates in a row since
+    // the last exact one, all updates, and whether `j` is an exact one
+    let mut pattern: Vec<bool> = if o.secant > 0 { j.iter().map(|&v| v != 0.0).collect() } else { Vec::new() };
+    let (mut secant_run, mut secant_total) = (0usize, 0usize);
+    let mut refresh = false;
+    let (mut s_buf, mut df_buf) = if o.secant > 0 { (vec![0.0; n], vec![0.0; m]) } else { (Vec::new(), Vec::new()) };
 
     loop {
+        if refresh {
+            // an exact Jacobian at x (after a rejected trial on an updated one, or before a gtol stop)
+            refresh = false;
+            secant_run = 0;
+            let ok = prob.jacobian(&x, &mut j);
+            njev += 1;
+            if !ok || !all_finite(&j) {
+                stop = Some(Stop::JacobianFailed);
+                break;
+            }
+            for (p, &v) in pattern.iter_mut().zip(&j) {
+                *p |= v != 0.0;
+            }
+            compute_grad(&j, &f, n, &mut g);
+        }
         cl_scaling_vector(&x, &g, lb, ub, &mut v, &mut dv);
         for i in 0..n {
             gv[i] = g[i] * v[i];
         }
         g_norm = norm_inf(&gv);
         if g_norm < o.gtol {
+            if secant_run > 0 {
+                refresh = true;
+                continue;
+            }
             stop = Some(Stop::Scipy(1));
         }
         if stop.is_some() || nfev == max_nfev {
@@ -338,6 +388,7 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
         let theta = py_max(0.995, 1.0 - g_norm);
 
         let mut actual_reduction = -1.0f64;
+        let mut last_ratio = 0.0f64;
         while actual_reduction <= 0.0 && nfev < max_nfev {
             let mut refactor = |fac: &mut AugFactor| fac.factor_dense(&j, &d, Some(&diag_h), &f);
             alpha = match solve_tr(n, m, &mut fac, &mut refactor, delta, alpha, &mut w, &mut kinds) {
@@ -382,21 +433,47 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
             }
             alpha *= delta / delta_new;
             delta = delta_new;
+            last_ratio = ratio;
+            if actual_reduction <= 0.0 && secant_run > 0 {
+                // a rejected trial on an updated Jacobian: an exact one at x before the next trial
+                refresh = true;
+                break;
+            }
         }
         if matches!(stop, Some(Stop::Intersect(_)) | Some(Stop::Factor(_))) {
             break;
         }
         if actual_reduction > 0.0 {
+            let update = o.secant > 0 && secant_run < o.secant && last_ratio >= 0.25;
+            if update {
+                // the step and the residual change, before x and f become the new point
+                for i in 0..n {
+                    s_buf[i] = x_new[i] - x[i];
+                }
+                for i in 0..m {
+                    df_buf[i] = f_new[i] - f[i];
+                }
+                schubert_update(&mut j, &pattern, &s_buf, &df_buf, n);
+            }
             std::mem::swap(&mut x, &mut x_new);
             std::mem::swap(&mut f, &mut f_new);
             f_true.copy_from_slice(&f);
             cost = cost_new;
-            let ok = prob.jacobian(&x, &mut j);
-            njev += 1;
-            if !ok || !all_finite(&j) {
-                stop = Some(Stop::JacobianFailed);
-                iteration += 1;
-                break;
+            if update {
+                secant_run += 1;
+                secant_total += 1;
+            } else {
+                secant_run = 0;
+                let ok = prob.jacobian(&x, &mut j);
+                njev += 1;
+                if !ok || !all_finite(&j) {
+                    stop = Some(Stop::JacobianFailed);
+                    iteration += 1;
+                    break;
+                }
+                for (p, &v) in pattern.iter_mut().zip(&j) {
+                    *p |= v != 0.0;
+                }
             }
             compute_grad(&j, &f, n, &mut g);
         }
@@ -406,7 +483,9 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
             break;
         }
     }
-    finish(x, cost, f_true, g, g_norm, lb, ub, true, o.xtol, stop, nfev, njev, iteration, step_kinds, kinds)
+    let mut sol = finish(x, cost, f_true, g, g_norm, lb, ub, true, o.xtol, stop, nfev, njev, iteration, step_kinds, kinds);
+    sol.secant_updates = secant_total;
+    sol
 }
 
 /// `trf_no_bounds`.

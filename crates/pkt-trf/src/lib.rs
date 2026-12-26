@@ -63,7 +63,8 @@ pub trait Problem {
     /// Residuals at `x` into `r` (length `m`); `false`: the evaluation failed (treated as non-finite residuals).
     fn residual(&mut self, x: &[f64], r: &mut [f64]) -> bool;
     /// Jacobian at `x` into `j` (row-major `m x n`); `false`: the evaluation failed. The solver asks for it only at
-    /// a point whose residuals it has just evaluated (the start or an accepted trial).
+    /// a point whose residuals it has just evaluated (the start or an accepted trial), and with
+    /// [`Options::secant`] also at the current point after a rejected trial.
     fn jacobian(&mut self, x: &[f64], j: &mut [f64]) -> bool;
 }
 
@@ -84,6 +85,11 @@ pub struct Options {
     pub x_scale: Option<Vec<f64>>,
     /// factorisation of the trust-region model (not in SciPy; default [`Structure::Auto`])
     pub structure: Structure,
+    /// An experiment (not in SciPy; default 0, off): with bounds, after an accepted step whose gain ratio is at least
+    /// 0.25, up to this many Jacobians in a row are Schubert's sparse secant update of the last one (per row, on the
+    /// nonzero pattern of the exact Jacobians so far: `J_i += (df_i - J_i s) s_i / (s_i . s_i)`) instead of an
+    /// evaluation; an exact Jacobian follows a rejected trial on an updated one, and comes before a `gtol` stop.
+    pub secant: usize,
 }
 
 impl Default for Options {
@@ -96,6 +102,7 @@ impl Default for Options {
             max_iter: usize::MAX,
             x_scale: None,
             structure: Structure::Auto,
+            secant: 0,
         }
     }
 }
@@ -219,6 +226,8 @@ pub struct Solution {
     pub structured_factorizations: usize,
     /// dense factorisations, those after a structured subproblem solve gave up included (diagnostics)
     pub dense_factorizations: usize,
+    /// Jacobians that were secant updates ([`Options::secant`]), not evaluations (not in `njev`)
+    pub secant_updates: usize,
 }
 
 /// The state after an outer iteration (SciPy's `callback` receives `x`, `cost`, `nit`, `nfev`).
