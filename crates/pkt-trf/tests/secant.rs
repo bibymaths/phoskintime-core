@@ -168,8 +168,9 @@ fn check(log: &[Ev]) -> Seen {
         match ev {
             Ev::Res { ok, cost } => {
                 assert!(!expect_jac, "event {k}: a trial after a failed or rejected one on an updated Jacobian, without an exact Jacobian first");
-                // `!(cost < cur_cost)`: NaN for a failed one
-                if updated && (!ok || !(*cost < cur_cost)) {
+                // not lower (a NaN cost, of a failed one, compares as not lower)
+                let lower = cost.partial_cmp(&cur_cost) == Some(std::cmp::Ordering::Less);
+                if updated && (!ok || !lower) {
                     expect_jac = true;
                     if *ok {
                         s.rejected_on_update += 1;
