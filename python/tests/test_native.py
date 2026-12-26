@@ -385,7 +385,13 @@ def test_one_problem_from_several_threads(decay):
 
 
 def test_the_gil_is_released_during_a_call(decay):
-    starts = np.array([decay.x_nominal, POINTS[0], POINTS[1], x_of(0.2, 1.5, 4.0)] * 8)
+    base = [decay.x_nominal, POINTS[0], POINTS[1], x_of(0.2, 1.5, 4.0)]
+    # as many starts as make a call of about 0.2 s on this machine (a fixed count took 0.02 s on a CI runner, too
+    # short for the check below to mean anything)
+    t = time.perf_counter()
+    decay.fit(np.array(base * 8), threads=1, ftol=1e-12, xtol=1e-12, gtol=1e-12)
+    once = time.perf_counter() - t
+    starts = np.array(base * (8 * max(1, math.ceil(0.2 / max(once, 1e-6)))))
     took = {}
 
     def work():
