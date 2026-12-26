@@ -265,7 +265,7 @@ Next, in order:
    before any measurement, no tolerance changed). Run in tmux `g5` since 2026-12-25 22:19 under `runs/g5/`; its G1
    steady parts still run (2026-12-26 01:45: 15 of 25 mechanisms, on methylation_chain). G5 stays **not run** until
    the run ends and its result file is written; the two wasm builds have no host, so G5 cannot pass yet.
-3. Then: G4 (idle machine), G5, CI, docs pass; batched lane errors' real failure time (SimResult API); LSODA
+3. Then (G4, G5 and CI done since, 2026-12-26): docs pass; batched lane errors' real failure time (SimResult API); LSODA
    Adams-mode failure at rtol 1e-11 (invented model); native Max/Min/Select in the JIT (`s_max` 1.2%); SBML
    reader (#1), gradient gaps (#9), SIMD gaps (#8); the simulation default flips to KenCarp5 before release.
 
@@ -375,7 +375,8 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
   Smoke (k1s10 start 13, kencarp4): BLM reaches 0.0357690017 in 9 s then basin stops with "non-finite damping"
   (status failed); L-BFGS-B converged 0.0357690021 in 293 s; TNC reaches 0.0357690017 in 62 s then "line search
   failed".
-- k1 (multi-site, 68 / 77 states, 132 / 141 parameters): distributive G2 objective 41/41 (3.7e-9), G3 pass
+- k1 (multi-site, 68 / 77 states, 132 parameters in both; "141" here before 2026-12-26 was a miscount, the runs'
+  PEtab tables and model_spec have 132): distributive G2 objective 41/41 (3.7e-9), G3 pass
   (best -5.9e-8, rate 0.45 vs 0.35); combinatorial G2 objective 41/41 (4.5e-9), G3 pass (best -7.9e-8, rate
   0.35 vs 0.35), core multistart 112 s wall on 20 threads (reference 2001 s; not G4).
 - G2/G3 on k1s10 and the four multi-site k1 families with KenCarp5 + TRF and the Newton-floor binary
@@ -416,6 +417,8 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
   own AVX2 on; the wasm builds are not run. Wall time about 7 h (G1 twice in parallel 6.3 h, batch 2.6 h alongside).
 
 ## Running
+- Nothing runs (no tmux session, 2026-12-26). The entries below are the 2026-12-24 runs' notes, kept for their
+  findings; their sessions have ended.
 - tmux `g1bdf`: G1 default start with the core on BDF (`gates/g1_random.py --method bdf --work runs/g1_074_bdf --out
   gates/results/g1_random_bdf.json`, log `runs/g1_074_bdf.log`), then `bench/sim_methods.py` (sdirk4, kencarp5, bdf,
   lsoda; 7 interleaved rounds; `runs/bench/sim_methods.json`). For the release choice of the simulation default.
@@ -455,9 +458,9 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
   forced-alignment builds (median 19.03 → 18.21 s), k1s10 unchanged (7.49 s), bits identical on both. Tried and not
   kept: 8 lanes up to 16 colours (the θ_start timing said 22.9 vs 27.0 ms; inside the fit no change, 18.97 vs 18.90 s).
   G4 was measured before this change (2.74×); rerun it after the next real gain.
-  **Handoff: the test suite was not run on this change** (started, cancelled by the owner at wrap-up). First thing
-  next session: `cargo test --workspace --release` (and the JIT-off sweep tests). Checked so far: identical fitted x
-  on all 20 tf and 20 k1s10 starts against the base binary.
+  Tests on `02c0831` (run 2026-12-26 after the wrap-up): `cargo test --workspace --release` 202 passed, 0 failed
+  (1 ignored); `PKTCORE_JIT=0 cargo test --release -p pkt-sim` 86 passed, 0 failed. Fitted x identical on all 20 tf
+  and 20 k1s10 starts against the base binary.
 
 - Performance targets (owner, 2026-12-26; they replace "micro-optimise to milli, micro, nanoseconds"):
   1. G4 measured end to end on the real model families (load, all starts, results) against the v0.7.4 reference
@@ -564,7 +567,8 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
 - Lane naming, from review (predates `b17433a`): `implicit_stage` flags every lane above the Newton tolerance and
   its callers name the first flagged one, not the worst. The adjoint's backward failures name no lane; the adjoint
   gradient has no production caller yet (scans and fits use forward sensitivities), so this waits for the bindings.
-- G4: finished-run mode for `bench/baseline_scipy.py` under v0.7.4; >= 5 runs per side on an idle machine.
+- ~~G4: finished-run mode for `bench/baseline_scipy.py` under v0.7.4; >= 5 runs per side~~ (done 2026-12-26:
+  `--run-dir`, `gates/g4_speed.sh`; G4 pass on tgfb_net_small_tf). G4 on more families: not run.
 - Profiles, Laplace, MCMC; PyO3 bindings (in review); G5; CI; wasm; docs. G2 order/goldens: the refused noise forms.
 - GSA estimators (owner 2026-12-25: better methods for what is a free choice; literature via OpenAlex). The defaults
   stay SALib's / sbmlsim-core's (PhosKinTime's results). ST is already the estimator a 2021 comparison of total-order
