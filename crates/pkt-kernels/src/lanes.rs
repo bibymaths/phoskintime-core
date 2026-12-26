@@ -951,22 +951,22 @@ unsafe fn eval1(ins: &[Ins], r: &mut [[f64; 1]]) {
 #[inline(always)]
 pub fn broadcast_regs<const W: usize>(dst: &mut [[f64; W]], src: &[[f64; 1]], regs: &[u32]) {
     let (len, need) = (dst.len().min(src.len()), regs_bound(regs));
-    if need > len {
-        reg_out_of_range(need as u32 - 1, len);
+    if need > len as u64 {
+        reg_out_of_range(need - 1, len);
     }
     // SAFETY: every register of `regs` is below need <= len of both (checked above)
     unsafe { broadcast_regs_unchecked::<W>(dst, src, regs) }
 }
 
-/// One more than the largest register of `regs` (0 for none): the register file length a copy of them needs. A
-/// vectorised maximum (`fold` with `u32::max` vectorises; `Iterator::max` keeps the last of equal elements and
-/// does not).
+/// One more than the largest register of `regs` (0 for none): the register file length a copy of them needs. In
+/// u64, so register u32::MAX gives 2^32 on every target (a usize would wrap to 0 on 32-bit ones). A vectorised
+/// maximum (`fold` with `u32::max` vectorises; `Iterator::max` keeps the last of equal elements and does not).
 #[inline]
-pub fn regs_bound(regs: &[u32]) -> usize {
+pub fn regs_bound(regs: &[u32]) -> u64 {
     if regs.is_empty() {
         0
     } else {
-        regs.iter().fold(0u32, |m, &r| m.max(r)) as usize + 1
+        u64::from(regs.iter().fold(0u32, |m, &r| m.max(r))) + 1
     }
 }
 
@@ -977,7 +977,7 @@ pub fn regs_bound(regs: &[u32]) -> usize {
 /// Every register of `regs` is below `dst.len()` and `src.len()` (`regs_bound(regs)` <= both).
 #[inline(always)]
 pub unsafe fn broadcast_regs_unchecked<const W: usize>(dst: &mut [[f64; W]], src: &[[f64; 1]], regs: &[u32]) {
-    debug_assert!(regs_bound(regs) <= dst.len().min(src.len()));
+    debug_assert!(regs_bound(regs) <= dst.len().min(src.len()) as u64);
     let (d, s) = (dst.as_mut_ptr(), src.as_ptr());
     for &r in regs {
         let r = r as usize;
@@ -988,7 +988,7 @@ pub unsafe fn broadcast_regs_unchecked<const W: usize>(dst: &mut [[f64; W]], src
 
 #[cold]
 #[inline(never)]
-fn reg_out_of_range(r: u32, len: usize) -> ! {
+fn reg_out_of_range(r: u64, len: usize) -> ! {
     panic!("register {r} out of range (register files of {len})")
 }
 
