@@ -696,14 +696,16 @@ impl Problem {
             .collect())
     }
 
-    /// The lane width of [`Problem::jacobian_auto_from`]: 8 when the estimated parameters' sensitivity directions
-    /// fit in 8 shared lanes ([`Compiled::direction_colours`]), else 16. Every width gives the same bits. Measured
-    /// (one thread, pinned): 7 colours (k1s10), 5.5 ms per Jacobian at 8 lanes against 7.0 ms at 16; 9 colours (k1),
-    /// 8 lanes in two sweeps as fast as 16 in one.
+    /// The lane width of [`Problem::jacobian_auto_from`]: the one of 8 and 16 that leaves fewer lane slots unused
+    /// over its sweeps for the estimated parameters' colours ([`Compiled::direction_colours`]), 16 on a tie.
+    /// Every width gives the same bits. Measured (one thread, pinned): 7 colours (k1s10), 5.5 ms per Jacobian at 8
+    /// lanes against 7.0 ms at 16; 9 colours (k1), 8 lanes in two sweeps as fast as 16 in one (a tie: 16); 20
+    /// colours (tgfb_net_small_tf), 3 sweeps of 8 against 2 of 16: the 20-start fit 16.0 s against 18.2 s (4
+    /// lanes, 5 sweeps: 23.9 s, so not offered).
     pub fn jacobian_width(&self) -> usize {
         let which: Vec<usize> = self.est.iter().map(|&i| self.params[i].constant).collect();
         let colours = self.compiled.direction_colours(&which).into_iter().max().map_or(0, |m| m + 1);
-        if colours <= 8 { 8 } else { 16 }
+        width_for(colours)
     }
 
     /// [`Problem::jacobian_from`] at the width [`Problem::jacobian_width`] picks.
@@ -1006,4 +1008,32 @@ fn experiments(
         exps.push(one);
     }
     Ok((exps, exp_of))
+}
+
+/// The lane width for `colours` shared lanes (see [`Problem::jacobian_width`]): 8 up to 8 colours (as before the
+/// slot rule) and wherever its sweeps leave fewer lane slots unused than 16's, else 16.
+fn width_for(colours: usize) -> usize {
+    let slots = |w: usize| colours.div_ceil(w) * w;
+    if colours <= 8 || slots(8) < slots(16) { 8 } else { 16 }
+}
+
+#[cfg(test)]
+mod width_tests {
+    use super::width_for;
+
+    #[test]
+    fn width_leaves_the_fewest_lane_slots_unused() {
+        // k1s10 (7), k1 (9: a tie at 16 slots, 16), tgfb_net_small_tf (20: 24 slots at 8 against 32)
+        assert_eq!(width_for(0), 8);
+        assert_eq!(width_for(1), 8);
+        assert_eq!(width_for(7), 8);
+        assert_eq!(width_for(8), 8);
+        assert_eq!(width_for(9), 16);
+        assert_eq!(width_for(16), 16);
+        assert_eq!(width_for(17), 8);
+        assert_eq!(width_for(20), 8);
+        assert_eq!(width_for(24), 8);
+        assert_eq!(width_for(25), 16);
+        assert_eq!(width_for(32), 16);
+    }
 }

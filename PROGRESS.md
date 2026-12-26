@@ -462,6 +462,12 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
   (1 ignored); `PKTCORE_JIT=0 cargo test --release -p pkt-sim` 86 passed, 0 failed. Fitted x identical on all 20 tf
   and 20 k1s10 starts against the base binary.
 
+- 2026-12-26, toward 10x on tf: its 59 parameters need **20 lane colours**, and 20 is the bound (one residual row
+  depends on 20 parameters; a greedy colouring of the Jacobian's rows also gives 20). At 16 lanes that is 2 sweeps
+  (32 slots), at 8 lanes 3 sweeps (24 slots). `Problem::jacobian_width` now takes the width that leaves fewer lane
+  slots unused, 16 on a tie (k1: 9 colours, measured equal), 8 up to 8 colours as before. tf 20-start fit pinned,
+  forced-alignment builds: median 18.23 -> 16.17 s (−11.3%), x and counts identical; k1s10 and k1 keep their
+  widths (7 -> 8, 9 -> 16). 4 lanes (5 sweeps, 20 slots) is slower: 23.9 s.
 - Performance targets (owner, 2026-12-26; they replace "micro-optimise to milli, micro, nanoseconds"):
   1. G4 measured end to end on the real model families (load, all starts, results) against the v0.7.4 reference
      path, RSS no higher: 2x is the contract floor (ACCEPTANCE.md), 10x the stretch. First: measure G4.
