@@ -12,6 +12,8 @@ pub(crate) struct Work<const W: usize> {
     pub(crate) ee: Vec<[f64; W]>,
     pub(crate) rhs: Vec<[f64; W]>,
     pub(crate) yb: Vec<[f64; W]>,
+    /// an implicit stage's Newton start per state: the stage's start plus the predictor's terms
+    pub(crate) yp: Vec<[f64; W]>,
     /// per block: dense factors and pivots (dense blocks), or one sparse factorisation per lane
     pub(crate) lu: Vec<Vec<[f64; W]>>,
     pub(crate) piv: Vec<Vec<[f64; W]>>,
@@ -126,7 +128,7 @@ impl Compiled {
     fn reset_work<const W: usize>(&self, w: &mut Work<W>) {
         if poisoned() {
             let nan = [f64::NAN; W];
-            for v in [&mut w.r, &mut w.y, &mut w.k, &mut w.rr, &mut w.ee, &mut w.rhs, &mut w.yb] {
+            for v in [&mut w.r, &mut w.y, &mut w.k, &mut w.rr, &mut w.ee, &mut w.rhs, &mut w.yb, &mut w.yp] {
                 v.fill(nan);
             }
             for v in w.lu.iter_mut().chain(w.piv.iter_mut()) {
@@ -168,6 +170,7 @@ impl Compiled {
             ee: vec![[z; W]; 2 * ns],
             rhs: vec![[z; W]; nb],
             yb: vec![[z; W]; nb],
+            yp: vec![[z; W]; ns],
             lu: self
                 .blocks
                 .iter()

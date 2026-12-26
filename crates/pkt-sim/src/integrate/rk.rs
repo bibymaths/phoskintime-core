@@ -608,14 +608,28 @@ impl Compiled {
                 }
             }
         }
-        let pc = &pc[..npc];
+        // the Newton start of every state, Y0 = r + g k_pred (k_pred the predictor's combination of earlier stage
+        // derivatives; the previous stage's derivative without a predictor), before the blocks: it reads only the
+        // stage's start and earlier stages. Each state adds its terms in the predictor's order (the same sums),
+        // the loop over the states is contiguous (it vectorises).
+        {
+            let (yp, kst) = (&mut w.yp[..ns], &w.k);
+            yp.copy_from_slice(&w.rr[..ns]);
+            for &(l, gp) in &pc[..npc] {
+                for (x, kp) in yp.iter_mut().zip(&kst[l * ns..][..ns]) {
+                    for q in 0..W {
+                        x[q] += gp * kp[q];
+                    }
+                }
+            }
+        }
         let ntol = newton_tol(o);
         for (bi, blk) in self.blocks.iter().enumerate() {
             // the common block sizes with n a constant (the same operations in the same order: the same bits)
             match (blk.states.len(), blk.sparse.is_none()) {
-                (1, true) => self.stage_block_dense::<W, 1>(w, bi, g, pc, ntol, o)?,
-                (2, true) => self.stage_block_dense::<W, 2>(w, bi, g, pc, ntol, o)?,
-                _ => self.stage_block(w, bi, g, pc, ntol, o)?,
+                (1, true) => self.stage_block_dense::<W, 1>(w, bi, g, ntol, o)?,
+                (2, true) => self.stage_block_dense::<W, 2>(w, bi, g, ntol, o)?,
+                _ => self.stage_block(w, bi, g, ntol, o)?,
             }
         }
         let ig = 1.0 / g;
@@ -636,14 +650,12 @@ impl Compiled {
         w: &mut Work<W>,
         bi: usize,
         g: f64,
-        pc: &[(usize, f64)],
         ntol: f64,
         o: &SimOptions,
     ) -> Result<(), [bool; W]> {
         let blk = &self.blocks[bi];
         let n = blk.states.len();
         let (states, sreg, freg) = (&blk.states[..n], &blk.sreg[..n], &blk.freg[..n]);
-        let ns = self.n_states();
         // the register file holds the block's tapes: checked once here, not on every Newton iteration
         let need = blk.inner_val.regs().max(blk.post.regs());
         assert!(w.r.len() >= need, "register file of {} for a block that uses {need} registers", w.r.len());
@@ -651,18 +663,11 @@ impl Compiled {
         if w.have[bi] && w.g_fact[bi] != g && (g / w.g_fact[bi] - 1.0).abs() > 0.3 {
             w.have[bi] = false;
         }
-        // start of Newton: Y0 = r + g k_pred, k_pred the predictor's combination of earlier stage derivatives
-        // (the previous stage's derivative without a predictor)
+        // start of Newton: Y0 (`w.yp`, [`Self::implicit_stage`])
         {
-            let Work { r, rr, yb, k: kst, .. } = &mut *w;
+            let Work { r, yp, yb, .. } = &mut *w;
             for ((&st, &reg), yk) in states.iter().zip(sreg).zip(&mut yb[..n]) {
-                let mut y0 = rr[st];
-                for &(l, gp) in pc {
-                    let kp = kst[l * ns + st];
-                    for q in 0..W {
-                        y0[q] += gp * kp[q];
-                    }
-                }
+                let y0 = yp[st];
                 *yk = y0;
                 r[reg as usize] = y0;
             }
@@ -765,7 +770,6 @@ impl Compiled {
         w: &mut Work<W>,
         bi: usize,
         g: f64,
-        pc: &[(usize, f64)],
         ntol: f64,
         o: &SimOptions,
     ) -> Result<(), [bool; W]> {
@@ -774,7 +778,6 @@ impl Compiled {
         let states: [usize; N] = std::array::from_fn(|i| blk.states[i]);
         let sreg: [usize; N] = std::array::from_fn(|i| blk.sreg[i] as usize);
         let freg: [usize; N] = std::array::from_fn(|i| blk.freg[i] as usize);
-        let ns = self.n_states();
         // the register file holds the block's tapes: checked once here, not on every Newton iteration
         let need = blk.inner_val.regs().max(blk.post.regs());
         assert!(w.r.len() >= need, "register file of {} for a block that uses {need} registers", w.r.len());
@@ -782,23 +785,12 @@ impl Compiled {
         if w.have[bi] && w.g_fact[bi] != g && (g / w.g_fact[bi] - 1.0).abs() > 0.3 {
             w.have[bi] = false;
         }
-        // the stage's start r of the block's states (Newton does not change it)
+        // the stage's start r of the block's states (Newton does not change it), and Newton's start Y0 (`w.yp`,
+        // [`Self::implicit_stage`])
         let rv: [[f64; W]; N] = std::array::from_fn(|i| w.rr[states[i]]);
-        // start of Newton: Y0 = r + g k_pred, k_pred the predictor's combination of earlier stage derivatives
-        // (the previous stage's derivative without a predictor)
-        let mut y = rv;
-        {
-            let (r, kst) = (&mut w.r[..], &w.k[..]);
-            for i in 0..N {
-                let y0 = &mut y[i];
-                for &(l, gp) in pc {
-                    let kp = kst[l * ns + states[i]];
-                    for q in 0..W {
-                        y0[q] += gp * kp[q];
-                    }
-                }
-                r[sreg[i]] = *y0;
-            }
+        let mut y: [[f64; W]; N] = std::array::from_fn(|i| w.yp[states[i]]);
+        for i in 0..N {
+            w.r[sreg[i]] = y[i];
         }
         let mut fresh = false;
         if !w.have[bi] {
