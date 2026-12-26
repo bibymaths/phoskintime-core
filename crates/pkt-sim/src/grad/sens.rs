@@ -701,16 +701,31 @@ impl Compiled {
         for (k, &col) in colour.iter().enumerate() {
             members[col].push(which[k]);
         }
-        let dirs: Vec<Seeds<W>> =
-            members.chunks(W).map(|ch| std::array::from_fn(|q| ch.get(q).cloned().unwrap_or_default())).collect();
+        // the colours into sweeps by reach: widest supports first (a colour's constants have disjoint supports, so
+        // its reach is their sum; no support: first), so the sweeps of the narrow colours reach few blocks and skip
+        // the rest (`unreached_blocks`). Lane position p of the sweeps holds colour order[p]. Each lane's values are
+        // its own, whatever lanes share its sweep.
+        let sup = self.direction_supports();
+        let reach =
+            |col: usize| members[col].iter().map(|&k| sup[k].as_ref().map_or(usize::MAX, |v| v.len())).fold(0, usize::saturating_add);
+        let mut order: Vec<usize> = (0..members.len()).collect();
+        order.sort_by_key(|&col| std::cmp::Reverse(reach(col)));
+        let mut pos = vec![0usize; members.len()];
+        for (p, &col) in order.iter().enumerate() {
+            pos[col] = p;
+        }
+        let dirs: Vec<Seeds<W>> = order
+            .chunks(W)
+            .map(|ch| std::array::from_fn(|q| ch.get(q).map(|&col| members[col].clone()).unwrap_or_default()))
+            .collect();
         let sv = self.seeded_impl(Some(&c), times, selections, o, &dirs, true, fwd)?;
         let values: Vec<Vec<f64>> = sv.values.iter().map(|row| row.iter().map(|v| v[0]).collect()).collect();
-        // lane q of sweep b is entry b W + q = colour of a tangent chunk (one per time and selection)
+        // lane q of sweep b is entry b W + q = position pos[colour] of a tangent chunk (one per time and selection)
         let (nsel, np, nk) = (selections.len(), sv.n_dirs, which.len());
         let flat = sv.d.as_flattened();
         let chunk = np * W;
         let shared: Vec<usize> = (0..members.len()).filter(|&col| members[col].len() > 1).collect();
-        let finite = flat.chunks_exact(chunk.max(1)).all(|per_b| shared.iter().all(|&col| per_b[col].is_finite()));
+        let finite = flat.chunks_exact(chunk.max(1)).all(|per_b| shared.iter().all(|&col| per_b[pos[col]].is_finite()));
         // which outputs belong to each constant of a shared lane: those whose tangent register is in its support (the
         // other constants of the lane contribute exact zeros to it); a lane of one constant is all its own
         // (a pure function of the model, `which`, `colour` and `selections`: kept for the next Jacobian)
@@ -729,7 +744,7 @@ impl Compiled {
         // every entry written once, in order (no zero fill first: ~205 KB per k1s10 Jacobian)
         let mut d = Vec::with_capacity(nt * nsel * nk);
         for per_b in flat.chunks_exact(chunk.max(1)) {
-            d.extend(colour.iter().map(|&col| per_b[col]));
+            d.extend(colour.iter().map(|&col| per_b[pos[col]]));
         }
         assert_eq!(d.len(), nt * nsel * nk, "one tangent chunk per output time and selection");
         for (k, out) in not_own.iter() {
@@ -951,6 +966,45 @@ impl Compiled {
                 None => nd + self.ia_const_regs.iter().position(|c| c == r).expect("a constant target"),
             })
             .collect()
+    }
+
+    /// Per direction of a sweep and per block: whether no constant of the direction's lanes reaches the block, i.e.
+    /// no register the block's tangent work writes (its value and post tangent tapes' destinations, its states'
+    /// tangents) is in the union of their supports ([`direction_supports`](Self::direction_supports)); with the
+    /// sorted list of those registers per block. A constant without a support reaches every block.
+    fn unreached_blocks<const W: usize>(&self, dirs: &[Seeds<W>], stan: &[Vec<u32>]) -> (Vec<Vec<bool>>, Vec<Vec<u32>>) {
+        let nb = self.blocks.len();
+        let dests: Vec<Vec<u32>> = self
+            .blocks
+            .iter()
+            .zip(stan)
+            .map(|(b, st)| {
+                let mut v: Vec<u32> =
+                    b.val_jvp.iter().chain(b.post_jvp.iter()).map(|i| i.d).chain(st.iter().copied()).filter(|&r| r != NO_TAN).collect();
+                v.sort_unstable();
+                v.dedup();
+                v
+            })
+            .collect();
+        let sup = self.direction_supports();
+        let n = dests.iter().flatten().map(|&r| r as usize + 1).max().unwrap_or(0);
+        let mut mark = vec![false; n];
+        let skip = dirs
+            .iter()
+            .map(|dir| {
+                mark.fill(false);
+                for &k in dir.iter().flatten() {
+                    let Some(v) = &sup[k] else { return vec![false; nb] };
+                    for &r in v {
+                        if let Some(m) = mark.get_mut(r as usize) {
+                            *m = true;
+                        }
+                    }
+                }
+                dests.iter().map(|ds| !ds.iter().any(|&r| mark[r as usize])).collect()
+            })
+            .collect();
+        (skip, dests)
     }
 
     /// Structural support of each constant's forward-sensitivity direction: the tangent registers that can be
@@ -1528,6 +1582,9 @@ impl Compiled {
             return Ok(SensFlat { values: fwd_values, d: dvalues, n_sel: selections.len(), n_dirs: np, forward_steps });
         }
         let Some(tab) = tab else { unreachable!("checked against MS above") };
+        // per direction and block: none of the direction's constants reaches the block's tangent work, so its
+        // tangents are exact zeros (finite coefficients) and the stage writes those zeros instead of computing them
+        let (unreached, block_dests) = self.unreached_blocks(dirs, &stan);
         // b is the last row of A, bit for bit: S + h Σ b dk is the last stage's dr + g dk (the same sum, the same
         // order), so the step's new S is taken from the last stage instead of summed again
         let last_is_new = tab.stiffly_accurate
@@ -1634,6 +1691,17 @@ impl Compiled {
                     let new_s = last_is_new && st + 1 == tab.s;
                     let dks = &mut dk[dk_at(st, d)..][..ns];
                     for (bi, blk) in self.blocks.iter().enumerate() {
+                        if unreached[d][bi] {
+                            // what the block's tangent work would write: zeros (other directions share the
+                            // register file within the stage); dk zero; S unchanged (dr + g 0 = dr of zeros)
+                            for &r in &block_dests[bi] {
+                                w.r[r as usize] = [0.0; W];
+                            }
+                            for &sidx in &blk.states {
+                                dks[sidx] = [0.0; W];
+                            }
+                            continue;
+                        }
                         lanes::run::<W>(&blk.val_jvp, &mut w.r);
                         let rhs = &mut rhs_buf[..blk.freg.len()];
                         for (x, &f) in rhs.iter_mut().zip(&ftan[bi]) {

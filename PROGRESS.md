@@ -468,6 +468,13 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
   slots unused, 16 on a tie (k1: 9 colours, measured equal), 8 up to 8 colours as before. tf 20-start fit pinned,
   forced-alignment builds: median 18.23 -> 16.17 s (−11.3%), x and counts identical; k1s10 and k1 keep their
   widths (7 -> 8, 9 -> 16). 4 lanes (5 sweeps, 20 slots) is slower: 23.9 s.
+- 2026-12-26: the Runge-Kutta sweep skips, per direction and block, the blocks none of the direction's constants
+  reaches (`unreached_blocks`: no register the block's tangent work writes is in the union of their supports), writing
+  the zeros that work would write; and `coloured_lanes` orders the colours into sweeps by support size, so the narrow
+  colours share sweeps. tf at 8 lanes: the three sweeps reach 26, 7 and 2 of 26 blocks (in colour order 20, 8, 26).
+  20-start fit pinned, forced-alignment builds: median 15.94 -> 14.60 s (−8.4%); x, cost and counts identical on tf,
+  k1s10, k1 and k1 combinatorial (80 starts); k1s10 unchanged (one sweep reaches every block). Mutation: without the
+  zeroing three sensitivity tests fail (adjoints.rs). The BDF sweep is unchanged.
 - Performance targets (owner, 2026-12-26; they replace "micro-optimise to milli, micro, nanoseconds"):
   1. G4 measured end to end on the real model families (load, all starts, results) against the v0.7.4 reference
      path, RSS no higher: 2x is the contract floor (ACCEPTANCE.md), 10x the stretch. First: measure G4.
