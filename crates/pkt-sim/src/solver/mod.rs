@@ -227,6 +227,70 @@ pub(crate) struct TimeEvent {
 /// No tangent register (in `Compiled::tan`).
 pub(crate) const NO_TAN: u32 = u32::MAX;
 
+/// The lane colourings ([`Compiled::direction_colours`] with lanes shared, keyed by `which`) and, per constant of a
+/// shared lane, the outputs it does not own (keyed by `which`, the colouring and the selections) that this model
+/// computed, the
+/// last few of each: a fit asks for the same ones at every Jacobian. Values of pure functions of the model and the
+/// key, so a cached one is the one computed afresh. A clone of the model starts with none.
+#[derive(Debug, Default)]
+pub(crate) struct LanePlans {
+    colours: std::sync::Mutex<Vec<(Vec<usize>, Colours)>>,
+    not_own: std::sync::Mutex<Vec<(NotOwnKey, NotOwn)>>,
+}
+
+/// the colour of each entry of `which` (keyed by `which`)
+type Colours = std::sync::Arc<Vec<usize>>;
+
+/// `which`, the colouring and the selections
+type NotOwnKey = (Vec<usize>, Vec<usize>, Vec<u32>);
+/// per constant of a shared lane (index into `which`): for each selection, whether it is not the constant's
+pub(crate) type NotOwn = std::sync::Arc<Vec<(usize, Vec<bool>)>>;
+
+impl Clone for LanePlans {
+    fn clone(&self) -> Self {
+        LanePlans::default()
+    }
+}
+
+/// How many keys of each kind are kept (the oldest goes first).
+const LANE_PLANS_KEPT: usize = 8;
+
+impl LanePlans {
+    pub(crate) fn colours(&self, which: &[usize], compute: impl FnOnce() -> Vec<usize>) -> Vec<usize> {
+        let mut c = self.colours.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((_, v)) = c.iter().find(|(k, _)| k.as_slice() == which) {
+            return v.as_ref().clone();
+        }
+        let v = compute();
+        if c.len() == LANE_PLANS_KEPT {
+            c.remove(0);
+        }
+        c.push((which.to_vec(), std::sync::Arc::new(v.clone())));
+        v
+    }
+
+    pub(crate) fn not_own(
+        &self,
+        which: &[usize],
+        colour: &[usize],
+        selections: &[u32],
+        compute: impl FnOnce() -> Vec<(usize, Vec<bool>)>,
+    ) -> NotOwn {
+        let mut c = self.not_own.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((_, v)) =
+            c.iter().find(|((w, col, sel), _)| w.as_slice() == which && col.as_slice() == colour && sel.as_slice() == selections)
+        {
+            return v.clone();
+        }
+        let v = std::sync::Arc::new(compute());
+        if c.len() == LANE_PLANS_KEPT {
+            c.remove(0);
+        }
+        c.push(((which.to_vec(), colour.to_vec(), selections.to_vec()), v.clone()));
+        v
+    }
+}
+
 /// A compiled model: registers, instruction tapes and blocks in topological order.
 #[derive(Debug, Clone)]
 pub struct Compiled {
@@ -234,6 +298,8 @@ pub struct Compiled {
     pub(crate) id: u64,
     /// the structural supports of the constants' sensitivity directions (`sens::direction_supports`), on first use
     pub(crate) supports: std::sync::OnceLock<Vec<Option<Vec<u32>>>>,
+    /// the lane colourings and output masks of the Jacobians asked for (`sens`), pure functions of the model
+    pub(crate) lane_plans: LanePlans,
     /// work buffers of finished runs, taken again by the next ([`Compiled::take_work`]); a clone starts empty
     pub(crate) pool: WorkPool,
     /// the register file layout: named symbols and literals
