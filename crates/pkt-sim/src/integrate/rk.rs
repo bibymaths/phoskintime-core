@@ -643,6 +643,9 @@ impl Compiled {
         let blk = &self.blocks[bi];
         let n = if N > 0 { N } else { blk.states.len() };
         let (states, sreg, freg) = (&blk.states[..n], &blk.sreg[..n], &blk.freg[..n]);
+        // the register file holds the block's tapes: checked once here, not on every Newton iteration
+        let need = blk.inner_val.regs().max(blk.post.regs());
+        assert!(w.r.len() >= need, "register file of {} for a block that uses {need} registers", w.r.len());
         let gl = [g; W];
         if w.have[bi] && w.g_fact[bi] != g && (g / w.g_fact[bi] - 1.0).abs() > 0.3 {
             w.have[bi] = false;
@@ -672,7 +675,8 @@ impl Compiled {
         let mut prev = f64::INFINITY;
         loop {
             w.newton_iters += 1;
-            lanes::run::<W>(&blk.inner_val, &mut w.r);
+            // SAFETY: w.r.len() >= blk.inner_val.regs() (checked above; nothing here resizes w.r)
+            unsafe { lanes::run_unchecked::<W>(&blk.inner_val, &mut w.r) };
             {
                 let Work { r, rr, yb, rhs, .. } = &mut *w;
                 for (((&fr, &st), y), out) in freg.iter().zip(states).zip(&yb[..n]).zip(&mut rhs[..n]) {
@@ -750,7 +754,8 @@ impl Compiled {
                 prev = f64::INFINITY;
             }
         }
-        lanes::run::<W>(&blk.post, &mut w.r);
+        // SAFETY: w.r.len() >= blk.post.regs() (checked above; nothing here resizes w.r)
+        unsafe { lanes::run_unchecked::<W>(&blk.post, &mut w.r) };
         Ok(())
     }
 }

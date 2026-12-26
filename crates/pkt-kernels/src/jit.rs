@@ -52,9 +52,20 @@ pub fn enabled() -> bool {
     if !AVAILABLE {
         return false;
     }
-    match SWITCH.load(Ordering::Relaxed) {
+    // on, the common state, with one comparison; off or not yet read out of line
+    let s = SWITCH.load(Ordering::Relaxed);
+    if s == 2 {
+        true
+    } else {
+        not_on(s)
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn not_on(s: u8) -> bool {
+    match s {
         1 => false,
-        2 => true,
         _ => from_env(),
     }
 }
