@@ -967,6 +967,8 @@ impl Compiled {
         let mut w = self.take_work::<W>();
         let mut w1 = self.take_work::<1>();
         let reads: &[u32] = if bcast { &self.tangent_reads } else { &[] };
+        // the register file the per-stage copy of `tangent_reads_stage` needs, worked out once (not per stage)
+        let stage_need = lanes::regs_bound(&self.tangent_reads_stage);
         // initial tangents: through the initial assignments (under a pre-equilibration's overrides)
         let rest = self.rest_phase(o)?;
         if let Some(pre) = &o.preequilibration {
@@ -1191,7 +1193,9 @@ impl Compiled {
                     }
                     // the primal registers a stage can change (`tangent_reads_stage`); the rest were copied
                     // before the loop and nothing writes them
-                    lanes::broadcast_regs::<W>(&mut w.r, &w1.r, &self.tangent_reads_stage);
+                    assert!(w.r.len().min(w1.r.len()) >= stage_need, "register files shorter than the stage copy needs");
+                    // SAFETY: every register of tangent_reads_stage is below stage_need <= both lengths (checked)
+                    unsafe { lanes::broadcast_regs_unchecked::<W>(&mut w.r, &w1.r, &self.tangent_reads_stage) };
                     #[cfg(debug_assertions)]
                     for &r in reads {
                         let (a, b) = (w.r[r as usize], w1.r[r as usize][0]);

@@ -950,17 +950,38 @@ unsafe fn eval1(ins: &[Ins], r: &mut [[f64; 1]]) {
 /// values into the W lanes with it; inlined, so a caller compiled for AVX2 gets the AVX2 stores.
 #[inline(always)]
 pub fn broadcast_regs<const W: usize>(dst: &mut [[f64; W]], src: &[[f64; 1]], regs: &[u32]) {
-    let len = dst.len().min(src.len());
-    // one check for all of them: the largest index (a vectorised maximum, not a branch per register)
-    // (`fold` with `u32::max` vectorises; `Iterator::max` keeps the last of equal elements and does not)
-    let m = regs.iter().fold(0u32, |m, &r| m.max(r));
-    if !regs.is_empty() && m as usize >= len {
-        reg_out_of_range(m, len);
+    let (len, need) = (dst.len().min(src.len()), regs_bound(regs));
+    if need > len {
+        reg_out_of_range(need as u32 - 1, len);
     }
+    // SAFETY: every register of `regs` is below need <= len of both (checked above)
+    unsafe { broadcast_regs_unchecked::<W>(dst, src, regs) }
+}
+
+/// One more than the largest register of `regs` (0 for none): the register file length a copy of them needs. A
+/// vectorised maximum (`fold` with `u32::max` vectorises; `Iterator::max` keeps the last of equal elements and
+/// does not).
+#[inline]
+pub fn regs_bound(regs: &[u32]) -> usize {
+    if regs.is_empty() {
+        0
+    } else {
+        regs.iter().fold(0u32, |m, &r| m.max(r)) as usize + 1
+    }
+}
+
+/// [`broadcast_regs`] without its check, for a caller that checked the register list once ([`regs_bound`]) and
+/// copies it many times.
+///
+/// # Safety
+/// Every register of `regs` is below `dst.len()` and `src.len()` (`regs_bound(regs)` <= both).
+#[inline(always)]
+pub unsafe fn broadcast_regs_unchecked<const W: usize>(dst: &mut [[f64; W]], src: &[[f64; 1]], regs: &[u32]) {
+    debug_assert!(regs_bound(regs) <= dst.len().min(src.len()));
     let (d, s) = (dst.as_mut_ptr(), src.as_ptr());
     for &r in regs {
         let r = r as usize;
-        // SAFETY: r <= the largest index < len of both (checked above)
+        // SAFETY: r < both lengths (the precondition)
         unsafe { *d.add(r) = [(*s.add(r))[0]; W] };
     }
 }
