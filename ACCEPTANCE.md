@@ -237,3 +237,7 @@ earlier measurement stays on record.
   the gate reruns. Then G2 (objective; Jacobian at θ_start and the reference best), G3, G4 (tf) and G5's threads and
   seed sub-check are rerun on the new defaults with their fixed tolerances. Simulation defaults are unchanged
   (Newton 1e-3). The old behaviour stays selectable (`--ptrf-secant 0 --newton-tol 1e-3`).
+  - k chosen (2026-12-27, before the gate reruns): **k = 2**. Binary `6541e03` (forced alignment), Newton 3e-2, 2
+    rounds per set: 20/20 converged on all 9 sets with both k; median over the sets of the fit wall time 11.13 s
+    (k = 2) vs 11.58 s (k = 1), −3.9%, outside the 2% tie band (per set k = 2 is faster on the 5 larger sets and
+    the saturation family, slower by 5-7% on k1s10's other three families).
