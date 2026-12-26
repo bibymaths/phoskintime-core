@@ -1,0 +1,7569 @@
+{
+ "gate": "G5 robustness",
+ "status": "fail",
+ "status_rule": "pass only if every sub-check passes, the wasm builds included; they are not run (no wasm host), so the gate is 'not run' unless a sub-check fails",
+ "protocol": "ACCEPTANCE.md, protocol entry 2026-12-25 (G5)",
+ "machine": {
+  "cpu": "x86_64",
+  "cores": 96
+ },
+ "sub_checks": {
+  "builds": {
+   "status": "fail"
+  },
+  "batch": {
+   "status": "fail"
+  },
+  "failed_lane": {
+   "status": "pass"
+  },
+  "threads": {
+   "status": "pass"
+  },
+  "failed_solve": {
+   "status": "fail"
+  }
+ },
+ "parts": {
+  "builds": {
+   "part": "builds",
+   "command": "python -I gates/g5_robustness.py builds --work <work> --bin-dir <bin>",
+   "bin": {
+    "pktcore": "73e0814ead3f9fb7",
+    "pktcore-run": "6df0e6939b50f485"
+   },
+   "tolerance": {
+    "g1": "max_t |core - ref| <= 1e-6 max_t |ref| + 1e-10 (ACCEPTANCE.md G1)",
+    "pair": "max_t |a - b| <= 1e-6 min(max_t |a|, max_t |b|) + 1e-10 per case and selection"
+   },
+   "builds": {
+    "f64x4_native": {
+     "env": {
+      "PKTCORE_PORTABLE": null
+     },
+     "g1": {
+      "conformance": {
+       "status": "pass",
+       "exit": 0,
+       "seconds": 11,
+       "command": "python -I <root>/gates/g1_conformance.py --out <work>/g1/f64x4/conformance.json",
+       "core": {
+        "isa": "avx2 (f64x4)",
+        "lanes": 4,
+        "rtol": 1e-08,
+        "atol": 1e-10,
+        "core_version": "0.1.0"
+       },
+       "core_binary_sha256": "6df0e6939b50f485",
+       "families": {
+        "distributive": true,
+        "sequential": true,
+        "combinatorial": true,
+        "saturation": true
+       },
+       "cases": 32,
+       "failed_cases": 0
+      },
+      "random_default": {
+       "status": "pass",
+       "exit": 0,
+       "seconds": 9722,
+       "command": "python -I <root>/gates/g1_random.py --out <work>/g1/f64x4/random_default.json --work <work>/g1/f64x4/random_default",
+       "core": {
+        "isa": "avx2 (f64x4)",
+        "method": "sdirk4",
+        "lanes": 4,
+        "rtol": 1e-08,
+        "atol": 1e-10,
+        "core_version": "0.1.0"
+       },
+       "core_binary_sha256": "6df0e6939b50f485",
+       "mechanisms": {
+        "distributive": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.012116069364480756
+        },
+        "sequential": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.12627078057844585
+        },
+        "combinatorial": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.08225090007565047
+        },
+        "saturation": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.011558294474438523
+        },
+        "acetylation_mm": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.014161520322476789
+        },
+        "activator_repressor": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.010309973741728304
+        },
+        "activator_repressor_n2": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.012478038513123582
+        },
+        "constant_mrna": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.015456691168140795
+        },
+        "dirichlet_tf_weights": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.026295620804497214
+        },
+        "dirichlet_weights": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.01660732152936594
+        },
+        "drive_without_gain": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.008496705024161857
+        },
+        "drug_inhibitor": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.010402674726605885
+        },
+        "fitted_mrna_start": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.010309576218903663
+        },
+        "kinase_complex": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.6867080143061385
+        },
+        "ligand_receptor": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.012116069364480756
+        },
+        "methylation_chain": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.12954608185376368
+        },
+        "no_mrna_layer": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.012116069364480756
+        },
+        "nuclear_transport": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.09259035723794859
+        },
+        "observation_noise": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.013272635779322658
+        },
+        "observation_scale": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.009800356288258922
+        },
+        "primed_site": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.04362824949399291
+        },
+        "saturating_drive": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.020805612514675366
+        },
+        "site_weighted_activity": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.008738279023860549
+        },
+        "site_weighted_activity_fit_beta": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.007472227916148808
+        },
+        "two_site_groups": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.2326246703111668
+        }
+       }
+      },
+      "random_steady": {
+       "status": "fail",
+       "exit": 1,
+       "seconds": 22333,
+       "command": "python -I <root>/gates/g1_random.py --policy steady_state_all --out <work>/g1/f64x4/random_steady.json --work <work>/g1/f64x4/random_steady",
+       "core": {
+        "isa": "avx2 (f64x4)",
+        "method": "sdirk4",
+        "lanes": 4,
+        "rtol": 1e-08,
+        "atol": 1e-10,
+        "core_version": "0.1.0"
+       },
+       "core_binary_sha256": "6df0e6939b50f485",
+       "mechanisms": {
+        "distributive": {
+         "outcome": "fail",
+         "counts": {
+          "pass": 95,
+          "fail": 6
+         },
+         "worst_of_bound": 43.05205254252556
+        },
+        "sequential": {
+         "outcome": "fail",
+         "counts": {
+          "export_failed": 1,
+          "pass": 94,
+          "fail": 6
+         },
+         "worst_of_bound": 26.451052654326492
+        },
+        "combinatorial": {
+         "outcome": "fail",
+         "counts": {
+          "export_failed": 2,
+          "pass": 92,
+          "fail": 6,
+          "core_failed": 1
+         },
+         "worst_of_bound": 20.667001342573034
+        },
+        "saturation": {
+         "outcome": "fail",
+         "counts": {
+          "pass": 92,
+          "fail": 9
+         },
+         "worst_of_bound": 70.23815584293516
+        },
+        "acetylation_mm": {
+         "outcome": "fail",
+         "counts": {
+          "pass": 96,
+          "fail": 5
+         },
+         "worst_of_bound": 42.76251988684951
+        },
+        "activator_repressor": {
+         "outcome": "fail",
+         "counts": {
+          "pass": 100,
+          "fail": 1
+         },
+         "worst_of_bound": 125.9526862578676
+        },
+        "activator_repressor_n2": {
+         "outcome": "fail",
+         "counts": {
+          "pass": 96,
+          "fail": 5
+         },
+         "worst_of_bound": 82.07571709428115
+        },
+        "constant_mrna": {
+         "outcome": "fail",
+         "counts": {
+          "pass": 99,
+          "fail": 2
+         },
+         "worst_of_bound": 131.9603276110182
+        },
+        "dirichlet_tf_weights": {
+         "outcome": "fail",
+         "counts": {
+          "export_failed": 2,
+          "pass": 91,
+          "fail": 8
+         },
+         "worst_of_bound": 31.29325953439847
+        },
+        "dirichlet_weights": {
+         "outcome": "fail",
+         "counts": {
+          "export_failed": 1,
+          "pass": 86,
+          "fail": 14
+         },
+         "worst_of_bound": 265.10098647923957
+        },
+        "drive_without_gain": {
+         "outcome": "fail",
+         "counts": {
+          "export_failed": 1,
+          "pass": 94,
+          "fail": 6
+         },
+         "worst_of_bound": 38.61910511552669
+        },
+        "drug_inhibitor": {
+         "outcome": "fail",
+         "counts": {
+          "export_failed": 6,
+          "pass": 82,
+          "fail": 13
+         },
+         "worst_of_bound": 1058.2980050194192
+        },
+        "fitted_mrna_start": {
+         "outcome": "fail",
+         "counts": {
+          "export_failed": 1,
+          "pass": 93,
+          "fail": 7
+         },
+         "worst_of_bound": 36.05216502533198
+        },
+        "kinase_complex": {
+         "outcome": "fail",
+         "counts": {
+          "export_failed": 3,
+          "pass": 25,
+          "fail": 69,
+          "core_failed": 4
+         },
+         "worst_of_bound": 172592.04334479565
+        },
+        "ligand_receptor": {
+         "outcome": "fail",
+         "counts": {
+          "pass": 95,
+          "fail": 6
+         },
+         "worst_of_bound": 43.05205254252556
+        },
+        "methylation_chain": {
+         "outcome": "fail",
+         "counts": {
+          "export_failed": 2,
+          "pass": 94,
+          "fail": 5
+         },
+         "worst_of_bound": 17.90267138582264
+        },
+        "no_mrna_layer": {
+         "outcome": "fail",
+         "counts": {
+          "pass": 95,
+          "fail": 6
+         },
+         "worst_of_bound": 43.05205254252556
+        },
+        "nuclear_transport": {
+         "outcome": "fail",
+         "counts": {
+          "export_failed": 9,
+          "pass": 87,
+          "fail": 5
+         },
+         "worst_of_bound": 83.88088224709826
+        },
+        "observation_noise": {
+         "outcome": "fail",
+         "counts": {
+          "export_failed": 1,
+          "pass": 92,
+          "fail": 8
+         },
+         "worst_of_bound": 41.11493713554366
+        },
+        "observation_scale": {
+         "outcome": "fail",
+         "counts": {
+          "export_failed": 3,
+          "pass": 92,
+          "fail": 6
+         },
+         "worst_of_bound": 35.91714078959187
+        },
+        "primed_site": {
+         "outcome": "fail",
+         "counts": {
+          "export_failed": 1,
+          "pass": 93,
+          "fail": 6,
+          "core_failed": 1
+         },
+         "worst_of_bound": 37.13575893751996
+        },
+        "saturating_drive": {
+         "outcome": "fail",
+         "counts": {
+          "export_failed": 2,
+          "pass": 91,
+          "core_failed": 5,
+          "fail": 3
+         },
+         "worst_of_bound": 41.336049342530465
+        },
+        "site_weighted_activity": {
+         "outcome": "fail",
+         "counts": {
+          "export_failed": 59,
+          "pass": 25,
+          "core_failed": 17
+         },
+         "worst_of_bound": 0.5957268206655317
+        },
+        "site_weighted_activity_fit_beta": {
+         "outcome": "fail",
+         "counts": {
+          "export_failed": 56,
+          "pass": 26,
+          "core_failed": 19
+         },
+         "worst_of_bound": 0.038224707824463786
+        },
+        "two_site_groups": {
+         "outcome": "fail",
+         "counts": {
+          "export_failed": 5,
+          "pass": 90,
+          "core_failed": 1,
+          "fail": 5
+         },
+         "worst_of_bound": 11.950342378441448
+        }
+       }
+      }
+     },
+     "status": "fail"
+    },
+    "scalar_native": {
+     "env": {
+      "PKTCORE_PORTABLE": "1"
+     },
+     "g1": {
+      "conformance": {
+       "status": "pass",
+       "exit": 0,
+       "seconds": 6,
+       "command": "python -I <root>/gates/g1_conformance.py --out <work>/g1/scalar/conformance.json",
+       "core": {
+        "isa": "portable",
+        "lanes": 4,
+        "rtol": 1e-08,
+        "atol": 1e-10,
+        "core_version": "0.1.0"
+       },
+       "core_binary_sha256": "6df0e6939b50f485",
+       "families": {
+        "distributive": true,
+        "sequential": true,
+        "combinatorial": true,
+        "saturation": true
+       },
+       "cases": 32,
+       "failed_cases": 0
+      },
+      "random_default": {
+       "status": "pass",
+       "exit": 0,
+       "seconds": 9726,
+       "command": "python -I <root>/gates/g1_random.py --out <work>/g1/scalar/random_default.json --work <work>/g1/scalar/random_default",
+       "core": {
+        "isa": "portable",
+        "method": "sdirk4",
+        "lanes": 4,
+        "rtol": 1e-08,
+        "atol": 1e-10,
+        "core_version": "0.1.0"
+       },
+       "core_binary_sha256": "6df0e6939b50f485",
+       "mechanisms": {
+        "distributive": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.012116069364480756
+        },
+        "sequential": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.12627078057844585
+        },
+        "combinatorial": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.08225090007565047
+        },
+        "saturation": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.011558294474438523
+        },
+        "acetylation_mm": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.014161520322476789
+        },
+        "activator_repressor": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.010309973741728304
+        },
+        "activator_repressor_n2": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.012478038513123582
+        },
+        "constant_mrna": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.015456691168140795
+        },
+        "dirichlet_tf_weights": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.026295620804497214
+        },
+        "dirichlet_weights": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.01660732152936594
+        },
+        "drive_without_gain": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.008496705024161857
+        },
+        "drug_inhibitor": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.010402674726605885
+        },
+        "fitted_mrna_start": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.010309576218903663
+        },
+        "kinase_complex": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.6867080143061385
+        },
+        "ligand_receptor": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.012116069364480756
+        },
+        "methylation_chain": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.12954608185376368
+        },
+        "no_mrna_layer": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.012116069364480756
+        },
+        "nuclear_transport": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.09259035723794859
+        },
+        "observation_noise": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.013272635779322658
+        },
+        "observation_scale": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.009800356288258922
+        },
+        "primed_site": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.04362824949399291
+        },
+        "saturating_drive": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.020805612514675366
+        },
+        "site_weighted_activity": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.008738279023860549
+        },
+        "site_weighted_activity_fit_beta": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.007472227916148808
+        },
+        "two_site_groups": {
+         "outcome": "pass",
+         "counts": {
+          "pass": 101
+         },
+         "worst_of_bound": 0.2326246703111668
+        }
+       }
+      },
+      "random_steady": {
+       "status": "fail",
+       "exit": 1,
+       "seconds": 22659,
+       "command": "python -I <root>/gates/g1_random.py --policy steady_state_all --out <work>/g1/scalar/random_steady.json --work <work>/g1/scalar/random_steady",
+       "core": {
+        "isa": "portable",
+        "method": "sdirk4",
+        "lanes": 4,
+        "rtol": 1e-08,
+        "atol": 1e-10,
+        "core_version": "0.1.0"
+       },
+       "core_binary_sha256": "6df0e6939b50f485",
+       "mechanisms": {
+        "distributive": {
+         "outcome": "fail",
+         "counts": {
+          "pass": 95,
+          "fail": 6
+         },
+         "worst_of_bound": 43.05205254252556
+        },
+        "sequential": {
+         "outcome": "fail",
+         "counts": {
+          "export_failed": 1,
+          "pass": 94,
+          "fail": 6
+         },
+         "worst_of_bound": 26.451052654326492
+        },
+        "combinatorial": {
+         "outcome": "fail",
+         "counts": {
+          "export_failed": 2,
+          "pass": 92,
+          "fail": 6,
+          "core_failed": 1
+         },
+         "worst_of_bound": 20.667001342573034
+        },
+        "saturation": {
+         "outcome": "fail",
+         "counts": {
+          "pass": 92,
+          "fail": 9
+         },
+         "worst_of_bound": 70.23815584293516
+        },
+        "acetylation_mm": {
+         "outcome": "fail",
+         "counts": {
+          "pass": 96,
+          "fail": 5
+         },
+         "worst_of_bound": 42.76251988684951
+        },
+        "activator_repressor": {
+         "outcome": "fail",
+         "counts": {
+          "pass": 100,
+          "fail": 1
+         },
+         "worst_of_bound": 125.9526862578676
+        },
+        "activator_repressor_n2": {
+         "outcome": "fail",
+         "counts": {
+          "pass": 96,
+          "fail": 5
+         },
+         "worst_of_bound": 82.07571709428115
+        },
+        "constant_mrna": {
+         "outcome": "fail",
+         "counts": {
+          "pass": 99,
+          "fail": 2
+         },
+         "worst_of_bound": 131.9603276110182
+        },
+        "dirichlet_tf_weights": {
+         "outcome": "fail",
+         "counts": {
+          "export_failed": 2,
+          "pass": 91,
+          "fail": 8
+         },
+         "worst_of_bound": 31.29325953439847
+        },
+        "dirichlet_weights": {
+         "outcome": "fail",
+         "counts": {
+          "export_failed": 1,
+          "pass": 86,
+          "fail": 14
+         },
+         "worst_of_bound": 265.10098647923957
+        },
+        "drive_without_gain": {
+         "outcome": "fail",
+         "counts": {
+          "export_failed": 1,
+          "pass": 94,
+          "fail": 6
+         },
+         "worst_of_bound": 38.61910511552669
+        },
+        "drug_inhibitor": {
+         "outcome": "fail",
+         "counts": {
+          "export_failed": 6,
+          "pass": 82,
+          "fail": 13
+         },
+         "worst_of_bound": 1058.2980050194192
+        },
+        "fitted_mrna_start": {
+         "outcome": "fail",
+         "counts": {
+          "export_failed": 1,
+          "pass": 93,
+          "fail": 7
+         },
+         "worst_of_bound": 36.05216502533198
+        },
+        "kinase_complex": {
+         "outcome": "fail",
+         "counts": {
+          "export_failed": 3,
+          "pass": 25,
+          "fail": 69,
+          "core_failed": 4
+         },
+         "worst_of_bound": 172592.04334479565
+        },
+        "ligand_receptor": {
+         "outcome": "fail",
+         "counts": {
+          "pass": 95,
+          "fail": 6
+         },
+         "worst_of_bound": 43.05205254252556
+        },
+        "methylation_chain": {
+         "outcome": "fail",
+         "counts": {
+          "export_failed": 2,
+          "pass": 94,
+          "fail": 5
+         },
+         "worst_of_bound": 17.90267138582264
+        },
+        "no_mrna_layer": {
+         "outcome": "fail",
+         "counts": {
+          "pass": 95,
+          "fail": 6
+         },
+         "worst_of_bound": 43.05205254252556
+        },
+        "nuclear_transport": {
+         "outcome": "fail",
+         "counts": {
+          "export_failed": 9,
+          "pass": 87,
+          "fail": 5
+         },
+         "worst_of_bound": 83.88088224709826
+        },
+        "observation_noise": {
+         "outcome": "fail",
+         "counts": {
+          "export_failed": 1,
+          "pass": 92,
+          "fail": 8
+         },
+         "worst_of_bound": 41.11493713554366
+        },
+        "observation_scale": {
+         "outcome": "fail",
+         "counts": {
+          "export_failed": 3,
+          "pass": 92,
+          "fail": 6
+         },
+         "worst_of_bound": 35.91714078959187
+        },
+        "primed_site": {
+         "outcome": "fail",
+         "counts": {
+          "export_failed": 1,
+          "pass": 93,
+          "fail": 6,
+          "core_failed": 1
+         },
+         "worst_of_bound": 37.13575893751996
+        },
+        "saturating_drive": {
+         "outcome": "fail",
+         "counts": {
+          "export_failed": 2,
+          "pass": 91,
+          "core_failed": 5,
+          "fail": 3
+         },
+         "worst_of_bound": 41.336049342530465
+        },
+        "site_weighted_activity": {
+         "outcome": "fail",
+         "counts": {
+          "export_failed": 59,
+          "pass": 25,
+          "core_failed": 17
+         },
+         "worst_of_bound": 0.5957268206655317
+        },
+        "site_weighted_activity_fit_beta": {
+         "outcome": "fail",
+         "counts": {
+          "export_failed": 56,
+          "pass": 26,
+          "core_failed": 19
+         },
+         "worst_of_bound": 0.038224707824463786
+        },
+        "two_site_groups": {
+         "outcome": "fail",
+         "counts": {
+          "export_failed": 5,
+          "pass": 90,
+          "core_failed": 1,
+          "fail": 5
+         },
+         "worst_of_bound": 11.950342378441448
+        }
+       }
+      }
+     },
+     "status": "fail"
+    },
+    "f64x2_wasm": {
+     "status": "not run",
+     "why": "no wasm host of the core's jobs exists yet (no wasm32 runner of pktcore-run's jobs); not built for this gate"
+    },
+    "scalar_wasm": {
+     "status": "not run",
+     "why": "no wasm host of the core's jobs exists yet (no wasm32 runner of pktcore-run's jobs); not built for this gate"
+    }
+   },
+   "g1_jobs_identical_between_builds": {
+    "random_default": "25 of 25",
+    "random_steady": "25 of 25"
+   },
+   "agreement_f64x4_vs_scalar": {
+    "status": "fail",
+    "rule": "pass per case: both builds ok and every selection within the pair bound; a case failed in one build is a disagreement; a case failed in both is not compared and is not a pass",
+    "summary": {
+     "conformance": {
+      "jobs": 32,
+      "counts": {
+       "agree": 32,
+       "disagree": 0,
+       "one_failed": 0,
+       "both_failed": 0,
+       "bitwise": 32,
+       "harness_error": 0
+      },
+      "worst_of_bound": 0.0
+     },
+     "random_default": {
+      "jobs": 25,
+      "counts": {
+       "agree": 2525,
+       "disagree": 0,
+       "one_failed": 0,
+       "both_failed": 0,
+       "bitwise": 2525,
+       "harness_error": 0
+      },
+      "worst_of_bound": 0.0
+     },
+     "random_steady": {
+      "jobs": 25,
+      "counts": {
+       "agree": 2322,
+       "disagree": 0,
+       "one_failed": 0,
+       "both_failed": 48,
+       "bitwise": 2322,
+       "harness_error": 0
+      },
+      "worst_of_bound": 0.0
+     }
+    },
+    "per_job": {
+     "conformance": {
+      "distributive/timecourse": {
+       "counts": {
+        "agree": 1,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 1
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "distributive/knockout_MAPK1": {
+       "counts": {
+        "agree": 1,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 1
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "distributive/washout_EGFR": {
+       "counts": {
+        "agree": 1,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 1
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "distributive/no_MAPK1_to_EGFR_T693": {
+       "counts": {
+        "agree": 1,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 1
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "distributive/pulse_EGFR": {
+       "counts": {
+        "agree": 1,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 1
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "distributive/knockdown_dose_EGFR[0]": {
+       "counts": {
+        "agree": 1,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 1
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "distributive/knockdown_dose_EGFR[0.5]": {
+       "counts": {
+        "agree": 1,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 1
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "distributive/knockdown_dose_EGFR[1]": {
+       "counts": {
+        "agree": 1,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 1
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "sequential/timecourse": {
+       "counts": {
+        "agree": 1,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 1
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "sequential/knockout_MAPK1": {
+       "counts": {
+        "agree": 1,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 1
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "sequential/washout_EGFR": {
+       "counts": {
+        "agree": 1,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 1
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "sequential/no_MAPK1_to_EGFR_T693": {
+       "counts": {
+        "agree": 1,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 1
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "sequential/pulse_EGFR": {
+       "counts": {
+        "agree": 1,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 1
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "sequential/knockdown_dose_EGFR[0]": {
+       "counts": {
+        "agree": 1,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 1
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "sequential/knockdown_dose_EGFR[0.5]": {
+       "counts": {
+        "agree": 1,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 1
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "sequential/knockdown_dose_EGFR[1]": {
+       "counts": {
+        "agree": 1,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 1
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "combinatorial/timecourse": {
+       "counts": {
+        "agree": 1,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 1
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "combinatorial/knockout_MAPK1": {
+       "counts": {
+        "agree": 1,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 1
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "combinatorial/washout_EGFR": {
+       "counts": {
+        "agree": 1,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 1
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "combinatorial/no_MAPK1_to_EGFR_T693": {
+       "counts": {
+        "agree": 1,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 1
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "combinatorial/pulse_EGFR": {
+       "counts": {
+        "agree": 1,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 1
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "combinatorial/knockdown_dose_EGFR[0]": {
+       "counts": {
+        "agree": 1,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 1
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "combinatorial/knockdown_dose_EGFR[0.5]": {
+       "counts": {
+        "agree": 1,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 1
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "combinatorial/knockdown_dose_EGFR[1]": {
+       "counts": {
+        "agree": 1,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 1
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "saturation/timecourse": {
+       "counts": {
+        "agree": 1,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 1
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "saturation/knockout_MAPK1": {
+       "counts": {
+        "agree": 1,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 1
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "saturation/washout_EGFR": {
+       "counts": {
+        "agree": 1,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 1
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "saturation/no_MAPK1_to_EGFR_T693": {
+       "counts": {
+        "agree": 1,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 1
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "saturation/pulse_EGFR": {
+       "counts": {
+        "agree": 1,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 1
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "saturation/knockdown_dose_EGFR[0]": {
+       "counts": {
+        "agree": 1,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 1
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "saturation/knockdown_dose_EGFR[0.5]": {
+       "counts": {
+        "agree": 1,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 1
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "saturation/knockdown_dose_EGFR[1]": {
+       "counts": {
+        "agree": 1,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 1
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      }
+     },
+     "random_default": {
+      "distributive": {
+       "counts": {
+        "agree": 101,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 101
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "sequential": {
+       "counts": {
+        "agree": 101,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 101
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "combinatorial": {
+       "counts": {
+        "agree": 101,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 101
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "saturation": {
+       "counts": {
+        "agree": 101,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 101
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "acetylation_mm": {
+       "counts": {
+        "agree": 101,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 101
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "activator_repressor": {
+       "counts": {
+        "agree": 101,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 101
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "activator_repressor_n2": {
+       "counts": {
+        "agree": 101,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 101
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "constant_mrna": {
+       "counts": {
+        "agree": 101,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 101
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "dirichlet_tf_weights": {
+       "counts": {
+        "agree": 101,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 101
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "dirichlet_weights": {
+       "counts": {
+        "agree": 101,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 101
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "drive_without_gain": {
+       "counts": {
+        "agree": 101,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 101
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "drug_inhibitor": {
+       "counts": {
+        "agree": 101,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 101
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "fitted_mrna_start": {
+       "counts": {
+        "agree": 101,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 101
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "kinase_complex": {
+       "counts": {
+        "agree": 101,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 101
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "ligand_receptor": {
+       "counts": {
+        "agree": 101,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 101
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "methylation_chain": {
+       "counts": {
+        "agree": 101,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 101
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "no_mrna_layer": {
+       "counts": {
+        "agree": 101,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 101
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "nuclear_transport": {
+       "counts": {
+        "agree": 101,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 101
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "observation_noise": {
+       "counts": {
+        "agree": 101,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 101
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "observation_scale": {
+       "counts": {
+        "agree": 101,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 101
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "primed_site": {
+       "counts": {
+        "agree": 101,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 101
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "saturating_drive": {
+       "counts": {
+        "agree": 101,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 101
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "site_weighted_activity": {
+       "counts": {
+        "agree": 101,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 101
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "site_weighted_activity_fit_beta": {
+       "counts": {
+        "agree": 101,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 101
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "two_site_groups": {
+       "counts": {
+        "agree": 101,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 101
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      }
+     },
+     "random_steady": {
+      "distributive": {
+       "counts": {
+        "agree": 101,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 101
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "sequential": {
+       "counts": {
+        "agree": 100,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 100
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "combinatorial": {
+       "counts": {
+        "agree": 98,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 1,
+        "bitwise": 98
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "saturation": {
+       "counts": {
+        "agree": 101,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 101
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "acetylation_mm": {
+       "counts": {
+        "agree": 101,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 101
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "activator_repressor": {
+       "counts": {
+        "agree": 101,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 101
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "activator_repressor_n2": {
+       "counts": {
+        "agree": 101,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 101
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "constant_mrna": {
+       "counts": {
+        "agree": 101,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 101
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "dirichlet_tf_weights": {
+       "counts": {
+        "agree": 99,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 99
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "dirichlet_weights": {
+       "counts": {
+        "agree": 100,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 100
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "drive_without_gain": {
+       "counts": {
+        "agree": 100,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 100
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "drug_inhibitor": {
+       "counts": {
+        "agree": 95,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 95
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "fitted_mrna_start": {
+       "counts": {
+        "agree": 100,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 100
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "kinase_complex": {
+       "counts": {
+        "agree": 94,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 4,
+        "bitwise": 94
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "ligand_receptor": {
+       "counts": {
+        "agree": 101,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 101
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "methylation_chain": {
+       "counts": {
+        "agree": 99,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 99
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "no_mrna_layer": {
+       "counts": {
+        "agree": 101,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 101
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "nuclear_transport": {
+       "counts": {
+        "agree": 92,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 92
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "observation_noise": {
+       "counts": {
+        "agree": 100,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 100
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "observation_scale": {
+       "counts": {
+        "agree": 98,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 0,
+        "bitwise": 98
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "primed_site": {
+       "counts": {
+        "agree": 99,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 1,
+        "bitwise": 99
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "saturating_drive": {
+       "counts": {
+        "agree": 94,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 5,
+        "bitwise": 94
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "site_weighted_activity": {
+       "counts": {
+        "agree": 25,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 17,
+        "bitwise": 25
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "site_weighted_activity_fit_beta": {
+       "counts": {
+        "agree": 26,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 19,
+        "bitwise": 26
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      },
+      "two_site_groups": {
+       "counts": {
+        "agree": 95,
+        "disagree": 0,
+        "one_failed": 0,
+        "both_failed": 1,
+        "bitwise": 95
+       },
+       "worst_of_bound": 0.0,
+       "disagreeing": []
+      }
+     }
+    }
+   },
+   "each_passes_g1": {
+    "f64x4": "fail",
+    "scalar": "fail"
+   },
+   "status": "fail",
+   "status_note": "not run while the wasm builds are not run; fail when a native build fails G1 or the native builds disagree"
+  },
+  "batch": {
+   "part": "batch",
+   "command": "python -I gates/g5_robustness.py batch --work <work> --bin-dir <bin> --g1-work <g1 work>",
+   "g1_work": "the jobs of an earlier G1 random run (default start) of the same export",
+   "bin": {
+    "pktcore": "73e0814ead3f9fb7",
+    "pktcore-run": "6df0e6939b50f485"
+   },
+   "cases": "G1 random theta, default start: the jobs of gates/g1_random.py (25 mechanisms x 101 sets, one model per mechanism)",
+   "reference": "each set alone (lanes 1)",
+   "seed_shuffle": 20261225,
+   "compositions": [
+    {
+     "name": "w4_g1_order",
+     "lanes": 4,
+     "order": "identity"
+    },
+    {
+     "name": "w4_reversed",
+     "lanes": 4,
+     "order": "reversed"
+    },
+    {
+     "name": "w2_shuffled",
+     "lanes": 2,
+     "order": "shuffled"
+    },
+    {
+     "name": "w8_shuffled",
+     "lanes": 8,
+     "order": "shuffled"
+    },
+    {
+     "name": "w16_shuffled",
+     "lanes": 16,
+     "order": "shuffled"
+    },
+    {
+     "name": "w32_shuffled",
+     "lanes": 32,
+     "order": "shuffled"
+    }
+   ],
+   "tolerance": "max_t |batched - alone| <= 1e-6 max_t |alone| + 1e-10 per set and selection (G1's rule, the set alone as the reference); a set ok in one run only fails; failed in both: not compared, not a pass",
+   "results": {
+    "f64x4": {
+     "acetylation_mm": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "42b290bf7d7d1255",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.015332327542829687,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.01570001737879206,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.01863558664413262,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "avx2 (2 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.015699020629729086,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "avx2 (4 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.01635142984483389,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "avx2 (8 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.015526151510320454,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 38.841161489486694
+     },
+     "activator_repressor": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "9215689687b66646",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.01264972557519371,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.017577590354858116,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.01226930811763539,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "avx2 (2 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.012893032692838603,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "avx2 (4 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.01292641276892699,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "avx2 (8 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.013162629083321884,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 36.12705445289612
+     },
+     "activator_repressor_n2": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "a05880ad588296a5",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.011339958749246225,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.014482414775459052,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.014530208477179203,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "avx2 (2 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.011196722908029725,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "avx2 (4 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.012318929076433803,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "avx2 (8 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.012264827295091697,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 36.32386803627014
+     },
+     "combinatorial": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "b907cdf377010042",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.18937315345618536,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.3436814343229482,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.20187349021579934,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "avx2 (2 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.19529478268931424,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "avx2 (4 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.19873447339928885,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "avx2 (8 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.21000086160124953,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 125.45339012145996
+     },
+     "constant_mrna": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "d7317bd9f90d5f83",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.014365639540490383,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.010564407589329925,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.017027435270617536,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "avx2 (2 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.009435535656056529,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "avx2 (4 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.009400335431417536,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "avx2 (8 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.009445708570903082,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 36.52688789367676
+     },
+     "dirichlet_tf_weights": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "db9e2458b1675e07",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.026359750448919944,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.022270157944080732,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.039115425617568964,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "avx2 (2 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.02333065091099815,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "avx2 (4 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.01382880478941273,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "avx2 (8 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.020333334998593668,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 14.468579053878784
+     },
+     "dirichlet_weights": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "74aaca14da406ab5",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.016586664817191996,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.008379606176393628,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.008764552081385407,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "avx2 (2 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.008645818193977244,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "avx2 (4 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.008688052783425144,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "avx2 (8 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.009062186461753293,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 39.36026620864868
+     },
+     "distributive": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "c8c7ec846a91134e",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.01035333014465307,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.010310783532131136,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.015163901305272691,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "avx2 (2 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.010377117490071069,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "avx2 (4 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.010997426045235464,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "avx2 (8 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.011012941715726865,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 40.090335845947266
+     },
+     "drive_without_gain": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "9147d553d617c09a",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.011187832858343119,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.011200495546456584,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.01188968622465116,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "avx2 (2 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.01071699049304382,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "avx2 (4 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.010477065169191065,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "avx2 (8 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.011142512920783816,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 38.08893609046936
+     },
+     "drug_inhibitor": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "3a3e539d9133877a",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.00959076297653781,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.009229040999701118,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.009186751414453293,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "avx2 (2 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.009140202017088716,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "avx2 (4 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.009178232706776548,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "avx2 (8 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.00913114746741552,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 43.272140979766846
+     },
+     "fitted_mrna_start": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "4c10b4d5cdde9900",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.010222338032633158,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.010358057840843819,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.008634372529967595,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "avx2 (2 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.009065080920337682,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "avx2 (4 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.009375549900913669,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "avx2 (8 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.009820669957139738,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 41.487661600112915
+     },
+     "kinase_complex": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "41c1093875200840",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 100,
+         "outside": 1,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 1.6327140160102454,
+        "outside_or_failed": [
+         "draw053"
+        ]
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 99,
+         "outside": 2,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 1.6324946802225355,
+        "outside_or_failed": [
+         "draw059",
+         "draw053"
+        ]
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 100,
+         "outside": 1,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 1.116302703541312,
+        "outside_or_failed": [
+         "draw053"
+        ]
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "avx2 (2 x f64x4)",
+        "counts": {
+         "within": 98,
+         "outside": 3,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 1.6991167286086002,
+        "outside_or_failed": [
+         "draw059",
+         "draw053",
+         "draw026"
+        ]
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "avx2 (4 x f64x4)",
+        "counts": {
+         "within": 98,
+         "outside": 3,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 1.6999339106338462,
+        "outside_or_failed": [
+         "draw059",
+         "draw053",
+         "draw026"
+        ]
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "avx2 (8 x f64x4)",
+        "counts": {
+         "within": 98,
+         "outside": 3,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 1.7036581773982948,
+        "outside_or_failed": [
+         "draw059",
+         "draw053",
+         "draw026"
+        ]
+       }
+      },
+      "seconds": 121.52141070365906
+     },
+     "ligand_receptor": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "4e7ae91410c53a47",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.01035333014465307,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.010310783532131136,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.015163901305272691,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "avx2 (2 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.010377117490071069,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "avx2 (4 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.010997426045235464,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "avx2 (8 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.011012941715726865,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 39.99020838737488
+     },
+     "methylation_chain": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "3f9ea8d3c5fab0b4",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.2858903487517282,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.2902216965379385,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.1743024757554573,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "avx2 (2 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.29316856783309475,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "avx2 (4 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.29316577252079923,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "avx2 (8 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.30230306045819005,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 9288.353485107422
+     },
+     "no_mrna_layer": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "a85ee26b5d2a07d7",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.01035333014465307,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.010310783532131136,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.015163901305272691,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "avx2 (2 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.010377117490071069,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "avx2 (4 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.010997426045235464,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "avx2 (8 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.011012941715726865,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 39.44748592376709
+     },
+     "nuclear_transport": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "0158d51bd5163e9d",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.06572399012139674,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.07600167906684115,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.08265506848456308,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "avx2 (2 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.1043510900512881,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "avx2 (4 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.10293425540858171,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "avx2 (8 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.10631424164992595,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 61.99767994880676
+     },
+     "observation_noise": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "fb0bb601aa64e19a",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.011983117295916241,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.011563588145382966,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.010202055435131944,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "avx2 (2 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.010089034837687336,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "avx2 (4 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.010074210744054776,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "avx2 (8 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.010050702731164523,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 39.123366355895996
+     },
+     "observation_scale": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "bda99c09cbd7d84f",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.008548665632879223,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.010623025097756329,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.009600498047144362,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "avx2 (2 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.007824055643132287,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "avx2 (4 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.007803703308983748,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "avx2 (8 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.007859294547760177,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 39.10715055465698
+     },
+     "primed_site": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "fffbea47b7743ab5",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.05625008186350336,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.06091898465647371,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.050712303780458996,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "avx2 (2 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.01809881476217059,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "avx2 (4 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.03522889321618755,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "avx2 (8 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.07577877099523148,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 124.48607444763184
+     },
+     "saturating_drive": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "b69eda8d516d8936",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.016929742178393655,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.01153319622763289,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.02502911185412835,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "avx2 (2 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.012437197398281549,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "avx2 (4 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.012437197398281549,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "avx2 (8 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.012437197398281549,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 32.86510133743286
+     },
+     "saturation": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "1bcb237b9b3c00fe",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.014520691622822749,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.011755645517724688,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.011916673276557245,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "avx2 (2 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.011600748572753972,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "avx2 (4 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.014887517385401856,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "avx2 (8 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.016833116146749674,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 35.67906951904297
+     },
+     "sequential": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "120c511e7e35ac3b",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.11544942295407919,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.16098259189689354,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.17976395778721704,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "avx2 (2 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.15310726430109628,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "avx2 (4 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.20592835368143528,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "avx2 (8 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.20772152523318538,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 36.88087344169617
+     },
+     "site_weighted_activity": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "f226611b248eb6f1",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.01607445019570073,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.02092526140676029,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.013196397479201108,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "avx2 (2 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.03170487044273249,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "avx2 (4 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.01608634394545247,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "avx2 (8 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.01608639144209407,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 157.60838055610657
+     },
+     "site_weighted_activity_fit_beta": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "6f7cabc607e583ef",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.010862720202551404,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.01085559771720475,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.010849388580490147,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "avx2 (2 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.010855632439350851,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "avx2 (4 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.010855587144371334,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "avx2 (8 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.010855634481830034,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 186.96515774726868
+     },
+     "two_site_groups": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "e8d16a35b3846124",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 100,
+         "outside": 1,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 1.0261317037756752,
+        "outside_or_failed": [
+         "draw091"
+        ]
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "avx2 (f64x4)",
+        "counts": {
+         "within": 100,
+         "outside": 1,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 1.0357408409224576,
+        "outside_or_failed": [
+         "draw091"
+        ]
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 100,
+         "outside": 1,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 1.0389283282178974,
+        "outside_or_failed": [
+         "draw091"
+        ]
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "avx2 (2 x f64x4)",
+        "counts": {
+         "within": 100,
+         "outside": 1,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 1.0070388717906005,
+        "outside_or_failed": [
+         "draw091"
+        ]
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "avx2 (4 x f64x4)",
+        "counts": {
+         "within": 100,
+         "outside": 1,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 1.0150168461262776,
+        "outside_or_failed": [
+         "draw091"
+        ]
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "avx2 (8 x f64x4)",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.9984415224050676,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 40.363994121551514
+     }
+    },
+    "scalar": {
+     "acetylation_mm": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "42b290bf7d7d1255",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.015332327542829687,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.01570001737879206,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.01863558664413262,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.015699020629729086,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.01635142984483389,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.015526151510320454,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 48.975406646728516
+     },
+     "activator_repressor": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "9215689687b66646",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.01264972557519371,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.017577590354858116,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.01226930811763539,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.012893032692838603,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.01292641276892699,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.013162629083321884,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 47.662285804748535
+     },
+     "activator_repressor_n2": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "a05880ad588296a5",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.011339958749246225,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.014482414775459052,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.014530208477179203,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.011196722908029725,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.012318929076433803,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.012264827295091697,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 51.99774670600891
+     },
+     "combinatorial": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "b907cdf377010042",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.18937315345618536,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.3436814343229482,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.20187349021579934,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.19529478268931424,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.19873447339928885,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.21000086160124953,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 149.1211006641388
+     },
+     "constant_mrna": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "d7317bd9f90d5f83",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.014365639540490383,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.010564407589329925,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.017027435270617536,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.009435535656056529,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.009400335431417536,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.009445708570903082,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 46.75665545463562
+     },
+     "dirichlet_tf_weights": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "db9e2458b1675e07",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.026359750448919944,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.022270157944080732,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.039115425617568964,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.02333065091099815,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.01382880478941273,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.020333334998593668,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 19.125717878341675
+     },
+     "dirichlet_weights": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "74aaca14da406ab5",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.016586664817191996,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.008379606176393628,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.008764552081385407,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.008645818193977244,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.008688052783425144,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.009062186461753293,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 46.74441432952881
+     },
+     "distributive": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "c8c7ec846a91134e",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.01035333014465307,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.010310783532131136,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.015163901305272691,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.010377117490071069,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.010997426045235464,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.011012941715726865,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 47.85671854019165
+     },
+     "drive_without_gain": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "9147d553d617c09a",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.011187832858343119,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.011200495546456584,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.01188968622465116,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.01071699049304382,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.010477065169191065,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.011142512920783816,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 44.84660601615906
+     },
+     "drug_inhibitor": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "3a3e539d9133877a",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.00959076297653781,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.009229040999701118,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.009186751414453293,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.009140202017088716,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.009178232706776548,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.00913114746741552,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 50.12619733810425
+     },
+     "fitted_mrna_start": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "4c10b4d5cdde9900",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.010222338032633158,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.010358057840843819,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.008634372529967595,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.009065080920337682,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.009375549900913669,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.009820669957139738,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 49.72171878814697
+     },
+     "kinase_complex": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "41c1093875200840",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "portable",
+        "counts": {
+         "within": 100,
+         "outside": 1,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 1.6327140160102454,
+        "outside_or_failed": [
+         "draw053"
+        ]
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "portable",
+        "counts": {
+         "within": 99,
+         "outside": 2,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 1.6324946802225355,
+        "outside_or_failed": [
+         "draw059",
+         "draw053"
+        ]
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 100,
+         "outside": 1,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 1.116302703541312,
+        "outside_or_failed": [
+         "draw053"
+        ]
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 98,
+         "outside": 3,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 1.6991167286086002,
+        "outside_or_failed": [
+         "draw059",
+         "draw053",
+         "draw026"
+        ]
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 98,
+         "outside": 3,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 1.6999339106338462,
+        "outside_or_failed": [
+         "draw059",
+         "draw053",
+         "draw026"
+        ]
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 98,
+         "outside": 3,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 1.7036581773982948,
+        "outside_or_failed": [
+         "draw059",
+         "draw053",
+         "draw026"
+        ]
+       }
+      },
+      "seconds": 142.1002631187439
+     },
+     "ligand_receptor": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "4e7ae91410c53a47",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.01035333014465307,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.010310783532131136,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.015163901305272691,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.010377117490071069,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.010997426045235464,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.011012941715726865,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 46.6662495136261
+     },
+     "methylation_chain": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "3f9ea8d3c5fab0b4",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.2858903487517282,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.2902216965379385,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.1743024757554573,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.29316856783309475,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.29316577252079923,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.30230306045819005,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 8348.833137989044
+     },
+     "no_mrna_layer": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "a85ee26b5d2a07d7",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.01035333014465307,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.010310783532131136,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.015163901305272691,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.010377117490071069,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.010997426045235464,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.011012941715726865,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 46.00566530227661
+     },
+     "nuclear_transport": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "0158d51bd5163e9d",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.06572399012139674,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.07600167906684115,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.08265506848456308,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.1043510900512881,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.10293425540858171,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.10631424164992595,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 75.48688316345215
+     },
+     "observation_noise": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "fb0bb601aa64e19a",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.011983117295916241,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.011563588145382966,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.010202055435131944,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.010089034837687336,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.010074210744054776,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.010050702731164523,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 52.78957962989807
+     },
+     "observation_scale": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "bda99c09cbd7d84f",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.008548665632879223,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.010623025097756329,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.009600498047144362,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.007824055643132287,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.007803703308983748,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.007859294547760177,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 50.021618604660034
+     },
+     "primed_site": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "fffbea47b7743ab5",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.05625008186350336,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.06091898465647371,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.050712303780458996,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.01809881476217059,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.03522889321618755,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.07577877099523148,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 146.96051168441772
+     },
+     "saturating_drive": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "b69eda8d516d8936",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.016929742178393655,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.01153319622763289,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.02502911185412835,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.012437197398281549,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.012437197398281549,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.012437197398281549,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 39.56941199302673
+     },
+     "saturation": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "1bcb237b9b3c00fe",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.014520691622822749,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.011755645517724688,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.011916673276557245,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.011600748572753972,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.014887517385401856,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.016833116146749674,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 41.37018179893494
+     },
+     "sequential": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "120c511e7e35ac3b",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.11544942295407919,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.16098259189689354,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.17976395778721704,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.15310726430109628,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.20592835368143528,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.20772152523318538,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 42.86256194114685
+     },
+     "site_weighted_activity": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "f226611b248eb6f1",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.01607445019570073,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.02092526140676029,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.013196397479201108,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.03170487044273249,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.01608634394545247,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.01608639144209407,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 191.74619841575623
+     },
+     "site_weighted_activity_fit_beta": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "6f7cabc607e583ef",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.010862720202551404,
+        "outside_or_failed": []
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.01085559771720475,
+        "outside_or_failed": []
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 0.010849388580490147,
+        "outside_or_failed": []
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.010855632439350851,
+        "outside_or_failed": []
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.010855587144371334,
+        "outside_or_failed": []
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.010855634481830034,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 223.1026487350464
+     },
+     "two_site_groups": {
+      "sets": 101,
+      "alone_failed": 0,
+      "job_sha256": "e8d16a35b3846124",
+      "compositions": {
+       "w4_g1_order": {
+        "lanes": 4,
+        "order": "identity",
+        "isa": "portable",
+        "counts": {
+         "within": 100,
+         "outside": 1,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 1.0261317037756752,
+        "outside_or_failed": [
+         "draw091"
+        ]
+       },
+       "w4_reversed": {
+        "lanes": 4,
+        "order": "reversed",
+        "isa": "portable",
+        "counts": {
+         "within": 100,
+         "outside": 1,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 1.0357408409224576,
+        "outside_or_failed": [
+         "draw091"
+        ]
+       },
+       "w2_shuffled": {
+        "lanes": 2,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 100,
+         "outside": 1,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 1
+        },
+        "worst_of_bound": 1.0389283282178974,
+        "outside_or_failed": [
+         "draw091"
+        ]
+       },
+       "w8_shuffled": {
+        "lanes": 8,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 100,
+         "outside": 1,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 1.0070388717906005,
+        "outside_or_failed": [
+         "draw091"
+        ]
+       },
+       "w16_shuffled": {
+        "lanes": 16,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 100,
+         "outside": 1,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 1.0150168461262776,
+        "outside_or_failed": [
+         "draw091"
+        ]
+       },
+       "w32_shuffled": {
+        "lanes": 32,
+        "order": "shuffled",
+        "isa": "portable",
+        "counts": {
+         "within": 101,
+         "outside": 0,
+         "one_failed": 0,
+         "both_failed": 0,
+         "bitwise": 0
+        },
+        "worst_of_bound": 0.9984415224050676,
+        "outside_or_failed": []
+       }
+      },
+      "seconds": 51.815884590148926
+     }
+    }
+   },
+   "summary": {
+    "f64x4": {
+     "mechanisms": 25,
+     "sets_compared": 15150,
+     "outside": 18,
+     "failed": 0,
+     "bitwise_equal_to_alone": 75,
+     "worst_of_bound": 1.7036581773982948
+    },
+    "scalar": {
+     "mechanisms": 25,
+     "sets_compared": 15150,
+     "outside": 18,
+     "failed": 0,
+     "bitwise_equal_to_alone": 75,
+     "worst_of_bound": 1.7036581773982948
+    }
+   },
+   "status": "fail",
+   "diagnostic_vs_g1_reference": {
+    "part": "batch_diag",
+    "command": "python -I gates/g5_robustness.py batch_diag --work <work> --bin-dir <bin>",
+    "rule": "of_bound = max over selections of max_t |core - ref| / (1e-6 max_t |ref| + 1e-10), ref = G1's reference; > 1 fails G1",
+    "sets": {
+     "f64x4": {
+      "kinase_complex/draw026": {
+       "alone": 1.084,
+       "w4_g1_order": 0.486,
+       "w4_reversed": 0.21,
+       "w2_shuffled": 0.952,
+       "w8_shuffled": 0.027,
+       "w16_shuffled": 0.027,
+       "w32_shuffled": 0.027
+      },
+      "kinase_complex/draw053": {
+       "alone": 1.726,
+       "w4_g1_order": 0.243,
+       "w4_reversed": 0.15,
+       "w2_shuffled": 0.92,
+       "w8_shuffled": 0.04,
+       "w16_shuffled": 0.042,
+       "w32_shuffled": 0.023
+      },
+      "kinase_complex/draw059": {
+       "alone": 1.043,
+       "w4_g1_order": 0.051,
+       "w4_reversed": 0.035,
+       "w2_shuffled": 0.274,
+       "w8_shuffled": 0.054,
+       "w16_shuffled": 0.035,
+       "w32_shuffled": 0.007
+      },
+      "two_site_groups/draw091": {
+       "alone": 1.008,
+       "w4_g1_order": 0.018,
+       "w4_reversed": 0.027,
+       "w2_shuffled": 0.031,
+       "w8_shuffled": 0.011,
+       "w16_shuffled": 0.011,
+       "w32_shuffled": 0.01
+      }
+     },
+     "scalar": {
+      "kinase_complex/draw026": {
+       "alone": 1.084,
+       "w4_g1_order": 0.486,
+       "w4_reversed": 0.21,
+       "w2_shuffled": 0.952,
+       "w8_shuffled": 0.027,
+       "w16_shuffled": 0.027,
+       "w32_shuffled": 0.027
+      },
+      "kinase_complex/draw053": {
+       "alone": 1.726,
+       "w4_g1_order": 0.243,
+       "w4_reversed": 0.15,
+       "w2_shuffled": 0.92,
+       "w8_shuffled": 0.04,
+       "w16_shuffled": 0.042,
+       "w32_shuffled": 0.023
+      },
+      "kinase_complex/draw059": {
+       "alone": 1.043,
+       "w4_g1_order": 0.051,
+       "w4_reversed": 0.035,
+       "w2_shuffled": 0.274,
+       "w8_shuffled": 0.054,
+       "w16_shuffled": 0.035,
+       "w32_shuffled": 0.007
+      },
+      "two_site_groups/draw091": {
+       "alone": 1.008,
+       "w4_g1_order": 0.018,
+       "w4_reversed": 0.027,
+       "w2_shuffled": 0.031,
+       "w8_shuffled": 0.011,
+       "w16_shuffled": 0.011,
+       "w32_shuffled": 0.01
+      }
+     }
+    },
+    "status": "diagnostic"
+   },
+   "jobs_identical_to_this_g1_run": "50 of 50"
+  },
+  "failed_lane": {
+   "part": "failed_lane",
+   "command": "python -I gates/g5_robustness.py failed_lane --work <work> --bin-dir <bin>",
+   "bin": {
+    "pktcore": "73e0814ead3f9fb7",
+    "pktcore-run": "6df0e6939b50f485"
+   },
+   "comparison": "each other set's values (every selection, every output time) bit for bit those of the same job without the failing set(s) (pktcore-run fills a free lane with the batch's first set); the failing set reported (ok false, an error) with no values; diagnostic: the batch whose failing lane holds a copy of the first good set at the same position",
+   "results": {
+    "blowup": {
+     "f64x4": {
+      "batches": 66,
+      "pass": 66,
+      "fail": 0,
+      "failing_reported": 66,
+      "steps_equal": 66,
+      "diagnostic_copy_bitwise": 66,
+      "failures": [],
+      "example_error": "solve failed at t = 1.0000000040382282: Newton failed at the smallest step"
+     },
+     "scalar": {
+      "batches": 66,
+      "pass": 66,
+      "fail": 0,
+      "failing_reported": 66,
+      "steps_equal": 66,
+      "diagnostic_copy_bitwise": 66,
+      "failures": [],
+      "example_error": "solve failed at t = 1.0000000040382282: Newton failed at the smallest step"
+     }
+    },
+    "nan_rate": {
+     "f64x4": {
+      "batches": 66,
+      "pass": 66,
+      "fail": 0,
+      "failing_reported": 66,
+      "steps_equal": 66,
+      "diagnostic_copy_bitwise": 66,
+      "failures": [],
+      "example_error": "solve failed at t = 0: Newton failed at the smallest step"
+     },
+     "scalar": {
+      "batches": 66,
+      "pass": 66,
+      "fail": 0,
+      "failing_reported": 66,
+      "steps_equal": 66,
+      "diagnostic_copy_bitwise": 66,
+      "failures": [],
+      "example_error": "solve failed at t = 0: Newton failed at the smallest step"
+     }
+    }
+   },
+   "layouts": "widths 2, 4, 8, 16, 32; one failing set at every lane position; two failing sets (first and last lane) for widths 4..32",
+   "status": "pass"
+  },
+  "threads": {
+   "part": "threads",
+   "command": "python -I gates/g5_robustness.py threads --work <work> --bin-dir <bin> --problems <problems> --runs-k1s10 <runs> --runs-k1 <runs>",
+   "bin": {
+    "pktcore": "73e0814ead3f9fb7",
+    "pktcore-run": "6df0e6939b50f485",
+    "g5_seeded": "e5d48fc07f3616e4"
+   },
+   "compared": "sha256 of the canonical output (keys sorted) without 'seconds', 'wall_seconds', 'threads'",
+   "fit": {
+    "f64x4": {
+     "tgfb_net_small_k1s10": {
+      "identical": true,
+      "digest": "c245ec3c3ef42ca8",
+      "runs": {
+       "t1": {
+        "wall_seconds": 10.5,
+        "threads": 1,
+        "starts": 20,
+        "converged": 20,
+        "failed_simulations": 0
+       },
+       "t2": {
+        "wall_seconds": 5.4,
+        "threads": 2,
+        "starts": 20,
+        "converged": 20,
+        "failed_simulations": 0
+       },
+       "t4": {
+        "wall_seconds": 2.8,
+        "threads": 4,
+        "starts": 20,
+        "converged": 20,
+        "failed_simulations": 0
+       },
+       "t8": {
+        "wall_seconds": 1.5,
+        "threads": 8,
+        "starts": 20,
+        "converged": 20,
+        "failed_simulations": 0
+       },
+       "t8_again": {
+        "wall_seconds": 1.5,
+        "threads": 8,
+        "starts": 20,
+        "converged": 20,
+        "failed_simulations": 0
+       }
+      }
+     },
+     "tgfb_net_small_k1": {
+      "identical": true,
+      "digest": "e2ccc19813509a30",
+      "runs": {
+       "t1": {
+        "wall_seconds": 30.4,
+        "threads": 1,
+        "starts": 20,
+        "converged": 20,
+        "failed_simulations": 0
+       },
+       "t2": {
+        "wall_seconds": 15.7,
+        "threads": 2,
+        "starts": 20,
+        "converged": 20,
+        "failed_simulations": 0
+       },
+       "t4": {
+        "wall_seconds": 8.6,
+        "threads": 4,
+        "starts": 20,
+        "converged": 20,
+        "failed_simulations": 0
+       },
+       "t8": {
+        "wall_seconds": 5.4,
+        "threads": 8,
+        "starts": 20,
+        "converged": 20,
+        "failed_simulations": 0
+       },
+       "t8_again": {
+        "wall_seconds": 5.2,
+        "threads": 8,
+        "starts": 20,
+        "converged": 20,
+        "failed_simulations": 0
+       }
+      }
+     }
+    },
+    "scalar": {
+     "tgfb_net_small_k1s10": {
+      "identical": true,
+      "digest": "908e741d5532071a",
+      "runs": {
+       "t1": {
+        "wall_seconds": 14.3,
+        "threads": 1,
+        "starts": 20,
+        "converged": 20,
+        "failed_simulations": 0
+       },
+       "t2": {
+        "wall_seconds": 7.1,
+        "threads": 2,
+        "starts": 20,
+        "converged": 20,
+        "failed_simulations": 0
+       },
+       "t4": {
+        "wall_seconds": 3.6,
+        "threads": 4,
+        "starts": 20,
+        "converged": 20,
+        "failed_simulations": 0
+       },
+       "t8": {
+        "wall_seconds": 2.0,
+        "threads": 8,
+        "starts": 20,
+        "converged": 20,
+        "failed_simulations": 0
+       },
+       "t8_again": {
+        "wall_seconds": 2.0,
+        "threads": 8,
+        "starts": 20,
+        "converged": 20,
+        "failed_simulations": 0
+       }
+      }
+     },
+     "tgfb_net_small_k1": {
+      "identical": true,
+      "digest": "5cb07359d8947bee",
+      "runs": {
+       "t1": {
+        "wall_seconds": 39.2,
+        "threads": 1,
+        "starts": 20,
+        "converged": 20,
+        "failed_simulations": 0
+       },
+       "t2": {
+        "wall_seconds": 20.3,
+        "threads": 2,
+        "starts": 20,
+        "converged": 20,
+        "failed_simulations": 0
+       },
+       "t4": {
+        "wall_seconds": 10.9,
+        "threads": 4,
+        "starts": 20,
+        "converged": 20,
+        "failed_simulations": 0
+       },
+       "t8": {
+        "wall_seconds": 6.3,
+        "threads": 8,
+        "starts": 20,
+        "converged": 20,
+        "failed_simulations": 0
+       },
+       "t8_again": {
+        "wall_seconds": 6.7,
+        "threads": 8,
+        "starts": 20,
+        "converged": 20,
+        "failed_simulations": 0
+       }
+      }
+     }
+    },
+    "cross_build_identical_but_the_portable_flag": {
+     "tgfb_net_small_k1s10": true,
+     "tgfb_net_small_k1": true
+    }
+   },
+   "seeded": {
+    "f64x4": {
+     "profile": {
+      "same_seed_identical_over_threads_and_repeat": true,
+      "other_seed_differs": true,
+      "scan_samples_failed": null,
+      "digest_seed1": "7f125045157da093",
+      "digest_seed2": "41139a4a9552e6bb",
+      "errors": null,
+      "seconds": {
+       "t1_s1": 13.1,
+       "t2_s1": 7.0,
+       "t4_s1": 4.0,
+       "t8_s1": 2.6,
+       "t8_s1_again": 2.6,
+       "t8_s2": 2.8
+      }
+     },
+     "sobol": {
+      "same_seed_identical_over_threads_and_repeat": true,
+      "other_seed_differs": true,
+      "scan_samples_failed": "0 of 252",
+      "digest_seed1": "073241f41aa6630c",
+      "digest_seed2": "d4c2a0359cd76941",
+      "errors": null,
+      "seconds": {
+       "t1_s1": 0.4,
+       "t2_s1": 0.2,
+       "t4_s1": 0.1,
+       "t8_s1": 0.1,
+       "t8_s1_again": 0.1,
+       "t8_s2": 0.1
+      }
+     },
+     "morris": {
+      "same_seed_identical_over_threads_and_repeat": true,
+      "other_seed_differs": true,
+      "scan_samples_failed": "0 of 248",
+      "digest_seed1": "b823c30ca754f740",
+      "digest_seed2": "233ff07a7c5f42f6",
+      "errors": null,
+      "seconds": {
+       "t1_s1": 0.5,
+       "t2_s1": 0.3,
+       "t4_s1": 0.1,
+       "t8_s1": 0.1,
+       "t8_s1_again": 0.1,
+       "t8_s2": 0.1
+      }
+     },
+     "bands": {
+      "same_seed_identical_over_threads_and_repeat": true,
+      "other_seed_differs": true,
+      "scan_samples_failed": "32 of 32",
+      "digest_seed1": "781b3b79c47f48e9",
+      "digest_seed2": "7567ff8ac3cf12c8",
+      "errors": null,
+      "seconds": {
+       "t1_s1": 0.0,
+       "t2_s1": 0.0,
+       "t4_s1": 0.0,
+       "t8_s1": 0.0,
+       "t8_s1_again": 0.0,
+       "t8_s2": 0.0
+      }
+     }
+    },
+    "scalar": {
+     "profile": {
+      "same_seed_identical_over_threads_and_repeat": true,
+      "other_seed_differs": true,
+      "scan_samples_failed": null,
+      "digest_seed1": "7f125045157da093",
+      "digest_seed2": "41139a4a9552e6bb",
+      "errors": null,
+      "seconds": {
+       "t1_s1": 16.6,
+       "t2_s1": 9.3,
+       "t4_s1": 5.6,
+       "t8_s1": 3.6,
+       "t8_s1_again": 3.6,
+       "t8_s2": 3.8
+      }
+     },
+     "sobol": {
+      "same_seed_identical_over_threads_and_repeat": true,
+      "other_seed_differs": true,
+      "scan_samples_failed": "0 of 252",
+      "digest_seed1": "073241f41aa6630c",
+      "digest_seed2": "d4c2a0359cd76941",
+      "errors": null,
+      "seconds": {
+       "t1_s1": 0.5,
+       "t2_s1": 0.3,
+       "t4_s1": 0.1,
+       "t8_s1": 0.1,
+       "t8_s1_again": 0.1,
+       "t8_s2": 0.1
+      }
+     },
+     "morris": {
+      "same_seed_identical_over_threads_and_repeat": true,
+      "other_seed_differs": true,
+      "scan_samples_failed": "0 of 248",
+      "digest_seed1": "b823c30ca754f740",
+      "digest_seed2": "233ff07a7c5f42f6",
+      "errors": null,
+      "seconds": {
+       "t1_s1": 0.6,
+       "t2_s1": 0.3,
+       "t4_s1": 0.2,
+       "t8_s1": 0.1,
+       "t8_s1_again": 0.1,
+       "t8_s2": 0.1
+      }
+     },
+     "bands": {
+      "same_seed_identical_over_threads_and_repeat": true,
+      "other_seed_differs": true,
+      "scan_samples_failed": "32 of 32",
+      "digest_seed1": "781b3b79c47f48e9",
+      "digest_seed2": "7567ff8ac3cf12c8",
+      "errors": null,
+      "seconds": {
+       "t1_s1": 0.0,
+       "t2_s1": 0.0,
+       "t4_s1": 0.0,
+       "t8_s1": 0.0,
+       "t8_s1_again": 0.0,
+       "t8_s2": 0.0
+      }
+     }
+    }
+   },
+   "history": "first run (2026-12-25): the bands part drew inside the bounds and every run refused with '0 of 4200 draws were inside the bounds' (k1s10's fit has parameters at their bounds), the same at every thread count and seed; g5_seeded draws without bounds since",
+   "status": "pass"
+  },
+  "failed_solve": {
+   "part": "failed_solve",
+   "command": "python -I gates/g5_robustness.py failed_solve --work <work> --bin-dir <bin>",
+   "bin": {
+    "pktcore": "73e0814ead3f9fb7",
+    "pktcore-run": "6df0e6939b50f485"
+   },
+   "problem": "invented: X' = k X^2 (fails past t = 1/k), data t = 1..4, k in [1e-3, 10]",
+   "checks": {
+    "f64x4": {
+     "eval_failing_x": {
+      "exit": 101,
+      "error_named": true,
+      "cost_printed": false,
+      "ok": true
+     },
+     "eval_good_x_control": {
+      "exit": 0,
+      "cost_printed": true,
+      "ok": true
+     },
+     "jaccheck_failing_x": {
+      "exit": 101,
+      "error_named": true,
+      "verdict_printed": false,
+      "ok": true
+     },
+     "timing_failing_x": {
+      "exit": 0,
+      "cost": null,
+      "eval_error_reported": true,
+      "jacobian_errors_reported": true,
+      "ok": true
+     },
+     "fit_ptrf": {
+      "exit": 0,
+      "failing_start": {
+       "status": "failed",
+       "converged": false,
+       "cost": null,
+       "failed_simulations": 1,
+       "in_unconverged": true,
+       "in_optima": false
+      },
+      "optima": 1,
+      "optima_cost_is_a_successful_eval": [
+       true
+      ],
+      "starts_without_cost_in_an_optimum": [],
+      "failed_simulations_per_start": {
+       "0": 1,
+       "1": 3,
+       "2": 3,
+       "3": 0
+      },
+      "status_per_start": {
+       "0": "failed",
+       "1": "xtol",
+       "2": "xtol",
+       "3": "converged"
+      },
+      "optima_exercised": true,
+      "failing_start_reported_not_scored": true,
+      "ok": true
+     },
+     "fit_trf": {
+      "exit": 0,
+      "failing_start": {
+       "status": "failed",
+       "converged": false,
+       "cost": null,
+       "failed_simulations": 1,
+       "in_unconverged": true,
+       "in_optima": false
+      },
+      "optima": 1,
+      "optima_cost_is_a_successful_eval": [
+       true
+      ],
+      "starts_without_cost_in_an_optimum": [],
+      "failed_simulations_per_start": {
+       "0": 1,
+       "1": 3,
+       "2": 3,
+       "3": 0
+      },
+      "status_per_start": {
+       "0": "failed",
+       "1": "converged",
+       "2": "converged",
+       "3": "converged"
+      },
+      "optima_exercised": true,
+      "failing_start_reported_not_scored": true,
+      "ok": true
+     },
+     "fit_blm": {
+      "exit": 0,
+      "failing_start": {
+       "status": "converged",
+       "converged": true,
+       "cost": null,
+       "failed_simulations": 1,
+       "in_unconverged": true,
+       "in_optima": false
+      },
+      "optima": 0,
+      "optima_cost_is_a_successful_eval": [],
+      "starts_without_cost_in_an_optimum": [],
+      "failed_simulations_per_start": {
+       "0": 1,
+       "1": 9,
+       "2": 6,
+       "3": 0
+      },
+      "status_per_start": {
+       "0": "converged",
+       "1": "failed",
+       "2": "failed",
+       "3": "failed"
+      },
+      "optima_exercised": false,
+      "failing_start_reported_not_scored": false,
+      "ok": false
+     },
+     "fit_lbfgsb": {
+      "exit": 0,
+      "failing_start": {
+       "status": "failed",
+       "converged": false,
+       "cost": null,
+       "failed_simulations": 1,
+       "in_unconverged": true,
+       "in_optima": false
+      },
+      "optima": 1,
+      "optima_cost_is_a_successful_eval": [
+       true
+      ],
+      "starts_without_cost_in_an_optimum": [],
+      "failed_simulations_per_start": {
+       "0": 1,
+       "1": 20,
+       "2": 20,
+       "3": 54
+      },
+      "status_per_start": {
+       "0": "failed",
+       "1": "failed",
+       "2": "failed",
+       "3": "converged"
+      },
+      "optima_exercised": true,
+      "failing_start_reported_not_scored": true,
+      "ok": true
+     },
+     "fit_tnc": {
+      "exit": 0,
+      "failing_start": {
+       "status": "failed",
+       "converged": false,
+       "cost": null,
+       "failed_simulations": 1,
+       "in_unconverged": true,
+       "in_optima": false
+      },
+      "optima": 0,
+      "optima_cost_is_a_successful_eval": [],
+      "starts_without_cost_in_an_optimum": [],
+      "failed_simulations_per_start": {
+       "0": 1,
+       "1": 2,
+       "2": 4,
+       "3": 0
+      },
+      "status_per_start": {
+       "0": "failed",
+       "1": "failed",
+       "2": "failed",
+       "3": "failed"
+      },
+      "optima_exercised": false,
+      "failing_start_reported_not_scored": true,
+      "ok": true
+     },
+     "library": {
+      "sobol": {
+       "samples": 12,
+       "failed": 5,
+       "failed_are_nan": true,
+       "indices_nan_when_a_sample_failed": true
+      },
+      "morris": {
+       "samples": 8,
+       "failed": 4,
+       "failed_are_nan": true,
+       "effects_finite": 0
+      },
+      "bands": {
+       "samples": 32,
+       "failed": 0,
+       "failed_are_nan": true
+      },
+      "profile": {
+       "points": 4,
+       "refits_failed": 0,
+       "points_all_failed": 0,
+       "failed_point_with_a_number": 0,
+       "stopped": [
+        [
+         0,
+         false,
+         "Crossed"
+        ],
+        [
+         0,
+         true,
+         "Crossed"
+        ]
+       ]
+      },
+      "failures_seen": 9,
+      "ok": true
+     }
+    },
+    "scalar": {
+     "eval_failing_x": {
+      "exit": 101,
+      "error_named": true,
+      "cost_printed": false,
+      "ok": true
+     },
+     "eval_good_x_control": {
+      "exit": 0,
+      "cost_printed": true,
+      "ok": true
+     },
+     "jaccheck_failing_x": {
+      "exit": 101,
+      "error_named": true,
+      "verdict_printed": false,
+      "ok": true
+     },
+     "timing_failing_x": {
+      "exit": 0,
+      "cost": null,
+      "eval_error_reported": true,
+      "jacobian_errors_reported": true,
+      "ok": true
+     },
+     "fit_ptrf": {
+      "exit": 0,
+      "failing_start": {
+       "status": "failed",
+       "converged": false,
+       "cost": null,
+       "failed_simulations": 1,
+       "in_unconverged": true,
+       "in_optima": false
+      },
+      "optima": 1,
+      "optima_cost_is_a_successful_eval": [
+       true
+      ],
+      "starts_without_cost_in_an_optimum": [],
+      "failed_simulations_per_start": {
+       "0": 1,
+       "1": 3,
+       "2": 3,
+       "3": 0
+      },
+      "status_per_start": {
+       "0": "failed",
+       "1": "xtol",
+       "2": "xtol",
+       "3": "converged"
+      },
+      "optima_exercised": true,
+      "failing_start_reported_not_scored": true,
+      "ok": true
+     },
+     "fit_trf": {
+      "exit": 0,
+      "failing_start": {
+       "status": "failed",
+       "converged": false,
+       "cost": null,
+       "failed_simulations": 1,
+       "in_unconverged": true,
+       "in_optima": false
+      },
+      "optima": 1,
+      "optima_cost_is_a_successful_eval": [
+       true
+      ],
+      "starts_without_cost_in_an_optimum": [],
+      "failed_simulations_per_start": {
+       "0": 1,
+       "1": 3,
+       "2": 3,
+       "3": 0
+      },
+      "status_per_start": {
+       "0": "failed",
+       "1": "converged",
+       "2": "converged",
+       "3": "converged"
+      },
+      "optima_exercised": true,
+      "failing_start_reported_not_scored": true,
+      "ok": true
+     },
+     "fit_blm": {
+      "exit": 0,
+      "failing_start": {
+       "status": "converged",
+       "converged": true,
+       "cost": null,
+       "failed_simulations": 1,
+       "in_unconverged": true,
+       "in_optima": false
+      },
+      "optima": 0,
+      "optima_cost_is_a_successful_eval": [],
+      "starts_without_cost_in_an_optimum": [],
+      "failed_simulations_per_start": {
+       "0": 1,
+       "1": 9,
+       "2": 6,
+       "3": 0
+      },
+      "status_per_start": {
+       "0": "converged",
+       "1": "failed",
+       "2": "failed",
+       "3": "failed"
+      },
+      "optima_exercised": false,
+      "failing_start_reported_not_scored": false,
+      "ok": false
+     },
+     "fit_lbfgsb": {
+      "exit": 0,
+      "failing_start": {
+       "status": "failed",
+       "converged": false,
+       "cost": null,
+       "failed_simulations": 1,
+       "in_unconverged": true,
+       "in_optima": false
+      },
+      "optima": 1,
+      "optima_cost_is_a_successful_eval": [
+       true
+      ],
+      "starts_without_cost_in_an_optimum": [],
+      "failed_simulations_per_start": {
+       "0": 1,
+       "1": 20,
+       "2": 20,
+       "3": 54
+      },
+      "status_per_start": {
+       "0": "failed",
+       "1": "failed",
+       "2": "failed",
+       "3": "converged"
+      },
+      "optima_exercised": true,
+      "failing_start_reported_not_scored": true,
+      "ok": true
+     },
+     "fit_tnc": {
+      "exit": 0,
+      "failing_start": {
+       "status": "failed",
+       "converged": false,
+       "cost": null,
+       "failed_simulations": 1,
+       "in_unconverged": true,
+       "in_optima": false
+      },
+      "optima": 0,
+      "optima_cost_is_a_successful_eval": [],
+      "starts_without_cost_in_an_optimum": [],
+      "failed_simulations_per_start": {
+       "0": 1,
+       "1": 2,
+       "2": 4,
+       "3": 0
+      },
+      "status_per_start": {
+       "0": "failed",
+       "1": "failed",
+       "2": "failed",
+       "3": "failed"
+      },
+      "optima_exercised": false,
+      "failing_start_reported_not_scored": true,
+      "ok": true
+     },
+     "library": {
+      "sobol": {
+       "samples": 12,
+       "failed": 5,
+       "failed_are_nan": true,
+       "indices_nan_when_a_sample_failed": true
+      },
+      "morris": {
+       "samples": 8,
+       "failed": 4,
+       "failed_are_nan": true,
+       "effects_finite": 0
+      },
+      "bands": {
+       "samples": 32,
+       "failed": 0,
+       "failed_are_nan": true
+      },
+      "profile": {
+       "points": 4,
+       "refits_failed": 0,
+       "points_all_failed": 0,
+       "failed_point_with_a_number": 0,
+       "stopped": [
+        [
+         0,
+         false,
+         "Crossed"
+        ],
+        [
+         0,
+         true,
+         "Crossed"
+        ]
+       ]
+      },
+      "failures_seen": 9,
+      "ok": true
+     }
+    }
+   },
+   "status": "fail"
+  }
+ }
+}

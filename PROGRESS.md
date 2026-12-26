@@ -356,6 +356,11 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
     committed: its copyright line names the table's authors (owner to decide, see below);
   - compound event triggers `and(time comparison, conditions of constants)` (`a3e6834`), so PhosKinTime's steady
     export shape loads; timed changes of constants an event time reads are refused. Under review.
+- G5 robustness (2026-12-26; `PKTCORE_PORTABLE=1` switches the AVX2 kernels and wide JIT off, recorded as `portable`
+  in run / fit outputs; `gates/g5_robustness.py`, `examples/g5_seeded.rs`): **fail**, see GATES.md. Findings for the
+  owner: BLM marks a start whose x0 simulation fails "converged" (pkt-fit could end such a start `failed`); four G1
+  random-θ sets pass G1 in 4-lane batches but not alone (1.01-1.73 of the bound); `PKTCORE_PORTABLE` leaves pkt-trf's
+  own AVX2 on; the wasm builds are not run. Wall time about 7 h (G1 twice in parallel 6.3 h, batch 2.6 h alongside).
 
 ## Running
 - tmux `g1bdf`: G1 default start with the core on BDF (`gates/g1_random.py --method bdf --work runs/g1_074_bdf --out
