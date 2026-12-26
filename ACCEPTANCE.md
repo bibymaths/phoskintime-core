@@ -56,6 +56,22 @@ sbmlsim-core 0.99.0, libroadrunner 2.12.0 (`.ref-env`). libroadrunner is the ref
 - Pass: time to the same converged objective (within 1e-6 relative of the baseline's) at least **2×** shorter.
 - Peak memory (max RSS) no higher than the baseline's.
 - At least 5 runs per side; median and range reported; CPU model, core count, load and versions recorded.
+- Protocol, fixed 2026-12-26 before the first G4 measurement (**owner decision**: the problem is the `tf` run):
+  - Problem: the finished PhosKinTime v0.7.4 run of `tgfb_net_small_tf` (8 kinases, 5 TFs, 10 proteins; 59 of 79
+    parameters estimated; 175 measurements). G4 is run only once G2 objective and G3 pass on it.
+  - Starts: the run's 20 multistart starts, from the reference's own x0 (as G3).
+  - Baseline: `bench/baseline_scipy.py --run-dir <run>` (SciPy TRF, the grouped forward-difference Jacobian, the
+    run's tolerances and evaluation budget). Core: `pktcore fit` with the fit defaults (KenCarp5 + ptrf) at the
+    run's tolerances, on the problem imported from the run's PEtab export.
+  - One thread per side: each process pinned to one CPU (`taskset`), the engine on one thread, BLAS on one thread.
+  - Timed: wall time from the run folder to the 20 fitted starts, per process: the baseline's whole process (the
+    run's problem rebuilt without the reproduction check, sbmlsim loaded and initialised, 20 fits); the core's PEtab
+    import plus its fit. Per-start fit times are reported beside it. Scoring is not timed.
+  - Same converged objective: each side's best of the 20 starts scored by PhosKinTime's objective at
+    rtol = atol = 1e-10 (G3's scoring); pass needs `best_core <= best_baseline * (1 + 1e-6)`, the median time ratio
+    `>= 2` and the median peak RSS (whole process, `/usr/bin/time %M`) no higher.
+  - Rounds interleaved (baseline, core, baseline, ...); load at the start and end of every round, the commit and
+    the binary's sha256 recorded.
 
 ## G5 — robustness
 
