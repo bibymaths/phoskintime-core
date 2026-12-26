@@ -491,8 +491,10 @@ impl Compiled {
             let g = h * tab.diag[s];
             self.implicit_stage(w, ts, g, s, tab, o)?;
             if let Some(sv) = w.stage_save.as_mut() {
-                for (i, &reg) in self.state_regs.iter().enumerate() {
-                    sv[s][i] = w.r[reg as usize];
+                let r = &w.r;
+                assert_eq!(sv[s].len(), self.state_regs.len(), "one saved stage value per state");
+                for (d, &reg) in sv[s].iter_mut().zip(&self.state_regs) {
+                    *d = r[reg as usize];
                 }
             }
         }
@@ -617,14 +619,11 @@ impl Compiled {
             }
         }
         let ig = 1.0 / g;
-        for i in 0..ns {
-            let yv = w.r[self.state_regs[i] as usize];
-            let rv = w.rr[i];
-            let mut kk = [0.0; W];
-            for q in 0..W {
-                kk[q] = (yv[q] - rv[q]) * ig;
-            }
-            w.k[s * ns + i] = kk;
+        // k_s = (Y_s - rr) / g per state: zipped slices (one bounds check per slice, not three per state)
+        let (r, rr) = (&w.r, &w.rr[..ns]);
+        for ((kk, &reg), rv) in w.k[s * ns..][..ns].iter_mut().zip(&self.state_regs[..ns]).zip(rr) {
+            let yv = r[reg as usize];
+            *kk = std::array::from_fn(|q| (yv[q] - rv[q]) * ig);
         }
         Ok(())
     }
