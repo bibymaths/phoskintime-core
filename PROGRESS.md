@@ -128,6 +128,15 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
   - Tried and reverted (bits identical, slower): the sweep's dr sum with the stages outside the states (+1.6% Ir
     at W = 8: the lane loop already vectorises and keeps the sum in registers); the lane Jacobian written in one
     pass with the not-own mask (-0.3% Ir but +2% pinned wall time, branch and branch-free; possibly layout).
+  - `a2d1aa7` pins the implicit stages' Newton paths first (newton_paths.rs: 4 invented models x 7 methods x 5
+    option sets at 1 and 4 lanes; every path of the 1- and 2-state blocks taken, counted with temporary counters:
+    convergence by tolerance and by contraction rate, new factors after slow convergence, fresh factors too slow,
+    a non-finite lane on old and on fresh factors, the exact linear solve, the step-size reset; mutation-checked).
+    The next commit gives the dense 1- and 2-state blocks their own Newton (`stage_block_dense`): values and
+    corrections in local arrays, the stage start read once, the register file and factors bound once per set of
+    factors (they were reloaded from `Work` after every block evaluation). One-state iteration 109 -> 59
+    instructions, two-state 168 -> 106. 2,035.4M -> 1,940.5M Ir (-4.7%); pinned median 0.931 -> 0.898 s (5 runs
+    each, load ~3). 88 starts identical; newton_paths and golden_bits unchanged.
   - `99ebbb2` (G5 failed-solve finding): a start whose final point cannot be evaluated, or has a non-finite cost,
     is `failed` whatever the optimizer reported (BLM called such a start converged). Test failed_start.rs (all
     five optimizers); no fit changes (88 starts identical, the same statuses). G5 stays fail.
