@@ -1,8 +1,8 @@
 //! Guard for the forward sensitivities' stage analyses (`stage_tan_zero` / `stage_const_tan` in `compile.rs`,
 //! `tangent_reads_stage` in `sens.rs`): a stage zeroes and restores only the tangent registers its tapes read before
-//! writing them, and the broadcast sweep's per-stage copy leaves out only the temporaries the stage writes before
-//! reading them. With `poison_stage_tangents` every tangent register and every such temporary is NaN before that,
-//! so any register an analysis misses would change the results; they must be the same bits as without. Random
+//! writing them, and the broadcast sweep's per-stage copy leaves out only registers the stage writes before reading
+//! them or does not read. With `poison_stage_tangents` every tangent register and every such register is NaN before
+//! that, so any register an analysis misses would change the results; they must be the same bits as without. Random
 //! invented models: several blocks, constant, time-varying and block-homed assignments, events on states and
 //! discrete variables, initial assignments to constants and states, some steady starts; `jacobian_lanes` (W = 1, 4,
 //! 8) and per-set `sensitivities::<4>`, KenCarp5 and Tsit5.

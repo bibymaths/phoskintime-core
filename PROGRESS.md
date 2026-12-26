@@ -110,7 +110,9 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
     `broadcast_regs.rs`). 88 starts identical after each.
   - The per-stage register copy of the broadcast sweep (`tangent_reads_stage`) copied 675 registers at k1s10, 604
     of them temporaries the stage's tangent tapes write before reading. Read-only analysis by subagents (Newton
-    loop, sweep, allocations, the copy) found it; the copy now leaves those out (71 registers), the poison hook
+    loop, sweep, allocations, the copy) found it; the copy now leaves those out (394 registers; written as 71 in
+    `d60deb0` and here, a miscount, corrected 2026-12-26: 71 was the analysis's count, the code kept 323 more, see
+    the entry below), the poison hook
     makes them NaN per stage and `stage_tangents.rs` (now also at W = 8) fails when a needed register is dropped
     (checked by two mutations: copy nothing; drop every 7th). 2,388.2M -> 2,314.1M Ir (-3.1%); pinned 1.036 ->
     0.983 s (fastest of 5, load ~5-6). 88 starts identical.
@@ -137,6 +139,14 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
     factors (they were reloaded from `Work` after every block evaluation). One-state iteration 109 -> 59
     instructions, two-state 168 -> 106. 2,035.4M -> 1,940.5M Ir (-4.7%); pinned median 0.931 -> 0.898 s (5 runs
     each, load ~3). 88 starts identical; newton_paths and golden_bits unchanged.
+  - The per-stage copy kept 394 registers at k1s10, not 71: 323 (4170-4492) are temporaries of `const_jvp` and
+    `time_jvp`, which a stage's tangent sequence never reads (the analysis subtracted the sequence's temporaries
+    from every tangent read instead of keeping what the sequence reads). Now copied: the run's own values (time,
+    states, discrete variables; a first version dropped a discrete variable the sequence does not read and the
+    poison test caught it, model seed 13) and what the sequence reads before writing: 71. stage_tangents poisons
+    the rest per stage (150 random models pass; dropping every 7th copied register fails both tests).
+    1,940.5M -> 1,854.8M Ir (-4.4%); pinned median 0.895 -> 0.829 s (-7.4%: 20 KB less written per stage).
+    88 starts identical.
   - `99ebbb2` (G5 failed-solve finding): a start whose final point cannot be evaluated, or has a non-finite cost,
     is `failed` whatever the optimizer reported (BLM called such a start converged). Test failed_start.rs (all
     five optimizers); no fit changes (88 starts identical, the same statuses). G5 stays fail.
