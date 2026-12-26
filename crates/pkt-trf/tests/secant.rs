@@ -100,3 +100,178 @@ fn updates_reach_the_same_optimum_with_fewer_evaluations() {
         assert!(s.njev < exact.njev, "secant {k}: {} evaluations, exact run {}", s.njev, exact.njev);
     }
 }
+
+// ---- the order of the solver's calls with updates on (686af99: a failed trial on an updated Jacobian) ----
+
+use pkt_trf::{least_squares_with_callback, Status};
+use std::cell::RefCell;
+use std::rc::Rc;
+
+/// One event of a run, in order: a residual evaluation (whether it succeeded, its cost), a Jacobian evaluation, the
+/// end of an outer iteration (the callback: the current point and its cost).
+#[derive(Debug, Clone)]
+enum Ev {
+    Res { ok: bool, cost: f64 },
+    Jac { x: Vec<f64> },
+    Iter { x: Vec<f64>, cost: f64 },
+}
+
+/// [`Decays`] that logs its calls into `log` and fails its `fail_at`-th residual evaluation (1-based).
+struct Logged {
+    inner: Decays,
+    log: Rc<RefCell<Vec<Ev>>>,
+    fail_at: Option<usize>,
+    res_calls: usize,
+}
+
+impl Problem for Logged {
+    fn m(&self) -> usize {
+        self.inner.m()
+    }
+    fn n(&self) -> usize {
+        self.inner.n()
+    }
+    fn residual(&mut self, x: &[f64], r: &mut [f64]) -> bool {
+        self.res_calls += 1;
+        self.inner.residual(x, r);
+        let ok = self.fail_at != Some(self.res_calls);
+        let cost = if ok { 0.5 * r.iter().map(|v| v * v).sum::<f64>() } else { f64::NAN };
+        self.log.borrow_mut().push(Ev::Res { ok, cost });
+        ok
+    }
+    fn jacobian(&mut self, x: &[f64], j: &mut [f64]) -> bool {
+        self.log.borrow_mut().push(Ev::Jac { x: x.to_vec() });
+        self.inner.jacobian(x, j)
+    }
+}
+
+/// What a log shows: trials that failed / were rejected while the Jacobian in use was an update, gtol checks that
+/// took an exact Jacobian after an update, and whether the run ended on an update.
+#[derive(Debug, Default)]
+struct Seen {
+    failed_on_update: usize,
+    rejected_on_update: usize,
+    refreshed_without_trial: usize,
+    ends_on_update: bool,
+}
+
+/// Walks a log and asserts the rule of `Options::secant`: after a trial that fails, or does not lower the cost,
+/// while the Jacobian in use is an update, the next evaluation is an exact Jacobian at the current point (not
+/// another trial). An accepted point with no Jacobian evaluated at it before its iteration ends has an update.
+fn check(log: &[Ev]) -> Seen {
+    let (Ev::Res { cost: c0, .. }, Ev::Jac { x: x0 }) = (&log[0], &log[1]) else { panic!("a run starts with f(x0), J(x0)") };
+    let (mut cur_x, mut cur_cost) = (x0.clone(), *c0);
+    let (mut updated, mut jac_since_iter, mut expect_jac) = (false, false, false);
+    let mut iter_since_trial = false;
+    let mut s = Seen::default();
+    for (k, ev) in log.iter().enumerate().skip(2) {
+        match ev {
+            Ev::Res { ok, cost } => {
+                assert!(!expect_jac, "event {k}: a trial after a failed or rejected one on an updated Jacobian, without an exact Jacobian first");
+                // `!(cost < cur_cost)`: NaN for a failed one
+                if updated && (!ok || !(*cost < cur_cost)) {
+                    expect_jac = true;
+                    if *ok {
+                        s.rejected_on_update += 1;
+                    } else {
+                        s.failed_on_update += 1;
+                    }
+                }
+                iter_since_trial = false;
+            }
+            Ev::Jac { x } => {
+                if expect_jac {
+                    assert_eq!(x, &cur_x, "event {k}: the exact Jacobian after a failed or rejected trial is at the current point");
+                } else if updated && iter_since_trial {
+                    // an exact one with no trial since the iteration ended: the gtol check's
+                    s.refreshed_without_trial += 1;
+                }
+                expect_jac = false;
+                updated = false;
+                jac_since_iter = true;
+            }
+            Ev::Iter { x, cost } => {
+                if x != &cur_x && !jac_since_iter {
+                    updated = true;
+                }
+                cur_x = x.clone();
+                cur_cost = *cost;
+                jac_since_iter = false;
+                iter_since_trial = true;
+            }
+        }
+    }
+    s.ends_on_update = updated;
+    s
+}
+
+fn logged_run(secant: usize, fail_at: Option<usize>, o: Options) -> (pkt_trf::Solution, Vec<Ev>) {
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let mut p = Logged { inner: decays(), log: log.clone(), fail_at, res_calls: 0 };
+    let o = Options { secant, ..o };
+    let lb = [0.0, 0.0, -5.0, 0.0, 0.0, -5.0];
+    let ub = [10.0, 10.0, 5.0, 10.0, 10.0, 5.0];
+    let l2 = log.clone();
+    let mut cb = move |it: &pkt_trf::Iterate| {
+        l2.borrow_mut().push(Ev::Iter { x: it.x.to_vec(), cost: it.cost });
+        false
+    };
+    let s = least_squares_with_callback(&mut p, &[1.0, 0.5, 0.0, 1.0, 1.0, 0.0], &lb, &ub, &o, &mut cb).expect("valid input");
+    let ev = log.borrow().clone();
+    (s, ev)
+}
+
+fn tight() -> Options {
+    Options { ftol: 1e-12, xtol: 1e-12, gtol: 1e-12, ..Options::default() }
+}
+
+#[test]
+fn a_failed_or_rejected_trial_on_an_update_takes_an_exact_jacobian_first() {
+    for k in [1, 2, 4] {
+        let (clean, _) = logged_run(k, None, tight());
+        let mut total = Seen::default();
+        // every residual evaluation after the start's, failed in turn (one per run)
+        for at in 2..=clean.nfev {
+            let (s, log) = logged_run(k, Some(at), tight());
+            assert!(s.status.success(), "secant {k}, failure at {at}: {:?}", s.status);
+            let seen = check(&log);
+            total.failed_on_update += seen.failed_on_update;
+            total.rejected_on_update += seen.rejected_on_update;
+        }
+        // the paths are exercised, not only allowed
+        assert!(total.failed_on_update > 0, "secant {k}: no failure fell on an updated Jacobian");
+        assert!(total.rejected_on_update > 0, "secant {k}: no rejected trial on an updated Jacobian");
+    }
+}
+
+#[test]
+fn without_updates_the_calls_are_the_exact_runs() {
+    for at in [None, Some(3), Some(5)] {
+        let (s, log) = logged_run(0, at, tight());
+        assert_eq!(s.secant_updates, 0);
+        let seen = check(&log);
+        assert_eq!((seen.failed_on_update, seen.rejected_on_update, seen.refreshed_without_trial), (0, 0, 0));
+        // every Jacobian at a point whose residuals were the last evaluated: after f(x0) or an accepted trial
+        for (k, ev) in log.iter().enumerate() {
+            if let Ev::Jac { .. } = ev {
+                assert!(matches!(log[k - 1], Ev::Res { ok: true, .. }), "event {k}: a Jacobian not right after its point's residuals");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_gtol_stop_is_on_an_exact_jacobian() {
+    // gtol the binding test; updates allowed in long runs
+    let o = Options { ftol: 1e-15, xtol: 1e-15, gtol: 1e-7, ..Options::default() };
+    let mut covered = 0;
+    for k in [1, 2, 4, 8] {
+        let (s, log) = logged_run(k, None, o.clone());
+        if s.status == Status::Gtol {
+            let seen = check(&log);
+            assert!(!seen.ends_on_update, "secant {k}: a gtol stop on an updated Jacobian");
+            covered += seen.refreshed_without_trial;
+        }
+    }
+    assert!(covered > 0, "no gtol check fell on an updated Jacobian");
+}
