@@ -428,3 +428,135 @@ fn wide_short_register_file_is_refused() {
     let mut r = vec![[1.0f64; 8]; 9];
     lanes::run::<8>(&t, &mut r);
 }
+
+/// A tape with heavy reuse for the wide code's value cache: fresh single-assignment temporaries above the `nin`
+/// inputs, each read many times, mostly soon (from the cache) and sometimes much later (after it was evicted, or
+/// after a call); interleaved with writes to the inputs (aliasing: d == a, registers overwritten and read again).
+/// `calls`: some operations the code calls the interpreter for. Returns the tape and its temporaries.
+fn reuse_tape(rng: &mut Rng, len: usize, nin: u32, calls: bool) -> (Vec<Ins>, Vec<u32>) {
+    let native = [TOp::Add, TOp::Sub, TOp::Mul, TOp::Div, TOp::Neg, TOp::Copy, TOp::Abs, TOp::Min, TOp::Max, TOp::Lt,
+        TOp::Eq, TOp::Select];
+    let called = [TOp::Exp, TOp::Pow, TOp::Sign, TOp::And];
+    let mut ins = Vec::with_capacity(len);
+    let mut temps: Vec<u32> = vec![];
+    let mut next = nin;
+    for _ in 0..len {
+        let op = if calls && rng.below(25) == 0 {
+            called[rng.below(called.len() as u64) as usize]
+        } else {
+            native[rng.below(native.len() as u64) as usize]
+        };
+        let mut pick = |temps: &[u32]| -> u32 {
+            let n = temps.len() as u64;
+            match rng.below(10) {
+                _ if n == 0 => rng.below(nin as u64) as u32,
+                0 => rng.below(nin as u64) as u32,
+                1 => temps[rng.below(n) as usize],                         // anywhere back
+                _ => temps[(n - 1 - rng.below(n.min(6))) as usize],       // one of the last six
+            }
+        };
+        let (a, b, c) = (pick(&temps), pick(&temps), pick(&temps));
+        let d = if rng.below(5) == 0 {
+            // an input: overwritten, maybe its own operand
+            if rng.below(3) == 0 { a.min(nin - 1) } else { rng.below(nin as u64) as u32 }
+        } else {
+            next += 1;
+            temps.push(next - 1);
+            next - 1
+        };
+        ins.push(Ins { op, d, a, b, c });
+    }
+    (ins, temps)
+}
+
+/// The wide code on tapes with heavy reuse (`reuse_tape`) against the AVX2 interpreter at `W` lanes: without
+/// private temporaries every register bit for bit; with them every other register bit for bit, and each private one
+/// either the interpreter's bits or its bits before the run (the code may leave it unstored). Returns how many
+/// private registers the code left unstored.
+fn check_reuse<const W: usize>(ins: &[Ins], private: &[u32], nreg: usize, rng: &mut Rng, n: &mut Count) -> usize {
+    let r0: Vec<[f64; W]> = (0..nreg).map(|_| std::array::from_fn(|_| rng.value())).collect();
+    let mut t = Tape::with_private(ins.to_vec(), private.iter().copied());
+    jit::compile_wide(&mut [&mut t]).expect("compiles");
+    assert!(t.has_wide(W));
+    let (mut rj, mut ri) = (r0.clone(), r0.clone());
+    lanes::run::<W>(&t, &mut rj);
+    lanes::eval::<W>(&t, &mut ri);
+    let mut left = 0;
+    for (k, (x, y)) in rj.iter().zip(&ri).enumerate() {
+        let same = x.iter().zip(y).all(|(x, y)| x.to_bits() == y.to_bits());
+        if t.private().binary_search(&(k as u32)).is_ok() {
+            // per group of four lanes (one vector register): stored or not
+            for g in 0..W / 4 {
+                let q = 4 * g..4 * g + 4;
+                let same = x[q.clone()].iter().zip(&y[q.clone()]).all(|(x, y)| x.to_bits() == y.to_bits());
+                let old = x[q.clone()].iter().zip(&r0[k][q]).all(|(x, y)| x.to_bits() == y.to_bits());
+                assert!(same || old, "{W} lanes, private register {k}: neither the interpreter's bits nor the old ones");
+            }
+            left += usize::from(!same);
+        } else {
+            assert!(
+                same,
+                "{W} lanes, register {k}: code {x:?} vs interpreter {y:?}; last write {:?} ({} instructions, {} private)",
+                t.iter().rev().find(|i| i.d as usize == k),
+                t.len(),
+                t.private().len()
+            );
+        }
+        n.values += W;
+    }
+    left
+}
+
+#[test]
+fn wide_code_with_heavy_reuse_and_private_temporaries_matches_the_interpreter() {
+    if !lanes::has_avx2() {
+        return;
+    }
+    let mut rng = Rng(77);
+    let mut n = Count::default();
+    let (mut left, mut private) = (0, 0);
+    for round in 0..240 {
+        let len = [5, 40, 200, 1500][round % 4] + rng.below(30) as usize;
+        let nin = 4 + rng.below(30) as u32;
+        let (ins, temps) = reuse_tape(&mut rng, len, nin, round % 3 != 0);
+        let nreg = lanes_regs(&ins);
+        // no private registers: the cache alone, every register compared
+        check_reuse::<8>(&ins, &[], nreg, &mut rng, &mut n);
+        check_reuse::<16>(&ins, &[], nreg, &mut rng, &mut n);
+        // the temporaries private, and some inputs claimed private (read before written, or written twice: refused)
+        let mut cand = temps.clone();
+        cand.extend((0..nin).filter(|_| rng.below(2) == 0));
+        let t = Tape::with_private(ins.clone(), cand.iter().copied());
+        // kept: written once, read only after that write
+        for &r in t.private() {
+            let w: Vec<usize> = (0..ins.len()).filter(|&k| ins[k].d == r).collect();
+            let first_read = ins.iter().position(|i| [i.a, i.b, i.c].contains(&r));
+            assert!(w.len() == 1 && first_read.is_none_or(|f| f > w[0]), "register {r} kept as private");
+        }
+        assert!(temps.iter().all(|r| t.private().contains(r)), "a temporary refused");
+        private += t.private().len() * 2;
+        left += check_reuse::<8>(&ins, &cand, nreg, &mut rng, &mut n);
+        left += check_reuse::<16>(&ins, &cand, nreg, &mut rng, &mut n);
+    }
+    // the code does leave private temporaries unstored (else this test checks nothing of that path)
+    assert!(left > private / 4, "{left} of {private} private registers left unstored");
+    eprintln!("{} register values compared; {left} of {private} private registers left unstored", n.values);
+}
+
+fn lanes_regs(ins: &[Ins]) -> usize {
+    pkt_kernels::tape::regs_used(ins)
+}
+
+#[test]
+fn private_temporaries_are_checked() {
+    let ins = vec![
+        Ins { op: TOp::Add, d: 3, a: 0, b: 1, c: 1 }, // 3 written, then read
+        Ins { op: TOp::Mul, d: 4, a: 3, b: 4, c: 4 }, // 4 read before (by) its write
+        Ins { op: TOp::Add, d: 5, a: 3, b: 3, c: 3 },
+        Ins { op: TOp::Add, d: 5, a: 5, b: 0, c: 0 }, // 5 written twice
+        Ins { op: TOp::Neg, d: 6, a: 2, b: 2, c: 2 }, // 6 written once, never read: private
+    ];
+    let t = Tape::with_private(ins.clone(), [6, 5, 4, 3, 3, 9, 0]);
+    assert_eq!(t.private(), &[3, 6]);
+    assert!(Tape::new(ins).private().is_empty());
+}

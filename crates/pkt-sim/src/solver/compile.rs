@@ -744,7 +744,9 @@ impl Compiled {
             state_regs.iter().chain(&assign_regs).chain(&const_regs).chain(&discrete_regs).copied().collect();
         // forward-mode tapes: the tangent instructions only (the primal tape they differentiate is not repeated: every
         // caller has evaluated it at the same registers first, see `sens.rs`)
-        let jvp = |regs: &mut Regs, tape: &[Ins], skip: &HashSet<u32>, outs: &[u32]| -> Vec<Ins> {
+        // Each is a tape with private temporaries (`Tape::with_private`): the tangent work's temporaries are fresh
+        // registers of its builder, read by nothing but that tape (its outputs are stored into tangent registers)
+        let jvp = |regs: &mut Regs, tape: &[Ins], skip: &HashSet<u32>, outs: &[u32]| -> Tape {
             let mut b = Builder::new(regs);
             b.ins = tape.to_vec();
             let n = b.ins.len();
@@ -757,13 +759,13 @@ impl Compiled {
                 b.store(tan_of[&o], src);
             }
             b.ins.drain(0..n);
-            b.finish()
+            b.finish_private()
         };
         for (bp, blk) in blocks.iter_mut().enumerate() {
             let own: HashSet<u32> = blk.sreg.iter().copied().collect();
-            blk.val_jvp = jvp(&mut regs, &blk.inner_val, &own, &blk.freg).into();
+            blk.val_jvp = jvp(&mut regs, &blk.inner_val, &own, &blk.freg);
             let homed: Vec<u32> = a_order.iter().filter(|&&i| home[i] == Some(bp)).map(|&i| assign_regs[i]).collect();
-            blk.post_jvp = jvp(&mut regs, &blk.post, &HashSet::new(), &homed).into();
+            blk.post_jvp = jvp(&mut regs, &blk.post, &HashSet::new(), &homed);
         }
         let time_primal: Vec<Ins> = const_tape.iter().chain(&time_tape).copied().collect();
         let time_jvp = jvp(&mut regs, &time_primal, &HashSet::new(), &time_assign);
@@ -792,13 +794,13 @@ impl Compiled {
                 b.store(tan_of[&o], src);
             }
             b.ins.drain(0..n);
-            (b.finish(), zeros)
+            (b.finish_private(), zeros)
         };
         let time_var_jvp = jvp(&mut regs, &time_tape, &const_zero_tan, &time_var_assign);
         let const_tan_regs: Vec<u32> = const_assign_regs.iter().map(|r| tan_of[r]).collect();
         for ev in events.iter_mut() {
             let outs: Vec<u32> = ev.assign.iter().map(|&(_, v)| v).collect();
-            ev.value_jvp = jvp(&mut regs, &ev.value_tape, &HashSet::new(), &outs).into();
+            ev.value_jvp = jvp(&mut regs, &ev.value_tape, &HashSet::new(), &outs);
         }
         // initial values: only the constants carry tangents (states and rules read here are the t0 values)
         let not_const: HashSet<u32> = state_regs.iter().chain(&assign_regs).chain(&discrete_regs).copied().collect();
@@ -811,7 +813,7 @@ impl Compiled {
         let init_jvp = jvp(&mut regs, &init_tape, &not_const, &init_outs);
         // the tangents of the constants the initial assignments set, from the states' tangents (the rest iteration)
         let rest_ia_jvp = if rest_ia_tape.is_empty() {
-            vec![]
+            Tape::default()
         } else {
             let skip: HashSet<u32> = assign_regs.iter().chain(&discrete_regs).copied().collect();
             jvp(&mut regs, &rest_ia_tape, &skip, &ia_target_regs)
@@ -982,20 +984,20 @@ impl Compiled {
             init_adj: init_adj.into(),
             tan,
             tan_regs,
-            time_jvp: time_jvp.into(),
-            const_jvp: const_jvp.into(),
-            time_var_jvp: time_var_jvp.into(),
+            time_jvp,
+            const_jvp,
+            time_var_jvp,
             const_tan_regs,
             stage_tan_zero,
             stage_const_tan,
             tangent_reads: Vec::new(),
             tangent_reads_stage: Vec::new(),
             stage_tan_not_copied: Vec::new(),
-            init_jvp: init_jvp.into(),
+            init_jvp,
             ia_const_regs,
             ia_target_regs,
             rest_ia_tape: rest_ia_tape.into(),
-            rest_ia_jvp: rest_ia_jvp.into(),
+            rest_ia_jvp,
             max_block,
             block_of_state,
             const_reads_blocks,
