@@ -475,6 +475,7 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
   20-start fit pinned, forced-alignment builds: median 15.94 -> 14.60 s (−8.4%); x, cost and counts identical on tf,
   k1s10, k1 and k1 combinatorial (80 starts); k1s10 unchanged (one sweep reaches every block). Mutation: without the
   zeroing three sensitivity tests fail (adjoints.rs). The BDF sweep is unchanged.
+- G4 rerun at `fbc0658` (after both changes): **3.57×** (median 15.13 s vs 53.97 s), was 2.74×.
 - Performance targets (owner, 2026-12-26; they replace "micro-optimise to milli, micro, nanoseconds"):
   1. G4 measured end to end on the real model families (load, all starts, results) against the v0.7.4 reference
      path, RSS no higher: 2x is the contract floor (ACCEPTANCE.md), 10x the stretch. First: measure G4.
