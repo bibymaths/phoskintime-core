@@ -102,6 +102,18 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
     JIT=0, PORTABLE=1, k1 saturation). Harness review (high): one important finding, fixed in the next commit
     (another thread's first query could cache an answer of the old switch just after a `force_portable`; now
     the cache is written only over 0 or by `force_portable` itself; 2,481.6M Ir, bits unchanged).
+  - `c064e0e` no zero fill of buffers written in full (the lane Jacobian's `d`, the residual Jacobian's
+    measurement rows): 2,481.6M -> 2,446.2M Ir (memset 56.4M -> 12.0M). `2d83b0a` the sweep's J x dr update as
+    one array per entry (8 scalar multiply-adds -> 2 + 2 AVX2): -> 2,397.1M. `204e63e` the per-stage copy checks
+    its register list once per sweep: -> 2,388.2M. Harness review (high) of the three: one important finding (the
+    bound in usize could wrap to 0 for register u32::MAX on wasm32), fixed in `c543e2a` (u64; test
+    `broadcast_regs.rs`). 88 starts identical after each.
+  - The per-stage register copy of the broadcast sweep (`tangent_reads_stage`) copied 675 registers at k1s10, 604
+    of them temporaries the stage's tangent tapes write before reading. Read-only analysis by subagents (Newton
+    loop, sweep, allocations, the copy) found it; the copy now leaves those out (71 registers), the poison hook
+    makes them NaN per stage and `stage_tangents.rs` (now also at W = 8) fails when a needed register is dropped
+    (checked by two mutations: copy nothing; drop every 7th). 2,388.2M -> 2,314.1M Ir (-3.1%); pinned 1.036 ->
+    0.983 s (fastest of 5, load ~5-6). 88 starts identical.
   - Review of 3eb237c..a87690f (2026-12-25): no high or medium finding; bits and every new unsafe precondition
     verified. Its low points done in `8c9fc30` (N bound of the small LU, JIT doc and dead shims, `lanes::runs_code`
     tested by `jit_switch`, MAX_PRED pinned, factor_dense assert; Ir unchanged) and `ff89323` (golden bit hashes,

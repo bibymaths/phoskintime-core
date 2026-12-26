@@ -1,10 +1,11 @@
-//! Guard for the forward sensitivities' stage analysis (`stage_tan_zero` / `stage_const_tan` in `compile.rs`): a
-//! stage zeroes and restores only the tangent registers its tapes read before writing them. With
-//! `poison_stage_tangents` every tangent register is NaN before that, so any register the analysis misses would
-//! change the results; they must be the same bits as without. Random invented models: several blocks, constant,
-//! time-varying and block-homed assignments, events on states and discrete variables, initial assignments to
-//! constants and states, some steady starts; `jacobian_lanes` (W = 1, 4) and per-set `sensitivities::<4>`,
-//! KenCarp5 and Tsit5.
+//! Guard for the forward sensitivities' stage analyses (`stage_tan_zero` / `stage_const_tan` in `compile.rs`,
+//! `tangent_reads_stage` in `sens.rs`): a stage zeroes and restores only the tangent registers its tapes read before
+//! writing them, and the broadcast sweep's per-stage copy leaves out only the temporaries the stage writes before
+//! reading them. With `poison_stage_tangents` every tangent register and every such temporary is NaN before that,
+//! so any register an analysis misses would change the results; they must be the same bits as without. Random
+//! invented models: several blocks, constant, time-varying and block-homed assignments, events on states and
+//! discrete variables, initial assignments to constants and states, some steady starts; `jacobian_lanes` (W = 1, 4,
+//! 8) and per-set `sensitivities::<4>`, KenCarp5 and Tsit5.
 use pkt_sim::integrate::rk::Method;
 use pkt_sim::sens::poison_stage_tangents;
 use pkt_sim::solver::{Compiled, SimOptions};
@@ -140,6 +141,16 @@ fn runs(c: &Compiled) -> Vec<String> {
                 out.push(format!("{m:?} j4 {h:x}"));
             }
             Err(e) => out.push(format!("{m:?} j4 {e}")),
+        }
+        // W = 8: the width of the fits' Jacobians (the AVX2 instance where available)
+        let mut h = 0u64;
+        match c.jacobian_lanes::<8>(&cv, &which, &times, &sel, &o) {
+            Ok((v, d)) => {
+                v.iter().flatten().for_each(|&x| hash(&mut h, x));
+                d.iter().flatten().flatten().for_each(|&x| hash(&mut h, x));
+                out.push(format!("{m:?} j8 {h:x}"));
+            }
+            Err(e) => out.push(format!("{m:?} j8 {e}")),
         }
         let cs: Vec<[f64; 4]> = cv.iter().map(|&v| [v, v * 1.1, v * 0.8, v * 1.3]).collect();
         let mut h = 0u64;
