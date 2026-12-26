@@ -173,12 +173,20 @@ def part_g1(a) -> int:
     for build in builds:
         print(f"G1 with build {build}: {len(G1_PARTS)} parts started", flush=True)
     done = {}
-    for build, name, cmd, t0, p, log in procs:
-        rc = p.wait()
-        log.close()
-        done.setdefault(build, {})[name] = {"exit": rc, "seconds": time.time() - t0,
-                                            "command": " ".join(["python -I", *cmd[2:]])}
-        print(f"{build} {name}: exit {rc} ({time.time() - t0:.0f} s)", flush=True)
+    left = list(procs)
+    while left:  # each part's time at its own end (not when the loop reaches it)
+        for item in list(left):
+            build, name, cmd, t0, p, log = item
+            rc = p.poll()
+            if rc is None:
+                continue
+            log.close()
+            left.remove(item)
+            done.setdefault(build, {})[name] = {"exit": rc, "seconds": time.time() - t0,
+                                                "command": " ".join(["python -I", *cmd[2:]])}
+            print(f"{build} {name}: exit {rc} ({time.time() - t0:.0f} s)", flush=True)
+        if left:
+            time.sleep(5)
     for build, parts in done.items():
         (work / "g1" / build / "summary.json").write_text(json.dumps(
             {"build": build, "env": {k: v for k, v in BUILDS[build].items()}, "bin": bin_info(Path(a.bin_dir)),
