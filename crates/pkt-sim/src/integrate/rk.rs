@@ -532,33 +532,29 @@ impl Compiled {
         }
         let mut e2 = [0.0f64; W];
         let mut e3 = [0.0f64; W];
+        // e = sum_l err_l k_l and f3 = sum_l err3_l k_l per state, from 0, the stages outside the states (each
+        // state's terms in stage order: the same sums as state by state); then the norms in state order
+        let (e, f3) = w.ee[..2 * ns].split_at_mut(ns);
+        for (sum, coef) in [(&mut *e, &tab.err), (&mut *f3, &tab.err3)] {
+            sum.fill([0.0; W]);
+            for (l, &el) in coef.iter().enumerate() {
+                if el == 0.0 {
+                    continue;
+                }
+                for (x, kl) in sum.iter_mut().zip(&w.k[l * ns..][..ns]) {
+                    for q in 0..W {
+                        x[q] += el * kl[q];
+                    }
+                }
+            }
+        }
         for i in 0..ns {
             let yn = w.r[self.state_regs[i] as usize];
-            let mut e = [0.0f64; W];
-            for (l, &el) in tab.err.iter().enumerate() {
-                if el == 0.0 {
-                    continue;
-                }
-                let kl = w.k[l * ns + i];
-                for q in 0..W {
-                    e[q] += el * kl[q];
-                }
-            }
-            let mut f3 = [0.0f64; W];
-            for (l, &el) in tab.err3.iter().enumerate() {
-                if el == 0.0 {
-                    continue;
-                }
-                let kl = w.k[l * ns + i];
-                for q in 0..W {
-                    f3[q] += el * kl[q];
-                }
-            }
             for q in 0..W {
                 let sc = o.atol + o.rtol * w.y[i][q].abs().max(yn[q].abs());
-                let x = e[q] * h / sc;
+                let x = e[i][q] * h / sc;
                 e2[q] += x * x;
-                let x3 = f3[q] * h / sc;
+                let x3 = f3[i][q] * h / sc;
                 e3[q] += x3 * x3;
             }
         }
