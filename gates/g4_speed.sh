@@ -12,6 +12,8 @@
 # gates/g4_score.py scores every start of every round with PhosKinTime's objective at rtol = atol = 1e-10 and writes
 # the verdict. Outputs under runs/g4/<name>/ (or $G4_WORK); the run folder is only read (the baseline gets a copy).
 # The binary (PKTCORE_FIT, default target/release/pktcore-fit) is copied first, so a rebuild changes nothing.
+# G4_EXP_TOL=<t> (an experiment, not the G4 protocol: the folder gets an EXPERIMENT file): both sides run with
+# ftol = xtol = gtol = t instead of the run's settings.
 set -u
 RUN=$(realpath "$1"); NAME=$2; ROUNDS=${3:-5}; CPU=${4:-40}
 ROOT=$(cd "$(dirname "$0")/.." && pwd); cd "$ROOT"
@@ -33,13 +35,18 @@ else timed() { o=$1; shift; python3 gates/rtime.py -o "$o" -- "$@"; }; TIMER="ga
 echo "$TIMER" > "$W/timer"
 load() { echo "$1 $(cut -d' ' -f1-3 /proc/loadavg)" >> "$D/load"; }
 STARTS=$(seq -s' ' 0 19)
+BTOL=(); CTOL=()
+if [ -n "${G4_EXP_TOL:-}" ]; then
+  BTOL=(--tol "$G4_EXP_TOL"); CTOL=(--ftol "$G4_EXP_TOL" --xtol "$G4_EXP_TOL" --gtol "$G4_EXP_TOL")
+  echo "experiment, not the G4 protocol: ftol = xtol = gtol = $G4_EXP_TOL on both sides" > "$W/EXPERIMENT"
+fi
 log "start $RUN rounds $ROUNDS cpu $CPU"
 for r in $(seq 1 "$ROUNDS"); do
   D=$W/round_$r; mkdir -p "$D"; : > "$D/load"
   load base_before
   # shellcheck disable=SC2086 # STARTS is a list of words
   timed "$D/base.time" taskset -c "$CPU" .ref-env-074/bin/python -I bench/baseline_scipy.py \
-    --run-dir "$REF" --starts $STARTS --cores 1 --timings 0 --no-score --out "$D/base.json" > "$D/base.log" 2>&1
+    --run-dir "$REF" --starts $STARTS --cores 1 --timings 0 --no-score "${BTOL[@]}" --out "$D/base.json" > "$D/base.log" 2>&1
   log "round $r baseline $? $(cat "$D/base.time" | tail -1)"; load base_after
   load core_before
   timed "$D/import.time" taskset -c "$CPU" .ref-env-074/bin/python -I -c "
@@ -48,7 +55,7 @@ from phoskintime_core.petab_import import main
 raise SystemExit(main(['$RUN/problem/petab_v1', '$D/problem.json']))" > "$D/import.log" 2>&1
   log "round $r import $? $(cat "$D/import.time" | tail -1)"
   timed "$D/fit.time" taskset -c "$CPU" "$BIN" fit "$D/problem.json" \
-    --sbmlsim-runs "$RUN/optimization/sbmlsim_runs" --threads 1 > "$D/core.json" 2> "$D/core.err"
+    --sbmlsim-runs "$RUN/optimization/sbmlsim_runs" --threads 1 "${CTOL[@]}" > "$D/core.json" 2> "$D/core.err"
   log "round $r core fit $? $(cat "$D/fit.time" | tail -1)"; load core_after
 done
 PYTHONPATH=python .ref-env-074/bin/python gates/g4_score.py --work "$W" --run-copy "$REF" --rounds "$ROUNDS" \

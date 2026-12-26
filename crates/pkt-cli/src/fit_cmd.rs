@@ -74,6 +74,8 @@ fn options(args: &[String]) -> SimOptions {
         rtol: f("--rtol", 1e-8),
         atol: f("--atol", 1e-8),
         method: arg(args, "--method").map(|m| Method::from_name(m).expect("method")).unwrap_or(Method::KenCarp5), // fit default (owner, 2026-12-24)
+        // the implicit stages' Newton test on the scaled correction (an experiment option; the default stays)
+        newton_tol: f("--newton-tol", SimOptions::default().newton_tol),
         ..Default::default()
     }
 }
@@ -176,7 +178,7 @@ pub fn main(args: Vec<String>) {
                 "{}",
                 json!({"starts": rows, "optima": optima, "unconverged_starts": unconverged, "wall_seconds": wall, "threads": threads, "rtol": o.rtol, "atol": o.atol,
                        "method": o.method.name(), "optimizer": fo.optimizer.name(), "ptrf_structure": fo.ptrf_structure.name(), "jit": pktcore::jit::enabled(), "portable": pktcore::lanes::portable_forced(),
-                       "ftol": fo.ftol, "xtol": fo.xtol, "gtol": fo.gtol,
+                       "ftol": fo.ftol, "xtol": fo.xtol, "gtol": fo.gtol, "newton_tol": o.newton_tol,
                        "max_nfev": if fo.max_nfev > 0 { fo.max_nfev } else { 100 * p.n_x() as u64 },
                        "ids": p.est.iter().map(|&i| p.params[i].id.clone()).collect::<Vec<_>>()})
             );

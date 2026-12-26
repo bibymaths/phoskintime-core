@@ -241,6 +241,8 @@ def main(argv=None) -> int:
     ap.add_argument("--no-score", action="store_true",
                     help="Do not score the fits with PhosKinTime's objective (G4: scoring is not timed).")
     ap.add_argument("--max-nfev", type=int, default=None, help="Override (default: lsq_options' budget).")
+    ap.add_argument("--tol", type=float, default=None,
+                    help="Override ftol = xtol = gtol (an experiment; default: lsq_options' fit_tolerance).")
     ap.add_argument("--reference-seconds", type=float, default=None,
                     help="Also run the reference engine's fit (sbmlsim-core TRF, the shipped fit) from the same "
                          "starts, capped at this many seconds (0: no cap).")
@@ -281,6 +283,8 @@ def _benchmark(bj, ctx: dict, args, argv, m0: dict, times: dict) -> int:
     lopts = fs.lsq_options(ctx["eff"], n_par)
     if args.max_nfev:
         lopts["max_nfev"] = int(args.max_nfev)
+    if args.tol is not None:
+        lopts.update(ftol=args.tol, xtol=args.tol, gtol=args.tol)
     starts_all = problem.start_values(ctx["n_starts"], ctx["ropts"]["algorithm"], ctx["ropts"]["sampling"],
                                       seed=ctx["seed"])
     x_of = {k: np.asarray(problem.to_scale(np.asarray(v, float)), float) for k, v in enumerate(starts_all)}
