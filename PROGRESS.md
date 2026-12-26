@@ -476,6 +476,12 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
   k1s10, k1 and k1 combinatorial (80 starts); k1s10 unchanged (one sweep reaches every block). Mutation: without the
   zeroing three sensitivity tests fail (adjoints.rs). The BDF sweep is unchanged.
 - G4 rerun at `fbc0658` (after both changes): **3.57×** (median 15.13 s vs 53.97 s), was 2.74×.
+- 2026-12-26 (plan after the research report, items 1+2 as one change): a skipped block zeroes only the registers a
+  later block of the stage reads (its tapes' operands, its rates' tangents), not every register it writes; the stage
+  sums are kept per direction and computed, like the end-of-step S update, over the states the direction reaches
+  only (the others' S, sums and dk stay the zeros they start as). tf 20-start fit, forced-alignment builds, pinned:
+  median 14.57 -> 13.46 s (−7.6%); x, cost and counts identical on tf, k1s10, k1, k1 combinatorial (80 starts);
+  pkt-sim 86 tests with and without the JIT.
 - Speed-up candidates after `7c5b79a` (inspection 2026-12-26; tf one-start callgrind 3,195M Ir: sweep ~64% of a
   fit, forward runs ~26%, pkt-trf ~1.5%, setup ~0.5% of a 20-start process; G4 import 0.6 s = 4%, 0.38 s of it
   loading libsbml). Predictions are estimates, none measured:

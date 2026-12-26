@@ -970,9 +970,17 @@ impl Compiled {
 
     /// Per direction of a sweep and per block: whether no constant of the direction's lanes reaches the block, i.e.
     /// no register the block's tangent work writes (its value and post tangent tapes' destinations, its states'
-    /// tangents) is in the union of their supports ([`direction_supports`](Self::direction_supports)); with the
-    /// sorted list of those registers per block. A constant without a support reaches every block.
-    fn unreached_blocks<const W: usize>(&self, dirs: &[Seeds<W>], stan: &[Vec<u32>]) -> (Vec<Vec<bool>>, Vec<Vec<u32>>) {
+    /// tangents) is in the union of their supports ([`direction_supports`](Self::direction_supports)); with, per
+    /// block, the sorted registers of those a skipped block writes zeros to: the ones a later block of the stage reads
+    /// (its tangent tapes' operands, its rates' tangents `ftan`). Every other one is not read again before a stage's
+    /// seeding (`seed_tan_stage`: a register a block reads before the stage writes it is zeroed there). A constant
+    /// without a support reaches every block.
+    fn unreached_blocks<const W: usize>(
+        &self,
+        dirs: &[Seeds<W>],
+        stan: &[Vec<u32>],
+        ftan: &[Vec<u32>],
+    ) -> (Vec<Vec<bool>>, Vec<Vec<u32>>) {
         let nb = self.blocks.len();
         let dests: Vec<Vec<u32>> = self
             .blocks
@@ -1004,7 +1012,16 @@ impl Compiled {
                 dests.iter().map(|ds| !ds.iter().any(|&r| mark[r as usize])).collect()
             })
             .collect();
-        (skip, dests)
+        // the registers read by the blocks after each block (in stage order), built from the last block back
+        let mut later: std::collections::HashSet<u32> = std::collections::HashSet::new();
+        let mut zero: Vec<Vec<u32>> = vec![Vec::new(); nb];
+        for bi in (0..nb).rev() {
+            zero[bi] = dests[bi].iter().copied().filter(|r| later.contains(r)).collect();
+            let b = &self.blocks[bi];
+            later.extend(b.val_jvp.iter().chain(b.post_jvp.iter()).flat_map(|i| [i.a, i.b, i.c]));
+            later.extend(ftan[bi].iter().copied());
+        }
+        (skip, zero)
     }
 
     /// Structural support of each constant's forward-sensitivity direction: the tangent registers that can be
@@ -1511,7 +1528,6 @@ impl Compiled {
         };
         let mut vals1: Vec<Vec<[f64; 1]>> = self.blocks.iter().map(|b| vec![[0.0; 1]; b.jent.len()]).collect();
         let (mut scratch, mut col) = (vec![], vec![]);
-        let mut dr: Vec<[f64; W]> = vec![[0.0; W]; ns];
         let mut rhs_buf: Vec<[f64; W]> = vec![[0.0; W]; self.blocks.iter().map(|b| b.states.len()).max().unwrap_or(0)];
         let ones: Vec<Vec<f64>> = self.blocks.iter().map(|b| vec![1.0; b.states.len()]).collect();
         // the Runge-Kutta buffers, allocated here (the allocation order of the Runge-Kutta sweep before BDF had one,
@@ -1584,7 +1600,20 @@ impl Compiled {
         let Some(tab) = tab else { unreachable!("checked against MS above") };
         // per direction and block: none of the direction's constants reaches the block's tangent work, so its
         // tangents are exact zeros (finite coefficients) and the stage writes those zeros instead of computing them
-        let (unreached, block_dests) = self.unreached_blocks(dirs, &stan);
+        let (unreached, block_zero) = self.unreached_blocks(dirs, &stan, &ftan);
+        // per direction, the states of the blocks it reaches (sorted): every other state's S, stage sum and dk stay
+        // the zeros they start as (no work of the direction writes them), so the sums and updates skip them
+        let reached: Vec<Vec<usize>> = unreached
+            .iter()
+            .map(|u| {
+                let mut v: Vec<usize> =
+                    self.blocks.iter().zip(u).filter(|&(_, &un)| !un).flat_map(|(b, _)| b.states.iter().copied()).collect();
+                v.sort_unstable();
+                v
+            })
+            .collect();
+        // the stage sums per direction, so the skipped states keep their zeros
+        let mut drs: Vec<Vec<[f64; W]>> = vec![vec![[0.0; W]; ns]; np];
         // b is the last row of A, bit for bit: S + h Σ b dk is the last stage's dr + g dk (the same sum, the same
         // order), so the step's new S is taken from the last stage instead of summed again
         let last_is_new = tab.stiffly_accurate
@@ -1672,15 +1701,16 @@ impl Compiled {
                     // dr = S + h Σ a dk: per state the terms in stage order, the sum kept in registers
                     offs.clear();
                     offs.extend(coef.iter().map(|&(l, a)| (dk_at(l, d), a)));
-                    for (i, (x, s0)) in dr.iter_mut().zip(&s[d]).enumerate() {
-                        let mut v = *s0;
+                    let dr = &mut drs[d];
+                    for &i in &reached[d] {
+                        let mut v = s[d][i];
                         for &(o, a) in &offs {
                             let y = dk[o + i];
                             for q in 0..W {
                                 v[q] += a * y[q];
                             }
                         }
-                        *x = v;
+                        dr[i] = v;
                     }
                     self.seed_tan_stage(&mut w, &dirs[d], &sd[d]);
                     for (&r, v) in self.stage_const_tan.iter().zip(&const_tan[d]) {
@@ -1692,13 +1722,10 @@ impl Compiled {
                     let dks = &mut dk[dk_at(st, d)..][..ns];
                     for (bi, blk) in self.blocks.iter().enumerate() {
                         if unreached[d][bi] {
-                            // what the block's tangent work would write: zeros (other directions share the
-                            // register file within the stage); dk zero; S unchanged (dr + g 0 = dr of zeros)
-                            for &r in &block_dests[bi] {
+                            // what the block's tangent work would write, where a later block reads it: zeros
+                            // (other directions share the register file within the stage); dk and S keep their zeros
+                            for &r in &block_zero[bi] {
                                 w.r[r as usize] = [0.0; W];
-                            }
-                            for &sidx in &blk.states {
-                                dks[sidx] = [0.0; W];
                             }
                             continue;
                         }
@@ -1748,12 +1775,13 @@ impl Compiled {
                 coef.extend((0..tab.s).map(|st| (st, h * tab.b[st])).filter(|&(_, b)| b != 0.0));
             }
             for d in 0..np {
-                // S += h Σ b dk, the terms in stage order as the stage sums
+                // S += h Σ b dk, the terms in stage order as the stage sums (the reached states: `reached`)
                 for &(st, b) in &coef {
                     let y = &dk[dk_at(st, d)..][..ns];
-                    for (x, y) in s[d].iter_mut().zip(y) {
+                    for &i in &reached[d] {
+                        let x = &mut s[d][i];
                         for q in 0..W {
-                            x[q] += b * y[q];
+                            x[q] += b * y[i][q];
                         }
                     }
                 }
