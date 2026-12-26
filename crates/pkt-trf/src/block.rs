@@ -397,24 +397,25 @@ impl BlockFactor {
         let n4 = n & !3;
         for i in 0..m {
             let row = &jac[i * n..(i + 1) * n];
-            let mut j = 0;
-            while j < n4 {
-                let b = [row[j].to_bits(), row[j + 1].to_bits(), row[j + 2].to_bits(), row[j + 3].to_bits()];
+            for (c, (ch, dc)) in row[..n4].as_chunks::<4>().0.iter().zip(d[..n4].as_chunks::<4>().0).enumerate() {
+                let b = [ch[0].to_bits(), ch[1].to_bits(), ch[2].to_bits(), ch[3].to_bits()];
+                // four ±0 (most chunks of a sparse Jacobian): finite, and no product to keep
+                if (b[0] | b[1] | b[2] | b[3]) << 1 == 0 {
+                    continue;
+                }
                 let e = (b[0] & EXP).max(b[1] & EXP).max(b[2] & EXP).max(b[3] & EXP);
                 if e == EXP {
                     return Err(Outcome::NonFiniteInput);
                 }
-                if (b[0] | b[1] | b[2] | b[3]) << 1 != 0 {
-                    for t in j..j + 4 {
-                        let v = row[t] * d[t];
-                        if v != 0.0 {
-                            self.cols.push(t as u32);
-                            self.vals.push(v);
-                            self.colcount[t] += 1;
-                        }
+                let j = 4 * c;
+                for (t, (&x, &dt)) in ch.iter().zip(dc).enumerate() {
+                    let v = x * dt;
+                    if v != 0.0 {
+                        self.cols.push((j + t) as u32);
+                        self.vals.push(v);
+                        self.colcount[j + t] += 1;
                     }
                 }
-                j += 4;
             }
             for t in n4..n {
                 if !row[t].is_finite() {
