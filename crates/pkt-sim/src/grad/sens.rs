@@ -432,14 +432,17 @@ impl Compiled {
         let finite = flat.chunks_exact(chunk.max(1)).all(|per_b| shared.iter().all(|&col| per_b[col].is_finite()));
         // which outputs belong to each constant of a shared lane: those whose tangent register is in its support (the
         // other constants of the lane contribute exact zeros to it); a lane of one constant is all its own
-        let sup = self.direction_supports();
-        let not_own: Vec<(usize, Vec<bool>)> = (0..nk)
-            .filter(|&k| members[colour[k]].len() > 1)
-            .map(|k| {
-                let v = sup[which[k]].as_ref().expect("a constant without a support has a lane of its own");
-                (k, selections.iter().map(|&r| v.binary_search(&self.tan[r as usize]).is_err()).collect())
-            })
-            .collect();
+        // (a pure function of the model, `which`, `colour` and `selections`: kept for the next Jacobian)
+        let not_own = self.lane_plans.not_own(which, colour, selections, || {
+            let sup = self.direction_supports();
+            (0..nk)
+                .filter(|&k| members[colour[k]].len() > 1)
+                .map(|k| {
+                    let v = sup[which[k]].as_ref().expect("a constant without a support has a lane of its own");
+                    (k, selections.iter().map(|&r| v.binary_search(&self.tan[r as usize]).is_err()).collect())
+                })
+                .collect()
+        });
         // the sweep checked: one tangent chunk per output time and selection
         let nt = times.len();
         // every entry written once, in order (no zero fill first: ~205 KB per k1s10 Jacobian)
@@ -448,7 +451,7 @@ impl Compiled {
             d.extend(colour.iter().map(|&col| per_b[col]));
         }
         assert_eq!(d.len(), nt * nsel * nk, "one tangent chunk per output time and selection");
-        for (k, out) in &not_own {
+        for (k, out) in not_own.iter() {
             for (j, _) in out.iter().enumerate().filter(|(_, &o)| o) {
                 for t in 0..nt {
                     d[(t * nsel + j) * nk + k] = 0.0;
@@ -779,6 +782,11 @@ impl Compiled {
         if !SHARE_LANES.load(std::sync::atomic::Ordering::Relaxed) {
             return (0..which.len()).collect();
         }
+        // a pure function of the model and `which`: a fit asks for the same colouring at every Jacobian
+        self.lane_plans.colours(which, || self.compute_colours(which))
+    }
+
+    fn compute_colours(&self, which: &[usize]) -> Vec<usize> {
         let sup = self.direction_supports();
         let words = sup.iter().flatten().flat_map(|v| v.last()).map(|&r| r as usize + 1).max().unwrap_or(0).div_ceil(64);
         let mut order: Vec<usize> = (0..which.len()).collect();

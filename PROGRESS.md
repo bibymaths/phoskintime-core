@@ -114,6 +114,23 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
     makes them NaN per stage and `stage_tangents.rs` (now also at W = 8) fails when a needed register is dropped
     (checked by two mutations: copy nothing; drop every 7th). 2,388.2M -> 2,314.1M Ir (-3.1%); pinned 1.036 ->
     0.983 s (fastest of 5, load ~5-6). 88 starts identical.
+  - From the same analysis, one commit each, 88 starts identical after each (k1s10 start 0, Ir): `5883689` pins
+    every method's bits first (golden_bits: 23 methods, 1 and 4 lanes, adaptive and constant steps;
+    mutation-checked); `5f39792` the one-lane Runge-Kutta stage sums with the stages outside the states
+    (vectorises over states): 2,314.1M -> 2,197.9M (-5.0%); `320d26b` the error sums the same way (Work.ee):
+    -> 2,182.2M; `48db21c` ShiftLu factor / broadcast solve always inline into the AVX2 sweep (no FMA added):
+    -> 2,158.4M; `8c8a596` the stage derivative and stage_save over zipped slices: -> 2,131.2M; `44eaebd` the
+    sweep's dk row and new-S flag per stage: -> 2,116.1M; `8adaa53` pkt-trf's structure scan tests zero chunks
+    first, all_finite vectorises (tests detect_nonfinite.rs, all_finite unit test): -> 2,091.6M; the lane
+    colourings and not-own lists kept per model (LanePlans, the last 8 keys; test lane_plans.rs, mutation-checked):
+    -> 2,035.4M. Together 2,388.2M -> 2,035.4M (-14.8%); pinned 1.036 -> 0.924 s (fastest of 5, load 3-6, not
+    idle).
+  - Tried and reverted (bits identical, slower): the sweep's dr sum with the stages outside the states (+1.6% Ir
+    at W = 8: the lane loop already vectorises and keeps the sum in registers); the lane Jacobian written in one
+    pass with the not-own mask (-0.3% Ir but +2% pinned wall time, branch and branch-free; possibly layout).
+  - `99ebbb2` (G5 failed-solve finding): a start whose final point cannot be evaluated, or has a non-finite cost,
+    is `failed` whatever the optimizer reported (BLM called such a start converged). Test failed_start.rs (all
+    five optimizers); no fit changes (88 starts identical, the same statuses). G5 stays fail.
   - Review of 3eb237c..a87690f (2026-12-25): no high or medium finding; bits and every new unsafe precondition
     verified. Its low points done in `8c9fc30` (N bound of the small LU, JIT doc and dead shims, `lanes::runs_code`
     tested by `jit_switch`, MAX_PRED pinned, factor_dense assert; Ir unchanged) and `ff89323` (golden bit hashes,
