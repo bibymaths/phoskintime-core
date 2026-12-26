@@ -1,6 +1,20 @@
-//! Least-squares fits of a problem: phoskintime-core's TRF (`pkt-trf`) by default, or basin's optimizers.
+//! Least-squares fits of a problem, and what is computed around a fit: phoskintime-core's TRF (`pkt-trf`) by
+//! default, or basin's optimizers.
 //!
-//! Part of phoskintime-core; the `phoskintime-core` crate (library `pktcore`) re-exports every module.
+//! - [`fit`]: [`fit::fit_start`] (one start), [`fit::fit_start_held`] (some parameters held) and
+//!   [`fit::fit_starts`] (a multistart on threads; one after another on wasm32), with [`fit::FitOptions`] and
+//!   [`fit::Optimizer`];
+//! - [`optima`]: the converged starts grouped into distinct optima ([`optima::distinct_optima`]);
+//! - [`profile`](mod@profile): profile likelihoods ([`profile::profile`](fn@profile::profile));
+//! - [`laplace`](mod@laplace): Fisher information and the Laplace approximation at a point
+//!   ([`laplace::laplace`](fn@laplace::laplace));
+//! - [`bands`]: bands of a fitted model's curves, from Laplace draws or the delta method;
+//! - [`gsa`]: Sobol and Morris designs and their index estimators.
+//!
+//! # In the workspace
+//!
+//! Uses `pkt-model`, `pkt-kernels`, `pkt-sim`, `pkt-problem` and `pkt-trf`, and the crates `basin` and `faer`. Used
+//! by the facade `phoskintime-core` (library `pktcore`), which re-exports every public module. No cargo features.
 
 pub mod bands;
 pub mod fit;

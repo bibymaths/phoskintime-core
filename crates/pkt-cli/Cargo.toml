@@ -6,6 +6,13 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+# not documented: its page would be written over the library `pktcore`'s (the facade, crates/core), both
+# `doc/pktcore/`. The other binaries are found as usual.
+[[bin]]
+name = "pktcore"
+path = "src/bin/pktcore.rs"
+doc = false
+
 [features]
 # native code for the one-lane tapes (pkt-kernels `jit`: Cranelift, x86-64 only, nothing elsewhere; bit-identical
 # to the interpreter). On by default for the binaries (owner decision 2026-12-25); `PKTCORE_JIT=0` switches it off

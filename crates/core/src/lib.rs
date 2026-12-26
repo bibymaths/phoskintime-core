@@ -1,13 +1,39 @@
 //! phoskintime-core: a block solver and optimizer for PTM cascade models (PhosKinTime issue #110).
 //!
-//! A model in the plain-data format `phoskintime-core-model/1` (written from PhosKinTime's plan) is compiled once:
-//! its formulas become register tapes evaluated over SIMD lanes (one parameter set per lane), its states are split
-//! into blocks (the strongly connected components of the state dependency graph) solved in their topological order,
-//! each with an exact block Jacobian; a block that is linear in its own states takes one direct solve per stage.
-//! The integrator is an L-stable SDIRK method with error control over the worst lane.
+//! This is the facade crate (package `phoskintime-core`, library `pktcore`): the code lives in the `pkt-*` crates
+//! of the workspace and every module of the model, linear-algebra, kernel, solver, problem and fit crates is
+//! re-exported here, so a host needs this one dependency.
+//!
+//! # Pipeline
+//!
+//! - A model in the plain-data format `phoskintime-core-model/1` ([`Model::from_json`], written from PhosKinTime's
+//!   plan) is compiled once ([`Compiled::new`]): its formulas become register tapes ([`tape`]) evaluated over SIMD
+//!   lanes ([`lanes`], one parameter set per lane), and its states are split into blocks, the strongly connected
+//!   components of the state dependency graph ([`structure`]), solved in their topological order.
+//! - [`Compiled::simulate`] integrates it ([`solver`]). [`SimOptions::method`](solver::SimOptions::method) selects
+//!   an [`rk::Method`]: Runge-Kutta methods (explicit, diagonally implicit, ESDIRK), Radau5, BDF or LSODA. The
+//!   default of [`SimOptions`] is the L-stable SDIRK4; implicit stages are solved block by block on the exact block
+//!   Jacobian, and lanes share the step control, which follows the worst lane.
+//! - Around a run: batches of parameter samples ([`scan`]), rest states ([`steady`]), forward sensitivities
+//!   ([`sens`]) and adjoints ([`adjoint`]).
+//! - An estimation problem `phoskintime-core-problem/1` ([`problem::Problem`]) adds parameters, measurements and
+//!   priors and gives residuals and their Jacobian.
+//! - On a problem: least-squares fits ([`fit`]), distinct optima of a multistart ([`optima`]), profile likelihoods
+//!   ([`profile`]), the Laplace approximation ([`laplace`]) and bands of curves ([`bands`]). Global sensitivity
+//!   designs and estimators are in [`gsa`].
 //!
 //! The crate knows no model family: what the format cannot express is refused by name at load time
 //! ([`CoreError::Unsupported`]).
+//!
+//! # In the workspace
+//!
+//! Depends on `pkt-model`, `pkt-linalg`, `pkt-kernels`, `pkt-sim`, `pkt-problem` and `pkt-fit` (which uses
+//! `pkt-trf`). Used by `pkt-cli` (the command-line tools) and `pkt-py` (the Python bindings).
+//!
+//! # Cargo features
+//!
+//! - `jit` (off by default): native code for the tapes, see [`jit`]. It enables the `jit` features of `pkt-sim` and
+//!   `pkt-kernels`; x86-64 only.
 
 pub use pkt_sim::adjoint;
 pub use pkt_fit::bands;
