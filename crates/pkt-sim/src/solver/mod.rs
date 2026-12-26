@@ -590,9 +590,10 @@ pub struct SimResult<const W: usize> {
     pub step_log: Vec<(f64, f64)>,
     /// recorded states `(accepted steps so far, states)` (see [`SimOptions::record_states`] for when)
     pub step_y: Vec<(usize, Vec<[f64; W]>)>,
-    /// the stage values of every accepted step and, last, its end state (before events), when recorded
-    /// (`record_stages`)
-    pub step_stages: Vec<Vec<Vec<[f64; W]>>>,
+    /// when recorded (`record_stages`), for every accepted step in turn: its stage values, then its end state
+    /// (before events), `n_states` entries each: `(stages + 1) * n_states` entries a step, the stages of the run's
+    /// tableau
+    pub step_stages: Vec<[f64; W]>,
     /// the recording passed `SimOptions::record_limit` and was dropped (`step_y`, `step_log`, `step_stages` empty)
     pub record_truncated: bool,
     /// the start state before the events at t0 (the rest state of a steady-state start), when states are recorded

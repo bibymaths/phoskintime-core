@@ -961,8 +961,8 @@ impl Compiled {
         let bc = |v: &[[f64; 1]]| -> Vec<[f64; W]> { v.iter().map(|x| [x[0]; W]).collect() };
         // the forward run: on one lane (bcast) or on all
         let c1: Vec<[f64; 1]> = c.iter().map(|v| [v[0]]).collect();
-        let mut fwd_stages1: Vec<Vec<Vec<[f64; 1]>>> = vec![];
-        let mut fwd_stages: Vec<Vec<Vec<[f64; W]>>> = vec![];
+        let mut fwd_stages1: Vec<[f64; 1]> = vec![];
+        let mut fwd_stages: Vec<[f64; W]> = vec![];
         let (fwd_values, steps, stored, stored1, forward_steps, start_y) = if bcast {
             // a recorded run for exactly these inputs (`forward_recorded`) is that run
             let mut f = match fwd1.filter(|f| f.matches(self.id, &c1, times, selections, &fo)) {
@@ -976,7 +976,7 @@ impl Compiled {
             if let Some(e) = &f.lane_errors[0] {
                 return Err(CoreError::SolveFailed { lane: Some(0), reason: e.clone(), time: 0.0 });
             }
-            let st: std::collections::HashMap<usize, Vec<[f64; 1]>> = f.step_y.iter().cloned().collect();
+            let st: std::collections::HashMap<usize, Vec<[f64; 1]>> = std::mem::take(&mut f.step_y).into_iter().collect();
             let vals: Vec<Vec<[f64; W]>> = f.values.iter().map(|row| bc(row)).collect();
             let sy: Vec<[f64; W]> = bc(&f.start_y);
             (vals, f.step_log, std::collections::HashMap::new(), st, f.steps, sy)
@@ -986,7 +986,7 @@ impl Compiled {
             if let Some(q) = f.lane_errors.iter().position(|e| e.is_some()) {
                 return Err(CoreError::SolveFailed { lane: Some(q), reason: f.lane_errors[q].clone().unwrap(), time: 0.0 });
             }
-            let st: std::collections::HashMap<usize, Vec<[f64; W]>> = f.step_y.iter().cloned().collect();
+            let st: std::collections::HashMap<usize, Vec<[f64; W]>> = std::mem::take(&mut f.step_y).into_iter().collect();
             let sy = std::mem::take(&mut f.start_y);
             (f.values, f.step_log, st, std::collections::HashMap::new(), f.steps, sy)
         };
@@ -1192,25 +1192,28 @@ impl Compiled {
             })
             .collect();
         let failed = |t: f64| CoreError::SolveFailed { lane: None, reason: "sensitivities: step not recorded".into(), time: t };
+        // a step's record in the forward run's (`SimResult::step_stages`): its stages, then its end state
+        let per_step = (tab.s + 1) * ns;
+        let have = if bcast { fwd_stages1.len() } else { fwd_stages.len() };
+        if have != 0 && have != n * per_step {
+            return Err(CoreError::Input(format!("internal: a stage record of {have} entries for {n} steps of {per_step}")));
+        }
+        // the end state on all lanes when the forward run was on one (bcast) and an event is due
+        let mut y_end_b: Vec<[f64; W]> = Vec::new();
         for k in 0..n {
             let (t, h) = steps[k];
             // the forward run's stages and end state (before events), on one lane or on all
-            let (mut stages, y_end): (Vec<Vec<[f64; W]>>, Vec<[f64; W]>);
-            let mut stages1: Vec<Vec<[f64; 1]>> = vec![];
-            if bcast {
-                stages1 = std::mem::take(fwd_stages1.get_mut(k).ok_or_else(|| failed(t))?);
-                stages = vec![];
-                let y1 = stages1.pop().ok_or_else(|| failed(t))?;
-                y_end = y1.iter().map(|v| [v[0]; W]).collect();
+            let range = k * per_step..(k + 1) * per_step;
+            let (rec, rec1): (&[[f64; W]], &[[f64; 1]]) = if bcast {
+                (&[], fwd_stages1.get(range).ok_or_else(|| failed(t))?)
             } else {
-                stages = std::mem::take(fwd_stages.get_mut(k).ok_or_else(|| failed(t))?);
-                y_end = stages.pop().ok_or_else(|| failed(t))?;
-            }
+                (fwd_stages.get(range).ok_or_else(|| failed(t))?, &[])
+            };
             for st in 0..tab.s {
                 let g = h * tab.diag[st];
                 // block Jacobians at the stage, and the factors of I - g J_bb
                 if bcast {
-                    self.eval_at(&mut w1, t + tab.c[st] * h, &stages1[st]);
+                    self.eval_at(&mut w1, t + tab.c[st] * h, &rec1[st * ns..(st + 1) * ns]);
                     for (bi, blk) in self.blocks.iter().enumerate() {
                         lanes::run::<1>(&blk.inner_jac, &mut w1.r);
                         let jv = &mut jac[bi];
@@ -1244,7 +1247,7 @@ impl Compiled {
                         );
                     }
                 } else {
-                    self.eval_at(&mut w, t + tab.c[st] * h, &stages[st]);
+                    self.eval_at(&mut w, t + tab.c[st] * h, &rec[st * ns..(st + 1) * ns]);
                     for (bi, blk) in self.blocks.iter().enumerate() {
                         lanes::run::<W>(&blk.inner_jac, &mut w.r);
                         let jv = &mut jac[bi];
@@ -1346,7 +1349,17 @@ impl Compiled {
             for &e in &due {
                 fired[e] = true;
             }
-            self.fire_tan(&mut w, tk, &y_end, &due, &mut s, &mut sd, dirs)?;
+            // the step's end state (fire_tan reads it only when an event is due)
+            let y_end: &[[f64; W]] = if !bcast {
+                &rec[tab.s * ns..]
+            } else if due.is_empty() {
+                &[]
+            } else {
+                y_end_b.clear();
+                y_end_b.extend(rec1[tab.s * ns..].iter().map(|v| [v[0]; W]));
+                &y_end_b
+            };
+            self.fire_tan(&mut w, tk, y_end, &due, &mut s, &mut sd, dirs)?;
             if bcast && !due.is_empty() {
                 for &reg in &self.discrete_regs {
                     w1.r[reg as usize] = [w.r[reg as usize][0]];

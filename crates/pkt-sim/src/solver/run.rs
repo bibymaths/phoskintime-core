@@ -361,13 +361,14 @@ impl Compiled {
                             }
                             if let Some(sv) = w.stage_save.as_ref().filter(|_| rec && o.record_stages) {
                                 // the stages, then the step's end state (before any event at the step's end)
-                                let mut st = sv.clone();
-                                st.push(w.y.clone());
-                                res.step_stages.push(st);
+                                for v in sv {
+                                    res.step_stages.extend_from_slice(v);
+                                }
+                                res.step_stages.extend_from_slice(&w.y);
                             }
                             if rec && o.record_limit > 0 {
                                 let ns = self.n_states();
-                                let n = (res.step_y.len() + res.step_stages.len() * (tab.s + 1)) * ns * W;
+                                let n = (res.step_y.len() * ns + res.step_stages.len()) * W;
                                 if n > o.record_limit {
                                     res.record_truncated = true;
                                     res.step_y = Vec::new();
