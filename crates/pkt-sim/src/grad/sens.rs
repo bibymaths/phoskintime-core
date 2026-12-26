@@ -1193,7 +1193,7 @@ impl Compiled {
                     }
                     // the primal registers a stage can change (`tangent_reads_stage`); the rest were copied
                     // before the loop and nothing writes them
-                    assert!(w.r.len().min(w1.r.len()) >= stage_need, "register files shorter than the stage copy needs");
+                    assert!(w.r.len().min(w1.r.len()) as u64 >= stage_need, "register files shorter than the stage copy needs");
                     // SAFETY: every register of tangent_reads_stage is below stage_need <= both lengths (checked)
                     unsafe { lanes::broadcast_regs_unchecked::<W>(&mut w.r, &w1.r, &self.tangent_reads_stage) };
                     #[cfg(debug_assertions)]
