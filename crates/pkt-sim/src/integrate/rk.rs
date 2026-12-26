@@ -464,20 +464,22 @@ impl Compiled {
         }
         for s in 0..tab.s {
             let ts = t + tab.c[s] * h;
-            for i in 0..ns {
-                let mut acc = w.y[i];
-                for l in 0..s {
-                    let al = tab.a[s][l];
+            // rr = y + sum_l h a_sl k_l, the stages outside the states: each state still adds its terms in stage
+            // order (the same sums), and the loop over the states is contiguous (it vectorises)
+            {
+                let (rr, k) = (&mut w.rr[..ns], &w.k);
+                rr.copy_from_slice(&w.y[..ns]);
+                for (l, &al) in tab.a[s][..s].iter().enumerate() {
                     if al == 0.0 {
                         continue;
                     }
                     let a = h * al;
-                    let kl = w.k[l * ns + i];
-                    for q in 0..W {
-                        acc[q] += a * kl[q];
+                    for (x, kl) in rr.iter_mut().zip(&k[l * ns..][..ns]) {
+                        for q in 0..W {
+                            x[q] += a * kl[q];
+                        }
                     }
                 }
-                w.rr[i] = acc;
             }
             if tab.diag[s] == 0.0 {
                 self.rhs_at(w, ts, true, s);
@@ -496,19 +498,21 @@ impl Compiled {
         }
         // the new states
         if !tab.stiffly_accurate {
-            for i in 0..ns {
-                let mut acc = w.y[i];
+            // rr = y + sum_l h b_l k_l, the stages outside the states as above (the same sums)
+            {
+                let (rr, k) = (&mut w.rr[..ns], &w.k);
+                rr.copy_from_slice(&w.y[..ns]);
                 for (l, &bl) in tab.b.iter().enumerate() {
                     if bl == 0.0 {
                         continue;
                     }
                     let a = h * bl;
-                    let kl = w.k[l * ns + i];
-                    for q in 0..W {
-                        acc[q] += a * kl[q];
+                    for (x, kl) in rr.iter_mut().zip(&k[l * ns..][..ns]) {
+                        for q in 0..W {
+                            x[q] += a * kl[q];
+                        }
                     }
                 }
-                w.rr[i] = acc;
             }
             if tab.err.len() > tab.s {
                 // SciPy's FSAL error: the derivative at the new point (leaves the registers there)
