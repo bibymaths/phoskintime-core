@@ -443,6 +443,15 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
   methylation_chain up to 0.13 on trajectories of size about 1e-24). Unchanged by `706ceaf` (bitwise baselines).
 
 ## Next
+
+- Performance targets (owner, 2026-12-26; they replace "micro-optimise to milli, micro, nanoseconds"):
+  1. G4 measured end to end on the real model families (load, all starts, results) against the v0.7.4 reference
+     path, RSS no higher: 2x is the contract floor (ACCEPTANCE.md), 10x the stretch. First: measure G4.
+  2. A hot-loop change stays only if it saves >= 2% of pinned whole-fit wall time between forced-alignment builds,
+     with identical bits; otherwise it is reverted and noted here (heap and code layout move results ~1%).
+  3. Measured before assumed: thread scaling across starts, evaluations and Jacobians per start, the 132-parameter
+     k1 family, the Python boundary when PhosKinTime calls the core.
+  4. If the web app matters: a simulation within a frame, a fit start within a second (wasm).
 - **Scale plan (owner notes 2026-12-25: 30-1500 states, 200-1500 estimated parameters; today's G3 problems are
   30 x 61 and 68-77 x 132).** Triage against the code (nothing here is measured at that scale yet):
   - Already in the core: strongly-connected-component blocks in topological order (a block-triangular
