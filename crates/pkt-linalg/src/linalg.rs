@@ -269,7 +269,8 @@ pub fn lu_solve1_small<const N: usize>(m: &[f64], piv: &[f64], b: &mut [f64]) {
     unsafe { lu_solve1_body(N, m.as_ptr(), piv.as_ptr(), b.as_mut_ptr()) }
 }
 
-/// [`lu_solve_lanes`] for one lane on plain `f64` with the factors of [`lu_factor1`] (bit-identical).
+/// [`lu_solve_lanes`] for one lane on plain `f64` with the factors of [`lu_factor1`] (bit-identical). The last
+/// row's pivot is not read (it is that row in every factorisation).
 pub fn lu_solve1(n: usize, m: &[f64], piv: &[f64], b: &mut [f64]) {
     assert!(n.checked_mul(n).is_some_and(|nn| m.len() >= nn) && piv.len() >= n && b.len() >= n, "lu_solve1: n = {n}");
     let (m, piv, b) = (m.as_ptr(), piv.as_ptr(), b.as_mut_ptr());
@@ -296,13 +297,14 @@ fn bad_pivot(p: f64, k: usize, n: usize) -> ! {
 }
 
 /// The body of [`lu_solve1`]. Safety: `m` points to at least `n * n` entries, `piv` to at least `n` pivots, `b` to
-/// at least `n` writable entries (a pivot out of range panics).
+/// at least `n` writable entries (a pivot out of range panics). The last row's pivot is not read: a factorisation
+/// has no row below the last to choose (`lu_factor1` records `n - 1`), so its swap is none.
 #[inline(always)]
 unsafe fn lu_solve1_body(n: usize, m: *const f64, piv: *const f64, b: *mut f64) {
     // SAFETY: every index below is < n * n into m and < n into piv and b (the caller's precondition; each pivot is
     // checked against n)
     unsafe {
-        for k in 0..n {
+        for k in 0..n.saturating_sub(1) {
             let pf = *piv.add(k);
             // a pivot from elsewhere than `lu_factor1` must not index out of `b`: 0 <= p < n (NaN fails), checked
             // on the float, which makes the conversion exact for the integer part (cheaper than `as usize`)
@@ -384,7 +386,8 @@ pub fn lu_solve_lanes<const W: usize>(n: usize, m: &[[f64; W]], piv: &[[f64; W]]
 }
 
 /// Solve with one scalar factorisation (`lu_factor_lanes::<1>`) for V right-hand sides on the lanes: the same
-/// operations in the same order as [`lu_solve_lanes`] with V lanes that all hold this matrix (bit-identical).
+/// operations in the same order as [`lu_solve_lanes`] with V lanes that all hold this matrix (bit-identical). The
+/// last row's pivot is not read (it is that row in every factorisation).
 #[inline(always)]
 pub fn lu_solve_bcast<const V: usize>(n: usize, m: &[[f64; 1]], piv: &[[f64; 1]], b: &mut [[f64; V]]) {
     // the common block sizes with `n` a constant (loops unrolled; the same operations in the same order)
@@ -397,8 +400,9 @@ pub fn lu_solve_bcast<const V: usize>(n: usize, m: &[[f64; 1]], piv: &[[f64; 1]]
 
 #[inline(always)]
 fn lu_solve_bcast_body<const V: usize>(n: usize, m: &[[f64; 1]], piv: &[[f64; 1]], b: &mut [[f64; V]]) {
-    for k in 0..n {
-        let pf = piv[k][0];
+    // the last row's pivot is that row (no row below it to choose): not read, as in `lu_solve1_body`
+    for (k, pk) in piv[..n.saturating_sub(1)].iter().enumerate() {
+        let pf = pk[0];
         // 0 <= p < b.len() (NaN fails), checked on the float, after which the conversion is exact for the integer
         // part (cheaper than `as usize`); the swap's own index check then always holds
         if !(pf >= 0.0 && pf < b.len() as f64) {
@@ -543,8 +547,9 @@ mod tests {
 
     #[test]
     fn lu_solve1_refuses_a_pivot_out_of_range() {
-        // negative ones too (-0.5 was truncated to 0 by `as usize` before)
-        for (n, bad) in [(1, f64::NAN), (2, 2.0), (3, -1.0), (2, f64::INFINITY), (9, 9.0), (2, -0.5)] {
+        // negative ones too (-0.5 was truncated to 0 by `as usize` before); a pivot of a row above the last (the
+        // last row's is not read: `the_last_rows_pivot_is_not_read`)
+        for (n, bad) in [(2, 2.0), (3, -1.0), (2, f64::INFINITY), (9, 9.0), (2, -0.5), (2, f64::NAN)] {
             let m = vec![1.0; n * n];
             let mut piv: Vec<f64> = (0..n).map(|k| k as f64).collect();
             piv[0] = bad;
@@ -568,6 +573,49 @@ mod tests {
             let mut b4 = vec![[1.0f64; 4]; n];
             let r = std::panic::catch_unwind(move || lu_solve_bcast::<4>(n, &m1, &p1, &mut b4));
             assert!(r.is_err(), "broadcast, n = {n}, pivot {bad}");
+        }
+    }
+
+    /// The last row's pivot is that row in every factorisation (no row below it to choose), so the solves do not
+    /// read it: whatever it holds (out of range, NaN), the result is bit for bit that of the factor's own pivots,
+    /// and nothing is indexed with it.
+    #[test]
+    fn the_last_rows_pivot_is_not_read() {
+        let mut rng = 0x9e37_79b9_7f4a_7c15u64;
+        let mut next = || {
+            rng ^= rng << 13;
+            rng ^= rng >> 7;
+            rng ^= rng << 17;
+            (rng % 2001) as f64 / 1000.0 - 1.0
+        };
+        for n in 1..=9usize {
+            let a: Vec<f64> = (0..n * n).map(|_| next()).collect();
+            let b0: Vec<f64> = (0..n).map(|_| next()).collect();
+            let (mut m, mut piv) = (a.clone(), vec![0.0; n]);
+            assert!(lu_factor1(n, &mut m, &mut piv), "n = {n}: a random matrix factors");
+            assert_eq!(piv[n - 1], (n - 1) as f64, "the factor records the last row as its own pivot");
+            let solve = |piv: &[f64]| {
+                let mut b = b0.clone();
+                match n {
+                    1 => lu_solve1_small::<1>(&m, piv, &mut b),
+                    2 => lu_solve1_small::<2>(&m, piv, &mut b),
+                    _ => lu_solve1(n, &m, piv, &mut b),
+                }
+                let m1: Vec<[f64; 1]> = m.iter().map(|&x| [x]).collect();
+                let p1: Vec<[f64; 1]> = piv.iter().map(|&x| [x]).collect();
+                let mut b4: Vec<[f64; 4]> = b0.iter().map(|&x| [x, 2.0 * x, -x, 0.5 * x]).collect();
+                lu_solve_bcast::<4>(n, &m1, &p1, &mut b4);
+                (b, b4)
+            };
+            let (want, want4) = solve(&piv);
+            for bad in [f64::NAN, -1.0, n as f64, 1e300, 0.0] {
+                let mut p = piv.clone();
+                p[n - 1] = bad;
+                let (got, got4) = solve(&p);
+                let bits = |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+                assert_eq!(bits(&got), bits(&want), "n = {n}, last pivot {bad}");
+                assert_eq!(bits(got4.as_flattened()), bits(want4.as_flattened()), "broadcast, n = {n}, last pivot {bad}");
+            }
         }
     }
 }

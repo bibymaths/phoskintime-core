@@ -760,15 +760,26 @@ pub fn run<const W: usize>(t: &Tape, r: &mut [[f64; W]]) {
     if r.len() < t.regs() {
         short_file(r.len(), t.regs());
     }
+    // SAFETY: r.len() >= t.regs() (checked above)
+    unsafe { run_unchecked::<W>(t, r) }
+}
+
+/// [`run`] without its check of the register file, for a caller that checked it once for several runs.
+///
+/// # Safety
+/// `r.len() >= t.regs()`.
+#[inline(always)]
+pub unsafe fn run_unchecked<const W: usize>(t: &Tape, r: &mut [[f64; W]]) {
+    debug_assert!(r.len() >= t.regs());
     match native::<W>(t) {
         // SAFETY: the code uses the tape's registers (its register count is `t.regs()`, made from the same
-        // instructions), and r.len() >= t.regs() (checked above); `native` gives One only at W = 1
+        // instructions), and r.len() >= t.regs() (the precondition); `native` gives One only at W = 1
         Some(Native::One(c)) => unsafe { c.run_unchecked(as_k::<W, 1>(r)) },
         // SAFETY: `native` gives Wide only at W = 8 or 16 from the slot of W, which holds code made for W lanes
         // (`jit::compile_wide`, only where the CPU has AVX2, and only while the AVX2 kernels are used); it uses the
-        // tape's registers, and r.len() >= t.regs() (checked above)
+        // tape's registers, and r.len() >= t.regs() (the precondition)
         Some(Native::Wide(c)) => unsafe { c.run_unchecked::<W>(r) },
-        // SAFETY: every register index of `t` is below `t.regs()` <= r.len() (checked above)
+        // SAFETY: every register index of `t` is below `t.regs()` <= r.len() (the precondition)
         None => unsafe { eval_unchecked::<W>(t, r) },
     }
 }
