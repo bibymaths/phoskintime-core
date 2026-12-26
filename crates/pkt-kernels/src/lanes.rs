@@ -23,17 +23,24 @@ use std::sync::atomic::{AtomicU8, Ordering};
 
 static ISA: AtomicU8 = AtomicU8::new(0); // 0 unknown, 1 none, 2 avx2
 static FORCE_PORTABLE: AtomicU8 = AtomicU8::new(0); // 0 unknown (from PKTCORE_PORTABLE at the first query), 1 on, 2 off
-/// [`has_avx2`]'s answer, from the two above: 0 not yet known (or reset by [`force_portable`]), 1 no, 2 yes. One
-/// load on the path every kernel dispatch takes; the switch and the CPU's detection are read out of line.
+/// [`has_avx2`]'s answer, from the two above: 0 not yet known, 1 no, 2 yes. One load on the path every kernel
+/// dispatch takes; the switch and the CPU's detection are read out of line. Written once by the first query
+/// (only over 0) and then only by [`force_portable`], so an answer from an older switch never replaces a newer one.
 static USE_AVX2: AtomicU8 = AtomicU8::new(0);
 
 /// Use the portable kernels even where a SIMD kernel is available (benchmarks and tests). Overrides
-/// `PKTCORE_PORTABLE` for the whole process.
+/// `PKTCORE_PORTABLE` for the whole process; this thread's next [`has_avx2`] already follows it.
 pub fn force_portable(on: bool) {
-    // the switch first, then the cached answer reset (sequentially consistent with `use_avx2_slow`'s store and
-    // reload: an answer worked out from the old switch is either overwritten here or seen there as stale)
     FORCE_PORTABLE.store(if on { 1 } else { 2 }, Ordering::SeqCst);
-    USE_AVX2.store(0, Ordering::SeqCst);
+    // the answer for the switch as it now is, written here (not left to a later query): again if another call
+    // changed the switch meanwhile, so the last answer written is that of the last switch set
+    loop {
+        let f = FORCE_PORTABLE.load(Ordering::SeqCst);
+        USE_AVX2.store(if f == 2 && cpu_avx2() { 2 } else { 1 }, Ordering::SeqCst);
+        if FORCE_PORTABLE.load(Ordering::SeqCst) == f {
+            return;
+        }
+    }
 }
 
 /// Whether the portable kernels are forced: by [`force_portable`], or by the environment variable
@@ -73,18 +80,15 @@ pub fn has_avx2() -> bool {
     }
 }
 
-/// [`has_avx2`] worked out from the switch and the CPU, then cached; again if [`force_portable`] changed the switch
-/// meanwhile, so the cache never keeps an answer of a switch no longer set.
+/// The first [`has_avx2`]: worked out from the switch and the CPU, and cached only if nothing is cached yet (a
+/// [`force_portable`] that ran meanwhile wrote its own answer, which stands and is returned).
 #[cold]
 #[inline(never)]
 fn use_avx2_slow() -> bool {
-    loop {
-        let forced = portable_forced();
-        let v = !forced && cpu_avx2();
-        USE_AVX2.store(if v { 2 } else { 1 }, Ordering::SeqCst);
-        if FORCE_PORTABLE.load(Ordering::SeqCst) == if forced { 1 } else { 2 } {
-            return v;
-        }
+    let v = !portable_forced() && cpu_avx2();
+    match USE_AVX2.compare_exchange(0, if v { 2 } else { 1 }, Ordering::SeqCst, Ordering::SeqCst) {
+        Ok(_) => v,
+        Err(now) => now == 2,
     }
 }
 
