@@ -23,11 +23,17 @@ use std::sync::atomic::{AtomicU8, Ordering};
 
 static ISA: AtomicU8 = AtomicU8::new(0); // 0 unknown, 1 none, 2 avx2
 static FORCE_PORTABLE: AtomicU8 = AtomicU8::new(0); // 0 unknown (from PKTCORE_PORTABLE at the first query), 1 on, 2 off
+/// [`has_avx2`]'s answer, from the two above: 0 not yet known (or reset by [`force_portable`]), 1 no, 2 yes. One
+/// load on the path every kernel dispatch takes; the switch and the CPU's detection are read out of line.
+static USE_AVX2: AtomicU8 = AtomicU8::new(0);
 
 /// Use the portable kernels even where a SIMD kernel is available (benchmarks and tests). Overrides
 /// `PKTCORE_PORTABLE` for the whole process.
 pub fn force_portable(on: bool) {
-    FORCE_PORTABLE.store(if on { 1 } else { 2 }, Ordering::Relaxed);
+    // the switch first, then the cached answer reset (sequentially consistent with `use_avx2_slow`'s store and
+    // reload: an answer worked out from the old switch is either overwritten here or seen there as stale)
+    FORCE_PORTABLE.store(if on { 1 } else { 2 }, Ordering::SeqCst);
+    USE_AVX2.store(0, Ordering::SeqCst);
 }
 
 /// Whether the portable kernels are forced: by [`force_portable`], or by the environment variable
@@ -56,12 +62,34 @@ fn portable_from_env() -> bool {
     }
 }
 
-/// Whether the AVX2 kernels are used: the CPU has AVX2 (detected once) and [`force_portable`] is off.
-#[inline]
+/// Whether the AVX2 kernels are used: the CPU has AVX2 (detected once) and the portable kernels are not forced
+/// ([`portable_forced`]).
+#[inline(always)]
 pub fn has_avx2() -> bool {
-    if portable_forced() {
-        return false;
+    match USE_AVX2.load(Ordering::Relaxed) {
+        2 => true,
+        1 => false,
+        _ => use_avx2_slow(),
     }
+}
+
+/// [`has_avx2`] worked out from the switch and the CPU, then cached; again if [`force_portable`] changed the switch
+/// meanwhile, so the cache never keeps an answer of a switch no longer set.
+#[cold]
+#[inline(never)]
+fn use_avx2_slow() -> bool {
+    loop {
+        let forced = portable_forced();
+        let v = !forced && cpu_avx2();
+        USE_AVX2.store(if v { 2 } else { 1 }, Ordering::SeqCst);
+        if FORCE_PORTABLE.load(Ordering::SeqCst) == if forced { 1 } else { 2 } {
+            return v;
+        }
+    }
+}
+
+/// Whether the CPU has AVX2 (detected once).
+fn cpu_avx2() -> bool {
     match ISA.load(Ordering::Relaxed) {
         1 => false,
         2 => true,
