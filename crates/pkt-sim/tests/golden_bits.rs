@@ -144,6 +144,133 @@ fn golden_bits() {
     assert!(bad.is_empty(), "bits changed:\n{}", bad.join("\n"));
 }
 
+/// Every method (`Method::ALL`) at 1 and 4 lanes, adaptive and with constant steps, on the model above: the bits of
+/// every value and count, pinned at d60deb0 (taken before the change of the Runge-Kutta stage sums' loop order;
+/// the same with the JIT on and off and with portable kernels). The test above covers three methods; this one the
+/// explicit methods' new-state sum (not stiffly accurate), the error sums and every tableau's stage sums. A method
+/// that refuses a run (Euler without constant steps) gives its error message's hash. Equal hashes are expected
+/// where the runs are the same: Dopri5 and RK45 (one tableau), Bosh3 and RK23, at constant steps (the error
+/// estimate unused), and Euler's refusal at 1 and 4 lanes.
+#[test]
+fn every_method_golden_bits() {
+    use pkt_sim::integrate::rk::Controller;
+    let c = Compiled::from_json(MODEL).unwrap();
+    let cv: Vec<f64> = (0..c.const_ids.len()).map(|i| [1.3, 0.2, 0.8, 1.7, 0.4, 0.9, 0.15, 0.6, 2.1, 0.7, 1.1, 0.05][i]).collect();
+    let sel: Vec<u32> = ["X", "A", "B", "P", "Q", "R"].iter().map(|id| c.reg_of(id).unwrap()).collect();
+    fn run<const W: usize>(c: &Compiled, cv: &[f64], sel: &[u32], o: &SimOptions) -> u64 {
+        match c.simulate::<W>(Some(&lanes::<W>(cv)), &times(), sel, o) {
+            Ok(r) => {
+                let mut h = Hash::new();
+                r.values.iter().flatten().flatten().for_each(|&x| h.f(x));
+                for k in [r.steps, r.rejected, r.newton_failures, r.jac_evals, r.newton_iters] {
+                    h.u64(k as u64);
+                }
+                h.0
+            }
+            Err(e) => {
+                let mut h = Hash::new();
+                e.to_string().bytes().for_each(|b| h.u64(b as u64));
+                h.0
+            }
+        }
+    }
+    let mut got = vec![];
+    for m in Method::ALL {
+        let adaptive = SimOptions { rtol: 1e-6, atol: 1e-9, ..opts(m) };
+        let constant = SimOptions { controller: Controller::constant(1.0 / 64.0), ..opts(m) };
+        got.push((format!("{m:?} W=1"), run::<1>(&c, &cv, &sel, &adaptive)));
+        got.push((format!("{m:?} W=4"), run::<4>(&c, &cv, &sel, &adaptive)));
+        got.push((format!("{m:?} W=4 constant"), run::<4>(&c, &cv, &sel, &constant)));
+    }
+    if std::env::var_os("GOLDEN_PRINT").is_some() {
+        for (what, h) in &got {
+            println!("    (\"{what}\", 0x{h:016x}),");
+        }
+        return;
+    }
+    assert_eq!(got.len(), EVERY_METHOD.len());
+    let mut bad = vec![];
+    for ((what, h), (w, e)) in got.iter().zip(EVERY_METHOD) {
+        assert_eq!(what, w);
+        if *h != e {
+            bad.push(format!("{what}: hash 0x{h:016x}, golden 0x{e:016x}"));
+        }
+    }
+    assert!(bad.is_empty(), "bits changed:\n{}", bad.join("\n"));
+}
+
+const EVERY_METHOD: [(&str, u64); 69] = [
+    ("Sdirk4 W=1", 0xcb8bd759bc711cc1),
+    ("Sdirk4 W=4", 0x4bd56aaf50d96a0e),
+    ("Sdirk4 W=4 constant", 0x084a84c3c0ba3a15),
+    ("Euler W=1", 0xd4eb6730e587ab0f),
+    ("Euler W=4", 0xd4eb6730e587ab0f),
+    ("Euler W=4 constant", 0x8bba1590bff18ca1),
+    ("Heun W=1", 0xe627e0624becd19f),
+    ("Heun W=4", 0xfa2d0b555fb32e7d),
+    ("Heun W=4 constant", 0x105da743d76d1962),
+    ("Midpoint W=1", 0xf1780d1cb01aea13),
+    ("Midpoint W=4", 0x30a34047dc238b3d),
+    ("Midpoint W=4 constant", 0x44c7edb217aad06e),
+    ("Ralston W=1", 0xf7205569d9a2e54c),
+    ("Ralston W=4", 0xfd72b072e9cef16d),
+    ("Ralston W=4 constant", 0x9571272c499157d3),
+    ("Bosh3 W=1", 0xbf64e3d8a6578dfa),
+    ("Bosh3 W=4", 0x2e227508ad04a1d6),
+    ("Bosh3 W=4 constant", 0x75fa2e6f817bbba0),
+    ("Tsit5 W=1", 0x9444efeaa50807f6),
+    ("Tsit5 W=4", 0xa8f46f8a324a0f35),
+    ("Tsit5 W=4 constant", 0x59125e9ed72db098),
+    ("Dopri5 W=1", 0x0a1c3d0c0d39d64f),
+    ("Dopri5 W=4", 0x481a244a27de638d),
+    ("Dopri5 W=4 constant", 0x0fb7f6d3545b3b92),
+    ("Dopri8 W=1", 0x43aec38972770312),
+    ("Dopri8 W=4", 0x5722726b01e83b8f),
+    ("Dopri8 W=4 constant", 0x2b74903a8656efa8),
+    ("Rk23 W=1", 0xa59e93b70d84447d),
+    ("Rk23 W=4", 0x80281f6b0406fe95),
+    ("Rk23 W=4 constant", 0x75fa2e6f817bbba0),
+    ("Rk45 W=1", 0x80ea75ea1fa867f3),
+    ("Rk45 W=4", 0x421c52d58fc06459),
+    ("Rk45 W=4 constant", 0x0fb7f6d3545b3b92),
+    ("Dop853 W=1", 0x0af0567353600759),
+    ("Dop853 W=4", 0x9e8b202e02554713),
+    ("Dop853 W=4 constant", 0x50ec31356f466868),
+    ("ImplicitEuler W=1", 0xa0a181e30fd22339),
+    ("ImplicitEuler W=4", 0x84ccd4ca5e54b563),
+    ("ImplicitEuler W=4 constant", 0x6e104b27192f433e),
+    ("Kvaerno3 W=1", 0x00d03b00b60db4d0),
+    ("Kvaerno3 W=4", 0xea903cf59942b81f),
+    ("Kvaerno3 W=4 constant", 0xae505b1eefacafe9),
+    ("Kvaerno4 W=1", 0x4fdb0fc722d3aeee),
+    ("Kvaerno4 W=4", 0x9c41a27ba4f70fc1),
+    ("Kvaerno4 W=4 constant", 0x8c853c3b9837c517),
+    ("Kvaerno5 W=1", 0xfaebbf31382536b9),
+    ("Kvaerno5 W=4", 0xba897f73f29deb70),
+    ("Kvaerno5 W=4 constant", 0x6e1fbea41c78d9e1),
+    ("KenCarp3 W=1", 0xf5a97e052f1c3220),
+    ("KenCarp3 W=4", 0x110e15705577dbd7),
+    ("KenCarp3 W=4 constant", 0x8984beae6d867e15),
+    ("KenCarp4 W=1", 0x2829e27f9d72a634),
+    ("KenCarp4 W=4", 0x98c048d618705e73),
+    ("KenCarp4 W=4 constant", 0x098c0696ee6cabe7),
+    ("KenCarp5 W=1", 0x6565106934f28c38),
+    ("KenCarp5 W=4", 0xd8da42b757f4ca0b),
+    ("KenCarp5 W=4 constant", 0xe3f807b830275279),
+    ("Sil3 W=1", 0xb6a412917241d311),
+    ("Sil3 W=4", 0x5c181d2fe33165c8),
+    ("Sil3 W=4 constant", 0x2ad1dfb9c7055088),
+    ("Radau5 W=1", 0xe66a17eeeba11173),
+    ("Radau5 W=4", 0x097a9def9ffc3f69),
+    ("Radau5 W=4 constant", 0xf47817b681048826),
+    ("Bdf W=1", 0x0cf1803499cd574d),
+    ("Bdf W=4", 0x077cd2a3b253cdf1),
+    ("Bdf W=4 constant", 0x9d820e3adf6974e5),
+    ("Lsoda W=1", 0x9b42081fe21de1a9),
+    ("Lsoda W=4", 0xb5720d4f184dc4ce),
+    ("Lsoda W=4 constant", 0x3e6c22f38b958d10),
+];
+
 const GOLDEN: [(&str, u64); 12] = [
     ("KenCarp5 simulate W=1", 0xf6bc845e4a52f7e8),
     ("KenCarp5 simulate W=4", 0x62376ae9d1a20026),
