@@ -1247,11 +1247,11 @@ impl Compiled {
                             *x = w.r[f as usize];
                         }
                         for (jv, &(i, sidx)) in jac[bi].iter().zip(&jdr[bi]) {
-                            let x = dr[sidx as usize];
+                            let x = &dr[sidx as usize];
                             let y = &mut rhs[i as usize];
-                            for q in 0..W {
-                                y[q] += jv[q] * x[q];
-                            }
+                            // y + jv x lane by lane, as one array (the per-lane `+=` loop compiled to 8 scalar
+                            // multiplies and adds; this is 2 + 2 AVX2 ones at W = 8, the same products and sums)
+                            *y = std::array::from_fn(|q| y[q] + jv[q] * x[q]);
                         }
                         if g > 0.0 {
                             if bcast {
