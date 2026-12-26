@@ -476,6 +476,7 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
   k1s10, k1 and k1 combinatorial (80 starts); k1s10 unchanged (one sweep reaches every block). Mutation: without the
   zeroing three sensitivity tests fail (adjoints.rs). The BDF sweep is unchanged.
 - G4 rerun at `fbc0658` (after both changes): **3.57×** (median 15.13 s vs 53.97 s), was 2.74×.
+- G4 rerun at `fb9dc14` (after `42b700f`): **3.85×** (median 14.08 s vs 54.26 s, rounds 3.79–3.97), pass.
 - 2026-12-26 (plan after the research report, items 1+2 as one change): a skipped block zeroes only the registers a
   later block of the stage reads (its tapes' operands, its rates' tangents), not every register it writes; the stage
   sums are kept per direction and computed, like the end-of-step S update, over the states the direction reaches
