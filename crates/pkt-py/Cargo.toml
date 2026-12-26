@@ -1,0 +1,44 @@
+# A workspace of its own, excluded from the root workspace (`exclude` there): pyo3's build script needs a Python
+# interpreter, so the core's `cargo build` / `cargo test --workspace --release` must not build this crate. The core
+# crates are path dependencies; this workspace has its own Cargo.lock and the root's release profile.
+[workspace]
+resolver = "2"
+
+[package]
+name = "pkt-py"
+description = "Python bindings of phoskintime-core (PyO3, maturin): the module phoskintime_core._core"
+version = "0.1.0"
+edition = "2021"
+license = "BSD-3-Clause"
+repository = "https://github.com/bibymaths/phoskintime-core"
+publish = false
+
+[lib]
+name = "pkt_py"
+# cdylib: the Python extension (maturin renames it to phoskintime_core/_core.abi3.so); rlib: the plain-Rust part
+# (`api`) for `cargo test` in crates/pkt-py
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# Set by maturin (pyproject.toml `[tool.maturin] features`): build as an extension module, without linking
+# libpython. Off for `cargo test` / `cargo build`, which link libpython (an interpreter >= 3.11 must be found).
+extension-module = ["pyo3/extension-module"]
+
+[dependencies]
+# the Cranelift JIT of the one-lane tapes, on by default as in the pktcore binaries (owner decision): native code on
+# x86-64, nothing elsewhere; bit-identical to the interpreter; PKTCORE_JIT=0 or set_jit(False) switches it off
+phoskintime-core = { path = "../core", features = ["jit"] }
+# abi3-py311: one wheel for CPython 3.11 and later (see src/lib.rs for the choice)
+pyo3 = { version = "0.30", features = ["abi3-py311"] }
+numpy = "0.30"
+serde_json = { version = "1", features = ["float_roundtrip"] }
+# libm's exp and pow (`libm_from_scale`): the functions sbmlsim-core checks its priors' supports with; already in the
+# dependency tree (basin, cranelift), the same version
+libm = "=0.2.16"
+
+# the root workspace's release profile (a profile of a dependency's workspace does not apply here)
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+debug = false
