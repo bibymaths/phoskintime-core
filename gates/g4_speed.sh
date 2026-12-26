@@ -1,0 +1,52 @@
+#!/bin/bash
+# G4 (speed and memory) on one finished PhosKinTime v0.7.4 run: ACCEPTANCE.md G4, protocol of 2026-12-26.
+#
+#   gates/g4_speed.sh <run folder> <name> [rounds] [cpu]
+#
+# Rounds (default 5), interleaved, each side's process pinned to the same CPU (default 40), BLAS on one thread:
+#   baseline: bench/baseline_scipy.py --run-dir <copy of the run> (SciPy TRF, grouped forward differences, the run's
+#             settings, the run's 20 starts), one process from the run folder to the 20 fits, scoring off;
+#   core:     the PEtab import (phoskintime_core.petab_import) of the run's export, then `pktcore-fit fit --threads 1`
+#             from the reference's own x0 of every start (as G3).
+# Each process under /usr/bin/time (wall seconds, peak RSS); the load before and after every process. Then
+# gates/g4_score.py scores every start of every round with PhosKinTime's objective at rtol = atol = 1e-10 and writes
+# the verdict. Outputs under runs/g4/<name>/ (or $G4_WORK); the run folder is only read (the baseline gets a copy).
+# The binary (PKTCORE_FIT, default target/release/pktcore-fit) is copied first, so a rebuild changes nothing.
+set -u
+RUN=$(realpath "$1"); NAME=$2; ROUNDS=${3:-5}; CPU=${4:-40}
+ROOT=$(cd "$(dirname "$0")/.." && pwd); cd "$ROOT"
+W=${G4_WORK:-runs/g4/$NAME}; mkdir -p "$W"
+REF=$W/ref_run
+if [ ! -d "$REF" ]; then
+  rsync -a --exclude '*.png' --exclude '*.pdf' --exclude '*.zip' "$RUN/" "$REF/"; chmod -R u+w "$REF"
+fi
+cp "${PKTCORE_FIT:-target/release/pktcore-fit}" "$W/pktcore-fit"; BIN=$W/pktcore-fit
+{ git rev-parse --short HEAD; git diff --quiet HEAD && echo clean || echo "dirty (uncommitted changes)"
+  sha256sum "$BIN" | cut -d" " -f1; } > "$W/commit"
+{ lscpu; echo; uname -a; echo; .ref-env-074/bin/python -V; } > "$W/machine.txt" 2>&1
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 BLIS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
+  NUMEXPR_NUM_THREADS=1 RAYON_NUM_THREADS=1
+log() { echo "$(date +%T) $*" >> "$W/log"; }
+load() { echo "$1 $(cut -d' ' -f1-3 /proc/loadavg)" >> "$D/load"; }
+STARTS=$(seq -s' ' 0 19)
+log "start $RUN rounds $ROUNDS cpu $CPU"
+for r in $(seq 1 "$ROUNDS"); do
+  D=$W/round_$r; mkdir -p "$D"; : > "$D/load"
+  load base_before
+  # shellcheck disable=SC2086 # STARTS is a list of words
+  /usr/bin/time -f "%e %M" -o "$D/base.time" taskset -c "$CPU" .ref-env-074/bin/python -I bench/baseline_scipy.py \
+    --run-dir "$REF" --starts $STARTS --cores 1 --timings 0 --no-score --out "$D/base.json" > "$D/base.log" 2>&1
+  log "round $r baseline $? $(cat "$D/base.time" | tail -1)"; load base_after
+  load core_before
+  /usr/bin/time -f "%e %M" -o "$D/import.time" taskset -c "$CPU" .ref-env-074/bin/python -I -c "
+import sys; sys.path.insert(0, 'python')
+from phoskintime_core.petab_import import main
+raise SystemExit(main(['$RUN/problem/petab_v1', '$D/problem.json']))" > "$D/import.log" 2>&1
+  log "round $r import $? $(cat "$D/import.time" | tail -1)"
+  /usr/bin/time -f "%e %M" -o "$D/fit.time" taskset -c "$CPU" "$BIN" fit "$D/problem.json" \
+    --sbmlsim-runs "$RUN/optimization/sbmlsim_runs" --threads 1 > "$D/core.json" 2> "$D/core.err"
+  log "round $r core fit $? $(cat "$D/fit.time" | tail -1)"; load core_after
+done
+PYTHONPATH=python .ref-env-074/bin/python gates/g4_score.py --work "$W" --run-copy "$REF" --rounds "$ROUNDS" \
+  --cpu "$CPU" --name "$NAME" --out "$W/g4.json" > "$W/score.log" 2>&1; log "score $?"
+touch "$W/done"

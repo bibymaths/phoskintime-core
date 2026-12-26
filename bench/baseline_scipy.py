@@ -182,14 +182,13 @@ def prepare_run(bj, bn, run_dir: Path, cores: int | None, times: dict) -> dict:
     conf = run_dir / "study" / "config.toml"
     os.environ["PHOSKINTIME_NETWORKMODEL_CONFIG"] = str(conf)
 
-    from sbmlsim.fit.options import ObjectiveType
-
     from phoskintime.networkmodel.exchange.petab import load_sbmlsim
     from phoskintime.networkmodel.fit import fit_sbmlsim as fs
     from phoskintime.networkmodel.fit.problem import load_problem
     from phoskintime.networkmodel.run import api
     from phoskintime.networkmodel.run.config import ODE_ABS_TOL, ODE_REL_TOL
     from phoskintime.networkmodel.uncertainty.profiles_sbmlsim import resolve_cores
+    from sbmlsim.fit.options import ObjectiveType
 
     prob, times["build"] = bj._timed(load_problem, run_dir, check=False)
     eff = api._problem_settings(prob)
@@ -342,9 +341,8 @@ def _score(prob, problem, x, fs):
 
 
 def _fits(bj, ctx, args, x_of, S, groups, lb, ub, lopts, offset) -> list:
-    from scipy.optimize import least_squares
-
     from phoskintime.networkmodel.fit import fit_sbmlsim as fs
+    from scipy.optimize import least_squares
 
     problem, handle, prob = ctx["problem"], ctx["handle"], ctx["prob"]
     fits = []
@@ -356,7 +354,7 @@ def _fits(bj, ctx, args, x_of, S, groups, lb, ub, lopts, offset) -> list:
                             tr_solver=args.tr_solver, **lopts)
         wall = time.perf_counter() - t0
         pkt = None if args.no_score else _score(prob, problem, res.x, fs)
-        r_end, failed_end = handle.residuals(bj._point(res.x))
+        _, failed_end = handle.residuals(bj._point(res.x))
         fits.append({
             "start": int(k), "wall_seconds": wall, "status": int(res.status), "message": str(res.message),
             "success": bool(res.success) and not bool(failed_end),
