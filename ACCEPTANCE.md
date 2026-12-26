@@ -68,8 +68,10 @@ sbmlsim-core 0.99.0, libroadrunner 2.12.0 (`.ref-env`). libroadrunner is the ref
     run's problem rebuilt without the reproduction check, sbmlsim loaded and initialised, 20 fits); the core's PEtab
     import plus its fit. Per-start fit times are reported beside it. Scoring is not timed.
   - Same converged objective: each side's best of the 20 starts scored by PhosKinTime's objective at
-    rtol = atol = 1e-10 (G3's scoring); pass needs `best_core <= best_baseline * (1 + 1e-6)`, the median time ratio
-    `>= 2` and the median peak RSS (whole process, `/usr/bin/time %M`) no higher.
+    rtol = atol = 1e-10 (G3's scoring) — every start of every round is scored, a side's best is its lowest; pass needs
+    `best_core <= best_baseline * (1 + 1e-6)` in every round, the ratio of the median times `>= 2` and the median
+    peak RSS (whole process, `/usr/bin/time %M`) no higher. The core side is two processes (import, fit): its time is
+    their sum, its peak RSS the larger of their two peaks.
   - Rounds interleaved (baseline, core, baseline, ...); load at the start and end of every round, the commit and
     the binary's sha256 recorded.
 

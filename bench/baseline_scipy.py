@@ -395,7 +395,7 @@ def _write(bj, ctx, args, argv, m0, times, single, fits, n_par, layout, groups, 
 
     if args.run_dir:
         source = {"run": ctx["run"], "starts": "the run's own x0 (sbmlsim_runs/*_run_<k>.json)",
-                  "starts_check": starts_check}
+                  "starts_check": starts_check, "pids": list(problem.pids)}
     else:
         source = {"shape": args.shape, "model": args.model, "network_seed": args.seed, "shape_counts": ctx["shape"]}
     rec = {
