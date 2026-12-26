@@ -613,9 +613,9 @@ impl Compiled {
         for (bi, blk) in self.blocks.iter().enumerate() {
             // the common block sizes with n a constant (the same operations in the same order: the same bits)
             match (blk.states.len(), blk.sparse.is_none()) {
-                (1, true) => self.stage_block::<W, 1>(w, bi, g, pc, ntol, o)?,
-                (2, true) => self.stage_block::<W, 2>(w, bi, g, pc, ntol, o)?,
-                _ => self.stage_block::<W, 0>(w, bi, g, pc, ntol, o)?,
+                (1, true) => self.stage_block_dense::<W, 1>(w, bi, g, pc, ntol, o)?,
+                (2, true) => self.stage_block_dense::<W, 2>(w, bi, g, pc, ntol, o)?,
+                _ => self.stage_block(w, bi, g, pc, ntol, o)?,
             }
         }
         let ig = 1.0 / g;
@@ -628,10 +628,10 @@ impl Compiled {
         Ok(())
     }
 
-    /// Newton on block `bi` of an implicit stage ([`Self::implicit_stage`]): `N` its number of states when the
-    /// caller knows it is `N` and the block dense, 0 for any block.
+    /// Newton on block `bi` of an implicit stage ([`Self::implicit_stage`]), any block ([`Self::stage_block_dense`]
+    /// for the dense blocks of 1 and 2 states).
     #[inline(always)]
-    fn stage_block<const W: usize, const N: usize>(
+    fn stage_block<const W: usize>(
         &self,
         w: &mut Work<W>,
         bi: usize,
@@ -641,7 +641,7 @@ impl Compiled {
         o: &SimOptions,
     ) -> Result<(), [bool; W]> {
         let blk = &self.blocks[bi];
-        let n = if N > 0 { N } else { blk.states.len() };
+        let n = blk.states.len();
         let (states, sreg, freg) = (&blk.states[..n], &blk.sreg[..n], &blk.freg[..n]);
         let ns = self.n_states();
         // the register file holds the block's tapes: checked once here, not on every Newton iteration
@@ -690,12 +690,7 @@ impl Compiled {
                     *out = res;
                 }
             }
-            if N > 0 {
-                // a dense block (the dispatch's condition): solve_block's dense path with n a constant
-                lanes::lu_solve::<W>(N, &w.lu[bi], &w.piv[bi], &mut w.rhs[..N]);
-            } else {
-                self.solve_block(w, bi);
-            }
+            self.solve_block(w, bi);
             let mut bad = [false; W];
             let mut norm = [0.0f64; W];
             {
@@ -754,6 +749,141 @@ impl Compiled {
                 iter = 0;
                 prev = f64::INFINITY;
             }
+        }
+        // SAFETY: w.r.len() >= blk.post.regs() (checked above; nothing here resizes w.r)
+        unsafe { lanes::run_unchecked::<W>(&blk.post, &mut w.r) };
+        Ok(())
+    }
+
+    /// [`Self::stage_block`] for a dense block of `N` states (1 or 2, the common sizes; the dispatch's condition):
+    /// the same steps in the same order, so the same bits. The block's values and corrections are local arrays,
+    /// the stage's start is read once, and the register file and the factors are bound once per set of factors,
+    /// not reloaded from `Work` after every evaluation of the block.
+    #[inline(always)]
+    fn stage_block_dense<const W: usize, const N: usize>(
+        &self,
+        w: &mut Work<W>,
+        bi: usize,
+        g: f64,
+        pc: &[(usize, f64)],
+        ntol: f64,
+        o: &SimOptions,
+    ) -> Result<(), [bool; W]> {
+        const { assert!(N == 1 || N == 2) };
+        let blk = &self.blocks[bi];
+        let states: [usize; N] = std::array::from_fn(|i| blk.states[i]);
+        let sreg: [usize; N] = std::array::from_fn(|i| blk.sreg[i] as usize);
+        let freg: [usize; N] = std::array::from_fn(|i| blk.freg[i] as usize);
+        let ns = self.n_states();
+        // the register file holds the block's tapes: checked once here, not on every Newton iteration
+        let need = blk.inner_val.regs().max(blk.post.regs());
+        assert!(w.r.len() >= need, "register file of {} for a block that uses {need} registers", w.r.len());
+        let gl = [g; W];
+        if w.have[bi] && w.g_fact[bi] != g && (g / w.g_fact[bi] - 1.0).abs() > 0.3 {
+            w.have[bi] = false;
+        }
+        // the stage's start r of the block's states (Newton does not change it)
+        let rv: [[f64; W]; N] = std::array::from_fn(|i| w.rr[states[i]]);
+        // start of Newton: Y0 = r + g k_pred, k_pred the predictor's combination of earlier stage derivatives
+        // (the previous stage's derivative without a predictor)
+        let mut y = rv;
+        {
+            let (r, kst) = (&mut w.r[..], &w.k[..]);
+            for i in 0..N {
+                let y0 = &mut y[i];
+                for &(l, gp) in pc {
+                    let kp = kst[l * ns + states[i]];
+                    for q in 0..W {
+                        y0[q] += gp * kp[q];
+                    }
+                }
+                r[sreg[i]] = *y0;
+            }
+        }
+        let mut fresh = false;
+        if !w.have[bi] {
+            self.factor(w, bi, g)?;
+            fresh = true;
+        }
+        let mut iter = 0;
+        let mut prev = f64::INFINITY;
+        loop {
+            // iterations on one set of factors, until converged (None) or new factors are needed (Some: whether a
+            // lane went non-finite, which takes the block's values back to the stage's start)
+            let Work { r, lu, piv, g_fact, newton_iters, .. } = &mut *w;
+            let r = &mut r[..];
+            let (lu, piv) = (&lu[bi][..], &piv[bi][..]);
+            // the factors' g is constant within the pass
+            let exact = blk.linear && blk.jac_const && g_fact[bi] == g;
+            let refactor = loop {
+                *newton_iters += 1;
+                // SAFETY: r.len() >= blk.inner_val.regs() (checked above; r is w.r, which nothing here resizes)
+                unsafe { lanes::run_unchecked::<W>(&blk.inner_val, r) };
+                let mut d = [[0.0; W]; N];
+                for i in 0..N {
+                    let f = r[freg[i]];
+                    for q in 0..W {
+                        d[i][q] = -(y[i][q] - rv[i][q] - gl[q] * f[q]);
+                    }
+                }
+                lanes::lu_solve::<W>(N, lu, piv, &mut d);
+                let mut bad = [false; W];
+                let mut norm = [0.0f64; W];
+                for i in 0..N {
+                    for q in 0..W {
+                        let ynew = y[i][q] + d[i][q];
+                        y[i][q] = ynew;
+                        let sc = o.atol + o.rtol * ynew.abs();
+                        norm[q] += (d[i][q] / sc) * (d[i][q] / sc);
+                        if !ynew.is_finite() {
+                            bad[q] = true;
+                        }
+                    }
+                    r[sreg[i]] = y[i];
+                }
+                let worst = norm.iter().map(|x| (x / N as f64).sqrt()).fold(0.0f64, f64::max);
+                let any_bad = bad.iter().any(|&b| b);
+                if any_bad {
+                    if fresh {
+                        return Err(bad);
+                    }
+                } else if exact || worst <= ntol {
+                    break None;
+                } else if iter >= 1 && prev.is_finite() && worst < prev {
+                    // contraction at rate theta: the error left is at most theta / (1 - theta) times the last
+                    // correction (the simplified-Newton stopping test)
+                    let theta = worst / prev;
+                    if theta < 0.9 && theta / (1.0 - theta) * worst <= ntol {
+                        break None;
+                    }
+                }
+                iter += 1;
+                let slow = any_bad || iter >= o.newton_max || (iter >= 2 && worst > 0.9 * prev) || !worst.is_finite();
+                prev = worst;
+                if slow {
+                    if fresh {
+                        let mut lanes_bad = [false; W];
+                        for q in 0..W {
+                            // a NaN norm is not within
+                            let within = (norm[q] / N as f64).sqrt() <= ntol;
+                            lanes_bad[q] = bad[q] || !within;
+                        }
+                        return Err(lanes_bad);
+                    }
+                    break Some(any_bad);
+                }
+            };
+            let Some(back) = refactor else { break };
+            if back {
+                y = rv;
+                for i in 0..N {
+                    w.r[sreg[i]] = rv[i];
+                }
+            }
+            self.factor(w, bi, g)?;
+            fresh = true;
+            iter = 0;
+            prev = f64::INFINITY;
         }
         // SAFETY: w.r.len() >= blk.post.regs() (checked above; nothing here resizes w.r)
         unsafe { lanes::run_unchecked::<W>(&blk.post, &mut w.r) };
