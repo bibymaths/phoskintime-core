@@ -476,6 +476,19 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
   k1s10, k1 and k1 combinatorial (80 starts); k1s10 unchanged (one sweep reaches every block). Mutation: without the
   zeroing three sensitivity tests fail (adjoints.rs). The BDF sweep is unchanged.
 - G4 rerun at `fbc0658` (after both changes): **3.57×** (median 15.13 s vs 53.97 s), was 2.74×.
+- Speed-up candidates after `7c5b79a` (inspection 2026-12-26; tf one-start callgrind 3,195M Ir: sweep ~64% of a
+  fit, forward runs ~26%, pkt-trf ~1.5%, setup ~0.5% of a 20-start process; G4 import 0.6 s = 4%, 0.38 s of it
+  loading libsbml). Predictions are estimates, none measured:
+  - same bits: zero only the skipped blocks' registers that executed work reads (1-2%); dr sums, S updates and
+    seeding over the reached states only (1-2%); a compact register layout for the 8-lane tangent tapes (3-8%,
+    uncertain); a Rust PEtab + SBML import, i.e. the SBML reader #1 (-0.55 s, ~4%).
+  - change bits (owner decisions, gate reruns): Newton tolerance as SciPy / CVODE scale it (forward -20-30%, fit
+    -5-8%); f32 tangents in the sweep (fit -20-28%, G2 Jacobian margin unknown); forward runs of 8 starts in one
+    SIMD batch (fit -13-16%, each start then depends on its batch); TRF Jacobian reuse (fewer sweeps, changes the
+    optimizer).
+  - Realistic at one thread: same-bits items ~3.8-4.1x; with the Newton and f32 decisions ~5-5.5x. 10x at one
+    thread needs a different design (or the G4 protocol's threads); the core also does ~83 Jacobians per start to
+    the baseline's ~65 because it converges 3.3e-5 further (G4 times to the end of the fits).
 - Performance targets (owner, 2026-12-26; they replace "micro-optimise to milli, micro, nanoseconds"):
   1. G4 measured end to end on the real model families (load, all starts, results) against the v0.7.4 reference
      path, RSS no higher: 2x is the contract floor (ACCEPTANCE.md), 10x the stretch. First: measure G4.
