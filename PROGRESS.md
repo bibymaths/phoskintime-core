@@ -129,7 +129,10 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
     idle).
   - Tried and reverted (bits identical, slower): the sweep's dr sum with the stages outside the states (+1.6% Ir
     at W = 8: the lane loop already vectorises and keeps the sum in registers); the lane Jacobian written in one
-    pass with the not-own mask (-0.3% Ir but +2% pinned wall time, branch and branch-free; possibly layout).
+    pass with the not-own mask (-0.3% Ir but +2% pinned wall time, branch and branch-free; possibly layout);
+    the sweep's tangent and Jacobian tapes with their run decision taken once per sweep (a `lanes::Runner` per
+    block, the register file checked once): -0.8% Ir but +1.8% pinned wall time (9 runs each, every one slower; +1.3% between builds with
+    forced code alignment, 7 runs each, so not a layout effect).
   - `a2d1aa7` pins the implicit stages' Newton paths first (newton_paths.rs: 4 invented models x 7 methods x 5
     option sets at 1 and 4 lanes; every path of the 1- and 2-state blocks taken, counted with temporary counters:
     convergence by tolerance and by contraction rate, new factors after slow convergence, fresh factors too slow,
