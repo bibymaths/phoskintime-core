@@ -5,7 +5,8 @@ use super::*;
 pub(crate) struct Work<const W: usize> {
     pub(crate) r: Vec<[f64; W]>,
     pub(crate) y: Vec<[f64; W]>,
-    pub(crate) k: Vec<Vec<[f64; W]>>,
+    /// stage derivatives, flat: stage l, state i at `l * n_states + i`
+    pub(crate) k: Vec<[f64; W]>,
     pub(crate) rr: Vec<[f64; W]>,
     pub(crate) rhs: Vec<[f64; W]>,
     pub(crate) yb: Vec<[f64; W]>,
@@ -123,10 +124,10 @@ impl Compiled {
     fn reset_work<const W: usize>(&self, w: &mut Work<W>) {
         if poisoned() {
             let nan = [f64::NAN; W];
-            for v in [&mut w.r, &mut w.y, &mut w.rr, &mut w.rhs, &mut w.yb] {
+            for v in [&mut w.r, &mut w.y, &mut w.k, &mut w.rr, &mut w.rhs, &mut w.yb] {
                 v.fill(nan);
             }
-            for v in w.k.iter_mut().chain(w.lu.iter_mut()).chain(w.piv.iter_mut()) {
+            for v in w.lu.iter_mut().chain(w.piv.iter_mut()) {
                 v.fill(nan);
             }
             w.col.fill(f64::NAN);
@@ -160,7 +161,7 @@ impl Compiled {
         Work {
             r,
             y: vec![[z; W]; ns],
-            k: vec![vec![[z; W]; ns]; NS],
+            k: vec![[z; W]; NS * ns],
             rr: vec![[z; W]; ns],
             rhs: vec![[z; W]; nb],
             yb: vec![[z; W]; nb],

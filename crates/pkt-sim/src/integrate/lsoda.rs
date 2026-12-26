@@ -171,8 +171,8 @@ impl Compiled {
         let mut ypred = vec![[0.0f64; W]; ns];
         // a tableau with one implicit stage and no predictor: the BDF corrector runs as an implicit stage
         let stage_tab = Tableau::implicit_euler();
-        if w.k.len() < 2 {
-            w.k.resize(2, vec![[0.0; W]; ns]);
+        if w.k.len() < 2 * ns {
+            w.k.resize(2 * ns, [0.0; W]);
         }
         let init = |c: &Compiled, w: &mut Work<W>, z: &mut Vec<Vec<[f64; W]>>, h: f64| {
             let f = c.rates(w);
@@ -275,7 +275,7 @@ impl Compiled {
                             let mut delta = vec![[0.0f64; W]; ns];
                             for i in 0..ns {
                                 for k in 0..W {
-                                    let en = h * w.k[0][i][k] - z[1][i][k];
+                                    let en = h * w.k[i][k] - z[1][i][k];
                                     delta[i][k] = l[0] * (en - e[i][k]);
                                     e[i][k] = en;
                                 }
@@ -310,7 +310,7 @@ impl Compiled {
                         let g = h * l[0];
                         for i in 0..ns {
                             w.rr[i] = std::array::from_fn(|k| ypred[i][k] - l[0] * z[1][i][k]);
-                            w.k[0][i] = z[1][i].map(|x| x / h);
+                            w.k[i] = z[1][i].map(|x| x / h);
                         }
                         if let Err(bad) = self.implicit_stage(w, tn, g, 1, &stage_tab, o) {
                             culprit = bad.iter().position(|&b| b);
