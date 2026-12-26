@@ -440,12 +440,12 @@ impl Compiled {
             .collect();
         // the sweep checked: one tangent chunk per output time and selection
         let nt = times.len();
-        let mut d = vec![0.0; nt * nsel * nk];
-        for (dst, per_b) in d.chunks_exact_mut(nk.max(1)).zip(flat.chunks_exact(chunk.max(1))) {
-            for (x, &col) in dst.iter_mut().zip(colour) {
-                *x = per_b[col];
-            }
+        // every entry written once, in order (no zero fill first: ~205 KB per k1s10 Jacobian)
+        let mut d = Vec::with_capacity(nt * nsel * nk);
+        for per_b in flat.chunks_exact(chunk.max(1)) {
+            d.extend(colour.iter().map(|&col| per_b[col]));
         }
+        assert_eq!(d.len(), nt * nsel * nk, "one tangent chunk per output time and selection");
         for (k, out) in &not_own {
             for (j, _) in out.iter().enumerate().filter(|(_, &o)| o) {
                 for t in 0..nt {
