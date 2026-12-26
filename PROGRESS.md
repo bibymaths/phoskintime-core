@@ -181,6 +181,11 @@ Next, in order:
    installed, the `test` extra); without jsonschema 93 passed, 2 failed (the two tests import it; the backend's
    fallback works as documented); pkt-py cargo test 6 passed, clippy `-D warnings` clean, `cargo deny check
    licenses` ok (pkt-py and the workspace).
+2b. G5 (merge `2f2950d` of the work so far; the agent's worktree `.claude/worktrees/agent-a5d1e5fca39f8241e` goes on):
+   `PKTCORE_PORTABLE=1` (scalar native build), `gates/g5_robustness.py` and ACCEPTANCE's G5 protocol (2026-12-25,
+   before any measurement, no tolerance changed). Run in tmux `g5` since 2026-12-25 22:19 under `runs/g5/`; its G1
+   steady parts still run (2026-12-26 01:45: 15 of 25 mechanisms, on methylation_chain). G5 stays **not run** until
+   the run ends and its result file is written; the two wasm builds have no host, so G5 cannot pass yet.
 3. Then: G4 (idle machine), G5, CI, docs pass; batched lane errors' real failure time (SimResult API); LSODA
    Adams-mode failure at rtol 1e-11 (invented model); native Max/Min/Select in the JIT (`s_max` 1.2%); SBML
    reader (#1), gradient gaps (#9), SIMD gaps (#8); the simulation default flips to KenCarp5 before release.
