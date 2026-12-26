@@ -175,7 +175,7 @@ pub fn main(args: Vec<String>) {
             println!(
                 "{}",
                 json!({"starts": rows, "optima": optima, "unconverged_starts": unconverged, "wall_seconds": wall, "threads": threads, "rtol": o.rtol, "atol": o.atol,
-                       "method": o.method.name(), "optimizer": fo.optimizer.name(), "ptrf_structure": fo.ptrf_structure.name(), "jit": pktcore::jit::enabled(),
+                       "method": o.method.name(), "optimizer": fo.optimizer.name(), "ptrf_structure": fo.ptrf_structure.name(), "jit": pktcore::jit::enabled(), "portable": pktcore::lanes::portable_forced(),
                        "ftol": fo.ftol, "xtol": fo.xtol, "gtol": fo.gtol,
                        "max_nfev": if fo.max_nfev > 0 { fo.max_nfev } else { 100 * p.n_x() as u64 },
                        "ids": p.est.iter().map(|&i| p.params[i].id.clone()).collect::<Vec<_>>()})
@@ -247,7 +247,7 @@ pub fn main(args: Vec<String>) {
                 rows.push(json!({"method": m, "eval": {"median": e_med, "min": e_min, "max": e_max, "stats": stats,
                                  "cost": cost}, "jacobian": jac}));
             }
-            println!("{}", json!({"rtol": o.rtol, "atol": o.atol, "reps": reps, "n_x": p.n_x(), "isa": pktcore::lanes::isa_name(16),
+            println!("{}", json!({"rtol": o.rtol, "atol": o.atol, "reps": reps, "n_x": p.n_x(), "isa": pktcore::lanes::isa_name(16), "portable": pktcore::lanes::portable_forced(),
                                   "rows": rows}));
         }
         "jaccheck" => {

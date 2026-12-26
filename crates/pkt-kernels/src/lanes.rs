@@ -22,15 +22,38 @@ use crate::tape::{apply, Ins, TOp, Tape};
 use std::sync::atomic::{AtomicU8, Ordering};
 
 static ISA: AtomicU8 = AtomicU8::new(0); // 0 unknown, 1 none, 2 avx2
-static FORCE_PORTABLE: AtomicU8 = AtomicU8::new(0);
+static FORCE_PORTABLE: AtomicU8 = AtomicU8::new(0); // 0 unknown (from PKTCORE_PORTABLE at the first query), 1 on, 2 off
 
-/// Use the portable kernels even where a SIMD kernel is available (benchmarks and tests).
+/// Use the portable kernels even where a SIMD kernel is available (benchmarks and tests). Overrides
+/// `PKTCORE_PORTABLE` for the whole process.
 pub fn force_portable(on: bool) {
-    FORCE_PORTABLE.store(on as u8, Ordering::Relaxed);
+    FORCE_PORTABLE.store(if on { 1 } else { 2 }, Ordering::Relaxed);
 }
 
-fn portable_forced() -> bool {
-    FORCE_PORTABLE.load(Ordering::Relaxed) == 1
+/// Whether the portable kernels are forced: by [`force_portable`], or by the environment variable
+/// `PKTCORE_PORTABLE` set to `1`, `on`, `true` or `yes` before the first query (the scalar native build of G5:
+/// [`has_avx2`] is then false, so neither the AVX2 kernels nor the wide JIT code run).
+#[inline]
+pub fn portable_forced() -> bool {
+    match FORCE_PORTABLE.load(Ordering::Relaxed) {
+        1 => true,
+        2 => false,
+        _ => portable_from_env(),
+    }
+}
+
+/// The switch from `PKTCORE_PORTABLE`, at the first query.
+#[cold]
+#[inline(never)]
+fn portable_from_env() -> bool {
+    let on = std::env::var("PKTCORE_PORTABLE")
+        .map(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true" | "yes"))
+        .unwrap_or(false);
+    // only if still unknown: a `force_portable` that ran meanwhile wins
+    match FORCE_PORTABLE.compare_exchange(0, if on { 1 } else { 2 }, Ordering::Relaxed, Ordering::Relaxed) {
+        Ok(_) => on,
+        Err(now) => now == 1,
+    }
 }
 
 /// Whether the AVX2 kernels are used: the CPU has AVX2 (detected once) and [`force_portable`] is off.
