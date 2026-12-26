@@ -8,6 +8,8 @@ pub(crate) struct Work<const W: usize> {
     /// stage derivatives, flat: stage l, state i at `l * n_states + i`
     pub(crate) k: Vec<[f64; W]>,
     pub(crate) rr: Vec<[f64; W]>,
+    /// the error estimate's sums of a step: state i's at `i` (`err`) and `n_states + i` (`err3`)
+    pub(crate) ee: Vec<[f64; W]>,
     pub(crate) rhs: Vec<[f64; W]>,
     pub(crate) yb: Vec<[f64; W]>,
     /// per block: dense factors and pivots (dense blocks), or one sparse factorisation per lane
@@ -124,7 +126,7 @@ impl Compiled {
     fn reset_work<const W: usize>(&self, w: &mut Work<W>) {
         if poisoned() {
             let nan = [f64::NAN; W];
-            for v in [&mut w.r, &mut w.y, &mut w.k, &mut w.rr, &mut w.rhs, &mut w.yb] {
+            for v in [&mut w.r, &mut w.y, &mut w.k, &mut w.rr, &mut w.ee, &mut w.rhs, &mut w.yb] {
                 v.fill(nan);
             }
             for v in w.lu.iter_mut().chain(w.piv.iter_mut()) {
@@ -163,6 +165,7 @@ impl Compiled {
             y: vec![[z; W]; ns],
             k: vec![[z; W]; NS * ns],
             rr: vec![[z; W]; ns],
+            ee: vec![[z; W]; 2 * ns],
             rhs: vec![[z; W]; nb],
             yb: vec![[z; W]; nb],
             lu: self
