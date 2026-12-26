@@ -482,6 +482,22 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
   only (the others' S, sums and dk stay the zeros they start as). tf 20-start fit, forced-alignment builds, pinned:
   median 14.57 -> 13.46 s (−7.6%); x, cost and counts identical on tf, k1s10, k1, k1 combinatorial (80 starts);
   pkt-sim 86 tests with and without the JIT.
+- Tried and not kept (2026-12-26, forced-alignment builds, tf 20 starts pinned, bits identical in each):
+  - the register file 64-byte aligned (glibc gave it at 32 mod 64, so every 8-lane register spanned two lines):
+    13.48 -> 13.28 s (−1.5%); with the sweep's dk and stage sums aligned too −1.1%. Below 2%.
+  - the block tangent tapes' temporaries renumbered by linear-scan slot reuse (stage registers 604 -> 501):
+    13.35 -> 13.51 s, no gain. Two misses in a row: the register-layout line of work stops (plan rule).
+  - Cache simulation of one tf start (cachegrind, 42b700f): D1 miss rate 14.2%, LL misses ~0; JIT code 23% of
+    instructions, 34% of the read and 60% of the write misses (the wide JIT stores every result).
+- Experiments (owner 2026-12-26; no default changed, no gate claim; files under runs/exp/):
+  - 5, Newton tolerance (`--newton-tol`): tf 1e-3 13.44 s, 1e-2 13.38, 3e-2 12.81 (−4.7%), 1e-1 13.09; 20/20
+    converged each, best cost equal to 1e-8 rel; G1/G2 at the looser tolerance not measured.
+  - 6, ftol = xtol = gtol on both sides (`G4_EXP_TOL`, 2 rounds): 1e-12 ratio 3.81/4.03 (jac/start baseline
+    70.5, core 81.7); 1e-10 3.88/3.88 (62.6, 72.0; best unchanged on both sides); 1e-8 2.65/2.58 (31.1, 64.5):
+    the baseline stops early and its best is 1.4% worse, the core's unchanged. Looser settings do not raise the ratio.
+  - 7, secant updates in ptrf (`--ptrf-secant k`, Schubert's sparse update): tf k=2 13.59 -> 11.85 s (−12.8%),
+    k1s10 k=1 7.81 -> 6.57 s (−15.9%); 20/20 converged, best cost equal to ~1e-12 rel; fewer Jacobians (tf 81.7 ->
+    47.5), more residual evaluations (93.5 -> 126). G2/G3 with the option not measured.
 - Speed-up candidates after `7c5b79a` (inspection 2026-12-26; tf one-start callgrind 3,195M Ir: sweep ~64% of a
   fit, forward runs ~26%, pkt-trf ~1.5%, setup ~0.5% of a 20-start process; G4 import 0.6 s = 4%, 0.38 s of it
   loading libsbml). Predictions are estimates, none measured:
