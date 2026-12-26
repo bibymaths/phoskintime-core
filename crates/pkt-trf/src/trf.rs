@@ -22,8 +22,11 @@ fn compute_grad(j: &[f64], f: &[f64], n: usize, g: &mut [f64]) {
     }
 }
 
+/// Every entry finite. In chunks of 16 with `&` (no early exit inside a chunk), which vectorises; `all` stops at
+/// each element and does not. The same answer.
 fn all_finite(v: &[f64]) -> bool {
-    v.iter().all(|x| x.is_finite())
+    let (c, rest) = v.as_chunks::<16>();
+    rest.iter().all(|x| x.is_finite()) && c.iter().all(|c| c.iter().fold(true, |a, x| a & x.is_finite()))
 }
 
 /// Scratch vectors of the inner loop.
@@ -524,4 +527,26 @@ pub(crate) fn trf_no_bounds<P: Problem + ?Sized>(
         }
     }
     finish(x, cost, f_true, g, g_norm, &[], &[], false, o.xtol, stop, nfev, njev, iteration, step_kinds, kinds)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::all_finite;
+
+    /// The chunked all_finite gives `iter().all(is_finite)`'s answer: lengths 0..=40 (every remainder of 16, one
+    /// to two full chunks), NaN, +inf and -inf at each position, and the finite vectors (with -0.0 and subnormals).
+    #[test]
+    fn all_finite_is_the_plain_check() {
+        for n in 0..=40usize {
+            let v: Vec<f64> = (0..n).map(|i| [1.5, -0.0, 5e-324, -2.0e300][i % 4]).collect();
+            assert!(all_finite(&v), "n = {n}");
+            for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+                for at in 0..n {
+                    let mut w = v.clone();
+                    w[at] = bad;
+                    assert!(!all_finite(&w), "n = {n}, entry {at} = {bad}");
+                }
+            }
+        }
+    }
 }
