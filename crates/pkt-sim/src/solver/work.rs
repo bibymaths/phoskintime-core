@@ -29,6 +29,9 @@ pub(crate) struct Work<const W: usize> {
     pub(crate) vals: Vec<f64>,
     /// when Some: the stage values Y_s of the last RK step (for the discrete adjoint)
     pub(crate) stage_save: Option<Vec<Vec<[f64; W]>>>,
+    /// the record length (`SimResult::step_stages`) of the last run with this work that recorded its stages: the
+    /// next one's capacity, so its record is allocated once instead of grown (a hint: no value depends on it)
+    pub(crate) rec_cap: usize,
 }
 
 #[inline]
@@ -38,9 +41,10 @@ pub(crate) fn splat<const W: usize>(v: f64) -> [f64; W] {
 
 static POISON_WORK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Test hook: with `on`, every buffer of a new or reused [`Work`] is NaN (the literals aside) instead of 0 or what
-/// the last run left, so a result that read a buffer entry before writing it would differ (`tests/work_poison.rs`).
-/// The reuse of [`Compiled::take_work`] rests on that never happening.
+/// Test hook: with `on`, every buffer of a new or reused work set (the run's registers and buffers, kept by a
+/// [`Compiled`] for its next run) is NaN (the literals aside) instead of 0 or what the last run left, so a result
+/// that read a buffer entry before writing it would differ (`tests/work_poison.rs`). Reusing the work sets rests on
+/// that never happening.
 pub fn poison_work(on: bool) {
     POISON_WORK.store(on, std::sync::atomic::Ordering::Relaxed);
 }
@@ -191,6 +195,7 @@ impl Compiled {
             col: vec![z; nb],
             vals: vec![z; self.blocks.iter().filter_map(|b| b.sparse.as_ref()).map(|s| s.pattern.row_idx().len()).max().unwrap_or(0)],
             stage_save: None,
+            rec_cap: 0,
         }
     }
 

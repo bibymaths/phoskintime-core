@@ -53,11 +53,12 @@ pub struct SimOptions {
     /// Record states (for the adjoints); 0: none. Runge-Kutta methods: at the start of every `record_states`-th
     /// accepted step and at the end. Radau5, BDF and LSODA: after every accepted step, whatever the value.
     pub record_states: usize,
-    /// Record the stage values of every accepted step (RK methods; the forward sensitivities read them instead of
-    /// recomputing the steps).
+    /// Record the stage values of every accepted step (RK methods), or the run's operations on its history (BDF):
+    /// the forward sensitivities read them instead of recomputing the steps.
     pub record_stages: bool,
-    /// Runge-Kutta methods: once the recorded states and stages exceed this many numbers, recording stops, what
-    /// was recorded is dropped and the result is marked `record_truncated`; 0: no limit
+    /// Runge-Kutta methods and BDF: once the recorded states and stages (BDF: states and operations' states)
+    /// exceed this many numbers, recording stops, what was recorded is dropped and the result is marked
+    /// `record_truncated`; 0: no limit
     pub record_limit: usize,
     /// integration method (default [`crate::rk::Method::Sdirk4`])
     pub method: crate::rk::Method,
@@ -594,6 +595,10 @@ pub struct SimResult<const W: usize> {
     /// (before events), `n_states` entries each: `(stages + 1) * n_states` entries a step, the stages of the run's
     /// tableau
     pub step_stages: Vec<[f64; W]>,
+    /// BDF's recorded operations on its differences and the states they carry (`SimOptions::record_stages`;
+    /// None for every other method, and when not recording): the forward sensitivities replay them. Boxed: a
+    /// result of any other method carries one pointer for it
+    pub ms: Option<Box<crate::multistep::MsRecord<W>>>,
     /// the recording passed `SimOptions::record_limit` and was dropped (`step_y`, `step_log`, `step_stages` empty)
     pub record_truncated: bool,
     /// the start state before the events at t0 (the rest state of a steady-state start), when states are recorded

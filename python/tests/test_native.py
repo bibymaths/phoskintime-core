@@ -112,6 +112,21 @@ def test_jacobian_against_central_differences(decay):
         assert np.linalg.norm(j[:, k] - fd) <= 1e-6 * np.linalg.norm(fd), k
 
 
+def test_bdf_jacobian_against_central_differences(decay):
+    """BDF's forward sensitivities (the run's operations replayed on the tangents) against differences of a tight
+    default-method solve"""
+    x = POINTS[0]
+    j = decay.jacobian(x, rtol=1e-10, atol=1e-12, method="bdf")
+    tight = {"rtol": 1e-12, "atol": 1e-14}
+    for k in range(decay.n_x):
+        h = 1e-5
+        a, b = x.copy(), x.copy()
+        a[k] += h
+        b[k] -= h
+        fd = (decay.residuals(a, **tight) - decay.residuals(b, **tight)) / (2 * h)
+        assert np.linalg.norm(j[:, k] - fd) <= 1e-6 * np.linalg.norm(fd), k
+
+
 def test_inputs_are_converted_to_float64(decay):
     x = POINTS[0]
     ref = hexes(decay.residuals(x))
@@ -361,8 +376,8 @@ def test_errors_raise_with_the_cores_messages(decay, decay_doc, tmp_path):
         decay.residuals(x, rtol=0.0)
     with pytest.raises(_core.SolveFailedError, match="too many steps"):
         decay.residuals(x, max_steps=2)
-    with pytest.raises(_core.InputError, match="forward sensitivities need a Runge-Kutta method, not bdf"):
-        decay.jacobian(x, method="bdf")
+    with pytest.raises(_core.InputError, match="forward sensitivities need a Runge-Kutta method or BDF, not radau"):
+        decay.jacobian(x, method="radau")
     with pytest.raises(TypeError):
         decay.simulate(x, selections="A")  # a string is not a list of names
     # a failed start is a result, not an exception

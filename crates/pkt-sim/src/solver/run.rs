@@ -196,7 +196,8 @@ impl Compiled {
         let mut next_change = 0;
 
         let mut res = SimResult { times: times.to_vec(), values: Vec::with_capacity(times.len()), steps: 0,
-            rejected: 0, newton_failures: 0, jac_evals: 0, newton_iters: 0, factor_secs: 0.0, steady: steady_info.clone(), lane_errors: vec![None; W], step_log: Vec::new(), step_y: Vec::new(), step_stages: Vec::new(),
+            rejected: 0, newton_failures: 0, jac_evals: 0, newton_iters: 0, factor_secs: 0.0, steady: steady_info.clone(), lane_errors: vec![None; W], step_log: Vec::new(), step_y: Vec::new(),
+            step_stages: if o.record_stages { Vec::with_capacity(w.rec_cap) } else { Vec::new() }, ms: None,
             record_truncated: false, start_y: if o.record_states > 0 { w.y.clone() } else { Vec::new() } };
         let mut fired = vec![[false; W]; self.events.len()];
         // events at t0: a trigger true at t0 fires only when its initial value is false
@@ -417,6 +418,9 @@ impl Compiled {
         }
         if o.record_states > 0 && !res.record_truncated {
             res.step_y.push((res.steps, w.y.clone()));
+        }
+        if o.record_stages {
+            w.rec_cap = res.step_stages.len();
         }
         res.jac_evals = w.jac_evals;
         res.newton_iters = w.newton_iters;

@@ -332,6 +332,6 @@ pub fn main(args: Vec<String>) {
                        "fd_atol": fdo.atol, "method": o.method.name()})
             );
         }
-        _ => panic!("mode: eval | jaccheck"),
+        _ => panic!("mode: eval | fit | timing | jaccheck"),
     }
 }

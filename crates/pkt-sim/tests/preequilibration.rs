@@ -96,7 +96,7 @@ fn no_op_overrides_are_the_steady_start_bit_for_bit() {
         let bits = |r: &pkt_sim::solver::SimResult<1>| r.values.iter().map(|v| v[0][0].to_bits()).collect::<Vec<_>>();
         assert_eq!(bits(&r1), bits(&r2), "{m:?}");
         // and the sensitivities
-        if m.tableau().is_some() {
+        if m.has_forward_sensitivities() {
             let (_, d1) = pe.jacobian_lanes::<2>(&[0.6, 0.4, 2.0], &[0, 1], &TIMES, &[a], &o).unwrap();
             let (_, d2) = st.jacobian_lanes::<2>(&[0.6, 0.4, 2.0], &[0, 1], &TIMES, &[a], &SimOptions { preequilibration: None, ..opts(m) }).unwrap();
             assert_eq!(d1, d2, "{m:?}");
