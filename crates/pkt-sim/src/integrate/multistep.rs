@@ -156,8 +156,10 @@ impl<const W: usize> ShiftLu<W> {
         })
     }
 
-    /// Factor the matrix with diagonal `diag[i]` (same for all lanes) plus `vals[e]` at `entries[e]`.
-    #[inline]
+    /// Factor the matrix with diagonal `diag[i]` (same for all lanes) plus `vals[e]` at `entries[e]`. Always inline:
+    /// the sensitivity sweep calls it per block and stage from its AVX2 instance, where an out-of-line call ran
+    /// the 1- and 2-state factorisations as SSE2 code behind a call (the same operations either way).
+    #[inline(always)]
     pub(crate) fn factor(&mut self, entries: &[(u32, u32)], diag: &[f64], vals: &[[f64; W]], scratch: &mut Vec<f64>) -> [bool; W] {
         // the dense path inline, with n a constant for the common block sizes (the same operations in the same
         // order: the same bits); the sparse one out of line
@@ -252,8 +254,8 @@ impl<const W: usize> ShiftLu<W> {
 
 impl ShiftLu<1> {
     /// Solve with this one factorisation for V right-hand sides on the lanes (bit-identical to a `ShiftLu<V>`
-    /// whose lanes all hold the same matrix).
-    #[inline]
+    /// whose lanes all hold the same matrix). Always inline, into the sweep's AVX2 instance (see `factor`).
+    #[inline(always)]
     pub(crate) fn solve_bcast<const V: usize>(&self, rhs: &mut [[f64; V]], col: &mut Vec<f64>) {
         match &self.sp {
             // inline (lu_solve_bcast unrolls the common sizes)
