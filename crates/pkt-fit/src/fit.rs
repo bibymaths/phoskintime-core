@@ -17,7 +17,9 @@
 //! contracted trial changes no parameter in floating point: SciPy's `xtol` test `‖dx‖ < xtol (xtol + ‖x‖)`, which
 //! SciPy applies to trial steps, holds for such a step at any xtol >= 1e-15, so SciPy reports success there; basin
 //! applies its step test to accepted iterates only and calls it a stall); `limit` (evaluation or iteration
-//! budget); `failed` (anything else). `success` = converged or xtol, as SciPy's statuses 1-4. basin reaches the
+//! budget); `failed` (anything else, and every start whose final point cannot be evaluated or has a non-finite
+//! cost, whatever the optimizer reported: BLM ended a start whose first simulation fails as converged, G5).
+//! `success` = converged or xtol, as SciPy's statuses 1-4. basin reaches the
 //! same condition on a second path: a trial model whose step, rounded to the coordinates, is zero
 //! (`invalid_trial_model`, then no step published); read from the TRF diagnostics, that is `xtol` too.
 //!
@@ -391,6 +393,17 @@ fn trace_nonfinite(x: &[f64], r: &[f64], j: &[f64], n: usize) {
     }
 }
 
+/// The status of a start from the optimizer's and the evaluation of its final point: a point that cannot be
+/// evaluated, or whose cost is not finite, is `failed` whatever the optimizer reported (the reason added to the
+/// termination); otherwise the optimizer's status and termination as they are.
+fn evaluated_status(status: &'static str, term: String, ev: &Result<pkt_problem::problem::Eval, pkt_model::error::CoreError>) -> (&'static str, String) {
+    match ev {
+        Err(e) => ("failed", format!("{term}; the final point cannot be evaluated: {e}")),
+        Ok(e) if !e.cost().is_finite() => ("failed", format!("{term}; the final point's cost is {}", e.cost())),
+        Ok(_) => (status, term),
+    }
+}
+
 /// One least-squares fit from x0 (on the parameter scale, inside the bounds).
 pub fn fit_start(p: &Problem, x0: &[f64], o: &FitOptions) -> StartResult {
     fit_start_held(p, x0, &[], o)
@@ -548,8 +561,10 @@ pub fn fit_start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions) -
                 basin::Termination::Limit(_) => "limit",
                 _ => "failed",
             };
+            let ev = p.evaluate(&x, &o.sim);
+            let (status, term) = evaluated_status(status, term, &ev);
+            let ev = ev.ok();
             let converged = status == "converged" || status == "xtol";
-            let ev = p.evaluate(&x, &o.sim).ok();
             StartResult {
                 x0: x0_full.to_vec(),
                 cost: ev.as_ref().map(|e| e.cost()).unwrap_or(f64::NAN),
@@ -634,7 +649,19 @@ fn fit_ptrf(
                 Status::Callback | Status::JacobianFailed | Status::LinAlg(_) => "failed",
             };
             let x = full(&sol.x);
-            let ev = p.evaluate(&x, &o.sim).ok();
+            let ev = p.evaluate(&x, &o.sim);
+            let (status, termination) = evaluated_status(
+                status,
+                format!(
+                    "ptrf status {}: {} (factorisations: {} structured, {} dense)",
+                    sol.status.code(),
+                    sol.message,
+                    sol.structured_factorizations,
+                    sol.dense_factorizations
+                ),
+                &ev,
+            );
+            let ev = ev.ok();
             StartResult {
                 x0: x0_full.to_vec(),
                 cost: ev.as_ref().map(|e| e.cost()).unwrap_or(f64::NAN),
@@ -642,13 +669,7 @@ fn fit_ptrf(
                 prior_cost: ev.as_ref().map(|e| e.prior_cost).unwrap_or(f64::NAN),
                 nll: ev.as_ref().map(|e| e.nll).unwrap_or(f64::NAN),
                 x,
-                termination: format!(
-                    "ptrf status {}: {} (factorisations: {} structured, {} dense)",
-                    sol.status.code(),
-                    sol.message,
-                    sol.structured_factorizations,
-                    sol.dense_factorizations
-                ),
+                termination,
                 status,
                 converged: status == "converged" || status == "xtol",
                 iterations: sol.iterations as u64,
