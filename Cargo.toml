@@ -11,6 +11,9 @@ members = [
     "crates/core",
     "crates/pkt-cli",
 ]
+# The Python bindings are a workspace of their own (crates/pkt-py/Cargo.toml, own Cargo.lock): pyo3's build script needs
+# a Python interpreter, which `cargo build` / `cargo test --workspace` of the core must not.
+exclude = ["crates/pkt-py"]
 
 [workspace.package]
 version = "0.1.0"

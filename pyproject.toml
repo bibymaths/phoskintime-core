@@ -1,0 +1,45 @@
+# The Python package `phoskintime_core`: the pure-Python exporter (python/phoskintime_core) and the compiled module
+# `phoskintime_core._core` (crate crates/pkt-py, PyO3 abi3-py311), built with maturin:
+#
+#   maturin build --release            # a wheel in crates/pkt-py/target/wheels/ (Linux; one abi3 wheel, CPython >= 3.11)
+#   maturin develop --release          # into the active virtualenv
+#
+# The exporter modules (export, sbml_import, petab_import) import python-libsbml themselves when called; it is not a
+# dependency of the package. wasm is out of scope here.
+
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[project]
+name = "phoskintime-core"
+description = "Block solver and optimizer for PhosKinTime models: Python bindings and exporter"
+requires-python = ">=3.11"
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
+dependencies = ["numpy>=1.24"]
+dynamic = ["version"]
+classifiers = [
+    "Programming Language :: Rust",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Operating System :: POSIX :: Linux",
+    "Topic :: Scientific/Engineering",
+]
+
+[project.optional-dependencies]
+test = ["pytest", "jsonschema"]
+
+[project.urls]
+Repository = "https://github.com/bibymaths/phoskintime-core"
+
+[tool.maturin]
+manifest-path = "crates/pkt-py/Cargo.toml"
+module-name = "phoskintime_core._core"
+python-source = "python"
+bindings = "pyo3"
+features = ["extension-module"]
+profile = "release"
+
+[tool.pytest.ini_options]
+testpaths = ["python/tests"]
