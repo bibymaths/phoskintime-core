@@ -490,6 +490,38 @@ def part_batch(a) -> int:
     return 0
 
 
+def part_batch_diag(a) -> int:
+    """Diagnosis of the batch part (not a verdict): every set outside the bound or failed, against G1's reference
+    (libroadrunner at rtol = atol = 1e-12 on the draw's SBML, gates/g1_random.py), alone and in each composition
+    (the batch part's saved jobs, rerun: the runs are deterministic)."""
+    work, bin_dir = Path(a.work), Path(a.bin_dir)
+    sys.path.insert(0, str(ROOT / "gates"))
+    import g1_random
+    batch = json.loads((work / "batch.json").read_text())
+    rec = {"part": "batch_diag", "command": "python -I gates/g5_robustness.py batch_diag --work <work> --bin-dir <bin>",
+           "rule": "of_bound = max over selections of max_t |core - ref| / (1e-6 max_t |ref| + 1e-10), ref = G1's "
+                   "reference; > 1 fails G1", "sets": {}}
+    for build, per in batch["results"].items():
+        for mech, r in per.items():
+            names = sorted({n for c in r.get("compositions", {}).values() for n in c.get("outside_or_failed", [])})
+            if not names:
+                continue
+            jobs = {c: json.loads((work / "batch_jobs" / build / mech / f"{c}.job.json").read_text())
+                    for c in ["alone", *r["compositions"]]}
+            outs = {c: {x["name"]: x for x in run_job(bin_dir, build, j, work / "batch_diag" / build / mech / f"{c}.json")["results"]}
+                    for c, j in jobs.items()}
+            draws = Path(jobs["alone"]["model"]).parents[1]
+            for n in names:
+                case = next(c for c in jobs["alone"]["cases"] if c["name"] == n)
+                ref = g1_random.reference(draws / n / "model.xml", case["times"], case["selections"])
+                rec["sets"].setdefault(build, {})[f"{mech}/{n}"] = {
+                    c: (round(traj_bound(arr(o[n]["values"]), ref)[1], 3) if o[n]["ok"] else "failed") for c, o in outs.items()}
+                print(f"batch_diag {build} {mech}/{n}: {rec['sets'][build][f'{mech}/{n}']}", flush=True)
+    rec["status"] = "diagnostic"
+    write(work, "batch_diag", rec)
+    return 0
+
+
 # ---------------------------------------------------------------- failed lane
 
 def lane_models() -> dict:
@@ -663,6 +695,7 @@ def part_threads(a) -> int:
                       "at every thread count and seed; g5_seeded draws without bounds since"}
     bad = 0
     best_x = None
+    cross = {}
     for build in BUILDS:
         for name, (prob, runs) in problems.items():
             digests, info = {}, {}
@@ -680,6 +713,8 @@ def part_threads(a) -> int:
                     info[tag] = {"error": f"portable={doc.get('portable')}"}
                     continue
                 digests[tag] = canon_digest(doc)
+                # across builds (informative): the same without the build's own flag
+                cross.setdefault(name, {})[build] = canon_digest(doc, ("seconds", "wall_seconds", "threads", "portable"))
                 info[tag] = {"wall_seconds": round(doc["wall_seconds"], 1), "threads": doc["threads"],
                              "starts": len(doc["starts"]), "converged": sum(s["converged"] for s in doc["starts"]),
                              "failed_simulations": sum(s["failed_simulations"] for s in doc["starts"])}
@@ -694,8 +729,9 @@ def part_threads(a) -> int:
                                                       if same else {k: (v or "")[:16] for k, v in digests.items()},
                                                       "runs": info}
     for name in problems:
-        ds = [rec["fit"][b][name]["digest"] for b in BUILDS]
-        rec["fit"].setdefault("cross_build_identical", {})[name] = len(set(map(str, ds))) == 1
+        # informative, not gated (G5 asks the builds to agree within G1's tolerance on G1's cases)
+        rec["fit"].setdefault("cross_build_identical_but_the_portable_flag", {})[name] = (
+            len(cross.get(name, {})) == len(BUILDS) and len(set(cross[name].values())) == 1)
 
     # seeded and threaded library functions at the best k1s10 fit (f64x4, 8 threads)
     if best_x is not None:
@@ -936,6 +972,8 @@ def part_collect(a) -> int:
     for name in ("builds", "batch", "failed_lane", "threads", "failed_solve"):
         f = work / f"{name}.json"
         parts[name] = json.loads(f.read_text()) if f.exists() else {"status": "not run", "why": "not measured"}
+    if (work / "batch_diag.json").exists() and "results" in parts["batch"]:
+        parts["batch"]["diagnostic_vs_g1_reference"] = json.loads((work / "batch_diag.json").read_text())
     if "results" in parts["batch"]:
         # the batch cases are G1's jobs; when taken from an earlier G1 run (--g1-work), they must equal this run's
         g1w = work / "g1" / "f64x4" / "random_default"
@@ -975,7 +1013,8 @@ def part_collect(a) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("part", choices=["g1", "builds", "batch", "failed_lane", "threads", "failed_solve", "collect"])
+    ap.add_argument("part", choices=["g1", "builds", "batch", "batch_diag", "failed_lane", "threads", "failed_solve",
+                                     "collect"])
     ap.add_argument("--work", required=True)
     ap.add_argument("--bin-dir", default=str(ROOT / "target" / "release"))
     ap.add_argument("--build", default="all", choices=["all", *BUILDS])
@@ -988,7 +1027,8 @@ def main() -> int:
     ap.add_argument("--out", default=str(RESULT))
     a = ap.parse_args()
     Path(a.work).mkdir(parents=True, exist_ok=True)
-    return {"g1": part_g1, "builds": part_builds, "batch": part_batch, "failed_lane": part_failed_lane,
+    return {"g1": part_g1, "builds": part_builds, "batch": part_batch, "batch_diag": part_batch_diag,
+            "failed_lane": part_failed_lane,
             "threads": part_threads, "failed_solve": part_failed_solve, "collect": part_collect}[a.part](a)
 
 
