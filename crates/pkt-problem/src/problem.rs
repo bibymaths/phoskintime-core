@@ -746,14 +746,18 @@ impl Problem {
                 &self.experiment_options(e, o),
                 fwd.next(),
             )?;
-            debug_assert_eq!(fj.n_k, self.est.len());
+            // a row of the lane Jacobian per estimated parameter: the residual rows below are built to that width
+            assert_eq!(fj.n_k, self.est.len());
             outs.push(std::mem::take(&mut fj.values));
             ds.push(fj);
         }
         let ev = self.terms(&outs, x);
         let nobs = self.transform.len();
         let n = self.est.len();
-        let mut jac = vec![0.0; ev.residuals.len() * n];
+        // the measurement rows written in order (each in full), then the prior rows zeroed for their terms: no zero
+        // fill of the rows written anyway
+        let len = ev.residuals.len() * n;
+        let mut jac = Vec::with_capacity(len);
         let dlin: Vec<f64> = self.est.iter().enumerate().map(|(k, &i)| self.params[i].scale.dunscale(x[k])).collect();
         for (row, m) in self.meas.iter().enumerate() {
             let (out, d) = (&outs[m.exp], &ds[m.exp]);
@@ -764,10 +768,10 @@ impl Problem {
             let (dh, ds) = (d.row(m.time, m.obs), d.row(m.time, nobs + m.obs));
             let a = -tr.dapply(h);
             // r = (T(y) - T(h)) / σ: dr = -T'(h) dh / σ - r dσ / σ
-            for (((x, &dh), &ds), &dl) in jac[row * n..][..n].iter_mut().zip(dh).zip(ds).zip(&dlin) {
-                *x = (a * dh / sigma - ri * ds / sigma) * dl;
-            }
+            jac.extend(dh.iter().zip(ds).zip(&dlin).map(|((&dh, &ds), &dl)| (a * dh / sigma - ri * ds / sigma) * dl));
         }
+        debug_assert_eq!(jac.len(), self.meas.len() * n);
+        jac.resize(len, 0.0);
         for (j, pr) in self.prior_rows().iter().enumerate() {
             let row = self.meas.len() + j;
             for &(i, w) in &pr.terms {
