@@ -147,6 +147,10 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
     the rest per stage (150 random models pass; dropping every 7th copied register fails both tests).
     1,940.5M -> 1,854.8M Ir (-4.4%); pinned median 0.895 -> 0.829 s (-7.4%: 20 KB less written per stage).
     88 starts identical.
+  - An implicit stage's Newton start for every state at once (Work.yp: the stage start plus the predictor's
+    terms, each state's in the predictor's order, a contiguous loop over the states) instead of per state inside
+    each block: 1,854.8M -> 1,841.4M Ir (-0.7%); pinned median 0.829 -> 0.825 s (within noise). 88 starts
+    identical; newton_paths, golden_bits and work_poison (yp poisoned too) unchanged.
   - `99ebbb2` (G5 failed-solve finding): a start whose final point cannot be evaluated, or has a non-finite cost,
     is `failed` whatever the optimizer reported (BLM called such a start converged). Test failed_start.rs (all
     five optimizers); no fit changes (88 starts identical, the same statuses). G5 stays fail.
