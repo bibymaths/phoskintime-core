@@ -990,7 +990,7 @@ impl Compiled {
             stage_const_tan,
             tangent_reads: Vec::new(),
             tangent_reads_stage: Vec::new(),
-            stage_tan_first_written: Vec::new(),
+            stage_tan_not_copied: Vec::new(),
             init_jvp: init_jvp.into(),
             ia_const_regs,
             ia_target_regs,
@@ -1004,7 +1004,7 @@ impl Compiled {
             jit_wide: None,
         };
         c.tangent_reads = c.tangent_reads();
-        (c.tangent_reads_stage, c.stage_tan_first_written) = c.tangent_reads_stage();
+        (c.tangent_reads_stage, c.stage_tan_not_copied) = c.tangent_reads_stage();
         if pkt_kernels::jit::enabled() {
             // a failure leaves every tape to the interpreter (the reference); it is reported by `jit_stats`
             let _ = c.jit_compile();

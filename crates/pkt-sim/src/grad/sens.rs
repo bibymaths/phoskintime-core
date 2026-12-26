@@ -41,8 +41,9 @@ pub fn share_lanes(on: bool) {
 }
 
 /// Test hook: with `on`, every tangent register is NaN at the start of each stage of the forward sensitivities,
-/// before the stage zeroes and seeds the ones it reads first, and so is every temporary the per-stage copy of the
-/// broadcast sensitivities leaves out (`tangent_reads_stage`: the stage writes it before reading it). A register
+/// before the stage zeroes and seeds the ones it reads first, and so is every register the step loop can change that
+/// the per-stage copy of the broadcast sensitivities leaves out (`tangent_reads_stage`: the stage writes it before
+/// reading it, or does not read it). A register
 /// the stage reads without that (the compile-time analyses `stage_tan_zero` / `stage_const_tan` /
 /// `tangent_reads_stage` missing it) then shows as NaN in the results, which are otherwise the same bits
 /// (`tests/stage_tangents.rs`). Process-wide; off by default.
@@ -180,7 +181,7 @@ impl Compiled {
     /// a `seed_tan` first. With [`poison_stage_tangents`] on, every tangent register is NaN before that (a test).
     fn seed_tan_stage<const W: usize>(&self, w: &mut Work<W>, dir: &Seeds<W>, sd: &[[f64; W]]) {
         if POISON_STAGE.load(std::sync::atomic::Ordering::Relaxed) {
-            for &a in self.tan_regs.iter().chain(&self.stage_tan_first_written) {
+            for &a in self.tan_regs.iter().chain(&self.stage_tan_not_copied) {
                 w.r[a as usize] = [f64::NAN; W];
             }
         }
@@ -853,16 +854,20 @@ impl Compiled {
     /// states, the discrete variables and every destination of a tape run in that loop, on one lane or on all (a
     /// superset), split in two. The first part is refreshed from the one-lane run at every stage; the others of
     /// `tangent_reads` (constants, constant assignments, literals) keep the values the copy before the loop gives
-    /// them, as nothing in the loop writes them. The second part is not copied: the registers the stage's tangent
-    /// sequence (`time_var_jvp`, then each block's `val_jvp` and `post_jvp`, the order of the step loop) writes
-    /// before it reads them, its temporaries. A copy into one would be overwritten before anything reads it: the
-    /// sequence runs after every copy (once per direction), and nothing else in the loop reads a register that is
-    /// not a tangent. The test hook `poison_stage_tangents` makes them NaN at each stage (`tests/stage_tangents.rs`).
-    /// Computed once at compile time; both parts sorted.
+    /// them, as nothing in the loop writes them. Copied are the run's own values (time, states, discrete variables,
+    /// set outside the tapes) and the registers the stage's tangent sequence (`time_var_jvp`, then each block's
+    /// `val_jvp` and `post_jvp`, the order of the step loop) reads before it writes them. The second part is the
+    /// other registers tapes write: the sequence's temporaries (written before read), and the registers it does
+    /// not read at all (at k1s10 323 of 394: temporaries of `const_jvp` and `time_jvp`, which run outside the stage
+    /// loop). A copy into one would be overwritten, or not read, before the next copy: the sequence runs after
+    /// every copy (once per direction), and the other tapes the loop runs with tangents (`fire_tan`, `out_tan`)
+    /// evaluate the primal registers themselves first (`eval_at`). The test hook `poison_stage_tangents` makes the
+    /// second part NaN at each stage (`tests/stage_tangents.rs`). Computed once at compile time; both parts sorted.
     pub(crate) fn tangent_reads_stage(&self) -> (Vec<u32>, Vec<u32>) {
-        let mut written: std::collections::HashSet<u32> = std::collections::HashSet::new();
-        written.insert(0);
-        written.extend(self.state_regs.iter().chain(&self.discrete_regs).copied());
+        // the run's own values, set outside the tapes: the time, the states, the discrete variables
+        let own: std::collections::HashSet<u32> =
+            std::iter::once(0).chain(self.state_regs.iter().chain(&self.discrete_regs).copied()).collect();
+        let mut written = own.clone();
         let tapes = [&self.time_tape, &self.time_jvp, &self.const_jvp, &self.time_var_jvp]
             .into_iter()
             .chain(self.blocks.iter().flat_map(|b| [&b.inner_val, &b.post, &b.inner_jac, &b.val_jvp, &b.post_jvp]))
@@ -886,7 +891,7 @@ impl Compiled {
                 }
             }
         }
-        self.tangent_reads.iter().copied().filter(|r| written.contains(r)).partition(|r| !first_written.contains(r))
+        self.tangent_reads.iter().copied().filter(|r| written.contains(r)).partition(|r| read.contains(r) || own.contains(r))
     }
 
     /// `bcast`: every lane holds the same parameter set (`jacobian_lanes`). Then the primal work runs once, on one
@@ -1229,8 +1234,8 @@ impl Compiled {
                     unsafe { lanes::broadcast_regs_unchecked::<W>(&mut w.r, &w1.r, &self.tangent_reads_stage) };
                     #[cfg(debug_assertions)]
                     for &r in reads {
-                        if self.stage_tan_first_written.binary_search(&r).is_ok() {
-                            continue; // a temporary of the stage's tangent sequence: written before it is read
+                        if self.stage_tan_not_copied.binary_search(&r).is_ok() {
+                            continue; // written by the stage's tangent sequence before it is read, or not read
                         }
                         let (a, b) = (w.r[r as usize], w1.r[r as usize][0]);
                         debug_assert!(

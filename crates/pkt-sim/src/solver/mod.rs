@@ -370,9 +370,9 @@ pub struct Compiled {
     pub(crate) tangent_reads: Vec<u32>,
     /// the part of `tangent_reads` a stage can change (`sens::tangent_reads_stage`), refreshed per stage
     pub(crate) tangent_reads_stage: Vec<u32>,
-    /// the registers the step loop can change that the stage's tangent sequence writes before reading them (not
-    /// copied per stage; `sens::tangent_reads_stage`), sorted
-    pub(crate) stage_tan_first_written: Vec<u32>,
+    /// the registers the step loop can change that the stage's tangent sequence writes before reading them or does
+    /// not read (not copied per stage; `sens::tangent_reads_stage`), sorted
+    pub(crate) stage_tan_not_copied: Vec<u32>,
     pub(crate) init_jvp: Tape,
     /// the registers of the constants an initial assignment sets (in the start's order); their tangents follow the
     /// discrete variables' in the forward sensitivities
