@@ -624,7 +624,7 @@ impl Problem {
     /// records hold at most `FORWARD_RECORD_LIMIT` numbers together (or `o.record_limit` each); an experiment's
     /// record past its share is dropped and its Jacobian runs the forward pass itself.
     pub fn evaluate_recorded(&self, x: &[f64], o: &SimOptions) -> Result<(Eval, Vec<Forward1>), CoreError> {
-        if o.method.tableau().is_none() {
+        if !o.method.has_forward_sensitivities() {
             // no forward sensitivities for this method: nothing to record
             return Ok((self.evaluate(x, o)?, Vec::new()));
         }

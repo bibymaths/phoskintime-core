@@ -160,6 +160,17 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
     pinned median 0.826 -> 0.804 s (5 runs each; between builds with forced code alignment 1.013 -> 0.988 s, 7 runs).
     88 starts identical. Both event branches reached by the FD and bit tests (checked with a panic per branch);
     reading the first stage instead of the end state fails `forward_sensitivities_with_events`.
+  - With the BDF forward sensitivities (2026-12-26), on the Runge-Kutta fit (k1s10 start 0, against the flat record
+    rebuilt, `pktcore-v20`): the record is allocated at the last recorded run's length (`Work::rec_cap`) instead of
+    grown, so it no longer depends on where realloc finds room: memcpy 33.9M -> 26.8M Ir. Before that hint the
+    extra instructions of the BDF builds went up and down with unrelated edits (+3.0M .. +24M Ir: realloc copies
+    and the inlined sweep's code); the sweep's Runge-Kutta copy has no BDF code (`seeded_body::<W, MS>`). Final:
+    1,812.8M -> 1,807.3M Ir (-0.3%; callgrind totals of one binary moved 1.3M between two runs), branch
+    mispredictions -4%, the same instruction-cache misses, page faults and RSS; pinned wall time **+0.7%** (median
+    0.806 -> 0.812 s, 5 runs each; +0.6% between builds with forced code alignment, 9 runs each). The simulated L1
+    data misses are 4-7% higher, in the JIT tapes and the sweep (+3.1M and +2.0M): the same code and loads on
+    buffers placed differently. Candidate: fix the offsets of the sweep's hot buffers (register file, tangent
+    registers, stage tangents) against each other instead of leaving them to the allocator.
   - `99ebbb2` (G5 failed-solve finding): a start whose final point cannot be evaluated, or has a non-finite cost,
     is `failed` whatever the optimizer reported (BLM called such a start converged). Test failed_start.rs (all
     five optimizers); no fit changes (88 starts identical, the same statuses). G5 stays fail.
@@ -316,6 +327,16 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
     and interpolated; forward sensitivities vs FD ~1e-10 and J^T seed = adjoint gradient to 1e-14.
   - Measured, not asserted: backsolve after a BDF forward 2.8e-6 (inherits the forward end-state error).
   - Not yet: gradients with events, timed changes, steady-state starts; forward sensitivities for multistep.
+    Since then: forward sensitivities through time events and from steady-state starts (`steady_tan`), and for
+    BDF (2026-12-26, issue #9): the run records its operations on its differences (`MsOp`: restart, rescale,
+    accepted step, interpolated output, output at a point, stop; `SimResult::ms_ops` / `ms_states`) and the sweep
+    replays them on the tangents (`bdf_sweep`; each accepted step's corrector tangent is an implicit stage of the
+    Runge-Kutta sweep's form, `ms_stage_tan`). Fits, Laplace and the bindings take `bdf` (the problem layer keeps
+    its forward records). Tests (`tests/bdf_sens.rs`, invented models): against central differences of a tight
+    KenCarp5 solve 3.8e-9 (events) and 1.6e-9 (stiff), against a linear chain's closed form 8.6e-10 (bound 1e-6,
+    fixed before running); one-lane / all-lane / W = 1, 4, 8 / recorded forward runs the same bits on 62 models
+    (61 solved, 59 with events, 17 steady starts). Removing the rescales or the event jumps fails the difference
+    tests, and so do removing the restart's derivative term or the interpolant. LSODA and Radau5 still have none.
 
 - Problem layer and fits (commit 26ea662 + this one):
   - `python/phoskintime_core/petab_import.py`: PhosKinTime's PEtab v1 export -> `phoskintime-core-problem/1`;

@@ -105,7 +105,8 @@ fn equilibrated_eigen(precision: &[f64], dsc: &[f64], n: usize, idx: &[usize]) -
 }
 
 /// The Laplace approximation at `x` (W = 16 directions per forward-sensitivity sweep). `o` is the simulation of the
-/// Jacobian: a Runge-Kutta method (the fit's, e.g. KenCarp5; `SimOptions::default()` is SDIRK4 at 1e-8 / 1e-10).
+/// Jacobian: a Runge-Kutta method or BDF (the fit's, e.g. KenCarp5; `SimOptions::default()` is SDIRK4 at 1e-8 /
+/// 1e-10).
 /// Errors: x outside its bounds or not finite, a failed simulation, a non-finite residual or Jacobian entry.
 pub fn laplace(p: &Problem, x: &[f64], o: &SimOptions, rank_tolerance: f64) -> Result<Laplace, CoreError> {
     let n = p.n_x();

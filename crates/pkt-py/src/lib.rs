@@ -496,7 +496,7 @@ impl PyProblem {
     }
 
     /// The Jacobian of the residuals at x, `(n_residuals, n_x)` row-major, from forward sensitivities (Runge-Kutta
-    /// methods only; `bdf`, `lsoda` and `radau` have none and raise).
+    /// methods and `bdf`; `lsoda` and `radau` have none and raise).
     #[pyo3(signature = (x, *, rtol=None, atol=None, method=None, max_steps=None))]
     fn jacobian<'py>(
         &self,

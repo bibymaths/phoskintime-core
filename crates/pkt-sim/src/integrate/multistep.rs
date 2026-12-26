@@ -39,6 +39,79 @@ const BDF_NEWTON_MAXITER: usize = 4;
 const MIN_FACTOR: f64 = 0.2;
 const MAX_FACTOR: f64 = 10.0;
 const MAX_ORDER: usize = 5;
+/// SciPy bdf.py's kappa (NDF)
+const KAPPA: [f64; MAX_ORDER + 1] = [0.0, -0.1850, -1.0 / 9.0, -0.0823, -0.0415, 0.0];
+
+/// BDF's gamma_k = sum_{i <= k} 1 / i and alpha_k = (1 - kappa_k) gamma_k (SciPy bdf.py), shared by the run and
+/// its forward sensitivities
+pub(crate) fn bdf_gamma_alpha() -> ([f64; MAX_ORDER + 1], [f64; MAX_ORDER + 1]) {
+    let mut gamma = [0.0f64; MAX_ORDER + 1];
+    for i in 1..=MAX_ORDER {
+        gamma[i] = gamma[i - 1] + 1.0 / i as f64;
+    }
+    let alpha = std::array::from_fn(|i| (1.0 - KAPPA[i]) * gamma[i]);
+    (gamma, alpha)
+}
+
+/// One operation of a BDF run on its differences `D`, recorded for the forward sensitivities
+/// (`SimOptions::record_stages`, into [`MsRecord::ops`] of [`SimResult::ms`]). An operation that carries a state
+/// takes the next `n_states` entries of [`MsRecord::states`]. The sensitivities apply the same operations in the same order
+/// to the tangents of `D`: the tangent of the run's discrete map with its step and order decisions held.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum MsOp {
+    /// `D[0] = y`, `D[1] = h f(t, y)` at the state it carries: the start, and a restart after a stop that changed
+    /// the state
+    Restart { t: f64, h: f64 },
+    /// `D[..=order]` rescaled to a step `factor` times the current one (SciPy's `change_D`)
+    Rescale { order: usize, factor: f64 },
+    /// an accepted step to `t`: the corrector `y - c f(t, y) = ypred - psi` of `order`, carrying the new state
+    Accept { t: f64, c: f64, order: usize },
+    /// an output at `to` from the interpolant of the step that ended at `t` (step `h`, `order`), carrying the
+    /// interpolated state
+    Interp { to: f64, t: f64, h: f64, order: usize },
+    /// an output at `t` from the current state, carrying it
+    At { t: f64 },
+    /// the run at a stop (events and changes at `t` follow), carrying the state before them
+    Stop { t: f64 },
+}
+
+/// A BDF run's record ([`SimResult::ms`]): its operations on its differences, in order, and the states they carry
+/// (`n_states` entries for each operation that carries one, in the operations' order)
+#[derive(Clone, Debug, Default)]
+pub struct MsRecord<const W: usize> {
+    pub ops: Vec<MsOp>,
+    pub states: Vec<[f64; W]>,
+}
+
+/// Whether the run records its operations now: asked for (`record_stages`) and not dropped
+fn logs<const W: usize>(res: &SimResult<W>, o: &SimOptions) -> bool {
+    o.record_stages && !res.record_truncated
+}
+
+/// Record an operation and the state it carries (when the run records them). Past `record_limit` numbers (with the
+/// recorded states) the recording is dropped and the result marked `record_truncated`.
+fn log_op<const W: usize>(res: &mut SimResult<W>, o: &SimOptions, op: MsOp, y: &[[f64; W]]) {
+    if !logs(res, o) {
+        return;
+    }
+    let rec = res.ms.get_or_insert_with(Default::default);
+    rec.ops.push(op);
+    rec.states.extend_from_slice(y);
+    if o.record_limit > 0 && (rec.states.len() + res.step_y.len() * y.len()) * W > o.record_limit {
+        res.record_truncated = true;
+        res.ms = None;
+        res.step_y = Vec::new();
+        res.step_log = Vec::new();
+    }
+}
+
+/// [`change_d`], recorded ([`MsOp::Rescale`]) when the run records its operations
+fn rescale<const W: usize>(d: &mut [Vec<[f64; W]>], order: usize, factor: f64, res: &mut SimResult<W>, o: &SimOptions) {
+    change_d(d, order, factor);
+    if logs(res, o) {
+        res.ms.get_or_insert_with(Default::default).ops.push(MsOp::Rescale { order, factor });
+    }
+}
 
 /// The controller of Radau5, BDF and LSODA: `dtmax` (positive; infinity is no limit) is honoured; every other
 /// setting that differs from [`Controller::default`] belongs to the Runge-Kutta controller and is refused.
@@ -747,7 +820,7 @@ fn compute_r(order: usize, factor: f64) -> Vec<f64> {
 }
 
 /// D[:order+1] = (R U)^T D[:order+1]
-fn change_d<const W: usize>(d: &mut [Vec<[f64; W]>], order: usize, factor: f64) {
+pub(crate) fn change_d<const W: usize>(d: &mut [Vec<[f64; W]>], order: usize, factor: f64) {
     let m = order + 1;
     let r = compute_r(order, factor);
     let u = compute_r(order, 1.0);
@@ -787,13 +860,8 @@ impl Compiled {
         res: &mut SimResult<W>,
     ) -> Result<(), CoreError> {
         let ns = self.n_states();
-        let kappa = [0.0, -0.1850, -1.0 / 9.0, -0.0823, -0.0415, 0.0];
-        let mut gamma = [0.0f64; MAX_ORDER + 1];
-        for i in 1..=MAX_ORDER {
-            gamma[i] = gamma[i - 1] + 1.0 / i as f64;
-        }
-        let alpha: Vec<f64> = (0..=MAX_ORDER).map(|i| (1.0 - kappa[i]) * gamma[i]).collect();
-        let error_const: Vec<f64> = (0..=MAX_ORDER).map(|i| kappa[i] * gamma[i] + 1.0 / (i + 1) as f64).collect();
+        let (gamma, alpha) = bdf_gamma_alpha();
+        let error_const: Vec<f64> = (0..=MAX_ORDER).map(|i| KAPPA[i] * gamma[i] + 1.0 / (i + 1) as f64).collect();
         let tol = newton_tol(o.rtol);
         let mut d = vec![vec![[0.0f64; W]; ns]; MAX_ORDER + 3];
         let dtmax = o.controller.dtmax.unwrap_or(f64::INFINITY);
@@ -809,6 +877,7 @@ impl Compiled {
             }
         };
         init(self, w, &mut d, h_abs);
+        log_op(res, o, MsOp::Restart { t, h: h_abs }, &w.y);
         let mut ypred = vec![[0.0f64; W]; ns];
         let mut psi = vec![[0.0f64; W]; ns];
         let mut dd = vec![[0.0f64; W]; ns];
@@ -832,13 +901,13 @@ impl Compiled {
                 let hmin = 1e-13 * t.abs().max(1.0);
                 // SciPy's max_step
                 if h_abs > dtmax {
-                    change_d(&mut d, order, dtmax / h_abs);
+                    rescale(&mut d, order, dtmax / h_abs, res, o);
                     n_equal = 0;
                     h_abs = dtmax;
                 }
                 let t_old = t;
                 // one accepted step
-                let (safety, t_new) = loop {
+                let (safety, t_new, c_acc) = loop {
                     if h_abs < hmin {
                         return Err(CoreError::SolveFailed {
                             lane: culprit,
@@ -849,7 +918,7 @@ impl Compiled {
                     let mut t_new = t + h_abs;
                     if t_new >= stop * (1.0 - 1e-14) {
                         t_new = stop;
-                        change_d(&mut d, order, (stop - t) / h_abs);
+                        rescale(&mut d, order, (stop - t) / h_abs, res, o);
                         n_equal = 0;
                         h_abs = stop - t;
                     }
@@ -962,7 +1031,7 @@ impl Compiled {
                         res.newton_failures += 1;
                         res.rejected += 1;
                         h_abs *= 0.5;
-                        change_d(&mut d, order, 0.5);
+                        rescale(&mut d, order, 0.5, res, o);
                         n_equal = 0;
                         w.have.iter_mut().for_each(|v| *v = false);
                         continue;
@@ -981,16 +1050,16 @@ impl Compiled {
                         limited_by(&mut culprit, &mut limits, Some(worst_lane(&e2)));
                         let fac = MIN_FACTOR.max(safety * en.powf(-1.0 / (order as f64 + 1.0)));
                         h_abs *= fac;
-                        change_d(&mut d, order, fac);
+                        rescale(&mut d, order, fac, res, o);
                         n_equal = 0;
                         res.rejected += 1;
                         continue;
                     }
                     limited_by(&mut culprit, &mut limits, Some(worst_lane(&e2)));
-                    break (safety, t_new);
+                    break (safety, t_new, c);
                 };
                 res.steps += 1;
-                if o.record_steps {
+                if o.record_steps && !res.record_truncated {
                     res.step_log.push((t, t_new - t));
                 }
                 n_equal += 1;
@@ -998,9 +1067,10 @@ impl Compiled {
                 for i in 0..ns {
                     w.y[i] = w.r[self.state_regs[i] as usize];
                 }
-                if o.record_states > 0 {
+                if o.record_states > 0 && !res.record_truncated {
                     res.step_y.push((res.steps, w.y.clone()));
                 }
+                log_op(res, o, MsOp::Accept { t, c: c_acc, order }, &w.y);
                 // differences: D[order+2] = d - D[order+1], D[order+1] = d, D[i] += D[i+1]
                 for i in 0..ns {
                     for q in 0..W {
@@ -1042,7 +1112,7 @@ impl Compiled {
                     order = (order as i64 + best as i64 - 1) as usize;
                     let fac = MAX_FACTOR.min(safety * facs[best]);
                     h_abs *= fac;
-                    change_d(&mut d, order, fac);
+                    rescale(&mut d, order, fac, res, o);
                     n_equal = 0;
                 }
                 // outputs inside (t_old, t]: the interpolant; at t itself: the registers
@@ -1067,22 +1137,30 @@ impl Compiled {
                     scratch[0] = [to; W];
                     lanes::run::<W>(&self.all_tape, &mut scratch);
                     res.values.push(ctx.selections.iter().map(|&reg| scratch[reg as usize]).collect());
+                    if logs(res, o) {
+                        let yi: Vec<[f64; W]> = self.state_regs.iter().map(|&r| scratch[r as usize]).collect();
+                        log_op(res, o, MsOp::Interp { to, t, h: h_abs, order }, &yi);
+                    }
                     ctx.next_out += 1;
                 }
                 if t < stop {
                     while ctx.next_out < ctx.times.len() && ctx.times[ctx.next_out] == t {
                         self.record_now(w, ctx, res);
+                        log_op(res, o, MsOp::At { t }, &w.y);
                         ctx.next_out += 1;
                     }
                 }
             }
+            log_op(res, o, MsOp::Stop { t: stop }, &w.y);
             if self.hard_stop_at(w, ctx, stop) {
                 order = 1;
                 n_equal = 0;
                 init(self, w, &mut d, h_abs);
+                log_op(res, o, MsOp::Restart { t: stop, h: h_abs }, &w.y);
             }
             while ctx.next_out < ctx.times.len() && ctx.times[ctx.next_out] <= stop {
                 self.record_now(w, ctx, res);
+                log_op(res, o, MsOp::At { t: stop }, &w.y);
                 ctx.next_out += 1;
             }
         }

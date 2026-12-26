@@ -14,7 +14,7 @@
 
 use pkt_model::error::CoreError;
 use pkt_kernels::lanes;
-use crate::multistep::ShiftLu;
+use crate::multistep::{MsOp, ShiftLu};
 use crate::solver::{Compiled, SimOptions, SimResult, Work, NO_TAN};
 
 /// Outputs and their forward sensitivities for a batch of `W` lanes.
@@ -95,7 +95,9 @@ pub type LaneJacobian = (Vec<Vec<f64>>, Vec<Vec<Vec<f64>>>);
 /// `d[(t * n_sel + j) * n_k + k]`, the derivative of output j at time t with respect to constant `which[k]`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FlatJacobian {
+    /// the outputs, `values[t][j]`
     pub values: Vec<Vec<f64>>,
+    /// the derivatives, `d[(t * n_sel + j) * n_k + k]`
     pub d: Vec<f64>,
     /// outputs per time
     pub n_sel: usize,
@@ -161,7 +163,285 @@ pub type Seeds<const W: usize> = [Vec<usize>; W];
 /// A block's reduced matrix Zᵀ J Z of one lane, LU-factored (factors, pivots).
 type RedLu = (Vec<[f64; 1]>, Vec<[f64; 1]>);
 
+/// A failed sensitivity run whose forward run recorded nothing (a recording dropped, or a method that records none)
+fn failed_record() -> CoreError {
+    CoreError::SolveFailed { lane: None, reason: "sensitivities: steps not recorded".into(), time: 0.0 }
+}
+
+/// The buffers of a sweep's step loop after the common setup (`seeded_body`): the work registers (on all lanes,
+/// and on one when `bcast`), the directions and the discrete variables' tangents, the constant assignments'
+/// tangents, per block the factors of I - g J_bb, its Jacobian, its tangent registers and its entries
+struct SweepBufs<'a, const W: usize> {
+    w: &'a mut Work<W>,
+    w1: &'a mut Work<1>,
+    bcast: bool,
+    dirs: &'a [Seeds<W>],
+    sd: &'a mut Vec<Vec<[f64; W]>>,
+    const_tan: &'a [Vec<[f64; W]>],
+    lu: &'a mut [ShiftLu<W>],
+    vals: &'a mut [Vec<[f64; W]>],
+    lu1: &'a mut [ShiftLu<1>],
+    vals1: &'a mut [Vec<[f64; 1]>],
+    jac: &'a mut [Vec<[f64; W]>],
+    ones: &'a [Vec<f64>],
+    ftan: &'a [Vec<u32>],
+    stan: &'a [Vec<u32>],
+    jdr: &'a [Vec<(u32, u32)>],
+    rhs_buf: &'a mut [[f64; W]],
+    scratch: &'a mut Vec<f64>,
+    col: &'a mut Vec<f64>,
+}
+
 impl Compiled {
+    /// One stage's tangents for every direction: the state Y = dr + g f(t, Y) at the converged `y` (`y1` on one
+    /// lane when bcast), per direction d `dk[d]` = the tangent of f(t, Y) = (I - g J)^-1 (J dr[d] + f_θ) block by
+    /// block in topological order (g = 0: an explicit stage, no solve) and `dy[d]` = dr[d] + g dk[d]. The same tape
+    /// sequence as a Runge-Kutta stage of the sweep (`seeded_body`); in the one-lane case every primal register a
+    /// tangent tape reads (`tangent_reads`) is copied to the lanes.
+    #[allow(clippy::too_many_arguments)]
+    fn ms_stage_tan<const W: usize>(
+        &self,
+        x: &mut SweepBufs<'_, W>,
+        t: f64,
+        y: &[[f64; W]],
+        y1: &[[f64; 1]],
+        g: f64,
+        dr: &[Vec<[f64; W]>],
+        dk: &mut [Vec<[f64; W]>],
+        dy: &mut [Vec<[f64; W]>],
+    ) -> Result<(), CoreError> {
+        let singular = |lane: usize| CoreError::SolveFailed { lane: Some(lane), reason: "sensitivities: singular I - gJ".into(), time: t };
+        if x.bcast {
+            self.eval_at(x.w1, t, y1);
+            for (bi, blk) in self.blocks.iter().enumerate() {
+                lanes::run::<1>(&blk.inner_jac, &mut x.w1.r);
+                let jv = &mut x.jac[bi];
+                for (v, &r) in jv.iter_mut().zip(&blk.jreg) {
+                    *v = [x.w1.r[r as usize][0]; W];
+                }
+                if g > 0.0 {
+                    for (e, v) in jv.iter().enumerate() {
+                        x.vals1[bi][e] = [-g * v[0]];
+                    }
+                    if !x.lu1[bi].factor(&blk.jent, &x.ones[bi], &x.vals1[bi], x.scratch)[0] {
+                        return Err(singular(0));
+                    }
+                }
+            }
+            lanes::broadcast_regs::<W>(&mut x.w.r, &x.w1.r, &self.tangent_reads);
+        } else {
+            self.eval_at(x.w, t, y);
+            for (bi, blk) in self.blocks.iter().enumerate() {
+                lanes::run::<W>(&blk.inner_jac, &mut x.w.r);
+                let jv = &mut x.jac[bi];
+                for (v, &r) in jv.iter_mut().zip(&blk.jreg) {
+                    *v = x.w.r[r as usize];
+                }
+                if g > 0.0 {
+                    for (e, v) in jv.iter().enumerate() {
+                        x.vals[bi][e] = v.map(|z| -g * z);
+                    }
+                    let ok = x.lu[bi].factor(&blk.jent, &x.ones[bi], &x.vals[bi], x.scratch);
+                    if let Some(q) = ok.iter().position(|&o| !o) {
+                        return Err(singular(q));
+                    }
+                }
+            }
+        }
+        for d in 0..x.dirs.len() {
+            self.seed_tan_stage(x.w, &x.dirs[d], &x.sd[d]);
+            for (&r, v) in self.stage_const_tan.iter().zip(&x.const_tan[d]) {
+                x.w.r[r as usize] = *v;
+            }
+            lanes::run::<W>(&self.time_var_jvp, &mut x.w.r);
+            for (bi, blk) in self.blocks.iter().enumerate() {
+                lanes::run::<W>(&blk.val_jvp, &mut x.w.r);
+                let rhs = &mut x.rhs_buf[..blk.freg.len()];
+                for (v, &f) in rhs.iter_mut().zip(&x.ftan[bi]) {
+                    *v = x.w.r[f as usize];
+                }
+                for (jv, &(i, sidx)) in x.jac[bi].iter().zip(&x.jdr[bi]) {
+                    let z = &dr[d][sidx as usize];
+                    let v = &mut rhs[i as usize];
+                    *v = std::array::from_fn(|q| v[q] + jv[q] * z[q]);
+                }
+                if g > 0.0 {
+                    if x.bcast {
+                        x.lu1[bi].solve_bcast(rhs, x.col);
+                    } else {
+                        x.lu[bi].solve(rhs, x.col);
+                    }
+                }
+                for ((&sidx, v), &tr) in blk.states.iter().zip(rhs.iter()).zip(&x.stan[bi]) {
+                    dk[d][sidx] = *v;
+                    let yv: [f64; W] = std::array::from_fn(|q| dr[d][sidx][q] + g * v[q]);
+                    x.w.r[tr as usize] = yv;
+                    dy[d][sidx] = yv;
+                }
+                lanes::run::<W>(&blk.post_jvp, &mut x.w.r);
+            }
+        }
+        Ok(())
+    }
+
+    /// The step loop of the sweep for BDF: the run's recorded operations ([`MsOp`], and the states they carry, on
+    /// one lane when bcast) applied in order to the tangents of its differences `D` (per direction, the same rows as
+    /// the run's): a restart sets D[0] = s, D[1] = h ṡ (the explicit stage tangent at the state); a rescale is
+    /// `change_d`; an accepted step solves the corrector's tangent, Y = (ypred - psi) + c f(t, Y) at the new state
+    /// ([`Self::ms_stage_tan`]), and updates D as the run does; outputs come from the interpolant's tangent or the
+    /// state's; at a stop the rising events due there jump the tangents (`fire_tan`, as in the Runge-Kutta sweep).
+    /// `s` holds the state tangents after the setup (t0) and is kept current.
+    #[allow(clippy::too_many_arguments)]
+    fn bdf_sweep<const W: usize>(
+        &self,
+        x: &mut SweepBufs<'_, W>,
+        o: &SimOptions,
+        selections: &[u32],
+        ops: &[MsOp],
+        states: &[[f64; W]],
+        states1: &[[f64; 1]],
+        s: &mut [Vec<[f64; W]>],
+        ev_t: &[f64],
+        fired: &mut [bool],
+        dvalues: &mut Vec<[f64; W]>,
+    ) -> Result<(), CoreError> {
+        let ns = self.n_states();
+        let np = x.dirs.len();
+        let (gamma, alpha) = crate::multistep::bdf_gamma_alpha();
+        // the run's D has MAX_ORDER + 3 rows
+        let rows = gamma.len() + 2;
+        let zero = || vec![vec![[0.0f64; W]; ns]; np];
+        let mut dd: Vec<Vec<Vec<[f64; W]>>> = vec![vec![vec![[0.0; W]; ns]; rows]; np];
+        let (mut dr, mut dk, mut ynew, mut ypred, mut sout) = (zero(), zero(), zero(), zero(), zero());
+        let mut yb: Vec<[f64; W]> = vec![[0.0; W]; ns];
+        let n_states = if x.bcast { states1.len() } else { states.len() };
+        let internal = || CoreError::Input("internal: BDF operations and their states disagree".into());
+        let mut at = 0usize;
+        for op in ops {
+            // the state the operation carries, on the lanes (and on one lane when bcast)
+            let carries = !matches!(op, MsOp::Rescale { .. });
+            let (y, y1): (&[[f64; W]], &[[f64; 1]]) = if !carries {
+                (&[], &[])
+            } else if x.bcast {
+                let y1 = states1.get(at..at + ns).ok_or_else(internal)?;
+                for (b, v) in yb.iter_mut().zip(y1) {
+                    *b = [v[0]; W];
+                }
+                at += ns;
+                (&yb, y1)
+            } else {
+                let y = states.get(at..at + ns).ok_or_else(internal)?;
+                at += ns;
+                (y, &[])
+            };
+            match *op {
+                MsOp::Rescale { order, factor } => {
+                    for d_d in dd.iter_mut() {
+                        crate::multistep::change_d(d_d, order, factor);
+                    }
+                }
+                MsOp::Restart { t, h } => {
+                    for d in 0..np {
+                        dr[d].copy_from_slice(&s[d]);
+                    }
+                    self.ms_stage_tan(x, t, y, y1, 0.0, &dr, &mut dk, &mut ynew)?;
+                    for d in 0..np {
+                        dd[d][0].copy_from_slice(&s[d]);
+                        for (v, k) in dd[d][1].iter_mut().zip(&dk[d]) {
+                            *v = k.map(|z| z * h);
+                        }
+                    }
+                }
+                MsOp::Accept { t, c, order } => {
+                    // ypred = Σ_{j <= order} D[j], psi = Σ_{1 <= j <= order} γ_j D[j] / α_order, as the run
+                    for d in 0..np {
+                        for i in 0..ns {
+                            let mut acc = [0.0f64; W];
+                            for row in dd[d].iter().take(order + 1) {
+                                for q in 0..W {
+                                    acc[q] += row[i][q];
+                                }
+                            }
+                            let mut p = [0.0f64; W];
+                            for j in 1..=order {
+                                for q in 0..W {
+                                    p[q] += dd[d][j][i][q] * gamma[j];
+                                }
+                            }
+                            ypred[d][i] = acc;
+                            dr[d][i] = std::array::from_fn(|q| acc[q] - p[q] / alpha[order]);
+                        }
+                    }
+                    self.ms_stage_tan(x, t, y, y1, c, &dr, &mut dk, &mut ynew)?;
+                    // D[order + 2] = d - D[order + 1], D[order + 1] = d, D[j] += D[j + 1] (d = y - ypred)
+                    for d in 0..np {
+                        let dd_d = &mut dd[d];
+                        for i in 0..ns {
+                            let v: [f64; W] = std::array::from_fn(|q| ynew[d][i][q] - ypred[d][i][q]);
+                            for q in 0..W {
+                                dd_d[order + 2][i][q] = v[q] - dd_d[order + 1][i][q];
+                                dd_d[order + 1][i][q] = v[q];
+                            }
+                        }
+                        for j in (0..=order).rev() {
+                            for i in 0..ns {
+                                for q in 0..W {
+                                    let up = dd_d[j + 1][i][q];
+                                    dd_d[j][i][q] += up;
+                                }
+                            }
+                        }
+                        s[d].copy_from_slice(&ynew[d]);
+                    }
+                }
+                MsOp::Interp { to, t, h, order } => {
+                    let mut p = vec![0.0f64; order];
+                    let mut acc = 1.0;
+                    for (j, pj) in p.iter_mut().enumerate() {
+                        acc *= (to - (t - h * j as f64)) / (h * (1 + j) as f64);
+                        *pj = acc;
+                    }
+                    for d in 0..np {
+                        for i in 0..ns {
+                            let mut v = dd[d][0][i];
+                            for j in 0..order {
+                                for q in 0..W {
+                                    v[q] += dd[d][j + 1][i][q] * p[j];
+                                }
+                            }
+                            sout[d][i] = v;
+                        }
+                    }
+                    self.out_tan(x.w, to, y, &sout, selections, x.dirs, x.sd, dvalues);
+                }
+                MsOp::At { t } => self.out_tan(x.w, t, y, s, selections, x.dirs, x.sd, dvalues),
+                MsOp::Stop { t } => {
+                    // rising events due at the stop, as in the Runge-Kutta sweep
+                    let tl = t + 1e-14 * t.abs();
+                    let due: Vec<usize> = (0..self.events.len())
+                        .filter(|&e| {
+                            !fired[e] && self.events[e].kind == crate::solver::TriggerKind::Rising && ev_t[e] > o.t0 && ev_t[e] <= tl
+                                && ev_t[e] >= t - 1e-14 * t.abs()
+                        })
+                        .collect();
+                    for &e in &due {
+                        fired[e] = true;
+                    }
+                    self.fire_tan(x.w, t, y, &due, s, x.sd, x.dirs)?;
+                    if x.bcast && !due.is_empty() {
+                        for &reg in &self.discrete_regs {
+                            x.w1.r[reg as usize] = [x.w.r[reg as usize][0]];
+                        }
+                    }
+                }
+            }
+        }
+        if at != n_states {
+            return Err(internal());
+        }
+        Ok(())
+    }
+
     fn zero_tan<const W: usize>(&self, w: &mut Work<W>) {
         for &a in &self.tan_regs {
             w.r[a as usize] = [0.0; W];
@@ -909,12 +1189,21 @@ impl Compiled {
         bcast: bool,
         fwd1: Option<Forward1>,
     ) -> Result<SensFlat<W>, CoreError> {
+        // BDF's sweep is its own copy of the body (`MS`): the Runge-Kutta one has none of its code
+        if o.method == crate::rk::Method::Bdf {
+            #[cfg(target_arch = "x86_64")]
+            if W > 1 && lanes::has_avx2() {
+                // SAFETY: AVX2 was detected at run time
+                return unsafe { self.seeded_avx2::<W, true>(consts, times, selections, o, dirs, bcast, fwd1) };
+            }
+            return self.seeded_body::<W, true>(consts, times, selections, o, dirs, bcast, fwd1);
+        }
         #[cfg(target_arch = "x86_64")]
         if W > 1 && lanes::has_avx2() {
             // SAFETY: AVX2 was detected at run time
-            return unsafe { self.seeded_avx2::<W>(consts, times, selections, o, dirs, bcast, fwd1) };
+            return unsafe { self.seeded_avx2::<W, false>(consts, times, selections, o, dirs, bcast, fwd1) };
         }
-        self.seeded_body::<W>(consts, times, selections, o, dirs, bcast, fwd1)
+        self.seeded_body::<W, false>(consts, times, selections, o, dirs, bcast, fwd1)
     }
 
     /// [`Self::seeded_body`] compiled for AVX2: the lane loops four wide instead of two. The same IEEE operations
@@ -922,7 +1211,7 @@ impl Compiled {
     #[cfg(target_arch = "x86_64")]
     #[target_feature(enable = "avx2")]
     #[allow(clippy::too_many_arguments)]
-    unsafe fn seeded_avx2<const W: usize>(
+    unsafe fn seeded_avx2<const W: usize, const MS: bool>(
         &self,
         consts: Option<&[[f64; W]]>,
         times: &[f64],
@@ -932,12 +1221,14 @@ impl Compiled {
         bcast: bool,
         fwd1: Option<Forward1>,
     ) -> Result<SensFlat<W>, CoreError> {
-        self.seeded_body::<W>(consts, times, selections, o, dirs, bcast, fwd1)
+        self.seeded_body::<W, MS>(consts, times, selections, o, dirs, bcast, fwd1)
     }
 
+    /// The sweep: the forward run, the setup (initial tangents, steady start, events at t0, outputs at t0), then
+    /// the step loop of the method's family: `MS` BDF (`bdf_sweep`), otherwise Runge-Kutta.
     #[inline(always)]
     #[allow(clippy::too_many_arguments)]
-    fn seeded_body<const W: usize>(
+    fn seeded_body<const W: usize, const MS: bool>(
         &self,
         consts: Option<&[[f64; W]]>,
         times: &[f64],
@@ -948,9 +1239,17 @@ impl Compiled {
         fwd1: Option<Forward1>,
     ) -> Result<SensFlat<W>, CoreError> {
         self.refuse_flux_derivatives(selections, "forward sensitivities")?;
-        let tab = o.method.tableau().ok_or_else(|| {
-            CoreError::Input(format!("forward sensitivities need a Runge-Kutta method, not {}", o.method.name()))
-        })?;
+        if !o.method.has_forward_sensitivities() {
+            return Err(CoreError::Input(format!(
+                "forward sensitivities need a Runge-Kutta method or BDF, not {}",
+                o.method.name()
+            )));
+        }
+        // None: BDF (the sweep replays its recorded operations, `bdf_sweep`)
+        let tab = o.method.tableau();
+        if MS != tab.is_none() {
+            return Err(CoreError::Input(format!("internal: the sweep for {} taken with the wrong step loop", o.method.name())));
+        }
         let c: Vec<[f64; W]> = match consts {
             Some(c) => c.to_vec(),
             None => self.const_default.iter().map(|&v| [v; W]).collect(),
@@ -963,6 +1262,9 @@ impl Compiled {
         let c1: Vec<[f64; 1]> = c.iter().map(|v| [v[0]]).collect();
         let mut fwd_stages1: Vec<[f64; 1]> = vec![];
         let mut fwd_stages: Vec<[f64; W]> = vec![];
+        // BDF: the run's operations and the states they carry (on one lane or all)
+        let mut ms_ops: Vec<MsOp> = vec![];
+        let (mut ms_states1, mut ms_states): (Vec<[f64; 1]>, Vec<[f64; W]>) = (vec![], vec![]);
         let (fwd_values, steps, stored, stored1, forward_steps, start_y) = if bcast {
             // a recorded run for exactly these inputs (`forward_recorded`) is that run
             let mut f = match fwd1.filter(|f| f.matches(self.id, &c1, times, selections, &fo)) {
@@ -973,6 +1275,9 @@ impl Compiled {
                 None => self.simulate_changes::<1>(Some(&c1), &[], times, selections, &fo)?,
             };
             fwd_stages1 = std::mem::take(&mut f.step_stages);
+            if let Some(r) = f.ms.take() {
+                (ms_ops, ms_states1) = (r.ops, r.states);
+            }
             if let Some(e) = &f.lane_errors[0] {
                 return Err(CoreError::SolveFailed { lane: Some(0), reason: e.clone(), time: 0.0 });
             }
@@ -983,6 +1288,9 @@ impl Compiled {
         } else {
             let mut f = self.simulate_changes::<W>(Some(&c), &[], times, selections, &fo)?;
             fwd_stages = std::mem::take(&mut f.step_stages);
+            if let Some(r) = f.ms.take() {
+                (ms_ops, ms_states) = (r.ops, r.states);
+            }
             if let Some(q) = f.lane_errors.iter().position(|e| e.is_some()) {
                 return Err(CoreError::SolveFailed { lane: Some(q), reason: f.lane_errors[q].clone().unwrap(), time: 0.0 });
             }
@@ -1152,8 +1460,11 @@ impl Compiled {
         let mut dr: Vec<[f64; W]> = vec![[0.0; W]; ns];
         let mut rhs_buf: Vec<[f64; W]> = vec![[0.0; W]; self.blocks.iter().map(|b| b.states.len()).max().unwrap_or(0)];
         let ones: Vec<Vec<f64>> = self.blocks.iter().map(|b| vec![1.0; b.states.len()]).collect();
+        // the Runge-Kutta buffers, allocated here (the allocation order of the Runge-Kutta sweep before BDF had one,
+        // which the recorded runs' record growth is sensitive to); BDF has no stages and allocates none
+        let n_stages = tab.as_ref().map_or(0, |t| t.s);
         // the stages' state tangents, flat: stage st, direction d at `(st * np + d) * ns`
-        let mut dk: Vec<[f64; W]> = vec![[0.0; W]; tab.s * np * ns];
+        let mut dk: Vec<[f64; W]> = vec![[0.0; W]; n_stages * np * ns];
         let dk_at = |st: usize, d: usize| (st * np + d) * ns;
         // per block: the tangent registers of its rates and states, and its Jacobian entries as (row, state)
         let ftan: Vec<Vec<u32>> = self.blocks.iter().map(|b| b.freg.iter().map(|&f| self.tan[f as usize]).collect()).collect();
@@ -1164,16 +1475,9 @@ impl Compiled {
             .map(|b| b.jent.iter().map(|&(i, j)| (i, b.states[j as usize] as u32)).collect())
             .collect();
         // the nonzero coefficients (stage, h a or h b) of a stage sum, in stage order
-        let mut coef: Vec<(usize, f64)> = Vec::with_capacity(tab.s);
+        let mut coef: Vec<(usize, f64)> = Vec::with_capacity(n_stages);
         // the same terms as (offset into dk of the direction, coefficient)
-        let mut offs: Vec<(usize, f64)> = Vec::with_capacity(tab.s);
-        // b is the last row of A, bit for bit: S + h Σ b dk is the last stage's dr + g dk (the same sum, the same
-        // order), so the step's new S is taken from the last stage instead of summed again
-        let last_is_new = tab.stiffly_accurate
-            && (0..tab.s).all(|l| {
-                let a = if l + 1 == tab.s { tab.diag[l] } else { tab.a[tab.s - 1][l] };
-                a.to_bits() == tab.b[l].to_bits()
-            });
+        let mut offs: Vec<(usize, f64)> = Vec::with_capacity(n_stages);
         // the block Jacobians at a stage, `jac[bi][e]` per lane (filled at every stage)
         let mut jac: Vec<Vec<[f64; W]>> = self.blocks.iter().map(|b| vec![[0.0; W]; b.jreg.len()]).collect();
         // per direction, the tangents of the constant assignments: they read only constants, which a run does not
@@ -1191,6 +1495,46 @@ impl Compiled {
                 self.stage_const_tan.iter().map(|&r| w.r[r as usize]).collect()
             })
             .collect();
+        if MS {
+            let mut x = SweepBufs {
+                w: &mut w,
+                w1: &mut w1,
+                bcast,
+                dirs,
+                sd: &mut sd,
+                const_tan: &const_tan,
+                lu: &mut lu,
+                vals: &mut vals,
+                lu1: &mut lu1,
+                vals1: &mut vals1,
+                jac: &mut jac,
+                ones: &ones,
+                ftan: &ftan,
+                stan: &stan,
+                jdr: &jdr,
+                rhs_buf: &mut rhs_buf,
+                scratch: &mut scratch,
+                col: &mut col,
+            };
+            self.bdf_sweep(&mut x, o, selections, &ms_ops, &ms_states, &ms_states1, &mut s, &ev_t, &mut fired, &mut dvalues)?;
+            if dvalues.len() != times.len() * per_t {
+                // no operations: the forward run recorded none (its recording dropped); outputs at t0 only need none
+                return Err(if ms_ops.is_empty() {
+                    failed_record()
+                } else {
+                    CoreError::Input("internal: sensitivities at fewer times than outputs".into())
+                });
+            }
+            return Ok(SensFlat { values: fwd_values, d: dvalues, n_sel: selections.len(), n_dirs: np, forward_steps });
+        }
+        let Some(tab) = tab else { unreachable!("checked against MS above") };
+        // b is the last row of A, bit for bit: S + h Σ b dk is the last stage's dr + g dk (the same sum, the same
+        // order), so the step's new S is taken from the last stage instead of summed again
+        let last_is_new = tab.stiffly_accurate
+            && (0..tab.s).all(|l| {
+                let a = if l + 1 == tab.s { tab.diag[l] } else { tab.a[tab.s - 1][l] };
+                a.to_bits() == tab.b[l].to_bits()
+            });
         let failed = |t: f64| CoreError::SolveFailed { lane: None, reason: "sensitivities: step not recorded".into(), time: t };
         // a step's record in the forward run's (`SimResult::step_stages`): its stages, then its end state
         let per_step = (tab.s + 1) * ns;

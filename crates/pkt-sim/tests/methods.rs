@@ -42,6 +42,13 @@ fn rk_methods() -> Vec<Method> {
 }
 
 #[test]
+fn forward_sensitivities_for_runge_kutta_and_bdf() {
+    for m in Method::ALL {
+        assert_eq!(m.has_forward_sensitivities(), m.tableau().is_some() || m == Method::Bdf, "{m:?}");
+    }
+}
+
+#[test]
 fn observed_order_constant_steps() {
     let c = cycle();
     let tend = 8.0; // output grid step 1

@@ -157,6 +157,12 @@ impl Method {
         )
     }
 
+    /// Whether the forward sensitivities ([`crate::solver::Compiled::jacobian_lanes`] and the others) take the
+    /// method: every Runge-Kutta method (a tableau) and BDF.
+    pub fn has_forward_sensitivities(self) -> bool {
+        self.tableau().is_some() || self == Method::Bdf
+    }
+
     /// The Runge-Kutta tableau (None: a method with its own step, Radau / BDF / LSODA).
     pub fn tableau(self) -> Option<Tableau> {
         let t = match self {
