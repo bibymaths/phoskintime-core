@@ -420,10 +420,11 @@ impl Compiled {
             w.r[reg as usize] = if y_is_stage { w.rr[i] } else { w.y[i] };
         }
         lanes::run::<W>(&self.time_tape, &mut w.r);
+        let ns = self.n_states();
         for blk in &self.blocks {
             lanes::run::<W>(&blk.inner_val, &mut w.r);
             for (k, &s) in blk.states.iter().enumerate() {
-                w.k[stage][s] = w.r[blk.freg[k] as usize];
+                w.k[stage * ns + s] = w.r[blk.freg[k] as usize];
             }
             lanes::run::<W>(&blk.post, &mut w.r);
         }
@@ -442,8 +443,8 @@ impl Compiled {
     ) -> Result<[f64; W], [bool; W]> {
         let ns = self.n_states();
         let n_k = tab.s + usize::from(tab.err.len() > tab.s);
-        if w.k.len() < n_k {
-            w.k.resize(n_k, vec![[0.0; W]; ns]);
+        if w.k.len() < n_k * ns {
+            w.k.resize(n_k * ns, [0.0; W]);
         }
         // factors are kept (as CVODE does) while g = h a_ii stays within 30 % of the value they were made at and
         // for at most 20 steps; Newton makes new ones when it converges slowly
@@ -471,7 +472,7 @@ impl Compiled {
                         continue;
                     }
                     let a = h * al;
-                    let kl = w.k[l][i];
+                    let kl = w.k[l * ns + i];
                     for q in 0..W {
                         acc[q] += a * kl[q];
                     }
@@ -502,7 +503,7 @@ impl Compiled {
                         continue;
                     }
                     let a = h * bl;
-                    let kl = w.k[l][i];
+                    let kl = w.k[l * ns + i];
                     for q in 0..W {
                         acc[q] += a * kl[q];
                     }
@@ -534,7 +535,7 @@ impl Compiled {
                 if el == 0.0 {
                     continue;
                 }
-                let kl = w.k[l][i];
+                let kl = w.k[l * ns + i];
                 for q in 0..W {
                     e[q] += el * kl[q];
                 }
@@ -544,7 +545,7 @@ impl Compiled {
                 if el == 0.0 {
                     continue;
                 }
-                let kl = w.k[l][i];
+                let kl = w.k[l * ns + i];
                 for q in 0..W {
                     f3[q] += el * kl[q];
                 }
@@ -623,7 +624,7 @@ impl Compiled {
             for q in 0..W {
                 kk[q] = (yv[q] - rv[q]) * ig;
             }
-            w.k[s][i] = kk;
+            w.k[s * ns + i] = kk;
         }
         Ok(())
     }
@@ -643,6 +644,7 @@ impl Compiled {
         let blk = &self.blocks[bi];
         let n = if N > 0 { N } else { blk.states.len() };
         let (states, sreg, freg) = (&blk.states[..n], &blk.sreg[..n], &blk.freg[..n]);
+        let ns = self.n_states();
         // the register file holds the block's tapes: checked once here, not on every Newton iteration
         let need = blk.inner_val.regs().max(blk.post.regs());
         assert!(w.r.len() >= need, "register file of {} for a block that uses {need} registers", w.r.len());
@@ -657,7 +659,7 @@ impl Compiled {
             for ((&st, &reg), yk) in states.iter().zip(sreg).zip(&mut yb[..n]) {
                 let mut y0 = rr[st];
                 for &(l, gp) in pc {
-                    let kp = kst[l][st];
+                    let kp = kst[l * ns + st];
                     for q in 0..W {
                         y0[q] += gp * kp[q];
                     }

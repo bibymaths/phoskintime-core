@@ -43,7 +43,7 @@ impl Compiled {
                 let mut acc = w.y[i];
                 for l in 0..s {
                     let a = h * A[s][l];
-                    let kl = w.k[l][i];
+                    let kl = w.k[l * ns + i];
                     for q in 0..W {
                         acc[q] += a * kl[q];
                     }
@@ -56,7 +56,7 @@ impl Compiled {
                 for (k, &st) in blk.states.iter().enumerate() {
                     let mut y0 = w.rr[st];
                     if s > 0 {
-                        let kp = w.k[s - 1][st];
+                        let kp = w.k[(s - 1) * ns + st];
                         for q in 0..W {
                             y0[q] += g * kp[q];
                         }
@@ -156,7 +156,7 @@ impl Compiled {
                 for q in 0..W {
                     kk[q] = (yv[q] - rv[q]) * ig;
                 }
-                w.k[s][i] = kk;
+                w.k[s * ns + i] = kk;
             }
         }
         // error estimate
@@ -166,7 +166,7 @@ impl Compiled {
             for q in 0..W {
                 let mut e = 0.0;
                 for s in 0..NS {
-                    e += (A[NS - 1][s] - BH[s]) * w.k[s][i][q];
+                    e += (A[NS - 1][s] - BH[s]) * w.k[s * ns + i][q];
                 }
                 e *= h;
                 let sc = o.atol + o.rtol * w.y[i][q].abs().max(yn[q].abs());
