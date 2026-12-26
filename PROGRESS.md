@@ -91,6 +91,10 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
   - `c40ec89` output tangents and the lane Jacobian in flat buffers (`FlatJacobian`, `jacobian_flat_from`; the
     nested results kept as conversions): ~850 allocations per Jacobian gone, the colour gather a plain loop.
     2,689.4M -> 2,577.3M Ir (-4.2%); max RSS 12.7 -> 11.8 MB; pinned 1.111 -> 1.074 s (load 14).
+  - `50f5a38` the small LU solves skip the last row's pivot (always that row), `jit::enabled` takes the "on"
+    state with one comparison, `lanes::run_unchecked` with one register-file check per Newton block
+    (`stage_block`). 2,577.3M -> 2,524.6M Ir (-2.0%); 68 starts identical (ptrf, trf, JIT=0, k1 saturation);
+    pinned fastest 1.075 -> 1.062 s (load 12-15). Harness review (high): no important findings.
   - Review of 3eb237c..a87690f (2026-12-25): no high or medium finding; bits and every new unsafe precondition
     verified. Its low points done in `8c9fc30` (N bound of the small LU, JIT doc and dead shims, `lanes::runs_code`
     tested by `jit_switch`, MAX_PRED pinned, factor_dense assert; Ir unchanged) and `ff89323` (golden bit hashes,
@@ -169,25 +173,14 @@ Next, in order:
    rhs-Jacobian entry, which v0.7.4's own Jacobian reproduces; a central difference sides with the core), 5 refused;
    two review rounds, no false pass. Open: an owner decision on the rhs-Jacobian reference if wanted (the amendment
    says v0.7.4's derivative code); the refused noise forms for G2 order.
-2. **PyO3 bindings** (worktree `.claude/worktrees/agent-afbc1844b2e6c25dc`, branch
-   `worktree-agent-afbc1844b2e6c25dc`, WIP commit `54a9a89`; not merged, not pushed). Status 2026-12-25 evening:
-   second review's 4 findings fixed (`5ff7938`: PEtab v2 log-normal priors converted exactly in scales="sbmlsim",
-   sbmlsim's residual sign, strict Settings.of; 59 Python tests with the JIT on and off); the third independent
-   review says **not ready**: `prior_correlation=` ignored and a uniform prior narrower than the bounds not
-   refused (both silently wrong numbers), Laplace rank test and `start_values` signature differ from sbmlsim's,
-   and smaller items; the agent is fixing them. Earlier notes: Review findings: done in
-   code: (A) pkt-py out of the root workspace (own `[workspace]`, `Cargo.lock`, same release profile; maturin
-   builds from the root pyproject.toml); (C) backend.py reads sbmlsim's real `FitSettings` (incl.
-   `AbsoluteTolerance`), a setting the core lacks raises with its name; (D) failed simulations as sbmlsim 0.84.0
-   (run from its venv on invented problems: 1e3 residual rows, 0 Jacobian rows, the flag, cost inf;
-   `cost_least_square` the negative log-likelihood / log-posterior); (E) PhosKinTime's v2 files carry no
-   `parameterScale`, so `load_petab` applies sbmlsim's scale rule; (F) complex / string / object arrays
-   TypeError, non-finite times InputError. 47 Python tests passed (no JIT); 4 newer native tests not run.
-   Left: (B) `cargo deny check licenses` in `crates/pkt-py` and docs/LICENCES.md rows (pyo3 0.30.1, numpy 0.30.0
-   BSD-2-Clause, ndarray, matrixmultiply, num-integer, rawpointer, rustc-hash, portable-atomic(-util),
-   target-lexicon 0.13.6); the JIT in the bindings (merge develop first; `features = ["jit"]`, `jit_enabled()`,
-   `set_jit()`; `test_jit_switch` fails until then); docs/INTEGRATION.md for C-E; rerun root and pkt-py tests;
-   an independent review; merge.
+2. Done 2026-12-26 (merge `d8bfef4`): **PyO3 bindings** (`crates/pkt-py`, own workspace; `python/phoskintime_core`:
+   `backend.py` reproduces the sbmlsim 0.84.0 / sbmlsim-core 0.99.0 calls PhosKinTime makes). Seven custom review
+   rounds, then the harness review (high): two important findings fixed with failing-first tests (`c3c0143`);
+   attribution notes (`c7dd5f0`; their rows now in docs/LICENCES.md's adapted-from table). After the merge, in the
+   main checkout: maturin build, pytest 95 passed with the JIT on and 95 with `PKTCORE_JIT=0` (jsonschema
+   installed, the `test` extra); without jsonschema 93 passed, 2 failed (the two tests import it; the backend's
+   fallback works as documented); pkt-py cargo test 6 passed, clippy `-D warnings` clean, `cargo deny check
+   licenses` ok (pkt-py and the workspace).
 3. Then: G4 (idle machine), G5, CI, docs pass; batched lane errors' real failure time (SimResult API); LSODA
    Adams-mode failure at rtol 1e-11 (invented model); native Max/Min/Select in the JIT (`s_max` 1.2%); SBML
    reader (#1), gradient gaps (#9), SIMD gaps (#8); the simulation default flips to KenCarp5 before release.
