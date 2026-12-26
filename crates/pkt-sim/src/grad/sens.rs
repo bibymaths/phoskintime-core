@@ -1270,6 +1270,9 @@ impl Compiled {
                         w.r[r as usize] = *v;
                     }
                     lanes::run::<W>(&self.time_var_jvp, &mut w.r);
+                    // this stage's and direction's dk, and whether the stage gives the new S (both per stage)
+                    let new_s = last_is_new && st + 1 == tab.s;
+                    let dks = &mut dk[dk_at(st, d)..][..ns];
                     for (bi, blk) in self.blocks.iter().enumerate() {
                         lanes::run::<W>(&blk.val_jvp, &mut w.r);
                         let rhs = &mut rhs_buf[..blk.freg.len()];
@@ -1290,8 +1293,6 @@ impl Compiled {
                                 lu[bi].solve(rhs, &mut col);
                             }
                         }
-                        let new_s = last_is_new && st + 1 == tab.s;
-                        let dks = &mut dk[dk_at(st, d)..][..ns];
                         for ((&sidx, x), &tr) in blk.states.iter().zip(rhs.iter()).zip(&stan[bi]) {
                             dks[sidx] = *x;
                             let dy: [f64; W] = std::array::from_fn(|q| dr[sidx][q] + g * x[q]);
