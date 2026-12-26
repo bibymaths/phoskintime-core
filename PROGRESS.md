@@ -444,6 +444,12 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
 
 ## Next
 
+- 2026-12-26: **G4 measured on `tgfb_net_small_tf`** (owner's choice of problem): pass at 2.74× (median 19.67 s vs
+  53.83 s, one pinned CPU per side, 5 rounds), RSS 89 vs 453 MiB (`gates/results/g4_tf.json`); G2 + G3 pass on tf
+  first. Per iteration the core is only about 2.7× cheaper than the baseline's grouped finite differences (about 12
+  vs 32 ms) and takes more iterations (about 83 vs 65 Jacobians per start): the next step toward the 10× stretch is a
+  profile of one tf start (where the sensitivity sweep spends its time).
+
 - Performance targets (owner, 2026-12-26; they replace "micro-optimise to milli, micro, nanoseconds"):
   1. G4 measured end to end on the real model families (load, all starts, results) against the v0.7.4 reference
      path, RSS no higher: 2x is the contract floor (ACCEPTANCE.md), 10x the stretch. First: measure G4.
