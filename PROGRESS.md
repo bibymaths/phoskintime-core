@@ -449,6 +449,15 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
   first. Per iteration the core is only about 2.7× cheaper than the baseline's grouped finite differences (about 12
   vs 32 ms) and takes more iterations (about 83 vs 65 Jacobians per start): the next step toward the 10× stretch is a
   profile of one tf start (where the sensitivity sweep spends its time).
+- 2026-12-26, tf start 0 under callgrind (3,453M Ir): the forward-sensitivity sweep 65%, the recorded forward runs
+  23%, setup (parse, JIT) 8%, TRF linear algebra about 1%. Kept: the sweep's two lane updates as loops into a local
+  (`from_fn` was not inlined at W = 16, 2.5M calls a start): 3,277M Ir (−5.1%), 20-start tf fit pinned −4.3% between
+  forced-alignment builds (median 19.03 → 18.21 s), k1s10 unchanged (7.49 s), bits identical on both. Tried and not
+  kept: 8 lanes up to 16 colours (the θ_start timing said 22.9 vs 27.0 ms; inside the fit no change, 18.97 vs 18.90 s).
+  G4 was measured before this change (2.74×); rerun it after the next real gain.
+  **Handoff: the test suite was not run on this change** (started, cancelled by the owner at wrap-up). First thing
+  next session: `cargo test --workspace --release` (and the JIT-off sweep tests). Checked so far: identical fitted x
+  on all 20 tf and 20 k1s10 starts against the base binary.
 
 - Performance targets (owner, 2026-12-26; they replace "micro-optimise to milli, micro, nanoseconds"):
   1. G4 measured end to end on the real model families (load, all starts, results) against the v0.7.4 reference

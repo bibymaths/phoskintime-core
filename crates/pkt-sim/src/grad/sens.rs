@@ -1644,7 +1644,13 @@ impl Compiled {
                             let y = &mut rhs[i as usize];
                             // y + jv x lane by lane, as one array (the per-lane `+=` loop compiled to 8 scalar
                             // multiplies and adds; this is 2 + 2 AVX2 ones at W = 8, the same products and sums)
-                            *y = std::array::from_fn(|q| y[q] + jv[q] * x[q]);
+                            // (a loop into a local, not `from_fn`: at W = 16 `from_fn` was not inlined, a call per
+                            // entry, measured on tgfb_net_small_tf)
+                            let mut t = [0.0; W];
+                            for q in 0..W {
+                                t[q] = y[q] + jv[q] * x[q];
+                            }
+                            *y = t;
                         }
                         if g > 0.0 {
                             if bcast {
@@ -1655,7 +1661,10 @@ impl Compiled {
                         }
                         for ((&sidx, x), &tr) in blk.states.iter().zip(rhs.iter()).zip(&stan[bi]) {
                             dks[sidx] = *x;
-                            let dy: [f64; W] = std::array::from_fn(|q| dr[sidx][q] + g * x[q]);
+                            let mut dy = [0.0; W];
+                            for q in 0..W {
+                                dy[q] = dr[sidx][q] + g * x[q];
+                            }
                             w.r[tr as usize] = dy;
                             if new_s {
                                 // h b_last = g; b_last = 0 adds no term (and dr + 0 dk could flip a -0)
