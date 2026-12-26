@@ -228,3 +228,12 @@ earlier measurement stays on record.
   G4 run (the first, `gates/results/g4_tf.json`, used it). `gates/g4_speed.sh` uses GNU time where it is installed,
   else `gates/rtime.py`, which writes the same two numbers: wall seconds, and the child's peak RSS as the kernel
   reports it to `wait4` (`ru_maxrss`, the source of GNU time's `%M`). Each run records its timer (`timer`).
+- 2026-12-27, fit defaults (owner decision of 2026-12-26 on experiments 5 and 7; written before any measurement
+  of the new defaults; no tolerance changed): fits use (a) pkt-trf's secant updates (`Options::secant = k`, Schubert's
+  sparse update between exact Jacobians) and (b) the implicit stages' Newton tolerance 3e-2 (was 1e-3). k is chosen
+  from {1, 2}, both with (b), by the median over the 9 G3 data sets of the 20-start fit wall time (one pinned
+  thread per data set, each on its own L3 slice, k = 1 and 2 interleaved on the same CPU), among the k with 20/20
+  converged on every set; a tie within 2% goes to k = 1 (fewer updates in a row). The choice is recorded here before
+  the gate reruns. Then G2 (objective; Jacobian at θ_start and the reference best), G3, G4 (tf) and G5's threads and
+  seed sub-check are rerun on the new defaults with their fixed tolerances. Simulation defaults are unchanged
+  (Newton 1e-3). The old behaviour stays selectable (`--ptrf-secant 0 --newton-tol 1e-3`).
