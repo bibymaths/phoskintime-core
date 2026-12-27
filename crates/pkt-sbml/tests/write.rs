@@ -1,4 +1,5 @@
-//! The SBML writer (ACCEPTANCE R, X1): a written document read back by this crate is the identical core model.
+//! The SBML writer (ACCEPTANCE R, X1): a written document read back by this crate is the identical core model in
+//! everything SBML holds; what it has no place for is not written and is listed (`Written::left_out`).
 //! The invented fixtures run by default; the SBML Test Suite and exported models are `#[ignore]`d and named by
 //! environment variables (their files are not in the repository):
 //!
@@ -11,8 +12,8 @@ use std::path::{Path, PathBuf};
 
 use pkt_model::Model;
 use pkt_sbml::json::{dumps, parse, J};
-use pkt_sbml::write::{to_sbml, to_sbml_document};
-use pkt_sbml::from_sbml;
+use pkt_sbml::write::{to_sbml, to_sbml_document, Written};
+use pkt_sbml::{from_sbml, sha256_hex};
 
 /// The document as one string: what "identical" means here. Object keys sorted (a `Model` and the reader order them
 /// differently), an optional field that is null is the same as absent, floats as their shortest round-trip
@@ -45,17 +46,87 @@ fn doc_of(model: &Model) -> J {
     parse(&serde_json::to_string(model).expect("serialise")).expect("JSON")
 }
 
-/// Write, read back, compare; the written text on success.
-fn round_trip(doc: &J) -> Result<String, String> {
-    let text = to_sbml_document(doc).map_err(|e| format!("not written: {e}"))?;
-    let back = from_sbml(&text).map_err(|e| format!("not read back: {e}"))?;
-    let (a, b) = (canon(doc), canon(&back));
+/// The times a comparison of `time` with a number names, in the expressions the reader takes breakpoints from.
+fn implied_breakpoints(doc: &J) -> J {
+    fn walk(e: &J, out: &mut Vec<f64>) {
+        let J::Arr(v) = e else { return };
+        if let [J::Str(op), x, y] = v.as_slice() {
+            // the model time, also as `time / 1` or `time * 1`
+            let time = |e: &J| {
+                *e == J::s("time")
+                    || matches!(e.as_arr().map(Vec::as_slice), Some([J::Str(o), J::Str(t), J::Float(one)]) if (o == "/" || o == "*") && t == "time" && *one == 1.0)
+            };
+            let number = match (x, y) {
+                (x, J::Float(c)) if time(x) => Some(*c),
+                (J::Float(c), y) if time(y) => Some(*c),
+                _ => None,
+            };
+            if let (true, Some(c)) = (["lt", "leq", "gt", "geq", "eq", "neq"].contains(&op.as_str()), number) {
+                out.push(c);
+            }
+        }
+        v.iter().skip(1).for_each(|x| walk(x, out));
+    }
+    let mut found = vec![];
+    for (list, key) in [("assignments", "math"), ("rate_rules", "math"), ("reactions", "rate")] {
+        for x in doc.get(list).and_then(J::as_arr).expect(list) {
+            walk(x.get(key).expect(key), &mut found);
+        }
+    }
+    found.sort_by(f64::total_cmp);
+    found.dedup();
+    J::Arr(found.into_iter().map(J::Float).collect())
+}
+
+/// Write, read back, compare: identical in every field SBML holds; in the five it has no place for, what the reader
+/// derives from the written file, and `left_out` names those of them the model had otherwise.
+fn round_trip(doc: &J) -> Result<Written, String> {
+    let written = to_sbml_document(doc).map_err(|e| format!("not written: {e}"))?;
+    if written.text.contains("<annotation") {
+        return Err("an annotation is written".into());
+    }
+    let back = from_sbml(&written.text).map_err(|e| format!("not read back: {e}"))?;
+    let implied = implied_breakpoints(doc);
+    let mut expected = doc.clone();
+    let source = J::obj(vec![
+        ("sbml_sha256", J::s(&sha256_hex(written.text.as_bytes()))),
+        ("sbml_level", J::Int(3)),
+        ("sbml_version", J::Int(2)),
+    ]);
+    let set = |v: &J| *v != J::Null;
+    let lost = [
+        ("source", true),
+        ("observables", doc.get("observables").and_then(J::as_arr).is_some_and(|o| !o.is_empty())),
+        ("breakpoints", dumps(doc.get("breakpoints").expect("breakpoints")) != dumps(&implied)),
+        ("state_order", doc.get("state_order").is_some_and(set)),
+        ("steady_state", doc.get("steady_state").is_some_and(set)),
+    ];
+    expected.set("source", source);
+    expected.set("observables", J::Arr(vec![]));
+    expected.set("breakpoints", implied);
+    for k in ["state_order", "steady_state"] {
+        if expected.get(k).is_some() {
+            expected.set(k, J::Null);
+        }
+    }
+    let (a, b) = (canon(&expected), canon(&back));
     if a != b {
         let at = a.bytes().zip(b.bytes()).position(|(x, y)| x != y).unwrap_or(a.len().min(b.len()));
         let cut = |s: &str| String::from_utf8_lossy(&s.as_bytes()[at.saturating_sub(60)..(at + 60).min(s.len())]).into_owned();
         return Err(format!("differs: {:?} / {:?}", cut(&a), cut(&b)));
     }
-    Ok(text)
+    let want: Vec<&str> = lost.iter().filter(|l| l.1).map(|l| l.0).collect();
+    if written.left_out != want {
+        return Err(format!("left_out {:?}, expected {want:?}", written.left_out));
+    }
+    Ok(written)
+}
+
+/// How often each field was left out, for the report of the ignored tests.
+fn count(counts: &mut std::collections::BTreeMap<String, usize>, written: &Written) {
+    for k in &written.left_out {
+        *counts.entry(k.clone()).or_default() += 1;
+    }
 }
 
 /// Written files for the gate script: `<name>.xml` and one line `name, written, source` of `manifest.tsv`.
@@ -116,7 +187,7 @@ fn fixtures_round_trip() {
             std::fs::write(&p, &text).expect("write");
             p
         };
-        out.put(&name, &written, &source);
+        out.put(&name, &written.text, &source);
     }
 }
 
@@ -173,8 +244,10 @@ fn every_construct() -> String {
 fn every_operator_list_and_field_round_trips() {
     let mut out = Out::new("constructed");
     let m = model_of(&every_construct());
-    let text = round_trip(&doc_of(&m)).unwrap_or_else(|e| panic!("{e}"));
-    assert_eq!(to_sbml(&m).expect("from a Model"), text);
+    let written = round_trip(&doc_of(&m)).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(written.left_out, ["source", "observables", "breakpoints", "state_order", "steady_state"]);
+    assert_eq!(to_sbml(&m).expect("from a Model"), written);
+    let text = written.text;
     let source = Path::new(env!("CARGO_TARGET_TMPDIR")).join("every.source.xml");
     out.put("every", &text, &source);
 }
@@ -207,6 +280,7 @@ fn test_suite_round_trip() {
     let mut out = Out::new("testsuite");
     let (mut read, mut not_loadable, mut equal, mut no_file) = (0, 0, 0, 0);
     let mut failures = vec![];
+    let mut left_out = Default::default();
     for dir in &cases {
         let name = dir.file_name().expect("name").to_string_lossy().into_owned();
         let Some(path) = ["l3v2", "l3v1"].iter().map(|v| dir.join(format!("{name}-sbml-{v}.xml"))).find(|p| p.exists()) else {
@@ -219,9 +293,10 @@ fn test_suite_round_trip() {
             not_loadable += 1;
         }
         match round_trip(&j) {
-            Ok(text) => {
+            Ok(written) => {
                 equal += 1;
-                out.put(&name, &text, &path);
+                count(&mut left_out, &written);
+                out.put(&name, &written.text, &path);
             }
             Err(e) => failures.push(format!("{name}: {e}")),
         }
@@ -231,6 +306,7 @@ fn test_suite_round_trip() {
         cases.len(),
         failures.len()
     );
+    println!("Test Suite, fields left out (files): {left_out:?}");
     for l in &failures {
         println!("FAIL {l}");
     }
@@ -260,15 +336,20 @@ fn exported_models_round_trip() {
     assert!(!files.is_empty());
     let mut out = Out::new("exports");
     let mut failures = vec![];
+    let mut left_out = Default::default();
     for (i, f) in files.iter().enumerate() {
         // the gates' models as `pkt_model::Model` reads them
         let m = model_of(&std::fs::read_to_string(f).expect("model"));
         match round_trip(&doc_of(&m)) {
-            Ok(text) => out.put(&format!("m{i:03}"), &text, &f.with_file_name("model.xml")),
+            Ok(written) => {
+                count(&mut left_out, &written);
+                out.put(&format!("m{i:03}"), &written.text, &f.with_file_name("model.xml"));
+            }
             Err(e) => failures.push(format!("{}: {e}", f.display())),
         }
     }
     println!("exported models {}, round-tripped equal {}, failed {}", files.len(), files.len() - failures.len(), failures.len());
+    println!("exported models, fields left out (files): {left_out:?}");
     for l in &failures {
         println!("FAIL {l}");
     }

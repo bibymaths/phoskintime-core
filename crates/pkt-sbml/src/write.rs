@@ -1,6 +1,12 @@
 //! `phoskintime-core-model/1` -> SBML Level 3 Version 2 core, the inverse of the reader: [`crate::from_sbml`] of
-//! the written text gives the same document. A document the writer cannot express that way is an error, never
-//! an approximation (every result is read back before it is returned).
+//! the written text gives the same document in everything SBML holds. A document the writer cannot express that way
+//! is an error, never an approximation (every result is read back before it is returned).
+//!
+//! SBML has no place for `source`, `observables`, `state_order`, `steady_state` and breakpoints that the math does
+//! not imply. They are not written (no annotation): [`Written::left_out`] names the ones the model had otherwise
+//! than the reader derives them from the written text (`source`: that text's hash, level and version; no
+//! observables; the breakpoints of the math; no `state_order`, no `steady_state`). A simulation of the written
+//! file therefore starts from the initial values, not from a rest state.
 //!
 //! What the document does not record is chosen here:
 //!
@@ -9,8 +15,6 @@
 //!   compartments first). If every state has a rate rule and no reaction changes one, they are parameters and
 //!   there is no compartment;
 //! - the other constants, the discrete variables and the targets of assignment rules are parameters;
-//! - `source`, `observables`, `state_order`, `steady_state` and breakpoints that the math does not imply have
-//!   no place in SBML: they are kept in a model annotation (namespace `urn:phoskintime-core:model:1`);
 //! - `+` or `*` whose first argument is the same operator (the reader would merge them) is written as a call of
 //!   a function definition, which the reader inlines without merging.
 //!
@@ -21,11 +25,21 @@ use std::fmt::Write as _;
 
 use pkt_model::Model;
 
-use crate::expr::time_breakpoints;
 use crate::json::{dumps, J};
 use crate::mathml::MATHML;
-use crate::sbml::ANNOTATION;
 use crate::Error;
+
+/// The fields SBML has no place for, in the order [`Written::left_out`] lists them.
+const NOT_HELD: [&str; 5] = ["source", "observables", "breakpoints", "state_order", "steady_state"];
+
+/// A written model.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Written {
+    /// The SBML document.
+    pub text: String,
+    /// The fields of the model that the document does not hold.
+    pub left_out: Vec<String>,
+}
 
 /// A model as an SBML Level 3 Version 2 document.
 ///
@@ -33,7 +47,7 @@ use crate::Error;
 ///
 /// A model that SBML read by this crate cannot reproduce: see [`to_sbml_document`]; also a number that is not
 /// finite (no JSON form of `Model` can hold one).
-pub fn to_sbml(model: &Model) -> Result<String, Error> {
+pub fn to_sbml(model: &Model) -> Result<Written, Error> {
     let finite = |v: &Option<f64>| v.is_none_or(f64::is_finite);
     if !(model.constants.iter().chain(&model.discrete).all(|v| finite(&v.value))
         && model.states.iter().all(|s| finite(&s.initial))
@@ -52,25 +66,20 @@ pub fn to_sbml(model: &Model) -> Result<String, Error> {
 /// # Errors
 ///
 /// An id that is no SBML `SId`, states that need a compartment in a model without a usable constant, an event
-/// assignment to a constant, or any document whose written form reads back differently (for example `+` of one
+/// assignment to a constant, or any document whose written form reads back differently in a field SBML holds (for example `+` of one
 /// argument, a zero or repeated stoichiometry entry, an unknown symbol).
-pub fn to_sbml_document(doc: &J) -> Result<String, Error> {
+pub fn to_sbml_document(doc: &J) -> Result<Written, Error> {
     let text = Writer::new(doc)?.write()?;
     let back = crate::from_sbml(&text)?;
     let (a, b) = (canonical(doc), canonical(&back));
-    if let J::Obj(a) = &a {
-        for (k, v) in a {
-            if b.get(k).map(dumps) != Some(dumps(v)) {
-                return Err(invalid(&format!("'{k}' cannot be written in SBML so that it reads back the same")));
-            }
-        }
-        if let J::Obj(b) = &b {
-            if a.len() != b.len() {
-                return Err(invalid("the document has fields that SBML cannot hold"));
-            }
+    let (J::Obj(x), J::Obj(y)) = (&a, &b) else { return Err(invalid("not an object")) };
+    for (k, _) in x.iter().chain(y) {
+        if !NOT_HELD.contains(&k.as_str()) && a.get(k).map(dumps) != b.get(k).map(dumps) {
+            return Err(invalid(&format!("'{k}' cannot be written in SBML so that it reads back the same")));
         }
     }
-    Ok(text)
+    let left_out = NOT_HELD.iter().filter(|k| a.get(k).map(dumps) != b.get(k).map(dumps)).map(|k| k.to_string()).collect();
+    Ok(Written { text, left_out })
 }
 
 fn invalid(m: &str) -> Error {
@@ -265,35 +274,6 @@ impl<'a> Writer<'a> {
         Ok(())
     }
 
-    /// The model annotation: what SBML has no place for.
-    fn annotation(&self) -> Result<String, Error> {
-        let doc = self.doc;
-        let mut kept = vec![("source", field(doc, "source")?.clone())];
-        if !list(doc, "observables")?.is_empty() {
-            kept.push(("observables", field(doc, "observables")?.clone()));
-        }
-        // the breakpoints the reader derives from the math
-        let mut derived = vec![];
-        for (l, k) in [("assignments", "math"), ("rate_rules", "math"), ("reactions", "rate")] {
-            for x in list(doc, l)? {
-                time_breakpoints(field(x, k)?, &mut derived)?;
-            }
-        }
-        derived.sort_by(f64::total_cmp);
-        let derived = J::Arr(derived.into_iter().map(J::Float).collect());
-        if dumps(field(doc, "breakpoints")?) != dumps(&derived) {
-            kept.push(("breakpoints", field(doc, "breakpoints")?.clone()));
-        }
-        for k in ["state_order", "steady_state"] {
-            if let Some(v) = doc.get(k).filter(|v| **v != J::Null) {
-                kept.push((k, v.clone()));
-            }
-        }
-        // JSON escapes control characters and everything outside ASCII, so only XML's markup is left
-        let json = dumps(&J::obj(kept)).replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
-        Ok(format!("<annotation>\n<core xmlns=\"{ANNOTATION}\">{json}</core>\n</annotation>\n"))
-    }
-
     fn write(mut self) -> Result<String, Error> {
         let doc = self.doc;
         let constants = list(doc, "constants")?;
@@ -467,7 +447,6 @@ impl<'a> Writer<'a> {
             let _ = write!(out, " id=\"{}\"", sid(id)?);
         }
         out.push_str(">\n");
-        out.push_str(&self.annotation()?);
         list_of(&mut out, "listOfFunctionDefinitions", &functions);
         list_of(&mut out, "listOfCompartments", &compartments);
         list_of(&mut out, "listOfSpecies", &species);
