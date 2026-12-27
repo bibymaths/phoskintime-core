@@ -29,7 +29,8 @@ extension-module = ["pyo3/extension-module"]
 # x86-64, nothing elsewhere; bit-identical to the interpreter; PKTCORE_JIT=0 or set_jit(False) switches it off
 phoskintime-core = { path = "../core", features = ["jit"] }
 # abi3-py311: one wheel for CPython 3.11 and later (see src/lib.rs for the choice)
-pyo3 = { version = "0.30", features = ["abi3-py311"] }
+# multiple-pymethods: the methods of Problem are written in the module of their area (fit, laplace, ...)
+pyo3 = { version = "0.30", features = ["abi3-py311", "multiple-pymethods"] }
 numpy = "0.30"
 serde_json = { version = "1", features = ["float_roundtrip"] }
 # libm's exp and pow (`libm_from_scale`): the functions sbmlsim-core checks its priors' supports with; already in the

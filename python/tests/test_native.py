@@ -363,8 +363,8 @@ def test_errors_raise_with_the_cores_messages(decay, decay_doc, tmp_path):
         decay.residuals(x, method="rk99")
     with pytest.raises(_core.InputError, match="unknown optimizer 'newton'"):
         decay.fit([x], optimizer="newton")
-    with pytest.raises(_core.InputError, match="unknown ptrf_structure 'sparse'"):
-        decay.fit([x], ptrf_structure="sparse")
+    with pytest.raises(_core.InputError, match="unknown ptrf_structure 'banded'"):
+        decay.fit([x], ptrf_structure="banded")
     with pytest.raises(_core.InputError, match="start 0 has 2 values"):
         decay.fit([x[:2]])
     with pytest.raises(_core.InputError, match="held index 5"):
@@ -426,3 +426,13 @@ def test_the_gil_is_released_during_a_call(decay):
     assert took["s"] > 0.05, took
     # with the GIL held for the whole call this thread would stall until it returns
     assert ticks > 10_000, (ticks, took)
+
+
+def test_cancelled_is_exported_and_is_not_a_core_error(decay):
+    """``phoskintime_core.Cancelled`` (no call raises it yet): an Exception of its own, not a CoreError."""
+    import phoskintime_core  # noqa: PLC0415
+
+    c = phoskintime_core.Cancelled
+    assert c is _core.Cancelled and c.__mro__[1] is Exception and not issubclass(c, _core.CoreError)
+    e = pickle.loads(pickle.dumps(c("stopped")))
+    assert type(e) is c and str(e) == "stopped"

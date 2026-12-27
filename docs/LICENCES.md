@@ -159,6 +159,7 @@ feature's, which they enable), these crates (checked by `cargo deny check licens
 
 | crate | version | licence |
 |---|---|---|
+| inventory | 0.3.29 | MIT OR Apache-2.0 |
 | matrixmultiply | 0.3.11 | MIT/Apache-2.0 |
 | ndarray | 0.17.2 | MIT OR Apache-2.0 |
 | num-integer | 0.1.47 | MIT OR Apache-2.0 |
