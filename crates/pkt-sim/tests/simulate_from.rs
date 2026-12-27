@@ -76,3 +76,36 @@ fn input_checks() {
     };
     assert!(c.simulate_from(None, &[], &[1.0, 1.0], &TIMES, &sel, &pre).is_err());
 }
+
+/// Four lanes, each with its own constants and start states (one of them a failing one): every lane is its set run
+/// alone, in both step controls with one lane and in per-lane control with four; a shared batch keeps each lane's
+/// own start.
+#[test]
+fn lanes_have_their_own_start_states() {
+    use pkt_sim::rk::Method;
+    use pkt_sim::solver::StepControl;
+    let c = model("");
+    let sel = regs(&c, &["A", "B", "tot", "r1"]);
+    let consts: Vec<[f64; 4]> = vec![[0.7, 1.0, 0.1, 2.0], [0.2, 0.3, 0.4, 0.5], [2.0; 4], [f64::NAN; 4]];
+    let y0: Vec<[f64; 4]> = vec![[1.0, 2.0, 3.0, 4.0], [0.1, 0.0, 5.0, 1.0]];
+    for method in [Method::Sdirk4, Method::Bdf] {
+        for step_control in StepControl::ALL {
+            let o = SimOptions { method, step_control, ..Default::default() };
+            let batch = c.simulate_changes_from::<4>(Some(&consts), &[], Some(&y0), &TIMES, &sel, &o).unwrap();
+            assert!(batch.lane_errors.iter().all(Option::is_none));
+            for q in 0..4 {
+                let c1: Vec<[f64; 1]> = consts.iter().map(|v| [v[q]]).collect();
+                let one = c.simulate_from(Some(&c1), &[], &[y0[0][q], y0[1][q]], &TIMES, &sel, &o).unwrap();
+                for (row, alone) in batch.values.iter().zip(&one.values) {
+                    for (v, a) in row.iter().zip(alone) {
+                        if step_control == StepControl::PerLane {
+                            assert_eq!(v[q].to_bits(), a[0].to_bits(), "{method:?} lane {q}");
+                        } else {
+                            assert!((v[q] - a[0]).abs() <= 1e-6 * a[0].abs() + 1e-8, "{method:?} lane {q}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -22,23 +22,11 @@ impl Compiled {
         }
     }
 
-    /// `simulate_changes` with reaction rates among the selections: the run records the states, discrete variables
-    /// and constants (after timed changes and events, as at every output) besides the other selections, and the
-    /// rates are evaluated from them at each output time. The run itself is the one without rate outputs. Memory:
-    /// `(n_states + n_discrete + n_constants) × times × W` values on top of the selections.
-    pub(crate) fn simulate_fluxes<const W: usize>(
-        &self,
-        consts: Option<&[[f64; W]]>,
-        changes: &[(f64, Vec<(usize, [f64; W])>)],
-        times: &[f64],
-        selections: &[u32],
-        o: &SimOptions,
-    ) -> Result<SimResult<W>, CoreError> {
-        self.fluxes_of::<W>(times, selections, |inner| self.simulate_changes::<W>(consts, changes, times, inner, o))
-    }
-
-    /// The reaction rates among `selections` from the records of `run`, the simulation (at the output `times`) of
-    /// the selections it is given.
+    /// The reaction rates among `selections`: the run records the states, discrete variables and constants (after
+    /// timed changes and events, as at every output) besides the other selections, and the rates are evaluated from
+    /// them at each output time. The run itself is the one without rate outputs. Memory:
+    /// `(n_states + n_discrete + n_constants) × times × W` values on top of the selections. `run`: the simulation
+    /// (at the output `times`) of the selections it is given.
     pub(crate) fn fluxes_of<const W: usize>(
         &self,
         times: &[f64],

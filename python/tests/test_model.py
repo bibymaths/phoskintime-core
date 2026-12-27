@@ -292,3 +292,148 @@ def test_step_control(cli, tmp_path):
             assert hexes(y) == hexes(m.simulate(c["times"], **kw))
     with pytest.raises(ValueError, match="per_lane.*shared"):
         m.simulate(TIMES, step_control="both")
+
+
+# ---------------------------------------------------------------------------------------------------------- batches
+
+def _sets(n: int) -> tuple[list[dict], np.ndarray]:
+    """n invented constant sets of the chain model and a start state per set."""
+    rng = np.random.default_rng(5)
+    sets = [{"k1": float(a), "k2": float(b)} for a, b in zip(rng.uniform(0.1, 2.0, n), rng.uniform(0.1, 2.0, n))]
+    return sets, rng.uniform(0.0, 3.0, (n, 2))
+
+
+CHANGES = [(1.5, {"k1": 0.05}), (3.0, {"k2": 1.7})]
+SELECT = ["A", "B", "total", "r1", "tot"]
+
+
+def _alone(m: Model, sets, y0s=None, **kw) -> tuple[list, list]:
+    """(values as hex or None, error or None) of each set run alone by ``Model.simulate``."""
+    values, errors = [], []
+    for k, c in enumerate(sets):
+        try:
+            y = m.simulate(TIMES, constants=c, y0=None if y0s is None else y0s[k], **kw)
+            values.append(hexes(y))
+            errors.append(None)
+        except _core.SolveFailedError as e:
+            values.append(None)
+            errors.append(str(e))
+    return values, errors
+
+
+def _check(result, alone, shape):
+    values, errors = result
+    assert values.shape == shape and errors == alone[1]
+    for k, want in enumerate(alone[0]):
+        if want is None:
+            assert np.isnan(values[k]).all(), k
+        else:
+            assert hexes(values[k]) == want, k
+
+
+@pytest.mark.parametrize("with_y0", [False, True])
+@pytest.mark.parametrize("method", ["sdirk4", "bdf"])
+def test_batch_per_lane_is_each_set_alone(chain, with_y0, method):
+    n = 11
+    sets, y0s = _sets(n)
+    y0s = y0s if with_y0 else None
+    kw = {"changes": CHANGES, "selections": SELECT, "method": method}
+    values, errors = _alone(chain, sets, y0s, **kw)
+    assert errors == [None] * n
+    for order in (np.arange(n), np.random.default_rng(1).permutation(n)):
+        want = ([values[k] for k in order], [None] * n)
+        for lanes in (1, 2, 4, 8):
+            for threads in (1, 2, 8):
+                r = chain.simulate_batch(TIMES, [sets[k] for k in order], y0s=None if y0s is None else y0s[order],
+                                         lanes=lanes, threads=threads, **kw)
+                _check(r, want, (n, len(TIMES), len(SELECT)))
+
+
+def test_batch_failing_sets(chain):
+    """Sets whose solve fails (too many steps for a stiff k1): NaN and the error the set alone gives, the others
+    unaffected; also a batch in which every set fails."""
+    sets, y0s = _sets(10)
+    for k in (1, 2, 3, 6, 9):
+        sets[k]["k1"] = -10.0 * (k + 1)  # grows without bound: the step budget runs out
+    kw = {"selections": SELECT, "max_steps": 200, "method": "sdirk4", "rtol": 1e-6, "atol": 1e-8}
+    for start in (None, y0s):
+        alone = _alone(chain, sets, start, **kw)
+        failed = [e is not None for e in alone[1]]
+        assert any(failed) and not all(failed)
+        for lanes in (1, 2, 4, 8):
+            for threads in (1, 8):
+                r = chain.simulate_batch(TIMES, sets, y0s=start, lanes=lanes, threads=threads, **kw)
+                _check(r, alone, (10, len(TIMES), len(SELECT)))
+    bad = [sets[k] for k in (1, 2, 3, 6, 9)]
+    alone = _alone(chain, bad, **kw)
+    assert all(alone[1])
+    for lanes in (1, 2, 4, 8):
+        _check(chain.simulate_batch(TIMES, bad, lanes=lanes, **kw), alone, (5, len(TIMES), len(SELECT)))
+
+
+@pytest.mark.parametrize("lanes", [1, 2, 4, 8])
+@pytest.mark.parametrize("failing", [False, True])
+def test_batch_shared_is_pktcore_run(cli, tmp_path, lanes, failing):
+    sets, _ = _sets(11)
+    if failing:
+        for k in (1, 8, 9, 10):
+            sets[k]["k1"] = -400.0  # grows past the largest float: the solve fails
+    doc = chain_document()
+    (tmp_path / "m.json").write_text(json.dumps(doc))
+    changes = [(1.5, {"k2": 1.7})]
+    cases = [{"name": f"s{k:02d}", "constants": c, "changes": changes, "times": TIMES, "selections": SELECT}
+             for k, c in enumerate(sets)]  # the CLI's defaults, which are Model's
+    job = tmp_path / "job.json"
+    job.write_text(json.dumps({"model": str(tmp_path / "m.json"), "lanes": lanes, "step_control": "shared",
+                               "cases": cases}))
+    out = run_json(cli, "run", job)
+    results = {r["name"]: r for r in out["results"]}
+    m = Model.from_json(json.dumps(doc))
+    for threads in (1, 8):
+        values, errors = m.simulate_batch(TIMES, sets, changes=changes, selections=SELECT, lanes=lanes,
+                                          step_control="shared", threads=threads)
+        assert any(errors) == failing
+        for k, case in enumerate(cases):
+            r = results[case["name"]]
+            assert errors[k] == r["error"], k
+            if r["ok"]:
+                assert hexes(values[k]) == hexes(r["values"]), k
+            else:
+                assert np.isnan(values[k]).all(), k
+
+
+def test_batch_shared_with_y0s(chain):
+    """Shared control from given states: equal sets in one batch are the set alone; different sets are close to
+    theirs."""
+    sets, y0s = _sets(8)
+    same = chain.simulate_batch(TIMES, [sets[0]] * 4, y0s=np.tile(y0s[0], (4, 1)), step_control="shared")[0]
+    for row in same:
+        assert hexes(row) == hexes(chain.simulate(TIMES, constants=sets[0], y0=y0s[0]))
+    values, errors = chain.simulate_batch(TIMES, sets, y0s=y0s, step_control="shared")
+    assert errors == [None] * 8
+    for k in range(8):
+        np.testing.assert_allclose(values[k], chain.simulate(TIMES, constants=sets[k], y0=y0s[k]), rtol=1e-5,
+                                   atol=1e-8)
+
+
+def test_batch_arguments(chain):
+    sets, _ = _sets(3)
+    array = np.tile(np.array([chain.constants[i] for i in chain.constant_ids]), (3, 1))
+    for row, c in zip(array, sets):
+        row[0], row[1] = c["k1"], c["k2"]
+    a, b = chain.simulate_batch(TIMES, array), chain.simulate_batch(TIMES, sets)
+    assert hexes(a[0]) == hexes(b[0]) and a[1] == [None] * 3 and a[0].shape == (3, len(TIMES), 2)
+    values, errors = chain.simulate_batch(TIMES, [])
+    assert values.shape == (0, len(TIMES), 2) and errors == []
+    for kw, match in (({"lanes": 3}, "lanes"), ({"y0s": np.ones((2, 2))}, "y0s"), ({"y0s": np.ones((3, 3))}, "y0s"),
+                      ({"selections": ["nope"]}, "nope"), ({"changes": [(1.0, {"A": 1.0})]}, "A")):
+        with pytest.raises(_core.InputError, match=match):
+            chain.simulate_batch(TIMES, sets, **kw)
+    with pytest.raises(_core.InputError, match="columns"):
+        chain.simulate_batch(TIMES, np.ones((3, 2)))
+    with pytest.raises(_core.InputError, match="nope"):
+        chain.simulate_batch(TIMES, [{"nope": 1.0}])
+    with pytest.raises(TypeError):
+        chain.simulate_batch(TIMES, {"k1": 1.0})
+    with pytest.raises(ValueError, match="per_lane.*shared"):
+        chain.simulate_batch(TIMES, sets, step_control="both")

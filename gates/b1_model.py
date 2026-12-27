@@ -10,7 +10,9 @@ Parts:
   ``source`` keys, which only the plan has;
 - ``n`` (N): on the G1 conformance cases and the start θ of every G1 mechanism, against libroadrunner: ``rhs`` and
   ``values`` (assignments, reaction rates) at the reference trajectory's points and ``simulate`` with a ``y0``
-  override at the G1 rule; ``state_jacobian`` against ``getFullJacobian`` per column at 1e-5 relative.
+  override at the G1 rule; ``state_jacobian`` against ``getFullJacobian`` per column at 1e-5 relative;
+- ``batch`` (E and timing): ``Model.simulate_batch`` of each G1 default-start job against ``pktcore-run``, bit for
+  bit, and both wall times as measured (``--repeats`` runs per side; run under ``taskset`` on one CPU).
 
 Reads the exports in place; writes counts and worst fractions only.
 
@@ -23,9 +25,11 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 import numpy as np
@@ -113,6 +117,57 @@ def e_sbml(g1: Path) -> dict:
     rec["differ"] = rec["differ"][:20]
     rec["status"] = "pass" if rec["exports"] == rec["same_as_python_import"] == rec["same_as_export"] > 0 else "fail"
     return rec
+
+
+def batch(g1: Path, core_run: Path, repeats: int) -> dict:
+    """``simulate_batch`` on every G1 default-start job: bits against ``pktcore-run`` (per_lane, the job's lanes), and
+    wall times, measured only. One thread; pin the whole process to one CPU (``taskset``). ``pktcore-run``'s time is
+    its process: start, read, compile, run, write its JSON; the module's are ``Model.from_json`` with
+    ``simulate_batch``, and ``simulate_batch`` alone."""
+    rec = {"mechanisms": {}, "cases": 0, "same": 0, "repeats": repeats, "threads": 1,
+           "affinity_cpus": len(os.sched_getaffinity(0))}
+    totals = {k: np.zeros(repeats) for k in ("pktcore_run", "from_json_and_batch", "batch_only")}
+    for job_path in sorted(g1.glob("*/job.json")):
+        job = json.loads(job_path.read_text())
+        cases = job["cases"]
+        times, sel = cases[0]["times"], cases[0]["selections"]
+        assert all(c["times"] == times and c["selections"] == sel and not c.get("changes") for c in cases)
+        sets = [c.get("constants", {}) for c in cases]
+        text = Path(job["model"]).read_text()
+        t = {k: [] for k in totals}
+        for _ in range(repeats):
+            t0 = time.perf_counter()
+            run = subprocess.run([str(core_run), str(job_path)], check=True, capture_output=True, text=True)
+            t1 = time.perf_counter()
+            model = Model.from_json(text)
+            t2 = time.perf_counter()
+            values, errors = model.simulate_batch(times, sets, selections=sel, lanes=job["lanes"], threads=1)
+            t3 = time.perf_counter()
+            t["pktcore_run"].append(t1 - t0)
+            t["from_json_and_batch"].append(t3 - t1)
+            t["batch_only"].append(t3 - t2)
+        results = {r["name"]: r for r in json.loads(run.stdout)["results"]}
+        same = sum(1 for k, c in enumerate(cases)
+                   if errors[k] is None and results[c["name"]]["ok"] and bits(values[k]) == bits(results[c["name"]]["values"]))
+        name = job_path.parent.name
+        rec["mechanisms"][name] = {"cases": len(cases), "same": same, "lanes": job["lanes"],
+                                   "seconds": {k: spread(v) for k, v in t.items()}}
+        rec["cases"] += len(cases)
+        rec["same"] += same
+        for k, v in t.items():
+            totals[k] += v
+        print(f"batch  {name:32} {same}/{len(cases)}  " + "  ".join(f"{k} {np.median(v):.3f}" for k, v in t.items()),
+              flush=True)
+    rec["total_seconds"] = {k: spread(v) for k, v in totals.items()}
+    rec["cpu"] = next((ln.split(":", 1)[1].strip() for ln in Path("/proc/cpuinfo").read_text().splitlines()
+                       if ln.startswith("model name")), "unknown")
+    rec["load_average"] = os.getloadavg()
+    rec["status"] = "pass" if rec["cases"] == rec["same"] and len(rec["mechanisms"]) == 25 else "fail"
+    return rec
+
+
+def spread(v) -> dict:
+    return {"median": float(np.median(v)), "min": float(np.min(v)), "max": float(np.max(v))}
 
 
 # ------------------------------------------------------------------------------------------------------------- N
@@ -350,13 +405,14 @@ def main() -> int:
     ap.add_argument("--g1", required=True, help="G1 default-start work folder (read only)")
     ap.add_argument("--bin", required=True, help="pktcore-run")
     ap.add_argument("--out", default=str(ROOT / "gates" / "results" / "b1_model.json"))
-    ap.add_argument("--parts", nargs="*", default=["e_sim", "e_sbml", "n"])
+    ap.add_argument("--parts", nargs="*", default=["e_sim", "e_sbml", "n", "batch"])
+    ap.add_argument("--repeats", type=int, default=5, help="timed runs per side (part batch)")
     a = ap.parse_args()
     g1, core_run = Path(a.g1).resolve(), Path(a.bin).resolve()
     record = {
         "gate": "B1 model object",
         "command": "python -I gates/b1_model.py --g1 <runs/g1_12_def> --bin <pktcore-run>"
-                   + ("" if len(a.parts) == 3 else " --parts " + " ".join(a.parts)),
+                   + ("" if len(a.parts) == 4 else " --parts " + " ".join(a.parts)),
         "tolerance": {"g1_rule": {"rel_of_max": TOL_REL, "abs": TOL_ABS}, "jacobian_column_rel": JAC_REL},
         "reference": {"engine": "libroadrunner", "rtol": REF_TOL, "atol": REF_TOL},
         "core_binary_sha256": hashlib.sha256(core_run.read_bytes()).hexdigest(),
@@ -368,6 +424,8 @@ def main() -> int:
         record["e_sbml"] = e_sbml(g1)
     if "n" in a.parts:
         record["n"] = n_part(g1)
+    if "batch" in a.parts:
+        record["batch"] = batch(g1, core_run, a.repeats)
     record["status"] = "pass" if all(record[p]["status"] == "pass" for p in a.parts) else "fail"
     Path(a.out).write_text(json.dumps(record, indent=1) + "\n")
     print("B1:", record["status"], {p: record[p]["status"] for p in a.parts})

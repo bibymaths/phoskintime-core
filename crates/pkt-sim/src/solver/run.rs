@@ -33,23 +33,63 @@ impl Compiled {
         selections: &[u32],
         o: &SimOptions,
     ) -> Result<SimResult<W>, CoreError> {
+        self.simulate_changes_from::<W>(consts, changes, None, times, selections, o)
+    }
+
+    /// [`Compiled::simulate_changes`] with, when `y0` is given, each lane started from its own states at `opts.t0`
+    /// (per state, per lane, state order): they replace the initial values and the initial assignments of states,
+    /// the initial assignments of constants and discrete variables are evaluated again from them, and a
+    /// steady-state start of the model is not run. Events due at t0 apply to them as at any start. With `None` this
+    /// is `simulate_changes`. Step control and `lane_errors` as there. Err also for a wrong number of states, a
+    /// state not finite, or a start state together with a pre-equilibration in `opts`.
+    pub fn simulate_changes_from<const W: usize>(
+        &self,
+        consts: Option<&[[f64; W]]>,
+        changes: &[(f64, Vec<(usize, [f64; W])>)],
+        y0: Option<&[[f64; W]]>,
+        times: &[f64],
+        selections: &[u32],
+        o: &SimOptions,
+    ) -> Result<SimResult<W>, CoreError> {
+        if let Some(y0) = y0 {
+            if y0.len() != self.n_states() {
+                return Err(CoreError::Input(format!(
+                    "{} start states given, the model has {}",
+                    y0.len(),
+                    self.n_states()
+                )));
+            }
+            if y0.iter().flatten().any(|v| !v.is_finite()) {
+                return Err(CoreError::Input("a start state is not finite".into()));
+            }
+            if o.preequilibration.is_some() {
+                return Err(CoreError::Input("a start state together with a pre-equilibration (use one of them)".into()));
+            }
+        }
         if selections.iter().any(|&r| self.is_flux(r)) {
-            return self.simulate_fluxes::<W>(consts, changes, times, selections, o);
+            return self.fluxes_of::<W>(times, selections, |inner| {
+                self.simulate_changes_from::<W>(consts, changes, y0, times, inner, o)
+            });
         }
         // a batch of independent sets: per-lane step control (owner decision 2026-12-27; `perlane`)
         if Self::per_lane::<W>(o) {
-            return self.simulate_lanes::<W>(consts, changes, times, selections, o);
+            return match y0 {
+                None => self.simulate_lanes::<W>(consts, changes, times, selections, o),
+                Some(y0) => self.simulate_lanes_from::<W>(consts, changes, y0, times, selections, o),
+            };
         }
         let mut c: Vec<[f64; W]> = match consts {
             Some(c) => c.to_vec(),
             None => self.const_default.iter().map(|&v| [v; W]).collect(),
         };
         let mut ch: Vec<(f64, Vec<(usize, [f64; W])>)> = changes.to_vec();
+        let mut y: Option<Vec<[f64; W]>> = y0.map(<[[f64; W]]>::to_vec);
         let mut errors: Vec<Option<String>> = vec![None; W];
         // src[q]: the lane whose inputs lane q holds (itself, or the good lane a failed one was replaced with)
         let mut src: [usize; W] = std::array::from_fn(|q| q);
         loop {
-            match self.simulate_batch::<W>(Some(&c), &ch, times, selections, o) {
+            let run = self.simulate_batch_from::<W>(Some(&c), &ch, times, selections, o, false, y.as_deref());
+            match run.map(|(r, _)| r) {
                 Ok(mut r) => {
                     for (q, e) in errors.iter().enumerate() {
                         if e.is_some() {
@@ -73,7 +113,7 @@ impl Compiled {
                     };
                     for l in (0..W).filter(|&l| errors[l].is_some()) {
                         src[l] = good;
-                        for v in c.iter_mut() {
+                        for v in c.iter_mut().chain(y.iter_mut().flatten()) {
                             v[l] = v[good];
                         }
                         for (_, list) in ch.iter_mut() {
@@ -102,37 +142,102 @@ impl Compiled {
         selections: &[u32],
         o: &SimOptions,
     ) -> Result<SimResult<1>, CoreError> {
-        if y0.len() != self.n_states() {
-            return Err(CoreError::Input(format!("{} start states given, the model has {}", y0.len(), self.n_states())));
-        }
-        if y0.iter().any(|v| !v.is_finite()) {
-            return Err(CoreError::Input("a start state is not finite".into()));
-        }
-        if o.preequilibration.is_some() {
-            return Err(CoreError::Input("a start state together with a pre-equilibration (use one of them)".into()));
-        }
         let y0: Vec<[f64; 1]> = y0.iter().map(|&v| [v]).collect();
-        let run = |sel: &[u32]| {
-            self.simulate_batch_from::<1>(consts, changes, times, sel, o, false, Some(&y0)).map(|(r, _)| r)
-        };
-        if selections.iter().any(|&r| self.is_flux(r)) {
-            return self.fluxes_of::<1>(times, selections, run);
-        }
-        run(selections)
+        self.simulate_changes_from::<1>(consts, changes, Some(&y0), times, selections, o)
     }
 
-    pub(crate) fn simulate_batch<const W: usize>(
+    /// The per-lane batch of [`Compiled::simulate_changes_from`] from given states: as
+    /// [`Compiled::simulate_lanes`] does it from the model's start.
+    fn simulate_lanes_from<const W: usize>(
         &self,
         consts: Option<&[[f64; W]]>,
         changes: &[(f64, Vec<(usize, [f64; W])>)],
+        y0: &[[f64; W]],
         times: &[f64],
         selections: &[u32],
         o: &SimOptions,
     ) -> Result<SimResult<W>, CoreError> {
-        self.simulate_batch_mode::<W>(consts, changes, times, selections, o, false).map(|(r, _)| r)
+        // the multistep methods and the legacy SDIRK4 path: each lane alone
+        if o.method.tableau().is_none() || o.legacy_sdirk4 {
+            return self.simulate_each_from::<W>(consts, changes, y0, times, selections, o);
+        }
+        let (mut r, raw) = self.simulate_batch_from::<W>(consts, changes, times, selections, o, true, Some(y0))?;
+        if raw.iter().all(|e| e.is_some()) {
+            let (reason, time) = raw[0].clone().unwrap_or_default();
+            return Err(CoreError::SolveFailed { lane: Some(0), reason, time });
+        }
+        for (q, e) in r.lane_errors.iter().enumerate() {
+            if e.is_some() {
+                for row in r.values.iter_mut() {
+                    for v in row.iter_mut() {
+                        v[q] = f64::NAN;
+                    }
+                }
+            }
+        }
+        Ok(r)
     }
 
-    /// [`Compiled::simulate_batch`]; `per_lane`: per-lane step control (`perlane`; a One-step method), a lane whose
+    fn simulate_each_from<const W: usize>(
+        &self,
+        consts: Option<&[[f64; W]]>,
+        changes: &[(f64, Vec<(usize, [f64; W])>)],
+        y0: &[[f64; W]],
+        times: &[f64],
+        selections: &[u32],
+        o: &SimOptions,
+    ) -> Result<SimResult<W>, CoreError> {
+        let c = self.consts_or_default::<W>(consts);
+        let mut out = SimResult::<W> {
+            times: times.to_vec(),
+            values: vec![vec![[f64::NAN; W]; selections.len()]; times.len()],
+            steps: 0,
+            rejected: 0,
+            newton_failures: 0,
+            jac_evals: 0,
+            newton_iters: 0,
+            factor_secs: 0.0,
+            lane_errors: vec![None; W],
+            steady: None,
+            step_log: vec![],
+            step_y: vec![],
+            step_stages: vec![],
+            ms: None,
+            record_truncated: false,
+            start_y: vec![],
+        };
+        let mut first = None;
+        for q in 0..W {
+            let c1: Vec<[f64; 1]> = c.iter().map(|v| [v[q]]).collect();
+            let y1: Vec<[f64; 1]> = y0.iter().map(|v| [v[q]]).collect();
+            let ch1: Vec<(f64, Vec<(usize, [f64; 1])>)> =
+                changes.iter().map(|(t, l)| (*t, l.iter().map(|&(i, v)| (i, [v[q]])).collect())).collect();
+            match self.simulate_changes_from::<1>(Some(&c1), &ch1, Some(&y1), times, selections, o) {
+                Ok(r) => {
+                    for (row, src) in out.values.iter_mut().zip(&r.values) {
+                        for (v, s) in row.iter_mut().zip(src) {
+                            v[q] = s[0];
+                        }
+                    }
+                    out.steps = out.steps.max(r.steps);
+                    out.rejected = out.rejected.max(r.rejected);
+                }
+                Err(CoreError::SolveFailed { reason, time, .. }) => {
+                    out.lane_errors[q] = Some(perlane::lane_text(&reason, time));
+                    first.get_or_insert((reason, time));
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        match first {
+            Some((reason, time)) if out.lane_errors.iter().all(|e| e.is_some()) => {
+                Err(CoreError::SolveFailed { lane: Some(0), reason, time })
+            }
+            _ => Ok(out),
+        }
+    }
+
+    /// One run of the W lanes. `per_lane`: per-lane step control (`perlane`; a One-step method), a lane whose
     /// start or solve fails is reported in `lane_errors` and the others go on.
     pub(crate) fn simulate_batch_mode<const W: usize>(
         &self,

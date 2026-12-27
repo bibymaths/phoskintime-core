@@ -30,7 +30,7 @@
 //!
 //! `Model` (a compiled `phoskintime-core-model/1` without a problem: `Model.from_json(text)`,
 //! `Model.from_sbml(text, state_order=..., breakpoints=...)`) with `simulate(times, constants=, changes=, y0=, ...)`,
-//! `rhs`, `values`, `state_jacobian` and `initial_state`. Its simulation defaults are the core's (`SimOptions`:
+//! `simulate_batch` (many sets in lanes and threads), `rhs`, `values`, `state_jacobian` and `initial_state`. Its simulation defaults are the core's (`SimOptions`:
 //! SDIRK4, rtol 1e-8, atol 1e-10), not the fit's.
 //!
 //! # Errors
