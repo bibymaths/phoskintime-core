@@ -852,3 +852,37 @@ Every draw classified by script (`gates/g1_steady_diag.py` on the branch; output
   with and without the JIT. G1 steady_state_all restarted on `7774832` (the run on `f3a5c8c` stopped at
   methylation_chain; until then: 11 of 12 mechanisms pass, combinatorial 1 core failure, kinase_complex 98 pass +
   3 excluded).
+- **Sparse factorisation (`structure = "sparse"`, an option; `0ae4d28`, `02242e5`).** Measured first
+  (`examples/bench_sparse_qr.rs` on the dumped Jacobians of the invented scale problems, one CPU): faer's sparse
+  QR (COLAMD) of `J_aug` takes 0.016 s at 3170 x 800 and 0.157 s at 8706 x 1500 against 1.16 s and 12.3 s for the
+  dense QR + SVD. `pkt_trf::sparse`: `J_aug` compressed from the dense Jacobian's exact zeros, faer's supernodal QR
+  (symbolic analysis kept per pattern), `R` by rows, `c = (Qᵀ f_aug)[..n]`; SciPy's `solve_lsq_trust_region` on it
+  (Gauss-Newton `-P R⁻¹ c`; for `α > 0` the sparse QR of `[R; √α I]`, `φ'` from `R_α⁻ᵀ p`; `α <= 0` after SciPy's
+  last update by refinement on `RᵀR`), its control flow kept; full rank only when certain (rigorous bounds from
+  `R` and the columns of `R⁻¹`, the block path's margin), else that iteration dense. Tests (the criteria of
+  `tests/structured.rs`, fixed there before measuring): `tests/sparse_structured.rs` (subproblems on 400 + 120 +
+  60 + 60 invented problems, rank-deficient and zero-row fallbacks bit for bit, 80 whole runs: counts and active
+  masks equal, cost within 1e-10, x within 1e-10 relative), `tests/sparse_path.rs`, `tests/scipy_sparse.rs`
+  (SciPy's 22 cases with the sparse path forced: all pass the shared criteria). pkt-trf + pkt-fit 105 / 105 before
+  the new tests. Defaults unchanged: 20-start fits of tf, k1s10, k1, k1_saturation identical to `f3a5c8c`.
+  One start, ftol = xtol = gtol = 1e-8, CPU 13, one binary (`runs/exp/sparse/cmp.sh`):
+
+  | states x params | dense | sparse | iterations (both) | final cost (both) |
+  |---|---|---|---|---|
+  | 28 x 60 | 0.2 s | 0.1 s | 11 | 2.8438785868 |
+  | 152 x 300 | 2.0 s | 1.2 s | 18 | 17.1264221265 |
+  | 495 x 800 | 21.4 s (192 MiB) | 5.8 s (139 MiB) | 14 | 54.2528809668 |
+  | 1493 x 1500 | 277.6 s (790 MiB) | 60.4 s (614 MiB) | 18 | 158.066381365 |
+
+  Same nfev / njev, every factorisation sparse (the certificate held). At 1500 the factor is 0.35 s per iteration
+  (QR 0.16 s, the certificate most of the rest) and the subproblem 0.10-0.17 s (3-5 QRs of `[R; √α I]`); the
+  Jacobian is now 67% of the fit (profile `runs/exp/sparse/s1500_sparse.folded`: the tangent sweeps 53%). Its 295
+  colours equal the largest row count of the Jacobian (295 parameters reach one residual), so the column colouring
+  is at its bound there; further gains at scale need fewer sweeps (reverse mode / bicolouring for the dense rows)
+  or sweeps on several threads. Not in `auto` (the gate problems have 59-132 parameters, below any threshold
+  considered; a default change is the owner's).
+- G1 steady_state_all rerun on `7774832` in progress (tmux `g1steady`): until ligand_receptor every mechanism passes
+  except combinatorial (draw043 core_failed: block of 2 states near 1.4e9, max |dy/dt| 1.49e-8 = 2^-26, one rounding
+  unit of its rate terms, against the absolute 1e-8; the Newton step there is below one ulp of the state; the rule
+  is kept, so it is a fail). kinase_complex's worst relative difference 0.95 is at values under the absolute floor
+  (its worst draw at 4.2e-5 of the bound).

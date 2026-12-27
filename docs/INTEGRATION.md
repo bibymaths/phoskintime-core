@@ -72,8 +72,10 @@ PhosKinTime change would do. The call sites come from reading PhosKinTime v0.7.4
     are only that experiment's (tested: one condition, measurements without it, some pre-equilibrated in it).
   - Every call takes `rtol`, `atol`, `method`, `max_steps` and `newton_tol`. The defaults are the fit's (KenCarp5,
     1e-8 / 1e-10, Newton tolerance 1e-3, optimizer `ptrf`; `newton_tol=3e-2`, `ptrf_secant=k` and `ptrf_tr_solver="lsmr"` (SciPy's
-    iterative trust-region subproblem, for large problems; the dense solve stays the default) are options; owner
-    2026-12-27). `json` is the document as loaded.
+    iterative trust-region subproblem; the dense solve stays the default) are options; owner 2026-12-27).
+    `ptrf_structure="sparse"` factors the scaled Jacobian with a sparse QR (the exact subproblem, up to rounding):
+    the option for large sparse problems (3.7x faster at 800 parameters, 4.6x at 1500 on invented problems,
+    PROGRESS.md 2026-12-27). `json` is the document as loaded.
   - Arrays must hold real numbers: complex, string and object arrays raise `TypeError` (NumPy's cast would drop the
     imaginary part with a warning only), and so do masked arrays, also inside lists and tuples (`numpy.asarray` would
     drop the mask and read the data under it). Output times that are not finite raise `InputError`.

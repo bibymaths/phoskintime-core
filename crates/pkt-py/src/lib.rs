@@ -597,7 +597,7 @@ impl PyProblem {
     /// A multistart least-squares fit from every row of `starts` (`(k, n_x)`, on the parameter scales), each start
     /// on one of `threads` threads (0: every core; at most one per start). Options as `FitOptions` (None: its
     /// default): `optimizer` (`ptrf`, `trf`, `blm`, `lbfgsb`, `tnc`), `ptrf_structure` (`auto`, `dense`,
-    /// `forced`), `ptrf_tr_solver` (`exact`, the default, or `lsmr`), `ftol`, `xtol`, `gtol`, `max_nfev` (0: 100 per parameter), `max_iter`, and the simulation's
+    /// `forced`, `sparse`), `ptrf_tr_solver` (`exact`, the default, or `lsmr`), `ftol`, `xtol`, `gtol`, `max_nfev` (0: 100 per parameter), `max_iter`, and the simulation's
     /// `rtol`, `atol`, `method`, `max_steps`. Returns a dict: `starts` (per start: `start`, `x0`, `x`, `cost`,
     /// `data_cost`, `prior_cost`, `nll`, `termination`, `status`, `converged`, `iterations`, `residual_evals`,
     /// `jacobian_evals`, `failed_simulations`, `seconds`), `optima` (the distinct optima: `rank`, `cost`,

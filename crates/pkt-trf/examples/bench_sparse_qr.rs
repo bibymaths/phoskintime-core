@@ -6,7 +6,9 @@
 
 use faer::sparse::{SparseColMat, Triplet};
 use faer::sparse::linalg::solvers::{Qr, SymbolicQr};
+use pkt_trf::common::solve_lsq_trust_region;
 use pkt_trf::factor::AugFactor;
+use pkt_trf::sparse::SparseFactor;
 use std::time::Instant;
 
 struct Rng(u64);
@@ -96,4 +98,28 @@ fn main() {
         nnz as f64 / ((m + n) * n) as f64
     );
     std::hint::black_box(qr);
+
+    // the solver's sparse factor (QR, R by rows, Qᵀ f, the rank certificate) and its subproblem at radii below the
+    // Gauss-Newton step, against the dense path's subproblem
+    let mut sp = SparseFactor::new(m, n, true);
+    let t_sp = time(reps, || {
+        sp.factor(&j, &d, Some(&diag), &f);
+    });
+    let mut p = vec![0.0; n];
+    let (mut suf, mut w) = (vec![0.0; n], vec![0.0; n]);
+    solve_lsq_trust_region(n, m, &fac, f64::INFINITY, 0.0, &mut p, &mut suf, &mut w).unwrap();
+    let gn = p.iter().map(|v| v * v).sum::<f64>().sqrt();
+    for frac in [0.5, 0.05] {
+        let a0 = sp.alpha_factorizations();
+        let mut res = None;
+        let t_solve = time(reps, || {
+            res = sp.solve_lsq_trust_region(frac * gn, 0.0, &mut p);
+        });
+        let per = (sp.alpha_factorizations() - a0) / reps;
+        let t_dense = time(reps, || {
+            solve_lsq_trust_region(n, m, &fac, frac * gn, 0.0, &mut p, &mut suf, &mut w).unwrap();
+        });
+        println!("  radius {frac} |p_gn|: sparse subproblem {t_solve:.3} s ({per} QRs of [R; sqrt(a) I], {res:?}), dense {t_dense:.4} s");
+    }
+    println!("  sparse factor (QR, R, Q^T f, rank certificate) {t_sp:.3} s; bounds {:?}", sp.bounds);
 }

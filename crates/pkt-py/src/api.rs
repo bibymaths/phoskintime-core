@@ -73,7 +73,7 @@ impl SimArgs {
 pub struct FitArgs {
     /// `trf`, `ptrf`, `blm`, `lbfgsb` or `tnc` ([`Optimizer::from_name`])
     pub optimizer: Option<String>,
-    /// `auto`, `dense` or `forced` ([`PtrfStructure::from_name`]; `ptrf` only)
+    /// `auto`, `dense`, `forced` or `sparse` ([`PtrfStructure::from_name`]; `ptrf` only)
     pub ptrf_structure: Option<String>,
     /// secant updates in a row between exact Jacobians (`ptrf` only; 0: none)
     pub ptrf_secant: Option<usize>,
@@ -105,7 +105,7 @@ impl FitArgs {
         }
         if let Some(name) = &self.ptrf_structure {
             o.ptrf_structure = PtrfStructure::from_name(name)
-                .ok_or_else(|| CoreError::Input(format!("unknown ptrf_structure '{name}' (one of auto, dense, forced)")))?;
+                .ok_or_else(|| CoreError::Input(format!("unknown ptrf_structure '{name}' (one of auto, dense, forced, sparse)")))?;
         }
         if let Some(name) = &self.ptrf_tr_solver {
             o.ptrf_tr_solver = PtrfTrSolver::from_name(name)
