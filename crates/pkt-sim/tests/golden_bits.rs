@@ -288,3 +288,106 @@ const GOLDEN: [(&str, u64); 12] = [
     ("KenCarp5 jacobian W=8", 0x5ca1e637b1fa6db2),
     ("KenCarp5 jacobian W=16", 0x5ca1e637b1fa6db2),
 ];
+
+/// `StepControl::Shared` (one step size for a batch, the behaviour before per-lane step control): every 4-lane run of
+/// the two tests above gives the bits pinned before per-lane step control (`e79f747`), so the option is the earlier
+/// batch exactly.
+#[test]
+fn shared_step_control_keeps_the_earlier_batch_bits() {
+    use pkt_sim::integrate::rk::Controller;
+    use pkt_sim::solver::StepControl;
+    let c = Compiled::from_json(MODEL).unwrap();
+    let cv: Vec<f64> = (0..c.const_ids.len()).map(|i| [1.3, 0.2, 0.8, 1.7, 0.4, 0.9, 0.15, 0.6, 2.1, 0.7, 1.1, 0.05][i]).collect();
+    let sel: Vec<u32> = ["X", "A", "B", "P", "Q", "R"].iter().map(|id| c.reg_of(id).unwrap()).collect();
+    let shared = |o: SimOptions| SimOptions { step_control: StepControl::Shared, ..o };
+    let run = |o: &SimOptions| -> u64 {
+        match c.simulate::<4>(Some(&lanes::<4>(&cv)), &times(), &sel, o) {
+            Ok(r) => {
+                let mut h = Hash::new();
+                r.values.iter().flatten().flatten().for_each(|&x| h.f(x));
+                for k in [r.steps, r.rejected, r.newton_failures, r.jac_evals, r.newton_iters] {
+                    h.u64(k as u64);
+                }
+                h.0
+            }
+            Err(e) => {
+                let mut h = Hash::new();
+                e.to_string().bytes().for_each(|b| h.u64(b as u64));
+                h.0
+            }
+        }
+    };
+    let mut got = vec![];
+    for m in Method::ALL {
+        got.push((format!("{m:?} W=4"), run(&shared(SimOptions { rtol: 1e-6, atol: 1e-9, ..opts(m) }))));
+        got.push((format!("{m:?} W=4 constant"), run(&shared(SimOptions { controller: Controller::constant(1.0 / 64.0), ..opts(m) }))));
+    }
+    got.push(("KenCarp5 simulate W=4".into(), simulate_with::<4>(&c, &cv, &sel, &shared(opts(Method::KenCarp5)))));
+    got.push(("Kvaerno5 simulate W=4".into(), simulate_with::<4>(&c, &cv, &sel, &shared(opts(Method::Kvaerno5)))));
+    got.push(("KenCarp5 simulate W=4 rtol 1e-12".into(), simulate_with::<4>(&c, &cv, &sel, &shared(tight(Method::KenCarp5)))));
+    got.push(("BDF simulate W=4".into(), simulate_with::<4>(&c, &cv, &sel, &shared(opts(Method::Bdf)))));
+    let mut bad = vec![];
+    for (what, h) in &got {
+        match SHARED_W4.iter().find(|(w, _)| w == what) {
+            Some((_, e)) if e == h => {}
+            Some((_, e)) => bad.push(format!("{what}: hash 0x{h:016x}, pinned 0x{e:016x}")),
+            None => bad.push(format!("{what}: no pinned hash")),
+        }
+    }
+    assert_eq!(got.len(), SHARED_W4.len());
+    assert!(bad.is_empty(), "shared step control differs from the earlier batch:\n{}", bad.join("\n"));
+}
+
+/// The 4-lane hashes of `golden_bits` and `every_method_golden_bits` at `e79f747`, before per-lane step control.
+const SHARED_W4: [(&str, u64); 50] = [
+    ("Sdirk4 W=4", 0x4bd56aaf50d96a0e),
+    ("Sdirk4 W=4 constant", 0x084a84c3c0ba3a15),
+    ("Euler W=4", 0xd4eb6730e587ab0f),
+    ("Euler W=4 constant", 0x8bba1590bff18ca1),
+    ("Heun W=4", 0xfa2d0b555fb32e7d),
+    ("Heun W=4 constant", 0x105da743d76d1962),
+    ("Midpoint W=4", 0x30a34047dc238b3d),
+    ("Midpoint W=4 constant", 0x44c7edb217aad06e),
+    ("Ralston W=4", 0xfd72b072e9cef16d),
+    ("Ralston W=4 constant", 0x9571272c499157d3),
+    ("Bosh3 W=4", 0x2e227508ad04a1d6),
+    ("Bosh3 W=4 constant", 0x75fa2e6f817bbba0),
+    ("Tsit5 W=4", 0xa8f46f8a324a0f35),
+    ("Tsit5 W=4 constant", 0x59125e9ed72db098),
+    ("Dopri5 W=4", 0x481a244a27de638d),
+    ("Dopri5 W=4 constant", 0x0fb7f6d3545b3b92),
+    ("Dopri8 W=4", 0x5722726b01e83b8f),
+    ("Dopri8 W=4 constant", 0x2b74903a8656efa8),
+    ("Rk23 W=4", 0x80281f6b0406fe95),
+    ("Rk23 W=4 constant", 0x75fa2e6f817bbba0),
+    ("Rk45 W=4", 0x421c52d58fc06459),
+    ("Rk45 W=4 constant", 0x0fb7f6d3545b3b92),
+    ("Dop853 W=4", 0x9e8b202e02554713),
+    ("Dop853 W=4 constant", 0x50ec31356f466868),
+    ("ImplicitEuler W=4", 0x84ccd4ca5e54b563),
+    ("ImplicitEuler W=4 constant", 0x6e104b27192f433e),
+    ("Kvaerno3 W=4", 0xea903cf59942b81f),
+    ("Kvaerno3 W=4 constant", 0xae505b1eefacafe9),
+    ("Kvaerno4 W=4", 0x9c41a27ba4f70fc1),
+    ("Kvaerno4 W=4 constant", 0x8c853c3b9837c517),
+    ("Kvaerno5 W=4", 0xba897f73f29deb70),
+    ("Kvaerno5 W=4 constant", 0x6e1fbea41c78d9e1),
+    ("KenCarp3 W=4", 0x110e15705577dbd7),
+    ("KenCarp3 W=4 constant", 0x8984beae6d867e15),
+    ("KenCarp4 W=4", 0x98c048d618705e73),
+    ("KenCarp4 W=4 constant", 0x098c0696ee6cabe7),
+    ("KenCarp5 W=4", 0xd8da42b757f4ca0b),
+    ("KenCarp5 W=4 constant", 0xe3f807b830275279),
+    ("Sil3 W=4", 0x5c181d2fe33165c8),
+    ("Sil3 W=4 constant", 0x2ad1dfb9c7055088),
+    ("Radau5 W=4", 0x097a9def9ffc3f69),
+    ("Radau5 W=4 constant", 0xf47817b681048826),
+    ("Bdf W=4", 0x077cd2a3b253cdf1),
+    ("Bdf W=4 constant", 0x9d820e3adf6974e5),
+    ("Lsoda W=4", 0xb5720d4f184dc4ce),
+    ("Lsoda W=4 constant", 0x3e6c22f38b958d10),
+    ("KenCarp5 simulate W=4", 0x62376ae9d1a20026),
+    ("Kvaerno5 simulate W=4", 0xdfbf4e430950f355),
+    ("KenCarp5 simulate W=4 rtol 1e-12", 0xb6a8d14ca3b5e8dc),
+    ("BDF simulate W=4", 0xed4300ed3870e90f),
+];

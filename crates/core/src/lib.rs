@@ -62,7 +62,7 @@ pub use pkt_kernels::tape;
 
 pub use error::CoreError;
 pub use model::Model;
-pub use solver::{Compiled, SimOptions, SimResult};
+pub use solver::{Compiled, SimOptions, SimResult, StepControl};
 
 /// Version of the crate (and of the formats it reads).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
