@@ -4,24 +4,43 @@
 //! a block's rest state given the rest states of the blocks before it. Each block uses pseudo-transient continuation,
 //! `(I/h - J) dy = f(y)` with the exact block Jacobian, and the step `h` grows by switched
 //! evolution relaxation (`h <- h * |f_old| / |f_new|`, at least doubled after an accepted step; quartered after a
-//! rejected one) until the iteration is Newton's. A step is a backward-Euler
-//! step of the block's own dynamics, so it keeps every conserved total of the block exactly (the increment lies in
-//! the range of the stoichiometry) and it is drawn to a stable rest point, as a simulation to rest is. A block stops
-//! when max |f| <= 1e-4 `tol`, after at most `POLISH` further steps that keep it there: the residual alone does not
-//! place a state that only decays (y' = -k y stops at y = 1e-4 tol / k; each further step divides it by 1 + h k).
-//! The polishing steps are projected onto the range of the stoichiometry (the block's orthonormal basis), so the
-//! rounding of f along a conservation law is not multiplied by their large `h`.
+//! rejected one) until the iteration is Newton's. A step is a linearly implicit Euler step of the block's own
+//! dynamics, drawn to a stable rest point, as a simulation to rest is. A block stops when max |f| <= 1e-4 `tol`,
+//! after at most `POLISH` further steps that keep it there: the residual alone does not place a state that only
+//! decays (y' = -k y stops at y = 1e-4 tol / k; each further step divides it by 1 + h k).
 //!
-//! Accepted per lane by PhosKinTime's rule (`System.steady_state_y0` in `model/network.py`): max |dy/dt| <= `tol`, every state >= -`tol`,
-//! and every eigenvalue of the Jacobian, conservation-reduced, with a negative real part. The Jacobian of the whole
-//! system is block triangular in the block order, so its eigenvalues are those of the blocks' Jacobians, which are
-//! exact here; above `EIGEN_MAX_STATES` states in one block the check is skipped and reported. The accepted state
+//! - Conservation laws (a block whose stoichiometry has rank r < n; `W`, an orthonormal basis of the laws with
+//!   exact supports): each step solves the bordered system `[I/h - J, sW; sW^T, 0]`, whose step lies in the range
+//!   of the stoichiometry and is the step of the conservation-reduced block, so the conserved totals of the guess
+//!   are kept to rounding. `I/h - J` alone is singular along W as h grows; its steps left the conservation class
+//!   (kinase_complex: totals off by up to 0.1), and a projection of them afterwards stalled. The totals are not
+//!   re-imposed exactly after a step: that moves their rounding into the stiff tiny states (a free kinase of 5e-10
+//!   with a self-rate of 1e10 then holds a residual of 3e-8).
+//! - The physical region: a step that takes a state below `-tol` that was not negative at the start is rejected
+//!   (as a simulation from the start would not go there); saturating rates allow rest states with negative amounts,
+//!   which a large step can jump to (saturating_drive).
+//! - Integration: a block whose continuation makes no progress above `tol` (no halving of its best residual in 50
+//!   accepted steps, none at Newton's step sizes, or no acceptable step) is integrated in time from where it stands
+//!   by ROS2 (two stages, one factorization, its embedded first-order solution for the local error, relative
+//!   `INT_RTOL` plus `tol`), until its residual has fallen by 1e3 or its step reached 1e6, then the continuation
+//!   resumes; at most `INTEGRATE` times per block and lane (site_weighted_activity, whose residual must grow on the
+//!   way to rest: the continuation's step control refuses that).
+//!
+//! Accepted per lane by PhosKinTime's rule (`System.steady_state_y0` in `model/network.py`): max |dy/dt| <= `tol`,
+//! every state >= -`tol`, and every eigenvalue of the Jacobian, conservation-reduced, with a negative real part. The
+//! Jacobian of the whole system is block triangular in the block order, so its eigenvalues are those of the blocks'
+//! Jacobians, which are exact here; above `EIGEN_MAX_STATES` states in one block the check is skipped and reported.
+//! The reduction eliminates states (`J_ii - J_ip L`, see `block_max_real_eig`), the reduced Jacobian is balanced,
+//! and its small eigenvalues are taken from its inverse (`max_real_eig`): the rotated `Z^T J Z` mixed scales of 1e10
+//! into every entry, and its eigenvalues came out 1e-3 off, which made stable rest states look unstable
+//! (kinase_complex); the QR algorithm alone places an eigenvalue only to eps |J| absolute. The accepted state
 //! is clamped at 0 (as PhosKinTime's `_RestStart` does: an amount cannot be negative).
 //!
 //! A model whose initial assignments set constants (x0 := X, Ptotal0 := P + ΣX) has the rest state of its own
 //! initial assignments (`rest_state_settled`, as PhosKinTime v0.7.4's `SbmlModel._simulate_solve`): the initial
 //! assignments are evaluated again from each rest state and the rest state solved again, until a solve changes no
-//! state by more than `tol`, at most `REST_ITERATIONS` times. A pre-equilibration keeps them from the start (PEtab).
+//! state by more than `tol` and the residual at the state's own initial assignments is within `tol`, at most
+//! `REST_ITERATIONS` times. A pre-equilibration keeps them from the start (PEtab).
 
 use pkt_kernels::lanes;
 use crate::solver::{Compiled, Work};
@@ -33,6 +52,12 @@ const H0: f64 = 1e-2;
 const H_MAX: f64 = 1e15;
 /// Newton steps after the residual met its stop tolerance (see `rest_state`)
 const POLISH: usize = 2;
+/// The integration fallback of a block whose continuation makes no progress above the acceptance tolerance (see
+/// `rest_state`): at most this many times per block and lane
+const INTEGRATE: usize = 4;
+/// ROS2's γ (Verwer, Spee, Blom & Hundsdorfer 1999, L-stable), and the relative local error of its steps
+const GAMMA: f64 = 1.0 + std::f64::consts::FRAC_1_SQRT_2;
+const INT_RTOL: f64 = 1e-3;
 /// As PhosKinTime's `SbmlModel.REST_ITERATIONS`: the rest solves of a model whose initial assignments set constants.
 pub const REST_ITERATIONS: usize = 50;
 
@@ -78,6 +103,17 @@ impl Compiled {
             let mut fnorm = [f64::INFINITY; W];
             // Newton steps taken after the residual met `stop_tol` (at most `POLISH`)
             let mut polish = [0usize; W];
+            let mut border = (blk.range_rank < n).then(|| Border::<W>::new(self, bi));
+            // the states not negative at the start: the search keeps them so (see the rejection below)
+            let nonneg: Vec<[bool; W]> =
+                (0..n).map(|i| std::array::from_fn(|q| w.r[blk.sreg[i] as usize][q] >= -tol)).collect();
+            // the integration fallback (see `INTEGRATE`): the lane integrates, its step, the residual it began at,
+            // the times it began; the first stage k1
+            let mut integ = [false; W];
+            let mut hi = [H0; W];
+            let mut f_begin = [0.0f64; W];
+            let mut n_integ = [0usize; W];
+            let mut k1 = vec![[0.0f64; W]; n];
             let mut it = 0;
             loop {
                 // f and J at the current states
@@ -87,72 +123,84 @@ impl Compiled {
                     for i in 0..n {
                         m = m.max(w.r[blk.freg[i] as usize][q].abs());
                     }
+                    fnorm[q] = if m.is_nan() { f64::INFINITY } else { m };
+                    if done[q] {
+                        continue;
+                    }
+                    // back from the integration to the continuation once the residual has fallen by 1e3 or the
+                    // step grown to 1e6: near the rest state, where the continuation converges
+                    if integ[q] && (fnorm[q] <= 1e-3 * f_begin[q] || hi[q] >= 1e6) {
+                        integ[q] = false;
+                        h[q] = hi[q].max(H0);
+                        (best[q], since_best[q], stalled[q]) = (f64::INFINITY, 0, 0);
+                    }
                     // converged: the residual four orders of magnitude below the acceptance tolerance, then up to
                     // `POLISH` more steps. The residual alone does not place every state: one that only decays
                     // (y' = -k y) stops at y = stop_tol / k, not at its rest state 0; each further step divides
                     // it by 1 + h k. A step that would leave the residual above `stop_tol` is undone
-                    if m <= stop_tol && !done[q] {
+                    if !integ[q] && m <= stop_tol {
                         if m == 0.0 || polish[q] >= POLISH {
                             done[q] = true;
                         } else {
                             polish[q] += 1;
                         }
                     }
-                    fnorm[q] = if m.is_nan() { f64::INFINITY } else { m };
                 }
                 if done.iter().all(|&d| d) || it >= MAX_ITER {
                     break;
                 }
                 it += 1;
-                // (I/h - J) dy = f, per lane
+                // (I/h - J) x = f per lane; a block with conservation laws: the bordered system (see `Border`), whose
+                // step lies in the range of the stoichiometry. The continuation's step is x; an integrating lane's
+                // matrix is I/(γ h) - J, and its first stage k1 = x / (γ h)
                 for i in 0..n {
                     w.rhs[i] = w.r[blk.freg[i] as usize];
                     w.yb[i] = w.r[blk.sreg[i] as usize];
                 }
-                let ok = self.factor_shifted(w, bi, &h);
-                self.solve_shifted(w, bi);
-                // a polishing step onto the range of the block's stoichiometry (dy <- Z Z^T dy): the step lies there
-                // in exact arithmetic; at the large h of polishing the rounding of f along a conservation law would
-                // be multiplied by h. Not before: on some blocks (kinase_complex, 71 states, 2 conservation laws)
-                // the projected continuation stalls at |f| ~ 3e-5 where the plain one converges (measured)
-                let r = blk.range_rank;
-                if r < n {
-                    let z = &blk.range_basis;
-                    for q in (0..W).filter(|&q| polish[q] > 0) {
-                        let mut c = [0.0f64; 64];
-                        let mut cv = Vec::new();
-                        let cs: &mut [f64] = if r <= 64 { &mut c[..r] } else { cv.resize(r, 0.0); &mut cv };
-                        for (k, ck) in cs.iter_mut().enumerate() {
-                            *ck = (0..n).map(|i| z[k * n + i] * w.rhs[i][q]).sum();
-                        }
-                        for i in 0..n {
-                            w.rhs[i][q] = (0..r).map(|k| z[k * n + i] * cs[k]).sum();
-                        }
+                let shift: [f64; W] = std::array::from_fn(|q| if integ[q] { GAMMA * hi[q] } else { h[q] });
+                let ok = match border.as_mut() {
+                    Some(b) => {
+                        let ok = self.bordered_factor(w, bi, &shift, b);
+                        self.bordered_solve(w, bi, b);
+                        ok
                     }
-                }
-                // trial point
+                    None => {
+                        let ok = self.factor_shifted(w, bi, &shift);
+                        self.solve_shifted(w, bi);
+                        ok
+                    }
+                };
+                // trial point (an integrating lane: its second stage's point y + h k1)
                 let mut step_rel = [0.0f64; W];
                 for i in 0..n {
                     let mut y = w.yb[i];
                     for q in 0..W {
-                        let d = if done[q] || !ok[q] { 0.0 } else { w.rhs[i][q] };
-                        y[q] += d;
-                        step_rel[q] = step_rel[q].max(d.abs() / (1e-300 + y[q].abs().max(1e-12)));
+                        let x = if done[q] || !ok[q] { 0.0 } else { w.rhs[i][q] };
+                        if integ[q] {
+                            k1[i][q] = x / shift[q];
+                            y[q] += hi[q] * k1[i][q];
+                        } else {
+                            y[q] += x;
+                            step_rel[q] = step_rel[q].max(x.abs() / (1e-300 + y[q].abs().max(1e-12)));
+                        }
                     }
                     w.r[blk.sreg[i] as usize] = y;
                 }
                 lanes::run::<W>(&blk.inner_val, &mut w.r);
                 let mut restore = [false; W];
                 for q in 0..W {
-                    if done[q] {
+                    if done[q] || integ[q] {
                         continue;
                     }
                     let mut m = 0.0f64;
                     let mut finite = ok[q];
+                    let mut negative = false;
                     for i in 0..n {
                         let v = w.r[blk.freg[i] as usize][q];
+                        let y = w.r[blk.sreg[i] as usize][q];
                         m = m.max(v.abs());
-                        finite &= v.is_finite() && w.r[blk.sreg[i] as usize][q].is_finite();
+                        finite &= v.is_finite() && y.is_finite();
+                        negative |= nonneg[i][q] && y < -tol;
                     }
                     if polish[q] > 0 && !(finite && m <= stop_tol) {
                         // a polishing step that lost the residual: undone, and the block is done
@@ -160,41 +208,94 @@ impl Compiled {
                         done[q] = true;
                         continue;
                     }
-                    // a residual at rounding level is noise: never a reason to reject
-                    if !finite || (m > 2.0 * fnorm[q] && m > 100.0 * stop_tol) {
+                    // a residual at rounding level is noise: never a reason to reject. A step that takes a state
+                    // below -tol that was not negative at the start leaves the physical region: rejected, as a
+                    // simulation from the start would not go there (a large step can jump to a rest state with
+                    // negative amounts, which saturating rates allow: saturating_drive)
+                    let mut stop = false;
+                    if !finite || negative || (m > 2.0 * fnorm[q] && m > 100.0 * stop_tol) {
                         // reject: back to the last point, a shorter pseudo-time step
                         restore[q] = true;
                         h[q] *= 0.25;
-                        if h[q] < 1e-14 {
-                            done[q] = true;
-                            bad[q].get_or_insert_with(|| format!("block {bi}: continuation stalled (no finite step)"));
-                        }
-                        continue;
-                    }
-                    // switched evolution relaxation, at least doubling h after an accepted step
-                    let ratio = if m > 0.0 { fnorm[q] / m } else { 10.0 };
-                    h[q] = (h[q] * ratio.clamp(2.0, 10.0)).min(H_MAX);
-                    // converged: Newton (largest h) and the step is at rounding level, or no progress any more
-                    if h[q] >= H_MAX * 0.999 && step_rel[q] <= 1e-13 {
-                        done[q] = true;
-                    }
-                    // no halving of the best residual in 50 iterations: as close as rounding allows
-                    if m < 0.5 * best[q] {
-                        best[q] = m;
-                        since_best[q] = 0;
+                        stop = h[q] < 1e-14;
                     } else {
-                        since_best[q] += 1;
-                        if since_best[q] >= 50 {
+                        // switched evolution relaxation, at least doubling h after an accepted step
+                        let ratio = if m > 0.0 { fnorm[q] / m } else { 10.0 };
+                        h[q] = (h[q] * ratio.clamp(2.0, 10.0)).min(H_MAX);
+                        // converged: Newton (largest h) and the step is at rounding level
+                        if h[q] >= H_MAX * 0.999 && step_rel[q] <= 1e-13 {
                             done[q] = true;
+                        }
+                        // no halving of the best residual in 50 iterations, or none at Newton's step sizes
+                        if m < 0.5 * best[q] {
+                            best[q] = m;
+                            since_best[q] = 0;
+                        } else {
+                            since_best[q] += 1;
+                            stop |= since_best[q] >= 50;
+                        }
+                        if h[q] >= 1e8 && m >= 0.99 * fnorm[q] {
+                            stalled[q] += 1;
+                            stop |= stalled[q] >= 30;
+                        } else {
+                            stalled[q] = 0;
                         }
                     }
-                    if h[q] >= 1e8 && m >= 0.99 * fnorm[q] {
-                        stalled[q] += 1;
-                        if stalled[q] >= 30 {
+                    if stop && !done[q] {
+                        // the continuation makes no progress: as close as rounding allows if the residual is within
+                        // the tolerance, else the block is integrated in time from where it stands (at most
+                        // `INTEGRATE` times)
+                        let at = if restore[q] { fnorm[q] } else { m };
+                        if at > tol && n_integ[q] < INTEGRATE {
+                            integ[q] = true;
+                            n_integ[q] += 1;
+                            hi[q] = H0;
+                            f_begin[q] = at;
+                        } else {
                             done[q] = true;
+                            if at > tol {
+                                bad[q].get_or_insert_with(|| {
+                                    format!("block {bi}: continuation stalled at max |f| {at:.3e} ({INTEGRATE} integrations)")
+                                });
+                            }
                         }
-                    } else {
-                        stalled[q] = 0;
+                    }
+                }
+                // the integrating lanes: the second stage of ROS2, (I/(γh) - J) x = f(y + h k1) - 2 k1, k2 = x/(γh);
+                // y + h (3 k1 + k2) / 2, its local error h (k1 + k2) / 2 against `INT_RTOL` |y| + tol
+                if (0..W).any(|q| integ[q] && !done[q]) {
+                    for i in 0..n {
+                        for q in 0..W {
+                            w.rhs[i][q] = if integ[q] { w.r[blk.freg[i] as usize][q] - 2.0 * k1[i][q] } else { 0.0 };
+                        }
+                    }
+                    match border.as_mut() {
+                        Some(b) => self.bordered_solve(w, bi, b),
+                        None => self.solve_shifted(w, bi),
+                    }
+                    let stepping: [bool; W] = std::array::from_fn(|q| integ[q] && !done[q]);
+                    for q in (0..W).filter(|&q| stepping[q]) {
+                        let (mut err, mut finite, mut negative) = (0.0f64, ok[q], false);
+                        for i in 0..n {
+                            let k2 = w.rhs[i][q] / shift[q];
+                            let y0 = w.yb[i][q];
+                            let y1 = y0 + hi[q] * (1.5 * k1[i][q] + 0.5 * k2);
+                            let e = (0.5 * hi[q] * (k1[i][q] + k2)).abs() / (INT_RTOL * y0.abs().max(y1.abs()) + tol);
+                            err = err.max(e);
+                            finite &= y1.is_finite() && e.is_finite();
+                            negative |= nonneg[i][q] && y1 < -tol;
+                            w.r[blk.sreg[i] as usize][q] = y1;
+                        }
+                        if finite && !negative && err <= 1.0 {
+                            hi[q] *= (0.9 / err.max(1e-12).sqrt()).clamp(0.2, 5.0);
+                        } else {
+                            restore[q] = true;
+                            hi[q] *= if finite && !negative { (0.9 / err.sqrt()).clamp(0.1, 0.5) } else { 0.25 };
+                            if hi[q] < 1e-14 {
+                                done[q] = true;
+                                bad[q].get_or_insert_with(|| format!("block {bi}: integration to rest stalled"));
+                            }
+                        }
                     }
                 }
                 if restore.iter().any(|&r| r) {
@@ -211,7 +312,9 @@ impl Compiled {
             }
             iters += it;
             if std::env::var_os("PKTCORE_DEBUG_STEADY").is_some() {
-                eprintln!("block {bi} n {n}: {it} iterations, |f| {:?}, h {:?}, done {:?}", fnorm, h, done);
+                eprintln!(
+                    "block {bi} n {n}: {it} iterations, |f| {fnorm:?}, h {h:?}, done {done:?}, integrations {n_integ:?}"
+                );
             }
             // stability of the block (exact Jacobian at the final point; conservation-reduced)
             if n > EIGEN_MAX_STATES {
@@ -339,9 +442,12 @@ impl Compiled {
     /// solved again from there, at most `REST_ITERATIONS` times. Each round must reach the residual `tol` (as each
     /// of PhosKinTime's simulations must converge). A lane is settled when a round changes no state by more than
     /// `tol` (PhosKinTime's rule); the iteration goes on to `1e-4 tol + 1e-12 |y|` (the precision of the rest state
-    /// itself) while it may. Each lane keeps the round it settled at (lanes stay independent); the targets are then
-    /// those of the accepted state's own initial assignments (at `t0`, as at the start), and the acceptance
-    /// (residual, smallest state, stability) is that of the accepted state with them, as PhosKinTime checks it.
+    /// itself) while it may; a round that settles is kept only if the residual at its own initial assignments
+    /// (evaluated again from it) is within `tol` too, else the rounds go on (a change of 6e-9 in states of 1e4 moved
+    /// Ptotal0 enough for a residual of 5e-8). Each lane keeps the round it settled at (lanes stay independent); the
+    /// targets are then those of the accepted state's own initial assignments (at `t0`, as at the start), and the
+    /// acceptance (residual, smallest state, stability) is that of the accepted state with them, as PhosKinTime
+    /// checks it.
     /// Targets: constants and discrete variables. Without such initial assignments: `rest_state`.
     pub(crate) fn rest_state_settled<const W: usize>(
         &self,
@@ -357,6 +463,9 @@ impl Compiled {
         let ns = self.n_states();
         let mut kept = w.r.clone();
         let mut frozen = [false; W];
+        // settled at the last round (its change within `tol` and at the rest state's precision): accepted when its
+        // residual at its own initial assignments (this round's start) is within `tol` too, else on to further rounds
+        let mut pending = [false; W];
         // per lane, once frozen: the reason it was not settled (a round's residual, or no settling), None: settled
         let mut failed: Vec<Option<String>> = vec![None; W];
         let mut iters = 0;
@@ -369,6 +478,31 @@ impl Compiled {
                 lanes::run::<W>(&self.const_tape, &mut w.r);
                 w.r[0] = t_save;
                 self.refresh(w);
+                if pending.iter().any(|&p| p) {
+                    let t_save = w.r[0];
+                    w.r[0] = [t_hold; W];
+                    let f = self.rates_frozen(w);
+                    w.r[0] = t_save;
+                    self.refresh(w);
+                    for q in 0..W {
+                        if !std::mem::take(&mut pending[q]) {
+                            continue;
+                        }
+                        let r = f.iter().map(|v| v[q].abs()).fold(0.0f64, |a, b| if b.is_nan() { f64::INFINITY } else { a.max(b) });
+                        if debug {
+                            eprintln!("rest round {k} lane {q}: settled, max |dy/dt| {r:.3e} at its own initial assignments");
+                        }
+                        if r <= tol {
+                            frozen[q] = true;
+                            for (dst, src) in kept.iter_mut().zip(&w.r) {
+                                dst[q] = src[q];
+                            }
+                        }
+                    }
+                    if frozen.iter().all(|&f| f) {
+                        break;
+                    }
+                }
             }
             let info = self.rest_state(w, t_hold, tol);
             iters += info.iterations;
@@ -390,6 +524,10 @@ impl Compiled {
                 let converged = info.max_abs_rate[q] <= tol;
                 let last = k + 1 == REST_ITERATIONS;
                 if converged && !(fine && delta <= tol) && !last {
+                    continue;
+                }
+                if converged && !last {
+                    pending[q] = true;
                     continue;
                 }
                 frozen[q] = true;
@@ -522,8 +660,131 @@ impl Compiled {
         }
     }
 
+    /// The factorization of a block with conservation laws (`W`, the orthonormal basis of the complement of the
+    /// stoichiometry's range) for the rest search: the bordered matrix `[A sW; sW^T 0]`, `A = I/h - J`, whose
+    /// solution `[dy; mu]` of `[f; 0]` (`bordered_solve`) has `dy` in the range (W^T dy = 0) with `Z^T A dy = Z^T f`
+    /// there: the step of the conservation-reduced block. `I/h - J` alone is singular along W as h grows (W^T J = 0):
+    /// its solve amplifies the rounding of f along W by h and, through the factorization's own rounding, spoils the
+    /// step in the range as well (a projection of that step afterwards stalls). `s = max(1/h, max |J|)` scales the
+    /// border to the matrix. False: the lane's matrix could not be factored.
+    fn bordered_factor<const W: usize>(&self, w: &Work<W>, bi: usize, h: &[f64; W], b: &mut Border<W>) -> [bool; W] {
+        let blk = &self.blocks[bi];
+        let n = blk.states.len();
+        let m = b.m;
+        let nb = n + m;
+        let z = &blk.null_basis;
+        let mut s = [0.0f64; W];
+        for q in 0..W {
+            s[q] = 1.0 / h[q];
+        }
+        for &r in &blk.jreg {
+            let jv = w.r[r as usize];
+            for q in 0..W {
+                s[q] = s[q].max(jv[q].abs());
+            }
+        }
+        match &blk.bordered {
+            None => {
+                let a = &mut b.dense;
+                for v in a.iter_mut() {
+                    *v = [0.0; W];
+                }
+                for i in 0..n {
+                    a[i * nb + i] = std::array::from_fn(|q| 1.0 / h[q]);
+                }
+                for (e, &(i, j)) in blk.jent.iter().enumerate() {
+                    let jv = w.r[blk.jreg[e] as usize];
+                    let x = &mut a[i as usize * nb + j as usize];
+                    for q in 0..W {
+                        x[q] -= jv[q];
+                    }
+                }
+                for k in 0..m {
+                    for i in 0..n {
+                        let v: [f64; W] = std::array::from_fn(|q| s[q] * z[k * n + i]);
+                        a[i * nb + n + k] = v;
+                        a[(n + k) * nb + i] = v;
+                    }
+                }
+                lanes::factor::<W>(nb, a, &mut b.piv)
+            }
+            Some(sp) => {
+                let nnz = sp.pattern.row_idx().len();
+                let nj = blk.jent.len();
+                let mut ok = [true; W];
+                for q in 0..W {
+                    let vals = &mut b.vals[..nnz];
+                    vals.fill(0.0);
+                    for &d in &sp.diag_slot[..n] {
+                        vals[d] = 1.0 / h[q];
+                    }
+                    for e in 0..nj {
+                        vals[sp.ent_slot[e]] -= w.r[blk.jreg[e] as usize][q];
+                    }
+                    for k in 0..m {
+                        for i in 0..n {
+                            let v = s[q] * z[k * n + i];
+                            vals[sp.ent_slot[nj + k * n + i]] = v;
+                            vals[sp.ent_slot[nj + m * n + k * n + i]] = v;
+                        }
+                    }
+                    let mat = faer::sparse::SparseColMatRef::new(sp.pattern.as_ref(), vals);
+                    b.lu[q] = faer::sparse::linalg::solvers::Lu::try_new_with_symbolic(sp.symbolic.clone(), mat).ok();
+                    ok[q] = b.lu[q].is_some();
+                }
+                ok
+            }
+        }
+    }
+
+    /// The solve with `bordered_factor`'s factors: `w.rhs[..n]` (in the range) replaced by the step `dy`; 0 in a
+    /// lane whose matrix could not be factored.
+    fn bordered_solve<const W: usize>(&self, w: &mut Work<W>, bi: usize, b: &mut Border<W>) {
+        let blk = &self.blocks[bi];
+        let n = blk.states.len();
+        let nb = n + b.m;
+        match &blk.bordered {
+            None => {
+                for i in 0..n {
+                    b.rhs[i] = w.rhs[i];
+                }
+                for k in 0..b.m {
+                    b.rhs[n + k] = [0.0; W];
+                }
+                lanes::lu_solve::<W>(nb, &b.dense, &b.piv, &mut b.rhs);
+                for i in 0..n {
+                    w.rhs[i] = b.rhs[i];
+                }
+            }
+            Some(_) => {
+                use faer::linalg::solvers::Solve;
+                for q in 0..W {
+                    let Some(lu) = b.lu[q].as_ref() else {
+                        for i in 0..n {
+                            w.rhs[i][q] = 0.0;
+                        }
+                        continue;
+                    };
+                    for i in 0..n {
+                        b.col[i] = w.rhs[i][q];
+                    }
+                    b.col[n..nb].fill(0.0);
+                    lu.solve_in_place(faer::MatMut::from_column_major_slice_mut(&mut b.col[..nb], nb, 1));
+                    for i in 0..n {
+                        w.rhs[i][q] = b.col[i];
+                    }
+                }
+            }
+        }
+    }
+
     /// Largest real part of the eigenvalues of the block's Jacobian (registers as evaluated) for lane `q`, on the
-    /// range of the block's stoichiometry (the conservation-reduced block).
+    /// block's conservation-reduced system. With conservation laws (`W^T y = c`) the reduced coordinates are the
+    /// states other than `m` eliminated ones (`y_p = c' - L y_i`, pivots by complete pivoting on `W^T`), whose Jacobian
+    /// is `J_ii - J_ip L`: it keeps the scaling of the states, so that the balancing (a diagonal similarity by powers
+    /// of 2, exact) evens out rows and columns as it does on `J` itself. The rotated `Z^T J Z` mixes the scales of
+    /// every state into every coordinate: with |J| up to 1e10 its eigenvalues are off by 1e-3, which made stable
+    /// rest states look unstable (kinase_complex). Its eigenvalues are those of `Z^T J Z` in exact arithmetic.
     fn block_max_real_eig<const W: usize>(&self, w: &Work<W>, bi: usize, q: usize) -> Option<f64> {
         let blk = &self.blocks[bi];
         let n = blk.states.len();
@@ -531,17 +792,175 @@ impl Compiled {
         if r == 0 {
             return Some(f64::NEG_INFINITY);
         }
-        let mut j = faer::Mat::<f64>::zeros(n, n);
+        let mut j = vec![0.0f64; n * n];
         for (e, &(a, b)) in blk.jent.iter().enumerate() {
-            j[(a as usize, b as usize)] = w.r[blk.jreg[e] as usize][q];
+            j[a as usize * n + b as usize] = w.r[blk.jreg[e] as usize][q];
         }
-        let red = if r == n {
+        let mut red = if r == n {
             j
         } else {
-            let z = faer::MatRef::from_column_major_slice(&blk.range_basis, n, r);
-            z.transpose() * &j * z
+            let (keep, l) = reduction(n, n - r, &blk.null_basis);
+            let (nr, m) = (keep.len(), n - r);
+            let piv: Vec<usize> = (0..n).filter(|i| !keep.contains(i)).collect();
+            let mut a = vec![0.0f64; nr * nr];
+            for (x, &ix) in keep.iter().enumerate() {
+                for (y, &iy) in keep.iter().enumerate() {
+                    let mut v = j[ix * n + iy];
+                    for k in 0..m {
+                        v -= j[ix * n + piv[k]] * l[k * nr + y];
+                    }
+                    a[x * nr + y] = v;
+                }
+            }
+            a
         };
-        let ev = red.eigenvalues().ok()?;
-        Some(ev.iter().map(|c| c.re).fold(f64::NEG_INFINITY, f64::max))
+        let nr = r;
+        max_real_eig(nr, &mut red)
+    }
+}
+
+/// Largest real part of the eigenvalues of a dense matrix (row-major n x n, balanced in place), accurate for small
+/// eigenvalues next to large ones: the QR algorithm places an eigenvalue to about eps |A| (absolute), so beside
+/// rates of 1e12 a slow mode of -1e-3 can come out positive (balancing alone does not cure it). The eigenvalues
+/// `mu` of `A^{-1}` place the small ones to about eps |A^{-1}| |lambda|^2 instead. Each eigenvalue is taken from the
+/// side that places it better: those of `A` with |lambda| >= `tau / 2`, those of `1 / mu` with |1 / mu| < `2 tau`,
+/// `tau = sqrt(|A| / |A^{-1}|)` (Frobenius norms; at `tau` both errors are about eps |A|; the bands overlap so that
+/// no eigenvalue near `tau` is missed by both). A singular `A` (an eigenvalue 0): the eigenvalues of `A` alone.
+fn max_real_eig(n: usize, a: &mut [f64]) -> Option<f64> {
+    if n == 0 {
+        return Some(f64::NEG_INFINITY);
+    }
+    balance(n, a);
+    let mat = faer::Mat::<f64>::from_fn(n, n, |i, j| a[i * n + j]);
+    let ev = mat.eigenvalues().ok()?;
+    let direct = || ev.iter().map(|c| c.re).fold(f64::NEG_INFINITY, f64::max);
+    let inv = faer::linalg::solvers::DenseSolveCore::inverse(&mat.partial_piv_lu());
+    let (na, ni) = (mat.norm_l2(), inv.norm_l2());
+    if !(ni.is_finite() && ni > 0.0 && na > 0.0) {
+        return Some(direct());
+    }
+    let Ok(evi) = inv.eigenvalues() else { return Some(direct()) };
+    let tau = (na / ni).sqrt();
+    let large = ev.iter().filter(|c| c.norm() >= 0.5 * tau).map(|c| c.re);
+    // Re(1/mu) = Re(mu) / |mu|^2
+    let small = evi.iter().filter(|c| c.norm() > 0.5 / tau).map(|c| c.re / (c.re * c.re + c.im * c.im));
+    Some(large.chain(small).fold(f64::NEG_INFINITY, f64::max))
+}
+
+/// The rest search on a block with conservation laws (`range_rank < n`): the scratch and the factors of its
+/// bordered solve (`Compiled::bordered_factor`).
+struct Border<const W: usize> {
+    /// conservation laws (n - r)
+    m: usize,
+    /// dense blocks: the bordered matrix (row-major, (n + m)^2, then its factors), its pivots and right-hand side
+    dense: Vec<[f64; W]>,
+    piv: Vec<[f64; W]>,
+    rhs: Vec<[f64; W]>,
+    /// sparse blocks: one lane's matrix values and right-hand side, and each lane's factors
+    vals: Vec<f64>,
+    col: Vec<f64>,
+    lu: Vec<Option<faer::sparse::linalg::solvers::Lu<usize, f64>>>,
+}
+
+impl<const W: usize> Border<W> {
+    fn new(c: &Compiled, bi: usize) -> Border<W> {
+        let blk = &c.blocks[bi];
+        let n = blk.states.len();
+        let m = n - blk.range_rank;
+        let nb = n + m;
+        let (dense, piv, rhs, vals, col) = match &blk.bordered {
+            None => (vec![[0.0; W]; nb * nb], vec![[0.0; W]; nb], vec![[0.0; W]; nb], vec![], vec![]),
+            Some(sp) => (vec![], vec![], vec![], vec![0.0; sp.pattern.row_idx().len()], vec![0.0; nb]),
+        };
+        Border { m, dense, piv, rhs, vals, col, lu: (0..W).map(|_| None).collect() }
+    }
+}
+
+/// The conservation reduction of a block with `m` laws `G = W^T` (`w`: n x m column-major): the states kept as
+/// coordinates (ascending) and `L` (m x (n - m), row-major) with `y_p = G_p^{-1} c - L y_keep`, `p` the eliminated
+/// states (ascending). Pivots by Gauss-Jordan elimination with complete pivoting on `G`.
+fn reduction(n: usize, m: usize, w: &[f64]) -> (Vec<usize>, Vec<f64>) {
+    // g: m x n row-major
+    let mut g: Vec<f64> = (0..m).flat_map(|k| (0..n).map(move |i| (k, i))).map(|(k, i)| w[k * n + i]).collect();
+    let mut used_row = vec![false; m];
+    let mut pivot_of_row = vec![usize::MAX; m];
+    let mut is_piv = vec![false; n];
+    for _ in 0..m {
+        let (mut best, mut br, mut bc) = (-1.0f64, 0, 0);
+        for k in (0..m).filter(|&k| !used_row[k]) {
+            for i in (0..n).filter(|&i| !is_piv[i]) {
+                if g[k * n + i].abs() > best {
+                    (best, br, bc) = (g[k * n + i].abs(), k, i);
+                }
+            }
+        }
+        used_row[br] = true;
+        is_piv[bc] = true;
+        pivot_of_row[br] = bc;
+        let p = g[br * n + bc];
+        for i in 0..n {
+            g[br * n + i] /= p;
+        }
+        for k in (0..m).filter(|&k| k != br) {
+            let f = g[k * n + bc];
+            if f != 0.0 {
+                for i in 0..n {
+                    g[k * n + i] -= f * g[br * n + i];
+                }
+            }
+        }
+    }
+    let keep: Vec<usize> = (0..n).filter(|&i| !is_piv[i]).collect();
+    let piv: Vec<usize> = (0..n).filter(|&i| is_piv[i]).collect();
+    let nr = keep.len();
+    let mut l = vec![0.0f64; m * nr];
+    for (k, &pc) in piv.iter().enumerate() {
+        let row = pivot_of_row.iter().position(|&c| c == pc).unwrap();
+        for (y, &iy) in keep.iter().enumerate() {
+            l[k * nr + y] = g[row * n + iy];
+        }
+    }
+    (keep, l)
+}
+
+/// Balancing of a dense matrix (row-major n x n) in place: a diagonal similarity by powers of 2 that evens out the
+/// norms of each row and column (off the diagonal), as LAPACK's `gebal` without permutations (Parlett & Reinsch
+/// 1969). The eigenvalues are unchanged (the scaling is exact) and computed more accurately.
+fn balance(n: usize, a: &mut [f64]) {
+    const RADIX: f64 = 2.0;
+    for _sweep in 0..100 {
+        let mut done = true;
+        for i in 0..n {
+            let (mut c, mut r) = (0.0f64, 0.0f64);
+            for k in (0..n).filter(|&k| k != i) {
+                c += a[k * n + i].abs();
+                r += a[i * n + k].abs();
+            }
+            if c == 0.0 || r == 0.0 || !c.is_finite() || !r.is_finite() {
+                continue;
+            }
+            let s = c + r;
+            let mut f = 1.0f64;
+            let mut g = r / RADIX;
+            while c < g {
+                f *= RADIX;
+                c *= RADIX * RADIX;
+            }
+            g = r * RADIX;
+            while c > g {
+                f /= RADIX;
+                c /= RADIX * RADIX;
+            }
+            if (c + r) / f < 0.95 * s {
+                done = false;
+                for k in 0..n {
+                    a[i * n + k] /= f;
+                    a[k * n + i] *= f;
+                }
+            }
+        }
+        if done {
+            break;
+        }
     }
 }
