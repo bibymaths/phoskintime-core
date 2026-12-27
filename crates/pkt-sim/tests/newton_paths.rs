@@ -12,8 +12,9 @@
 //! of comparing them. Pinned at b36ad45 (before the dense blocks' Newton with local values). Since 2026-12-27 the 1-
 //! and 4-lane runs are hashed apart: a 4-lane run is a batch with per-lane step control (owner decision, ACCEPTANCE.md;
 //! `solver/perlane.rs`, which takes the general block path for every block and is checked lane by lane against the
-//! one-lane runs in `lane_independence.rs`); its hashes were taken then, the one-lane hashes checked equal to the
-//! code before it (e79f747).
+//! one-lane runs in `lane_independence.rs`); its hashes were taken then (and again when a batch whose every lane
+//! fails took lane 0's error as its set alone gives it), the one-lane hashes checked equal to the code before it
+//! (e79f747); `four_lanes_are_their_sets_alone` checks the 4-lane runs lane by lane.
 use pkt_sim::integrate::rk::{Controller, Method};
 use pkt_sim::solver::{Compiled, SimOptions};
 
@@ -137,7 +138,6 @@ fn run<const W: usize>(h: &mut Hash, c: &Compiled, cv: &[f64], sel: &[u32], o: &
     }
 }
 
-/// A model's hash for one method: every option set at 1 and 4 lanes.
 /// The hash of every option set's runs at one lane (`wide` false) or at 4 lanes (true): kept apart, so that a change
 /// of the batches (per-lane step control, owner decision 2026-12-27) shows the one-lane bits unchanged.
 fn model_hash(c: &Compiled, sel: &[u32], method: Method, wide: bool) -> u64 {
@@ -152,6 +152,60 @@ fn model_hash(c: &Compiled, sel: &[u32], method: Method, wide: bool) -> u64 {
         }
     }
     h.0
+}
+
+/// The 4-lane runs of the golden hashes, lane by lane, are their sets alone (per-lane step control, owner decision
+/// 2026-12-27): each lane's values bit for bit and its error, and when every lane fails, the batch's error is lane
+/// 0's alone; on every path, model and method.
+#[test]
+fn four_lanes_are_their_sets_alone() {
+    let models = [GOLDEN_MODEL, BLOWUP_MODEL, ROOT_MODEL, LINEAR_MODEL];
+    let mut n = 0;
+    for json in models {
+        let c = Compiled::from_json(json).unwrap();
+        let sel: Vec<u32> = c.state_regs.clone();
+        let cv: Vec<f64> = c.const_default.clone();
+        let four_c = lanes::<4>(&cv);
+        for m in METHODS {
+            for (what, o) in option_sets(m) {
+                let alone: Vec<_> = (0..4)
+                    .map(|q| {
+                        let one: Vec<[f64; 1]> = four_c.iter().map(|v| [v[q]]).collect();
+                        c.simulate::<1>(Some(&one), &times(), &sel, &o)
+                    })
+                    .collect();
+                let text = |e: &pkt_model::error::CoreError| match e {
+                    pkt_model::error::CoreError::SolveFailed { reason, time, .. } => {
+                        format!("solve failed at t = {time}: {reason}")
+                    }
+                    e => e.to_string(),
+                };
+                match c.simulate::<4>(Some(&four_c), &times(), &sel, &o) {
+                    Ok(b) => {
+                        for (q, a) in alone.iter().enumerate() {
+                            match a {
+                                Ok(a) => {
+                                    assert!(b.lane_errors[q].is_none(), "{} {what} lane {q}", m.name());
+                                    for (ra, rb) in a.values.iter().zip(&b.values) {
+                                        for (x, y) in ra.iter().zip(rb) {
+                                            assert_eq!(x[0].to_bits(), y[q].to_bits(), "{} {what} lane {q}", m.name());
+                                        }
+                                    }
+                                }
+                                Err(e) => assert_eq!(b.lane_errors[q].as_deref(), Some(text(e).as_str()), "{} {what} lane {q}", m.name()),
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        assert!(alone.iter().all(|a| a.is_err()), "{} {what}: the batch failed ({e})", m.name());
+                        assert_eq!(e.to_string(), alone[0].as_ref().unwrap_err().to_string(), "{} {what}", m.name());
+                    }
+                }
+                n += 1;
+            }
+        }
+    }
+    assert!(n > 100, "{n}");
 }
 
 #[test]
@@ -204,51 +258,51 @@ fn newton_paths_golden_bits() {
 
 const NEWTON_PATHS: &[(&str, u64)] = &[
     ("golden sdirk4 W=1", 0x8dfd091151d0d9cb),
-    ("golden sdirk4 W=4", 0x0678739c70c2be6f),
+    ("golden sdirk4 W=4", 0x2b3ac5f3d6133184),
     ("golden implicit_euler W=1", 0x9ac7ed012e074c4f),
-    ("golden implicit_euler W=4", 0x2c9b010b8dd88bb1),
+    ("golden implicit_euler W=4", 0xedb78ed89f152246),
     ("golden kvaerno3 W=1", 0x1cb679c8e1cb288d),
-    ("golden kvaerno3 W=4", 0x3018f97891a4e413),
+    ("golden kvaerno3 W=4", 0x7f26b7cd823e0924),
     ("golden kvaerno5 W=1", 0x7e00464300150a4d),
-    ("golden kvaerno5 W=4", 0xdc1dba880f6fccc6),
+    ("golden kvaerno5 W=4", 0x94520cb889c8c041),
     ("golden kencarp3 W=1", 0x2ff7115bdeea5d56),
-    ("golden kencarp3 W=4", 0xd7782f02c11de213),
+    ("golden kencarp3 W=4", 0x1446eb64ffdca138),
     ("golden kencarp5 W=1", 0x31312a7bfc3f79e9),
-    ("golden kencarp5 W=4", 0x6b0dbe0325bc09cd),
+    ("golden kencarp5 W=4", 0x102d00ab74c3441a),
     ("golden lsoda W=1", 0xa6a648f3ba232e11),
     ("golden lsoda W=4", 0x3a630bddedb852b6),
     ("blowup sdirk4 W=1", 0xd654d61425cbfdd0),
-    ("blowup sdirk4 W=4", 0x85a31e72a0b70fd7),
+    ("blowup sdirk4 W=4", 0xd654d61425cbfdd0),
     ("blowup implicit_euler W=1", 0x93f77ef4482b438c),
-    ("blowup implicit_euler W=4", 0x4b81aae326ed95cb),
+    ("blowup implicit_euler W=4", 0x93f77ef4482b438c),
     ("blowup kvaerno3 W=1", 0x41f4125524ba468f),
-    ("blowup kvaerno3 W=4", 0xb45697f49f5fbe28),
+    ("blowup kvaerno3 W=4", 0x41f4125524ba468f),
     ("blowup kvaerno5 W=1", 0x7caec1c3e63b009d),
-    ("blowup kvaerno5 W=4", 0x9d4fd6c82a71e83a),
+    ("blowup kvaerno5 W=4", 0x7caec1c3e63b009d),
     ("blowup kencarp3 W=1", 0xef8a9d207055ca5d),
-    ("blowup kencarp3 W=4", 0xf48ff9ee75036cfa),
+    ("blowup kencarp3 W=4", 0xef8a9d207055ca5d),
     ("blowup kencarp5 W=1", 0x67ce2b3f66e46880),
-    ("blowup kencarp5 W=4", 0x810b5094b3b68367),
+    ("blowup kencarp5 W=4", 0x67ce2b3f66e46880),
     ("blowup lsoda W=1", 0x86770662b8311157),
-    ("blowup lsoda W=4", 0x1d6ca1bcdfc0d657),
+    ("blowup lsoda W=4", 0x86770662b8311157),
     ("root sdirk4 W=1", 0x91b4a28fff8dfac8),
-    ("root sdirk4 W=4", 0xf27d2b5469c69b8f),
+    ("root sdirk4 W=4", 0x91b4a28fff8dfac8),
     ("root implicit_euler W=1", 0x43d0e9f00622efc7),
-    ("root implicit_euler W=4", 0xca6c17fa0b953fe0),
+    ("root implicit_euler W=4", 0x43d0e9f00622efc7),
     ("root kvaerno3 W=1", 0x786e0c5558a30faa),
-    ("root kvaerno3 W=4", 0x3814bb657d93430d),
+    ("root kvaerno3 W=4", 0x786e0c5558a30faa),
     ("root kvaerno5 W=1", 0x2087a34adb234db2),
-    ("root kvaerno5 W=4", 0x767cda6ed953f335),
+    ("root kvaerno5 W=4", 0x2087a34adb234db2),
     ("root kencarp3 W=1", 0x51aedba7a4a51484),
-    ("root kencarp3 W=4", 0xe0f66e8c469cbd03),
+    ("root kencarp3 W=4", 0x51aedba7a4a51484),
     ("root kencarp5 W=1", 0x1e5b456ec92ee794),
-    ("root kencarp5 W=4", 0x7606bd0674bfa593),
+    ("root kencarp5 W=4", 0x1e5b456ec92ee794),
     ("root lsoda W=1", 0x39b4f93770717b78),
-    ("root lsoda W=4", 0x9ac1481114a149f8),
+    ("root lsoda W=4", 0x39b4f93770717b78),
     ("linear sdirk4 W=1", 0x70629a3f25a470eb),
     ("linear sdirk4 W=4", 0x527b2eba3dcdd65b),
     ("linear implicit_euler W=1", 0x5ca663ff890c0363),
-    ("linear implicit_euler W=4", 0xf824e8af58ea3c56),
+    ("linear implicit_euler W=4", 0x8d841a301230f181),
     ("linear kvaerno3 W=1", 0xd86f750beceded61),
     ("linear kvaerno3 W=4", 0xc234abeeba3c80b0),
     ("linear kvaerno5 W=1", 0x1582d230451f4300),

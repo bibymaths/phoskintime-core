@@ -65,6 +65,14 @@ impl<const W: usize> Cache<W> {
     }
 }
 
+/// A lane's failure as its set alone reports it: the `SolveFailed` reason and time.
+pub(crate) type LaneFail = Option<(String, f64)>;
+
+/// `lane_errors`' text of a failure (the text `SolveFailed` gives).
+pub(crate) fn lane_text(reason: &str, time: f64) -> String {
+    format!("solve failed at t = {time}: {reason}")
+}
+
 fn any<const W: usize>(m: &[bool; W]) -> bool {
     m.iter().any(|&b| b)
 }
@@ -86,14 +94,15 @@ impl Compiled {
         selections: &[u32],
         o: &SimOptions,
     ) -> Result<SimResult<W>, CoreError> {
-        let mut r = if o.method.tableau().is_none() || o.legacy_sdirk4 {
+        let (mut r, raw) = if o.method.tableau().is_none() || o.legacy_sdirk4 {
             self.simulate_each::<W>(consts, changes, times, selections, o)?
         } else {
             self.simulate_batch_mode::<W>(consts, changes, times, selections, o, true)?
         };
-        if r.lane_errors.iter().all(|e| e.is_some()) {
-            let msg = r.lane_errors[0].clone().unwrap_or_default();
-            return Err(CoreError::SolveFailed { lane: Some(0), reason: msg, time: f64::NAN });
+        if raw.iter().all(|e| e.is_some()) {
+            // every lane failed: the first lane's error, as its set alone gives it
+            let (reason, time) = raw[0].clone().unwrap_or_default();
+            return Err(CoreError::SolveFailed { lane: Some(0), reason, time });
         }
         for (q, e) in r.lane_errors.iter().enumerate() {
             if e.is_some() {
@@ -115,7 +124,8 @@ impl Compiled {
         times: &[f64],
         selections: &[u32],
         o: &SimOptions,
-    ) -> Result<SimResult<W>, CoreError> {
+    ) -> Result<(SimResult<W>, Vec<LaneFail>), CoreError> {
+        let mut raw: Vec<LaneFail> = vec![None; W];
         let c: Vec<[f64; W]> = match consts {
             Some(c) => c.to_vec(),
             None => self.const_default.iter().map(|&v| [v; W]).collect(),
@@ -159,7 +169,8 @@ impl Compiled {
                     steady[q] = r.steady;
                 }
                 Err(CoreError::SolveFailed { reason, time, .. }) => {
-                    out.lane_errors[q] = Some(format!("solve failed at t = {time}: {reason}"));
+                    out.lane_errors[q] = Some(lane_text(&reason, time));
+                    raw[q] = Some((reason, time));
                 }
                 Err(e) => return Err(e),
             }
@@ -195,7 +206,7 @@ impl Compiled {
             }
             out.steady = Some(s);
         }
-        Ok(out)
+        Ok((out, raw))
     }
 
     /// Evaluate block `bi`'s Jacobian at the current registers and factor `I - g J` for the lanes of `mask`; the
@@ -736,6 +747,7 @@ impl Compiled {
         ev_time: &[[f64; W]],
         fired: &mut [[bool; W]],
         res: &mut SimResult<W>,
+        raw: &mut [LaneFail],
         mut next_out: usize,
     ) {
         let t0 = o.t0;
@@ -782,8 +794,9 @@ impl Compiled {
         let mut snap: Vec<[f64; W]> = vec![[0.0; W]; w.r.len()];
         let mut keep: Vec<[f64; W]> = vec![[0.0; W]; w.r.len()];
         let mut next_change = 0;
-        let fail = |res: &mut SimResult<W>, q: usize, t: f64, why: &str| {
-            res.lane_errors[q] = Some(format!("solve failed at t = {t}: {why}"));
+        let mut fail = |res: &mut SimResult<W>, q: usize, t: f64, why: &str| {
+            res.lane_errors[q] = Some(lane_text(why, t));
+            raw[q] = Some((why.to_string(), t));
         };
         for &s in &common {
             loop {

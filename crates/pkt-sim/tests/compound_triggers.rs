@@ -231,3 +231,50 @@ fn a_trigger_that_holds_during_preequilibration_is_refused() {
     let res = pk.simulate::<1>(None, &[0.0, 1.0], &[a, r], &pre).unwrap();
     assert!((res.values[0][1][0] - 1.5).abs() < 1e-9 && (res.values[0][0][0] - 1.5).abs() < 1e-9, "R := A* at t0: {:?}", res.values[0]);
 }
+
+/// Per-lane step control (a batch of independent sets): a lane whose pre-equilibration fails reports that, as its set
+/// alone does, even when its own trigger holds in the rest phase; the trigger check takes only the other lanes, which
+/// run as their sets alone.
+#[test]
+fn a_lane_that_fails_preequilibration_is_not_refused_for_its_trigger() {
+    let c = Compiled::from_json(
+        &model_initial_false(r#"["and",["geq","time","t_rna"],["lt","k",0.0]]"#)
+            .replace(r#"{"id":"t_rna","value":1.5}"#, r#"{"id":"t_rna","value":0.0}"#),
+    )
+    .unwrap();
+    let (u, flag, k) = (ci(&c, "u"), ci(&c, "preeq_flag"), ci(&c, "k"));
+    let sel = [c.reg_of("A").unwrap(), c.reg_of("R").unwrap()];
+    let o = SimOptions {
+        preequilibration: Some(PreEquilibration { constants: vec![(u, 1.0), (flag, 1.0)], tol: 1e-12 }),
+        ..opts(Method::KenCarp5)
+    };
+    let times = [0.0, 0.5, 2.0];
+    // lane 2: k < 0, no stable rest state, and its gate k < 0 holds at t0
+    let ks = [0.4, 0.7, -0.3, 0.25];
+    let set = |q: usize| -> Vec<f64> {
+        let mut v = c.const_default.clone();
+        v[k] = ks[q];
+        v
+    };
+    let consts: Vec<[f64; 4]> = (0..c.const_default.len()).map(|i| std::array::from_fn(|q| set(q)[i])).collect();
+    let r = c.simulate::<4>(Some(&consts), &times, &sel, &o).expect("the other lanes run");
+    for q in 0..4 {
+        let one: Vec<[f64; 1]> = set(q).iter().map(|&v| [v]).collect();
+        match c.simulate::<1>(Some(&one), &times, &sel, &o) {
+            Ok(a) => {
+                assert!(r.lane_errors[q].is_none(), "lane {q}: {:?}", r.lane_errors[q]);
+                for (ra, rb) in a.values.iter().zip(&r.values) {
+                    for (x, y) in ra.iter().zip(rb) {
+                        assert_eq!(x[0].to_bits(), y[q].to_bits(), "lane {q}");
+                    }
+                }
+            }
+            Err(pkt_model::error::CoreError::SolveFailed { reason, time, .. }) => {
+                assert_eq!(q, 2);
+                assert_eq!(r.lane_errors[q].as_deref(), Some(format!("solve failed at t = {time}: {reason}").as_str()));
+            }
+            Err(e) => panic!("lane {q} alone: {e:?}"),
+        }
+    }
+    assert!(r.lane_errors[2].as_deref().is_some_and(|e| e.contains("pre-equilibration")), "{:?}", r.lane_errors[2]);
+}

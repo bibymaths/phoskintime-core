@@ -56,6 +56,12 @@ fn check<const W: usize>(
     match c.simulate_changes::<W>(Some(&consts), &ch, &TIMES, sel, o) {
         Err(e) => {
             assert!(all_fail, "{what} W={W}: the batch failed ({e}) but not every set fails alone");
+            // the error is the first lane's, as its set alone gives it
+            let got = match e {
+                pkt_model::error::CoreError::SolveFailed { reason, time, .. } => format!("solve failed at t = {time}: {reason}"),
+                e => format!("{e}"),
+            };
+            assert_eq!(Some(&got), want[order[0]].as_ref().err(), "{what} W={W}: the batch's error");
             0
         }
         Ok(r) => {
@@ -194,6 +200,11 @@ fn a_failing_lane_does_not_touch_the_others_and_carries_its_own_error() {
     for m in ONE_STEP.iter().chain(&[Method::Bdf, Method::Radau5, Method::Lsoda]) {
         let o = SimOptions { method: *m, max_steps: 20_000, ..Default::default() };
         lanes += run_all(&format!("blowup {m:?}"), &c, &sets, &[], &sel, &o, true);
+        // every lane fails: the batch's error is its first lane's, as that set alone gives it
+        let want: Vec<_> = (0..sets.len()).map(|k| alone(&c, &sets[k], &Vec::new(), &sel, &o)).collect();
+        let doomed = [20, 12, 31, 25];
+        assert!(doomed.iter().all(|&k| want[k].is_err()), "{m:?}: sets {doomed:?} fail alone");
+        assert_eq!(check::<4>(&format!("blowup {m:?} all fail"), &c, &sets, &doomed, &[], &sel, &o, &want), 0);
     }
     assert!(lanes > 500, "{lanes}");
 }

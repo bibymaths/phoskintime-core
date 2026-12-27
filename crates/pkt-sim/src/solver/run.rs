@@ -96,7 +96,7 @@ impl Compiled {
         selections: &[u32],
         o: &SimOptions,
     ) -> Result<SimResult<W>, CoreError> {
-        self.simulate_batch_mode::<W>(consts, changes, times, selections, o, false)
+        self.simulate_batch_mode::<W>(consts, changes, times, selections, o, false).map(|(r, _)| r)
     }
 
     /// [`Compiled::simulate_batch`]; `per_lane`: per-lane step control (`perlane`; a One-step method), a lane whose
@@ -109,8 +109,9 @@ impl Compiled {
         selections: &[u32],
         o: &SimOptions,
         per_lane: bool,
-    ) -> Result<SimResult<W>, CoreError> {
-        let mut pre_err: Vec<Option<String>> = vec![None; W];
+    ) -> Result<(SimResult<W>, Vec<perlane::LaneFail>), CoreError> {
+        // per lane: a lane whose steady state or pre-equilibration is not accepted (its reason and time)
+        let mut pre_err: Vec<perlane::LaneFail> = vec![None; W];
         if changes.windows(2).any(|p| p[1].0 < p[0].0) || changes.iter().any(|c| !(c.0 > o.t0)) {
             return Err(CoreError::Input("timed changes must be sorted and after t0".into()));
         }
@@ -167,7 +168,7 @@ impl Compiled {
                         },
                         info.reason[q].clone().unwrap_or_default()
                     );
-                    pre_err[q] = Some(format!("solve failed at t = {t_hold}: {reason}"));
+                    pre_err[q] = Some((reason, t_hold));
                 }
             } else if let Some(&q) = failing.first() {
                 return Err(CoreError::SolveFailed {
@@ -192,9 +193,13 @@ impl Compiled {
                 for ev in &self.events {
                     lanes::run::<W>(&ev.time_tape, &mut w.r);
                     let te = w.r[ev.time_reg as usize];
-                    if te.iter().any(|&te| match ev.kind {
-                        TriggerKind::Rising => te <= t0,
-                        TriggerKind::Falling => t0 < te,
+                    // (per lane: not for a lane that failed its pre-equilibration; alone, its set reports that)
+                    if te.iter().zip(&pre_err).any(|(&te, f)| {
+                        f.is_none()
+                            && match ev.kind {
+                                TriggerKind::Rising => te <= t0,
+                                TriggerKind::Falling => t0 < te,
+                            }
                     }) {
                         return Err(CoreError::unsupported(
                             format!("event '{}', whose trigger holds during pre-equilibration", ev.id),
@@ -230,7 +235,7 @@ impl Compiled {
         let mut next_change = 0;
 
         let mut res = SimResult { times: times.to_vec(), values: Vec::with_capacity(times.len()), steps: 0,
-            rejected: 0, newton_failures: 0, jac_evals: 0, newton_iters: 0, factor_secs: 0.0, steady: steady_info.clone(), lane_errors: pre_err, step_log: Vec::new(), step_y: Vec::new(),
+            rejected: 0, newton_failures: 0, jac_evals: 0, newton_iters: 0, factor_secs: 0.0, steady: steady_info.clone(), lane_errors: pre_err.iter().map(|f| f.as_ref().map(|(r, t)| perlane::lane_text(r, *t))).collect(), step_log: Vec::new(), step_y: Vec::new(),
             step_stages: if o.record_stages { Vec::with_capacity(w.rec_cap) } else { Vec::new() }, ms: None,
             record_truncated: false, start_y: if o.record_states > 0 { w.y.clone() } else { Vec::new() } };
         let mut fired = vec![[false; W]; self.events.len()];
@@ -255,7 +260,7 @@ impl Compiled {
             if o.record_states > 0 {
                 res.step_y.push((0, w.y.clone()));
             }
-            return Ok(res);
+            return Ok((res, pre_err));
         }
         // first step (shared: from the largest scaled state and rate over the lanes; per lane: each lane's own)
         let first = |d0: f64, d1: f64| {
@@ -327,11 +332,11 @@ impl Compiled {
             res.jac_evals = w.jac_evals;
             res.newton_iters = w.newton_iters;
             res.factor_secs = w.factor_secs;
-            return Ok(res);
+            return Ok((res, pre_err));
         };
         if per_lane {
-            self.integrate_lanes(&mut w, o, &tab, h_lanes, times, selections, changes, &ev_time, &mut fired, &mut res, next_out);
-            return Ok(res);
+            self.integrate_lanes(&mut w, o, &tab, h_lanes, times, selections, changes, &ev_time, &mut fired, &mut res, &mut pre_err, next_out);
+            return Ok((res, pre_err));
         }
         let ctl = o.controller;
         if let Some(hc) = ctl.constant {
@@ -467,7 +472,7 @@ impl Compiled {
         res.jac_evals = w.jac_evals;
         res.newton_iters = w.newton_iters;
         res.factor_secs = w.factor_secs;
-        Ok(res)
+        Ok((res, pre_err))
     }
 
     /// At a stop (the registers hold the states at `stop` with their assignments): apply the timed changes due and
