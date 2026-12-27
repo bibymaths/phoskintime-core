@@ -6,7 +6,7 @@
 # Rounds (default 5), interleaved, each side's process pinned to the same CPU (default 40), BLAS on one thread:
 #   baseline: bench/baseline_scipy.py --run-dir <copy of the run> (SciPy TRF, grouped forward differences, the run's
 #             settings, the run's 20 starts), one process from the run folder to the 20 fits, scoring off;
-#   core:     the PEtab import (phoskintime_core.petab_import) of the run's export, then `pktcore-fit fit --threads 1`
+#   core:     the PEtab import (G4_IMPORT, below) of the run's export, then `pktcore-fit fit --threads 1`
 #             from the reference's own x0 of every start (as G3).
 # Each process under /usr/bin/time, or gates/rtime.py where it is missing (wall seconds, peak RSS; `timer`); the load before and after every process. Then
 # gates/g4_score.py scores every start of every round with PhosKinTime's objective at rtol = atol = 1e-10 and writes
@@ -14,9 +14,10 @@
 # The binary (PKTCORE_FIT, default target/release/pktcore-fit) is copied first, so a rebuild changes nothing.
 # G4_EXP_TOL=<t> (an experiment, not the G4 protocol: the folder gets an EXPERIMENT file): both sides run with
 # ftol = xtol = gtol = t instead of the run's settings.
-# G4_IMPORT=native: the core's PEtab import is the binary's own (`pktcore-fit import`, crate pkt-sbml) in place of
-# the Python exporter (phoskintime_core.petab_import); before round 1 both run once, untimed, and their problem
-# files must be the same bytes (else the run stops). Default: python.
+# G4_IMPORT: the core's PEtab import. native (the default, owner decision 2026-12-27, ACCEPTANCE.md): the binary's
+# own (`pktcore-fit import`, crate pkt-sbml); before round 1 it and the Python exporter run once, untimed, and their
+# problem files must be the same bytes (else the run stops). python: the Python exporter
+# (phoskintime_core.petab_import), the step of the protocol of 2026-12-26.
 set -u
 RUN=$(realpath "$1"); NAME=$2; ROUNDS=${3:-5}; CPU=${4:-40}
 ROOT=$(cd "$(dirname "$0")/.." && pwd); cd "$ROOT"
@@ -43,14 +44,14 @@ if [ -n "${G4_EXP_TOL:-}" ]; then
   BTOL=(--tol "$G4_EXP_TOL"); CTOL=(--ftol "$G4_EXP_TOL" --xtol "$G4_EXP_TOL" --gtol "$G4_EXP_TOL")
   echo "experiment, not the G4 protocol: ftol = xtol = gtol = $G4_EXP_TOL on both sides" > "$W/EXPERIMENT"
 fi
-IMPORT=${G4_IMPORT:-python}
+IMPORT=${G4_IMPORT:-native}
 rm -f "$W/import"  # the marker of an earlier native run in this folder
 py_import() { .ref-env-074/bin/python -I -c "
 import sys; sys.path.insert(0, 'python')
 from phoskintime_core.petab_import import main
 raise SystemExit(main(['$RUN/problem/petab_v1', '$1']))"; }
 case "$IMPORT" in
-  python) ;;
+  python) echo "Python exporter (phoskintime_core.petab_import)" > "$W/import" ;;
   native)
     py_import "$W/import_check_python.json" > /dev/null 2>&1 && "$BIN" import "$RUN/problem/petab_v1" "$W/import_check_native.json" > /dev/null \
       && cmp -s "$W/import_check_python.json" "$W/import_check_native.json" \
