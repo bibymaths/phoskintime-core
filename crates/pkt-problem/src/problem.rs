@@ -787,6 +787,17 @@ impl Problem {
         self.jacobian_auto_from(x, o, Vec::new())
     }
 
+    /// [`Problem::jacobian_auto`] and the derivatives of the mean and the noise of every measurement that has a
+    /// scale row ([`NoiseRows`]): the parts of the Fisher information of a noise that varies with x. The residuals
+    /// and the Jacobian are the same bits as [`Problem::jacobian_auto`]'s.
+    pub fn jacobian_noise_auto(&self, x: &[f64], o: &SimOptions) -> Result<(Eval, Vec<f64>, NoiseRows), CoreError> {
+        let (e, j, n) = match self.jacobian_width() {
+            8 => self.jacobian_parts::<8>(x, o, Vec::new(), true)?,
+            _ => self.jacobian_parts::<16>(x, o, Vec::new(), true)?,
+        };
+        Ok((e, j, n.expect("asked for")))
+    }
+
     /// Residuals and their Jacobian (row-major, n_residuals x n_x) at x: forward sensitivities with W directions
     /// on the lanes per sweep.
     pub fn jacobian<const W: usize>(&self, x: &[f64], o: &SimOptions) -> Result<(Eval, Vec<f64>), CoreError> {
@@ -801,6 +812,17 @@ impl Problem {
         o: &SimOptions,
         fwd: Vec<Forward1>,
     ) -> Result<(Eval, Vec<f64>), CoreError> {
+        self.jacobian_parts::<W>(x, o, fwd, false).map(|(e, j, _)| (e, j))
+    }
+
+    /// [`Problem::jacobian_from`], and with `noise` the [`NoiseRows`] of the scale-row measurements as well.
+    fn jacobian_parts<const W: usize>(
+        &self,
+        x: &[f64],
+        o: &SimOptions,
+        fwd: Vec<Forward1>,
+        noise: bool,
+    ) -> Result<(Eval, Vec<f64>, Option<NoiseRows>), CoreError> {
         let which: Vec<usize> = self.est.iter().map(|&i| self.params[i].constant).collect();
         let mut outs = Vec::with_capacity(self.experiments.len());
         let mut ds = Vec::with_capacity(self.experiments.len());
@@ -839,6 +861,23 @@ impl Problem {
             jac.extend(dh.iter().zip(ds).zip(&dlin).map(|((&dh, &ds), &dl)| (a * dh / sigma - ri * ds / sigma) * dl));
         }
         debug_assert_eq!(jac.len(), self.meas.len() * n);
+        // the mean and noise rows of the scale-row measurements: the two terms of their data rows above
+        let rows = noise.then(|| {
+            let k = self.scale_rows.len();
+            let mut nr = NoiseRows { measurements: Vec::with_capacity(k), mean: Vec::with_capacity(k * n), log_sigma: Vec::with_capacity(k * n) };
+            for &(k, _) in &self.scale_rows {
+                let m = &self.meas[k];
+                let (out, d) = (&outs[m.exp], &ds[m.exp]);
+                let h = out[m.time][m.obs];
+                let sigma = out[m.time][nobs + m.obs];
+                let (dh, dsig) = (d.row(m.time, m.obs), d.row(m.time, nobs + m.obs));
+                let a = -self.transform[m.obs].dapply(h);
+                nr.measurements.push(k);
+                nr.mean.extend(dh.iter().zip(&dlin).map(|(&dh, &dl)| a * dh / sigma * dl));
+                nr.log_sigma.extend(dsig.iter().zip(&dlin).map(|(&dv, &dl)| dv / sigma * dl));
+            }
+            nr
+        });
         // the scale rows: s = sqrt(2 t + c), ds = dt / s = dσ / (σ s); 0 where the row is held at 0
         for (j, &(k, _)) in self.scale_rows.iter().enumerate() {
             let m = &self.meas[k];
@@ -867,8 +906,22 @@ impl Problem {
                 }
             }
         }
-        Ok((ev, jac))
+        Ok((ev, jac, rows))
     }
+}
+
+/// The parts of the data rows of the measurements whose noise varies with x (those with a scale row), on x's
+/// scales: with `r = (T(y) - T(h)) / σ`, its derivative is `mean - r · log_sigma`, `mean = -T'(h) ∂h / σ` and
+/// `log_sigma = ∂σ / σ = ∂ ln σ`. The Fisher information of such a measurement (a normal of mean `T(h)` and
+/// standard deviation σ) is `meanᵀ mean + 2 log_sigmaᵀ log_sigma`.
+#[derive(Debug, Clone)]
+pub struct NoiseRows {
+    /// The measurements (indices into the measurements), in scale-row order.
+    pub measurements: Vec<usize>,
+    /// One row of `n_x` per measurement (row-major): `-T'(h) ∂h / σ`.
+    pub mean: Vec<f64>,
+    /// One row of `n_x` per measurement (row-major): `∂σ / σ`.
+    pub log_sigma: Vec<f64>,
 }
 
 /// The term of the transformation's Jacobian in a measurement's negative log density: 0 (lin), `ln y` (log),
