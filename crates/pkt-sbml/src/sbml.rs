@@ -115,6 +115,29 @@ pub fn universal_newlines(text: &str) -> String {
     }
 }
 
+/// The namespace of the writer's model annotation.
+pub(crate) const ANNOTATION: &str = "urn:phoskintime-core:model:1";
+
+/// The fields SBML has no place for, which [`crate::write`] keeps in a model annotation: `source`, `observables`,
+/// `breakpoints`, `state_order`, `steady_state`. A document without the annotation is read as before (the
+/// Python exporter ignores it).
+fn restore(m: Node, model: &mut J) -> Result<(), Error> {
+    let Some(a) = child(m, "annotation") else { return Ok(()) };
+    let ours = |c: &Node| c.is_element() && c.tag_name().name() == "core" && c.tag_name().namespace() == Some(ANNOTATION);
+    let Some(core) = a.children().find(ours) else { return Ok(()) };
+    let text: String = core.children().filter(|c| c.is_text()).filter_map(|c| c.text()).collect();
+    let J::Obj(kv) = crate::json::parse(&text).map_err(|e| Error::Invalid(format!("model annotation: {e}")))? else {
+        return Err(Error::Invalid("model annotation: not an object".into()));
+    };
+    for (k, v) in kv {
+        if !matches!(k.as_str(), "source" | "observables" | "breakpoints" | "state_order" | "steady_state") {
+            return Err(Error::Invalid(format!("model annotation: unknown field '{k}'")));
+        }
+        model.set(&k, v);
+    }
+    Ok(())
+}
+
 /// The core model of an SBML document's text (as Python reads the file: universal newlines).
 pub fn from_sbml(text: &str) -> Result<Read, Error> {
     let opts = roxmltree::ParsingOptions { allow_dtd: false, ..Default::default() };
@@ -406,6 +429,8 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
         ("observables", J::Arr(vec![])),
         ("breakpoints", J::Arr(found.into_iter().map(J::Float).collect())),
     ]);
+    let mut model = model;
+    restore(m, &mut model)?;
     validate(&model)?;
     Ok(Read { model, compartments })
 }

@@ -879,7 +879,9 @@ dependencies = [
 name = "pkt-sbml"
 version = "0.1.0"
 dependencies = [
+ "pkt-model",
  "roxmltree",
+ "serde_json",
 ]
 
 [[package]]

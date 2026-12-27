@@ -13,6 +13,7 @@
 //! `l3` (PEtab formulas: SBML's Level 3 infix syntax as libsbml parses it), `sbml`, `petab`.
 
 pub mod json;
+pub mod write;
 
 mod expr;
 mod l3;
