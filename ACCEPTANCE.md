@@ -470,3 +470,12 @@ problem's nominal parameters.
   collection requires the two to be the same problem).
 - Wall time of one objective-and-gradient evaluation in the core and of the reference's simulations: reported as
   measured, not gated.
+- **PEtab v2 import** (`pkt-sbml`, `format_version: 2.0.0`; for R-PB), fixed before code:
+  - E: the v2 route reads every v2 problem of the collection, and every v1 problem converted by the `petab` 0.11
+    library's own converter (`petab.v2.petab1to2`), or refuses it with a named unsupported feature (counted).
+  - N: for each problem with both, the core's v2 import and its v1 import give the same negative log-likelihood and
+    gradient at the nominal parameters (G2's rules, on each version's parameter scales mapped to each other); for
+    the converted problems likewise against their v1 source.
+  - E: every v1 import is unchanged (the reader's output hash on every Test Suite case, fixture and benchmark v1
+    problem before and after).
+  - Then R-PB is run on the v2 problems through this route.
