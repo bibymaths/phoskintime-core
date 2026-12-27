@@ -941,3 +941,25 @@ Every draw classified by script (`gates/g1_steady_diag.py` on the branch; output
   floating-point rest state below |f| = 32; pkt-sim 93/93; workspace 246/246 (+3 ignored) on `f0d1aca`.
   Full steady_state_all rerun on `9a30169` running (tmux `g1floor`, `runs/g1_steady_floor.log`, CPUs
   5,21,37,53,69,85); the run on `7774832` (tmux `g1steady`) continues and is recorded as superseded.
+- **G1 steady on `7774832` (superseded run) ended:** fail — one draw the core failed in each of combinatorial,
+  site_weighted_activity and two_site_groups (`runs/g1_steady_nm2.log`). The floor run on `9a30169` already passes
+  combinatorial; it is still running.
+
+## 2026-12-27 per-lane step control (G5 batch, owner option 1); replacement program started
+
+- **Per-lane step control** (`perlane.rs`, `cd95469`; review fixes `8084057`; Newton save/branchless `08a070d`):
+  every lane of a batch without step recording is bit for bit its set alone (`tests/lane_independence.rs`, 8352
+  lanes; `newton_paths` `four_lanes_are_their_sets_alone`); one-lane, sensitivity and Jacobian bits unchanged
+  (golden hashes split by width, the one-lane hashes equal to `e79f747`'s). Review at high found two defects
+  (all-lanes-failed error text, pre-equilibration trigger check per lane), fixed with tests that fail before.
+- **Keep criterion not met so far**: single pinned runs of G1 default-start batched jobs, per-lane / shared:
+  distributive 6.78 / 5.50 s, combinatorial 20.1 / 17.9 s, primed_site 19.9 / 17.7 s (`08a070d`); the first build
+  (`cd95469`) took 1528 / 1411 s per pass vs shared 1248 / 1367 s (noisy machine). Profile: tape and solve work equal,
+  the per-lane Newton bookkeeping is the difference, spread thin; per-lane dense 1/2-state paths gained nothing and
+  were dropped. Full 3-round measurement on `08a070d` running (tmux `perlane`, `runs/perlane_keep/`, CPU 45); the
+  result goes to the owner (ACCEPTANCE: not kept or dropped silently). G1/G5 reruns wait for that decision.
+- **Replacement program** (owner decision): `docs/PHOSKINTIME_REPLACEMENT.md` (`c3a2e3d` survey, `c3b7ddc` full
+  replacement), plan approved; owner: PhosKinTime working branch, no PR until the core is released; ports exact, as
+  SIMD/AVX2 Rust crates; libroadrunner/AMICI test-only references. ACCEPTANCE section R (`7502f05`): parity classes,
+  references, oracle freeze, first items. Workers started in worktrees: B0 binding split + call control, X1 SBML
+  writer (first increment), A2 `pkt-wasm` engine (first increment).
