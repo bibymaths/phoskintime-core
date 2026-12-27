@@ -7,12 +7,14 @@
 //! - [`problem::Problem::jacobian_auto`]: the residuals with their Jacobian from forward sensitivities.
 //!
 //! The format, the residuals, the priors (correlated ones included) and the handling of PEtab conditions are
-//! specified in [`problem`].
+//! specified in [`problem`]; each prior's density (PEtab v1 as petab 0.11 implements it), its least-squares rows,
+//! gradient and Hessian in [`prior`].
 //!
 //! # In the workspace
 //!
-//! Uses `pkt-model`, `pkt-kernels` and `pkt-sim` (compilation, simulation, sensitivities). Used by `pkt-fit` and the
-//! facade `phoskintime-core` (library `pktcore`), which re-exports the module. No cargo features.
+//! Uses `pkt-model`, `pkt-kernels` and `pkt-sim` (compilation, simulation, sensitivities) and `libm` (the priors).
+//! Used by `pkt-fit` and the facade `phoskintime-core` (library `pktcore`), which re-exports the module. No cargo
+//! features.
 
 pub mod prior;
 pub mod problem;
