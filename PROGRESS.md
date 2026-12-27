@@ -647,3 +647,18 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
 - None open. Owner decisions 2026-12-23 (in `ACCEPTANCE.md`): reference PhosKinTime v0.7.4 (aed9450); G1
   reference tolerance unchanged (G1 fails stand, so the core cannot be proposed while G1 fails); FD noise floor
   <= 1e-6 allowed in the G2 Jacobian check; G3 on k1s10 and k1.
+
+## 2026-12-27 workstreams W2, W4, W5 (not kept; branches left for the record, not pushed)
+
+- W3 merged (`363ee1c`): measured again on develop `5cf89c1` + W3, forced alignment, tf, threads 1, CPU 13, 5
+  interleaved runs, old defaults: 13.68 → 12.81 s (−6.4%); x, cost, Jacobian and residual counts identical on tf,
+  k1s10, k1, k1_combinatorial (secant 0 / Newton 1e-3 and secant 2 / Newton 3e-2). JIT and interpreter suites pass.
+- W2 f32 tangents (`w2-f32-feasibility`): accuracy holds for f32 operands/results with f64 stage sums (G2 worst
+  non-floor column 1.8e-7 on tf θ_start, fits' best within 7e-13, 20/20), but a real 8-lane f32 register file was
+  1.13× (k1s10) / 1.24× (tf) slower per Jacobian than today's f64 JIT; the stage tapes are 14% / 22% of a Jacobian,
+  so an f32 JIT could save at most 7% / 11%. Not pursued.
+- W4 batched forward runs with per-lane step control (`w4-batched-forward`, design in its docs/BATCHED_FORWARD.md):
+  lanes bit-identical to solo runs (800 test batches, 912 real lanes), but 1.04–1.25× over 8 solo runs, ~0% of a
+  fit; bound 2.2–2.3× per forward run gives ≤12–18% of a fit for an estimated 28–40 h. Not built.
+- W5: tf's 59 estimated parameters all enter the ODE rates; none is an observation scale/offset/noise parameter,
+  so hierarchical optimisation does not apply.
