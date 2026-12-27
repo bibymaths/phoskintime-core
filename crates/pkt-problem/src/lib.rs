@@ -15,3 +15,4 @@
 //! facade `phoskintime-core` (library `pktcore`), which re-exports the module. No cargo features.
 
 pub mod problem;
+mod pyjson;

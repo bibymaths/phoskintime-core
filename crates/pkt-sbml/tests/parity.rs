@@ -161,3 +161,13 @@ fn constructs_the_format_cannot_express_are_refused_by_name() {
     let l1 = r#"<sbml xmlns="http://www.sbml.org/sbml/level1" level="1" version="2"><model/></sbml>"#;
     assert!(refused(l1).contains("Levels 2 and 3"));
 }
+
+/// An unbounded parameter: the importer writes Python's `Infinity` (the exporter's bytes), and the problem loads.
+#[test]
+fn a_problem_with_infinite_bounds_loads() {
+    for name in ["petab_a", "petab_b"] {
+        let text = fixture(&format!("{name}.expected.json"));
+        assert!(text.contains("-Infinity"), "{name}");
+        pkt_problem::problem::Problem::from_json(&text).unwrap_or_else(|e| panic!("{name}: {e}"));
+    }
+}

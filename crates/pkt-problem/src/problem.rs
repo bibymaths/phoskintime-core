@@ -332,7 +332,7 @@ impl Problem {
     /// the format, names something that does not exist or asks for something the core does not implement; errors
     /// of compiling the model are passed on.
     pub fn from_json(text: &str) -> Result<Problem, CoreError> {
-        let p: ProblemJson = serde_json::from_str(text).map_err(|e| CoreError::Invalid(format!("problem JSON: {e}")))?;
+        let p: ProblemJson = crate::pyjson::from_str(text).map_err(|e| CoreError::Invalid(format!("problem JSON: {e}")))?;
         if p.format != FORMAT {
             return Err(CoreError::Invalid(format!("problem format '{}', expected '{FORMAT}'", p.format)));
         }
