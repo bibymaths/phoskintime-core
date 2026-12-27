@@ -338,3 +338,40 @@ earlier measurement stays on record.
     kept or dropped silently.
   - Then rerun: G1 (conformance, default start, steady_state_all: batched results change) and G5 (every part), on
     the new binary; their earlier result files stay as recorded and are superseded.
+
+## R — replacement of the sbmlsim family and the rest of PhosKinTime (owner decision 2026-12-27)
+
+Scope and items: `docs/PHOSKINTIME_REPLACEMENT.md`. Written before any code of these items and before any
+measurement of them. Tolerances of G1-G5 are unchanged; items reuse them.
+
+- **Parity classes** (every item names its class; an item passes only when every check of its class passes):
+  - E exact: names, order, counts, index arrays, refusal cases and messages, JSON/TOML records, run-file columns.
+  - B bytes: written documents (SBML, core model and problem JSON, PEtab tables, SED-ML, manifests) byte-identical to
+    the reference; where a third-party serialiser fixes the layout, canonical-XML equality, accepted per format by
+    the owner before it is used. Time stamps and tool versions are injected, not compared.
+  - N numeric: values 1e-6 relative to the reference (owner), solver 1e-10, Jacobian and sensitivities 1e-5,
+    Laplace covariance 1e-4, MCMC means within 2 Monte-Carlo standard errors (G1-G3 rules).
+  - S statistical: anything drawn from a new random stream (G3 rule: within its own Monte-Carlo error).
+  - V visual: plots and UI; the plotted data are checked as E or N, looks are reviewed, not gated.
+- **References**: PhosKinTime v0.7.4 (`.ref-env-074`) and, for v0.8 features, a v0.8.x reference environment (to be
+  built, its commit recorded here before use); sbmlsim 0.84.0, sbmlsim-core 0.99.0, sbmlutils 0.28.0 (sbmlsim-web
+  0.16.0 inside) kept in a reference environment after PhosKinTime drops them; libSBML, libroadrunner, AMICI as
+  test-only references in `gates/`, never runtime or package dependencies.
+- **Oracle freeze**: before a PhosKinTime Python path is replaced, its outputs on invented fixtures (in git) and on
+  the G2/G3 data sets (under `runs/`, never in git) are recorded with the command, commit and environment.
+- **B0 binding split** (no behaviour change): `crates/pkt-py` split into one module per area with its own
+  registration; every Python test passes and every bound function gives the same bits before and after (a hash of
+  the outputs of `python/tests` and of a fixed call list on the invented fixtures). Progress and cancel: a cancelled
+  call raises `phoskintime_core.Cancelled` and leaves no result marked complete; a progress callback sees
+  monotonically non-decreasing counts ending at the total; results do not depend on whether callbacks are given.
+- **X1 SBML writer, first increment** (core model `phoskintime-core-model/1` to SBML Level 3 Version 2 core):
+  - E: write then read back with `pkt-sbml` gives the identical core model document (every invented fixture in
+    `tests/fixtures`, every model the G1/G2 gates export, every SBML Test Suite 3.5.0 case `pkt-sbml` reads).
+  - Validity: libSBML (test-only, the reference environment) reports 0 errors in every consistency category except
+    units on every written file; units are checked when the writer emits them.
+  - N: libroadrunner trajectories of the written file equal those of the source SBML at the G1 rule.
+- **A2 wasm engine, first increment** (`pkt-wasm`: load a core model, simulate):
+  - N: Node results of the wasm build (simd128 f64x2 and scalar) equal the native core within G1's rule on the G1
+    conformance cases and the G1 default-start draws; the two wasm builds agree bit for bit with each other where the
+    native portable build does (G5's builds rule).
+  - Timing is reported as measured, never assumed.
