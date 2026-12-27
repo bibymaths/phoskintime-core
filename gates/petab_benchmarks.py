@@ -11,7 +11,8 @@ fractions of the bounds and times only: no measurements, parameter names or valu
 Core side: `pktcore-fit import`, then `pktcore-fit eval --rtol 1e-10 --atol 1e-10 --simulations .. --gradient`.
 Reference side: one libroadrunner model per simulation condition (rtol = atol = 1e-12, CVODE, stiff), the SBML
 edited with libsbml to carry the parameter values and the condition's overrides (their initial assignments
-removed); pre-equilibration to max |dy/dt| <= 1e-10, the state carried over except where the condition sets it;
+removed); pre-equilibration to a steady state at the reference's precision (`Reference.steady`), the state
+carried over except where the condition sets it;
 observables and noise from the formulas parsed by the petab library; the likelihood by the library's
 `calculate_single_llh`, row by row (at the nominal parameters also checked against `calculate_llh` where that
 function can evaluate the noise formulas). Objective priors, which the library's likelihood does not hold, are
@@ -49,7 +50,8 @@ SIM_REL, SIM_ABS = 1e-6, 1e-10
 NLL_REL = 1e-6
 GRAD_REL, GRAD_FLOOR = 1e-5, 1e-12
 FD_AGREE, FD_HALVINGS = 1e-7, 20
-STEADY_RATE = 1e-10
+STEADY_TOL = 1e-12
+POLISH_FROM = 1e-6
 LIMIT_SECONDS = 7200.0
 
 
@@ -59,6 +61,14 @@ class RefError(Exception):
 
 class RefTimeout(Exception):
     pass
+
+
+class HarnessLimit(Exception):
+    """Something the problem has that this harness does not implement."""
+
+
+class HarnessDefect(Exception):
+    """The harness disagrees with itself: the run stops, no problem is marked."""
 
 
 def scalar(v):
@@ -168,7 +178,7 @@ def load_v2(d):
     spec = Spec()
     y = yaml_of(d)
     if len(y["model_files"]) != 1:
-        raise RefError("v2 problem with several models")
+        raise HarnessLimit("a v2 problem with several models")
     spec.sbml = d / next(iter(y["model_files"].values()))["location"]
 
     def table(key):
@@ -192,7 +202,7 @@ def load_v2(d):
         elif v.is_Symbol:
             value = v.name
         else:
-            raise RefError("v2 condition with an expression as target value (not in this harness)")
+            raise HarnessLimit("a v2 condition with an expression as target value")
         conds.setdefault(r["conditionId"], {})[r["targetId"]] = value
     periods = {}
     for _, r in table("experiment_files").iterrows():
@@ -217,7 +227,7 @@ def load_v2(d):
                 if -math.inf in merged:
                     pre = merged.pop(-math.inf)
                 if list(merged) != [0.0]:
-                    raise RefError("v2 experiment with periods other than one at time 0 (not in this harness)")
+                    raise HarnessLimit("a v2 experiment with periods other than one at time 0")
                 main = merged[0.0]
             spec.experiments[eid] = (pre, main)
         spec.rows.append(dict(
@@ -251,8 +261,8 @@ class Reference:
         self.compartments = {c.getId() for c in m.getListOfCompartments()}
         self.parameters = {p.getId() for p in m.getListOfParameters()}
         self.reactions = {r.getId() for r in m.getListOfReactions()}
-        self.rate_vars = [r.getVariable() for r in m.getListOfRules() if r.isRate()]
         self.sim_seconds = 0.0
+        self.steady_residual = None  # the largest accepted scaled residual of a steady state
         # the symbols of the formulas that are read from the simulation
         sbml_ids = set(self.species) | self.compartments | self.parameters | self.reactions
         self.compiled = {}
@@ -323,17 +333,81 @@ class Reference:
         integ.setValue("variable_step_size", False)
         return rr
 
+    def state_ids(self, rr):
+        """The state variables, in the order of `getRatesOfChange` (amounts of species, rate-rule variables)."""
+        return [rr.model.getStateVectorId(k) for k in range(len(rr.getRatesOfChange()))]
+
     def steady(self, rr):
-        """Integrate until max |dy/dt| <= STEADY_RATE."""
-        t, t1 = 0.0, 10.0
+        """Bring `rr` to a steady state at the reference's precision: integrate by decades, Newton-polish once
+        near, accept when max |dy_i/dt| / max(|y_i|, 1) <= 1e-12 and a tenfold longer integration moves no state
+        by more than 1e-12 of max(|y_i|, 1)."""
+        ids = self.state_ids(rr)
+        if not ids:
+            return
+
+        def get():
+            return np.array([rr.getValue(i) for i in ids])
+
+        def put(y):
+            for i, v in zip(ids, y):
+                rr.setValue(i, float(v))
+
+        def rate():
+            return np.array(rr.getRatesOfChange(), dtype=float)
+
+        def residual(y, f):
+            return float(np.max(np.abs(f) / np.maximum(np.abs(y), 1.0)))
+
+        def polish():
+            """Newton in the column space of the Jacobian, which keeps the conservation laws."""
+            y = get()
+            best = (residual(y, rate()), y)
+            for _ in range(10):
+                if best[0] <= 0.01 * STEADY_TOL:
+                    break
+                y = best[1]
+                put(y)
+                f = rate()
+                jac = np.empty((len(ids), len(ids)))
+                for k in range(len(ids)):
+                    h = 6e-6 * max(abs(y[k]), 1e-3)
+                    d = np.zeros(len(ids))
+                    d[k] = h
+                    put(y + d)
+                    hi = rate()
+                    put(y - d)
+                    jac[:, k] = (hi - rate()) / (2.0 * h)
+                u, sv, _ = np.linalg.svd(jac)
+                u = u[:, sv > 1e-12 * sv[0]] if sv[0] > 0 else u[:, :0]
+                z = np.linalg.lstsq(jac @ u, -f, rcond=None)[0]
+                new = y + u @ z
+                put(new)
+                r = residual(new, rate())
+                if not r < best[0]:
+                    break
+                best = (r, new)
+            put(best[1])
+            return best
+
+        t, t1, last = 0.0, 10.0, math.inf
         while t1 <= 1e14:
-            if len(rr.model.getStateVector()) == 0:
-                return
             rr.simulate(times=[t, t1])
-            if np.max(np.abs(rr.model.getStateVectorRate())) <= STEADY_RATE:
-                return
+            y = get()
+            last = residual(y, rate())
+            if last <= POLISH_FROM:
+                last, z = polish()
+                # a root elsewhere than where the integration is going is not this steady state
+                near = np.max(np.abs(z - y) / np.maximum(np.abs(y), 1.0)) <= POLISH_FROM
+                if near and last <= STEADY_TOL:
+                    rr.simulate(times=[t1, 10.0 * t1])
+                    moved = np.max(np.abs(get() - z) / np.maximum(np.abs(z), 1.0))
+                    put(z)
+                    if moved <= STEADY_TOL:
+                        self.steady_residual = max(last, self.steady_residual or 0.0)
+                        return
+                put(y)
             t, t1 = t1, t1 * 10.0
-        raise RefError("no steady state: max |dy/dt| stays above 1e-10")
+        raise RefError(f"no steady state at the reference's precision (scaled residual {last:.3g})")
 
     def experiment(self, key, values, times):
         """The needed symbols at `times` (inf: the steady state) of experiment `key`: name -> array."""
@@ -344,8 +418,7 @@ class Reference:
             t0 = time.perf_counter()
             self.steady(rr)
             self.sim_seconds += time.perf_counter() - t0
-            ids = list(rr.model.getFloatingSpeciesIds()) + [v for v in self.rate_vars if v not in self.species]
-            state = {i: rr.getValue(i) for i in ids}
+            state = {i: rr.getValue(i) for i in self.state_ids(rr)}
         rr = self.model(values, over)
         if state is not None:
             for i, v in state.items():
@@ -433,7 +506,7 @@ class Reference:
             elif kind in ("uniform", "parameterScaleUniform"):
                 total += math.log(b - a)
             else:
-                raise RefError("an objective prior this harness does not evaluate")
+                raise HarnessLimit("an objective prior of another kind than normal or uniform")
         return float(total)
 
     def nll(self, theta):
@@ -534,137 +607,221 @@ def check_of(fraction, **more):
     return dict(passed=bool(fraction <= 1.0), worst_fraction=float(fraction), **more)
 
 
+def failed_check(note, **more):
+    return dict(passed=False, worst_fraction=None, note=note, **more)
+
+
+def nan_of(v):
+    """The core writes a value that is not finite as JSON null."""
+    return math.nan if v is None else float(v)
+
+
+def panic_message(stderr):
+    """(panicked, the message) of a failed core run."""
+    lines = stderr.strip().splitlines()
+    at = next((i for i, x in enumerate(lines) if "panicked at" in x), None)
+    msg = " ".join(lines[at + 1:at + 2] if at is not None else lines[-1:])
+    return at is not None, msg.removeprefix("pktcore-fit: ")
+
+
+def import_failure(rec, returncode, stderr, d, ids):
+    """A refusal by name (the program's own exit) is `not tested`; anything else is a crash of the core."""
+    panicked, msg = panic_message(stderr)
+    if returncode == 2 and not panicked:
+        rec["blocker"] = "core import refuses: " + clean(stderr.strip().removeprefix("pktcore-fit: "), d, ids)
+    else:
+        rec["checks"]["core"] = failed_check("core crashed on import: " + clean(msg, d, ids))
+
+
+def eval_failure(rec, stderr, d, ids):
+    panicked, msg = panic_message(stderr)
+    if msg.startswith("problem:") or "Unsupported" in msg:
+        rec["blocker"] = "core refuses the problem: " + clean(msg, d, ids)
+    elif "SolveFailed" in msg or not panicked or msg.startswith(("evaluate:", "jacobian:")):
+        rec["checks"]["core"] = failed_check("core fails to simulate: " + clean(msg, d, ids))
+    else:
+        rec["checks"]["core"] = failed_check("core crashed: " + clean(msg, d, ids))
+
+
+def rows_mismatch(sims, spec):
+    """What differs between the core's measurement rows and the reference's, or None."""
+    if len(sims) != len(spec.rows):
+        return "count"
+    # one condition that sets nothing and no pre-equilibration: the core's problem has no conditions
+    trivial = len(spec.experiments) == 1 and all(pre is None and not over for pre, over in spec.experiments.values())
+    for c, row in zip(sims, spec.rows):
+        if c["observable"] != row["observable"]:
+            return "observable"
+        if not (c["time"] == row["time"] or (c["time"] is None and math.isinf(row["time"]))):
+            return "time"
+        got = (c["condition"], c["preequilibration"])
+        if got != (row["condition"], row["preequilibration"]) and not (trivial and got == (None, None)):
+            return "condition"
+    return None
+
+
 def one(pid, version, d, work, core, limit):
-    """One problem and version: the record of the result file, and the core's (nll, gradient) for v1 == v2."""
-    rec = dict(id=pid, version=version, outcome="not tested", reason=None, checks={}, core_seconds=None,
+    """One problem and version: its record, not yet decided, and the core's (nll, gradient) for v1 == v2."""
+    rec = dict(id=pid, version=version, outcome=None, reason=None, blocker=None, checks={}, core_seconds=None,
                reference_seconds=None)
     work.mkdir(parents=True, exist_ok=True)
     ids = identifiers(d)
     pj = work / "problem.json"
     pj.unlink(missing_ok=True)
-    r, _ = run_core(core, ["import", str(d), str(pj)])
+    try:
+        r, _ = run_core(core, ["import", str(d), str(pj)])
+    except subprocess.TimeoutExpired:
+        rec["checks"]["core"] = failed_check("core import did not finish in 2 h")
+        return rec, None
     if r.returncode != 0:
-        msg = r.stderr.strip()
-        msg = msg.removeprefix("pktcore-fit: ")
-        rec["reason"] = "core import refuses: " + clean(msg, d, ids)
+        import_failure(rec, r.returncode, r.stderr, d, ids)
         return rec, None
     simf = work / "simulations.json"
     simf.unlink(missing_ok=True)
-    r, _ = run_core(core, ["eval", str(pj), "--rtol", str(CORE_TOL), "--atol", str(CORE_TOL),
-                           "--simulations", str(simf), "--gradient"])
+    try:
+        r, _ = run_core(core, ["eval", str(pj), "--rtol", str(CORE_TOL), "--atol", str(CORE_TOL),
+                               "--simulations", str(simf), "--gradient"])
+    except subprocess.TimeoutExpired:
+        rec["checks"]["core"] = failed_check("core evaluation did not finish in 2 h")
+        return rec, None
     (work / "core_eval.txt").write_text(r.stdout + r.stderr)
     if r.returncode != 0:
-        lines = r.stderr.strip().splitlines()
-        at = next((i for i, x in enumerate(lines) if "panicked at" in x), None)
-        msg = " ".join(lines[at + 1:at + 2] if at is not None else lines[-1:]).removeprefix("pktcore-fit: ")
-        if msg.startswith("problem:") or "Unsupported" in msg:
-            rec["reason"] = "core refuses the problem: " + clean(msg, d, ids)
-        else:
-            rec["outcome"] = "differs"
-            rec["reason"] = "core fails to simulate: " + clean(msg, d, ids)
+        eval_failure(rec, r.stderr, d, ids)
         return rec, None
     out = [json.loads(x) for x in r.stdout.splitlines() if x.startswith("{")]
     ev, grad = out[0], out[1]
     sims = json.loads(simf.read_text())
     rec["core_seconds"] = grad["gradient_seconds"]
-    core_values = (ev["nll"], dict(zip(grad["ids"], grad["gradient"])))
+    core_values = (nan_of(ev["nll"]), {i: nan_of(v) for i, v in zip(grad["ids"], grad["gradient"])})
 
+    def why(e):
+        if isinstance(e, RefTimeout):
+            return "reference did not finish in 2 h"
+        if isinstance(e, HarnessLimit):
+            return "harness: " + clean(e, d, ids)
+        return f"reference cannot run it: {type(e).__name__}: " + clean(e, d, ids)
+
+    ref = None
     try:
         spec = (load_v1 if version == "v1" else load_v2)(d)
+        differ = rows_mismatch(sims, spec)
+        if differ:
+            rec["checks"]["rows"] = failed_check(f"core and reference measurement rows differ: {differ}")
+            return rec, core_values
         ref = Reference(spec, time.monotonic() + limit)
         est = [p for p, q in spec.params.items() if q["estimate"]]
         theta = {p: to_scale(spec.params[p]["nominal"], spec.params[p]["scale"]) for p in est}
-        ref.sim_seconds = 0.0
         sim, sigma = ref.run(theta)
         rec["reference_seconds"] = ref.sim_seconds
+        if ref.steady_residual is not None:
+            rec["reference_steady_residual"] = ref.steady_residual
+
+        # simulated observables, per observable and condition
+        groups = {}
+        for i, row in enumerate(spec.rows):
+            groups.setdefault((row["observable"], row["key"]), []).append(i)
+        h = np.array([nan_of(c["simulation"]) for c in sims])
+        if not np.all(np.isfinite(h)):
+            rec["checks"]["simulations"] = failed_check("core returned NaN")
+        else:
+            worst = 0.0
+            for idx in groups.values():
+                bound = SIM_REL * np.max(np.abs(sim[idx])) + SIM_ABS
+                worst = max(worst, np.max(np.abs(h[idx] - sim[idx])) / bound)
+            rec["checks"]["simulations"] = check_of(worst, rows=len(sims), groups=len(groups))
+
         nll = ref.nll_of(theta, sim, sigma)
         table = ref.library_table_nll(sim)
         if table is not None and all(q["prior"] is None for q in spec.params.values()):
             if not abs(table - nll) <= 1e-9 * abs(nll):
-                raise RefError("the harness's row sum differs from the library's calculate_llh")
+                raise HarnessDefect(f"{pid} {version}: the row sum differs from the library's calculate_llh")
             rec["library_table_llh_agrees"] = True
-
-        # simulated observables, per observable and condition
-        if len(sims) != len(spec.rows):
-            raise RefError("core and reference count different measurement rows")
-        groups = {}
-        for i, (c, row) in enumerate(zip(sims, spec.rows)):
-            if c["observable"] != row["observable"] or (c["time"] is not None and c["time"] != row["time"]):
-                raise RefError("core and reference measurement rows are not in the same order")
-            groups.setdefault((row["observable"], row["key"]), []).append(i)
-        h = np.array([c["simulation"] if c["simulation"] is not None else math.nan for c in sims], dtype=float)
-        worst = 0.0
-        for idx in groups.values():
-            bound = SIM_REL * np.max(np.abs(sim[idx])) + SIM_ABS
-            diff = np.max(np.abs(h[idx] - sim[idx]))
-            worst = max(worst, diff / bound if math.isfinite(diff) else math.inf)
-        rec["checks"]["simulations"] = check_of(worst, rows=len(sims), groups=len(groups))
-
-        core_nll = math.nan if ev["nll"] is None else ev["nll"]
-        frac = abs(core_nll - nll) / (NLL_REL * max(abs(nll), 1e-300))
-        rec["checks"]["nll"] = check_of(frac if math.isfinite(frac) else math.inf)
-
-        order = grad["ids"]
-        if sorted(order) != sorted(est):
-            rec["checks"]["gradient"] = dict(passed=False, worst_fraction=None, note="estimated parameter sets differ")
+        if not math.isfinite(core_values[0]):
+            rec["checks"]["nll"] = failed_check("core returned NaN")
         else:
+            rec["checks"]["nll"] = check_of(abs(core_values[0] - nll) / (NLL_REL * max(abs(nll), 1e-300)))
+        (work / "reference.json").write_text(json.dumps(dict(nll=nll, simulation=sim.tolist())))
+    except HarnessDefect:
+        raise
+    except Exception as e:  # the reference cannot run it: recorded
+        rec["blocker"] = why(e)
+        return rec, core_values
+
+    # the gradient: a failure here keeps the checks made above
+    order = grad["ids"]
+    g = np.array([core_values[1][i] for i in order])
+    if sorted(order) != sorted(est):
+        rec["checks"]["gradient"] = failed_check("estimated parameter sets differ")
+    elif not np.all(np.isfinite(g)):
+        rec["checks"]["gradient"] = failed_check("core returned NaN")
+    else:
+        try:
             fd, info = ref.gradient(theta, order)
-            g = np.array([math.nan if v is None else v for v in grad["gradient"]], dtype=float)
+        except Exception as e:
+            rec["checks"]["gradient"] = failed_check("reference gradient failed: " + why(e), fd_converged=False)
+        else:
             frac = float(np.linalg.norm(g - fd) / (GRAD_REL * max(np.linalg.norm(fd), GRAD_FLOOR)))
-            frac = frac if math.isfinite(frac) else math.inf
-            entry = check_of(frac, fd_converged=info["converged"], fd_halvings=info["halvings"],
-                             fd_smallest_change=info["smallest_change"], held_scale_rows=grad["held_scale_rows"])
+            entry = check_of(frac if math.isfinite(frac) else math.inf, fd_converged=info["converged"],
+                             fd_halvings=info["halvings"], fd_smallest_change=info["smallest_change"],
+                             held_scale_rows=grad["held_scale_rows"])
             entry["passed"] = entry["passed"] and info["converged"]
             rec["checks"]["gradient"] = entry
-        (work / "reference.json").write_text(json.dumps(dict(nll=nll, simulation=sim.tolist())))
-    except RefTimeout:
-        rec["reason"] = "reference did not finish in 2 h"
-        return rec, core_values
-    except Exception as e:  # the reference cannot run it: recorded
-        rec["reason"] = f"reference cannot run it: {type(e).__name__}: " + clean(e, d, ids)
-        return rec, core_values
-    decide(rec)
     return rec, core_values
 
 
 NAMES = dict(simulations="simulated observables", nll="negative log-likelihood", gradient="gradient",
-             v1_v2_nll="v1/v2 negative log-likelihood", v1_v2_gradient="v1/v2 gradient")
+             v1_v2_nll="v1/v2 negative log-likelihood", v1_v2_gradient="v1/v2 gradient",
+             rows="measurement rows", core="core")
 
 
-def decide(rec):
-    failed = [(k, c) for k, c in rec["checks"].items() if not c["passed"]]
-    rec["outcome"] = "differs" if failed else "verified"
+def decide(rec, pair):
+    """The outcome, once, from every check made. `pair`: the problem also has a second version, whose agreement
+    is then required. A failed check: `differs`. `verified` only with every required check present and passed."""
+    required = {"simulations", "nll", "gradient"} | ({"v1_v2_nll", "v1_v2_gradient"} if pair else set())
+    blocker = rec.pop("blocker")
     worst = lambda kc: math.inf if kc[1]["worst_fraction"] is None else kc[1]["worst_fraction"]
+    failed = [(k, c) for k, c in rec["checks"].items() if not c["passed"]]
     if failed:
         parts = []
         for k, c in sorted(failed, key=worst, reverse=True):
             text = f"{NAMES[k]}: {c.get('note') or format(c['worst_fraction'], '.3g') + ' of the bound'}"
-            if k == "gradient" and c.get("fd_converged") is False:
+            if k == "gradient" and c.get("fd_converged") is False and not c.get("note"):
                 text += " (reference difference not converged)"
             parts.append(text)
-        rec["reason"] = "; ".join(parts)
-    else:
+        rec["outcome"], rec["reason"] = "differs", "; ".join(parts + ([blocker] if blocker else []))
+    elif required <= set(rec["checks"]):
         k, c = max(rec["checks"].items(), key=worst)
-        rec["reason"] = f"worst {NAMES[k]}: {c['worst_fraction']:.3g} of the bound"
+        rec["outcome"], rec["reason"] = "verified", f"worst {NAMES[k]}: {c['worst_fraction']:.3g} of the bound"
+    elif blocker:
+        rec["outcome"], rec["reason"] = "not tested", blocker
+    else:  # it ran and only the other version's agreement is missing
+        rec["outcome"] = "differs"
+        rec["reason"] = "v1/v2 agreement not checked (the core did not run the other version)"
 
 
 def same_problem(a, b):
     """The v1/v2 checks from the core's (nll, gradient) of both; a v2 id may carry a scale prefix."""
     nll_a, ga = a
     nll_b, gb = b
-    frac = abs(nll_b - nll_a) / (NLL_REL * max(abs(nll_a), 1e-300))
-    out = dict(v1_v2_nll=check_of(frac))
+    if math.isfinite(nll_a) and math.isfinite(nll_b):
+        out = dict(v1_v2_nll=check_of(abs(nll_b - nll_a) / (NLL_REL * max(abs(nll_a), 1e-300))))
+    else:
+        out = dict(v1_v2_nll=failed_check("core returned NaN"))
 
     def key(i):
         return re.sub(r"^log(10)?_", "", i)
 
     ka, kb = {key(i): v for i, v in ga.items()}, {key(i): v for i, v in gb.items()}
     if set(ka) != set(kb) or len(ka) != len(ga) or len(kb) != len(gb):
-        out["v1_v2_gradient"] = dict(passed=False, worst_fraction=None, note="estimated parameters do not match")
+        out["v1_v2_gradient"] = failed_check("estimated parameters do not match")
     else:
         x = np.array([ka[i] for i in sorted(ka)])
         y = np.array([kb[i] for i in sorted(ka)])
-        out["v1_v2_gradient"] = check_of(float(np.linalg.norm(y - x) / (GRAD_REL * max(np.linalg.norm(x), GRAD_FLOOR))))
+        if np.all(np.isfinite(x)) and np.all(np.isfinite(y)):
+            frac = float(np.linalg.norm(y - x) / (GRAD_REL * max(np.linalg.norm(x), GRAD_FLOOR)))
+            out["v1_v2_gradient"] = check_of(frac)
+        else:
+            out["v1_v2_gradient"] = failed_check("core returned NaN")
     return out
 
 
@@ -673,6 +830,13 @@ def same_problem(a, b):
 
 def seconds(v):
     return "-" if v is None else f"{v:.3g} s"
+
+
+NOTES = {
+    "Chen_MSB2009": "`Chen_MSB2009`: an open upstream issue reports errors in its measurement table "
+                    "(https://github.com/PEtab-dev/petab-benchmark-problems/issues/175). That is separate from any "
+                    "simulation difference.",
+}
 
 
 def document(result):
@@ -689,7 +853,8 @@ def document(result):
         f"{result['reference']['petab']} formulas and likelihood.",
         f"- Core: commit `{result['core_commit']}`, rtol = atol = 1e-10, at the nominal parameters.",
         "- Rules and outcomes: ACCEPTANCE.md, R-PB. Result file: `gates/results/petab_benchmarks.json`.",
-        "- Harness review: R-PB asks for it before the first run; these results were made before that review.",
+        "- Harness review (R-PB): the first run was made before it and is not cited; these results are a rerun "
+        "with the review's findings fixed.",
         "- Commands:",
         "",
         "      cargo build --release -p pkt-cli --bin pktcore-fit",
@@ -715,6 +880,9 @@ def document(result):
             pid, v["v1"]["outcome"], v["v2"]["outcome"] if "v2" in v else "-",
             join(lambda r: r["reason"].replace("|", "\\|").replace("<", "&lt;")),
             join(lambda r: seconds(r["core_seconds"])), join(lambda r: seconds(r["reference_seconds"]))]) + " |")
+    notes = [NOTES[pid] for pid in by_id if pid in NOTES]
+    if notes:
+        lines += ["", "## Notes", ""] + [f"- {n}" for n in notes]
     return "\n".join(lines) + "\n"
 
 
@@ -731,15 +899,111 @@ def head_of(repo):
     return head
 
 
+def self_check():
+    """Invented cases for the outcome rules, the row comparison, the core's failures and the steady state."""
+    ok = dict(passed=True, worst_fraction=0.5)
+
+    def run(checks, blocker=None, pair=False):
+        rec = dict(checks=checks, blocker=blocker)
+        decide(rec, pair)
+        return rec["outcome"], rec["reason"]
+
+    three = dict(simulations=ok, nll=ok, gradient=ok)
+    assert run(dict(three))[0] == "verified"
+    assert run(dict(three), pair=True)[0] == "differs"
+    assert run({}, "core import refuses: x") == ("not tested", "core import refuses: x")
+    assert run(dict(simulations=ok), "reference cannot run it: y") == ("not tested", "reference cannot run it: y")
+    assert run(dict(simulations=ok, v1_v2_nll=ok), "why", pair=True) == ("not tested", "why")
+    assert run(dict(simulations=ok, nll=ok, gradient=failed_check("reference gradient failed")))[0] == "differs"
+    assert run(dict(v1_v2_nll=failed_check("z")), "why", pair=True)[0] == "differs"
+
+    d, ids = Path("/nowhere"), set()
+    for code, err, want in ((2, "pktcore-fit: unsupported by x", None), (101, "thread 'main' panicked at a:1:\nboom",
+                            "core crashed on import"), (-11, "", "core crashed on import")):
+        rec = dict(checks={}, blocker=None)
+        import_failure(rec, code, err, d, ids)
+        assert (want is None and rec["blocker"] and not rec["checks"]) or rec["checks"]["core"]["note"].startswith(want)
+    for err, want in (("thread 'main' panicked at a:1:\nevaluate: SolveFailed { }", "core fails to simulate"),
+                      ("thread 'main' panicked at a:1:\nindex out of bounds", "core crashed")):
+        rec = dict(checks={}, blocker=None)
+        eval_failure(rec, err, d, ids)
+        assert rec["checks"]["core"]["note"].startswith(want)
+
+    spec = Spec()
+    spec.experiments = {(None, "a"): (None, {"u": 1.0}), ("p", "a"): ({}, {"u": 1.0})}
+    spec.rows = [dict(observable="o", time=1.0, condition="a", preequilibration="p")]
+    core_row = dict(observable="o", time=1.0, condition="a", preequilibration="p")
+    assert rows_mismatch([core_row], spec) is None
+    assert rows_mismatch([], spec) == "count"
+    for key, v in (("observable", "q"), ("time", 2.0), ("condition", "b"), ("preequilibration", None)):
+        assert rows_mismatch([{**core_row, key: v}], spec) == ("condition" if key == "preequilibration" else key)
+
+    assert math.isnan(same_problem((1.0, {"k": 1.0}), (1.0, {"k": 1.0}))["v1_v2_nll"]["worst_fraction"] * math.nan)
+    assert not same_problem((math.nan, {"k": math.nan}), (1.0, {"k": 1.0}))["v1_v2_gradient"]["passed"]
+
+    # A <-> B (k1 = 1000, k2 = 0.001 k1: stiff, A + B conserved), C' = 3 - C / 2 by a rate rule, from t = 0
+    def species(i, v):
+        return (f'<species id="{i}" compartment="c" initialConcentration="{v}" hasOnlySubstanceUnits="false" '
+                f'boundaryCondition="false" constant="false"/>')
+
+    def reaction(i, a, b, k):
+        return (f'<reaction id="{i}" reversible="false" fast="false"><listOfReactants><speciesReference species="{a}" '
+                f'stoichiometry="1" constant="true"/></listOfReactants><listOfProducts><speciesReference '
+                f'species="{b}" stoichiometry="1" constant="true"/></listOfProducts><kineticLaw><math '
+                f'xmlns="http://www.w3.org/1998/Math/MathML"><apply><times/><cn>{k}</cn><ci>{a}</ci></apply></math>'
+                f'</kineticLaw></reaction>')
+
+    sbml = ('<?xml version="1.0"?><sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1">'
+            '<model><listOfCompartments><compartment id="c" size="2" constant="true"/></listOfCompartments>'
+            f'<listOfSpecies>{species("A", 1)}{species("B", 0)}</listOfSpecies>'
+            '<listOfParameters><parameter id="C" value="1" constant="false"/></listOfParameters>'
+            '<listOfRules><rateRule variable="C"><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><minus/>'
+            '<cn>3</cn><apply><divide/><ci>C</ci><cn>2</cn></apply></apply></math></rateRule></listOfRules>'
+            f'<listOfReactions>{reaction("f", "A", "B", 1000)}{reaction("r", "B", "A", 1)}</listOfReactions>'
+            '</model></sbml>')
+    ref = Reference.__new__(Reference)
+    ref.steady_residual = None
+    rr = roadrunner.RoadRunner(sbml)
+    integ = rr.getIntegrator()
+    integ.setValue("relative_tolerance", REF_TOL)
+    integ.setValue("absolute_tolerance", REF_TOL)
+    integ.setValue("maximum_num_steps", 10**7)
+    ref.steady(rr)
+    got = [rr.getValue("[A]"), rr.getValue("[B]"), rr.getValue("C")]
+    assert np.allclose(got, [1 / 1001, 1000 / 1001, 6.0], rtol=1e-11, atol=1e-12), got
+    assert ref.steady_residual <= STEADY_TOL
+    # pre-equilibration at u = 1 (A' = u - 2 A: A = 1/2), then u = 4: A(t) = 2 - 3/2 exp(-2 t), and t = inf
+    spec = Spec()
+    spec.experiments = {("p", "s"): ({"u": 1.0}, {"u": 4.0})}
+    ref = Reference.__new__(Reference)
+    ref.spec, ref.doc = spec, libsbml.readSBMLFromString(
+        '<?xml version="1.0"?><sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1">'
+        '<model><listOfCompartments><compartment id="c" size="1" constant="true"/></listOfCompartments>'
+        f'<listOfSpecies>{species("A", 0)}</listOfSpecies>'
+        '<listOfParameters><parameter id="u" value="0" constant="true"/></listOfParameters>'
+        '<listOfRules><rateRule variable="A"><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><minus/>'
+        '<ci>u</ci><apply><times/><cn>2</cn><ci>A</ci></apply></apply></math></rateRule></listOfRules>'
+        '</model></sbml>')
+    ref.species, ref.parameters, ref.compartments = {"A": ref.doc.getModel().getSpecies("A")}, {"u"}, {"c"}
+    ref.need, ref.sim_seconds, ref.steady_residual = ["A"], 0.0, None
+    got = ref.experiment(("p", "s"), {}, [0.0, 1.0, math.inf])["A"]
+    assert np.allclose(got, [0.5, 2 - 1.5 * math.exp(-2.0), 2.0], rtol=1e-9, atol=1e-12), got
+    print("self-check ok")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--only", help="comma-separated problem ids")
+    ap.add_argument("--self-check", action="store_true", help="invented cases only; no collection needed")
     ap.add_argument("--core", type=Path, default=ROOT / "target" / "release" / "pktcore-fit")
     ap.add_argument("--out", type=Path, default=ROOT / "gates" / "results" / "petab_benchmarks.json")
     ap.add_argument("--doc", type=Path, default=ROOT / "docs" / "PETAB_BENCHMARKS.md")
     ap.add_argument("--work", type=Path, default=ROOT / "runs" / "petab_benchmarks")
     ap.add_argument("--limit", type=float, default=LIMIT_SECONDS, help="seconds of reference per problem")
     a = ap.parse_args()
+    if a.self_check:
+        self_check()
+        return
     base = os.environ.get("PKT_PETAB_BENCHMARKS")
     if not base:
         sys.exit("set PKT_PETAB_BENCHMARKS to the collection's checkout")
@@ -760,20 +1024,13 @@ def main():
             rec, values = one(p.name, version, d, a.work / f"{p.name}_{version}", a.core, a.limit)
             got[version] = (rec, values)
             records.append(rec)
-        if "v2" in got:
-            v1, v2 = got["v1"], got["v2"]
-            if v1[1] is not None and v2[1] is not None:
-                checks = same_problem(v1[1], v2[1])
-                for rec, _ in (v1, v2):
-                    if rec["checks"]:
-                        rec["checks"].update(checks)
-                        decide(rec)
-            else:
-                for rec, _ in (v1, v2):
-                    if rec["outcome"] == "verified":
-                        rec["outcome"] = "differs"
-                        rec["reason"] = "v1/v2 agreement not checked (the core did not run the other version)"
+        pair = "v2" in got
+        if pair and got["v1"][1] is not None and got["v2"][1] is not None:
+            checks = same_problem(got["v1"][1], got["v2"][1])
+            for rec, _ in got.values():
+                rec["checks"].update(checks)
         for rec, _ in got.values():
+            decide(rec, pair)
             print(f"{rec['id']} {rec['version']}: {rec['outcome']}: {rec['reason']}", flush=True)
     counts = {k: sum(r["outcome"] == k for r in records) for k in ("verified", "differs", "not tested")}
     result = dict(
