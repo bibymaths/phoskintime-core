@@ -452,9 +452,9 @@ class Reference:
         ... is the model state after all these updates have been applied." So what the pre-equilibration set on a
         constant is still set (petab 0.11 `petab/v2/converters.py`, line 100: "since the value set at the start
         persists"), and what it set on a state variable is not set again: the state reached is carried over, unless
-        the simulation period itself sets it. The spec evaluates initial assignments only at the first period; this
-        reference rebuilds the model for the second one, so an initial assignment of a non-state quantity that reads a
-        value the second period changes would be evaluated again."""
+        the simulation period itself sets it. The spec evaluates initial assignments at the first period only (section
+        "Initialization and parameter application"), so in the model rebuilt for the second one every non-state
+        quantity with an initial assignment is set to its value at the end of the first."""
         pre, over = self.spec.experiments[key]
         state = None
         if pre is not None:
@@ -464,7 +464,16 @@ class Reference:
             self.sim_seconds += time.perf_counter() - t0
             state = {i: rr.getValue(i) for i in self.state_ids(rr)}
             if self.spec.v2:
-                over = {k: v for k, v in over.items() if k in self.spec.own[key] or k not in state}
+                own = self.spec.own[key]
+                frozen = {}
+                for ia in self.doc.getModel().getListOfInitialAssignments():
+                    target = ia.getSymbol()
+                    if target in state or target in own:
+                        continue
+                    if target not in self.species and target not in self.compartments | self.parameters:
+                        raise HarnessLimit("initial assignments in later periods")  # a stoichiometry
+                    frozen[target] = float(rr.getValue(self.selection(target)))
+                over = {**frozen, **{k: v for k, v in over.items() if k in own or k not in state}}
         rr = self.model(values, over)
         if state is not None:
             for i, v in state.items():
@@ -1483,7 +1492,15 @@ def self_check():
     ref.spec.v2 = True
     ref.spec.experiments = {"x": ({"u": 1.0, "A": 5.0, "C": 7.0, "w": 3.0}, {"u": 4.0, "A": 5.0, "C": 7.0, "w": 3.0})}
     ref.spec.own = {"x": {"u": 4.0}}
+    # ... and an initial assignment (z = u) is not evaluated again when the second period changes u
+    ref.doc.getModel().createParameter().setId("z")
+    ref.doc.getModel().getParameter("z").setConstant(True)
+    ia = ref.doc.getModel().createInitialAssignment()
+    ia.setSymbol("z")
+    ia.setMath(libsbml.parseL3Formula("u"))
+    ref.parameters, ref.need = ref.parameters | {"z"}, [*ref.need, "z"]
     got = ref.experiment("x", {}, [0.0, math.inf])
+    assert np.allclose(got["z"], 1.0), got
     assert np.allclose(got["A"], [0.5, 2.0]) and np.allclose(got["C"], 7.0) and np.allclose(got["w"], 3.0), got
     ref.spec = Spec()
     ref.spec.params = {i: dict(scale="lin", nominal=1.0, estimate=e, prior=("uniform", 0.0, 4.0))
