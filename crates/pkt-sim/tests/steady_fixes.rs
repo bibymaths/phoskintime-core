@@ -76,9 +76,10 @@ fn state(m: &M, y: &[[f64; 1]], id: &str) -> f64 {
 
 /// Two kinases K1, K2 (1 each at the start) binding n substrates S_j (made at ks, lost at kd) into complexes
 /// C_k_j, which release S_j or its product P_j (dephosphorylated back at e, lost at dp). K_k + Σ_j C_k_j = 1.
-fn kinase(n: usize, ks: f64) -> M {
+/// Rates `[ks, kd, kon, koff, kcat, e, dp]`.
+fn kinase(n: usize, rates: [f64; 7]) -> M {
     let mut m = M::default();
-    for (k, v) in [("ks", ks), ("kd", 0.1), ("kon", 1.0), ("koff", 1.0), ("kcat", 1.0), ("e", 0.2), ("dp", 1e-3)] {
+    for (k, v) in ["ks", "kd", "kon", "koff", "kcat", "e", "dp"].into_iter().zip(rates) {
         m.c(k, v);
     }
     m.s("K1", 1.0);
@@ -105,19 +106,27 @@ fn kinase(n: usize, ks: f64) -> M {
 
 #[test]
 fn conserved_totals_are_kept() {
-    // 2 + 4n states in one block: n = 3 dense, n = 6 sparse; substrates up to 1e9, free kinase down to 1e-9
-    for n in [3, 6] {
-        for ks in [1e7, 1e8] {
-            let m = kinase(n, ks);
-            let c = m.compile();
-            let (y, info) = c.rest_state_at::<1>(None, 0.0).unwrap();
-            assert!(info.accepted[0], "n {n} ks {ks:e}: {:?}", info.reason);
-            for k in 1..=2 {
-                let total = state(&m, &y, &format!("K{k}"))
-                    + (0..n).map(|j| state(&m, &y, &format!("C{k}_{j}"))).sum::<f64>();
-                assert!((total - 1.0).abs() <= 1e-12, "n {n} ks {ks:e} K{k}: total {total:e}");
-            }
-            assert!(state(&m, &y, "K1") < 1e-6 && state(&m, &y, "S0") > 1e7, "n {n} ks {ks:e}: not the stiff regime");
+    // 2 + 4n states in one block: n = 3 dense, n = 6 sparse; substrates up to 1e9, free kinase down to 1e-9. The
+    // last two: the continuation's steps at large h without the bordered system left the totals by 2e-2 and 0.5.
+    let cases: [(usize, [f64; 7]); 6] = [
+        (3, [1e7, 0.1, 1.0, 1.0, 1.0, 0.2, 1e-3]),
+        (3, [1e8, 0.1, 1.0, 1.0, 1.0, 0.2, 1e-3]),
+        (6, [1e7, 0.1, 1.0, 1.0, 1.0, 0.2, 1e-3]),
+        (6, [1e8, 0.1, 1.0, 1.0, 1.0, 0.2, 1e-3]),
+        (3, [1634835.439790596, 0.029440929368809092, 16.076722003974446, 4.924870745997316, 1.024631353729805,
+             0.15066227325619624, 0.00012693386102525806]),
+        (6, [134845.52074575349, 0.22852074671587816, 0.15001465330228014, 5.446985018091432, 0.8053739433232766,
+             0.32232246099224815, 0.0006975735967954035]),
+    ];
+    for (n, rates) in cases {
+        let m = kinase(n, rates);
+        let c = m.compile();
+        let (y, info) = c.rest_state_at::<1>(None, 0.0).unwrap();
+        assert!(info.accepted[0], "n {n} {rates:?}: {:?}", info.reason);
+        for k in 1..=2 {
+            let total = state(&m, &y, &format!("K{k}"))
+                + (0..n).map(|j| state(&m, &y, &format!("C{k}_{j}"))).sum::<f64>();
+            assert!((total - 1.0).abs() <= 1e-12, "n {n} {rates:?} K{k}: total {total:e}");
         }
     }
 }
