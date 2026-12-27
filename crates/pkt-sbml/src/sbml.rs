@@ -1,6 +1,8 @@
-//! SBML Level 3 core -> the `phoskintime-core-model/1` JSON, the Python exporter's `sbml_import.from_sbml` line
-//! for line (same fields, same order, same numbers). The document is read structurally (roxmltree): required
-//! attributes and the constructs the format cannot express are checked, libsbml's full validation is not repeated.
+//! SBML Level 2 / 3 core -> the `phoskintime-core-model/1` JSON; for Level 3 the Python exporter's
+//! `sbml_import.from_sbml` line for line (same fields, same order, same numbers). The document is read structurally
+//! (roxmltree): required attributes and the constructs the format cannot express are checked, libsbml's full
+//! validation is not repeated. A Level 2 document gives the model its Level 3 form would give; where the two levels
+//! differ, see [`crate::l2`].
 
 use std::collections::{HashMap, HashSet};
 
@@ -8,6 +10,7 @@ use roxmltree::{Document, Node};
 
 use crate::expr::{validate, walk, Ast, Functions};
 use crate::json::J;
+use crate::l2;
 use crate::mathml::{math_of, real};
 use crate::{sha256_hex, unsupported, Error, FORMAT};
 
@@ -23,8 +26,16 @@ fn core_ns(ns: &str) -> bool {
     ns == "http://www.sbml.org/sbml/level3/version1/core" || ns == "http://www.sbml.org/sbml/level3/version2/core"
 }
 
+/// Whether an element of namespace `ns` under `parent` is SBML's: of `parent`'s Level 2 version, else of Level 3.
+fn same_core(parent: Node, ns: &str) -> bool {
+    match parent.tag_name().namespace() {
+        Some(p) if l2::version_of(p).is_some() => ns == p,
+        _ => core_ns(ns),
+    }
+}
+
 fn child<'a, 'i>(n: Node<'a, 'i>, name: &str) -> Option<Node<'a, 'i>> {
-    n.children().find(|c| c.is_element() && c.tag_name().name() == name && c.tag_name().namespace().is_some_and(core_ns))
+    n.children().find(|c| c.is_element() && c.tag_name().name() == name && c.tag_name().namespace().is_some_and(|ns| same_core(n, ns)))
 }
 
 /// The items `item` of the list `list` under `n`, in document order.
@@ -33,7 +44,7 @@ fn items<'a, 'i>(n: Node<'a, 'i>, list: &str, item: &[&str]) -> Vec<Node<'a, 'i>
         None => vec![],
         Some(l) => l
             .children()
-            .filter(|c| c.is_element() && c.tag_name().namespace().is_some_and(core_ns) && item.contains(&c.tag_name().name()))
+            .filter(|c| c.is_element() && c.tag_name().namespace().is_some_and(|ns| same_core(l, ns)) && item.contains(&c.tag_name().name()))
             .collect(),
     }
 }
@@ -70,6 +81,14 @@ fn opt_double(n: Node, k: &str, at: &str) -> Result<Option<f64>, Error> {
 
 fn req_bool(n: Node, k: &str, at: &str) -> Result<bool, Error> {
     boolean(req(n, k, at)?, at)
+}
+
+/// A boolean attribute that is required (`default` `None`: Level 3) or has a default (Level 2).
+fn level_bool(n: Node, k: &str, at: &str, default: Option<bool>) -> Result<bool, Error> {
+    match (attr(n, k), default) {
+        (None, Some(d)) => Ok(d),
+        _ => req_bool(n, k, at),
+    }
 }
 
 /// Python's division of floats: a zero divisor raises (`ZeroDivisionError`), never gives inf.
@@ -122,12 +141,19 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
     let opts = roxmltree::ParsingOptions { allow_dtd: false, ..Default::default() };
     let doc = Document::parse_with_options(text, opts).map_err(|e| Error::Invalid(format!("cannot read the SBML document: {e}")))?;
     let root = doc.root_element();
-    if root.tag_name().name() != "sbml" || !root.tag_name().namespace().is_some_and(core_ns) {
-        return Err(unsupported("a document that is not SBML Level 3 core (the native import reads Level 3)", ""));
+    let l2_version = root.tag_name().namespace().and_then(l2::version_of);
+    let l2 = l2_version.is_some();
+    if root.tag_name().name() != "sbml" || !(l2 || root.tag_name().namespace().is_some_and(core_ns)) {
+        return Err(unsupported("a document that is not SBML Level 2 or 3 core (the native import reads Levels 2 and 3)", ""));
     }
     let level: i128 = req(root, "level", "sbml")?.trim().parse().map_err(|_| Error::Invalid("sbml level".into()))?;
     let version: i128 = req(root, "version", "sbml")?.trim().parse().map_err(|_| Error::Invalid("sbml version".into()))?;
-    if level != 3 || !(1..=2).contains(&version) {
+    if let Some(v) = l2_version {
+        if level != 2 || version != v {
+            return Err(Error::Invalid(format!("sbml: level {level} version {version} in the namespace of Level 2 Version {v}")));
+        }
+        l2::check(root, v)?;
+    } else if level != 3 || !(1..=2).contains(&version) {
         return Err(unsupported(&format!("SBML level {level} version {version} (the native import reads Level 3)"), ""));
     }
     for a in root.attributes() {
@@ -140,7 +166,7 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
             return Err(unsupported(&format!("required SBML package '{prefix}'"), ""));
         }
     }
-    let v2 = version == 2;
+    let v2 = !l2 && version == 2; // the MathML of Level 3 Version 2
     let m = child(root, "model").ok_or_else(|| Error::Invalid("cannot read the SBML document: no model".into()))?;
     let mid = attr(m, "id").filter(|s| !s.is_empty()).unwrap_or("model");
     if attr(m, "conversionFactor").is_some() {
@@ -224,15 +250,21 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
     let mut states: Vec<(String, f64)> = vec![];
     let mut sizes: HashMap<String, f64> = HashMap::new();
     let mut compartments = vec![];
+    let mut zero_dim: HashSet<&str> = HashSet::new(); // Level 2: the species of these are amounts
 
     for c in items(m, "listOfCompartments", &["compartment"]) {
         let cid = req(c, "id", "compartment")?;
         compartments.push(cid.to_string());
-        if !req_bool(c, "constant", cid)? && (rules_rate.contains_key(cid) || event_targets.contains(cid)) {
+        // Level 2: `constant` is true where absent, and a compartment that a rule or event changes must not stay one
+        let constant = !l2 && req_bool(c, "constant", cid)?;
+        if !constant && (rules_rate.contains_key(cid) || event_targets.contains(cid)) {
             return Err(unsupported("compartment of changing size", cid));
         }
         let size = opt_double(c, "size", cid)?.unwrap_or(f64::NAN);
         sizes.insert(cid.to_string(), size);
+        if l2 && attr(c, "spatialDimensions").is_some_and(|d| d.trim() == "0") {
+            zero_dim.insert(cid);
+        }
         if rules_assign.contains_key(cid) {
             return Err(unsupported("compartment size set by an assignment rule", cid));
         }
@@ -242,7 +274,7 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
     for p in items(m, "listOfParameters", &["parameter"]) {
         let pid = req(p, "id", "parameter")?;
         let val = opt_double(p, "value", pid)?.unwrap_or(f64::NAN);
-        let constant = req_bool(p, "constant", pid)?;
+        let constant = level_bool(p, "constant", pid, l2.then_some(true))?;
         if rules_assign.contains_key(pid) {
             continue;
         }
@@ -273,7 +305,7 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
         }
         let comp = req(s, "compartment", sid)?;
         let size = sizes.get(comp).copied().unwrap_or(f64::NAN);
-        let amount_only = req_bool(s, "hasOnlySubstanceUnits", sid)?;
+        let amount_only = level_bool(s, "hasOnlySubstanceUnits", sid, l2.then_some(false))? || zero_dim.contains(comp);
         let live = sizes.contains_key(comp) && ia_symbols.contains(comp);
         let by_size = |op: &str, v: f64| (!v.is_nan()).then(|| J::Arr(vec![J::s(op), J::Float(v), J::s(comp)]));
         let mut converted = None; // the initial value as an expression of the compartment's symbol
@@ -316,8 +348,8 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
             scale
         };
         species_scale.insert(sid.to_string(), scale);
-        let boundary = req_bool(s, "boundaryCondition", sid)?;
-        let constant = req_bool(s, "constant", sid)?;
+        let boundary = level_bool(s, "boundaryCondition", sid, l2.then_some(false))?;
+        let constant = level_bool(s, "constant", sid, l2.then_some(false))?;
         species_kind.insert(sid.to_string(), boundary || constant);
         if rules_assign.contains_key(sid) {
             continue;
@@ -346,11 +378,12 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
             }
         }
         let kl = child(r, "kineticLaw").ok_or_else(|| unsupported("reaction without kinetic law", rid))?;
-        if child(kl, "listOfParameters").is_some() {
+        if !l2 && child(kl, "listOfParameters").is_some() {
             return Err(unsupported("kinetic-law <listOfParameters> (SBML Level 2) in a Level 3 document", rid));
         }
         let mut rename = HashMap::new();
-        for lp in items(kl, "listOfLocalParameters", &["localParameter"]) {
+        let (list, item) = if l2 { ("listOfParameters", "parameter") } else { ("listOfLocalParameters", "localParameter") };
+        for lp in items(kl, list, &[item]) {
             let lid = req(lp, "id", rid)?;
             let new = format!("{rid}__{lid}");
             constants.set(&new, opt_double(lp, "value", rid)?.unwrap_or(f64::NAN));
@@ -365,7 +398,8 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
         let mut stoich: HashMap<String, f64> = HashMap::new();
         for (list, sign) in [("listOfReactants", -1.0f64), ("listOfProducts", 1.0f64)] {
             for sr in items(r, list, &["speciesReference"]) {
-                if child(sr, "stoichiometryMath").is_some() {
+                let formula = child(sr, "stoichiometryMath");
+                if !l2 && formula.is_some() {
                     return Err(unsupported("stoichiometryMath", rid));
                 }
                 if let Some(id) = attr(sr, "id") {
@@ -373,7 +407,18 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
                         return Err(unsupported("variable stoichiometry", rid));
                     }
                 }
-                let st = opt_double(sr, "stoichiometry", rid)?.unwrap_or(1.0);
+                let st = match formula {
+                    None => opt_double(sr, "stoichiometry", rid)?.unwrap_or(1.0),
+                    Some(f) => {
+                        if attr(sr, "stoichiometry").is_some() {
+                            return Err(Error::Invalid(format!("reaction {rid}: both a stoichiometry and a stoichiometryMath")));
+                        }
+                        // one that reads a symbol would make the stoichiometry a variable of the model
+                        l2::number(&expr(f, &format!("stoichiometry of reaction {rid}"), &none, &functions)?)
+                            .filter(|x| x.is_finite())
+                            .ok_or_else(|| unsupported("stoichiometryMath that is not a number", rid))?
+                    }
+                };
                 let sp = req(sr, "species", rid)?;
                 let old = stoich.get(sp).copied();
                 if old.is_none() {

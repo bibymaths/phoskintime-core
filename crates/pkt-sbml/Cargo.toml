@@ -1,6 +1,6 @@
 [package]
 name = "pkt-sbml"
-description = "Native SBML (Level 3 core, the subset PhosKinTime writes) and PEtab v1 / v2 import into phoskintime-core's model and problem JSON (v1: the same bytes as the Python exporter)"
+description = "Native SBML (Level 2 and Level 3 core) and PEtab v1 / v2 import into phoskintime-core's model and problem JSON (v1: the same bytes as the Python exporter)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
