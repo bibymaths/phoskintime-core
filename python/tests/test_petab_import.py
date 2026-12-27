@@ -182,3 +182,13 @@ def test_function_definitions_are_inlined_and_level3_version2_is_read():
     rate = m["reactions"][0]["rate"]
     hill = ["/", ["pow", "A", 2.0], ["+", 1.0, ["pow", "A", 2.0]]]
     assert rate == ["*", "k", hill, ["max", "A", 0.0]]
+
+
+def test_a_formula_with_a_non_ascii_character_is_refused():
+    # libsbml reads 'a \u2013 b' as 'a' (it stops at the character); the exporter refuses it by name
+    pytest.importorskip("libsbml")
+    from phoskintime_core.petab_import import _formula
+
+    for text in ("a \u2013 b", "x\u00e9", "a+\u00b5"):
+        with pytest.raises(Unsupported, match="non-ASCII"):
+            _formula(text, "observable o")

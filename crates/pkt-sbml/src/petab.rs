@@ -10,6 +10,31 @@ use crate::json::J;
 use crate::sbml::{from_sbml, universal_newlines};
 use crate::{sha256_hex, unsupported, Error};
 
+/// Python's `str(x)` of a JSON scalar (containers are refused: their `str` is Python's repr).
+fn py_str(x: &J) -> Result<String, Error> {
+    Ok(match x {
+        J::Str(s) => s.clone(),
+        J::Int(i) => i.to_string(),
+        J::Float(f) if f.is_nan() => "nan".into(),
+        J::Float(f) if f.is_infinite() => if *f > 0.0 { "inf" } else { "-inf" }.into(),
+        J::Float(f) => crate::json::py_repr(*f),
+        J::Bool(b) => if *b { "True" } else { "False" }.into(),
+        J::Null => "None".into(),
+        _ => return Err(unsupported("prior_correlation.json: a list or object as a parameter id", "")),
+    })
+}
+
+/// Python's `float(x)` of a JSON value (`float(None)` and containers raise).
+fn py_float_of(x: &J) -> Result<f64, Error> {
+    match x {
+        J::Float(f) => Ok(*f),
+        J::Int(i) => Ok(*i as f64),
+        J::Bool(b) => Ok(if *b { 1.0 } else { 0.0 }),
+        J::Str(s) => py_float(s),
+        _ => Err(Error::Invalid("prior_correlation.json: a correlation that is no number".into())),
+    }
+}
+
 /// The problem format's name.
 pub const PROBLEM_FORMAT: &str = "phoskintime-core-problem/1";
 const PRIORS: &[&str] = &["normal", "parameterScaleNormal", "uniform", "parameterScaleUniform"];
@@ -23,15 +48,31 @@ fn read_text(path: &Path) -> Result<String, Error> {
     String::from_utf8(read(path)?).map_err(|e| Error::Invalid(format!("{}: {e}", path.display())))
 }
 
-/// A table row: (column, value) in column order; a short row lacks the last columns (`None` in Python).
-type Row = Vec<(String, String)>;
-
-fn get<'a>(r: &'a Row, k: &str) -> Option<&'a str> {
-    r.iter().find(|(c, _)| c == k).map(|(_, v)| v.as_str())
+/// A table row as `csv.DictReader` gives it: every column of the header in order, `None` for the columns a short
+/// row lacks (its `restval`); `extra`: the row has more fields than the header (DictReader keeps them under the
+/// key `None`, which only the condition table's loop reads).
+struct Row {
+    cells: Vec<(String, Option<String>)>,
+    extra: bool,
 }
 
+/// The cell of column `k`: `None` if the header has no such column, `Some(None)` if the row is short.
+fn cell<'a>(r: &'a Row, k: &str) -> Option<Option<&'a str>> {
+    r.cells.iter().find(|(c, _)| c == k).map(|(_, v)| v.as_deref())
+}
+
+/// `r.get(k)` where a missing column and a short row read the same (`None`).
+fn get<'a>(r: &'a Row, k: &str) -> Option<&'a str> {
+    cell(r, k).flatten()
+}
+
+/// `r[k]` where the value must be a string (a missing column raises; so does what Python does with `None`).
 fn need<'a>(r: &'a Row, k: &str, what: &str) -> Result<&'a str, Error> {
-    get(r, k).ok_or_else(|| Error::Invalid(format!("{what}: no column '{k}'")))
+    match cell(r, k) {
+        None => Err(Error::Invalid(format!("{what}: no column '{k}'"))),
+        Some(None) => Err(Error::Invalid(format!("{what}: a row without a value in column '{k}'"))),
+        Some(Some(v)) => Ok(v),
+    }
 }
 
 /// `csv.DictReader(fh, delimiter="\t")` for unquoted tables.
@@ -44,7 +85,7 @@ fn tsv(path: &Path) -> Result<Vec<Row>, Error> {
     let mut lines = text.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l));
     let mut header: Option<Vec<String>> = None;
     let mut rows = vec![];
-    for (k, line) in lines.by_ref().enumerate() {
+    for line in lines.by_ref() {
         if line.contains('\r') {
             return Err(unsupported("a lone carriage return in a PEtab table", name));
         }
@@ -62,10 +103,10 @@ fn tsv(path: &Path) -> Result<Vec<Row>, Error> {
                 header = Some(fields);
             }
             Some(h) => {
-                if fields.len() > h.len() {
-                    return Err(Error::Invalid(format!("{name}: row {} has more fields than the header", k + 1)));
-                }
-                rows.push(h.iter().cloned().zip(fields).collect());
+                let extra = fields.len() > h.len();
+                let mut it = fields.into_iter();
+                let cells = h.iter().map(|c| (c.clone(), it.next())).collect();
+                rows.push(Row { cells, extra });
             }
         }
     }
@@ -132,6 +173,19 @@ struct Yaml {
     i: usize,
 }
 
+/// A quote at byte `k` opens a quoted scalar only where a scalar starts: at the line's first non-blank, or after
+/// `: `, `- `, `[`, `,` (blanks between); inside a plain scalar (`it's`) it is an ordinary character, as in PyYAML.
+fn opens_quote(b: &[u8], k: usize) -> bool {
+    let before = b[..k].iter().rev().skip_while(|c| **c == b' ' || **c == b'\t');
+    let mut it = before.clone();
+    match it.next() {
+        None => true,
+        Some(b'[' | b',') => true,
+        Some(b':' | b'-') => k > 0 && (b[k - 1] == b' ' || b[k - 1] == b'\t'),
+        _ => false,
+    }
+}
+
 fn strip_comment(l: &str) -> &str {
     let b = l.as_bytes();
     let mut q: Option<u8> = None;
@@ -139,7 +193,7 @@ fn strip_comment(l: &str) -> &str {
         match q {
             Some(x) if c == x => q = None,
             Some(_) => {}
-            None if c == b'\'' || c == b'"' => q = Some(c),
+            None if (c == b'\'' || c == b'"') && opens_quote(b, k) => q = Some(c),
             None if c == b'#' && (k == 0 || b[k - 1] == b' ' || b[k - 1] == b'\t') => return &l[..k],
             None => {}
         }
@@ -287,7 +341,7 @@ fn split_key(l: &str) -> Option<(&str, &str)> {
         match q {
             Some(x) if c == x => q = None,
             Some(_) => {}
-            None if c == b'\'' || c == b'"' => q = Some(c),
+            None if (c == b'\'' || c == b'"') && opens_quote(b, k) => q = Some(c),
             None if c == b':' && (k + 1 == b.len() || b[k + 1] == b' ') => return Some((&l[..k], &l[k + 1..])),
             None => {}
         }
@@ -564,14 +618,16 @@ pub fn from_petab(petab_dir: &str) -> Result<J, Error> {
         if cond_values.iter().any(|(id, _)| id == cid) {
             return Err(unsupported(&format!("condition {cid:?} is listed twice"), ""));
         }
+        if c.extra {
+            // DictReader's key None holds the extra fields as a list, which float() does not take (TypeError)
+            return Err(Error::Invalid(format!("conditions: row {cid:?} has more fields than the header")));
+        }
         let mut vals = vec![];
-        for (k, v) in c {
+        for (k, v) in &c.cells {
             if k == "conditionId" || k == "conditionName" {
                 continue;
             }
-            if empty(Some(v)) {
-                continue;
-            }
+            let Some(v) = v.as_deref().filter(|v| !empty(Some(v))) else { continue };
             let f = py_float(v).map_err(|_| unsupported(&format!("condition {cid:?}: {k} = {v:?} names a parameter (not yet)"), ""))?;
             if f.is_nan() {
                 continue;
@@ -610,7 +666,11 @@ pub fn from_petab(petab_dir: &str) -> Result<J, Error> {
         if !SCALES.contains(&scale) {
             return Err(unsupported(&format!("parameterScale {scale:?}"), pid));
         }
-        let est = py_float(get(r, "estimate").unwrap_or("1"))?;
+        // r.get("estimate", "1"): the default only for a table without the column; a short row's None fails
+        let est = py_float(match cell(r, "estimate") {
+            None => "1",
+            Some(v) => v.ok_or_else(|| Error::Invalid(format!("{pid}: no estimate value (a short row)")))?,
+        })?;
         if !est.is_finite() {
             return Err(Error::Invalid(format!("{pid}: estimate {est}")));
         }
@@ -806,9 +866,8 @@ pub fn from_petab(petab_dir: &str) -> Result<J, Error> {
         let mut outp = vec![];
         for p in pairs {
             let v = p.as_arr().filter(|v| v.len() == 3).ok_or_else(bad)?;
-            let (a, b) = (v[0].as_str().ok_or_else(bad)?, v[1].as_str().ok_or_else(bad)?);
-            let rho = v[2].as_f64().ok_or_else(bad)?;
-            outp.push(J::Arr(vec![J::s(a), J::s(b), J::Float(rho)]));
+            let (a, b) = (py_str(&v[0])?, py_str(&v[1])?);
+            outp.push(J::Arr(vec![J::Str(a), J::Str(b), J::Float(py_float_of(&v[2])?)]));
         }
         out.set("prior_correlation", J::Arr(outp));
         let h = sha256_hex(&read(&corr)?);

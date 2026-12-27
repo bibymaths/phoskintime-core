@@ -51,7 +51,7 @@ FORMULAS = [
     # refused by both (syntax, unknown functions, functions the format has no operator for, arity)
     "a.b", "a@b", "a b", "(a)(b)", "exp()", "not(a,b)", "f(x)", "delay(x,1)", "rateOf(x)", "factorial(x)",
     "arcsin(x)", "sec(x)", "quotient(a,b)", "rem(a,b)", "ln(x,y)", "sqrt(x,y)", "pow(a)", "max()", "f()",
-    "avogadro", "a=b", "a===b", "a=<b", "a+", "1.2.3", "2e3e4",
+    "avogadro", "a=b", "a===b", "a=<b", "a+", "1.2.3", "2e3e4", "a+\u00b5", "a \u2013 b", "\u00b5", "x\u00e9",
 ]
 # formulas the native import refuses on purpose although libsbml reads them (the Rust test expects an error)
 NATIVE_REFUSES = {"max()", "3 mole", "a < b <= c", "a == b == c", "a % b", "1.5e400", "1e309", "eq(a,b,c)", "2e3e4",
@@ -107,6 +107,64 @@ def write_petab(folder: Path) -> None:
          "noise_variance": 0.5, "data_term_factor": 1.0}))
 
 
+def petab_b(folder: Path) -> None:
+    """petab_a's problem with what DictReader and PyYAML read too: rows with a trailing tab (an extra empty field,
+    ignored outside the condition table), a YAML comment holding an apostrophe, a quoted file name, a correlation
+    given as a string."""
+    write_petab(folder)
+    for name in ("parameters.tsv", "measurements.tsv", "observables.tsv"):
+        lines = (folder / name).read_text().splitlines()
+        (folder / name).write_text("\n".join([lines[0]] + [ln + "\t" for ln in lines[1:]]) + "\n")
+    (folder / "problem.yaml").write_text(
+        "format_version: 1  # it's version 1\nparameter_file: 'parameters.tsv'  # the model's parameters\n"
+        "problems:\n  - condition_files: [conditions.tsv]\n    measurement_files: [\"measurements.tsv\"]\n"
+        "    observable_files: [observables.tsv]  # PEtab's tables\n    sbml_files:\n      - model.xml\n")
+    (folder / "prior_correlation.json").write_text(json.dumps({"prior_correlation": [["conv__k", "ln_s", "0.25"]]}))
+
+
+def refusals(base: Path) -> list[dict]:
+    """PEtab problems the exporter refuses (each petab_a with one change), with the exporter's refusal checked."""
+    cases = []
+
+    def case(name, change):
+        folder = base / name
+        write_petab(folder)
+        change(folder)
+        try:
+            from_petab(str(folder))
+        except Exception as e:  # noqa: BLE001
+            cases.append({"name": name, "python": f"{type(e).__name__}: {e}",
+                          "files": {f.name: f.read_text() for f in sorted(folder.iterdir())}})
+            return
+        raise SystemExit(f"{name}: the exporter reads it; not a refusal case")
+
+    def short_estimate(folder):
+        t = folder / "parameters.tsv"
+        lines = t.read_text().splitlines()
+        lines[2] = "\t".join(lines[2].split("\t")[:5])  # scale_y without its estimate (and later) cells
+        t.write_text("\n".join(lines) + "\n")
+
+    def condition_extra(folder):
+        t = folder / "conditions.tsv"
+        lines = t.read_text().splitlines()
+        lines[1] += "\t"
+        t.write_text("\n".join(lines) + "\n")
+
+    def nan_breakpoint(folder):
+        m = (folder / "model.xml").read_text()
+        rule = ('<listOfRules><rateRule variable="k"><math xmlns="http://www.w3.org/1998/Math/MathML"><piecewise>'
+                '<piece><cn>1</cn><apply><lt/><csymbol definitionURL="http://www.sbml.org/sbml/symbols/time">t'
+                '</csymbol><notanumber/></apply></piece><otherwise><cn>0</cn></otherwise></piecewise></math>'
+                '</rateRule></listOfRules>')
+        m = m.replace('<parameter id="k" value="1.5" constant="true"/>', '<parameter id="k" value="1.5" constant="false"/>')
+        (folder / "model.xml").write_text(m.replace("<listOfReactions>", rule + "<listOfReactions>"))
+
+    case("short_estimate", short_estimate)
+    case("condition_extra_field", condition_extra)
+    case("nan_breakpoint", nan_breakpoint)
+    return cases
+
+
 def main() -> int:
     for m in sorted(FIX.glob("model_*.xml")):
         (m.parent / (m.stem + ".expected.json")).write_text(json.dumps(from_sbml(m)))
@@ -117,11 +175,20 @@ def main() -> int:
         write_petab(folder)
         files = {f.name: f.read_text() for f in sorted(folder.iterdir())}
         prob = from_petab(str(folder))
+        folder_b = Path(tmp) / "petab_b"
+        petab_b(folder_b)
+        files_b = {f.name: f.read_text() for f in sorted(folder_b.iterdir())}
+        prob_b = from_petab(str(folder_b))
+        refused = refusals(Path(tmp) / "refused")
     prob["source"]["petab_v1"] = "petab_a"
+    prob_b["source"]["petab_v1"] = "petab_b"
     (FIX / "petab_a.json").write_text(json.dumps(files, indent=1) + "\n")
     (FIX / "petab_a.expected.json").write_text(json.dumps(prob))
+    (FIX / "petab_b.json").write_text(json.dumps(files_b, indent=1) + "\n")
+    (FIX / "petab_b.expected.json").write_text(json.dumps(prob_b))
+    (FIX / "petab_refused.json").write_text(json.dumps(refused, indent=1) + "\n")
     print(f"{len(out)} formulas ({sum(r[1] is None for r in out)} refused by the exporter), "
-          f"{len(list(FIX.glob('model_*.xml')))} models, 1 PEtab problem")
+          f"{len(list(FIX.glob('model_*.xml')))} models, 2 PEtab problems, {len(refused)} PEtab refusals")
     return 0
 
 

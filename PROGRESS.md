@@ -917,5 +917,13 @@ Every draw classified by script (`gates/g1_steady_diag.py` on the branch; output
   12.18 s vs 53.81 s, rounds 4.38-4.44; core peak RSS 18.4 MiB vs 456 MiB, was 89 MiB with the Python import;
   best objective 3.3e-5 rel below the baseline's in every round). The committed G4 result (4.22×, Python import)
   is unchanged: switching the gate's import is an owner decision.
+- Review (harness /code-review high on `e601ce9`, 8 findings, all fixed): a lexer panic on a non-ASCII character
+  (now refused; libsbml itself silently cut such formulas off, 'a \u2013 b' -> 'a', so the exporter refuses them
+  too), short and long table rows as csv.DictReader reads them (an extra field ignored outside the condition
+  table; a short row's missing estimate refused), prior_correlation values converted as str() / float(),
+  a YAML quote only opening a scalar where one starts, NaN breakpoints refused on both sides, the parity tool's
+  crash verdict (RS_CRASH: any exit but 0 or 2), and the G4 import marker cleared per run. New fixtures:
+  petab_b (read by both), petab_refused (3 problems the exporter refuses). Parity rerun (`runs/parity3.log`):
+  786 SAME, 253 BOTH_REFUSE, nothing else; every directory of the earlier run with its earlier verdict.
 - Not done: the PyO3 bindings still import PEtab through the Python exporter (`backend.load_petab`); exposing
   `pkt_sbml::petab_json` there would drop libsbml from that path. SBML writing (Route B's edits) not started.

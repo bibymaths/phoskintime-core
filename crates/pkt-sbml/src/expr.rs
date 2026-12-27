@@ -322,6 +322,7 @@ pub fn time_breakpoints(e: &J, out: &mut Vec<f64>) -> Result<(), Error> {
                     };
                     if let Some(c) = c {
                         if c.is_nan() {
+                            // refused by the Python exporter too (sbml_import.time_breakpoints)
                             return Err(unsupported("a comparison of the time with NaN", ""));
                         }
                         if !out.contains(&c) {

@@ -45,16 +45,45 @@ fn formulas_are_the_exporters_trees() {
     assert!(n_ok > 150, "{n_ok} formulas compared");
 }
 
-/// The invented PEtab problem of `petab_a.json` written into a folder of its own; returns the folder.
-fn write_petab() -> std::path::PathBuf {
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("pkt_sbml_{}", std::process::id())).join("petab_a");
+/// The files of a PEtab problem ({name: text}) written into a folder `name` of its own; returns the folder.
+fn write_files(name: &str, files: &J) -> std::path::PathBuf {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("pkt_sbml_{}_{name}", std::process::id())).join(name);
     std::fs::create_dir_all(&dir).expect("mkdir");
-    let files = parse(&fixture("petab_a.json")).expect("petab_a.json");
     let J::Obj(kv) = files else { panic!("an object") };
-    for (name, text) in kv {
-        std::fs::write(dir.join(name), text.as_str().expect("text")).expect("write");
+    for (f, text) in kv {
+        std::fs::write(dir.join(f), text.as_str().expect("text")).expect("write");
     }
     dir
+}
+
+/// The invented PEtab problem of `petab_a.json` written into a folder of its own; returns the folder.
+fn write_petab() -> std::path::PathBuf {
+    write_files("petab_a", &parse(&fixture("petab_a.json")).expect("petab_a.json"))
+}
+
+#[test]
+fn petab_tables_and_yaml_as_python_reads_them() {
+    // trailing tabs (extra fields DictReader ignores), a YAML comment with an apostrophe, quoted names, a
+    // correlation given as a string: the exporter reads them, so must the native import, to the same bytes
+    let dir = write_files("petab_b", &parse(&fixture("petab_b.json")).expect("petab_b.json"));
+    let mut p = from_petab(dir.to_str().unwrap()).unwrap_or_else(|e| panic!("petab_b: {e}"));
+    p.get_mut("source").expect("source").set("petab_v1", J::s("petab_b"));
+    assert_eq!(dumps(&p), fixture("petab_b.expected.json"));
+    std::fs::remove_dir_all(dir.parent().unwrap()).ok();
+}
+
+#[test]
+fn petab_problems_the_exporter_refuses_are_refused() {
+    let cases = parse(&fixture("petab_refused.json")).expect("petab_refused.json");
+    let cases = cases.as_arr().expect("a list");
+    assert!(cases.len() >= 3);
+    for c in cases {
+        let name = c.get("name").and_then(|n| n.as_str()).expect("name");
+        let dir = write_files(name, c.get("files").expect("files"));
+        let got = from_petab(dir.to_str().unwrap());
+        assert!(got.is_err(), "{name}: read, but the exporter refuses it ({:?})", c.get("python"));
+        std::fs::remove_dir_all(dir.parent().unwrap()).ok();
+    }
 }
 
 #[test]

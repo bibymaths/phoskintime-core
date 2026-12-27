@@ -1,7 +1,8 @@
 """Native PEtab import against the Python exporter: for every PEtab v1 directory given (or found under the folders
 given), the problem file of ``pktcore-fit import`` must be the same bytes as ``petab_import.from_petab`` writes
-(``json.dumps``). Prints one line per directory (SAME / DIFF / BOTH_REFUSE / PY_ONLY / RS_ONLY) and a summary;
-exit 1 if any directory is not SAME or BOTH_REFUSE. Nothing is written outside --work.
+(``json.dumps``). Prints one line per directory (SAME / DIFF / BOTH_REFUSE / PY_ONLY / RS_ONLY / RS_CRASH) and a
+summary; exit 1 if any directory is not SAME or BOTH_REFUSE. A refusal of the native import is its exit code 2
+(`pktcore-fit`'s error exit); any other failure (a panic: 101) is RS_CRASH, never a refusal. Nothing is written outside --work.
 
     .ref-env-074/bin/python -I tools/check_import_parity.py --bin target/release/pktcore-fit --work runs/parity \
         <dir or folder> ...
@@ -48,7 +49,9 @@ def main(argv=None) -> int:
         out = work / f"{k}.json"
         r = subprocess.run([a.bin, "import", str(d), str(out)], capture_output=True, text=True)
         rs = out.read_bytes().decode() if r.returncode == 0 else None
-        if py is not None and rs is not None:
+        if r.returncode not in (0, 2):
+            verdict = "RS_CRASH"
+        elif py is not None and rs is not None:
             verdict = "SAME" if py == rs else "DIFF"
         elif py is None and rs is None:
             verdict = "BOTH_REFUSE"
@@ -60,8 +63,8 @@ def main(argv=None) -> int:
             i = next(i for i, (x, y) in enumerate(zip(py, rs)) if x != y) if len(py) == len(rs) or any(
                 x != y for x, y in zip(py, rs)) else min(len(py), len(rs))
             extra = f" first difference at byte {i}: py {py[max(0, i - 40):i + 40]!r} rs {rs[max(0, i - 40):i + 40]!r}"
-        elif verdict == "PY_ONLY":
-            extra = f" rust: {r.stderr.strip()[:200]}"
+        elif verdict in ("PY_ONLY", "RS_CRASH"):
+            extra = f" rust (exit {r.returncode}): {r.stderr.strip()[-300:]}"
         elif verdict in ("RS_ONLY", "BOTH_REFUSE"):
             extra = f" python: {py_err[:200]}" + (f" | rust: {r.stderr.strip()[:200]}" if rs is None else "")
         print(f"{verdict} {d}{extra}", flush=True)

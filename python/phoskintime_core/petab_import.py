@@ -49,9 +49,13 @@ def _sha(path: Path) -> str:
 def _formula(text: str, where: str) -> Any:
     import libsbml  # noqa: PLC0415 (exporter side only, see sbml_import)
 
+    text = str(text)
+    if not text.isascii():
+        # libsbml's L3 parser stops at the first non-ASCII character without an error ('a \u2013 b' reads as 'a')
+        raise Unsupported(f"a formula with a non-ASCII character: {text!r}", where)
     st = libsbml.L3ParserSettings()
     st.setParseLog(libsbml.L3P_PARSE_LOG_AS_LN)  # PEtab: log is the natural logarithm
-    node = libsbml.parseL3FormulaWithSettings(str(text), st)
+    node = libsbml.parseL3FormulaWithSettings(text, st)
     if node is None:
         raise Unsupported(f"formula not parsed: {text!r}", where)
     return Expr()(node, where)

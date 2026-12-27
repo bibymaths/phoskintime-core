@@ -1858,5 +1858,25 @@ false
 "2e3e4",
 2000.0,
 true
+],
+[
+"a+\u00b5",
+null,
+false
+],
+[
+"a \u2013 b",
+null,
+false
+],
+[
+"\u00b5",
+null,
+false
+],
+[
+"x\u00e9",
+null,
+false
 ]
 ]

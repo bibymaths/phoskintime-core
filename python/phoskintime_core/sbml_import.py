@@ -201,10 +201,11 @@ def time_breakpoints(expr: Any, out: set | None = None) -> set[float]:
     if isinstance(expr, list):
         if expr[0] in ("lt", "leq", "gt", "geq", "eq", "neq") and len(expr) == 3:
             a, b = expr[1], expr[2]
-            if _is_time(a) and isinstance(b, float):
-                out.add(b)
-            elif _is_time(b) and isinstance(a, float):
-                out.add(a)
+            c = b if _is_time(a) and isinstance(b, float) else a if _is_time(b) and isinstance(a, float) else None
+            if c is not None:
+                if c != c:
+                    raise Unsupported("a comparison of the time with NaN")
+                out.add(c)
         for e in expr[1:]:
             time_breakpoints(e, out)
     return out

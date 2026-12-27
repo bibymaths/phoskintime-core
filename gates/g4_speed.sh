@@ -44,6 +44,7 @@ if [ -n "${G4_EXP_TOL:-}" ]; then
   echo "experiment, not the G4 protocol: ftol = xtol = gtol = $G4_EXP_TOL on both sides" > "$W/EXPERIMENT"
 fi
 IMPORT=${G4_IMPORT:-python}
+rm -f "$W/import"  # the marker of an earlier native run in this folder
 py_import() { .ref-env-074/bin/python -I -c "
 import sys; sys.path.insert(0, 'python')
 from phoskintime_core.petab_import import main

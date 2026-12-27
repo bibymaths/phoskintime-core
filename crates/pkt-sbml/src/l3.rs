@@ -103,8 +103,9 @@ fn lex(s: &str, at: &str) -> Result<Vec<Tok>, Error> {
             out.push(Tok::Ident(s[s0..i].to_string()));
             continue;
         }
-        let two = if i + 1 < b.len() { &s[i..i + 2] } else { "" };
-        let op2 = ["&&", "||", "==", "!=", "<=", ">="].into_iter().find(|o| *o == two);
+        // bytes, not a &str slice: a multi-byte character may start at i + 1 (refused below, never a panic)
+        let two = b.get(i..i + 2).unwrap_or(&[]);
+        let op2 = ["&&", "||", "==", "!=", "<=", ">="].into_iter().find(|o| o.as_bytes() == two);
         if let Some(o) = op2 {
             out.push(Tok::Op(o));
             i += 2;
