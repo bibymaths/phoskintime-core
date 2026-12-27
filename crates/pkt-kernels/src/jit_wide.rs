@@ -525,10 +525,8 @@ fn emit_one(a: &mut Asm, c: &mut Cache, u: &Uses, k: usize, i: &Ins, g: usize, w
     // the destination: a cache slot if its value is read again soon, else ymm0
     let nd = u.next_cached(i.d, k);
     let slot = c.take(a, u, k, nd, &pin, w);
-    let mut y = slot.map_or(0, |j| CACHE0 + j as u8);
+    let y = slot.map_or(0, |j| CACHE0 + j as u8);
     match plan {
-        // a cached value copied to a register not kept in the cache: stored from its own register
-        Plan::Copy(Rm::Reg(x)) if slot.is_none() => y = x,
         Plan::Copy(s) => a.load(y, s),
         Plan::Bin(op, x, s) => a.op(op, y, x, s),
         Plan::Unary(op, x, kk) => a.op(op, y, x, Rm::Konst(kk)),
