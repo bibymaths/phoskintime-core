@@ -605,6 +605,9 @@ pub fn from_petab(petab_dir: &str) -> Result<J, Error> {
     let mut model = sb.model;
     // compartment sizes are folded into the rates at import (1 / V of concentration species): not settable
     let compartments: HashSet<String> = sb.compartments.into_iter().collect();
+    // species whose initial value is derived from a compartment size set by an initial assignment: a value given to
+    // one here would be overwritten by that derivation
+    let from_size: HashSet<String> = sb.from_size.into_iter().collect();
 
     // conditions: numeric values of model constants (not of species, not naming parameters)
     let cond_file = d.join(&one["condition_files"]);
@@ -709,6 +712,12 @@ pub fn from_petab(petab_dir: &str) -> Result<J, Error> {
         if model_ids.contains(pid) && !const_ids.contains(pid) {
             return Err(unsupported("an estimated or tabled parameter that is not a constant of the model", pid));
         }
+        if from_size.contains(pid) {
+            return Err(unsupported(
+                "a parameter of the table that is a species of a compartment sized by an initial assignment (not yet)",
+                pid,
+            ));
+        }
         if !model_ids.contains(pid) {
             // a parameter of the observables or the noise only: a constant of the problem's model
             model.get_mut("constants").and_then(|c| c.as_arr_mut()).expect("constants").push(J::obj(vec![
@@ -739,6 +748,12 @@ pub fn from_petab(petab_dir: &str) -> Result<J, Error> {
             }
             if !const_ids.contains(k) {
                 return Err(unsupported(&format!("condition {cid:?} sets {k:?}, which is not a constant of the model"), ""));
+            }
+            if from_size.contains(k) {
+                return Err(unsupported(
+                    &format!("condition {cid:?} sets species {k:?} of a compartment sized by an initial assignment (not yet)"),
+                    "",
+                ));
             }
         }
     }
