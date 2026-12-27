@@ -1,30 +1,29 @@
 {
  "gate": "R-X1 SBML writer, first increment",
- "status": "fail",
- "code": "9f0f36c, 52f47ee",
+ "status": "pass",
+ "code": "36458aa (importer fix), 9631c4f (no annotation; Test Suite on its listed variables)",
+ "protocol": "ACCEPTANCE.md R-X1, owner decisions 2026-12-27 (482a863)",
  "commands": [
   "PKT_SBML_TEST_SUITE=<Test Suite 3.5.0 semantic> PKT_SBML_EXPORTS=<runs/> PKT_SBML_WRITE_DIR=<out> cargo test -p pkt-sbml --release --test write -- --include-ignored",
-  ".ref-env-074/bin/python -I gates/x1_sbml_writer.py <out> --out runs/x1/x1_sbml_writer.json"
+  ".ref-env-074/bin/python -I gates/x1_sbml_writer.py <out> --out runs/x1/x1_after_fix.json"
  ],
  "E_round_trip": {
   "status": "pass",
-  "testsuite": "794 read, 794 written and read back identical (1823 cases, 85 without an L3 file)",
-  "fixtures": "4 SBML + 1 constructed, identical",
-  "core_exports": "35063 of 35063 identical"
+  "testsuite": "804 read, 804 identical outside the fields SBML cannot hold (only source left out)",
+  "fixtures": "5 + 1 constructed identical",
+  "core_exports": "35063 of 35063; left out: source 35063, state_order 35061, steady_state 18167"
  },
  "validity": {
   "status": "pass",
-  "rule": "libSBML consistency, every category except units",
-  "files": 926,
-  "files_with_errors": 0
+  "files_with_errors": 0,
+  "rule": "libSBML consistency, every category except units"
  },
  "N_trajectories": {
-  "status": "fail",
+  "status": "pass",
   "rule": {
    "rtol": 1e-06,
    "atol": 1e-10
   },
-  "compared": "every species, parameter and compartment id both files share",
   "summary": {
    "constructed": {
     "files": 1,
@@ -41,125 +40,172 @@
     }
    },
    "fixtures": {
-    "files": 4,
+    "files": 5,
     "files_with_libsbml_errors": 0,
     "n": {
-     "pass": 4
+     "pass": 5
     }
    },
    "testsuite": {
-    "files": 794,
+    "files": 804,
     "files_with_libsbml_errors": 0,
     "n": {
-     "pass": 783,
-     "fail": 11
-    }
+     "pass": 804
+    },
+    "extra_ids_differ_information_only": [
+     "00953"
+    ]
    }
-  },
-  "failing": [
-   {
-    "part": "testsuite",
-    "name": "00471",
-    "errors": [],
-    "n": "fail",
-    "n_error": "S1: max diff 0.815 (limit 1e-06); S2: max diff 2.11 (limit 2.49e-06)",
-    "n_bad": 2,
-    "variables": 5
-   },
-   {
-    "part": "testsuite",
-    "name": "00481",
-    "errors": [],
-    "n": "fail",
-    "n_error": "S1: max diff 0.00149 (limit 2.08e-09); S2: max diff 0.0022 (limit 3.08e-09); S3: max diff 0.000714 (limit 1.1e-09)",
-    "n_bad": 3,
-    "variables": 7
-   },
-   {
-    "part": "testsuite",
-    "name": "00484",
-    "errors": [],
-    "n": "fail",
-    "n_error": "S1: max diff 0.0834 (limit 1.2e-07); S2: max diff 0.155 (limit 2.2e-07); S3: max diff 0.0714 (limit 1e-07)",
-    "n_bad": 3,
-    "variables": 7
-   },
-   {
-    "part": "testsuite",
-    "name": "00487",
-    "errors": [],
-    "n": "fail",
-    "n_error": "S1: max diff 0.714 (limit 1e-06); S2: max diff 1.43 (limit 2e-06); S3: max diff 1.24 (limit 1.55e-06)",
-    "n_bad": 3,
-    "variables": 7
-   },
-   {
-    "part": "testsuite",
-    "name": "00492",
-    "errors": [],
-    "n": "fail",
-    "n_error": "S1: max diff 0.00519 (limit 1.8e-07); S2: max diff 0.013 (limit 3.84e-07)",
-    "n_bad": 2,
-    "variables": 5
-   },
-   {
-    "part": "testsuite",
-    "name": "00496",
-    "errors": [],
-    "n": "fail",
-    "n_error": "S1: max diff 0.0303 (limit 3.45e-08); S2: max diff 0.0474 (limit 5.45e-08); S3: max diff 0.0171 (limit 2.01e-08)",
-    "n_bad": 3,
-    "variables": 7
-   },
-   {
-    "part": "testsuite",
-    "name": "00525",
-    "errors": [],
-    "n": "fail",
-    "n_error": "S1: max diff 0.815 (limit 1e-06); S2: max diff 2.11 (limit 2.49e-06)",
-    "n_bad": 2,
-    "variables": 4
-   },
-   {
-    "part": "testsuite",
-    "name": "00781",
-    "errors": [],
-    "n": "fail",
-    "n_error": "S1: max diff 0.0104 (limit 1e-06); S2: max diff 0.0104 (limit 2.49e-06)",
-    "n_bad": 2,
-    "variables": 5
-   },
-   {
-    "part": "testsuite",
-    "name": "00785",
-    "errors": [],
-    "n": "fail",
-    "n_error": "S1: max diff 0.000609 (limit 2.06e-09); S2: max diff 0.000609 (limit 3.06e-09); S3: max diff 0.000609 (limit 1.1e-09)",
-    "n_bad": 3,
-    "variables": 7
-   },
-   {
-    "part": "testsuite",
-    "name": "00794",
-    "errors": [],
-    "n": "fail",
-    "n_error": "S1: max diff 0.555 (limit 1e-06); S2: max diff 0.555 (limit 2.48e-06)",
-    "n_bad": 2,
-    "variables": 5
-   },
-   {
-    "part": "testsuite",
-    "name": "00953",
-    "errors": [],
-    "n": "fail",
-    "n_error": "Q: max diff 0.65 (limit 4.96e-05); R: max diff 0.65 (limit 5.04e-05)",
-    "n_bad": 2,
-    "variables": 5
-   }
-  ]
+  }
  },
- "notes": [
-  "10 failures (00471 00481 00484 00487 00492 00496 00525 00781 00785 00794): the reader (and the Python exporter, checked on 00471) scales concentration species by the compartment's size attribute when an initial assignment sets the size; the core model is wrong before writing.",
-  "00953: two non-persistent events without priority fire at random by design; the Test Suite checks only S there, which matches; Q and R differ."
- ]
+ "importer_fix": {
+  "cases_whose_import_changed": "00027 00471 00472 00473 00480 00481 00482 00483 00484 00485 00486 00487 00488 00492 00493 00494 00495 00496 00497 00525 00526 00527 00530 00781 00782 00783 00784 00785 00786 00794 00795 00796",
+  "newly_read": "00473 00482 00485 00488 00494 00497 00527 00783 00786 00796 (refused before)",
+  "parity_rust_python": "SBML 1589 byte-identical, 1719 both refuse, 0 different; PEtab 787 same, 255 both refuse, 0 different",
+  "newly_refused": "a PEtab condition or parameter-table value for a species whose initial value is derived from an assigned compartment size"
+ },
+ "earlier": {
+  "status": "fail",
+  "code": "9f0f36c, 52f47ee",
+  "N_trajectories": {
+   "status": "fail",
+   "rule": {
+    "rtol": 1e-06,
+    "atol": 1e-10
+   },
+   "compared": "every species, parameter and compartment id both files share",
+   "summary": {
+    "constructed": {
+     "files": 1,
+     "files_with_libsbml_errors": 0,
+     "n": {
+      "no_source": 1
+     }
+    },
+    "exports": {
+     "files": 127,
+     "files_with_libsbml_errors": 0,
+     "n": {
+      "pass": 127
+     }
+    },
+    "fixtures": {
+     "files": 4,
+     "files_with_libsbml_errors": 0,
+     "n": {
+      "pass": 4
+     }
+    },
+    "testsuite": {
+     "files": 794,
+     "files_with_libsbml_errors": 0,
+     "n": {
+      "pass": 783,
+      "fail": 11
+     }
+    }
+   },
+   "failing": [
+    {
+     "part": "testsuite",
+     "name": "00471",
+     "errors": [],
+     "n": "fail",
+     "n_error": "S1: max diff 0.815 (limit 1e-06); S2: max diff 2.11 (limit 2.49e-06)",
+     "n_bad": 2,
+     "variables": 5
+    },
+    {
+     "part": "testsuite",
+     "name": "00481",
+     "errors": [],
+     "n": "fail",
+     "n_error": "S1: max diff 0.00149 (limit 2.08e-09); S2: max diff 0.0022 (limit 3.08e-09); S3: max diff 0.000714 (limit 1.1e-09)",
+     "n_bad": 3,
+     "variables": 7
+    },
+    {
+     "part": "testsuite",
+     "name": "00484",
+     "errors": [],
+     "n": "fail",
+     "n_error": "S1: max diff 0.0834 (limit 1.2e-07); S2: max diff 0.155 (limit 2.2e-07); S3: max diff 0.0714 (limit 1e-07)",
+     "n_bad": 3,
+     "variables": 7
+    },
+    {
+     "part": "testsuite",
+     "name": "00487",
+     "errors": [],
+     "n": "fail",
+     "n_error": "S1: max diff 0.714 (limit 1e-06); S2: max diff 1.43 (limit 2e-06); S3: max diff 1.24 (limit 1.55e-06)",
+     "n_bad": 3,
+     "variables": 7
+    },
+    {
+     "part": "testsuite",
+     "name": "00492",
+     "errors": [],
+     "n": "fail",
+     "n_error": "S1: max diff 0.00519 (limit 1.8e-07); S2: max diff 0.013 (limit 3.84e-07)",
+     "n_bad": 2,
+     "variables": 5
+    },
+    {
+     "part": "testsuite",
+     "name": "00496",
+     "errors": [],
+     "n": "fail",
+     "n_error": "S1: max diff 0.0303 (limit 3.45e-08); S2: max diff 0.0474 (limit 5.45e-08); S3: max diff 0.0171 (limit 2.01e-08)",
+     "n_bad": 3,
+     "variables": 7
+    },
+    {
+     "part": "testsuite",
+     "name": "00525",
+     "errors": [],
+     "n": "fail",
+     "n_error": "S1: max diff 0.815 (limit 1e-06); S2: max diff 2.11 (limit 2.49e-06)",
+     "n_bad": 2,
+     "variables": 4
+    },
+    {
+     "part": "testsuite",
+     "name": "00781",
+     "errors": [],
+     "n": "fail",
+     "n_error": "S1: max diff 0.0104 (limit 1e-06); S2: max diff 0.0104 (limit 2.49e-06)",
+     "n_bad": 2,
+     "variables": 5
+    },
+    {
+     "part": "testsuite",
+     "name": "00785",
+     "errors": [],
+     "n": "fail",
+     "n_error": "S1: max diff 0.000609 (limit 2.06e-09); S2: max diff 0.000609 (limit 3.06e-09); S3: max diff 0.000609 (limit 1.1e-09)",
+     "n_bad": 3,
+     "variables": 7
+    },
+    {
+     "part": "testsuite",
+     "name": "00794",
+     "errors": [],
+     "n": "fail",
+     "n_error": "S1: max diff 0.555 (limit 1e-06); S2: max diff 0.555 (limit 2.48e-06)",
+     "n_bad": 2,
+     "variables": 5
+    },
+    {
+     "part": "testsuite",
+     "name": "00953",
+     "errors": [],
+     "n": "fail",
+     "n_error": "Q: max diff 0.65 (limit 4.96e-05); R: max diff 0.65 (limit 5.04e-05)",
+     "n_bad": 2,
+     "variables": 5
+    }
+   ]
+  }
+ }
 }
