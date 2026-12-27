@@ -138,6 +138,8 @@ struct P<'a> {
     i: usize,
     src: &'a str,
     at: &'a str,
+    /// `log(x, b)` with the base last (PEtab's math), not libsbml's `log(b, x)`
+    base_last: bool,
 }
 
 /// Merge `b` into `a` when `a` is already an n-ary node of `kind` (libsbml's L3 parser), else a binary node.
@@ -325,6 +327,10 @@ impl P<'_> {
             Ok(Ast::Op(k, args))
         };
         let lname = name.to_ascii_lowercase();
+        let mut args = args;
+        if self.base_last && lname == "log" && n == 2 {
+            args.reverse();
+        }
         Ok(match lname.as_str() {
             "abs" => one(Kind::Abs, args)?,
             "ceil" | "ceiling" => one(Kind::Ceiling, args)?,
@@ -412,8 +418,13 @@ impl P<'_> {
 
 /// A PEtab formula -> [`Ast`].
 pub fn parse(src: &str, at: &str) -> Result<Ast, Error> {
+    parse_with(src, at, false)
+}
+
+/// [`parse`], reading `log(a, b)` as PEtab defines it (the base `b` last) if `base_last`.
+pub fn parse_with(src: &str, at: &str, base_last: bool) -> Result<Ast, Error> {
     let t = lex(src, at)?;
-    let mut p = P { t, i: 0, src, at };
+    let mut p = P { t, i: 0, src, at, base_last };
     let e = p.logical()?;
     if p.peek() != &Tok::End {
         return Err(p.err());

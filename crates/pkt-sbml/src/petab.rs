@@ -1,4 +1,4 @@
-//! PEtab v1 -> the `phoskintime-core-problem/1` JSON, the Python exporter's `petab_import.from_petab` line for
+//! PEtab v1 or v2 -> the `phoskintime-core-problem/1` JSON. v2 is in [`v2`]. v1: the Python exporter's `petab_import.from_petab` line for
 //! line (same fields, same order, same numbers): one problem, one SBML file, the tables read as Python's
 //! `csv.DictReader` reads them (tab-separated; quoted fields are refused), numbers as Python's `float`.
 
@@ -9,6 +9,8 @@ use crate::expr::{substitute, symbols, validate, walk, Functions};
 use crate::json::J;
 use crate::sbml::{from_sbml, universal_newlines};
 use crate::{sha256_hex, unsupported, Error};
+
+mod v2;
 
 /// Python's `str(x)` of a JSON scalar (containers are refused: their `str` is Python's repr).
 fn py_str(x: &J) -> Result<String, Error> {
@@ -215,6 +217,9 @@ fn scalar(s: &str) -> Result<Y, Error> {
             return Err(bad("escape"));
         }
         return Ok(Y::Str(inner.to_string()));
+    }
+    if t == "{}" {
+        return Ok(Y::Map(vec![]));
     }
     if t.starts_with(['&', '*', '!', '|', '>', '{', '%', '@', '`']) {
         return Err(bad("construct"));
@@ -581,6 +586,7 @@ pub fn from_petab(petab_dir: &str) -> Result<J, Error> {
     let spec = Yaml::parse(&read_text(&d.join("problem.yaml"))?)?;
     match spec.get("format_version") {
         Some(Y::Str(v)) if v == "1" => {}
+        Some(Y::Str(v)) if matches!(v.as_str(), "2" | "2.0" | "2.0.0") => return v2::from_petab_v2(petab_dir, &spec),
         other => return Err(unsupported(&format!("PEtab format_version {other:?}"), "")),
     }
     let probs = match spec.get("problems") {
