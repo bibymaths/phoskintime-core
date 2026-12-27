@@ -5,8 +5,12 @@ Rust block solver + optimizer for PhosKinTime models. Contract: PhosKinTime issu
 
 ## Rules (short form)
 
-1. Never change phoskintime, phoskintime-vis, phoskintime-models, sbmlsim, sbmlsim-core, ptmweave, ptmlink,
-   KinOpt, TFOpt, chronosptm. PhosKinTime (gate reference v0.7.4, `aed9450`) is a read-only reference. Needs → `docs/INTEGRATION.md`.
+1. Never change phoskintime-vis, phoskintime-models, sbmlsim, sbmlsim-core, ptmweave, ptmlink, KinOpt, TFOpt,
+   chronosptm. PhosKinTime: changes only on its working branch `core-replacement` (from `4dca548`, the tip of
+   `feat/tf-drive`, which contains `main` `48e01af`; pushed, no PR), kept in sync with this repository and agreed with
+   the owner step by step; no PR, no change to `main`, no tag until phoskintime-core is finished and released (owner
+   2026-12-27). The gate reference v0.7.4 (`aed9450`) stays read-only. Rule 3 (no data) holds on that branch too.
+   Needs → `docs/INTEGRATION.md`.
 2. Never push, tag, publish or deploy unless the owner asks. Work on `develop` (from `main`; `build/v0.1` was
    fast-forwarded into it and removed, owner 2026-12-24), commit often.
 3. **No data in git.** Nothing from `data/` is committed, packaged, copied into `tests/fixtures/` or uploaded.
