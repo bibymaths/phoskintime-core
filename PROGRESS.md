@@ -979,3 +979,16 @@ Every draw classified by script (`gates/g1_steady_diag.py` on the branch; output
 - **Owner decisions on X1** (ACCEPTANCE `482a863`): no model annotation (the writer lists the fields SBML cannot
   hold); Test Suite trajectories judged on the suite's listed variables. Given to the importer-fix worker, whose
   rerun of the X1 checks covers all three changes.
+- **R-X1 pass** (`06a34cc`): importer fix in both importers (a compartment size set by an initial assignment is the
+  compartment's symbol: derived initial assignments, extra reaction `<rid>__per_<C>` for rate/C; newly refused: a
+  PEtab override of such a derived species), no model annotation (`Written { text, left_out }`), Test Suite on its
+  listed variables. Checked by me: pkt-sbml tests, 00471 imported as 1/C, the gate summary (804/804).
+- **StepControl** (`2cfe852`, owner: keep both): `per_lane` (default) or `shared`; `shared` reproduces the 50 pinned
+  4-lane hashes of `e79f747`. The keep measurement now only chooses the default; the running one is disturbed by the
+  workers' load (round 1 per-lane 1935 s against 1245 s in round 0) and is redone on a quiet machine with one binary.
+- **R-PB** (owner): the whole PEtab benchmark collection (v1 and v2) as a gate (ACCEPTANCE `7a36b06`), collection
+  at `49900951a559` in `data/benchmarks/` (ignored); harness worker started. PEtab v2 import: next item for pkt-sbml.
+- Owner, 2026-12-27: goal better mathematically, faster, more efficient; the core stays tunable and standalone
+  (`158e770`, `db05aff`). `Model.simulate_batch` brought into B1 (`779c986`). Random streams: the core's own (`9766177`).
+- Workspace test runs `cargo test --workspace` broke twice from two cargo processes sharing `target-floor` (my
+  mistake) and stale objects on the NFS home; now run in a fresh local target under the scratchpad.

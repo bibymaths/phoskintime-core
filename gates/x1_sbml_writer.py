@@ -8,9 +8,12 @@
 
 - validity: libSBML's consistency checks, every category except units; 0 errors on every written file;
 - N: libroadrunner trajectories of the written file equal those of the source SBML at the G1 rule
-  (|w - s| <= 1e-6 max|s| + 1e-10, per variable). Compared: every species, parameter and compartment of the written
-  file whose id the source has too, constants included (a kinetic law's local parameter has another name in the
-  written file and is not compared). The writer's species are amounts holding the model's state, so a
+  (|w - s| <= 1e-6 max|s| + 1e-10, per variable). An SBML Test Suite case is compared on the variables its
+  settings file lists (``variables:``), as the suite judges it; a listed variable that one of the two files does not
+  have is a failure. Whether the other ids both files share agree too is recorded (``extra_agree``), as information
+  only. Gate exports and fixtures are compared on every species, parameter and compartment of the written file whose
+  id the source has too, constants included (a kinetic law's local parameter has another name in the written file
+  and is not compared). The writer's species are amounts holding the model's state, so a
   concentration species of the source is compared as ``[id]``. Times: the Test Suite case's settings; else 100 steps to the last
   breakpoint of the piecewise inputs, or to 10.
 
@@ -45,10 +48,17 @@ def check(path: str) -> list[str]:
     return sorted(out)
 
 
-def times(source: Path, written_model) -> tuple[float, float, int]:
+def case_settings(source: Path) -> dict[str, str] | None:
+    """A Test Suite case's settings file beside the source; None for any other source."""
     settings = source.with_name(source.name.split("-sbml-")[0] + "-settings.txt")
     if "-sbml-" in source.name and settings.exists():
-        kv = dict(line.split(":", 1) for line in settings.read_text().splitlines() if ":" in line)
+        return dict(line.split(":", 1) for line in settings.read_text().splitlines() if ":" in line)
+    return None
+
+
+def times(source: Path, written_model) -> tuple[float, float, int]:
+    kv = case_settings(source)
+    if kv is not None:
         start = float(kv["start"])
         return start, start + float(kv["duration"]), int(kv["steps"])
     core = source.with_name("model.core.json")
@@ -81,6 +91,17 @@ def compare(written: str, source: str) -> dict:
     names += [c.getId() for c in wm.getListOfCompartments()]
     shared = [sm.getSpecies(n) or sm.getParameter(n) or sm.getCompartment(n) for n in names]
     names = [n for n, other in zip(names, shared) if other is not None]
+    # a Test Suite case: the verdict is on its listed variables (a reaction's id is its rate), the rest is recorded
+    kv = case_settings(Path(source))
+    listed = None if kv is None else [v.strip() for v in kv.get("variables", "").split(",") if v.strip()]
+    if listed is not None:
+        def has(model, n):
+            return any(get(n) is not None for get in (model.getSpecies, model.getParameter, model.getCompartment,
+                                                      model.getReaction))
+        missing = [n for n in listed if not (has(wm, n) and has(sm, n))]
+        if missing or not listed:
+            return {"n": "fail", "n_error": f"listed variables not in both files: {missing or 'none listed'}"}
+        names += [n for n in listed if n not in names]
     if not names:
         return {"n": "nothing_to_compare"}
     source_sel = []
@@ -96,7 +117,7 @@ def compare(written: str, source: str) -> dict:
         w = simulate(written, names, grid)
     except Exception as e:  # noqa: BLE001 - a failure of the written file
         return {"n": "fail", "n_error": f"written file not simulated: {str(e)[:300]}"}
-    worst, bad = 0.0, []
+    worst, bad, extra = 0.0, [], []
     for k, n in enumerate(names, start=1):
         a, b = w[:, k], s[:, k]
         same = (a == b) | (np.isnan(a) & np.isnan(b))
@@ -104,13 +125,19 @@ def compare(written: str, source: str) -> dict:
         limit = RTOL * (finite.max() if finite.size else 0.0) + ATOL
         with np.errstate(invalid="ignore"):
             diff = np.where(same, 0.0, np.abs(a - b))
+        judged = listed is None or n in listed
         if not np.all(diff <= limit):
-            bad.append(f"{n}: max diff {np.nanmax(diff):.3g} (limit {limit:.3g})")
-        else:
+            (bad if judged else extra).append(f"{n}: max diff {np.nanmax(diff):.3g} (limit {limit:.3g})")
+        elif judged:
             worst = max(worst, float(diff.max() / limit))
+    info = {}
+    if listed is not None:
+        info = {"listed": len(listed), "extra": len(names) - len(listed), "extra_agree": not extra}
+        if extra:
+            info["extra_differ"] = extra[:4]
     if bad:
-        return {"n": "fail", "n_error": "; ".join(bad[:4]), "n_bad": len(bad), "variables": len(names)}
-    return {"n": "pass", "n_worst": worst, "variables": len(names)}
+        return {"n": "fail", "n_error": "; ".join(bad[:4]), "n_bad": len(bad), "variables": len(names), **info}
+    return {"n": "pass", "n_worst": worst, "variables": len(names), **info}
 
 
 def one(written: str, source: str) -> dict:
@@ -156,6 +183,8 @@ def main(argv=None) -> int:
         for r in rs:
             n[r["n"]] = n.get(r["n"], 0) + 1
         summary[part] = {"files": len(rs), "files_with_libsbml_errors": sum(r["errors"] != [] for r in rs), "n": n}
+        if any("extra_agree" in r for r in rs):
+            summary[part]["extra_ids_differ_information_only"] = [r["name"] for r in rs if r.get("extra_agree") is False]
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps({"rule": {"rtol": RTOL, "atol": ATOL}, "summary": summary, "results": out},
                                          indent=1) + "\n")

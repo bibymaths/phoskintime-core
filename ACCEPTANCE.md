@@ -442,3 +442,40 @@ measurement of them. Tolerances of G1-G5 are unchanged; items reuse them.
   - E, `shared`: every batch equals `pktcore-run` with `"step_control": "shared"` on the same sets in the same order
     and width (its batching and padding), bit for bit, for any thread count.
   - Timing reported as measured: the G1 default-start jobs through `simulate_batch` against `pktcore-run`.
+
+## R-PB — PEtab benchmark collection (owner decision 2026-12-27)
+
+Written before any run. The whole collection, PEtab v1 and v2: `PEtab-dev/petab-benchmark-problems` at
+`49900951a559` (2026-11-09), 35 problems (35 in v1, 2 also in v2), kept under `data/benchmarks/` (ignored, never
+committed or packaged; its data follow the original publications' terms). Each problem and version gets exactly one
+outcome, recorded in `docs/PETAB_BENCHMARKS.md` and `gates/results/petab_benchmarks.json` (problem ids, outcomes,
+reasons, worst fractions of the bounds, times; no measurements, parameter values or paths):
+- **verified**: every check below passes.
+- **differs**: the core imported and ran the problem and at least one check fails (which one, worst fraction).
+- **not tested**: the core refuses the problem (its error text recorded; a gap for the importer), or the reference
+  cannot run it (its error recorded). A problem that ran is never `not tested`.
+
+Reference: libroadrunner 2.12 at rtol = atol = 1e-12 (G1's amended reference), one simulation per simulation
+condition with PEtab's pre-equilibration and condition overrides, observables and noise from the problem's formulas
+parsed by the `petab` 0.11 library (`petab.v1` / `petab.v2`), the negative log-likelihood by that library's own
+likelihood function where it has one. The harness (`gates/petab_benchmarks.py`) is reviewed before its first run.
+Core: the native import (`Problem.from_petab`), the default simulation settings at rtol 1e-10 (G2's rule), at the
+problem's nominal parameters.
+- Simulated observables: every measurement row within `1e-6 * max|ref| + 1e-10`, max over the rows of the same
+  observable and condition (G1's rule).
+- Negative log-likelihood at the nominal parameters: G2's objective rule (1e-6 relative).
+- Gradient of the negative log-likelihood (estimated parameters, on the problem's scales): G2's Jacobian rule applied
+  to the gradient as one column, against a converged central difference of the reference's negative log-likelihood.
+- v1 and v2 of the same problem: the core's negative log-likelihood and gradient agree within G2's rules (the
+  collection requires the two to be the same problem).
+- Wall time of one objective-and-gradient evaluation in the core and of the reference's simulations: reported as
+  measured, not gated.
+- **PEtab v2 import** (`pkt-sbml`, `format_version: 2.0.0`; for R-PB), fixed before code:
+  - E: the v2 route reads every v2 problem of the collection, and every v1 problem converted by the `petab` 0.11
+    library's own converter (`petab.v2.petab1to2`), or refuses it with a named unsupported feature (counted).
+  - N: for each problem with both, the core's v2 import and its v1 import give the same negative log-likelihood and
+    gradient at the nominal parameters (G2's rules, on each version's parameter scales mapped to each other); for
+    the converted problems likewise against their v1 source.
+  - E: every v1 import is unchanged (the reader's output hash on every Test Suite case, fixture and benchmark v1
+    problem before and after).
+  - Then R-PB is run on the v2 problems through this route.
