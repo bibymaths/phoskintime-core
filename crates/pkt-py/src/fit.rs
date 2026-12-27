@@ -1,9 +1,10 @@
 //! Fits: multistart and one fit with held parameters (methods of `Problem`), and their plain-Rust part.
 
-use crate::common::{check_x, optimizer_names, py_err, Real1, Real2, SimArgs};
+use crate::common::{check_x, matrix, optimizer_names, py_err, Real1, Real2, SimArgs};
 use crate::problem::PyProblem;
-use numpy::IntoPyArray;
-use pktcore::fit::{fit_start_held, fit_starts, FitOptions, Optimizer, PtrfStructure, PtrfTrSolver, StartResult};
+use numpy::{IntoPyArray, PyArray2};
+use pktcore::fit::{fit_start_held, fit_starts, FitOptions, LossKind, Optimizer, PtrfStructure, PtrfTrSolver, StartResult};
+use pktcore::starts::{design, start_values, Sampling};
 use pktcore::optima::{distinct_optima, Optima, OptimaSettings};
 use pktcore::problem::Problem;
 use pktcore::CoreError;
@@ -28,6 +29,10 @@ pub struct FitArgs {
     pub xtol: Option<f64>,
     /// gradient tolerance
     pub gtol: Option<f64>,
+    /// `linear` (the default), `soft_l1`, `huber`, `cauchy` or `arctan` ([`LossKind::from_name`]; `ptrf` only)
+    pub loss: Option<String>,
+    /// SciPy's `f_scale` of a robust loss
+    pub loss_scale: Option<f64>,
     /// residual evaluations; 0: 100 per free parameter
     pub max_nfev: Option<u64>,
     /// optimizer iterations
@@ -37,8 +42,9 @@ pub struct FitArgs {
 }
 
 impl FitArgs {
-    /// The [`FitOptions`] of these settings. Errors: an unknown optimizer or structure name, a tolerance that is
-    /// negative or NaN ([`CoreError::Input`]).
+    /// The [`FitOptions`] of these settings. Errors: an unknown optimizer, structure or loss name, a tolerance that
+    /// is negative or NaN, a loss scale that is not finite and positive, a robust loss with another optimizer than
+    /// `ptrf` or with secant updates ([`CoreError::Input`]).
     pub fn options(&self) -> Result<FitOptions, CoreError> {
         let mut o = FitOptions { sim: self.sim.options()?, ..FitOptions::default() };
         if let Some(name) = &self.optimizer {
@@ -70,6 +76,20 @@ impl FitArgs {
         }
         if let Some(n) = self.max_iter {
             o.max_iter = n;
+        }
+        if let Some(name) = self.loss.as_deref().filter(|&n| n != "linear") {
+            o.loss = Some(LossKind::from_name(name).ok_or_else(|| {
+                CoreError::Input(format!("unknown loss '{name}' (one of linear, soft_l1, huber, cauchy, arctan)"))
+            })?);
+        }
+        if let Some(v) = self.loss_scale {
+            if !(v.is_finite() && v > 0.0) {
+                return Err(CoreError::Input(format!("loss_scale must be finite and > 0, got {v}")));
+            }
+            o.f_scale = v;
+        }
+        if o.loss.is_some() && (o.optimizer != Optimizer::Ptrf || o.ptrf_secant > 0) {
+            return Err(CoreError::Input("a robust loss needs optimizer ptrf without secant updates".into()));
         }
         Ok(o)
     }
@@ -155,6 +175,8 @@ pub(crate) fn options_dict<'py>(py: Python<'py>, o: &pktcore::fit::FitOptions) -
     d.set_item("gtol", o.gtol)?;
     d.set_item("max_nfev", o.max_nfev)?;
     d.set_item("max_iter", o.max_iter)?;
+    d.set_item("loss", o.loss.map_or("linear", LossKind::name))?;
+    d.set_item("loss_scale", o.f_scale)?;
     d.set_item("method", o.sim.method.name())?;
     d.set_item("rtol", o.sim.rtol)?;
     d.set_item("atol", o.sim.atol)?;
@@ -169,13 +191,16 @@ impl PyProblem {
     /// on one of `threads` threads (0: every core; at most one per start). Options as `FitOptions` (None: its
     /// default): `optimizer` (`ptrf`, `trf`, `blm`, `lbfgsb`, `tnc`), `ptrf_structure` (`auto`, `dense`,
     /// `forced`, `sparse`), `ptrf_tr_solver` (`exact`, the default, or `lsmr`), `ftol`, `xtol`, `gtol`, `max_nfev` (0: 100 per parameter), `max_iter`, and the simulation's
-    /// `rtol`, `atol`, `method`, `max_steps`. Returns a dict: `starts` (per start: `start`, `x0`, `x`, `cost`,
+    /// `rtol`, `atol`, `method`, `max_steps`; `loss` (`linear`, the default, `soft_l1`, `huber`, `cauchy`, `arctan`,
+    /// SciPy's definitions) with `loss_scale` (SciPy's `f_scale`, default 1) on the residuals of the measurements
+    /// (`ptrf` only; `cost` and `data_cost` are then the loss's, `nll` stays the likelihood). Returns a dict: `starts` (per start: `start`, `x0`, `x`, `cost`,
     /// `data_cost`, `prior_cost`, `nll`, `termination`, `status`, `converged`, `iterations`, `residual_evals`,
     /// `jacobian_evals`, `failed_simulations`, `seconds`), `optima` (the distinct optima: `rank`, `cost`,
     /// `cost_gap`, `representative`, `starts`, `spread`, `same_cost_as`), `unconverged_starts`, `options`, `threads`
     /// and `wall_seconds`.
     #[pyo3(signature = (starts, *, threads=1, optimizer=None, ptrf_structure=None, ptrf_secant=None, ptrf_tr_solver=None, ftol=None, xtol=None, gtol=None,
-                        max_nfev=None, max_iter=None, rtol=None, atol=None, method=None, max_steps=None, newton_tol=None))]
+                        max_nfev=None, max_iter=None, rtol=None, atol=None, method=None, max_steps=None, newton_tol=None,
+                        loss=None, loss_scale=None))]
     #[allow(clippy::too_many_arguments)]
     fn fit<'py>(
         &self,
@@ -196,10 +221,12 @@ impl PyProblem {
         method: Option<String>,
         max_steps: Option<usize>,
         newton_tol: Option<f64>,
+        loss: Option<String>,
+        loss_scale: Option<f64>,
     ) -> PyResult<Bound<'py, PyDict>> {
         let starts = starts.0;
         let args = FitArgs {
-            optimizer, ptrf_structure, ptrf_secant, ptrf_tr_solver, ftol, xtol, gtol, max_nfev, max_iter, sim: SimArgs { rtol, atol, method, max_steps, newton_tol },
+            optimizer, ptrf_structure, ptrf_secant, ptrf_tr_solver, ftol, xtol, gtol, max_nfev, max_iter, loss, loss_scale, sim: SimArgs { rtol, atol, method, max_steps, newton_tol },
         };
         let o = args.options().map_err(py_err)?;
         let p = &self.problem;
@@ -235,7 +262,8 @@ impl PyProblem {
     /// One fit from x0 with the parameters `held` (indices into x) kept at their x0 values (a profile refit); the
     /// options as in `fit`. Returns the per-start dict of `fit` (`start` 0); `x` and `x0` are full vectors.
     #[pyo3(signature = (x0, *, held=Vec::new(), optimizer=None, ptrf_structure=None, ptrf_secant=None, ptrf_tr_solver=None, ftol=None, xtol=None, gtol=None,
-                        max_nfev=None, max_iter=None, rtol=None, atol=None, method=None, max_steps=None, newton_tol=None))]
+                        max_nfev=None, max_iter=None, rtol=None, atol=None, method=None, max_steps=None, newton_tol=None,
+                        loss=None, loss_scale=None))]
     #[allow(clippy::too_many_arguments)]
     fn fit_start<'py>(
         &self,
@@ -256,10 +284,12 @@ impl PyProblem {
         method: Option<String>,
         max_steps: Option<usize>,
         newton_tol: Option<f64>,
+        loss: Option<String>,
+        loss_scale: Option<f64>,
     ) -> PyResult<Bound<'py, PyDict>> {
         let x0 = x0.0;
         let args = FitArgs {
-            optimizer, ptrf_structure, ptrf_secant, ptrf_tr_solver, ftol, xtol, gtol, max_nfev, max_iter, sim: SimArgs { rtol, atol, method, max_steps, newton_tol },
+            optimizer, ptrf_structure, ptrf_secant, ptrf_tr_solver, ftol, xtol, gtol, max_nfev, max_iter, loss, loss_scale, sim: SimArgs { rtol, atol, method, max_steps, newton_tol },
         };
         let o = args.options().map_err(py_err)?;
         let p = &self.problem;
@@ -268,7 +298,50 @@ impl PyProblem {
     }
 }
 
-/// Nothing to add to the module: the methods above are part of `Problem`.
-pub(crate) fn register(_m: &Bound<'_, PyModule>) -> PyResult<()> {
-    Ok(())
+fn sampling_of(name: &str) -> PyResult<Sampling> {
+    Sampling::from_name(name).ok_or_else(|| {
+        let names: Vec<&str> = Sampling::ALL.iter().map(|s| s.name()).collect();
+        py_err(CoreError::Input(format!("unknown sampling '{name}' (one of {})", names.join(", "))))
+    })
+}
+
+#[pymethods]
+impl PyProblem {
+    /// `n` starts of a fit, `(n, n_x)` on the parameter scales, inside the bounds: rows for `fit`. `sampling`:
+    /// `loguniform_lhs` (default), `loguniform`, `uniform`, `uniform_lhs` (sbmlsim's names and rules: the
+    /// `loguniform` designs are log-uniform in every parameter with a logarithmic scale and uniform in the others) or
+    /// `start` (the nominal x). Drawn from the core's own streams: the same seed gives the same bits, and not
+    /// sbmlsim's points.
+    #[pyo3(signature = (n, *, sampling="loguniform_lhs", seed=0))]
+    fn start_values<'py>(&self, py: Python<'py>, n: usize, sampling: &str, seed: u64) -> PyResult<Bound<'py, PyArray2<f64>>> {
+        let s = sampling_of(sampling)?;
+        let p = &self.problem;
+        let rows = py.detach(|| start_values(p, n, s, seed)).map_err(py_err)?;
+        matrix(py, n, p.n_x(), rows.into_iter().flatten().collect())
+    }
+}
+
+/// The start design of `Problem.start_values` on given bounds and start values (linear values), `log[j]`: parameter
+/// `j` has a logarithmic scale (the backend's `start_values`, whose values are in the model's units).
+#[pyfunction]
+#[pyo3(signature = (lower, upper, start, log, n, *, sampling="loguniform_lhs", seed=0))]
+#[allow(clippy::too_many_arguments)]
+fn start_design<'py>(
+    py: Python<'py>,
+    lower: Real1,
+    upper: Real1,
+    start: Real1,
+    log: Vec<bool>,
+    n: usize,
+    sampling: &str,
+    seed: u64,
+) -> PyResult<Bound<'py, PyArray2<f64>>> {
+    let s = sampling_of(sampling)?;
+    let rows = design(&lower.0, &upper.0, &start.0, &log, n, s, seed).map_err(py_err)?;
+    matrix(py, n, lower.0.len(), rows.into_iter().flatten().collect())
+}
+
+/// The methods above are part of `Problem`; the module gets `start_design`.
+pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_function(wrap_pyfunction!(start_design, m)?)
 }

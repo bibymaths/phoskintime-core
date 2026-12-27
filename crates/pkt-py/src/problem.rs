@@ -8,7 +8,7 @@ use pktcore::{CoreError, SimOptions};
 use pyo3::exceptions::{PyFileNotFoundError, PyOSError, PyPermissionError};
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
-use std::path::PathBuf;
+use std::path::{Component, Path, PathBuf};
 
 /// The scale name of a parameter: `lin`, `log` (natural) or `log10`.
 pub fn scale_name(s: Scale) -> &'static str {
@@ -122,6 +122,31 @@ pub fn simulate(
     Ok(out)
 }
 
+/// The folder of a PEtab v1 problem given as its `problem.yaml` or as the folder itself, written as Python's
+/// `str(Path(folder))` writes it (the document records it): no `.` components, no repeated or trailing separators.
+fn petab_dir(path: &Path) -> PyResult<String> {
+    let dir = if path.is_dir() {
+        path
+    } else {
+        if !path.is_file() {
+            return Err(PyFileNotFoundError::new_err(format!("{}: no such PEtab problem", path.display())));
+        }
+        if path.file_name().is_none_or(|n| n != "problem.yaml") {
+            return Err(exceptions::InputError::new_err(format!(
+                "input: a PEtab v1 problem is its problem.yaml or the folder that holds it, not {}",
+                path.display()
+            )));
+        }
+        path.parent().unwrap_or(Path::new(""))
+    };
+    let clean: PathBuf = dir.components().filter(|c| *c != Component::CurDir).collect();
+    match clean.to_str() {
+        Some("") => Ok(".".into()),
+        Some(s) => Ok(s.into()),
+        None => Err(exceptions::InputError::new_err("input: the path is not valid UTF-8")),
+    }
+}
+
 /// `(residuals, jacobian)` as NumPy arrays.
 type ResidualsJacobian<'py> = (Bound<'py, PyArray1<f64>>, Bound<'py, PyArray2<f64>>);
 
@@ -174,6 +199,20 @@ impl PyProblem {
                 std::io::ErrorKind::PermissionDenied => PyPermissionError::new_err(msg),
                 _ => PyOSError::new_err(msg),
             }
+        })?;
+        Self::from_json(py, text)
+    }
+
+    /// Load a PEtab v1 problem with the native reader (crate `pkt-sbml`; no libsbml): `yaml_path` is its
+    /// `problem.yaml`, or the folder that holds it. The problem document is the one the Python exporter
+    /// (`petab_import.from_petab`) writes, byte for byte; what that document cannot express, or the reader does not
+    /// cover, raises `UnsupportedError`.
+    #[staticmethod]
+    fn from_petab(py: Python<'_>, yaml_path: PathBuf) -> PyResult<Self> {
+        let dir = petab_dir(&yaml_path)?;
+        let text = py.detach(|| pkt_sbml::petab_json(&dir)).map_err(|e| match e {
+            pkt_sbml::Error::Unsupported { .. } => exceptions::UnsupportedError::new_err(e.to_string()),
+            pkt_sbml::Error::Invalid(_) => exceptions::InvalidError::new_err(e.to_string()),
         })?;
         Self::from_json(py, text)
     }

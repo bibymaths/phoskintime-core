@@ -8,6 +8,7 @@
 //! - [`profile`](mod@profile): profile likelihoods ([`profile::profile`](fn@profile::profile));
 //! - [`laplace`](mod@laplace): Fisher information and the Laplace approximation at a point
 //!   ([`laplace::laplace`](fn@laplace::laplace));
+//! - [`starts`]: start designs of a multistart (log-uniform, uniform, Latin hypercubes);
 //! - [`bands`]: bands of a fitted model's curves, from Laplace draws or the delta method;
 //! - [`gsa`]: Sobol and Morris designs and their index estimators.
 //!
@@ -23,3 +24,4 @@ pub mod laplace;
 pub mod optima;
 pub mod profile;
 mod rng;
+pub mod starts;

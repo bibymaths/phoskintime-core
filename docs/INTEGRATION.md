@@ -110,10 +110,11 @@ PhosKinTime change would do. The call sites come from reading PhosKinTime v0.7.4
     converted and compiled (so the refusals below apply to them); pairs that differ from the document's own raise
     `InputError`.
   - `start_values(size, algorithm=LEAST_SQUARE, sampling=LOGUNIFORM_LHS, seed=None)` has sbmlsim's signature and
-    return type (a list of arrays, `None` per run for `DIFFERENTIAL_EVOLUTION`). Only `sampling=START` (every run at
-    the start values) is given: sbmlsim-core draws the other designs, its default `LOGUNIFORM_LHS` included, from its
-    own random streams, which are not reproduced, so they raise `UnsupportedError` naming the sampling. Draw them with
-    sbmlsim, or read the starts of an earlier run, and pass them to `fit`. `algorithm` must be sbmlsim's enum member
+    return type (a list of arrays, `None` per run for `DIFFERENTIAL_EVOLUTION`). `sampling=START` is every run at
+    the start values. The other designs (`LOGUNIFORM_LHS`, the default, `LOGUNIFORM`, `UNIFORM`, `UNIFORM_LHS`) are
+    drawn from the core's own random streams (owner decision 2026-12-27), so a seed does not give sbmlsim's points:
+    a parameter searched on `log` / `log10` is log-uniform under the `LOGUNIFORM` designs, every other one uniform.
+    Compare fit outcomes statistically, or read the starts of an earlier run and pass them to `fit`. `algorithm` must be sbmlsim's enum member
     (an object with `name`): for the string `'LEAST_SQUARE'` sbmlsim returns `[None] * n` (measured), which the
     backend does not copy; a string, `None` or a number raises `InputError`.
   - The core's own calls: `fit` (starts in model units, clipped into the box as the SciPy engine does), `fit_start`
@@ -421,8 +422,8 @@ reviewer's three and three more, at rtol 1e-12, atol 1e-14).
    `residuals`, `optimizer_jacobian` and `cost_least_square` are then used unchanged (the backend tests run SciPy's
    `least_squares` this way). The Jacobian becomes exact (forward sensitivities) instead of a difference quotient.
    Two calls still need sbmlsim's problem:
-   - `problem.start_values(n, sampling=, seed=)`: sbmlsim's random designs are not reproduced, only `START`; its
-     default `LOGUNIFORM_LHS` raises.
+   - `problem.start_values(n, sampling=, seed=)`: sbmlsim's points are not reproduced (the core's designs come from
+     its own streams).
    - `_store_run(problem=...)`, which writes the run file.
 3. **A core fit engine** (`fit/fit_core.py` in `fit.ENGINES`, with `fit`, `unsupported` and `RUNS_DIR`):
    - `write_problem` as now;
@@ -549,7 +550,8 @@ against this repository at `2b51f06`.
 | Adjoints with events | **Missing** (issue #9). Forward sensitivities cover time events. |
 | `ref_*` rate rule under steady_state_all (`petab.py:495-499`) | To verify against a real `steady_state_all` problem (G2/G3 on such a data set). |
 | Correlated `fixed_tau` prior (`petab.py:717-722`) | **Available** as the exported PEtab problem defines it (`037db0b`): `prior_correlation` pairs, the multivariate normal of the members' scores (sbmlsim's `prior_correlation`). Limit: PhosKinTime's own `fixed_tau` term (`fit/priors.py` `_pooled`) fits mu and adds `Σ log Z_k(mu)`, the truncation of each member's prior to its bounds; the export integrates mu out without the truncation (`fixed_tau_marginals`, `petab_correlation`). The two agree where the bounds are far from the members' priors (a reviewer's probe: 2e-16 with bounds 1e-12..1e12) and differ otherwise (5 % on an invented pool with bounds 0.05..20), so a G2 comparison of a `fixed_tau` run against `objective_at_theta_hat` holds only far from the bounds and at the conditional optimum of mu. |
-| differential_evolution; losses other than the default | **Missing**. basin's robust losses could be wired up as an opt-in. |
+| losses other than the default | **Available** in the core's fit (`loss=`, `loss_scale=`, `ptrf`; SciPy's `soft_l1`, `huber`, `cauchy`, `arctan`), applied to the measurement residuals. sbmlsim 0.84.0 applies its loss to its weighted least squares only: under its likelihood and posterior objectives (PhosKinTime's) its fit and cost ignore `fit_loss`. |
+| differential_evolution | **Missing**. |
 | Fisher information (p × p, ln θ) | **Available**: `pkt_fit::laplace` (`fae93dd`): Fisher JᵀJ and the precision with the exact prior Hessian. |
 | Laplace posterior | **Available**: `pkt_fit::laplace` (covariance, sd, undetermined and negative-curvature directions, rank). Not yet: the posterior.json writer (quantiles, contraction). |
 | Legacy profile_likelihood walk | **Available**: `pkt_fit::profile` (`29a656e`), PhosKinTime's restart walk with held-parameter refits (`fit_start_held`). |
