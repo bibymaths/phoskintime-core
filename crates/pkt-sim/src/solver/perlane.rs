@@ -24,7 +24,8 @@ pub(crate) struct Cache<const W: usize> {
     age: Vec<[usize; W]>,
     keep_lu: Vec<[f64; W]>,
     keep_piv: Vec<[f64; W]>,
-    /// per block: the registers its value tape writes (restored for a lane converged before the others)
+    /// per block: the registers its value tape writes, but its private temporaries (written before they are read,
+    /// read by no other tape: `Tape::private`), restored for a lane converged before the others
     writes: Vec<Vec<u32>>,
     saved: Vec<[f64; W]>,
 }
@@ -36,9 +37,11 @@ impl<const W: usize> Cache<W> {
             .blocks
             .iter()
             .map(|b| {
+                let private = b.inner_val.private();
                 let mut v: Vec<u32> = b.inner_val.ins().iter().map(|i| i.d).collect();
                 v.sort_unstable();
                 v.dedup();
+                v.retain(|r| private.binary_search(r).is_err());
                 v
             })
             .collect();
@@ -362,6 +365,7 @@ impl Compiled {
             }
         }
         let mut run = *live;
+        // converged with its registers saved (another lane iterated after it), to be restored before `post`
         let mut conv = [false; W];
         let mut iter = [0usize; W];
         let mut prev = [f64::INFINITY; W];
@@ -386,23 +390,20 @@ impl Compiled {
             let mut norm = [0.0f64; W];
             {
                 let Work { r, yb, rhs, .. } = &mut *w;
+                // every lane computed, a lane not iterating keeps its values (its norm and flags are not read)
                 for ((y, d), &reg) in yb[..n].iter_mut().zip(&rhs[..n]).zip(sreg) {
                     for q in 0..W {
-                        if !run[q] {
-                            continue;
-                        }
                         let ynew = y[q] + d[q];
-                        y[q] = ynew;
                         let sc = o.atol + o.rtol * ynew.abs();
                         norm[q] += (d[q] / sc) * (d[q] / sc);
-                        if !ynew.is_finite() {
-                            bad[q] = true;
-                        }
+                        bad[q] |= !ynew.is_finite();
+                        y[q] = if run[q] { ynew } else { y[q] };
                     }
                     r[reg as usize] = *y;
                 }
             }
             let mut refac = [false; W];
+            let mut newly = [false; W];
             for q in 0..W {
                 if !run[q] {
                     continue;
@@ -426,10 +427,7 @@ impl Compiled {
                 }
                 if done {
                     run[q] = false;
-                    conv[q] = true;
-                    for (s, &reg) in c.saved[..nw].iter_mut().zip(&c.writes[bi]) {
-                        s[q] = w.r[reg as usize][q];
-                    }
+                    newly[q] = true;
                     continue;
                 }
                 iter[q] += 1;
@@ -450,6 +448,20 @@ impl Compiled {
                     refac[q] = true;
                 }
             }
+            // a lane converged now keeps its registers as they are if no lane evaluates the block's tapes again
+            if any(&newly) && any(&run) {
+                for (s, &reg) in c.saved[..nw].iter_mut().zip(&c.writes[bi]) {
+                    let v = w.r[reg as usize];
+                    for q in 0..W {
+                        if newly[q] {
+                            s[q] = v[q];
+                        }
+                    }
+                }
+                for q in 0..W {
+                    conv[q] |= newly[q];
+                }
+            }
             if any(&refac) {
                 let badf = self.factor_l(w, c, bi, g, refac);
                 for q in 0..W {
@@ -467,10 +479,15 @@ impl Compiled {
                 }
             }
         }
-        // each converged lane's block registers as at its convergence (the others' iterations re-evaluated them)
-        for q in (0..W).filter(|&q| conv[q]) {
+        // each lane converged before the others: its block registers as at its convergence
+        if any(&conv) {
             for (s, &reg) in c.saved[..nw].iter().zip(&c.writes[bi]) {
-                w.r[reg as usize][q] = s[q];
+                let v = &mut w.r[reg as usize];
+                for q in 0..W {
+                    if conv[q] {
+                        v[q] = s[q];
+                    }
+                }
             }
         }
         lanes::run::<W>(&blk.post, &mut w.r);
