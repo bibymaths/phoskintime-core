@@ -127,7 +127,8 @@ pub fn design(
 }
 
 /// `n` starts of a fit of `p`, on the parameter scales (rows for [`crate::fit::fit_starts`]), inside the bounds.
-/// `Start` gives the nominal x.
+/// `Start` gives the nominal x. The arithmetic here is libm's; the bounds it starts from are the problem's, which its
+/// loading computes with the platform's logarithms.
 pub fn start_values(p: &Problem, n: usize, sampling: Sampling, seed: u64) -> Result<Vec<Vec<f64>>, CoreError> {
     let nominal = p.x_nominal();
     if sampling == Sampling::Start {
@@ -135,7 +136,7 @@ pub fn start_values(p: &Problem, n: usize, sampling: Sampling, seed: u64) -> Res
     }
     let (lo, hi) = p.bounds();
     let scale: Vec<Scale> = p.est.iter().map(|&i| p.params[i].scale).collect();
-    let linear = |x: &[f64]| -> Vec<f64> { x.iter().zip(&scale).map(|(&v, s)| s.unscale(v)).collect() };
+    let linear = |x: &[f64]| -> Vec<f64> { x.iter().zip(&scale).map(|(&v, &s)| unscaled(s, v)).collect() };
     let log: Vec<bool> = scale.iter().map(|&s| s != Scale::Lin).collect();
     // the log-uniform draw of a log parameter is uniform in x itself: drawn there, without a round trip through exp
     let in_x: Vec<bool> = log.iter().map(|&l| l && sampling.is_log()).collect();
@@ -166,7 +167,16 @@ pub fn start_values(p: &Problem, n: usize, sampling: Sampling, seed: u64) -> Res
     Ok(rows)
 }
 
-/// [`Scale::apply`] with libm's logarithms: the same bits on every platform.
+/// [`Scale::unscale`] with libm's functions.
+fn unscaled(s: Scale, x: f64) -> f64 {
+    match s {
+        Scale::Lin => x,
+        Scale::Log => libm::exp(x),
+        Scale::Log10 => libm::pow(10.0, x),
+    }
+}
+
+/// [`Scale::apply`] with libm's logarithms.
 fn scaled(s: Scale, v: f64) -> f64 {
     match s {
         Scale::Lin => v,
