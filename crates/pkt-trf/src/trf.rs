@@ -234,7 +234,7 @@ fn finish(
     njev: usize,
     iterations: usize,
     step_kinds: [usize; 3],
-    factorizations: [usize; 2],
+    factorizations: [usize; 3],
 ) -> Solution {
     let n = x.len();
     let mut active_mask = vec![0i8; n];
@@ -270,6 +270,7 @@ fn finish(
         step_kinds,
         dense_factorizations: factorizations[0],
         structured_factorizations: factorizations[1],
+        sparse_factorizations: factorizations[2],
         secant_updates: 0,
         lsmr_solves: 0,
         lsmr_iterations: 0,
@@ -310,7 +311,7 @@ fn solve_tr(
     delta: f64,
     alpha: f64,
     w: &mut Work,
-    kinds: &mut [usize; 2],
+    kinds: &mut [usize; 3],
 ) -> Result<f64, FactorError> {
     if let Some((a, _)) = solve_lsq_trust_region(n, m, fac, delta, alpha, &mut w.p_h, &mut w.suf, &mut w.w) {
         return Ok(a);
@@ -372,7 +373,7 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
         TrSolver::Exact => None,
     };
     let mut sub = lsmr_o.map(|_| Subspace::new(m, n));
-    let mut kinds = [0usize; 2];
+    let mut kinds = [0usize; 3];
     let mut w = Work::new(n, fac.k());
     let (mut d, mut diag_h, mut g_h, mut gv) = (vec![0.0; n], vec![0.0; n], vec![0.0; n], gv);
     let (mut x_new, mut f_new) = (vec![0.0; n], vec![0.0; m]);
@@ -441,7 +442,7 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
                 stop = Some(Stop::Factor(e));
                 break;
             }
-            kinds[fac.is_structured() as usize] += 1;
+            kinds[fac.path_index()] += 1;
         }
         let theta = py_max(0.995, 1.0 - g_norm);
 
@@ -626,7 +627,7 @@ pub(crate) fn trf_no_bounds<P: Problem + ?Sized>(
         TrSolver::Exact => None,
     };
     let mut sub = lsmr_o.map(|_| Subspace::new(m, n));
-    let mut kinds = [0usize; 2];
+    let mut kinds = [0usize; 3];
     let mut w = Work::new(n, fac.k());
     let d = scale.to_vec();
     let mut g_h = vec![0.0; n];
@@ -657,7 +658,7 @@ pub(crate) fn trf_no_bounds<P: Problem + ?Sized>(
                 stop = Some(Stop::Factor(e));
                 break;
             }
-            kinds[fac.is_structured() as usize] += 1;
+            kinds[fac.path_index()] += 1;
         }
         let mut actual_reduction = -1.0f64;
         while actual_reduction <= 0.0 && nfev < max_nfev {

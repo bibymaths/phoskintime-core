@@ -56,6 +56,7 @@ pub mod factor;
 pub mod jacobi;
 pub mod kernels;
 pub mod lsmr;
+pub mod sparse;
 mod trf;
 
 pub use trf::StepKind;
@@ -159,20 +160,24 @@ pub enum Structure {
     Dense,
     /// on any block structure found whenever full rank is certain, worth it or not (tests and benchmarks)
     Forced,
+    /// on faer's sparse QR of `J_aug` ([`sparse`]) whenever full rank is certain, else dense: SciPy's subproblem
+    /// and control flow, its arithmetic not bit for bit (for large sparse Jacobians)
+    Sparse,
 }
 
 impl Structure {
-    /// `auto`, `dense` or `forced`.
+    /// `auto`, `dense`, `forced` or `sparse`.
     pub fn name(self) -> &'static str {
         match self {
             Structure::Auto => "auto",
             Structure::Dense => "dense",
             Structure::Forced => "forced",
+            Structure::Sparse => "sparse",
         }
     }
     /// The structure choice with the [`Structure::name`] `s`.
     pub fn from_name(s: &str) -> Option<Self> {
-        [Structure::Auto, Structure::Dense, Structure::Forced].into_iter().find(|c| c.name() == s)
+        [Structure::Auto, Structure::Dense, Structure::Forced, Structure::Sparse].into_iter().find(|c| c.name() == s)
     }
 }
 
@@ -264,8 +269,10 @@ pub struct Solution {
     pub step_kinds: [usize; 3],
     /// factorisations on the block structure (diagnostics; [`Options::structure`])
     pub structured_factorizations: usize,
-    /// dense factorisations, those after a structured subproblem solve gave up included (diagnostics)
+    /// dense factorisations, those after a structured or sparse subproblem solve gave up included (diagnostics)
     pub dense_factorizations: usize,
+    /// factorisations on the sparse QR (diagnostics; [`Structure::Sparse`])
+    pub sparse_factorizations: usize,
     /// Jacobians that were secant updates ([`Options::secant`]), not evaluations (not in `njev`)
     pub secant_updates: usize,
     /// LSMR solves, one per outer iteration ([`TrSolver::Lsmr`]; diagnostics)

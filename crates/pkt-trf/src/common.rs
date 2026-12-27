@@ -108,6 +108,9 @@ pub fn solve_lsq_trust_region(
     if fac.is_structured() {
         return fac.block().expect("structured").solve_lsq_trust_region(delta, initial_alpha, p);
     }
+    if fac.is_sparse() {
+        return fac.sparse().expect("sparse").solve_lsq_trust_region(delta, initial_alpha, p);
+    }
     let (s, uf) = (fac.s(), fac.uf());
     let k = s.len();
     let rtol = 0.01;

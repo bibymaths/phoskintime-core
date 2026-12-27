@@ -30,6 +30,7 @@
 //! (`R_augᵀ R_aug = J_hᵀ J_h + diag(diag_h)`), `O(n²)` instead of `O(m n)`.
 
 use crate::block::{BlockFactor, Outcome};
+use crate::sparse::{SparseFactor, SparseOutcome};
 use crate::kernels;
 use crate::Structure;
 use faer::linalg::svd::{svd, svd_scratch, ComputeSvdVectors};
@@ -82,6 +83,9 @@ pub struct AugFactor {
     structure: Structure,
     blk: Option<Box<BlockFactor>>,
     structured: bool,
+    // the sparse path
+    sp: Option<Box<SparseFactor>>,
+    sparse: bool,
     outcome: Option<Outcome>,
     dense_ready: bool,
 }
@@ -124,6 +128,8 @@ impl AugFactor {
             structure,
             blk: None,
             structured: false,
+            sp: None,
+            sparse: false,
             outcome: None,
             dense_ready: false,
         };
@@ -169,6 +175,22 @@ impl AugFactor {
     pub fn is_structured(&self) -> bool {
         self.structured
     }
+    /// Whether the last factorisation is the sparse one ([`crate::sparse`]).
+    pub fn is_sparse(&self) -> bool {
+        self.sparse
+    }
+    /// The sparse workspace and result (after a sparse attempt).
+    pub fn sparse(&self) -> Option<&SparseFactor> {
+        self.sp.as_deref()
+    }
+    /// The last factorisation's kind: 0 dense, 1 structured, 2 sparse (`Solution`'s counts).
+    pub fn path_index(&self) -> usize {
+        if self.sparse {
+            2
+        } else {
+            self.structured as usize
+        }
+    }
     /// The structured workspace and result (after a structured attempt).
     pub fn block(&self) -> Option<&BlockFactor> {
         self.blk.as_deref()
@@ -208,6 +230,9 @@ impl AugFactor {
         if self.structured {
             return self.blk.as_ref().expect("structured").model_sq(p);
         }
+        if self.sparse {
+            return self.sp.as_ref().expect("sparse").model_sq(p);
+        }
         let n = self.n;
         let mut q = 0.0;
         for i in 0..self.k {
@@ -222,6 +247,9 @@ impl AugFactor {
     pub fn model_dot(&self, p: &[f64], q: &[f64]) -> f64 {
         if self.structured {
             return self.blk.as_ref().expect("structured").model_dot(p, q);
+        }
+        if self.sparse {
+            return self.sp.as_ref().expect("sparse").model_dot(p, q);
         }
         let n = self.n;
         let mut acc = 0.0;
@@ -240,6 +268,17 @@ impl AugFactor {
             self.check(jac, d, diag_h, f, true)?;
             return self.dense(jac, d, diag_h, f);
         }
+        if self.structure == Structure::Sparse {
+            self.check(jac, d, diag_h, f, true)?;
+            let (m, n, aug) = (self.m, self.n, self.augmented);
+            let sp = self.sp.get_or_insert_with(|| Box::new(SparseFactor::new(m, n, aug)));
+            if sp.factor(jac, d, diag_h, f) == SparseOutcome::Factored {
+                self.structured = false;
+                self.sparse = true;
+                return Ok(());
+            }
+            return self.dense(jac, d, diag_h, f);
+        }
         if self.structure == Structure::Auto && self.n < crate::block::AUTO_MIN_N {
             // too small to be worth it whatever the structure: skip the detection
             self.check(jac, d, diag_h, f, true)?;
@@ -255,10 +294,12 @@ impl AugFactor {
         match o {
             Outcome::Structured => {
                 self.structured = true;
+                self.sparse = false;
                 Ok(())
             }
             Outcome::NonFiniteInput => {
                 self.structured = false;
+                self.sparse = false;
                 Err(FactorError::NonFinite)
             }
             _ => self.dense(jac, d, diag_h, f),
@@ -292,6 +333,7 @@ impl AugFactor {
     /// The dense factorisation (module docs), inputs checked.
     fn dense(&mut self, jac: &[f64], d: &[f64], diag_h: Option<&[f64]>, f: &[f64]) -> Result<(), FactorError> {
         self.structured = false;
+        self.sparse = false;
         self.alloc_dense();
         let (m, n) = (self.m, self.n);
 

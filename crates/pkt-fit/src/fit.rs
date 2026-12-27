@@ -670,7 +670,8 @@ fn fit_ptrf(
                     sol.message,
                     sol.structured_factorizations,
                     sol.dense_factorizations,
-                    if o.ptrf_secant > 0 { format!("; secant updates {}", sol.secant_updates) } else { String::new() }
+                    if sol.sparse_factorizations > 0 { format!("; sparse {}", sol.sparse_factorizations) } else { String::new() }
+                        + &if o.ptrf_secant > 0 { format!("; secant updates {}", sol.secant_updates) } else { String::new() }
                         + &if sol.lsmr_solves > 0 {
                             format!("; lsmr solves {}, iterations {}", sol.lsmr_solves, sol.lsmr_iterations)
                         } else {

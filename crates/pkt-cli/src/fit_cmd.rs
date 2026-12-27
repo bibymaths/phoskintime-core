@@ -6,7 +6,7 @@
 //! fit results; it is read here, no code taken. Output (stdout): `{"x": [...], "data_cost", "prior_cost", "cost", "nll", "n_residuals"}`.
 //!
 //! `pktcore-fit fit <problem.json> --sbmlsim-runs <dir> [--threads n] [--ftol f --xtol f --gtol f --max-nfev n]
-//! [--only k,k,..] [--optimizer trf|ptrf|blm|lbfgsb|tnc] [--ptrf-structure auto|dense|forced]
+//! [--only k,k,..] [--optimizer trf|ptrf|blm|lbfgsb|tnc] [--ptrf-structure auto|dense|forced|sparse]
 //! [--ptrf-tr-solver exact|lsmr]`: a least-squares fit
 //! (pkt-trf, `ptrf`, by default; `trf` is basin's) from the start x0 of every sbmlsim run file
 //! (`*_run_<k>.json`, by parameter id): the same starts as the reference. Output (stdout): per start x0, x, cost
@@ -142,7 +142,7 @@ pub fn main(args: Vec<String>) {
                 gtol: f("--gtol", 1e-12),
                 max_nfev: f("--max-nfev", 0.0) as u64,
                 ptrf_structure: arg(&args, "--ptrf-structure")
-                    .map(|v| pktcore::fit::PtrfStructure::from_name(v).expect("--ptrf-structure: auto | dense | forced"))
+                    .map(|v| pktcore::fit::PtrfStructure::from_name(v).expect("--ptrf-structure: auto | dense | forced | sparse"))
                     .unwrap_or_default(),
                 // pkt-trf's secant updates (off by default, owner 2026-12-27; 0: off)
                 ptrf_secant: f("--ptrf-secant", FitOptions::default().ptrf_secant as f64) as usize,
