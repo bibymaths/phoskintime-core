@@ -643,7 +643,8 @@ problem's nominal parameters.
   the fixed point was the less accurate one; that run is recorded as fail under the old clause): each method is
   judged against an independent reference rest state — the closed form where the invented model has one, else the
   combined system `f(y; c(y)) = 0` solved in extended precision (double-double Newton polished to its rounding
-  floor). Pass for a method on a model: within `1e-4 tol + 1e-12 |y|` of the reference, or at least as close to
-  it as `fixed_point` is where `fixed_point` settles. Reported per method: count within, worst, and the models where
+  floor). Pass for a method on a model: within `1e-4 tol + 1e-12 |y|` of the reference **and**, where
+  `fixed_point` settles, no farther from it than `fixed_point` is (both conditions; corrected the same day: the
+  first wording said "or", which the owner did not approve). Reported per method: count within, worst, and the models where
   it is farther than `fixed_point`. `fixed_point` stays bit for bit. One method is chosen after the G1 rerun with
   each (owner: one method in the long run), with its cost on the largest G1/G4 models measured first.
