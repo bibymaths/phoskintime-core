@@ -963,3 +963,9 @@ Every draw classified by script (`gates/g1_steady_diag.py` on the branch; output
   SIMD/AVX2 Rust crates; libroadrunner/AMICI test-only references. ACCEPTANCE section R (`7502f05`): parity classes,
   references, oracle freeze, first items. Workers started in worktrees: B0 binding split + call control, X1 SBML
   writer (first increment), A2 `pkt-wasm` engine (first increment).
+- **R-X1 SBML writer merged** (`4488461`; gate **fail**, `dc71ac3`): round trip and libSBML validity pass;
+  trajectories fail on 11 of 794 Test Suite cases. Ten come from a bug in both importers (Rust `pkt-sbml` reader and
+  the Python exporter, checked on 00471): concentration species are converted with the compartment's `size`
+  attribute when an initial assignment sets the size. **Owner (2026-12-27): a bug, fix it in both**; worker started
+  (tests first, Rust/Python parity, only affected cases may change, X1 trajectories rerun). 00953 (random event
+  order by design; the suite checks only S, which matches) and the writer's model annotation wait for the owner.
