@@ -927,3 +927,17 @@ Every draw classified by script (`gates/g1_steady_diag.py` on the branch; output
   786 SAME, 253 BOTH_REFUSE, nothing else; every directory of the earlier run with its earlier verdict.
 - Not done: the PyO3 bindings still import PEtab through the Python exporter (`backend.load_petab`); exposing
   `pkt_sbml::petab_json` there would drop libsbml from that path. SBML writing (Route B's edits) not started.
+
+## 2026-12-27 owner decisions: G4 native import, G1 rest-state rounding floor
+
+- **G4, native import (owner):** protocol amended in ACCEPTANCE.md (`a3855a6`), `gates/g4_speed.sh` defaults to
+  `G4_IMPORT=native` (`599774a`). Rerun, binary `9a30169`: **pass, 4.39×** (median 12.25 s vs 53.72 s, rounds
+  4.35-4.44, core peak RSS 18.8 MiB vs 456 MiB) -> `gates/results/g4_tf.json` (the Python-import result 4.22× kept
+  as `earlier`). The experiment at `e601ce9` gave 4.42×: the two are within the rounds' spread.
+- **G1 steady, rounding floor (owner):** rule fixed in ACCEPTANCE.md before code or measurement (`a3855a6`):
+  `|f_i| <= max(tol, 10 eps sum_j |J_ij||y_j|)` over the block's states; the factor from the Newton floor's
+  precedent. Implemented in `9a30169` (`pkt-sim/src/steady.rs`; only acceptance, the iteration unchanged, so rest
+  states are the same bits; `rounding_floor` reported by `pktcore run`, counted by `g1_random.py`). Test with no
+  floating-point rest state below |f| = 32; pkt-sim 93/93; workspace 246/246 (+3 ignored) on `f0d1aca`.
+  Full steady_state_all rerun on `9a30169` running (tmux `g1floor`, `runs/g1_steady_floor.log`, CPUs
+  5,21,37,53,69,85); the run on `7774832` (tmux `g1steady`) continues and is recorded as superseded.
