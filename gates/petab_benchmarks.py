@@ -3,6 +3,7 @@
 Run with the reference environment's Python, isolated (`-I`):
 
     PKT_PETAB_BENCHMARKS=<collection checkout> <ref-env>/bin/python -I gates/petab_benchmarks.py
+        --amici-python <AMICI env>/bin/python
 
 The collection is data: it is read in place; problem files, simulations and reference values go to
 `runs/petab_benchmarks/` (ignored). The result file and the document hold problem ids, outcomes, reasons,
@@ -57,6 +58,7 @@ LIMIT_SECONDS = 7200.0
 GRADIENT_SEED = 20261227
 GRADIENT_SHIFT = 0.3
 AMICI_TOLERANCES = (1e-12, 1e-10)
+AMICI_VERSIONS = set()  # as AMICI's environment reports it
 
 
 class RefError(Exception):
@@ -611,7 +613,9 @@ def amici_gradients(amici_python, models, directory, work, points):
         lines = r.stderr.strip().splitlines()
         raise RefError("AMICI failed: " + (lines[-1] if lines else f"exit {r.returncode}"))
     got = json.loads(out.read_text())
-    return {name: {float(tol): (v["llh"], v["sllh"]) for tol, v in per.items()} for name, per in got.items()}
+    AMICI_VERSIONS.add(got["version"])
+    return {name: {float(tol): (v["llh"], v["sllh"]) for tol, v in per.items()}
+            for name, per in got["points"].items()}
 
 
 def distance(g, ref):
@@ -992,7 +996,7 @@ def document(result):
         f"- Collection: `PEtab-dev/petab-benchmark-problems` at `{result['collection_commit']}`.",
         f"- Reference: libroadrunner {result['reference']['libroadrunner']} at rtol = atol = 1e-12, petab "
         f"{result['reference']['petab']} formulas and likelihood.",
-        f"- Reference gradient: AMICI forward sensitivities at rtol = atol = 1e-12 (and 1e-10), at the nominal "
+        f"- Reference gradient: AMICI {', '.join(result['reference']['amici']) or '(not reached)'} forward sensitivities at rtol = atol = 1e-12 (and 1e-10), at the nominal "
         f"parameters shifted by uniform draws in [-0.3, 0.3] on each scale, seed {result['reference']['gradient_seed']}.",
         f"- Core: commit `{result['core_commit']}`, rtol = atol = 1e-10, at the nominal parameters.",
         "- Rules and outcomes: ACCEPTANCE.md, R-PB. Result file: `gates/results/petab_benchmarks.json`.",
@@ -1002,7 +1006,7 @@ def document(result):
         "",
         "      cargo build --release -p pkt-cli --bin pktcore-fit",
         "      PKT_PETAB_BENCHMARKS=<collection checkout> <ref-env>/bin/python -I gates/petab_benchmarks.py \\",
-        "          --core <target>/release/pktcore-fit",
+        "          --core <target>/release/pktcore-fit --amici-python <AMICI env>/bin/python",
         "",
         f"Count (problem and version): **{c['verified']} verified, {c['differs']} differs, "
         f"{c['not tested']} not tested** of {len(recs)}.",
@@ -1227,7 +1231,7 @@ def main():
     result = dict(
         gate="R-PB", collection_commit=head_of(base)[:12], core_commit=core_commit,
         reference=dict(libroadrunner=roadrunner.__version__, petab=__import__("petab").__version__,
-                       rtol=REF_TOL, atol=REF_TOL, amici_tolerances=list(AMICI_TOLERANCES),
+                       rtol=REF_TOL, atol=REF_TOL, amici=sorted(AMICI_VERSIONS), amici_tolerances=list(AMICI_TOLERANCES),
                        gradient_seed=GRADIENT_SEED, gradient_shift=GRADIENT_SHIFT),
         core=dict(rtol=CORE_TOL, atol=CORE_TOL), counts=counts, problems=records,
         v1_v2=pairs)

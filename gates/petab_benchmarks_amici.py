@@ -2,8 +2,8 @@
 
 Run by `gates/petab_benchmarks.py` with the Python of AMICI's own test-only environment (`-I`), one request file
 as its argument: `{problem, models, tolerances, points: {name: {parameter id: value on its scale}}, out}`. The
-result file holds, per point and tolerance (rtol = atol), `llh` (AMICI's log-likelihood, without priors) and
-`sllh` (its gradient on the parameter scales). Both hold parameter names, so they stay under the run folder.
+result file holds AMICI's version and, per point and tolerance (rtol = atol), `llh` (AMICI's log-likelihood,
+without priors) and `sllh` (its gradient on the parameter scales). Both hold parameter names, so they stay under the run folder.
 """
 
 import json
@@ -11,6 +11,7 @@ import math
 import sys
 from pathlib import Path
 
+import amici
 import petab.v1 as petab
 from amici.importers.petab.v1 import import_petab_problem
 from amici.sim.sundials import SensitivityMethod, SensitivityOrder
@@ -39,7 +40,7 @@ def main():
                 sys.exit(f"the simulation at tolerance {tol:g} fails (status {bad[:1]})")
             out[name][str(tol)] = dict(llh=float(res["llh"]),
                                        sllh={k: float(v) for k, v in res["sllh"].items()})
-    Path(req["out"]).write_text(json.dumps(out))
+    Path(req["out"]).write_text(json.dumps(dict(version=amici.__version__, points=out)))
 
 
 if __name__ == "__main__":
