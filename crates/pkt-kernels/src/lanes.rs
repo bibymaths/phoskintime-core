@@ -6,7 +6,8 @@
 //!
 //! - [`Avx2`]: `__m256d`, four lanes per register (x86-64, detected at run time);
 //! - `Neon2x`: two `float64x2_t`, four lanes (aarch64);
-//! - `Simd128`: `v128`, two lanes (wasm32 with `simd128`);
+//! - `Simd128`: `v128`, two lanes, and `Simd128x2` / `Simd128x4`: two and four `v128`, four and eight lanes (wasm32
+//!   with `simd128`);
 //! - [`Portable`]: `[f64; W]` arrays, any `W` (the scalar build is `W = 1`).
 //!
 //! A token type proves its instructions exist (only `detect` makes one), so the lane methods are safe; all `unsafe`
@@ -124,8 +125,13 @@ pub fn isa_name(w: usize) -> &'static str {
         return "neon (2 x f64x2)";
     }
     #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
-    if w == 2 && !portable_forced() {
-        return "simd128 (f64x2)";
+    if !portable_forced() {
+        match w {
+            2 => return "simd128 (f64x2)",
+            4 => return "simd128 (2 x f64x2)",
+            8 => return "simd128 (4 x f64x2)",
+            _ => {}
+        }
     }
     if w == 1 {
         "scalar"
@@ -752,6 +758,66 @@ mod simd128 {
     pub unsafe fn eval(tok: Simd128, ins: &[Ins], r: &mut [[f64; 2]]) {
         super::eval_lanes::<2, Simd128>(tok, ins, r)
     }
+
+    /// `K` f64x2 registers per value: 4 lanes (K = 2) and 8 lanes (K = 4), each pair of lanes through the 2-lane
+    /// operations above (the same instructions per lane, so the same bits as the portable kernel).
+    macro_rules! wide {
+        ($name:ident, $w:literal, $k:literal, $eval:ident) => {
+            #[derive(Clone, Copy)]
+            pub struct $name(pub Simd128);
+            // SAFETY (load, store): the 16 bytes at lane 2j of a [f64; W] reference are in bounds (j < K = W / 2);
+            // v128_load and v128_store need no alignment
+            impl Lanes<$w> for $name {
+                type V = [v128; $k];
+                #[inline(always)]
+                fn load(self, x: &[f64; $w]) -> [v128; $k] {
+                    std::array::from_fn(|j| unsafe { v128_load(x.as_ptr().add(2 * j) as *const v128) })
+                }
+                #[inline(always)]
+                fn store(self, d: &mut [f64; $w], v: [v128; $k]) {
+                    for j in 0..$k {
+                        unsafe { v128_store(d.as_mut_ptr().add(2 * j) as *mut v128, v[j]) }
+                    }
+                }
+                #[inline(always)]
+                fn add(self, a: Self::V, b: Self::V) -> Self::V {
+                    std::array::from_fn(|j| self.0.add(a[j], b[j]))
+                }
+                #[inline(always)]
+                fn sub(self, a: Self::V, b: Self::V) -> Self::V {
+                    std::array::from_fn(|j| self.0.sub(a[j], b[j]))
+                }
+                #[inline(always)]
+                fn mul(self, a: Self::V, b: Self::V) -> Self::V {
+                    std::array::from_fn(|j| self.0.mul(a[j], b[j]))
+                }
+                #[inline(always)]
+                fn div(self, a: Self::V, b: Self::V) -> Self::V {
+                    std::array::from_fn(|j| self.0.div(a[j], b[j]))
+                }
+                #[inline(always)]
+                fn neg(self, a: Self::V) -> Self::V {
+                    std::array::from_fn(|j| self.0.neg(a[j]))
+                }
+                #[inline(always)]
+                fn abs(self, a: Self::V) -> Self::V {
+                    std::array::from_fn(|j| self.0.abs(a[j]))
+                }
+                #[inline(always)]
+                fn logic(self, op: TOp, a: Self::V, b: Self::V, c: Self::V) -> Self::V {
+                    std::array::from_fn(|j| self.0.logic(op, a[j], b[j], c[j]))
+                }
+            }
+
+            /// # Safety
+            /// As [`super::eval_lanes`].
+            pub unsafe fn $eval(tok: Simd128, ins: &[Ins], r: &mut [[f64; $w]]) {
+                super::eval_lanes::<$w, $name>($name(tok), ins, r)
+            }
+        };
+    }
+    wide!(Simd128x2, 4, 2, eval4);
+    wide!(Simd128x4, 8, 4, eval8);
 }
 #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
 pub use simd128::Simd128;
@@ -906,10 +972,16 @@ pub(crate) unsafe fn eval_unchecked<const W: usize>(ins: &[Ins], r: &mut [[f64; 
         }
     }
     #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
-    if W == 2 {
+    if W == 2 || W == 4 || W == 8 {
         if let Some(tok) = Simd128::detect() {
             // SAFETY: the caller's precondition
-            unsafe { simd128::eval(tok, ins, as_k::<W, 2>(r)) };
+            unsafe {
+                match W {
+                    2 => simd128::eval(tok, ins, as_k::<W, 2>(r)),
+                    4 => simd128::eval4(tok, ins, as_k::<W, 4>(r)),
+                    _ => simd128::eval8(tok, ins, as_k::<W, 8>(r)),
+                }
+            };
             return;
         }
     }
