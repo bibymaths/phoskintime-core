@@ -158,8 +158,8 @@ fn constructs_the_format_cannot_express_are_refused_by_name() {
         r#"xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1" comp:required="true" level="3" version="1">"#,
     );
     assert!(refused(&pkg).contains("required SBML package 'comp'"));
-    let l1 = r#"<sbml xmlns="http://www.sbml.org/sbml/level1" level="1" version="2"><model/></sbml>"#;
-    assert!(refused(l1).contains("Levels 2 and 3"));
+    let l4 = r#"<sbml xmlns="http://www.sbml.org/sbml/level4" level="4" version="1"><model/></sbml>"#;
+    assert!(refused(l4).contains("Levels 1, 2 and 3"));
 }
 
 /// An unbounded parameter: the importer writes Python's `Infinity` (the exporter's bytes), and the problem loads.

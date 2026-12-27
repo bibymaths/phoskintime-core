@@ -178,5 +178,5 @@ fn what_level_2_does_not_have_is_refused() {
     );
     // level and version must be the namespace's
     refused(&l2(4, "").replace(r#"version="4">"#, r#"version="3">"#), "namespace");
-    refused(&l2(6, ""), "Levels 2 and 3");
+    refused(&l2(6, ""), "Levels 1, 2 and 3");
 }

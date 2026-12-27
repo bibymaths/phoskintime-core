@@ -10,6 +10,7 @@ use roxmltree::{Document, Node};
 
 use crate::expr::{validate, walk, Ast, Functions};
 use crate::json::J;
+use crate::l1;
 use crate::l2;
 use crate::mathml::{math_of, real};
 use crate::{sha256_hex, unsupported, Error, FORMAT};
@@ -136,15 +137,27 @@ pub fn universal_newlines(text: &str) -> String {
     }
 }
 
+/// The model's `source`: the document it was read from.
+fn source(text: &str, level: i128, version: i128) -> J {
+    J::obj(vec![("sbml_sha256", J::s(&sha256_hex(text.as_bytes()))), ("sbml_level", J::Int(level)), ("sbml_version", J::Int(version))])
+}
+
 /// The core model of an SBML document's text (as Python reads the file: universal newlines).
 pub fn from_sbml(text: &str) -> Result<Read, Error> {
     let opts = roxmltree::ParsingOptions { allow_dtd: false, ..Default::default() };
     let doc = Document::parse_with_options(text, opts).map_err(|e| Error::Invalid(format!("cannot read the SBML document: {e}")))?;
     let root = doc.root_element();
+    if root.tag_name().name() == "sbml" && root.tag_name().namespace() == Some(l1::NAMESPACE) {
+        // a Level 1 document is read as the Level 3 document it stands for
+        let (level3, version) = l1::to_level3(root)?;
+        let mut read = from_sbml(&level3)?;
+        read.model.set("source", source(text, 1, version));
+        return Ok(read);
+    }
     let l2_version = root.tag_name().namespace().and_then(l2::version_of);
     let l2 = l2_version.is_some();
     if root.tag_name().name() != "sbml" || !(l2 || root.tag_name().namespace().is_some_and(core_ns)) {
-        return Err(unsupported("a document that is not SBML Level 2 or 3 core (the native import reads Levels 2 and 3)", ""));
+        return Err(unsupported("a document that is not SBML core (the native import reads Levels 1, 2 and 3)", ""));
     }
     let level: i128 = req(root, "level", "sbml")?.trim().parse().map_err(|_| Error::Invalid("sbml level".into()))?;
     let version: i128 = req(root, "version", "sbml")?.trim().parse().map_err(|_| Error::Invalid("sbml version".into()))?;
@@ -503,10 +516,7 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
     let model = J::obj(vec![
         ("format", J::s(FORMAT)),
         ("id", J::s(mid)),
-        (
-            "source",
-            J::obj(vec![("sbml_sha256", J::s(&sha256_hex(text.as_bytes()))), ("sbml_level", J::Int(level)), ("sbml_version", J::Int(version))]),
-        ),
+        ("source", source(text, level, version)),
         ("constants", constants.json()),
         ("discrete", discrete.json()),
         ("states", J::Arr(states.iter().map(|(id, v)| J::obj(vec![("id", J::s(id)), ("initial", clean(*v))])).collect())),

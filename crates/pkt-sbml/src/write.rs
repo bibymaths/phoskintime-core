@@ -162,6 +162,14 @@ fn list_of(out: &mut String, name: &str, items: &str) {
     }
 }
 
+/// An expression as a MathML `<math>` element (one the reader made: no nested left operand of its own operator).
+pub(crate) fn mathml(e: &J) -> Result<String, Error> {
+    let mut w = Writer { doc: &J::Null, ids: HashSet::new(), functions: BTreeMap::new() };
+    let mut out = String::new();
+    w.math(e, &mut out)?;
+    Ok(out)
+}
+
 struct Writer<'a> {
     doc: &'a J,
     ids: HashSet<String>,
