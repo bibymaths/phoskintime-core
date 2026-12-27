@@ -524,3 +524,9 @@ problem's nominal parameters.
     three), G2, G3, G4 and G5 are rerun on the new binary; earlier results stay recorded and are superseded.
   - Wall time of a pinned whole fit and of the G1 default-start batched run, before and after: reported as
     measured (an owner decision for reproducibility, not a speed change; the 2% rule does not decide it).
+- 2026-12-27, B5 robust losses, **owner decision** after the first run (whose sbmlsim comparison is recorded as an
+  invalid check, not a pass): sbmlsim 0.84 applies a loss only to its least-squares objective (under likelihood and
+  posterior the loss has no effect). The check becomes: at the same θ, the core's cost with the loss on its data
+  rows equals sbmlsim's least-squares cost with the same loss and `f_scale`, within 1e-6 relative, on the G2 data
+  sets, for `linear`, `soft_l1`, `huber`, `cauchy`, `arctan` and two `f_scale` values. The SciPy comparison stays as
+  written (169 of 176 in the first run: fail).
