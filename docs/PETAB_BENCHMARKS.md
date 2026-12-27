@@ -2,8 +2,9 @@
 
 - Collection: `PEtab-dev/petab-benchmark-problems` at `49900951a559`.
 - Reference: libroadrunner 2.12.0 at rtol = atol = 1e-12, petab 0.11.0 formulas and likelihood.
-- Core: commit `d0bba2e`, rtol = atol = 1e-10, at the nominal parameters.
+- Core: commit `bda0f50`, rtol = atol = 1e-10, at the nominal parameters.
 - Rules and outcomes: ACCEPTANCE.md, R-PB. Result file: `gates/results/petab_benchmarks.json`.
+- Harness review: R-PB asks for it before the first run; these results were made before that review.
 - Commands:
 
       cargo build --release -p pkt-cli --bin pktcore-fit
@@ -41,7 +42,7 @@ Core time: one objective-and-gradient evaluation. Reference time: its simulation
 | Okuonghae_ChaosSolitonsFractals2020 | not tested | - | core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3) | - | - |
 | Oliveira_NatCommun2021 | not tested | - | core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3) | - | - |
 | Perelson_Science1996 | not tested | - | core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3) | - | - |
-| Rahman_MBS2016 | verified | - | worst gradient: 0.267 of the bound | 0.00213 s | 0.00143 s |
+| Rahman_MBS2016 | verified | - | worst gradient: 0.267 of the bound | 0.00214 s | 0.00145 s |
 | Raia_CancerResearch2011 | not tested | - | core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3) | - | - |
 | Raimundez_PCB2020 | not tested | - | core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3) | - | - |
 | SalazarCavazos_MBoC2020 | not tested | - | core import refuses: unsupported by phoskintime-core-model/1: noiseParameter1_&lt;id>: values that differ between measurements of one condition (not yet) (&lt;id>) | - | - |

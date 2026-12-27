@@ -1,7 +1,7 @@
 {
  "gate": "R-PB",
  "collection_commit": "49900951a559",
- "core_commit": "d0bba2e",
+ "core_commit": "bda0f50",
  "reference": {
   "libroadrunner": "2.12.0",
   "petab": "0.11.0",
@@ -277,8 +277,8 @@
      "held_scale_rows": 0
     }
    },
-   "core_seconds": 0.002130427,
-   "reference_seconds": 0.0014330348931252956,
+   "core_seconds": 0.002143551,
+   "reference_seconds": 0.0014540739357471466,
    "library_table_llh_agrees": true
   },
   {
