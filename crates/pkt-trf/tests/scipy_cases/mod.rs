@@ -285,7 +285,7 @@ fn compare(a: &Run, b: &Run, proj: &dyn Fn(&[f64]) -> Vec<f64>) -> Cmp {
 /// Sanity bound for the cases whose path rounding decides: the same minimum (final cost) and the same success.
 const DECIDED_BY_ROUNDING_COST_REL: f64 = 1e-6;
 
-fn run_case(c: &Value, reported: &[&str]) -> Row {
+fn run_case(c: &Value, reported: &[&str], structure: Option<pkt_trf::Structure>) -> Row {
     let name = c["name"].as_str().unwrap().to_string();
     let x0 = vecf(&c["x0"]);
     let (lb, ub) = (vecf(&c["lb"]), vecf(&c["ub"]));
@@ -308,6 +308,9 @@ fn run_case(c: &Value, reported: &[&str]) -> Row {
     }
     if let Some(v) = c.get("tr_solver") {
         o.tr_solver = pkt_trf::TrSolver::from_name(v.as_str().unwrap()).expect("tr_solver");
+    }
+    if let Some(st) = structure {
+        o.structure = st;
     }
     let mut prob = Case::new(c["problem"].as_str().unwrap(), &c["data"], x0.len());
     let mut its: Vec<(usize, usize, Vec<f64>, f64)> = Vec::new();
@@ -402,9 +405,14 @@ pub fn check_all_in(file: &str, label: &str) {
 /// [`check_all_in`], with the cases named in `reported` (when SciPy's self-check finds them decided by rounding)
 /// held to the same success, status, nfev, njev and iteration count, their final cost printed, not asserted.
 pub fn check_all_reporting(file: &str, label: &str, reported: &[&str]) {
+    check_all_structure(file, label, reported, None)
+}
+
+/// [`check_all_reporting`] with the factorisation's structure choice forced to `structure` (when `Some`).
+pub fn check_all_structure(file: &str, label: &str, reported: &[&str], structure: Option<pkt_trf::Structure>) {
     let f = fixtures_in(file);
     assert_eq!(f["scipy"].as_str(), Some("1.18.1"));
-    let rows: Vec<Row> = f["cases"].as_array().unwrap().iter().map(|c| run_case(c, reported)).collect();
+    let rows: Vec<Row> = f["cases"].as_array().unwrap().iter().map(|c| run_case(c, reported, structure)).collect();
     println!("{label} ({})", pkt_trf::kernels::isa_name());
     for r in &rows {
         println!("{} {}", if r.ok { "ok  " } else { "FAIL" }, r.line);

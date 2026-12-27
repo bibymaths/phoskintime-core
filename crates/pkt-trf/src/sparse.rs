@@ -15,7 +15,9 @@
 //! `‖J_augᵀ f_aug‖ = ‖Rᵀ c‖`; for `α > 0` the sparse QR of `[R; √α I]` (natural order, symbolic once per pattern)
 //! `= Q_α R_α`, `c_α = (Q_αᵀ [c; 0])[..n]`: `p(α) = -P R_α⁻¹ c_α`, `pᵀ (…)⁻¹ p = ‖R_α⁻ᵀ Pᵀ p‖²`. SciPy's control flow
 //! (Gauss-Newton test, `alpha_lower`, `alpha_upper`, the iteration, the final rescale to `Δ`) is kept as it is, as on
-//! the block path ([`crate::block`]). The step is SciPy's up to rounding (no inner tolerance), not bit for bit.
+//! the block path ([`crate::block`]). SciPy's last update can leave `α <= 0` (its `s² + α` still positive): there
+//! `p(α)` comes from refinement on `RᵀR` ([`SparseFactor`] gives up, so the dense path decides, unless it settles).
+//! The step is SciPy's up to rounding (no inner tolerance), not bit for bit.
 //!
 //! # Rank
 //!
@@ -569,6 +571,39 @@ impl SparseFactor {
         Some((p_norm - delta, -t / p_norm))
     }
 
+    /// `p(α) = -(RᵀR + α I)⁻¹ Rᵀ c` for `α <= 0` (permuted Gauss-Newton step `gn = -R⁻¹ c` given) into `p` (original
+    /// order): `p_{k+1} = gn - α (RᵀR)⁻¹ p_k`, contracting by `|α| / s_min²`; `None` unless it settles to rounding
+    /// within 100 rounds.
+    fn p_nonpositive(&self, alpha: f64, gn: &[f64], p: &mut [f64]) -> Option<()> {
+        let q = &self.qr;
+        let mut x = gn.to_vec();
+        if alpha == 0.0 {
+            self.from_perm(&x, p);
+            return Some(());
+        }
+        let mut y = vec![0.0; self.n];
+        for _ in 0..100 {
+            y.copy_from_slice(&x);
+            q.rt_solve(&mut y);
+            q.r_solve(&mut y);
+            let mut change = 0.0f64;
+            for k in 0..self.n {
+                let v = gn[k] - alpha * y[k];
+                change += (v - x[k]) * (v - x[k]);
+                x[k] = v;
+            }
+            let xn = norm(&x);
+            if !xn.is_finite() {
+                return None;
+            }
+            if change.sqrt() <= EPS * xn {
+                self.from_perm(&x, p);
+                return Some(());
+            }
+        }
+        None
+    }
+
     /// SciPy's `solve_lsq_trust_region` on the factorisation: `p` (original order) and `(alpha, iterations)`;
     /// `None`: a factorisation of the iteration failed (the caller continues densely).
     pub fn solve_lsq_trust_region(&self, delta: f64, initial_alpha: f64, p: &mut [f64]) -> Option<(f64, usize)> {
@@ -613,7 +648,13 @@ impl SparseFactor {
                 break;
             }
         }
-        self.phi_alpha(alpha, delta, p)?;
+        if alpha > 0.0 {
+            self.phi_alpha(alpha, delta, p)?;
+        } else {
+            // SciPy's last update can leave `alpha <= 0` (its `s**2 + alpha` stays positive): `p(alpha)` from the
+            // Gauss-Newton step `x` by refinement on `RᵀR`
+            self.p_nonpositive(alpha, &x, p)?;
+        }
         let scale = delta / norm(p);
         p.iter_mut().for_each(|v| *v *= scale);
         Some((alpha, it + 1))
