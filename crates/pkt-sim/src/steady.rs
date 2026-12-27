@@ -4,24 +4,43 @@
 //! a block's rest state given the rest states of the blocks before it. Each block uses pseudo-transient continuation,
 //! `(I/h - J) dy = f(y)` with the exact block Jacobian, and the step `h` grows by switched
 //! evolution relaxation (`h <- h * |f_old| / |f_new|`, at least doubled after an accepted step; quartered after a
-//! rejected one) until the iteration is Newton's. A step is a backward-Euler
-//! step of the block's own dynamics, so it keeps every conserved total of the block exactly (the increment lies in
-//! the range of the stoichiometry) and it is drawn to a stable rest point, as a simulation to rest is. A block stops
-//! when max |f| <= 1e-4 `tol`, after at most `POLISH` further steps that keep it there: the residual alone does not
-//! place a state that only decays (y' = -k y stops at y = 1e-4 tol / k; each further step divides it by 1 + h k).
-//! The polishing steps are projected onto the range of the stoichiometry (the block's orthonormal basis), so the
-//! rounding of f along a conservation law is not multiplied by their large `h`.
+//! rejected one) until the iteration is Newton's. A step is a linearly implicit Euler step of the block's own
+//! dynamics, drawn to a stable rest point, as a simulation to rest is. A block stops when max |f| <= 1e-4 `tol`,
+//! after at most `POLISH` further steps that keep it there: the residual alone does not place a state that only
+//! decays (y' = -k y stops at y = 1e-4 tol / k; each further step divides it by 1 + h k).
 //!
-//! Accepted per lane by PhosKinTime's rule (`System.steady_state_y0` in `model/network.py`): max |dy/dt| <= `tol`, every state >= -`tol`,
-//! and every eigenvalue of the Jacobian, conservation-reduced, with a negative real part. The Jacobian of the whole
-//! system is block triangular in the block order, so its eigenvalues are those of the blocks' Jacobians, which are
-//! exact here; above `EIGEN_MAX_STATES` states in one block the check is skipped and reported. The accepted state
+//! - Conservation laws (a block whose stoichiometry has rank r < n; `W`, an orthonormal basis of the laws with
+//!   exact supports): each step solves the bordered system `[I/h - J, sW; sW^T, 0]`, whose step lies in the range
+//!   of the stoichiometry and is the step of the conservation-reduced block, so the conserved totals of the guess
+//!   are kept to rounding. `I/h - J` alone is singular along W as h grows; its steps left the conservation class
+//!   (kinase_complex: totals off by up to 0.1), and a projection of them afterwards stalled. The totals are not
+//!   re-imposed exactly after a step: that moves their rounding into the stiff tiny states (a free kinase of 5e-10
+//!   with a self-rate of 1e10 then holds a residual of 3e-8).
+//! - The physical region: a step that takes a state below `-tol` that was not negative at the start is rejected
+//!   (as a simulation from the start would not go there); saturating rates allow rest states with negative amounts,
+//!   which a large step can jump to (saturating_drive).
+//! - Integration: a block whose continuation makes no progress above `tol` (no halving of its best residual in 50
+//!   accepted steps, none at Newton's step sizes, or no acceptable step) is integrated in time from where it stands
+//!   by ROS2 (two stages, one factorization, its embedded first-order solution for the local error, relative
+//!   `INT_RTOL` plus `tol`), until its residual has fallen by 1e3 or its step reached 1e6, then the continuation
+//!   resumes; at most `INTEGRATE` times per block and lane (site_weighted_activity, whose residual must grow on the
+//!   way to rest: the continuation's step control refuses that).
+//!
+//! Accepted per lane by PhosKinTime's rule (`System.steady_state_y0` in `model/network.py`): max |dy/dt| <= `tol`,
+//! every state >= -`tol`, and every eigenvalue of the Jacobian, conservation-reduced, with a negative real part. The
+//! Jacobian of the whole system is block triangular in the block order, so its eigenvalues are those of the blocks'
+//! Jacobians, which are exact here; above `EIGEN_MAX_STATES` states in one block the check is skipped and reported.
+//! The reduction eliminates states (`J_ii - J_ip L`, see `block_max_real_eig`), the reduced Jacobian is balanced,
+//! and its small eigenvalues are taken from its inverse (`max_real_eig`): the rotated `Z^T J Z` mixed scales of 1e10
+//! into every entry, and its eigenvalues came out 1e-3 off, which made stable rest states look unstable
+//! (kinase_complex); the QR algorithm alone places an eigenvalue only to eps |J| absolute. The accepted state
 //! is clamped at 0 (as PhosKinTime's `_RestStart` does: an amount cannot be negative).
 //!
 //! A model whose initial assignments set constants (x0 := X, Ptotal0 := P + ΣX) has the rest state of its own
 //! initial assignments (`rest_state_settled`, as PhosKinTime v0.7.4's `SbmlModel._simulate_solve`): the initial
 //! assignments are evaluated again from each rest state and the rest state solved again, until a solve changes no
-//! state by more than `tol`, at most `REST_ITERATIONS` times. A pre-equilibration keeps them from the start (PEtab).
+//! state by more than `tol` and the residual at the state's own initial assignments is within `tol`, at most
+//! `REST_ITERATIONS` times. A pre-equilibration keeps them from the start (PEtab).
 
 use pkt_kernels::lanes;
 use crate::solver::{Compiled, Work};
@@ -267,9 +286,6 @@ impl Compiled {
                             negative |= nonneg[i][q] && y1 < -tol;
                             w.r[blk.sreg[i] as usize][q] = y1;
                         }
-                        if std::env::var_os("PKTCORE_DEBUG_STEADY_IT").is_some() {
-                            eprintln!("int it {it} lane {q}: |f| {:.3e} hi {:.3e} err {err:.3e} neg {negative}", fnorm[q], hi[q]);
-                        }
                         if finite && !negative && err <= 1.0 {
                             hi[q] *= (0.9 / err.max(1e-12).sqrt()).clamp(0.2, 5.0);
                         } else {
@@ -426,9 +442,12 @@ impl Compiled {
     /// solved again from there, at most `REST_ITERATIONS` times. Each round must reach the residual `tol` (as each
     /// of PhosKinTime's simulations must converge). A lane is settled when a round changes no state by more than
     /// `tol` (PhosKinTime's rule); the iteration goes on to `1e-4 tol + 1e-12 |y|` (the precision of the rest state
-    /// itself) while it may. Each lane keeps the round it settled at (lanes stay independent); the targets are then
-    /// those of the accepted state's own initial assignments (at `t0`, as at the start), and the acceptance
-    /// (residual, smallest state, stability) is that of the accepted state with them, as PhosKinTime checks it.
+    /// itself) while it may; a round that settles is kept only if the residual at its own initial assignments
+    /// (evaluated again from it) is within `tol` too, else the rounds go on (a change of 6e-9 in states of 1e4 moved
+    /// Ptotal0 enough for a residual of 5e-8). Each lane keeps the round it settled at (lanes stay independent); the
+    /// targets are then those of the accepted state's own initial assignments (at `t0`, as at the start), and the
+    /// acceptance (residual, smallest state, stability) is that of the accepted state with them, as PhosKinTime
+    /// checks it.
     /// Targets: constants and discrete variables. Without such initial assignments: `rest_state`.
     pub(crate) fn rest_state_settled<const W: usize>(
         &self,
@@ -796,11 +815,36 @@ impl Compiled {
             a
         };
         let nr = r;
-        balance(nr, &mut red);
-        let mat = faer::Mat::<f64>::from_fn(nr, nr, |a, b| red[a * nr + b]);
-        let ev = mat.eigenvalues().ok()?;
-        Some(ev.iter().map(|c| c.re).fold(f64::NEG_INFINITY, f64::max))
+        max_real_eig(nr, &mut red)
     }
+}
+
+/// Largest real part of the eigenvalues of a dense matrix (row-major n x n, balanced in place), accurate for small
+/// eigenvalues next to large ones: the QR algorithm places an eigenvalue to about eps |A| (absolute), so beside
+/// rates of 1e12 a slow mode of -1e-3 can come out positive (balancing alone does not cure it). The eigenvalues
+/// `mu` of `A^{-1}` place the small ones to about eps |A^{-1}| |lambda|^2 instead. Each eigenvalue is taken from the
+/// side that places it better: those of `A` with |lambda| >= `tau / 2`, those of `1 / mu` with |1 / mu| < `2 tau`,
+/// `tau = sqrt(|A| / |A^{-1}|)` (Frobenius norms; at `tau` both errors are about eps |A|; the bands overlap so that
+/// no eigenvalue near `tau` is missed by both). A singular `A` (an eigenvalue 0): the eigenvalues of `A` alone.
+fn max_real_eig(n: usize, a: &mut [f64]) -> Option<f64> {
+    if n == 0 {
+        return Some(f64::NEG_INFINITY);
+    }
+    balance(n, a);
+    let mat = faer::Mat::<f64>::from_fn(n, n, |i, j| a[i * n + j]);
+    let ev = mat.eigenvalues().ok()?;
+    let direct = || ev.iter().map(|c| c.re).fold(f64::NEG_INFINITY, f64::max);
+    let inv = faer::linalg::solvers::DenseSolveCore::inverse(&mat.partial_piv_lu());
+    let (na, ni) = (mat.norm_l2(), inv.norm_l2());
+    if !(ni.is_finite() && ni > 0.0 && na > 0.0) {
+        return Some(direct());
+    }
+    let Ok(evi) = inv.eigenvalues() else { return Some(direct()) };
+    let tau = (na / ni).sqrt();
+    let large = ev.iter().filter(|c| c.norm() >= 0.5 * tau).map(|c| c.re);
+    // Re(1/mu) = Re(mu) / |mu|^2
+    let small = evi.iter().filter(|c| c.norm() > 0.5 / tau).map(|c| c.re / (c.re * c.re + c.im * c.im));
+    Some(large.chain(small).fold(f64::NEG_INFINITY, f64::max))
 }
 
 /// The rest search on a block with conservation laws (`range_rank < n`): the scratch and the factors of its
