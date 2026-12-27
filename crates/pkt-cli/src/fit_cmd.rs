@@ -495,7 +495,7 @@ mod tests {
             assert_eq!(m["condition"], c);
             assert_eq!(m["time"].as_f64(), Some(t));
             assert_eq!(m["observable"], ["a", "b"][i % 2]);
-            let want = u * (-0.5 * t as f64).exp();
+            let want = u * (-0.5_f64 * t).exp();
             assert!((m["simulation"].as_f64().unwrap() - want).abs() < 1e-8);
             let sigma = [0.3, 0.2][i % 2];
             assert!((m["sigma"].as_f64().unwrap() - sigma).abs() < 1e-12);
