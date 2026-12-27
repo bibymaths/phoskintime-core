@@ -349,3 +349,51 @@ fn a_jump_on_the_first_point_is_tested_by_its_distance() {
     assert!(first.branch_jump && first.jump > 1.5, "{first:?}");
     assert!(r.branch_jumps.contains(&r.points.iter().position(|q| std::ptr::eq(q, first)).unwrap()));
 }
+
+/// Counts the callbacks; ends the walk at the `refits`th question or the `done`th report.
+struct Stopping {
+    asked: std::sync::atomic::AtomicUsize,
+    stop_at: usize,
+    stop_done: usize,
+    seen: std::sync::Mutex<Vec<(usize, usize)>>,
+}
+
+impl pkt_fit::profile::ProfileHook for Stopping {
+    fn cancelled(&self) -> bool {
+        self.asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1 >= self.stop_at
+    }
+
+    fn parameters_done(&self, done: usize, total: usize) -> bool {
+        self.seen.lock().unwrap().push((done, total));
+        done < self.stop_done
+    }
+}
+
+#[test]
+fn a_hook_sees_the_parameters_finish_and_can_end_the_walk() {
+    use pkt_fit::profile::profile_with;
+    let p = problem(-10.0, true);
+    let (x, c0) = reference(&p);
+    for threads in [1, 4] {
+        let s = ProfileSettings { fit: fitopts(), restarts: 1, threads, ..ProfileSettings::default() };
+        let plain = profile(&p, &x, &[0, 2], c0, 1.92, 1.0, None, &s).unwrap();
+        let run = |stop_at: usize, stop_done: usize| {
+            let h = Stopping { asked: Default::default(), stop_at, stop_done, seen: Default::default() };
+            let r = profile_with(&p, &x, &[0, 2], c0, 1.92, 1.0, None, &s, &h).unwrap();
+            (r, h.seen.into_inner().unwrap(), h.asked.into_inner())
+        };
+        let (r, seen, asked) = run(usize::MAX, usize::MAX);
+        let r = r.unwrap();
+        assert_eq!(r.points.len(), plain.points.len());
+        assert!(r.points.iter().zip(&plain.points).all(|(a, b)| a.delta.to_bits() == b.delta.to_bits()));
+        assert_eq!(seen, [(1, 2), (2, 2)]);
+        // once per refit and once after the last round
+        assert_eq!(asked, r.n_refits + 1);
+        assert!(run(1, usize::MAX).0.is_none());
+        assert!(run(5, usize::MAX).0.is_none());
+        assert!(run(asked, usize::MAX).0.is_none());
+        let (r, seen, _) = run(usize::MAX, 1);
+        assert!(r.is_none() && seen == [(1, 2)]);
+        assert!(run(usize::MAX, 2).0.is_none());
+    }
+}
