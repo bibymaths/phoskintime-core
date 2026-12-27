@@ -670,7 +670,8 @@ Driver `runs/gates_38c7890.sh` (ignored); results under `runs/g23/38c7890_*`, `r
 - G2 objective: pass on all 9 sets (worst 3.0e-8, k1_saturation; bound 1e-6). G2 Jacobian: pass at θ_start and the
   reference best on all 9.
 - G3: pass on 8; **fail on k1_combinatorial**: rate 0.30 vs the reference's 0.35 (best objective passes, 7.9e-8
-  below). Start 13 ends in the second optimum (+0.46%) at Newton 3e-2; at 1e-3 (committed run) it reached the best.
+  below). Start 13 ends in the second optimum (+0.46%). Correction (same day): it does so at Newton 1e-3 too (G3 on
+  `40f2adf`, the known pkt-trf result of `g3_fit_ptrf.json`); the "reached the best" run was basin's TRF.
 - G4 (tf, CPU 40, 5 rounds): pass, 4.30× (12.6 s vs 54.1 s; rounds 4.25–4.38); earlier 3.85× (`fb9dc14`).
 - G5 threads/seed: pass (both builds, both problems, identical digests at 1/2/4/8 threads and repeated; seeded parts
   exit 0).
@@ -678,3 +679,16 @@ Driver `runs/gates_38c7890.sh` (ignored); results under `runs/g23/38c7890_*`, `r
   Newton 3e-2 (one row 1.1e-7 vs atol 1e-7) and passes at 1e-3; `test_simulate_equals_pktcore_run` fails because
   `simulate` takes 3e-2 and `pktcore-run` 1e-3 (settings differ, by design of the defaults); the jsonschema test
   needs jsonschema, not installed in the scratch venv.
+
+## 2026-12-27 G3 k1_combinatorial start 13: pkt-trf follows SciPy (report only, branch `g3-start13-diag`)
+
+- SciPy 1.18.1 `least_squares(method="trf", tr_solver="exact")` on the core's own residuals and Jacobian (through
+  pkt-py, the fit defaults) from start 13: 115 evaluations as pkt-trf, every trial cost equal to 2.4e-11 rel, ftol
+  stop at the second optimum (0.0354512752 vs the best 0.0352904). SciPy on the reference's own residuals
+  (`bench/baseline_scipy.py --starts 13`, FD or engine Jacobian) also ends there. Structured and dense pkt-trf agree.
+- Basin's TRF leaves SciPy's path at iteration 11's second trial: its secular solve (fresh start at sqrt(low high),
+  first iterate within 1% of the radius) gives alpha 0.13% below the exact root that pkt-trf and SciPy take
+  (warm start, Moré update). Both are valid; the paths split for good at evaluation 33 and land in different optima.
+- So the rate 6/20 vs 7/20 is which optimum a path lands in (core and reference disagree on 7 starts either way),
+  not a pkt-trf defect. No fix proposed: copying basin's solve would leave SciPy's algorithm. The verdict stands.
+- Diagnostics on the branch (not merged): `PKT_TRF_TRACE` iteration trace, `bench/diag/g3_start13_*.py`.
