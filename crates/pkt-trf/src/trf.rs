@@ -1,5 +1,5 @@
 //! Ports of `trf_bounds`, `trf_no_bounds` and `select_step` of SciPy 1.18.1's `scipy/optimize/_lsq/trf.py` with
-//! `tr_solver='exact'`, `loss='linear'` and `x_scale` an array (SciPy's default for TRF is ones). Same decisions
+//! `tr_solver='exact'`, `loss` linear or robust ([`crate::loss`]) and `x_scale` an array (SciPy's default for TRF is ones). Same decisions
 //! in the same order; the differences are listed in the crate docs.
 
 use crate::common::*;
@@ -340,7 +340,10 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
     let mut nfev = 1usize;
     let mut j = j0;
     let mut njev = 1usize;
-    let mut cost = 0.5 * dot(&f, &f);
+    let mut cost = match &o.loss {
+        None => 0.5 * dot(&f, &f),
+        Some(l) => l.scale(&mut f, &mut j, n),
+    };
     let mut g = vec![0.0; n];
     compute_grad(&j, &f, n, &mut g);
     let scale_inv: Vec<f64> = scale.iter().map(|s| 1.0 / s).collect();
@@ -511,7 +514,10 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
                 }
                 continue;
             }
-            cost_new = 0.5 * dot(&f_new, &f_new);
+            cost_new = match &o.loss {
+                None => 0.5 * dot(&f_new, &f_new),
+                Some(l) => l.cost(&f_new),
+            };
             actual_reduction = cost - cost_new;
             let (delta_new, ratio) =
                 update_tr_radius(delta, actual_reduction, predicted_reduction, step_h_norm, step_h_norm > 0.95 * delta);
@@ -572,6 +578,9 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
                 for (p, &v) in pattern.iter_mut().zip(&j) {
                     *p |= v != 0.0;
                 }
+                if let Some(l) = &o.loss {
+                    l.scale(&mut f, &mut j, n);
+                }
             }
             if !refresh {
                 compute_grad(&j, &f, n, &mut g);
@@ -608,7 +617,10 @@ pub(crate) fn trf_no_bounds<P: Problem + ?Sized>(
     let mut nfev = 1usize;
     let mut j = j0;
     let mut njev = 1usize;
-    let mut cost = 0.5 * dot(&f, &f);
+    let mut cost = match &o.loss {
+        None => 0.5 * dot(&f, &f),
+        Some(l) => l.scale(&mut f, &mut j, n),
+    };
     let mut g = vec![0.0; n];
     compute_grad(&j, &f, n, &mut g);
     let scale_inv: Vec<f64> = scale.iter().map(|s| 1.0 / s).collect();
@@ -691,7 +703,10 @@ pub(crate) fn trf_no_bounds<P: Problem + ?Sized>(
                 delta = 0.25 * step_h_norm;
                 continue;
             }
-            cost_new = 0.5 * dot(&f_new, &f_new);
+            cost_new = match &o.loss {
+                None => 0.5 * dot(&f_new, &f_new),
+                Some(l) => l.cost(&f_new),
+            };
             actual_reduction = cost - cost_new;
             let (delta_new, ratio) =
                 update_tr_radius(delta, actual_reduction, predicted_reduction, step_h_norm, step_h_norm > 0.95 * delta);
@@ -717,6 +732,9 @@ pub(crate) fn trf_no_bounds<P: Problem + ?Sized>(
                 stop = Some(Stop::JacobianFailed);
                 iteration += 1;
                 break;
+            }
+            if let Some(l) = &o.loss {
+                l.scale(&mut f, &mut j, n);
             }
             compute_grad(&j, &f, n, &mut g);
         }

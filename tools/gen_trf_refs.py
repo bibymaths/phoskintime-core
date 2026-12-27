@@ -4,6 +4,10 @@ Run with the pinned reference environment:
 
     .ref-env-074/bin/python -I tools/gen_trf_refs.py           # tr_solver="exact": tests/fixtures/scipy_trf.json
     .ref-env-074/bin/python -I tools/gen_trf_refs.py --lsmr    # tr_solver="lsmr": tests/fixtures/scipy_trf_lsmr.json
+    .ref-env-074/bin/python -I tools/gen_trf_refs.py --loss    # robust losses: tests/fixtures/scipy_trf_loss.json
+
+--loss: every case with every robust loss (soft_l1, huber, cauchy, arctan) and two f_scale values, tr_solver
+"exact", with SciPy's gradient at the start (a run with max_nfev=1) and at the solution.
 
 Writes crates/pkt-trf/tests/fixtures/scipy_trf.json: per problem its definition (name, data, x0, bounds,
 options) and SciPy's result of least_squares(method="trf", tr_solver="exact", loss="linear") with an analytic
@@ -224,6 +228,30 @@ LSMR_EXTRA = [
     ("quad_lin_bounded", "quad_lin", quad_lin_data(), [0.0] * 30, [-1.0] * 30, [1.2] * 30, {}),
 ]
 OUT_LSMR = OUT.parent / "scipy_trf_lsmr.json"
+OUT_LOSS = OUT.parent / "scipy_trf_loss.json"
+LOSSES = ["soft_l1", "huber", "cauchy", "arctan"]
+F_SCALES = [0.1, 1.5]
+
+
+def loss_cases():
+    return [(f"{name}/{loss}/{c}", prob, data, x0, lb, ub, {**opts, "loss": loss, "f_scale": c})
+            for name, prob, data, x0, lb, ub, opts in CASES for loss in LOSSES for c in F_SCALES]
+
+
+def with_gradient(case):
+    """`run` and SciPy's gradient at the start and at the solution."""
+    name, prob, data, x0, lb, ub, opts = case
+    out = run(case)
+    fn = PROBLEMS[prob]
+    kw = {k: v for k, v in opts.items() if k != "x_scale"}
+    kw["x_scale"] = opts.get("x_scale", 1.0)
+    for key, extra in (("grad0", {"max_nfev": 1}), ("grad", {})):
+        res = least_squares(lambda x: fn(x, data)[0], np.array(x0, dtype=float), jac=lambda x: fn(x, data)[1],
+                            bounds=(lb, ub), method="trf", tr_solver="exact", **{**kw, **extra})
+        out["scipy"][key] = [float(v) for v in res.grad]
+        if key == "grad0":
+            out["scipy"]["cost0"] = float(res.cost)
+    return out
 
 
 # Rows P with P x unique at the solution, for the problems whose Jacobian has collinear columns: x along the null
@@ -300,14 +328,18 @@ def run(case, tr_solver="exact"):
 
 def main():
     lsmr = "--lsmr" in sys.argv[1:]
+    loss = "--loss" in sys.argv[1:]
     out = {
         "generator": "tools/gen_trf_refs.py" + (" --lsmr" if lsmr else ""),
         "scipy": scipy.__version__,
         "numpy": np.__version__,
         "python": sys.version.split()[0],
-        "cases": [run(c, "lsmr") for c in CASES + LSMR_EXTRA] if lsmr else [run(c) for c in CASES],
+        "cases": [run(c, "lsmr") for c in CASES + LSMR_EXTRA] if lsmr else
+                 [with_gradient(c) for c in loss_cases()] if loss else [run(c) for c in CASES],
     }
-    dest = OUT_LSMR if lsmr else OUT
+    if loss:
+        out["generator"] = "tools/gen_trf_refs.py --loss"
+    dest = OUT_LSMR if lsmr else OUT_LOSS if loss else OUT
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(json.dumps(out, indent=1) + "\n")
     for c in out["cases"]:
