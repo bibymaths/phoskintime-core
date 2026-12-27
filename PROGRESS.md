@@ -890,3 +890,32 @@ Every draw classified by script (`gates/g1_steady_diag.py` on the branch; output
   when the sparse path declines, the earlier block / dense choice). Tests 114 / 114 (pkt-trf + pkt-fit, with
   `auto_uses_sparse_from_threshold`); the four 20-start gate-size fits (59-132 parameters) identical to `f3a5c8c`;
   s500 with the default options: 14 sparse factorisations, cost 54.2528809668 as with `sparse` forced.
+
+## 2026-12-27 native SBML / PEtab import (crate `pkt-sbml`, `e601ce9`; G4 candidate 4.42×)
+
+- G4 speed item 2 (owner "go ahead"): the same-results candidates left in `docs/SPEEDUPS.md` were #4 (the import)
+  and register-layout work already stopped (3a, 3b; the private tape temporaries are 709 of 8178 registers, their
+  live set at most 85 per tape: no new case for compaction). Done: #4.
+- `pkt-sbml`: SBML Level 3 core (V1, V2) and PEtab v1 -> the core's JSON, Python's `json.dumps` byte for byte; one
+  dependency (roxmltree, MIT OR Apache-2.0; `cargo deny check licenses` ok). libsbml's behaviour copied where the
+  output depends on it, each measured on libsbml 5.20 first: L3 formulas (n-ary `+ * && ||` incl. parenthesised
+  left operands, case-insensitive builtins, `log` = ln, e-notation = mantissa x pow(10, e)), MathML defaults
+  (`<log/>` base 10, `<root/>` degree 2), `max`/`min` refused in L3V1. Refused by name: Levels 1-2, required
+  packages, quoted tables, units in formulas, chained comparisons, `%`, exponents > 308.
+- `pktcore-fit import <dir> <problem.json>`; `eval` / `fit` take a PEtab folder too.
+- Parity: `tools/check_import_parity.py` over every local export (`data/`, `runs/`): 785 the same bytes, 251 refused
+  by both (all PEtab v2), none different or one-sided. Committed checks on invented inputs: `tests/parity.rs`
+  (2 models incl. CRLF, 211 formulas, 1 PEtab problem with conditions, placeholders, priors, correlations;
+  expected files from the exporter via `tools/gen_sbml_fixtures.py`).
+- Two exporter bugs found by the fixtures, fixed in `python/phoskintime_core/sbml_import.py` (test added, 9 pass):
+  function definitions were never inlined (every call refused: `functions or {}` replaced the shared empty dict),
+  and every L3V2 document was refused (libsbml's `l3v2extendedmath` plugin taken for a required package). No
+  PhosKinTime export uses either: their outputs are unchanged (parity above, rerun after the fix).
+- Measured, tf export, CPU 13, 3 runs: import 0.62 s / 91 MB (Python, libsbml) -> 0.03 s / 6.4 MB.
+- G4 with the native import (`G4_IMPORT=native gates/g4_speed.sh <run> tgfb_net_small_tf 5 40`, byte check
+  before round 1; `runs/g4/tgfb_net_small_tf_native_e601ce9/g4.json`, binary `e601ce9`): **pass, 4.42×** (median
+  12.18 s vs 53.81 s, rounds 4.38-4.44; core peak RSS 18.4 MiB vs 456 MiB, was 89 MiB with the Python import;
+  best objective 3.3e-5 rel below the baseline's in every round). The committed G4 result (4.22×, Python import)
+  is unchanged: switching the gate's import is an owner decision.
+- Not done: the PyO3 bindings still import PEtab through the Python exporter (`backend.load_petab`); exposing
+  `pkt_sbml::petab_json` there would drop libsbml from that path. SBML writing (Route B's edits) not started.

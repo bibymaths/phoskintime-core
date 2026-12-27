@@ -10,6 +10,7 @@ phoskintime-core is a Cargo workspace. Each crate depends only on the crates abo
 | `pkt-sim` | `crates/pkt-sim` | Compiling a model into blocks and running it. See the table below. |
 | `pkt-problem` | `crates/pkt-problem` | The problem format `phoskintime-core-problem/1`: parameters, measurements, residuals, priors and the Jacobian (`problem`). |
 | `pkt-fit` | `crates/pkt-fit` | the fit optimizers: pkt-trf (`ptrf`, the default) and basin's TRF, BLM, L-BFGS-B and TNC; multistart, and the status mapping (`fit`). |
+| `pkt-sbml` | `crates/pkt-sbml` | Native import of SBML (Level 3 core, the subset PhosKinTime writes) and PEtab v1 into the model and problem formats, the same bytes as the Python exporter (`petab_json`); no libsbml. `pktcore-fit import`, and `eval` / `fit` on a PEtab folder. |
 | `phoskintime-core` (lib `pktcore`) | `crates/core` | A facade that re-exports every module under its old path (`pktcore::solver`, `pktcore::rk`, …), plus the examples. |
 | `pkt-cli` | `crates/pkt-cli` | The `pktcore` binary: `run`, `eval`, `fit`, `jaccheck`, …. `pktcore-run` and `pktcore-fit` remain as aliases. Built with the JIT by default (`--no-default-features` without). |
 

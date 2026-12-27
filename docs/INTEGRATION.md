@@ -586,6 +586,11 @@ assessment differ, the core builds the Rust version, and PhosKinTime decides whe
 For the core to take them over, either:
 - **Route A:** PhosKinTime writes the core JSON from its plan and redoes those edits on the JSON (moderate); or
 - **Route B:** the core gets a native SBML reader (issue #1). That is moderate for the subset PhosKinTime writes, and large for the full spec plus validation.
+  The read side of the subset exists (2026-12-27, crate `pkt-sbml`): SBML Level 3 core and PEtab v1 into the core's
+  JSON, the same bytes as the Python exporter on all 785 local PhosKinTime exports it reads (`tools/check_import_parity.py`;
+  the other 251 are PEtab v2, which both refuse). `pktcore-fit import <dir> <problem.json>`, or `pktcore-fit fit <dir>`
+  directly: 0.03 s for the tf export against 0.62 s through libsbml. Writing SBML back (the edits above) and the
+  full spec's validation are not done; the Python exporter stays the path for documents outside the subset.
 
 | Area | Today | What the core needs | Size |
 |---|---|---|---|

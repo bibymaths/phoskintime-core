@@ -32,7 +32,7 @@ the 32 KB L1).
 | 1+2 | Skipped blocks zero only the registers later blocks read; stage sums and S updates over the reached states | 2-4% | **−7.6%**, kept (`42b700f`) |
 | 3a | Register file 64-byte aligned (it sat at 32 mod 64: every 8-lane register spanned two lines) | 3-8% (as 3) | −1.5%; with the stage buffers −1.1%: not kept |
 | 3b | Block tangent tapes' temporaries renumbered by linear-scan slot reuse (stage registers 604 -> 501) | 3-8% (as 3) | none: not kept |
-| 4 | Rust PEtab + SBML import (the SBML reader, issue #1) instead of the Python import | −0.55 s, ~4% of G4 | not done |
+| 4 | Rust PEtab + SBML import (the SBML reader, issue #1) instead of the Python import | −0.55 s, ~4% of G4 | **done** (`e601ce9`, crate `pkt-sbml`, the same problem bytes): tf import 0.62 -> 0.03 s, 91 -> 6.4 MB; G4 with it: see PROGRESS.md (`G4_IMPORT=native`) |
 
 The register-layout line stopped after 3a and 3b (two misses in a row). A remaining same-results idea there: the wide
 JIT keeping values in vector registers and not storing a tape's temporaries (predicted: part of the 60% write misses;
