@@ -33,6 +33,12 @@ const H0: f64 = 1e-2;
 const H_MAX: f64 = 1e15;
 /// Newton steps after the residual met its stop tolerance (see `rest_state`)
 const POLISH: usize = 2;
+/// The integration fallback of a block whose continuation makes no progress above the acceptance tolerance (see
+/// `rest_state`): at most this many times per block and lane
+const INTEGRATE: usize = 4;
+/// ROS2's γ (Verwer, Spee, Blom & Hundsdorfer 1999, L-stable), and the relative local error of its steps
+const GAMMA: f64 = 1.0 + std::f64::consts::FRAC_1_SQRT_2;
+const INT_RTOL: f64 = 1e-3;
 /// As PhosKinTime's `SbmlModel.REST_ITERATIONS`: the rest solves of a model whose initial assignments set constants.
 pub const REST_ITERATIONS: usize = 50;
 
@@ -78,13 +84,17 @@ impl Compiled {
             let mut fnorm = [f64::INFINITY; W];
             // Newton steps taken after the residual met `stop_tol` (at most `POLISH`)
             let mut polish = [0usize; W];
-            let mut border = (blk.range_rank < n).then(|| Border::<W>::new(self, bi, w));
+            let mut border = (blk.range_rank < n).then(|| Border::<W>::new(self, bi));
             // the states not negative at the start: the search keeps them so (see the rejection below)
             let nonneg: Vec<[bool; W]> =
                 (0..n).map(|i| std::array::from_fn(|q| w.r[blk.sreg[i] as usize][q] >= -tol)).collect();
-            if std::env::var_os("PKTCORE_DEBUG_STEADY_Y").is_some() {
-                eprintln!("Y0 block {bi} states {:?} y {:?}", blk.states, (0..n).map(|i| w.r[blk.sreg[i] as usize][0]).collect::<Vec<_>>());
-            }
+            // the integration fallback (see `INTEGRATE`): the lane integrates, its step, the residual it began at,
+            // the times it began; the first stage k1
+            let mut integ = [false; W];
+            let mut hi = [H0; W];
+            let mut f_begin = [0.0f64; W];
+            let mut n_integ = [0usize; W];
+            let mut k1 = vec![[0.0f64; W]; n];
             let mut it = 0;
             loop {
                 // f and J at the current states
@@ -94,25 +104,26 @@ impl Compiled {
                     for i in 0..n {
                         m = m.max(w.r[blk.freg[i] as usize][q].abs());
                     }
+                    fnorm[q] = if m.is_nan() { f64::INFINITY } else { m };
+                    if done[q] {
+                        continue;
+                    }
+                    // back from the integration to the continuation once the residual has fallen by 1e3 or the
+                    // step grown to 1e6: near the rest state, where the continuation converges
+                    if integ[q] && (fnorm[q] <= 1e-3 * f_begin[q] || hi[q] >= 1e6) {
+                        integ[q] = false;
+                        h[q] = hi[q].max(H0);
+                        (best[q], since_best[q], stalled[q]) = (f64::INFINITY, 0, 0);
+                    }
                     // converged: the residual four orders of magnitude below the acceptance tolerance, then up to
                     // `POLISH` more steps. The residual alone does not place every state: one that only decays
                     // (y' = -k y) stops at y = stop_tol / k, not at its rest state 0; each further step divides
                     // it by 1 + h k. A step that would leave the residual above `stop_tol` is undone
-                    if m <= stop_tol && !done[q] {
+                    if !integ[q] && m <= stop_tol {
                         if m == 0.0 || polish[q] >= POLISH {
                             done[q] = true;
                         } else {
                             polish[q] += 1;
-                        }
-                    }
-                    fnorm[q] = if m.is_nan() { f64::INFINITY } else { m };
-                }
-                if it == 0 && std::env::var_os("PKTCORE_DEBUG_STEADY_Y").is_some() {
-                    if let Some(b) = border.as_ref() {
-                        for k in 0..b.m {
-                            let t: f64 = (0..n).map(|i| blk.null_basis[k * n + i] * w.r[blk.freg[i] as usize][0]).sum();
-                            let fm = (0..n).map(|i| w.r[blk.freg[i] as usize][0].abs()).fold(0.0, f64::max);
-                            eprintln!("law {k}: W^T f {t:e}, max |f| {fm:e}, w {:?}", &blk.null_basis[k * n..(k + 1) * n]);
                         }
                     }
                 }
@@ -120,36 +131,46 @@ impl Compiled {
                     break;
                 }
                 it += 1;
-                // (I/h - J) dy = f, per lane
+                // (I/h - J) x = f per lane; a block with conservation laws: the bordered system (see `Border`), whose
+                // step lies in the range of the stoichiometry. The continuation's step is x; an integrating lane's
+                // matrix is I/(γ h) - J, and its first stage k1 = x / (γ h)
                 for i in 0..n {
                     w.rhs[i] = w.r[blk.freg[i] as usize];
                     w.yb[i] = w.r[blk.sreg[i] as usize];
                 }
-                // a block with conservation laws: the bordered system (see `Border`), whose step lies in the range of
-                // the stoichiometry; else (I/h - J) dy = f
+                let shift: [f64; W] = std::array::from_fn(|q| if integ[q] { GAMMA * hi[q] } else { h[q] });
                 let ok = match border.as_mut() {
-                    Some(b) => self.bordered_step(w, bi, &h, b),
+                    Some(b) => {
+                        let ok = self.bordered_factor(w, bi, &shift, b);
+                        self.bordered_solve(w, bi, b);
+                        ok
+                    }
                     None => {
-                        let ok = self.factor_shifted(w, bi, &h);
+                        let ok = self.factor_shifted(w, bi, &shift);
                         self.solve_shifted(w, bi);
                         ok
                     }
                 };
-                // trial point
+                // trial point (an integrating lane: its second stage's point y + h k1)
                 let mut step_rel = [0.0f64; W];
                 for i in 0..n {
                     let mut y = w.yb[i];
                     for q in 0..W {
-                        let d = if done[q] || !ok[q] { 0.0 } else { w.rhs[i][q] };
-                        y[q] += d;
-                        step_rel[q] = step_rel[q].max(d.abs() / (1e-300 + y[q].abs().max(1e-12)));
+                        let x = if done[q] || !ok[q] { 0.0 } else { w.rhs[i][q] };
+                        if integ[q] {
+                            k1[i][q] = x / shift[q];
+                            y[q] += hi[q] * k1[i][q];
+                        } else {
+                            y[q] += x;
+                            step_rel[q] = step_rel[q].max(x.abs() / (1e-300 + y[q].abs().max(1e-12)));
+                        }
                     }
                     w.r[blk.sreg[i] as usize] = y;
                 }
                 lanes::run::<W>(&blk.inner_val, &mut w.r);
                 let mut restore = [false; W];
                 for q in 0..W {
-                    if done[q] {
+                    if done[q] || integ[q] {
                         continue;
                     }
                     let mut m = 0.0f64;
@@ -168,47 +189,97 @@ impl Compiled {
                         done[q] = true;
                         continue;
                     }
-                    if std::env::var_os("PKTCORE_DEBUG_STEADY_IT").is_some() {
-                        eprintln!("it {it} lane {q}: |f| {:.3e} -> {m:.3e}, h {:.3e}, step_rel {:.3e}, ok {}", fnorm[q], h[q], step_rel[q], ok[q]);
-                    }
                     // a residual at rounding level is noise: never a reason to reject. A step that takes a state
                     // below -tol that was not negative at the start leaves the physical region: rejected, as a
                     // simulation from the start would not go there (a large step can jump to a rest state with
                     // negative amounts, which saturating rates allow: saturating_drive)
+                    let mut stop = false;
                     if !finite || negative || (m > 2.0 * fnorm[q] && m > 100.0 * stop_tol) {
                         // reject: back to the last point, a shorter pseudo-time step
                         restore[q] = true;
                         h[q] *= 0.25;
-                        if h[q] < 1e-14 {
-                            done[q] = true;
-                            bad[q].get_or_insert_with(|| format!("block {bi}: continuation stalled (no finite, non-negative step)"));
-                        }
-                        continue;
-                    }
-                    // switched evolution relaxation, at least doubling h after an accepted step
-                    let ratio = if m > 0.0 { fnorm[q] / m } else { 10.0 };
-                    h[q] = (h[q] * ratio.clamp(2.0, 10.0)).min(H_MAX);
-                    // converged: Newton (largest h) and the step is at rounding level, or no progress any more
-                    if h[q] >= H_MAX * 0.999 && step_rel[q] <= 1e-13 {
-                        done[q] = true;
-                    }
-                    // no halving of the best residual in 50 iterations: as close as rounding allows
-                    if m < 0.5 * best[q] {
-                        best[q] = m;
-                        since_best[q] = 0;
+                        stop = h[q] < 1e-14;
                     } else {
-                        since_best[q] += 1;
-                        if since_best[q] >= 50 {
+                        // switched evolution relaxation, at least doubling h after an accepted step
+                        let ratio = if m > 0.0 { fnorm[q] / m } else { 10.0 };
+                        h[q] = (h[q] * ratio.clamp(2.0, 10.0)).min(H_MAX);
+                        // converged: Newton (largest h) and the step is at rounding level
+                        if h[q] >= H_MAX * 0.999 && step_rel[q] <= 1e-13 {
                             done[q] = true;
+                        }
+                        // no halving of the best residual in 50 iterations, or none at Newton's step sizes
+                        if m < 0.5 * best[q] {
+                            best[q] = m;
+                            since_best[q] = 0;
+                        } else {
+                            since_best[q] += 1;
+                            stop |= since_best[q] >= 50;
+                        }
+                        if h[q] >= 1e8 && m >= 0.99 * fnorm[q] {
+                            stalled[q] += 1;
+                            stop |= stalled[q] >= 30;
+                        } else {
+                            stalled[q] = 0;
                         }
                     }
-                    if h[q] >= 1e8 && m >= 0.99 * fnorm[q] {
-                        stalled[q] += 1;
-                        if stalled[q] >= 30 {
+                    if stop && !done[q] {
+                        // the continuation makes no progress: as close as rounding allows if the residual is within
+                        // the tolerance, else the block is integrated in time from where it stands (at most
+                        // `INTEGRATE` times)
+                        let at = if restore[q] { fnorm[q] } else { m };
+                        if at > tol && n_integ[q] < INTEGRATE {
+                            integ[q] = true;
+                            n_integ[q] += 1;
+                            hi[q] = H0;
+                            f_begin[q] = at;
+                        } else {
                             done[q] = true;
+                            if at > tol {
+                                bad[q].get_or_insert_with(|| {
+                                    format!("block {bi}: continuation stalled at max |f| {at:.3e} ({INTEGRATE} integrations)")
+                                });
+                            }
                         }
-                    } else {
-                        stalled[q] = 0;
+                    }
+                }
+                // the integrating lanes: the second stage of ROS2, (I/(γh) - J) x = f(y + h k1) - 2 k1, k2 = x/(γh);
+                // y + h (3 k1 + k2) / 2, its local error h (k1 + k2) / 2 against `INT_RTOL` |y| + tol
+                if (0..W).any(|q| integ[q] && !done[q]) {
+                    for i in 0..n {
+                        for q in 0..W {
+                            w.rhs[i][q] = if integ[q] { w.r[blk.freg[i] as usize][q] - 2.0 * k1[i][q] } else { 0.0 };
+                        }
+                    }
+                    match border.as_mut() {
+                        Some(b) => self.bordered_solve(w, bi, b),
+                        None => self.solve_shifted(w, bi),
+                    }
+                    let stepping: [bool; W] = std::array::from_fn(|q| integ[q] && !done[q]);
+                    for q in (0..W).filter(|&q| stepping[q]) {
+                        let (mut err, mut finite, mut negative) = (0.0f64, ok[q], false);
+                        for i in 0..n {
+                            let k2 = w.rhs[i][q] / shift[q];
+                            let y0 = w.yb[i][q];
+                            let y1 = y0 + hi[q] * (1.5 * k1[i][q] + 0.5 * k2);
+                            let e = (0.5 * hi[q] * (k1[i][q] + k2)).abs() / (INT_RTOL * y0.abs().max(y1.abs()) + tol);
+                            err = err.max(e);
+                            finite &= y1.is_finite() && e.is_finite();
+                            negative |= nonneg[i][q] && y1 < -tol;
+                            w.r[blk.sreg[i] as usize][q] = y1;
+                        }
+                        if std::env::var_os("PKTCORE_DEBUG_STEADY_IT").is_some() {
+                            eprintln!("int it {it} lane {q}: |f| {:.3e} hi {:.3e} err {err:.3e} neg {negative}", fnorm[q], hi[q]);
+                        }
+                        if finite && !negative && err <= 1.0 {
+                            hi[q] *= (0.9 / err.max(1e-12).sqrt()).clamp(0.2, 5.0);
+                        } else {
+                            restore[q] = true;
+                            hi[q] *= if finite && !negative { (0.9 / err.sqrt()).clamp(0.1, 0.5) } else { 0.25 };
+                            if hi[q] < 1e-14 {
+                                done[q] = true;
+                                bad[q].get_or_insert_with(|| format!("block {bi}: integration to rest stalled"));
+                            }
+                        }
                     }
                 }
                 if restore.iter().any(|&r| r) {
@@ -224,24 +295,10 @@ impl Compiled {
                 }
             }
             iters += it;
-            if std::env::var_os("PKTCORE_DEBUG_STEADY_Y").is_some() {
-                eprintln!("Y1 block {bi} states {:?} y {:?}", blk.states, (0..n).map(|i| w.r[blk.sreg[i] as usize][0]).collect::<Vec<_>>());
-            }
             if std::env::var_os("PKTCORE_DEBUG_STEADY").is_some() {
-                eprintln!("block {bi} n {n}: {it} iterations, |f| {:?}, h {:?}, done {:?}", fnorm, h, done);
-                for q in 0..W {
-                    let (mut im, mut fm) = (0, 0.0f64);
-                    for i in 0..n {
-                        let v = w.r[blk.freg[i] as usize][q].abs();
-                        if v > fm {
-                            (im, fm) = (i, v);
-                        }
-                    }
-                    eprintln!("block {bi} lane {q}: max |f| {fm:e} at state {} (y {:e})", blk.states[im], w.r[blk.sreg[im] as usize][q]);
-                }
-                if let Some(b) = border.as_ref() {
-                    eprintln!("block {bi}: totals drift {:?} totals {:?}", b.drift(self, bi, w), b.totals);
-                }
+                eprintln!(
+                    "block {bi} n {n}: {it} iterations, |f| {fnorm:?}, h {h:?}, done {done:?}, integrations {n_integ:?}"
+                );
             }
             // stability of the block (exact Jacobian at the final point; conservation-reduced)
             if n > EIGEN_MAX_STATES {
@@ -387,6 +444,9 @@ impl Compiled {
         let ns = self.n_states();
         let mut kept = w.r.clone();
         let mut frozen = [false; W];
+        // settled at the last round (its change within `tol` and at the rest state's precision): accepted when its
+        // residual at its own initial assignments (this round's start) is within `tol` too, else on to further rounds
+        let mut pending = [false; W];
         // per lane, once frozen: the reason it was not settled (a round's residual, or no settling), None: settled
         let mut failed: Vec<Option<String>> = vec![None; W];
         let mut iters = 0;
@@ -399,6 +459,31 @@ impl Compiled {
                 lanes::run::<W>(&self.const_tape, &mut w.r);
                 w.r[0] = t_save;
                 self.refresh(w);
+                if pending.iter().any(|&p| p) {
+                    let t_save = w.r[0];
+                    w.r[0] = [t_hold; W];
+                    let f = self.rates_frozen(w);
+                    w.r[0] = t_save;
+                    self.refresh(w);
+                    for q in 0..W {
+                        if !std::mem::take(&mut pending[q]) {
+                            continue;
+                        }
+                        let r = f.iter().map(|v| v[q].abs()).fold(0.0f64, |a, b| if b.is_nan() { f64::INFINITY } else { a.max(b) });
+                        if debug {
+                            eprintln!("rest round {k} lane {q}: settled, max |dy/dt| {r:.3e} at its own initial assignments");
+                        }
+                        if r <= tol {
+                            frozen[q] = true;
+                            for (dst, src) in kept.iter_mut().zip(&w.r) {
+                                dst[q] = src[q];
+                            }
+                        }
+                    }
+                    if frozen.iter().all(|&f| f) {
+                        break;
+                    }
+                }
             }
             let info = self.rest_state(w, t_hold, tol);
             iters += info.iterations;
@@ -420,6 +505,10 @@ impl Compiled {
                 let converged = info.max_abs_rate[q] <= tol;
                 let last = k + 1 == REST_ITERATIONS;
                 if converged && !(fine && delta <= tol) && !last {
+                    continue;
+                }
+                if converged && !last {
+                    pending[q] = true;
                     continue;
                 }
                 frozen[q] = true;
@@ -552,14 +641,14 @@ impl Compiled {
         }
     }
 
-    /// One step of the rest search on a block with conservation laws (`W`, the orthonormal basis of the complement
-    /// of the stoichiometry's range): the bordered system `[A sW; sW^T 0] [dy; mu] = [f; 0]`, `A = I/h - J`, whose
-    /// `dy` lies in the range (W^T dy = 0) and solves `Z^T A dy = Z^T f` on it: the step of the conservation-reduced
-    /// block. `I/h - J` alone is singular along W as h grows (W^T J = 0): its solve amplifies the rounding of f along
-    /// W by h and, through the factorization's own rounding, spoils the step in the range as well (a projection of
-    /// that step afterwards stalls). `s = max(1/h, max |J|)` scales the border to the matrix. `f` in `w.rhs[..n]`,
-    /// the step returned there; false: the lane's matrix could not be factored.
-    fn bordered_step<const W: usize>(&self, w: &mut Work<W>, bi: usize, h: &[f64; W], b: &mut Border<W>) -> [bool; W] {
+    /// The factorization of a block with conservation laws (`W`, the orthonormal basis of the complement of the
+    /// stoichiometry's range) for the rest search: the bordered matrix `[A sW; sW^T 0]`, `A = I/h - J`, whose
+    /// solution `[dy; mu]` of `[f; 0]` (`bordered_solve`) has `dy` in the range (W^T dy = 0) with `Z^T A dy = Z^T f`
+    /// there: the step of the conservation-reduced block. `I/h - J` alone is singular along W as h grows (W^T J = 0):
+    /// its solve amplifies the rounding of f along W by h and, through the factorization's own rounding, spoils the
+    /// step in the range as well (a projection of that step afterwards stalls). `s = max(1/h, max |J|)` scales the
+    /// border to the matrix. False: the lane's matrix could not be factored.
+    fn bordered_factor<const W: usize>(&self, w: &Work<W>, bi: usize, h: &[f64; W], b: &mut Border<W>) -> [bool; W] {
         let blk = &self.blocks[bi];
         let n = blk.states.len();
         let m = b.m;
@@ -598,21 +687,9 @@ impl Compiled {
                         a[(n + k) * nb + i] = v;
                     }
                 }
-                let ok = lanes::factor::<W>(nb, a, &mut b.piv);
-                for i in 0..n {
-                    b.rhs[i] = w.rhs[i];
-                }
-                for k in 0..m {
-                    b.rhs[n + k] = [0.0; W];
-                }
-                lanes::lu_solve::<W>(nb, &b.dense, &b.piv, &mut b.rhs);
-                for i in 0..n {
-                    w.rhs[i] = b.rhs[i];
-                }
-                ok
+                lanes::factor::<W>(nb, a, &mut b.piv)
             }
             Some(sp) => {
-                use faer::linalg::solvers::Solve;
                 let nnz = sp.pattern.row_idx().len();
                 let nj = blk.jent.len();
                 let mut ok = [true; W];
@@ -633,9 +710,37 @@ impl Compiled {
                         }
                     }
                     let mat = faer::sparse::SparseColMatRef::new(sp.pattern.as_ref(), vals);
-                    let Ok(lu) = faer::sparse::linalg::solvers::Lu::try_new_with_symbolic(sp.symbolic.clone(), mat)
-                    else {
-                        ok[q] = false;
+                    b.lu[q] = faer::sparse::linalg::solvers::Lu::try_new_with_symbolic(sp.symbolic.clone(), mat).ok();
+                    ok[q] = b.lu[q].is_some();
+                }
+                ok
+            }
+        }
+    }
+
+    /// The solve with `bordered_factor`'s factors: `w.rhs[..n]` (in the range) replaced by the step `dy`; 0 in a
+    /// lane whose matrix could not be factored.
+    fn bordered_solve<const W: usize>(&self, w: &mut Work<W>, bi: usize, b: &mut Border<W>) {
+        let blk = &self.blocks[bi];
+        let n = blk.states.len();
+        let nb = n + b.m;
+        match &blk.bordered {
+            None => {
+                for i in 0..n {
+                    b.rhs[i] = w.rhs[i];
+                }
+                for k in 0..b.m {
+                    b.rhs[n + k] = [0.0; W];
+                }
+                lanes::lu_solve::<W>(nb, &b.dense, &b.piv, &mut b.rhs);
+                for i in 0..n {
+                    w.rhs[i] = b.rhs[i];
+                }
+            }
+            Some(_) => {
+                use faer::linalg::solvers::Solve;
+                for q in 0..W {
+                    let Some(lu) = b.lu[q].as_ref() else {
                         for i in 0..n {
                             w.rhs[i][q] = 0.0;
                         }
@@ -650,7 +755,6 @@ impl Compiled {
                         w.rhs[i][q] = b.col[i];
                     }
                 }
-                ok
             }
         }
     }
@@ -699,24 +803,23 @@ impl Compiled {
     }
 }
 
-/// The rest search on a block with conservation laws (`range_rank < n`): the scratch of its bordered solve
-/// (`Compiled::bordered_step`) and the conserved totals `W^T y` of the guess, per lane.
+/// The rest search on a block with conservation laws (`range_rank < n`): the scratch and the factors of its
+/// bordered solve (`Compiled::bordered_factor`).
 struct Border<const W: usize> {
     /// conservation laws (n - r)
     m: usize,
-    /// dense blocks: the bordered matrix (row-major, (n + m)^2), its pivots and right-hand side
+    /// dense blocks: the bordered matrix (row-major, (n + m)^2, then its factors), its pivots and right-hand side
     dense: Vec<[f64; W]>,
     piv: Vec<[f64; W]>,
     rhs: Vec<[f64; W]>,
-    /// sparse blocks: one lane's matrix values and right-hand side
+    /// sparse blocks: one lane's matrix values and right-hand side, and each lane's factors
     vals: Vec<f64>,
     col: Vec<f64>,
-    /// W^T y of the guess
-    totals: Vec<[f64; W]>,
+    lu: Vec<Option<faer::sparse::linalg::solvers::Lu<usize, f64>>>,
 }
 
 impl<const W: usize> Border<W> {
-    fn new(c: &Compiled, bi: usize, w: &Work<W>) -> Border<W> {
+    fn new(c: &Compiled, bi: usize) -> Border<W> {
         let blk = &c.blocks[bi];
         let n = blk.states.len();
         let m = n - blk.range_rank;
@@ -725,34 +828,7 @@ impl<const W: usize> Border<W> {
             None => (vec![[0.0; W]; nb * nb], vec![[0.0; W]; nb], vec![[0.0; W]; nb], vec![], vec![]),
             Some(sp) => (vec![], vec![], vec![], vec![0.0; sp.pattern.row_idx().len()], vec![0.0; nb]),
         };
-        let z = &blk.null_basis;
-        let totals = (0..m)
-            .map(|k| {
-                let mut t = [0.0f64; W];
-                for i in 0..n {
-                    let y = w.r[blk.sreg[i] as usize];
-                    for q in 0..W {
-                        t[q] += z[k * n + i] * y[q];
-                    }
-                }
-                t
-            })
-            .collect();
-        Border { m, dense, piv, rhs, vals, col, totals }
-    }
-
-    /// max_k |W_k^T y - totals_k| per lane, at the block's states in the registers
-    fn drift(&self, c: &Compiled, bi: usize, w: &Work<W>) -> [f64; W] {
-        let blk = &c.blocks[bi];
-        let n = blk.states.len();
-        let mut out = [0.0f64; W];
-        for k in 0..self.m {
-            for q in 0..W {
-                let t: f64 = (0..n).map(|i| blk.null_basis[k * n + i] * w.r[blk.sreg[i] as usize][q]).sum();
-                out[q] = out[q].max((t - self.totals[k][q]).abs());
-            }
-        }
-        out
+        Border { m, dense, piv, rhs, vals, col, lu: (0..W).map(|_| None).collect() }
     }
 }
 
