@@ -11,3 +11,7 @@ include = ["src/**", "tests/**", "Cargo.toml"]
 pkt-model = { path = "../pkt-model" }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 roxmltree = "0.21"
+
+[dev-dependencies]
+pkt-problem = { path = "../pkt-problem" }
+pkt-sim = { path = "../pkt-sim" }
