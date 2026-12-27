@@ -12,6 +12,7 @@
 # Rust / build outputs
 /target/
 **/target/
+/target-*/
 Cargo.lock.bak
 *.so
 *.dylib

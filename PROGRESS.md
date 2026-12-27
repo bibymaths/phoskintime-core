@@ -731,3 +731,11 @@ Driver `runs/gates_38c7890.sh` (ignored); results under `runs/g23/38c7890_*`, `r
 - G5 *failed solve* rerun on `e92e3ad`: pass on both builds (every optimizer, blm included, reports the start
   whose first simulation fails as failed; the fix of `99ebbb2`). G5 stays fail: *builds* (each build reproduces
   G1, whose steady_state_all policy fails) and *batch* (shared step control), wasm builds not run.
+- Setup at scale (from the scale measurements): `Compiled::new`'s tangent passes seeded every input register (about
+  7.5k at 1500 states) for every block, twice, quadratic in the size. Now the seed holds only the registers the pass
+  looks up (the tape's operands and its outputs; `Builder::tangent` reads its seed at nothing else, so the tapes are
+  the same). eval process on the invented problems, CPU 13, 3 runs: s1500 2.65 -> 1.50 s, s150 0.15 -> 0.14 s;
+  eval output identical; 20-start fits identical on tf, k1s10, k1 (`runs/exp/seedmap/`).
+- Backlog (scale, not same bits): pkt-trf's Auto structure retries detection on every iteration and falls back to
+  dense at 500-1500 states (about 5% of a fit there); detection and certification depend on J's values, so
+  remembering a fallback changes the path (G3 rerun). tf uses the structured path (82/82), unaffected.

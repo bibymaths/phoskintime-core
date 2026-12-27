@@ -746,12 +746,24 @@ impl Compiled {
         // caller has evaluated it at the same registers first, see `sens.rs`)
         // Each is a tape with private temporaries (`Tape::with_private`): the tangent work's temporaries are fresh
         // registers of its builder, read by nothing but that tape (its outputs are stored into tangent registers)
+        // the seeds of a tangent pass over `tape`: the inputs' tangents (not `skip`), only for the registers the
+        // pass looks up (the tape's operands and `outs`); `Builder::tangent` reads its seed map at nothing else, so
+        // the tape it emits is the one a seed of every input gives (which made the setup quadratic in the size)
+        let input_set: HashSet<u32> = inputs.iter().copied().collect();
+        let seed_of = |tape: &[Ins], outs: &[u32], skip: &HashSet<u32>| -> HashMap<u32, u32> {
+            let mut seed: HashMap<u32, u32> = HashMap::new();
+            for r in tape.iter().flat_map(|i| [i.a, i.b, i.c]).chain(outs.iter().copied()) {
+                if input_set.contains(&r) && !skip.contains(&r) {
+                    seed.entry(r).or_insert_with(|| tan_of[&r]);
+                }
+            }
+            seed
+        };
         let jvp = |regs: &mut Regs, tape: &[Ins], skip: &HashSet<u32>, outs: &[u32]| -> Tape {
             let mut b = Builder::new(regs);
             b.ins = tape.to_vec();
             let n = b.ins.len();
-            let seed: HashMap<u32, u32> =
-                inputs.iter().filter(|r| !skip.contains(r)).map(|&r| (r, tan_of[&r])).collect();
+            let seed = seed_of(tape, outs, skip);
             let t = b.tangent(0..n, &seed);
             let zero = b.lit(0.0);
             for &o in outs {
@@ -782,7 +794,7 @@ impl Compiled {
             let mut b = Builder::new(&mut regs);
             b.ins = const_tape.to_vec();
             let n = b.ins.len();
-            let seed: HashMap<u32, u32> = inputs.iter().map(|&r| (r, tan_of[&r])).collect();
+            let seed = seed_of(&const_tape, &const_assign_regs, &HashSet::new());
             let t = b.tangent(0..n, &seed);
             let zero = b.lit(0.0);
             let mut zeros: HashSet<u32> = HashSet::new();
