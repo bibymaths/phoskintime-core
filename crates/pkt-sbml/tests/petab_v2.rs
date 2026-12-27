@@ -282,3 +282,48 @@ fn what_the_problem_format_cannot_express_is_refused_by_name() {
         }
     }
 }
+
+/// Measurements of one observable that name different parameters, or several values in one experiment: split
+/// into one observable per set of values, the same objective and gradient as the problem written that way.
+#[test]
+fn per_measurement_placeholder_values_split_the_observable() {
+    let edit = |name: &str, observables: &str, measurements: &str| {
+        let mut files = v2_files();
+        for (f, text) in &mut files {
+            match *f {
+                "observables.tsv" => *text = t(observables),
+                "measurements.tsv" => *text = t(measurements),
+                "parameters.tsv" => text.push_str("off\t0\t10\t0.3\ttrue\t\t\nsd2\t0.001\t10\t0.4\ttrue\t\t\n"),
+                _ => {}
+            }
+        }
+        dir(name, &files)
+    };
+    let head = "observableId|observableFormula|noiseFormula|noiseDistribution|observablePlaceholders|noisePlaceholders\n";
+    let split = edit(
+        "split",
+        &format!("{head}obsB|scaling + B|noise|normal|scaling|noise\n"),
+        "observableId|experimentId|time|measurement|observableParameters|noiseParameters
+obsB|e_low|1|0.6|off|sd
+obsB|e_low|2|0.7|0.5|sd2
+obsB|e_high|1|1.9|off|sd
+",
+    );
+    let written = edit(
+        "written",
+        &format!("{head}obsB_a|off + B|sd|normal||\nobsB_b|0.5 + B|sd2|normal||\n"),
+        "observableId|experimentId|time|measurement|observableParameters|noiseParameters
+obsB_a|e_low|1|0.6||
+obsB_b|e_low|2|0.7||
+obsB_a|e_high|1|1.9||
+",
+    );
+    let doc = document(&split);
+    let ids: Vec<&str> = doc.get("model").and_then(|m| m.get("observables")).and_then(|o| o.as_arr()).expect("observables")
+        .iter().filter_map(|o| o.get("id").and_then(|i| i.as_str())).collect();
+    assert_eq!(ids, ["obsB__1", "obsB__2"]);
+    let ((n1, g1), (n2, g2)) = (nll_grad(&load(&written)), nll_grad(&load(&split)));
+    assert!((n2 - n1).abs() <= 1e-6 * n1.abs(), "nll {n2} != {n1}");
+    let num: f64 = g1.iter().zip(&g2).map(|(a, b)| (a - b).powi(2)).sum::<f64>().sqrt();
+    assert!(num <= 1e-5 * g1.iter().map(|a| a * a).sum::<f64>().sqrt(), "{g2:?} != {g1:?}");
+}

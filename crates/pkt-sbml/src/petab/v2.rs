@@ -5,7 +5,9 @@
 //!   experiment of a problem starts at the same time (the document's `t0`). Changes persist: what the
 //!   pre-equilibration sets and the simulation period does not is still set during the simulation. Each distinct
 //!   experiment is one condition of the document (named by its experiment id); equal ones are simulated once;
-//! - placeholders, by their declared names and order, become the v1 route's placeholder terms;
+//! - placeholders, by their declared names and order, become the v1 route's placeholder terms; an observable
+//!   whose measurements give values one observable cannot hold (varying parameter names, or several values within
+//!   one experiment) is split into one per set of values, `{id}__1`, `{id}__2`, ...;
 //! - `log(x, b)` is the logarithm to base `b`;
 //! - noise: `normal` (on y) and `log-normal` (on ln y);
 //! - priors: `normal` on the parameter (its truncation to the bounds only changes the objective by a constant,
@@ -192,6 +194,98 @@ fn constants_json(v: &[(String, f64)]) -> J {
 /// The same changes, in any order.
 fn same(a: &[(String, f64)], b: &[(String, f64)]) -> bool {
     a.len() == b.len() && a.iter().all(|(k, x)| b.iter().any(|(j, y)| j == k && x.to_bits() == y.to_bits()))
+}
+
+/// The placeholder values a measurement gives, position by position (noise ones after the observable ones, the two
+/// lists kept apart): the value (numbers by their bits) and whether it names a parameter.
+fn values(r: &Row) -> Vec<(String, bool)> {
+    let mut out = vec![];
+    for col in ["observableParameters", "noiseParameters"] {
+        for t in get(r, col).filter(|c| !empty(Some(c))).into_iter().flat_map(|c| c.split(';')).map(str::trim) {
+            out.push(py_float(t).map_or_else(|_| (t.to_string(), true), |x| (format!("{:016x}", x.to_bits()), false)));
+        }
+        out.push((";".into(), false));
+    }
+    out
+}
+
+/// Whether one observable cannot hold the placeholder values of its measurements `rows` (the v1 route's two
+/// refusals): a placeholder whose value varies and names a parameter, or varies within one condition.
+fn needs_split(rows: &[&Row]) -> bool {
+    let all: Vec<Vec<(String, bool)>> = rows.iter().map(|r| values(r)).collect();
+    if all.iter().any(|v| v.len() != all[0].len()) {
+        return false; // a wrong number of values: placeholders() says so
+    }
+    (0..all[0].len()).any(|k| {
+        let mut of_condition: HashMap<Option<&str>, &str> = HashMap::new();
+        let varies = all.iter().any(|v| v[k] != all[0][k]);
+        let names = all.iter().any(|v| v[k].1);
+        let within = rows.iter().zip(&all).any(|(r, v)| *of_condition.entry(get(r, "simulationConditionId")).or_insert(&v[k].0) != v[k].0);
+        varies && (names || within)
+    })
+}
+
+/// An observable whose measurements give placeholders values that one observable cannot hold becomes one
+/// observable per distinct set of values, `{id}__1`, `{id}__2`, ... (the same formula, noise and data, so the same
+/// objective). Returns, per measurement, its new observable id where it has one.
+fn split_observables(
+    observables: &mut Vec<J>,
+    slots: &mut [Row],
+    obs_ids: &HashSet<String>,
+    model_ids: &HashSet<String>,
+    param_ids: &HashSet<String>,
+) -> Vec<Option<String>> {
+    let mut renamed: Vec<Option<String>> = vec![None; slots.len()];
+    let mut out = vec![];
+    for o in observables.drain(..) {
+        let oid = o.get("id").and_then(|v| v.as_str()).expect("id").to_string();
+        let of: Vec<usize> = (0..slots.len()).filter(|&i| get(&slots[i], "observableId") == Some(&oid)).collect();
+        if of.is_empty() || !needs_split(&of.iter().map(|&i| &slots[i]).collect::<Vec<_>>()) {
+            out.push(o);
+            continue;
+        }
+        let mut sets: Vec<(Vec<(String, bool)>, String)> = vec![];
+        let mut n = 0;
+        for i in of {
+            let v = values(&slots[i]);
+            let id = match sets.iter().find(|(w, _)| *w == v) {
+                Some((_, id)) => id.clone(),
+                None => {
+                    let id = loop {
+                        n += 1;
+                        let id = format!("{oid}__{n}");
+                        if !obs_ids.contains(&id) && !model_ids.contains(&id) && !param_ids.contains(&id) {
+                            break id;
+                        }
+                    };
+                    // the placeholders' terms carry the observable's id: renamed with it
+                    let (math, noise) = (o.get("math").expect("math"), o.get("noise").expect("noise"));
+                    let env: HashMap<String, J> = syms(math)
+                        .union(&syms(noise))
+                        .filter_map(|s| {
+                            let (kind, k, _) = super::placeholder(s)?;
+                            Some((s.clone(), J::Str(format!("{kind}Parameter{k}_{id}"))))
+                        })
+                        .collect();
+                    let mut new = o.clone();
+                    new.set("id", J::s(&id));
+                    new.set("math", substitute(math, &env));
+                    new.set("noise", substitute(noise, &env));
+                    out.push(new);
+                    sets.push((v, id.clone()));
+                    id
+                }
+            };
+            for (c, value) in &mut slots[i].cells {
+                if c == "observableId" {
+                    *value = Some(id.clone());
+                }
+            }
+            renamed[i] = Some(id);
+        }
+    }
+    *observables = out;
+    renamed
 }
 
 /// The core problem of a PEtab v2 directory, `spec` its `problem.yaml`.
@@ -408,7 +502,7 @@ pub(super) fn from_petab_v2(petab_dir: &str, spec: &Y) -> Result<J, Error> {
     // measurements: their experiments, in the order first measured
     let mut used: Vec<(&str, Experiment)> = vec![];
     let mut of_row: Vec<usize> = vec![];
-    let mut meas_values: Vec<(&str, f64, f64)> = vec![];
+    let mut meas_values: Vec<(String, f64, f64)> = vec![];
     let mut slots: Vec<Row> = vec![];
     for r in &meas_rows {
         let oid = need(r, "observableId", "measurements")?;
@@ -440,7 +534,7 @@ pub(super) fn from_petab_v2(petab_dir: &str, spec: &Y) -> Result<J, Error> {
             }
         };
         of_row.push(k);
-        meas_values.push((oid, t, y));
+        meas_values.push((oid.to_string(), t, y));
         let name = if exp.is_empty() { NO_EXPERIMENT } else { exp };
         let text = |k: &str| (k.to_string(), Some(get(r, k).unwrap_or("").to_string()));
         slots.push(Row {
@@ -461,6 +555,12 @@ pub(super) fn from_petab_v2(petab_dir: &str, spec: &Y) -> Result<J, Error> {
         .iter()
         .map(|(id, e)| (if id.is_empty() { NO_EXPERIMENT } else { id }.to_string(), e.sim.clone()))
         .collect();
+    let split = split_observables(&mut observables, &mut slots, &obs_ids, &model_ids, &param_ids);
+    for (row, m) in split.into_iter().zip(&mut meas_values) {
+        if let Some(id) = row {
+            m.0 = id;
+        }
+    }
     placeholders(&mut observables, &slots, &mut cond_values, &mut model, &param_ids)?;
     model.set("observables", J::Arr(observables));
     validate(&model)?;
@@ -489,8 +589,8 @@ pub(super) fn from_petab_v2(petab_dir: &str, spec: &Y) -> Result<J, Error> {
     let meas: Vec<J> = meas_values
         .iter()
         .zip(&of_row)
-        .map(|(&(oid, t, y), &k)| {
-            let mut m = J::obj(vec![("observable", J::s(oid)), ("time", J::Float(t)), ("value", J::Float(y))]);
+        .map(|((oid, t, y), &k)| {
+            let mut m = J::obj(vec![("observable", J::s(oid)), ("time", J::Float(*t)), ("value", J::Float(*y))]);
             if !plain {
                 m.set("condition", J::s(&cond_values[first[k]].0));
                 if let Some(p) = pre_of[k] {
