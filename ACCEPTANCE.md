@@ -575,3 +575,35 @@ problem's nominal parameters.
     specification; MathML ↔ infix through one parser tested on every Level 1 Test Suite formula.
   - Checks in `gates/` scripts with the reference environment (`.ref-env-074`, libSBML 5.22, libroadrunner 2.12);
     result files carry ids, counts and fractions only.
+- 2026-12-28, **owner decision**: X3 becomes a **Rust SBML validator and converter** in `pkt-sbml` (BSD-3, the same
+  code in native, Python and wasm), with libSBML only as the test reference; validation must pass before writing.
+  Sources: the specification documents of every level/version (sbmlteam/sbml-specifications at `e2e007f`, read in
+  place under `data/references/`; their validation-rule appendices are the rule list), the API and option set of
+  libsbml-utils.js (BSD-2, at `9ca1fec`: `validateSBMLString` categories, `getAllConvertersOptions` keys). The
+  schemas there (XSD, RelaxNG) are LGPL-2.1: test references only, never packaged. Fixed before code:
+  - API: `validate(text, options) -> issues` (rule id = libSBML's error id, severity, category, package, line,
+    column, message); categories as libSBML's (general, identifier, units, MathML, SBO, overdetermined, modeling
+    practice, strict units), each an option, default all on. `convert(text, converter, options)` with libSBML's
+    converter keys and options. `write` validates its output and refuses it on any error (the issues returned);
+    warnings are returned with the document. Not an option (owner: validation needs to pass before writing).
+  - E, validator: per document, the multiset of (error id, severity) equals libSBML 5.22's (reference environment,
+    `checkConsistency` with the same categories) on: every SBML Test Suite 3.5.0 file of every level/version, every
+    fixture, the PEtab benchmark collection's models, libSBML's own validator test files (read in place from a
+    clone under `data/references/`), and invented broken documents, at least one per implemented rule (committed
+    fixtures are invented). Line/column agreement reported. Results per rule id: implemented and agreeing,
+    implemented and differing (with the document), not implemented; a rule not implemented makes the document's
+    check `not run`, never a pass. Every document the writer produces also validates against its level's schema
+    (test-only, `xmllint`/lxml).
+  - E, converters (those with a use for PhosKinTime and the campaign: expandFunctionDefinitions,
+    expandInitialAssignments, promoteLocalParameters, sortRules, replaceReactions (reactions → rate rules), rateOf,
+    renameSIds, stripPackage, comp flattening, inferUnits, units, distrib ↔ annotation; level/version is the
+    all-levels writer): on the same documents, the core's output and libSBML's (same options) read back to equal
+    core models (canonical), both validate with 0 errors, and libroadrunner on both against the core at G1's rule
+    on the Test Suite's listed variables; a converter libSBML refuses, the core refuses too (same reason class).
+    FBC/COBRA, render and layout converters: `not run` (no use; listed).
+  - libsbml-utils.js / the precompiled `sbml_validator.wasm`, `sbml_utils.wasm` (libSBML 5.21.1): a second
+    reference run under Node in `gates/` for the wasm host (same verdicts as 5.22 on the documents above, or each
+    version difference listed); never packaged.
+  - Speed: validation time (all categories, units on) of an invented large model (≥ 400 states, ≥ 900 reactions)
+    and of every G4 model, core against libSBML, measured, reported (PhosKinTime records 650.9 s for libSBML's
+    units category on a 206-gene model).
