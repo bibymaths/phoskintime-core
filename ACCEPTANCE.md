@@ -414,3 +414,22 @@ measurement of them. Tolerances of G1-G5 are unchanged; items reuse them.
     of the test itself.
   - Fit outcomes from the core's designs are compared statistically (G3's convergence-rate rule), never point by
     point with sbmlsim's starts.
+- **B6 profile likelihood** (`problem.profile`, the restart walk of `pkt-fit/src/profile.rs`; the legacy adaptive
+  walk is retired, owner decision pending on deletion):
+  - E: the binding gives the same bits as the Rust `profile` for the same settings and seed, for any thread count
+    (threads over parameters); a cancelled walk raises `Cancelled` and returns no interval.
+  - N: G3's profile rule (profiles agree within the reference's profile step) against PhosKinTime's walk on its
+    reference run. That reference run is a PhosKinTime workflow on real data, which an automated session does not
+    start (CLAUDE.md): until the owner runs it, this part is `not run`. On invented problems: each profile point's
+    refit cost within 1e-6 relative of an independent SciPy refit at the same held value.
+- **B7 Laplace, empirical Bayes, batched density**:
+  - E: `problem.log_density(xs)` equals `Problem.evaluate` of each point alone bit for bit, for any thread count and
+    lane width (this needs per-lane step control kept: one-lane forward runs; if it is not kept, reported to the owner
+    before measuring); a failed point gives `-inf`, the others are unaffected.
+  - N: Laplace covariance within 1e-4 relative of sbmlsim's `posterior_laplace` at the same θ (G3 rule) on the G3
+    data sets; for noise that depends on x (no refusal any more, `noise="exact"`: the Fisher term of the variance
+    included), within 1e-4 relative of an independent implementation (NumPy, central differences of σ(x) and the
+    residuals, step converged by Richardson extrapolation) on invented problems and the G3 data sets that have such
+    noise; multivariate-normal prior cases within 1e-6 relative of the same independent implementation.
+  - S: MCMC means from zeus using the batched density within 2 Monte-Carlo standard errors of zeus using the
+    per-point density (G3 rule).
