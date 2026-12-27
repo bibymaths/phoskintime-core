@@ -293,3 +293,27 @@ earlier measurement stays on record.
   `tr_solver = "lsmr"` path of TRF) is added as an option; the dense solve stays and stays the default, so the
   default fit path and every gate result on it are unchanged. The LSMR option is checked against SciPy's TRF with
   `tr_solver = "lsmr"` before it is offered; G3 on it is a separate run, not the default's verdict.
+- 2026-12-27, G4, **owner decision** (the core's import step; written before the G4 rerun; no tolerance changed):
+  the core's PEtab import is the binary's own (`pktcore-fit import <petab_v1> <problem.json>`, crate `pkt-sbml`)
+  in place of the Python exporter (`phoskintime_core.petab_import`, libsbml). `gates/g4_speed.sh` defaults to it
+  (`G4_IMPORT=native`; `G4_IMPORT=python` keeps the earlier step). Before round 1 both imports run once, untimed,
+  and their problem files must be the same bytes, else the run stops. Everything else of the protocol of
+  2026-12-26 is unchanged: the core side is still two processes (import, fit), timed as their sum, its peak RSS the
+  larger of the two. `gates/results/g4_tf.json` is replaced by the rerun; the earlier result (Python import, 4.22×,
+  `e92e3ad`) is kept in it as `earlier`.
+- 2026-12-27, G1 steady_state_all, **owner decision** (a rounding floor in the core's rest-state acceptance; written
+  before the code and before any measurement of it; G1's comparison rule and tolerances unchanged):
+  - The core accepted a rest state only at max_i |dy_i/dt| <= `tol` (1e-8, PhosKinTime's rule). Where a state's
+    rate is a sum of terms far above `tol`, the rate at the rest state cannot be evaluated below the rounding of
+    those terms (combinatorial draw043 on `7774832`: states near 1.4e9, max |dy/dt| 1.49e-8 = 2^-26, the Newton
+    step below one ulp of the states), so no floating-point state meets the rule and the draw failed in the core.
+  - Rule: state i's residual passes if `|f_i| <= max(tol, 10 eps s_i)`, `s_i = sum_j |J_ij| |y_j|` over the states
+    j of i's block (the exact block Jacobian at the final point), eps = 2^-52: the size of the change of f_i that
+    a few ulps of each state make. The factor 10 is that of the core's Newton floor (`rk::newton_tol`, 10 eps /
+    rtol), chosen by that precedent, not from draw043. Blocks above `EIGEN_MAX_STATES` states (no Jacobian at the
+    end) keep `tol` alone. The floor enters wherever the core tests the residual of a rest state (the acceptance,
+    and each round of the settled iteration); the iteration itself (its stop test, steps, integration fallback) is
+    unchanged, so every rest state is the same bits as before and only lanes refused before can be accepted. A lane
+    accepted through the floor is reported (`rounding_floor` in the output).
+  - G1 steady_state_all is then rerun in full on the binary with the floor; the run on `7774832` (without it) is
+    recorded as it is and superseded.
