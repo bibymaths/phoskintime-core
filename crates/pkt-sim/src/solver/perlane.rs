@@ -83,7 +83,7 @@ fn any<const W: usize>(m: &[bool; W]) -> bool {
 impl Compiled {
     /// Whether a run of W lanes takes per-lane step control: more than one lane, and no step recording.
     pub(crate) fn per_lane<const W: usize>(o: &SimOptions) -> bool {
-        W > 1 && !o.record_steps && o.record_states == 0 && !o.record_stages
+        W > 1 && o.step_control == super::StepControl::PerLane && !o.record_steps && o.record_states == 0 && !o.record_stages
     }
 
     /// A batch of independent sets with per-lane step control (see the module documentation): a failed lane is

@@ -404,3 +404,32 @@ measurement of them. Tolerances of G1-G5 are unchanged; items reuse them.
     same θ equal to sbmlsim's (reference environment) within 1e-6 relative on the G2 data sets. `linear` unchanged
     bit for bit (`golden_bits`, a fit's output).
   - Start designs other than the current `START` sampling wait for the owner's random-stream decision.
+- 2026-12-27, **owner decision**: random streams are the core's own (not sbmlsim's ported). Start designs
+  `LOGUNIFORM`, `UNIFORM`, `LOGUNIFORM_LHS` (default), `UNIFORM_LHS`, `START` (B5), fixed before code:
+  - E: same seed gives the same bits on every platform and thread count; every point within the bounds; LHS designs
+    put exactly one point in each of the n equal strata of every dimension (log or linear scale as named); `START`
+    gives the parameters' start values exactly as today.
+  - S: per dimension, the design's marginal is uniform on its scale (Kolmogorov-Smirnov at α = 0.01 over 100 seeds,
+    the number of rejections within its binomial 99% interval); sbmlsim's designs pass the same test, as the check
+    of the test itself.
+  - Fit outcomes from the core's designs are compared statistically (G3's convergence-rate rule), never point by
+    point with sbmlsim's starts.
+- **B6 profile likelihood** (`problem.profile`, the restart walk of `pkt-fit/src/profile.rs`; the legacy adaptive
+  walk is retired, owner decision pending on deletion):
+  - E: the binding gives the same bits as the Rust `profile` for the same settings and seed, for any thread count
+    (threads over parameters); a cancelled walk raises `Cancelled` and returns no interval.
+  - N: G3's profile rule (profiles agree within the reference's profile step) against PhosKinTime's walk on its
+    reference run. That reference run is a PhosKinTime workflow on real data, which an automated session does not
+    start (CLAUDE.md): until the owner runs it, this part is `not run`. On invented problems: each profile point's
+    refit cost within 1e-6 relative of an independent SciPy refit at the same held value.
+- **B7 Laplace, empirical Bayes, batched density**:
+  - E: `problem.log_density(xs)` equals `Problem.evaluate` of each point alone bit for bit, for any thread count and
+    lane width (this needs per-lane step control kept: one-lane forward runs; if it is not kept, reported to the owner
+    before measuring); a failed point gives `-inf`, the others are unaffected.
+  - N: Laplace covariance within 1e-4 relative of sbmlsim's `posterior_laplace` at the same θ (G3 rule) on the G3
+    data sets; for noise that depends on x (no refusal any more, `noise="exact"`: the Fisher term of the variance
+    included), within 1e-4 relative of an independent implementation (NumPy, central differences of σ(x) and the
+    residuals, step converged by Richardson extrapolation) on invented problems and the G3 data sets that have such
+    noise; multivariate-normal prior cases within 1e-6 relative of the same independent implementation.
+  - S: MCMC means from zeus using the batched density within 2 Monte-Carlo standard errors of zeus using the
+    per-point density (G3 rule).

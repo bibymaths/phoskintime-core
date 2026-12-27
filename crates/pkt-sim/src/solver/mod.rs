@@ -72,6 +72,38 @@ pub struct SimOptions {
     pub legacy_sdirk4: bool,
     /// Start from a pre-equilibrated state (PEtab's `preequilibrationConditionId`); see [`PreEquilibration`].
     pub preequilibration: Option<PreEquilibration>,
+    /// Step control of a batch of independent sets (W > 1, no step recording): each lane its own (default; every
+    /// lane is bit for bit its set alone) or one step size for all lanes (the batch's worst lane; the earlier
+    /// behaviour, kept as an option). One-lane runs and recorded runs are the same either way.
+    pub step_control: StepControl,
+}
+
+/// How the lanes of a batch share step control; see [`SimOptions::step_control`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum StepControl {
+    /// Each lane has its own time, step size, error test, step history, stops, Newton convergence and factors.
+    #[default]
+    PerLane,
+    /// One step size for the batch, chosen by its worst lane: a set's error depends on its companions.
+    Shared,
+}
+
+impl StepControl {
+    /// Every value, in the order of [`StepControl::name`].
+    pub const ALL: [StepControl; 2] = [StepControl::PerLane, StepControl::Shared];
+
+    /// The value's name: `per_lane` or `shared`.
+    pub fn name(self) -> &'static str {
+        match self {
+            StepControl::PerLane => "per_lane",
+            StepControl::Shared => "shared",
+        }
+    }
+
+    /// The value of a name given by [`StepControl::name`].
+    pub fn from_name(name: &str) -> Option<StepControl> {
+        StepControl::ALL.into_iter().find(|s| s.name() == name)
+    }
 }
 
 /// Pre-equilibration: the run starts at the rest state of the model with `constants` overridden (constant index,
@@ -107,6 +139,7 @@ impl Default for SimOptions {
             controller: crate::rk::Controller::default(),
             legacy_sdirk4: false,
             preequilibration: None,
+            step_control: StepControl::PerLane,
         }
     }
 }
