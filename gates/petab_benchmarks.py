@@ -13,8 +13,8 @@ Core side: `pktcore-fit import`, then `pktcore-fit eval --rtol 1e-10 --atol 1e-1
 Reference side: one libroadrunner model per simulation condition (rtol = atol = 1e-12, CVODE, stiff), the SBML
 edited with libsbml to carry the parameter values and the condition's overrides (their initial assignments
 removed); pre-equilibration to a steady state at the reference's precision (`Reference.steady`), the state
-carried over except where the condition sets it (in PEtab v2 what the pre-equilibration sets, species apart, is
-still set during the simulation);
+carried over except where the condition sets it (in PEtab v2 a constant the pre-equilibration sets stays set, see
+`Reference.experiment`);
 observables and noise from the formulas parsed by the petab library; the likelihood by the library's
 `calculate_single_llh`, row by row (at the nominal parameters also checked against `calculate_llh` where that
 function can evaluate the noise formulas).
@@ -135,6 +135,7 @@ class Spec:
         self.rows = []
         self.sbml = None
         self.v2 = False
+        self.own = {}  # v2: experiment key -> what its simulation period itself sets
         self.table_llh = None  # v1: (measurement_df, observable_df, parameter_df) for calculate_llh
 
 
@@ -208,8 +209,6 @@ def load_v2(d):
     if len(y["model_files"]) != 1:
         raise HarnessLimit("a v2 problem with several models")
     spec.sbml = d / next(iter(y["model_files"].values()))["location"]
-    model = libsbml.readSBMLFromFile(str(spec.sbml)).getModel()
-    species = set() if model is None else {x.getId() for x in model.getListOfSpecies()}
 
     def table(key):
         frames = [pd.read_csv(d / f, sep="\t", dtype=str) for f in y.get(key, [])]
@@ -261,8 +260,8 @@ def load_v2(d):
                 # later periods that change nothing are no periods
                 if not times or times[0] != 0.0 or any(merged[t] for t in times[1:]):
                     raise HarnessLimit("a v2 experiment with periods other than one at time 0")
-                # changes persist: what the pre-equilibration sets is still set (a species keeps its steady state)
-                main = {**{k: v for k, v in (pre or {}).items() if k not in species}, **merged[0.0]}
+                spec.own[eid] = merged[0.0]
+                main = {**(pre or {}), **merged[0.0]}  # see `Reference.experiment`
             spec.experiments[eid] = (pre, main)
         spec.rows.append(dict(
             observable=r["observableId"], key=eid, condition=eid, preequilibration=None, time=float(r["time"]),
@@ -444,7 +443,18 @@ class Reference:
         raise RefError(f"no steady state at the reference's precision (scaled residual {last:.3g})")
 
     def experiment(self, key, values, times):
-        """The needed symbols at `times` (inf: the steady state) of experiment `key`: name -> array."""
+        """The needed symbols at `times` (inf: the steady state) of experiment `key`: name -> array.
+
+        PEtab v2 after a pre-equilibration: a change is an assignment made once, at its period's start, and the next
+        period starts from the state the one before ended in. PEtab-dev/PEtab, `doc/v2/documentation_data_format.rst`
+        (commit fbb47abd9860), section "Reinitialization semantics": "The *current* values are taken from the
+        simulation results at the end of the preceding time period." and "The initial model state for the new period
+        ... is the model state after all these updates have been applied." So what the pre-equilibration set on a
+        constant is still set (petab 0.11 `petab/v2/converters.py`, line 100: "since the value set at the start
+        persists"), and what it set on a state variable is not set again: the state reached is carried over, unless
+        the simulation period itself sets it. The spec evaluates initial assignments only at the first period; this
+        reference rebuilds the model for the second one, so an initial assignment of a non-state quantity that reads a
+        value the second period changes would be evaluated again."""
         pre, over = self.spec.experiments[key]
         state = None
         if pre is not None:
@@ -453,6 +463,8 @@ class Reference:
             self.steady(rr)
             self.sim_seconds += time.perf_counter() - t0
             state = {i: rr.getValue(i) for i in self.state_ids(rr)}
+            if self.spec.v2:
+                over = {k: v for k, v in over.items() if k in self.spec.own[key] or k not in state}
         rr = self.model(values, over)
         if state is not None:
             for i, v in state.items():
@@ -1378,8 +1390,9 @@ def self_check():
             (tmp / f"{name}.tsv").write_text(
                 "".join("\t".join("" if f == "-" else f for f in r.split(" ")) + "\n" for r in rows))
         v2 = load_v2(tmp)
-        assert v2.experiments["x"] == ({"u": 1.0, "A": 5.0}, {"u": 1.0, "v": 2.0}), v2.experiments
-    conditions = {"first": {"u": 1.0, "v": 2.0, "observableParameter1_o": 3.0},
+        assert v2.experiments["x"] == ({"u": 1.0, "A": 5.0}, {"u": 1.0, "A": 5.0, "v": 2.0}), v2.experiments
+        assert v2.own["x"] == {"v": 2.0}, v2.own
+    conditions = {"first": {"u": 1.0, "A": 5.0, "v": 2.0, "observableParameter1_o": 3.0},
                   "preequilibration:first": {"u": 1.0, "A": 5.0}}
     c = dict(observable="o__2", time=1.0, condition="first", preequilibration="preequilibration:first")
     assert rows_mismatch([c], v2, conditions) is None
@@ -1461,6 +1474,17 @@ def self_check():
     assert np.allclose(both["C"], 7.0), both
     got = both["A"]
     assert np.allclose(got, [0.5, 2 - 1.5 * math.exp(-2.0), 2.0], rtol=1e-9, atol=1e-12), got
+    # PEtab v2: a state the pre-equilibration set is not set again (A, C), a constant stays set (w)
+    ref.doc.getModel().createParameter().setId("w")
+    w = ref.doc.getModel().getParameter("w")
+    w.setValue(0.0)
+    w.setConstant(True)
+    ref.parameters, ref.need = {"u", "w"}, ["A", "C", "w"]
+    ref.spec.v2 = True
+    ref.spec.experiments = {"x": ({"u": 1.0, "A": 5.0, "C": 7.0, "w": 3.0}, {"u": 4.0, "A": 5.0, "C": 7.0, "w": 3.0})}
+    ref.spec.own = {"x": {"u": 4.0}}
+    got = ref.experiment("x", {}, [0.0, math.inf])
+    assert np.allclose(got["A"], [0.5, 2.0]) and np.allclose(got["C"], 7.0) and np.allclose(got["w"], 3.0), got
     ref.spec = Spec()
     ref.spec.params = {i: dict(scale="lin", nominal=1.0, estimate=e, prior=("uniform", 0.0, 4.0))
                        for i, e in (("e", True), ("f", False))}
