@@ -22,3 +22,8 @@ cranelift-frontend = { version = "0.139", optional = true }
 cranelift-jit = { version = "0.139", optional = true }
 cranelift-module = { version = "0.139", optional = true }
 cranelift-native = { version = "0.139", optional = true }
+
+# the wasm32 kernel tests (tests/wasm_kernels.rs) run under Node with wasm-bindgen-test-runner; its version must be
+# that of the `wasm-bindgen` crate pkt-wasm pins
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+wasm-bindgen-test = "=0.3.80"

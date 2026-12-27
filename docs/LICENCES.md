@@ -153,6 +153,13 @@ Cranelift (`cranelift-*`, `regalloc2`, `target-lexicon`, `wasmtime-internal-*`: 
 permissive licence whose exception only adds permissions; allowed in `deny.toml`) and the crates they use, all listed
 above. Without the feature none of them is built.
 
+Test-only, wasm32 only: the dev-dependency `wasm-bindgen-test` 0.3.80 of pkt-kernels and pkt-wasm (their
+`tests/wasm_*.rs`, run under Node with `wasm-bindgen-test-runner`) adds `wasm-bindgen-test`,
+`wasm-bindgen-test-macro`, `wasm-bindgen-futures`, `cast` (MIT OR Apache-2.0), `wasm-bindgen-test-shared` 0.2.130
+(MIT OR Apache-2.0), `nu-ansi-term` 0.50.3 and `oorandom` 11.1.5 (MIT); none is built by a native build or packaged.
+`Cargo.lock` also lists `minicov`, `tokio`, `cc`, `shlex` and `find-msvc-tools` for it, which are not built (behind
+a coverage cfg or for other hosts).
+
 The Python bindings (`crates/pkt-py`, its own workspace and `Cargo.lock`, built with maturin; outside the root
 workspace, so none of these is built by `cargo build --workspace`) add, beside the crates above (and the `jit`
 feature's, which they enable), these crates (checked by `cargo deny check licenses` in `crates/pkt-py`):

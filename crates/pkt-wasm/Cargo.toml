@@ -15,3 +15,7 @@ pkt-sim = { path = "../pkt-sim" }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 # the version of the `wasm-bindgen` command line tool must be the same
 wasm-bindgen = "=0.2.130"
+
+# tests/wasm_engine.rs runs under Node with wasm-bindgen-test-runner (the version that goes with wasm-bindgen above)
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+wasm-bindgen-test = "=0.3.80"

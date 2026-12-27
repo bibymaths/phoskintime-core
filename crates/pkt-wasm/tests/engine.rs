@@ -34,3 +34,26 @@ fn batch_change_and_errors() {
     assert!(e.simulate(r#"{"cases": [], "lanes": 3}"#).is_err());
     assert!(e.simulate(r#"{"cases": [{"times": [0]}]}"#).is_err());
 }
+
+/// `"portable": true` forces the portable tape kernels at the same width; they give the same bits as the automatic
+/// choice (AVX2 natively on x86-64) at 4 and 8 lanes. Then `"portable": false` gives the automatic choice back.
+#[test]
+fn portable_switch() {
+    let e = Engine::new(MODEL).unwrap();
+    let cases: Vec<Value> = (0..8)
+        .map(|q| json!({"name": format!("c{q}"), "constants": {"k": 0.25 * (q + 1) as f64},
+                        "times": [0.0, 0.5, 1.0, 4.0], "selections": ["y"]}))
+        .collect();
+    for lanes in [4, 8] {
+        let auto = run(&e, json!({"lanes": lanes, "cases": cases}));
+        let port = run(&e, json!({"lanes": lanes, "portable": true, "cases": cases}));
+        let back = run(&e, json!({"lanes": lanes, "portable": false, "cases": cases}));
+        assert_eq!(port["isa"], "portable");
+        assert_eq!(port["portable"], true);
+        assert_eq!(back["portable"], false);
+        assert_eq!(back["isa"], auto["isa"]);
+        assert_eq!(auto["results"].to_string(), port["results"].to_string());
+        assert_eq!(auto["results"].to_string(), back["results"].to_string());
+    }
+    assert!(e.simulate(r#"{"cases": [], "portable": 1}"#).is_err());
+}
