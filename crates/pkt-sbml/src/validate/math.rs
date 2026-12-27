@@ -1,0 +1,326 @@
+//! MathML as the validator reads it: an expression tree with libSBML's node types (so that the rules see what
+//! libSBML's rules see: `<log/>` without `<logbase>` has the base 10 as its first child, `<root/>` without
+//! `<degree>` the degree 2; a unary `<minus/>` is a minus with one child; `<infinity/>` and `<notanumber/>` are
+//! reals), and the MathML consistency rules (102xx) on it.
+
+use roxmltree::Node;
+
+use super::doc::{Doc, N};
+use super::Log;
+
+pub const MATHML: &str = "http://www.w3.org/1998/Math/MathML";
+const SYMBOLS: &str = "http://www.sbml.org/sbml/symbols/";
+
+/// The rules of this module.
+pub const RULES: &[u32] = &[];
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Ty {
+    Integer(i64),
+    Real(f64),
+    /// `e-notation` (mantissa, exponent) and its value.
+    RealE(f64),
+    Rational(i64, i64),
+    Name(String),
+    Time,
+    Avogadro,
+    E,
+    Pi,
+    True,
+    False,
+    /// An operator or built-in function, by its MathML element name (`plus`, `times`, `log`, `piecewise`,
+    /// `lambda`, ...).
+    Op(&'static str),
+    /// A call of a function definition (`<apply><ci>f</ci>...`).
+    Call(String),
+    Delay,
+    RateOf,
+    /// A `<csymbol>` of an unknown definitionURL, or an element this reader does not know.
+    Unknown(String),
+}
+
+#[derive(Clone, Debug)]
+pub struct Node2 {
+    pub ty: Ty,
+    pub kids: Vec<Node2>,
+    /// Level 3: a `<cn>`'s `sbml:units`.
+    pub units: Option<String>,
+    /// A lambda's `<bvar>` (an argument name).
+    pub bvar: bool,
+    pub pos: (u32, u32),
+}
+
+impl Node2 {
+    fn new(ty: Ty, pos: (u32, u32)) -> Node2 {
+        Node2 { ty, kids: vec![], units: None, bvar: false, pos }
+    }
+
+    pub fn is_number(&self) -> bool {
+        matches!(self.ty, Ty::Integer(_) | Ty::Real(_) | Ty::RealE(_) | Ty::Rational(..))
+    }
+    pub fn is_integer(&self) -> bool {
+        matches!(self.ty, Ty::Integer(_))
+    }
+    pub fn is_real(&self) -> bool {
+        matches!(self.ty, Ty::Real(_) | Ty::RealE(_) | Ty::Rational(..))
+    }
+    pub fn value(&self) -> Option<f64> {
+        Some(match self.ty {
+            Ty::Integer(i) => i as f64,
+            Ty::Real(v) | Ty::RealE(v) => v,
+            Ty::Rational(n, d) => n as f64 / d as f64,
+            _ => return None,
+        })
+    }
+    pub fn name(&self) -> Option<&str> {
+        match &self.ty {
+            Ty::Name(n) | Ty::Call(n) => Some(n),
+            _ => None,
+        }
+    }
+    pub fn op(&self) -> Option<&'static str> {
+        match self.ty {
+            Ty::Op(o) => Some(o),
+            _ => None,
+        }
+    }
+    pub fn is_op(&self, o: &str) -> bool {
+        self.op() == Some(o)
+    }
+
+    /// Every node of the tree, depth first (pre-order).
+    pub fn walk<'s>(&'s self, f: &mut impl FnMut(&'s Node2)) {
+        f(self);
+        for k in &self.kids {
+            k.walk(f);
+        }
+    }
+
+    /// The names (`<ci>`) used in the tree (bvars excluded).
+    pub fn names(&self) -> Vec<&str> {
+        let mut out = vec![];
+        self.walk(&mut |n| {
+            if let Ty::Name(s) = &n.ty {
+                if !n.bvar {
+                    out.push(s.as_str());
+                }
+            }
+        });
+        out
+    }
+
+    /// A lambda's argument names and body.
+    pub fn lambda(&self) -> Option<(Vec<&str>, Option<&Node2>)> {
+        if !self.is_op("lambda") {
+            return None;
+        }
+        let args = self.kids.iter().filter(|k| k.bvar).filter_map(|k| k.name()).collect();
+        Some((args, self.kids.iter().find(|k| !k.bvar)))
+    }
+
+    /// The tree with each name in `args` replaced by the matching node of `with` (libSBML's `replaceArgument`).
+    pub fn replace_args(&self, args: &[&str], with: &[Node2]) -> Node2 {
+        if let Ty::Name(n) = &self.ty {
+            if let Some(i) = args.iter().position(|a| a == n) {
+                if let Some(w) = with.get(i) {
+                    return w.clone();
+                }
+            }
+        }
+        let mut c = self.clone();
+        c.kids = self.kids.iter().map(|k| k.replace_args(args, with)).collect();
+        c
+    }
+}
+
+/// The math of an element: its tree (`None`: an empty `<math/>`, or one libSBML cannot read).
+#[derive(Clone, Debug)]
+pub struct Math {
+    pub root: Option<Node2>,
+    pub pos: (u32, u32),
+}
+
+fn pos(n: N) -> (u32, u32) {
+    super::doc::pos(n)
+}
+
+fn elements<'a>(n: N<'a>) -> impl Iterator<Item = N<'a>> {
+    n.children().filter(|c| c.is_element())
+}
+
+fn text(n: Node) -> String {
+    n.children().filter(|c| c.is_text()).filter_map(|c| c.text()).collect()
+}
+
+/// Reads a `<math>` element.
+pub fn read(m: N, d: &Doc, log: &mut Log) -> Math {
+    let mut r = Reader { d, log };
+    let root = elements(m).next().and_then(|c| r.node(c));
+    Math { root, pos: pos(m) }
+}
+
+struct Reader<'d, 'a, 'l> {
+    d: &'d Doc<'a>,
+    log: &'l mut Log,
+}
+
+const OPS: &[&str] = &[
+    "plus", "minus", "times", "divide", "power", "root", "abs", "exp", "ln", "log", "floor", "ceiling", "factorial",
+    "and", "or", "xor", "not", "eq", "neq", "gt", "lt", "geq", "leq", "sin", "cos", "tan", "sec", "csc", "cot", "sinh",
+    "cosh", "tanh", "sech", "csch", "coth", "arcsin", "arccos", "arctan", "arcsec", "arccsc", "arccot", "arcsinh",
+    "arccosh", "arctanh", "arcsech", "arccsch", "arccoth", "max", "min", "rem", "quotient", "implies",
+];
+
+fn op_name(s: &str) -> Option<&'static str> {
+    OPS.iter().find(|o| **o == s).copied()
+}
+
+impl Reader<'_, '_, '_> {
+    fn node(&mut self, n: N) -> Option<Node2> {
+        let p = pos(n);
+        let name = n.tag_name().name();
+        Some(match name {
+            "cn" => {
+                let ty = n.attribute("type").unwrap_or("real");
+                let parts: Vec<String> = {
+                    let mut parts = vec![String::new()];
+                    for c in n.children() {
+                        if c.is_text() {
+                            parts.last_mut().expect("part").push_str(c.text().unwrap_or(""));
+                        } else if c.is_element() && c.tag_name().name() == "sep" {
+                            parts.push(String::new());
+                        }
+                    }
+                    parts
+                };
+                let f = |s: &str| s.trim().parse::<f64>().unwrap_or(f64::NAN);
+                let i = |s: &str| s.trim().parse::<i64>().unwrap_or(0);
+                let t = match ty {
+                    "integer" => Ty::Integer(i(&parts[0])),
+                    "e-notation" => {
+                        let m = f(&parts[0]);
+                        let e = parts.get(1).map(|s| i(s)).unwrap_or(0);
+                        Ty::RealE(m * 10f64.powf(e as f64))
+                    }
+                    "rational" => Ty::Rational(i(&parts[0]), parts.get(1).map(|s| i(s)).unwrap_or(1)),
+                    _ => Ty::Real(f(&parts[0])),
+                };
+                let mut x = Node2::new(t, p);
+                x.units = n.attributes().find(|a| a.name() == "units" && a.namespace().is_some()).map(|a| a.value().to_string());
+                x
+            }
+            "ci" => Node2::new(Ty::Name(text(n).trim().to_string()), p),
+            "csymbol" => {
+                let url = n.attribute("definitionURL").unwrap_or("");
+                let t = match url.strip_prefix(SYMBOLS) {
+                    Some("time") => Ty::Time,
+                    Some("avogadro") => Ty::Avogadro,
+                    Some("delay") => Ty::Delay,
+                    Some("rateOf") => Ty::RateOf,
+                    _ => Ty::Unknown(url.to_string()),
+                };
+                Node2::new(t, p)
+            }
+            "true" => Node2::new(Ty::True, p),
+            "false" => Node2::new(Ty::False, p),
+            "pi" => Node2::new(Ty::Pi, p),
+            "exponentiale" => Node2::new(Ty::E, p),
+            "infinity" => Node2::new(Ty::Real(f64::INFINITY), p),
+            "notanumber" => Node2::new(Ty::Real(f64::NAN), p),
+            "semantics" => return elements(n).next().and_then(|c| self.node(c)),
+            "apply" => {
+                let mut it = elements(n);
+                let head = it.next()?;
+                let mut kids = vec![];
+                let mut qual: Option<(&str, Node2)> = None;
+                for c in it {
+                    match c.tag_name().name() {
+                        q @ ("degree" | "logbase") => {
+                            if let Some(v) = elements(c).next().and_then(|e| self.node(e)) {
+                                qual = Some((q, v));
+                            }
+                        }
+                        _ => {
+                            if let Some(k) = self.node(c) {
+                                kids.push(k);
+                            }
+                        }
+                    }
+                }
+                let hp = pos(head);
+                let ty = match head.tag_name().name() {
+                    "ci" => Ty::Call(text(head).trim().to_string()),
+                    "csymbol" => match head.attribute("definitionURL").unwrap_or("").strip_prefix(SYMBOLS) {
+                        Some("delay") => Ty::Delay,
+                        Some("rateOf") => Ty::RateOf,
+                        Some("time") => Ty::Time,
+                        Some("avogadro") => Ty::Avogadro,
+                        _ => Ty::Unknown(head.attribute("definitionURL").unwrap_or("").to_string()),
+                    },
+                    h => match op_name(h) {
+                        Some(o) => Ty::Op(o),
+                        None => Ty::Unknown(h.to_string()),
+                    },
+                };
+                match (&ty, qual) {
+                    (Ty::Op("log"), q) => {
+                        let b = q.map(|q| q.1).unwrap_or_else(|| Node2::new(Ty::Integer(10), hp));
+                        kids.insert(0, b);
+                    }
+                    (Ty::Op("root"), q) => {
+                        let b = q.map(|q| q.1).unwrap_or_else(|| Node2::new(Ty::Integer(2), hp));
+                        kids.insert(0, b);
+                    }
+                    (_, Some(q)) => kids.insert(0, q.1),
+                    _ => {}
+                }
+                let mut x = Node2::new(ty, hp);
+                x.kids = kids;
+                x
+            }
+            "piecewise" => {
+                let mut x = Node2::new(Ty::Op("piecewise"), p);
+                for c in elements(n) {
+                    match c.tag_name().name() {
+                        "piece" => {
+                            for e in elements(c) {
+                                if let Some(k) = self.node(e) {
+                                    x.kids.push(k);
+                                }
+                            }
+                        }
+                        "otherwise" => {
+                            if let Some(k) = elements(c).next().and_then(|e| self.node(e)) {
+                                x.kids.push(k);
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                x
+            }
+            "lambda" => {
+                let mut x = Node2::new(Ty::Op("lambda"), p);
+                for c in elements(n) {
+                    if c.tag_name().name() == "bvar" {
+                        if let Some(ci) = elements(c).next() {
+                            let mut b = Node2::new(Ty::Name(text(ci).trim().to_string()), pos(ci));
+                            b.bvar = true;
+                            x.kids.push(b);
+                        }
+                    } else if let Some(k) = self.node(c) {
+                        x.kids.push(k);
+                    }
+                }
+                x
+            }
+            other => {
+                let _ = (&self.d, &mut self.log);
+                Node2::new(Ty::Unknown(other.to_string()), p)
+            }
+        })
+    }
+}
+
+/// The MathML consistency checks (none yet).
+pub fn check(_d: &Doc, _log: &mut Log) {}

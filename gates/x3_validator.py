@@ -1,0 +1,312 @@
+"""ACCEPTANCE X3 (validator): the core's SBML validator against libSBML 5.22's checkConsistency, per document.
+
+    .ref-env-074/bin/python -I gates/x3_validator.py ref  [--sets suite,libsbml,petab,fixtures] [--jobs N]
+    cargo build -p pkt-sbml --release --example validate_batch
+    .ref-env-074/bin/python -I gates/x3_validator.py compare --core <target>/release/examples/validate_batch \
+        [--out gates/results/x3_validator.json]
+
+Documents (read in place, never copied): every SBML Test Suite file (``PKT_SBML_TEST_SUITE``, the ``semantic``
+folder), libSBML's validator test files (``data/references/libsbml/src/sbml/validator/test/test-data``), the PEtab
+benchmark collection's models (``data/benchmarks/petab-benchmark-problems/problems``) and the committed invented
+fixtures (``crates/pkt-sbml/tests/fixtures/validate``).
+
+Reference: the document's whole error log after ``readSBMLFromString`` and ``checkConsistency`` with the same
+categories as the core (default: all eight, strict units included), as (error id, severity) pairs, plus category,
+line and column. The reference run is cached under ``runs/x3/ref-<set>.jsonl`` (ignored), keyed by the file's
+SHA-256.
+
+Verdict per document: ``not run`` if libSBML reports a rule the core does not implement or the document declares an
+SBML package (the core checks core rules only); else ``fail`` if the multisets of (error id, severity) differ;
+else ``pass`` if every rule that applies to the document's level/version (libSBML's error table) is implemented,
+``not run`` if not (a rule not implemented never passes). Per rule id: implemented and agreeing, implemented and differing (with the documents), not implemented.
+Line/column agreement is reported for the pairs that match. The result file holds ids, counts and rule ids only: no
+paths, no model content.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import subprocess
+import sys
+from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MAIN = Path(os.environ.get("PKT_MAIN_CHECKOUT", "/home/abhinav/Documents/phoskintime-core"))
+SUITE = Path(os.environ.get("PKT_SBML_TEST_SUITE", "/tmp/claude-1009/s/153170630750/scratchpad/ts/x/semantic"))
+LIBSBML_TESTS = MAIN / "data/references/libsbml/src/sbml/validator/test/test-data"
+PETAB = MAIN / "data/benchmarks/petab-benchmark-problems/problems"
+FIXTURES = ROOT / "crates/pkt-sbml/tests/fixtures/validate"
+CACHE = MAIN / "runs/x3"
+
+SEVERITY = {0: "info", 1: "warning", 2: "error", 3: "fatal"}
+#: the core's option names, libSBML's categories (checkConsistency's order)
+CATEGORIES = ["identifier", "general", "sbo", "mathml", "units", "strict_units", "overdetermined", "modeling_practice"]
+
+
+def documents(sets: list[str]) -> list[tuple[str, str]]:
+    """(document id, path) of every document of the sets; ids name the set and the file's public name only."""
+    out: list[tuple[str, str]] = []
+    if "suite" in sets:
+        for p in sorted(SUITE.glob("*/*-sbml-l*v*.xml")):
+            out.append((f"suite:{p.stem.replace('-sbml-', '-')}", str(p)))
+    if "libsbml" in sets:
+        for p in sorted(LIBSBML_TESTS.rglob("*.xml")):
+            out.append((f"libsbml:{p.parent.name.replace('-constraints', '')}/{p.stem}", str(p)))
+    if "petab" in sets:
+        for p in sorted(PETAB.rglob("*.xml")):
+            if "<sbml" in p.read_text(errors="replace")[:4000]:
+                out.append((f"petab:{p.relative_to(PETAB).parts[0]}/{p.stem}", str(p)))
+    if "fixtures" in sets:
+        for p in sorted(FIXTURES.glob("*.xml")):
+            out.append((f"fixture:{p.stem}", str(p)))
+    return out
+
+
+def libsbml_issues(path: str, categories: dict[str, bool]) -> dict:
+    import libsbml
+
+    text = Path(path).read_bytes().decode("utf-8", errors="replace")
+    doc = libsbml.readSBMLFromString(text)
+    flags = {
+        "identifier": libsbml.LIBSBML_CAT_IDENTIFIER_CONSISTENCY,
+        "general": libsbml.LIBSBML_CAT_GENERAL_CONSISTENCY,
+        "sbo": libsbml.LIBSBML_CAT_SBO_CONSISTENCY,
+        "mathml": libsbml.LIBSBML_CAT_MATHML_CONSISTENCY,
+        "units": libsbml.LIBSBML_CAT_UNITS_CONSISTENCY,
+        "strict_units": libsbml.LIBSBML_CAT_STRICT_UNITS_CONSISTENCY,
+        "overdetermined": libsbml.LIBSBML_CAT_OVERDETERMINED_MODEL,
+        "modeling_practice": libsbml.LIBSBML_CAT_MODELING_PRACTICE,
+    }
+    for k, f in flags.items():
+        doc.setConsistencyChecks(f, categories.get(k, True))
+    doc.checkConsistency()
+    issues = []
+    for i in range(doc.getNumErrors()):
+        e = doc.getError(i)
+        issues.append([e.getErrorId(), SEVERITY.get(e.getSeverity(), str(e.getSeverity())), e.getCategoryAsString(),
+                       e.getLine(), e.getColumn(), e.getPackage() or "core"])
+    return {"level": doc.getLevel(), "version": doc.getVersion(), "issues": issues}
+
+
+def _ref_job(job):
+    doc_id, path, cats = job
+    sha = hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    try:
+        r = libsbml_issues(path, cats)
+    except Exception as e:  # noqa: BLE001 - recorded, never a pass
+        r = {"level": 0, "version": 0, "issues": [], "reference_failed": type(e).__name__}
+    r.update({"doc": doc_id, "sha256": sha})
+    return r
+
+
+def _worker(jobs) -> list[dict]:
+    r = subprocess.run([sys.executable, "-I", __file__, "worker"], input=json.dumps(jobs), capture_output=True,
+                       text=True)
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr[-500:])
+    return [json.loads(x) for x in r.stdout.splitlines()]
+
+
+def _isolated(chunk) -> list[dict]:
+    """libSBML in a child process: a document that crashes it is `reference_failed`, the others still run."""
+    try:
+        return _worker(chunk)
+    except RuntimeError:
+        out = []
+        for j in chunk:
+            try:
+                out += _worker([j])
+            except RuntimeError:
+                out.append({"doc": j[0], "sha256": hashlib.sha256(Path(j[1]).read_bytes()).hexdigest(), "level": 0,
+                            "version": 0, "issues": [], "reference_failed": "crash"})
+        return out
+
+
+def cmd_worker() -> int:
+    for job in json.loads(sys.stdin.read()):
+        print(json.dumps(_ref_job(tuple(job))), flush=True)
+    return 0
+
+
+def cmd_ref(args) -> int:
+    sets = args.sets.split(",")
+    cats = {c: True for c in CATEGORIES}
+    CACHE.mkdir(parents=True, exist_ok=True)
+    for s in sets:
+        docs = documents([s])
+        cache = CACHE / f"ref-{s}.jsonl"
+        old = {}
+        if cache.exists():
+            for line in cache.read_text().splitlines():
+                r = json.loads(line)
+                old[r["doc"]] = r
+        todo = []
+        keep = []
+        for d, p in docs:
+            sha = hashlib.sha256(Path(p).read_bytes()).hexdigest()
+            if d in old and old[d]["sha256"] == sha:
+                keep.append(old[d])
+            else:
+                todo.append((d, p, cats))
+        chunks = [todo[i:i + 32] for i in range(0, len(todo), 32)]
+        with ThreadPoolExecutor(args.jobs) as ex:
+            new = [r for rs in ex.map(_isolated, chunks) for r in rs]
+        rows = sorted(keep + new, key=lambda r: r["doc"])
+        cache.write_text("".join(json.dumps(r) + "\n" for r in rows))
+        print(f"{s}: {len(rows)} documents ({len(new)} new)", file=sys.stderr)
+    return 0
+
+
+def load_ref(sets: list[str]) -> dict[str, dict]:
+    out = {}
+    for s in sets:
+        for line in (CACHE / f"ref-{s}.jsonl").read_text().splitlines():
+            r = json.loads(line)
+            out[r["doc"]] = r
+    return out
+
+
+def run_core(binary: str, docs: list[tuple[str, str]]) -> dict[str, dict]:
+    """The core's issues: the batch example reads `id<TAB>path` lines and writes one JSON line per document."""
+    inp = "".join(f"{d}\t{p}\n" for d, p in docs)
+    r = subprocess.run([binary], input=inp, capture_output=True, text=True, check=True)
+    out = {}
+    for line in r.stdout.splitlines():
+        j = json.loads(line)
+        out[j["doc"]] = j
+    return out
+
+
+def cmd_compare(args) -> int:
+    sets = args.sets.split(",")
+    docs = documents(sets)
+    ref = load_ref(sets)
+    core = run_core(args.core, docs)
+    meta = core.pop("__implemented__", {"rules": {}, "applicable": {}})
+    implemented: dict[str, set[int]] = {k: set(v) for k, v in meta["rules"].items()}
+    applicable: dict[str, set[int]] = {k: set(v) for k, v in meta["applicable"].items()}
+    per_rule = defaultdict(lambda: {"agree_docs": 0, "differ_docs": [], "ref_count": 0, "core_count": 0, "lv": set()})
+    verdicts = Counter()
+    per_set = defaultdict(Counter)
+    position = Counter()
+    failed_docs = []
+    not_run_reason = Counter()
+    for d, _ in docs:
+        r = ref.get(d)
+        c = core.get(d)
+        s = d.split(":", 1)[0]
+        if r is None or c is None or r.get("reference_failed"):
+            verdicts["not run"] += 1
+            per_set[s]["not run"] += 1
+            continue
+        lv = f"l{r['level']}v{r['version']}"
+        impl = implemented.get(lv, set())
+        rm = Counter((i[0], i[1]) for i in r["issues"])
+        cm = Counter((i[0], i[1]) for i in c["issues"])
+        ids = {k[0] for k in rm} | {k[0] for k in cm}
+        unimpl = {i for i in {k[0] for k in rm} if i not in impl}
+        if unimpl or c.get("packages"):
+            # libSBML reports a rule the core does not check (its order of stopping then differs too), or the
+            # document has a package: not judged, and not counted for or against the rules
+            verdicts["not run"] += 1
+            per_set[s]["not run"] += 1
+            not_run_reason["SBML package (core rules only)" if c.get("packages") else
+                           "libSBML reports a rule not implemented"] += 1
+            for i in unimpl:
+                per_rule[i]["lv"].add(lv)
+                per_rule[i]["ref_count"] += rm.get((i, "error"), 0) + rm.get((i, "warning"), 0)
+            continue
+        diff_ids = set()
+        for i in ids:
+            ri = Counter({k: v for k, v in rm.items() if k[0] == i})
+            ci = Counter({k: v for k, v in cm.items() if k[0] == i})
+            pr = per_rule[i]
+            pr["lv"].add(lv)
+            pr["ref_count"] += sum(ri.values())
+            pr["core_count"] += sum(ci.values())
+            if ri == ci:
+                pr["agree_docs"] += 1
+            elif i in impl or i in {k[0] for k in cm}:
+                diff_ids.add(i)
+                if len(pr["differ_docs"]) < 20:
+                    pr["differ_docs"].append(d)
+        # line/column of matching pairs (in log order per id)
+        rpos = defaultdict(list)
+        for i in r["issues"]:
+            rpos[(i[0], i[1])].append((i[3], i[4]))
+        for i in c["issues"]:
+            lst = rpos.get((i[0], i[1]))
+            if lst:
+                lc = lst.pop(0)
+                position["line_agree" if lc[0] == i[3] else "line_differ"] += 1
+                position["column_agree" if lc[1] == i[4] else "column_differ"] += 1
+        missing = applicable.get(lv, set()) - impl
+        if diff_ids:
+            v = "fail"
+            if len(failed_docs) < 200:
+                failed_docs.append({"doc": d, "rules": sorted(diff_ids)})
+        elif missing:
+            v = "not run"
+            not_run_reason["rules of the level/version not implemented"] += 1
+        else:
+            v = "pass"
+        verdicts[v] += 1
+        per_set[s][v] += 1
+    # per rule status over every level/version the core lists or libSBML reports
+    status = {}
+    all_ids = set(per_rule) | set().union(*implemented.values()) if implemented else set(per_rule)
+    for i in sorted(all_ids):
+        pr = per_rule.get(i)
+        impl_lv = sorted(lv for lv, s in implemented.items() if i in s)
+        if not impl_lv:
+            st = "not implemented"
+        elif pr and pr["differ_docs"]:
+            st = "implemented, differing"
+        else:
+            st = "implemented, agreeing"
+        status[str(i)] = {
+            "status": st,
+            "implemented_in": impl_lv,
+            "reported_in": sorted(pr["lv"]) if pr else [],
+            "libsbml_count": pr["ref_count"] if pr else 0,
+            "core_count": pr["core_count"] if pr else 0,
+            "documents_agreeing": pr["agree_docs"] if pr else 0,
+            "documents_differing": pr["differ_docs"] if pr else [],
+        }
+    summary = {
+        "documents": dict(verdicts),
+        "per_set": {k: dict(v) for k, v in per_set.items()},
+        "rules": dict(Counter(v["status"] for v in status.values())),
+        "positions": dict(position),
+        "not_run_reasons": dict(not_run_reason),
+    }
+    out = {"reference": "libSBML 5.22 readSBMLFromString + checkConsistency, all eight categories",
+           "categories": CATEGORIES, "summary": summary, "failed_documents": failed_docs, "rules": status}
+    Path(args.out).write_text(json.dumps(out, indent=1, sort_keys=False) + "\n")
+    print(json.dumps(summary, indent=1))
+    return 0 if verdicts.get("fail", 0) == 0 else 1
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    a = sub.add_parser("ref")
+    a.add_argument("--sets", default="suite,libsbml,petab,fixtures")
+    a.add_argument("--jobs", type=int, default=6)
+    b = sub.add_parser("compare")
+    b.add_argument("--sets", default="suite,libsbml,petab,fixtures")
+    b.add_argument("--core", required=True)
+    b.add_argument("--out", default=str(ROOT / "gates/results/x3_validator.json"))
+    sub.add_parser("worker")
+    args = ap.parse_args(argv)
+    if args.cmd == "worker":
+        return cmd_worker()
+    return cmd_ref(args) if args.cmd == "ref" else cmd_compare(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
