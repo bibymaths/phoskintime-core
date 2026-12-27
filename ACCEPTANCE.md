@@ -266,3 +266,7 @@ earlier measurement stays on record.
     on k1_combinatorial (rate 0.30 vs 0.35: one start in the second optimum) and a Python backend test failed (one
     row 1.1e-7 vs atol 1e-7); G2, G4 (4.30×) and G5 threads passed (PROGRESS.md). Fit defaults now: KenCarp5,
     pkt-trf, Newton 1e-3, secant updates off. The gates are rerun on this default.
+  - Correction and confirmation (2026-12-27): the G3 fail on k1_combinatorial is not caused by Newton 3e-2; it fails
+    the same at 1e-3 (binary `40f2adf`): the known pkt-trf rate result (start 13 at the second optimum, accepted for
+    the default on 2026-12-25). The comparison that suggested otherwise used a basin-TRF run. Told this, the owner
+    keeps Newton **1e-3** as the fit default (3e-2's measured fault: a Python backend test, 1.1e-7 vs atol 1e-7).
