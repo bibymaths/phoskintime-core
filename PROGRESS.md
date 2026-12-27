@@ -792,3 +792,42 @@ Every draw classified by script (`gates/g1_steady_diag.py` on the branch; output
   Owner review asked: the gate-script changes (σ of a formula noise and noise_prior from the core's rows), scale
   rows only where σ varies (sbmlsim adds them for every row in likelihood mode: a constant shift, which can move a
   relative ftol stop), Laplace and the backend's sbmlsim surface refuse such problems, no fit of the 5 compared.
+
+## 2026-12-27 owner decisions; steady-state fixes merged; LSMR subproblem (an option)
+
+- Owner (ACCEPTANCE.md, `e6b52e9`): G1 steady_state_all's reference uses PhosKinTime's
+  `--steady-state-method simulation+newton` (a run flag through `api.problem`'s arguments; its config template has
+  no line for it); draws PhosKinTime rejects (`SteadyStateError`) are excluded and recorded; G2's gate-script
+  changes accepted; pkt-trf gets SciPy's LSMR subproblem as an option, the dense solve stays the default.
+  `gates/g1_random.py --steady-method`, used by G5's G1 part too; smoke test (distributive, 2 draws): pass, worst
+  6.2e-9 relative (about 1e-5 against the old reference).
+- Steady-state fixes merged (`f3a5c8c`, branch `steady-fixes` `49ddfaa`; tests `crates/pkt-sim/tests/steady_fixes.rs`,
+  each fix mutation-checked by reverting it): bordered step `[I/h - J, sW; sW^T, 0]` (conserved totals kept; laws
+  with exact supports), conservation laws eliminated and balanced in the stability check with the small eigenvalues
+  from the inverse, steps out of the non-negative region rejected, ROS2 integration when the continuation stalls (at
+  most 4 per block), a settled round kept only at its own initial assignments' residual. Against the gate's old
+  reference on the four mechanisms (the branch's `gates/g1_steady_rerun.py`, base binary reproducing the gate's
+  counts): kinase_complex 25 -> 95 pass (3 fail, 0 core-failed), saturating_drive 91 -> 96 (3 / 0),
+  site_weighted_activity 25 -> 41 (0 / 1), fit_beta 26 -> 45 (0 / 0), primed_site 93 -> 94; the remaining fails pass
+  against simulation+newton. Totals drift 0.114 -> 1.7e-15. Other mechanisms' core outputs bit-identical
+  (methylation_chain on 8 of 99 cases). Open: site_weighted_activity draw021 (initial assignments do not settle in 50
+  rounds). No gate problem pre-equilibrates; eval (setup + one evaluation) of s1500 / s500 / tf identical and as fast
+  (CPU 13, 3 interleaved: 1.68 / 0.47 / 0.11 s both).
+- pkt-trf `tr_solver = lsmr` (`283c677`): ports of SciPy 1.18.1's `lsmr`, `solve_trust_region_2d` (Cholesky, else the
+  quartic's real roots from faer's eigenvalues of the companion matrix, as `np.roots`), the 2-column Householder QR
+  of `[g_h, gn_h]` (LAPACK's `geqr2` / `org2r`), `right_multiplied_operator` / `regularized_lsq_operator` and TRF's
+  regularisation; `select_step` generic over the model, so the dense path is the same code. Checked against SciPy
+  with `tr_solver="lsmr"` (`tools/gen_trf_refs.py --lsmr`, fixture `scipy_trf_lsmr.json`: the 22 cases + 2 of
+  n = 30; SciPy's self-check reruns the residuals reversed): 23 of 24 by the shared criteria (iterates 1e-8 x, 1e-10
+  cost, same counts), both kernel sets. `powell_bounded` failed the rounding-decided rule (final cost within 1e-6
+  relative): at Powell's singular minimum (cost 9e-14, true 0) the last step amplifies rounding (x off 2.2e-3 AVX2,
+  5.9e-4 portable, SciPy's reversed run 6.6e-5; every earlier iterate as close as SciPy's own rerun; every LSMR solve
+  runs its full 4 iterations). **After seeing that**, the case is held to the same success, status, nfev, njev and
+  iterations, its cost reported (`tests/scipy_lsmr.rs` `REPORTED`); the shared criteria are unchanged for every
+  other case. Exact fixture regenerated: byte-identical.
+- Identity after both (develop `f3a5c8c` vs `e6b52e9`, forced-alignment builds, `runs/exp/lsmr/ident.sh`): 20-start
+  fits of tf, k1s10, k1, k1_saturation identical (time keys and the new `ptrf_tr_solver` key aside).
+- LSMR at scale, first look (s150, one start, CPU 5): per iteration about the dense cost (20 evaluations: 1.7 s vs
+  1.9 s; 140 LSMR iterations per solve), but slower convergence (cost 17.1277 vs 17.12642 after 20 evaluations); a
+  full fit at `pktcore-fit`'s tolerances 1e-12 ran past 10 min (dense: 3.6 s, 30 iterations) and was stopped. SciPy's
+  2-D subspace step is inexact; measured next: 20-evaluation budgets and full fits at 1e-8 at 150 / 500 / 1500 states.
