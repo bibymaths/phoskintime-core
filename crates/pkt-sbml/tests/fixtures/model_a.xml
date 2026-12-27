@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- invented: the constructs the native import reads, one document -->
+<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1">
+  <model id="invented_a" name="invented">
+    <notes><body xmlns="http://www.w3.org/1999/xhtml"><p>invented test model</p></body></notes>
+    <listOfFunctionDefinitions>
+      <functionDefinition id="f">
+        <math xmlns="http://www.w3.org/1998/Math/MathML">
+          <lambda><bvar><ci> x </ci></bvar><bvar><ci>y</ci></bvar>
+            <apply><divide/><apply><times/><ci>x</ci><ci>y</ci></apply><apply><plus/><cn type="integer">1</cn><ci>x</ci></apply></apply>
+          </lambda>
+        </math>
+      </functionDefinition>
+      <functionDefinition id="g">
+        <math xmlns="http://www.w3.org/1998/Math/MathML">
+          <lambda><bvar><ci>x</ci></bvar><apply><power/><apply><ci>f</ci><ci>x</ci><cn>2</cn></apply><cn type="integer">2</cn></apply></lambda>
+        </math>
+      </functionDefinition>
+    </listOfFunctionDefinitions>
+    <listOfUnitDefinitions>
+      <unitDefinition id="per_min"><listOfUnits><unit kind="second" exponent="-1" scale="0" multiplier="60"/></listOfUnits></unitDefinition>
+    </listOfUnitDefinitions>
+    <listOfCompartments>
+      <compartment id="cell" size="2.5" constant="true"/>
+      <compartment id="nuc" size="1e-1" constant="true"/>
+    </listOfCompartments>
+    <listOfSpecies>
+      <species id="A" compartment="cell" initialConcentration="1.5" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/>
+      <species id="B" compartment="cell" initialAmount="3" hasOnlySubstanceUnits="true" boundaryCondition="false" constant="false"/>
+      <species id="C" compartment="nuc" initialAmount="0.7" hasOnlySubstanceUnits="false" boundaryCondition="true" constant="false"/>
+      <species id="D" compartment="cell" initialConcentration="2" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="true"/>
+      <species id="E" compartment="nuc" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/>
+      <species id="F" compartment="cell" initialConcentration="0.25" hasOnlySubstanceUnits="true" boundaryCondition="false" constant="false"/>
+      <species id="G" compartment="cell" initialConcentration="0" hasOnlySubstanceUnits="false" boundaryCondition="true" constant="false"/>
+    </listOfSpecies>
+    <listOfParameters>
+      <parameter id="k1" value="0.30000000000000004" constant="true"/>
+      <parameter id="k2" value="1.0E-3" constant="false"/>
+      <parameter id="kr" value="5" constant="false"/>
+      <parameter id="s" value="0" constant="false"/>
+      <parameter id="p_unset" constant="true"/>
+      <parameter id="big" value="INF" constant="true"/>
+      <parameter id="d" value="-0" constant="false"/>
+    </listOfParameters>
+    <listOfInitialAssignments>
+      <initialAssignment symbol="E"><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><times/><cn type="rational"> 1 <sep/> 3 </cn><ci>A</ci></apply></math></initialAssignment>
+      <initialAssignment symbol="p_unset"><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><plus/><apply><plus/><ci>k1</ci><cn type="e-notation"> 9.9999999999999998 <sep/> -13 </cn></apply><exponentiale/><pi/><true/></apply></math></initialAssignment>
+    </listOfInitialAssignments>
+    <listOfRules>
+      <assignmentRule variable="s">
+        <math xmlns="http://www.w3.org/1998/Math/MathML">
+          <piecewise>
+            <piece><cn>1</cn><apply><lt/><csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/time">t</csymbol><cn sbml:units="min" xmlns:sbml="http://www.sbml.org/sbml/level3/version1/core">5</cn></apply></piece>
+            <piece><cn type="integer">2</cn><apply><gt/><cn>7.5</cn><apply><divide/><csymbol definitionURL="http://www.sbml.org/sbml/symbols/time">time</csymbol><cn type="integer">1</cn></apply></apply></piece>
+            <piece><cn>3</cn><apply><and/><apply><geq/><csymbol definitionURL="http://www.sbml.org/sbml/symbols/time">time</csymbol><cn>5</cn></apply><apply><not/><apply><eq/><ci>k2</ci><cn>0</cn><ci>d</ci></apply></apply></apply></piece>
+            <otherwise><apply><minus/><cn>4</cn></apply></otherwise>
+          </piecewise>
+        </math>
+      </assignmentRule>
+      <rateRule variable="kr"><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><times/><apply><minus/><cn>0.1</cn></apply><ci>kr</ci><apply><times/><ci>s</ci><cn>1</cn></apply></apply></math></rateRule>
+      <rateRule variable="F"><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><minus/><apply><ci>g</ci><ci>A</ci></apply><apply><log/><ci>F</ci></apply></apply></math></rateRule>
+    </listOfRules>
+    <listOfReactions>
+      <reaction id="r1" reversible="false" fast="false">
+        <listOfReactants><speciesReference species="A" stoichiometry="1" constant="true"/></listOfReactants>
+        <listOfProducts><speciesReference species="B" stoichiometry="2" constant="true"/><speciesReference species="C" stoichiometry="1" constant="true"/></listOfProducts>
+        <listOfModifiers><modifierSpeciesReference species="D"/></listOfModifiers>
+        <kineticLaw>
+          <math xmlns="http://www.w3.org/1998/Math/MathML"><apply><times/><ci>k1</ci><ci>A</ci><ci>cell</ci><ci>kl</ci><apply><root/><degree><cn type="integer">3</cn></degree><ci>D</ci></apply><apply><root/><ci>D</ci></apply></apply></math>
+          <listOfLocalParameters><localParameter id="kl" value="0.5"/></listOfLocalParameters>
+        </kineticLaw>
+      </reaction>
+      <reaction id="r2" reversible="true" fast="false">
+        <listOfReactants><speciesReference species="B" stoichiometry="1" constant="true"/><speciesReference species="G" stoichiometry="1" constant="true"/></listOfReactants>
+        <listOfProducts><speciesReference species="A" constant="true"/><speciesReference species="E" stoichiometry="0.5" constant="true"/></listOfProducts>
+        <kineticLaw>
+          <math xmlns="http://www.w3.org/1998/Math/MathML">
+            <apply><plus/><apply><ci>f</ci><ci>B</ci><ci>C</ci></apply>
+              <apply><log/><logbase><cn>2</cn></logbase><ci>B</ci></apply>
+              <apply><log/><logbase><cn type="integer">10</cn></logbase><ci>B</ci></apply>
+              <apply><minus/><ci>A</ci><ci>B</ci></apply><apply><plus/><ci>A</ci></apply><apply><times/></apply><apply><plus/></apply>
+              <apply><abs/><apply><exp/><apply><ln/><ci>B</ci></apply></apply></apply>
+              <apply><floor/><ci>A</ci></apply><apply><ceiling/><ci>A</ci></apply>
+              <apply><tanh/><apply><sinh/><apply><cosh/><apply><tan/><apply><sin/><apply><cos/><ci>A</ci></apply></apply></apply></apply></apply></apply>
+              <apply><times/><ci>k</ci><piecewise><piece><cn>1</cn><apply><or/><apply><xor/><true/><false/></apply><apply><neq/><ci>A</ci><ci>B</ci></apply></apply></piece><otherwise><cn>0</cn></otherwise></piecewise></apply>
+              <apply><power/><ci>A</ci><apply><divide/><cn>1</cn><cn>3</cn></apply></apply>
+            </apply>
+          </math>
+          <listOfLocalParameters><localParameter id="k" value="2"/></listOfLocalParameters>
+        </kineticLaw>
+      </reaction>
+      <reaction id="r3" reversible="false" fast="false">
+        <listOfReactants><speciesReference species="A" stoichiometry="1" constant="true"/></listOfReactants>
+        <listOfProducts><speciesReference species="A" stoichiometry="1" constant="true"/></listOfProducts>
+        <kineticLaw><math xmlns="http://www.w3.org/1998/Math/MathML"><cn>1</cn></math></kineticLaw>
+      </reaction>
+    </listOfReactions>
+    <listOfEvents>
+      <event id="e1" useValuesFromTriggerTime="true">
+        <trigger initialValue="false" persistent="false"><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><geq/><csymbol definitionURL="http://www.sbml.org/sbml/symbols/time">time</csymbol><cn>4</cn></apply></math></trigger>
+        <listOfEventAssignments>
+          <eventAssignment variable="k2"><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><times/><ci>k2</ci><cn>2</cn></apply></math></eventAssignment>
+          <eventAssignment variable="A"><math xmlns="http://www.w3.org/1998/Math/MathML"><cn>0.5</cn></math></eventAssignment>
+        </listOfEventAssignments>
+      </event>
+      <event useValuesFromTriggerTime="false">
+        <trigger initialValue="true" persistent="true"><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><lt/><ci>A</ci><cn>0.1</cn></apply></math></trigger>
+        <listOfEventAssignments><eventAssignment variable="C"><math xmlns="http://www.w3.org/1998/Math/MathML"><cn>1</cn></math></eventAssignment></listOfEventAssignments>
+      </event>
+    </listOfEvents>
+  </model>
+</sbml>

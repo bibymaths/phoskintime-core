@@ -14,6 +14,9 @@
 # The binary (PKTCORE_FIT, default target/release/pktcore-fit) is copied first, so a rebuild changes nothing.
 # G4_EXP_TOL=<t> (an experiment, not the G4 protocol: the folder gets an EXPERIMENT file): both sides run with
 # ftol = xtol = gtol = t instead of the run's settings.
+# G4_IMPORT=native: the core's PEtab import is the binary's own (`pktcore-fit import`, crate pkt-sbml) in place of
+# the Python exporter (phoskintime_core.petab_import); before round 1 both run once, untimed, and their problem
+# files must be the same bytes (else the run stops). Default: python.
 set -u
 RUN=$(realpath "$1"); NAME=$2; ROUNDS=${3:-5}; CPU=${4:-40}
 ROOT=$(cd "$(dirname "$0")/.." && pwd); cd "$ROOT"
@@ -40,7 +43,22 @@ if [ -n "${G4_EXP_TOL:-}" ]; then
   BTOL=(--tol "$G4_EXP_TOL"); CTOL=(--ftol "$G4_EXP_TOL" --xtol "$G4_EXP_TOL" --gtol "$G4_EXP_TOL")
   echo "experiment, not the G4 protocol: ftol = xtol = gtol = $G4_EXP_TOL on both sides" > "$W/EXPERIMENT"
 fi
-log "start $RUN rounds $ROUNDS cpu $CPU"
+IMPORT=${G4_IMPORT:-python}
+py_import() { .ref-env-074/bin/python -I -c "
+import sys; sys.path.insert(0, 'python')
+from phoskintime_core.petab_import import main
+raise SystemExit(main(['$RUN/problem/petab_v1', '$1']))"; }
+case "$IMPORT" in
+  python) ;;
+  native)
+    py_import "$W/import_check_python.json" > /dev/null 2>&1 && "$BIN" import "$RUN/problem/petab_v1" "$W/import_check_native.json" > /dev/null \
+      && cmp -s "$W/import_check_python.json" "$W/import_check_native.json" \
+      || { echo "native import differs from the Python exporter's (or failed): stop" > "$W/log"; exit 1; }
+    echo "native import (pktcore-fit import): the same bytes as the Python exporter's, checked before round 1" > "$W/import"
+    rm -f "$W/import_check_python.json" "$W/import_check_native.json" ;;
+  *) echo "G4_IMPORT: python or native" >&2; exit 2 ;;
+esac
+log "start $RUN rounds $ROUNDS cpu $CPU import $IMPORT"
 for r in $(seq 1 "$ROUNDS"); do
   D=$W/round_$r; mkdir -p "$D"; : > "$D/load"
   load base_before
@@ -49,10 +67,14 @@ for r in $(seq 1 "$ROUNDS"); do
     --run-dir "$REF" --starts $STARTS --cores 1 --timings 0 --no-score "${BTOL[@]}" --out "$D/base.json" > "$D/base.log" 2>&1
   log "round $r baseline $? $(cat "$D/base.time" | tail -1)"; load base_after
   load core_before
-  timed "$D/import.time" taskset -c "$CPU" .ref-env-074/bin/python -I -c "
+  if [ "$IMPORT" = native ]; then
+    timed "$D/import.time" taskset -c "$CPU" "$BIN" import "$RUN/problem/petab_v1" "$D/problem.json" > "$D/import.log" 2>&1
+  else
+    timed "$D/import.time" taskset -c "$CPU" .ref-env-074/bin/python -I -c "
 import sys; sys.path.insert(0, 'python')
 from phoskintime_core.petab_import import main
 raise SystemExit(main(['$RUN/problem/petab_v1', '$D/problem.json']))" > "$D/import.log" 2>&1
+  fi
   log "round $r import $? $(cat "$D/import.time" | tail -1)"
   timed "$D/fit.time" taskset -c "$CPU" "$BIN" fit "$D/problem.json" \
     --sbmlsim-runs "$RUN/optimization/sbmlsim_runs" --threads 1 "${CTOL[@]}" > "$D/core.json" 2> "$D/core.err"

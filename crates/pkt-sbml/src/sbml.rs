@@ -1,0 +1,411 @@
+//! SBML Level 3 core -> the `phoskintime-core-model/1` JSON, the Python exporter's `sbml_import.from_sbml` line
+//! for line (same fields, same order, same numbers). The document is read structurally (roxmltree): required
+//! attributes and the constructs the format cannot express are checked, libsbml's full validation is not repeated.
+
+use std::collections::{HashMap, HashSet};
+
+use roxmltree::{Document, Node};
+
+use crate::expr::{validate, walk, Ast, Functions};
+use crate::json::J;
+use crate::mathml::{math_of, real};
+use crate::{sha256_hex, unsupported, Error, FORMAT};
+
+/// What [`from_sbml`] gives: the model and the ids of the document's compartments.
+pub struct Read {
+    pub model: J,
+    pub compartments: Vec<String>,
+}
+
+fn core_ns(ns: &str) -> bool {
+    ns == "http://www.sbml.org/sbml/level3/version1/core" || ns == "http://www.sbml.org/sbml/level3/version2/core"
+}
+
+fn child<'a, 'i>(n: Node<'a, 'i>, name: &str) -> Option<Node<'a, 'i>> {
+    n.children().find(|c| c.is_element() && c.tag_name().name() == name && c.tag_name().namespace().is_some_and(core_ns))
+}
+
+/// The items `item` of the list `list` under `n`, in document order.
+fn items<'a, 'i>(n: Node<'a, 'i>, list: &str, item: &[&str]) -> Vec<Node<'a, 'i>> {
+    match child(n, list) {
+        None => vec![],
+        Some(l) => l
+            .children()
+            .filter(|c| c.is_element() && c.tag_name().namespace().is_some_and(core_ns) && item.contains(&c.tag_name().name()))
+            .collect(),
+    }
+}
+
+fn attr<'a>(n: Node<'a, '_>, k: &str) -> Option<&'a str> {
+    n.attribute(k)
+}
+
+fn req<'a>(n: Node<'a, '_>, k: &str, at: &str) -> Result<&'a str, Error> {
+    n.attribute(k).ok_or_else(|| Error::Invalid(format!("{at}: missing attribute '{k}' on <{}>", n.tag_name().name())))
+}
+
+fn boolean(v: &str, at: &str) -> Result<bool, Error> {
+    match v.trim() {
+        "true" | "1" => Ok(true),
+        "false" | "0" => Ok(false),
+        o => Err(Error::Invalid(format!("{at}: not a boolean: {o:?}"))),
+    }
+}
+
+/// An SBML double attribute (XML Schema: `INF`, `-INF`, `NaN` too).
+fn double(v: &str, at: &str) -> Result<f64, Error> {
+    match v.trim() {
+        "INF" | "+INF" => Ok(f64::INFINITY),
+        "-INF" => Ok(f64::NEG_INFINITY),
+        "NaN" => Ok(f64::NAN),
+        t => real(t, at),
+    }
+}
+
+fn opt_double(n: Node, k: &str, at: &str) -> Result<Option<f64>, Error> {
+    attr(n, k).map(|v| double(v, at)).transpose()
+}
+
+fn req_bool(n: Node, k: &str, at: &str) -> Result<bool, Error> {
+    boolean(req(n, k, at)?, at)
+}
+
+/// Python's division of floats: a zero divisor raises (`ZeroDivisionError`), never gives inf.
+fn div(a: f64, b: f64, at: &str) -> Result<f64, Error> {
+    if b == 0.0 {
+        return Err(Error::Invalid(format!("{at}: division by zero (a compartment of size 0)")));
+    }
+    Ok(a / b)
+}
+
+/// An ordered dict of floats (`constants`, `discrete`): insertion order, an existing key keeps its place.
+#[derive(Default)]
+struct Dict {
+    keys: Vec<String>,
+    vals: HashMap<String, f64>,
+}
+
+impl Dict {
+    fn set(&mut self, k: &str, v: f64) {
+        if self.vals.insert(k.to_string(), v).is_none() {
+            self.keys.push(k.to_string());
+        }
+    }
+
+    fn json(&self) -> J {
+        J::Arr(self.keys.iter().map(|k| J::obj(vec![("id", J::s(k)), ("value", clean(self.vals[k]))])).collect())
+    }
+}
+
+/// NaN -> null (allowed only where an initial assignment sets it).
+fn clean(v: f64) -> J {
+    if v.is_nan() {
+        J::Null
+    } else {
+        J::Float(v)
+    }
+}
+
+/// `text` with Python's universal newlines (`Path.read_text`): `\r\n` and `\r` become `\n`.
+pub fn universal_newlines(text: &str) -> String {
+    if text.contains('\r') {
+        text.replace("\r\n", "\n").replace('\r', "\n")
+    } else {
+        text.to_string()
+    }
+}
+
+/// The core model of an SBML document's text (as Python reads the file: universal newlines).
+pub fn from_sbml(text: &str) -> Result<Read, Error> {
+    let opts = roxmltree::ParsingOptions { allow_dtd: false, ..Default::default() };
+    let doc = Document::parse_with_options(text, opts).map_err(|e| Error::Invalid(format!("cannot read the SBML document: {e}")))?;
+    let root = doc.root_element();
+    if root.tag_name().name() != "sbml" || !root.tag_name().namespace().is_some_and(core_ns) {
+        return Err(unsupported("a document that is not SBML Level 3 core (the native import reads Level 3)", ""));
+    }
+    let level: i128 = req(root, "level", "sbml")?.trim().parse().map_err(|_| Error::Invalid("sbml level".into()))?;
+    let version: i128 = req(root, "version", "sbml")?.trim().parse().map_err(|_| Error::Invalid("sbml version".into()))?;
+    if level != 3 || !(1..=2).contains(&version) {
+        return Err(unsupported(&format!("SBML level {level} version {version} (the native import reads Level 3)"), ""));
+    }
+    for a in root.attributes() {
+        if a.namespace().is_some_and(|ns| !core_ns(ns)) && a.name() == "required" && boolean(a.value(), "sbml")? {
+            let prefix = root
+                .namespaces()
+                .find(|n| Some(n.uri()) == a.namespace())
+                .and_then(|n| n.name())
+                .unwrap_or("?");
+            return Err(unsupported(&format!("required SBML package '{prefix}'"), ""));
+        }
+    }
+    let v2 = version == 2;
+    let m = child(root, "model").ok_or_else(|| Error::Invalid("cannot read the SBML document: no model".into()))?;
+    let mid = attr(m, "id").filter(|s| !s.is_empty()).unwrap_or("model");
+    if attr(m, "conversionFactor").is_some() {
+        return Err(unsupported("model conversionFactor", ""));
+    }
+    if child(m, "listOfConstraints").is_some() {
+        // constraints do not change the mathematics; they are not checked by the core (recorded)
+    }
+
+    // function definitions (inlined)
+    let mut functions: Functions = HashMap::new();
+    let none: HashMap<String, String> = HashMap::new();
+    for fd in items(m, "listOfFunctionDefinitions", &["functionDefinition"]) {
+        let id = req(fd, "id", "function definition")?;
+        let at = format!("function {id}");
+        match math_of(fd, &at, v2)? {
+            Some(Ast::Lambda(args, body)) => {
+                let b = walk(&body, &at, &none, &functions)?;
+                functions.insert(id.to_string(), (args, b));
+            }
+            _ => return Err(unsupported(&format!("function definition '{id}' without lambda"), "")),
+        }
+    }
+    let expr = |n: Node, at: &str, rename: &HashMap<String, String>, functions: &Functions| -> Result<J, Error> {
+        match math_of(n, at, v2)? {
+            None => Err(unsupported("missing math", at)),
+            Some(a) => walk(&a, at, rename, functions),
+        }
+    };
+
+    let mut assign_keys: Vec<String> = vec![];
+    let mut rules_assign: HashMap<String, J> = HashMap::new();
+    let mut rate_keys: Vec<String> = vec![];
+    let mut rules_rate: HashMap<String, J> = HashMap::new();
+    for (i, r) in items(m, "listOfRules", &["assignmentRule", "rateRule", "algebraicRule"]).into_iter().enumerate() {
+        let kind = r.tag_name().name();
+        if kind == "algebraicRule" {
+            return Err(unsupported("algebraic rule", &format!("rule {i}")));
+        }
+        let tgt = req(r, "variable", "rule")?;
+        let e = expr(r, &format!("rule {tgt}"), &none, &functions)?;
+        let (keys, map) = if kind == "assignmentRule" { (&mut assign_keys, &mut rules_assign) } else { (&mut rate_keys, &mut rules_rate) };
+        if map.insert(tgt.to_string(), e).is_none() {
+            keys.push(tgt.to_string());
+        }
+    }
+
+    let mut event_targets: HashSet<String> = HashSet::new();
+    let mut events: Vec<J> = vec![];
+    for (i, ev) in items(m, "listOfEvents", &["event"]).into_iter().enumerate() {
+        let eid = attr(ev, "id").filter(|s| !s.is_empty()).map(String::from).unwrap_or_else(|| format!("event_{i}"));
+        if child(ev, "delay").is_some() {
+            return Err(unsupported("event delay", &eid));
+        }
+        if child(ev, "priority").is_some() {
+            return Err(unsupported("event priority", &eid));
+        }
+        let tr = child(ev, "trigger").ok_or_else(|| unsupported("event without trigger", &eid))?;
+        if math_of(tr, &eid, v2)?.is_none() {
+            return Err(unsupported("event without trigger", &eid));
+        }
+        let mut assigns = vec![];
+        for ea in items(ev, "listOfEventAssignments", &["eventAssignment"]) {
+            let var = req(ea, "variable", &eid)?;
+            event_targets.insert(var.to_string());
+            assigns.push(J::obj(vec![("target", J::s(var)), ("math", expr(ea, &format!("event {eid}"), &none, &functions)?)]));
+        }
+        let flag = |n: Node, k: &str| -> Result<bool, Error> { Ok(attr(n, k).map(|v| boolean(v, &eid)).transpose()?.unwrap_or(true)) };
+        events.push(J::obj(vec![
+            ("id", J::s(&eid)),
+            ("trigger", expr(tr, &format!("event {eid} trigger"), &none, &functions)?),
+            ("persistent", J::Bool(flag(tr, "persistent")?)),
+            ("initial_value", J::Bool(flag(tr, "initialValue")?)),
+            ("use_values_from_trigger_time", J::Bool(flag(ev, "useValuesFromTriggerTime")?)),
+            ("assignments", J::Arr(assigns)),
+        ]));
+    }
+
+    let mut constants = Dict::default();
+    let mut discrete = Dict::default();
+    let mut states: Vec<(String, f64)> = vec![];
+    let mut sizes: HashMap<String, f64> = HashMap::new();
+    let mut compartments = vec![];
+
+    for c in items(m, "listOfCompartments", &["compartment"]) {
+        let cid = req(c, "id", "compartment")?;
+        compartments.push(cid.to_string());
+        if !req_bool(c, "constant", cid)? && (rules_rate.contains_key(cid) || event_targets.contains(cid)) {
+            return Err(unsupported("compartment of changing size", cid));
+        }
+        let size = opt_double(c, "size", cid)?.unwrap_or(f64::NAN);
+        sizes.insert(cid.to_string(), size);
+        if rules_assign.contains_key(cid) {
+            return Err(unsupported("compartment size set by an assignment rule", cid));
+        }
+        constants.set(cid, size);
+    }
+
+    for p in items(m, "listOfParameters", &["parameter"]) {
+        let pid = req(p, "id", "parameter")?;
+        let val = opt_double(p, "value", pid)?.unwrap_or(f64::NAN);
+        let constant = req_bool(p, "constant", pid)?;
+        if rules_assign.contains_key(pid) {
+            continue;
+        }
+        if rules_rate.contains_key(pid) {
+            states.push((pid.to_string(), val));
+        } else if event_targets.contains(pid) || !constant {
+            discrete.set(pid, val);
+        } else {
+            constants.set(pid, val);
+        }
+    }
+
+    // 1 / compartment size of a concentration species' rates, else 1
+    let mut species_scale: HashMap<String, f64> = HashMap::new();
+    let mut species_kind: HashMap<String, bool> = HashMap::new(); // boundary or constant
+    for s in items(m, "listOfSpecies", &["species"]) {
+        let sid = req(s, "id", "species")?;
+        if attr(s, "conversionFactor").is_some() {
+            return Err(unsupported("species conversionFactor", sid));
+        }
+        let comp = req(s, "compartment", sid)?;
+        let size = sizes.get(comp).copied().unwrap_or(f64::NAN);
+        let amount_only = req_bool(s, "hasOnlySubstanceUnits", sid)?;
+        let init = if let Some(amount) = opt_double(s, "initialAmount", sid)? {
+            if amount_only { amount } else { div(amount, size, sid)? }
+        } else if let Some(conc) = opt_double(s, "initialConcentration", sid)? {
+            if amount_only { conc * size } else { conc }
+        } else {
+            f64::NAN
+        };
+        species_scale.insert(sid.to_string(), if amount_only { 1.0 } else { div(1.0, size, sid)? });
+        if !amount_only && size.is_nan() {
+            return Err(unsupported("concentration species in a compartment without size", sid));
+        }
+        let boundary = req_bool(s, "boundaryCondition", sid)?;
+        let constant = req_bool(s, "constant", sid)?;
+        species_kind.insert(sid.to_string(), boundary || constant);
+        if rules_assign.contains_key(sid) {
+            continue;
+        }
+        if rules_rate.contains_key(sid) {
+            states.push((sid.to_string(), init));
+        } else if boundary || constant {
+            if event_targets.contains(sid) {
+                discrete.set(sid, init);
+            } else {
+                constants.set(sid, init);
+            }
+        } else {
+            states.push((sid.to_string(), init));
+        }
+    }
+
+    let mut reactions = vec![];
+    for r in items(m, "listOfReactions", &["reaction"]) {
+        let rid = req(r, "id", "reaction")?;
+        if let Some(f) = attr(r, "fast") {
+            if boolean(f, rid)? {
+                return Err(unsupported("fast reaction", rid));
+            }
+        }
+        let kl = child(r, "kineticLaw").ok_or_else(|| unsupported("reaction without kinetic law", rid))?;
+        if child(kl, "listOfParameters").is_some() {
+            return Err(unsupported("kinetic-law <listOfParameters> (SBML Level 2) in a Level 3 document", rid));
+        }
+        let mut rename = HashMap::new();
+        for lp in items(kl, "listOfLocalParameters", &["localParameter"]) {
+            let lid = req(lp, "id", rid)?;
+            let new = format!("{rid}__{lid}");
+            constants.set(&new, opt_double(lp, "value", rid)?.unwrap_or(f64::NAN));
+            rename.insert(lid.to_string(), new);
+        }
+        let at = format!("reaction {rid}");
+        let rate = match math_of(kl, &at, v2)? {
+            None => return Err(unsupported("reaction without kinetic law", rid)),
+            Some(a) => walk(&a, &at, &rename, &functions)?,
+        };
+        let mut stoich_keys: Vec<String> = vec![];
+        let mut stoich: HashMap<String, f64> = HashMap::new();
+        for (list, sign) in [("listOfReactants", -1.0f64), ("listOfProducts", 1.0f64)] {
+            for sr in items(r, list, &["speciesReference"]) {
+                if child(sr, "stoichiometryMath").is_some() {
+                    return Err(unsupported("stoichiometryMath", rid));
+                }
+                if let Some(id) = attr(sr, "id") {
+                    if rules_assign.contains_key(id) || rules_rate.contains_key(id) || event_targets.contains(id) {
+                        return Err(unsupported("variable stoichiometry", rid));
+                    }
+                }
+                let st = opt_double(sr, "stoichiometry", rid)?.unwrap_or(1.0);
+                let sp = req(sr, "species", rid)?;
+                let old = stoich.get(sp).copied();
+                if old.is_none() {
+                    stoich_keys.push(sp.to_string());
+                }
+                stoich.insert(sp.to_string(), old.unwrap_or(0.0) + sign * st);
+            }
+        }
+        let mut terms = vec![];
+        for sp in &stoich_keys {
+            let st = stoich[sp];
+            if st == 0.0 {
+                continue;
+            }
+            let Some(&fixed) = species_kind.get(sp) else {
+                return Err(unsupported(&format!("reaction on unknown species '{sp}'"), rid));
+            };
+            if fixed {
+                continue;
+            }
+            if rules_rate.contains_key(sp) || rules_assign.contains_key(sp) {
+                return Err(unsupported("species changed by a reaction and a rule", sp));
+            }
+            terms.push(J::Arr(vec![J::s(sp), J::Float(st * species_scale[sp])]));
+        }
+        reactions.push(J::obj(vec![("id", J::s(rid)), ("rate", rate), ("stoichiometry", J::Arr(terms))]));
+    }
+
+    let assignments: Vec<J> =
+        assign_keys.iter().map(|k| J::obj(vec![("target", J::s(k)), ("math", rules_assign[k].clone())])).collect();
+
+    let mut initial_assignments = vec![];
+    for ia in items(m, "listOfInitialAssignments", &["initialAssignment"]) {
+        let tgt = req(ia, "symbol", "initial assignment")?;
+        let e = expr(ia, &format!("initial assignment {tgt}"), &none, &functions)?;
+        initial_assignments.push(J::obj(vec![("target", J::s(tgt)), ("math", e)]));
+    }
+
+    for ev in &events {
+        for a in ev.get("assignments").and_then(|a| a.as_arr()).into_iter().flatten() {
+            let t = a.get("target").and_then(|t| t.as_str()).unwrap_or("");
+            if rules_assign.contains_key(t) {
+                return Err(unsupported("event assignment to a variable set by an assignment rule", t));
+            }
+        }
+    }
+
+    let rate_rules: Vec<J> =
+        rate_keys.iter().map(|k| J::obj(vec![("target", J::s(k)), ("math", rules_rate[k].clone())])).collect();
+    let mut found: Vec<f64> = vec![];
+    for a in assignments.iter().chain(&rate_rules) {
+        crate::expr::time_breakpoints(a.get("math").expect("math"), &mut found)?;
+    }
+    for r in &reactions {
+        crate::expr::time_breakpoints(r.get("rate").expect("rate"), &mut found)?;
+    }
+    found.sort_by(|a, b| a.partial_cmp(b).expect("no NaN"));
+    let model = J::obj(vec![
+        ("format", J::s(FORMAT)),
+        ("id", J::s(mid)),
+        (
+            "source",
+            J::obj(vec![("sbml_sha256", J::s(&sha256_hex(text.as_bytes()))), ("sbml_level", J::Int(level)), ("sbml_version", J::Int(version))]),
+        ),
+        ("constants", constants.json()),
+        ("discrete", discrete.json()),
+        ("states", J::Arr(states.iter().map(|(id, v)| J::obj(vec![("id", J::s(id)), ("initial", clean(*v))])).collect())),
+        ("assignments", J::Arr(assignments)),
+        ("initial_assignments", J::Arr(initial_assignments)),
+        ("reactions", J::Arr(reactions)),
+        ("rate_rules", J::Arr(rate_rules)),
+        ("events", J::Arr(events)),
+        ("observables", J::Arr(vec![])),
+        ("breakpoints", J::Arr(found.into_iter().map(J::Float).collect())),
+    ]);
+    validate(&model)?;
+    Ok(Read { model, compartments })
+}

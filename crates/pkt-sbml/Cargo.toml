@@ -1,0 +1,11 @@
+[package]
+name = "pkt-sbml"
+description = "Native SBML (Level 3 core, the subset PhosKinTime writes) and PEtab v1 import into phoskintime-core's model and problem JSON, the same bytes as the Python exporter"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+include = ["src/**", "tests/**", "Cargo.toml"]
+
+[dependencies]
+roxmltree = "0.21"

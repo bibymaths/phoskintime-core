@@ -81,11 +81,38 @@ fn options(args: &[String]) -> SimOptions {
     }
 }
 
+fn fail(msg: &str) -> ! {
+    eprintln!("pktcore-fit: {msg}");
+    std::process::exit(2)
+}
+
 /// `args[0]` the program name, `args[1]` the mode (`eval`, `fit`, `jaccheck`, ...).
 pub fn main(args: Vec<String>) {
     let mode = args.get(1).map(|s| s.as_str()).unwrap_or("");
-    let path = args.get(2).expect("usage: pktcore-fit eval|jaccheck <problem.json> ...");
-    let p = Problem::from_json(&std::fs::read_to_string(path).expect("read problem")).expect("problem");
+    let path = args.get(2).expect("usage: pktcore-fit eval|fit|jaccheck|import <problem.json | PEtab v1 directory> ...");
+    if mode == "import" {
+        // the native PEtab v1 import: the Python exporter's problem file, byte for byte (pkt-sbml)
+        let out = args.get(3).expect("usage: pktcore-fit import <PEtab v1 directory> <problem.json>");
+        let prob = pkt_sbml::from_petab(path).unwrap_or_else(|e| fail(&e.to_string()));
+        if let Some(parent) = std::path::Path::new(out).parent() {
+            std::fs::create_dir_all(parent).expect("create the output folder");
+        }
+        std::fs::write(out, pkt_sbml::json::dumps(&prob)).expect("write the problem");
+        let model = prob.get("model").expect("model");
+        let len = |j: Option<&pkt_sbml::json::J>| j.and_then(|v| v.as_arr()).map_or(0, |v| v.len());
+        let est = prob.get("parameters").and_then(|v| v.as_arr()).into_iter().flatten()
+            .filter(|p| p.get("estimate") == Some(&pkt_sbml::json::J::Bool(true))).count();
+        println!("{out}: {} states, {est} estimated parameters, {} observables, {} measurements",
+            len(model.get("states")), len(model.get("observables")), len(prob.get("measurements")));
+        return;
+    }
+    // a PEtab v1 directory is imported in-process (the same text as `pktcore-fit import` writes)
+    let text = if std::path::Path::new(path).is_dir() {
+        pkt_sbml::petab_json(path).unwrap_or_else(|e| fail(&e.to_string()))
+    } else {
+        std::fs::read_to_string(path).expect("read problem")
+    };
+    let p = Problem::from_json(&text).expect("problem");
     let x = x_of(&p, &args);
     let o = options(&args);
     match mode {

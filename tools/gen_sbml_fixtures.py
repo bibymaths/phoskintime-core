@@ -1,0 +1,129 @@
+"""Expected outputs of the native SBML / PEtab import (crate pkt-sbml), made by the Python exporter (libsbml) from
+invented inputs only (nothing from data/). Run from the repository root with the reference environment:
+
+    .ref-env-074/bin/python -I tools/gen_sbml_fixtures.py
+
+Writes under crates/pkt-sbml/tests/fixtures/: model_*.expected.json (``from_sbml``), formulas.json (``_formula``
+of each invented formula: its tree, or null where the exporter refuses it), petab_a.json (an invented PEtab v1
+problem as {file name: text}; tables are not stored as files, see tools/check_no_data.py) and
+petab_a.expected.json (``from_petab`` of that folder written out, its recorded ``source.petab_v1`` set to
+"petab_a", as the Rust test sets it).
+"""
+from __future__ import annotations
+
+import csv
+import json
+import tempfile
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "python"))
+from phoskintime_core.petab_import import _formula, from_petab  # noqa: E402
+from phoskintime_core.sbml_import import from_sbml  # noqa: E402
+
+FIX = ROOT / "crates" / "pkt-sbml" / "tests" / "fixtures"
+
+FORMULAS = [
+    "a + b + c", "a - b - c", "a*b*c", "a/b/c", "9.9999999999999998e-13", "2.5e-3", "1e5", "3", "3.0", "-x", "-2",
+    "- 2.5", "time", "log(x)", "log10(x)", "ln(x)", "x^2", "x^y^z", "max(a,b,c)", "min(a, b)", "(a+b)*c",
+    "exp(-k*t)", "sqrt(x)", "abs(x)", "a < b", "a && b", "!a", "piecewise(1, a<b, 0)", "pi", "e", "true",
+    "pow(a,b)", "root(3,x)", "log(2,x)", "a + -b", "2*-x", "1.5E+3", "0.1", "a + (b + c)", "(a + b) + c",
+    "a + b - c", "a - b + c", "a*(b*c)", "(a*b)*c", "-x^2", "a == b", "a != b", "a || b && c", "2 * 3e2", "x^-2",
+    "+x", "exp(1)", "floor(x)", "ceil(x)", "ceiling(x)", "sin(x)", "tanh(x)", "max(a)", "xor(a,b)", "not(a)",
+    "and(a,b,c)", "geq(a,b)", "1/2", "inf", "INF", "1.", "  a  ", "x_1 * 2", "exp( -0.5 * x)", "a && b && c",
+    "a || b || c", "a && b || c", "a<b && c>d", "!a && b", "-a*b", "-a+b", "a*-b^2", "a/b*c", "a*b/c", "2^3^2",
+    "-2^2", "(-2)^2", "PI", "Pi", "TIME", "Time", "INFINITY", "Inf", "True", "FALSE", "E", "exponentiale",
+    "ExponentialE", "EXP(x)", "Max(a,b)", "MAX(a,b)", "Log(x)", "LOG10(x)", "SQRT(x)", "Abs(x)", "Ceiling(x)",
+    "power(a,b)", "plus(a,b,c)", "times(a,b)", "minus(a,b)", "divide(a,b)", "plus()", "times()", "and()",
+    "or(a)", "3e2", "3.e2", ".5", ".5e1", "5.", "1E-05", "1e+05", "007", "0.000", "1e-400", "x1", "_x", "a_b2",
+    "piecewise(1, a < b)", "piecewise(1)", "root(x)", "root(3, x)", "log(x, y)", "min(a)", "a^b^c^d", "a - -b",
+    "a--b", "a+-+b", "!!a", "xor(a)", "xor(a,b,c)", "a ^ b", "2*(3)", "(a)", "((a+b))", "a+b+c+d-e+f",
+    "a*(b*(c*d))", "(a*b)*(c*d)", "1/2/3", "(a && b) && c", "a && (b && c)", "(a || b) || c", "and(a,b) && c",
+    "plus(a,b)+c", "(a+b)+(c+d)", "a+b+(c+d)", "times(a,b)*c", "-(a+b)", "-(-a)", "- - a", "+ - a", "a^-b^c",
+    "0.12345678901234567890e-5", "123.456e-7", "1e308", "2.2250738585072014e-308", "4.9e-324", "1e-323", "0e5",
+    "-0.0", "0.0e0", "  \t a + b \n", "a +\nb", "x_", "a >= b", "a <= b", "!(a)", "! a",
+    "max((P_A + X_A_S_1), 9.9999999999999998e-13) / 1", "observableParameter1_o * A + noiseParameter2_o",
+    "6.324555320336759", "sqrt(sigma^2 + (0.1*A)^2)", "piecewise(time, time < 5, 5)",
+    # refused by the native import (units, chained comparisons, %, exponents beyond 308); the exporter's tree
+    # is recorded, the Rust test requires an error
+    "3 mole", "a < b <= c", "a == b == c", "a % b", "1.5e400", "1e309", "eq(a,b,c)",
+    # refused by both (syntax, unknown functions, functions the format has no operator for, arity)
+    "a.b", "a@b", "a b", "(a)(b)", "exp()", "not(a,b)", "f(x)", "delay(x,1)", "rateOf(x)", "factorial(x)",
+    "arcsin(x)", "sec(x)", "quotient(a,b)", "rem(a,b)", "ln(x,y)", "sqrt(x,y)", "pow(a)", "max()", "f()",
+    "avogadro", "a=b", "a===b", "a=<b", "a+", "1.2.3", "2e3e4",
+]
+# formulas the native import refuses on purpose although libsbml reads them (the Rust test expects an error)
+NATIVE_REFUSES = {"max()", "3 mole", "a < b <= c", "a == b == c", "a % b", "1.5e400", "1e309", "eq(a,b,c)", "2e3e4",
+                  "a=b", "a===b", "a=<b"}
+
+
+def formula_or_none(text: str):
+    try:
+        return _formula(text, "formula")
+    except Exception:  # noqa: BLE001 - a refusal is recorded as null
+        return None
+
+
+def write_petab(folder: Path) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "model.xml").write_text((FIX / "model_b.xml").read_text())
+    (folder / "problem.yaml").write_text(
+        "# invented PEtab v1 problem\nformat_version: 1\nparameter_file: parameters.tsv\nproblems:\n"
+        "- condition_files: [conditions.tsv]\n  measurement_files:\n  - measurements.tsv\n"
+        "  observable_files: ['observables.tsv']\n  sbml_files: [model.xml]\n")
+
+    def table(name, header, rows):
+        with open(folder / name, "w", newline="") as fh:
+            w = csv.writer(fh, delimiter="\t", lineterminator="\n")
+            w.writerow(header)
+            w.writerows(rows)
+
+    table("conditions.tsv", ["conditionId", "conditionName", "k"], [["c1", "first", ""], ["c2", "", "2.5"]])
+    table("parameters.tsv",
+          ["parameterId", "parameterScale", "lowerBound", "upperBound", "nominalValue", "estimate",
+           "objectivePriorType", "objectivePriorParameters"],
+          [["conv__k", "log10", "1e-3", "1E3", "3", "1", "parameterScaleNormal", "0.5;1"],
+           ["scale_y", "lin", "0.1", "10", " 1.25 ", "1", "", ""],
+           ["ln_s", "lin", "-5", "inf", "-2", "1", "normal", "-2;0.5"],
+           ["fixed", "", "-INF", "Infinity", "0.000001", "0", "nan", ""]])
+    table("observables.tsv",
+          ["observableId", "observableFormula", "observableTransformation", "noiseFormula", "noiseDistribution"],
+          [["oy", "observableParameter1_oy * Y + fixed", "lin", "noiseParameter1_oy", "normal"],
+           ["ox", "max(X, 1e-12) / 1", "log", "exp(ln_s)", ""],
+           ["oz", "X + Y", "", "noiseParameter1_oz + 0.1", "normal"]])
+    rows = []
+    for c, op, nz in (("c1", "scale_y", "0.5"), ("c2", "scale_y", "0.7")):
+        for t in ("0", "1.5", "10"):
+            rows.append(["oy", c, t, str(1.0 + float(t)), op, nz])
+            rows.append(["ox", c, t, "0.25", "", ""])
+            rows.append(["oz", c, t, "3", "", "ln_s"])
+    table("measurements.tsv",
+          ["observableId", "simulationConditionId", "time", "measurement", "observableParameters", "noiseParameters"],
+          rows)
+    (folder / "prior_correlation.json").write_text(json.dumps({"prior_correlation": [["conv__k", "ln_s", 0.25]]}))
+    (folder / "phoskintime_reference.json").write_text(json.dumps(
+        {"objective_at_theta_hat": 12.5, "n_measurements": 18, "observation_model": "invented", "other": [1, 2],
+         "noise_variance": 0.5, "data_term_factor": 1.0}))
+
+
+def main() -> int:
+    for m in sorted(FIX.glob("model_*.xml")):
+        (m.parent / (m.stem + ".expected.json")).write_text(json.dumps(from_sbml(m)))
+    out = [[f, formula_or_none(f), f in NATIVE_REFUSES] for f in FORMULAS]
+    (FIX / "formulas.json").write_text(json.dumps(out, indent=0) + "\n")
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp) / "petab_a"
+        write_petab(folder)
+        files = {f.name: f.read_text() for f in sorted(folder.iterdir())}
+        prob = from_petab(str(folder))
+    prob["source"]["petab_v1"] = "petab_a"
+    (FIX / "petab_a.json").write_text(json.dumps(files, indent=1) + "\n")
+    (FIX / "petab_a.expected.json").write_text(json.dumps(prob))
+    print(f"{len(out)} formulas ({sum(r[1] is None for r in out)} refused by the exporter), "
+          f"{len(list(FIX.glob('model_*.xml')))} models, 1 PEtab problem")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -165,6 +165,8 @@ def main(argv=None) -> int:
         "command": scrub(" ".join([sys.executable, *sys.argv])), "cpu_pinned": a.cpu,
         "reference": {"phoskintime": getattr(phoskintime, "__version__", "?"), "p2_check": "passed"},
         "commit": (work / "commit").read_text().split(), "summary": summary, "rounds": rounds,
+        "core_import": (work / "import").read_text().strip() if (work / "import").is_file()
+        else "Python exporter (phoskintime_core.petab_import)",
     }
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(res, indent=1) + "\n")

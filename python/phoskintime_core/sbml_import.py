@@ -80,7 +80,9 @@ class Expr:
     def __init__(self, functions: dict[str, tuple[list[str], Any]] | None = None):
         self.ls = _libsbml()
         self.types = _ast_types(self.ls)
-        self.functions = functions or {}
+        # the caller's dict itself (not `or {}`: an empty dict passed in is filled later, by the function
+        # definitions, and must be the one this reads)
+        self.functions = functions if functions is not None else {}
 
     def __call__(self, node, where: str, rename: dict[str, str] | None = None) -> Any:
         if node is None:
@@ -254,7 +256,9 @@ def from_sbml(sbml: str | Path, *, extras: dict | None = None) -> dict:
 
     for i in range(doc.getNumPlugins()):
         pkg = doc.getPlugin(i).getPackageName()
-        if pkg and doc.isPackageEnabled(pkg) and pkg not in ("core",):
+        # l3v2extendedmath: libsbml's own plugin for the MathML that SBML Level 3 Version 2 core adds (max, min,
+        # rem, ...), enabled and "required" in every Version 2 document; not an SBML package
+        if pkg and doc.isPackageEnabled(pkg) and pkg not in ("core", "l3v2extendedmath"):
             if doc.getPkgRequired(pkg):
                 raise Unsupported(f"required SBML package '{pkg}'")
     if m.getNumConstraints():

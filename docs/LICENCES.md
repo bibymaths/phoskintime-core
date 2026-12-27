@@ -101,6 +101,7 @@ phoskintime-core is BSD-3-Clause. Its Rust dependencies (normal and build, all f
 | raw-cpuid | 11.6.0 | MIT |
 | reborrow | 0.5.5 | MIT |
 | regalloc2 | 0.15.4 | Apache-2.0 WITH LLVM-exception |
+| roxmltree | 0.21.3 | MIT OR Apache-2.0 |
 | region | 3.0.2 | MIT |
 | rustc-hash | 2.1.5 | Apache-2.0 OR MIT |
 | rustversion | 1.0.23 | MIT OR Apache-2.0 |

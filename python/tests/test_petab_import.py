@@ -145,3 +145,40 @@ def test_placeholder_of_another_observable_is_refused(tmp_path):
     observables[2]["noiseFormula"] = "noiseParameter1_oa"
     with pytest.raises(Unsupported, match="of another observable"):
         from_petab(write(tmp_path / "p", measurements(), observables))
+
+
+FUNCTIONS_L3V2 = """<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <model id="fdef">
+    <listOfFunctionDefinitions>
+      <functionDefinition id="hill"><math xmlns="http://www.w3.org/1998/Math/MathML">
+        <lambda><bvar><ci>x</ci></bvar><bvar><ci>n</ci></bvar>
+          <apply><divide/><apply><power/><ci>x</ci><ci>n</ci></apply>
+            <apply><plus/><cn>1</cn><apply><power/><ci>x</ci><ci>n</ci></apply></apply></apply></lambda></math>
+      </functionDefinition>
+    </listOfFunctionDefinitions>
+    <listOfCompartments><compartment id="cell" size="1" constant="true"/></listOfCompartments>
+    <listOfSpecies><species id="A" compartment="cell" initialConcentration="2" hasOnlySubstanceUnits="false"
+      boundaryCondition="false" constant="false"/></listOfSpecies>
+    <listOfParameters><parameter id="k" value="0.5" constant="true"/></listOfParameters>
+    <listOfReactions><reaction id="r" reversible="false">
+      <listOfReactants><speciesReference species="A" stoichiometry="1" constant="true"/></listOfReactants>
+      <kineticLaw><math xmlns="http://www.w3.org/1998/Math/MathML">
+        <apply><times/><ci>k</ci><apply><ci>hill</ci><ci>A</ci><cn>2</cn></apply>
+          <apply><max/><ci>A</ci><cn>0</cn></apply></apply></math></kineticLaw>
+    </reaction></listOfReactions>
+  </model>
+</sbml>
+"""
+
+
+def test_function_definitions_are_inlined_and_level3_version2_is_read():
+    """A call of a function definition is inlined (it was refused as an unknown function: the expression reader
+    held its own empty dict), and a Level 3 Version 2 document is read (libsbml's l3v2extendedmath plugin, which
+    every Version 2 document enables, is no package that a model requires)."""
+    from phoskintime_core.sbml_import import from_sbml
+
+    m = from_sbml(FUNCTIONS_L3V2)
+    rate = m["reactions"][0]["rate"]
+    hill = ["/", ["pow", "A", 2.0], ["+", 1.0, ["pow", "A", 2.0]]]
+    assert rate == ["*", "k", hill, ["max", "A", 0.0]]
