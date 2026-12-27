@@ -8,8 +8,12 @@
 //! moved by more than 30 %. Four invented models: the golden model of `golden_bits.rs` (blocks of 1, 2 and 3
 //! states), one whose states blow up in finite time (`X' = k X^2`, and `A`, `B` growing as `A B`, so lanes go
 //! non-finite), one whose state's square root goes below 0, and a linear one (a block of 2 states and one of 1, constant Jacobians). Each hash folds a model's
-//! runs of one method: the option sets below at 1 and 4 lanes. `GOLDEN_PRINT=1` prints the hashes instead of
-//! comparing them. Pinned at b36ad45 (before the dense blocks' Newton with local values).
+//! runs of one method: the option sets below at 1 lane, or at 4 lanes. `GOLDEN_PRINT=1` prints the hashes instead
+//! of comparing them. Pinned at b36ad45 (before the dense blocks' Newton with local values). Since 2026-12-27 the 1-
+//! and 4-lane runs are hashed apart: a 4-lane run is a batch with per-lane step control (owner decision, ACCEPTANCE.md;
+//! `solver/perlane.rs`, which takes the general block path for every block and is checked lane by lane against the
+//! one-lane runs in `lane_independence.rs`); its hashes were taken then, the one-lane hashes checked equal to the
+//! code before it (e79f747).
 use pkt_sim::integrate::rk::{Controller, Method};
 use pkt_sim::solver::{Compiled, SimOptions};
 
@@ -134,13 +138,18 @@ fn run<const W: usize>(h: &mut Hash, c: &Compiled, cv: &[f64], sel: &[u32], o: &
 }
 
 /// A model's hash for one method: every option set at 1 and 4 lanes.
-fn model_hash(c: &Compiled, sel: &[u32], method: Method) -> u64 {
+/// The hash of every option set's runs at one lane (`wide` false) or at 4 lanes (true): kept apart, so that a change
+/// of the batches (per-lane step control, owner decision 2026-12-27) shows the one-lane bits unchanged.
+fn model_hash(c: &Compiled, sel: &[u32], method: Method, wide: bool) -> u64 {
     let cv: Vec<f64> = c.const_default.clone();
     let mut h = Hash::new();
     for (what, o) in option_sets(method) {
         h.s(what);
-        run::<1>(&mut h, c, &cv, sel, &o);
-        run::<4>(&mut h, c, &cv, sel, &o);
+        if wide {
+            run::<4>(&mut h, c, &cv, sel, &o);
+        } else {
+            run::<1>(&mut h, c, &cv, sel, &o);
+        }
     }
     h.0
 }
@@ -172,7 +181,8 @@ fn newton_paths_golden_bits() {
     let mut got = vec![];
     for (name, c, s) in &models {
         for m in METHODS {
-            got.push((format!("{name} {}", m.name()), model_hash(c, s, m)));
+            got.push((format!("{name} {} W=1", m.name()), model_hash(c, s, m, false)));
+            got.push((format!("{name} {} W=4", m.name()), model_hash(c, s, m, true)));
         }
     }
     if std::env::var_os("GOLDEN_PRINT").is_some() {
@@ -193,32 +203,60 @@ fn newton_paths_golden_bits() {
 }
 
 const NEWTON_PATHS: &[(&str, u64)] = &[
-    ("golden sdirk4", 0xe9351a7dcd34e3be),
-    ("golden implicit_euler", 0x69ba7d9e6ad4f172),
-    ("golden kvaerno3", 0x4e12060a29be4f24),
-    ("golden kvaerno5", 0x9d2bf6bc36fecf4b),
-    ("golden kencarp3", 0x88fea5a1d845a23c),
-    ("golden kencarp5", 0xb2ce193d1f46c62c),
-    ("golden lsoda", 0xc8bb7e0f26ffec5d),
-    ("blowup sdirk4", 0x9e9b22a8bbd1fad6),
-    ("blowup implicit_euler", 0xc69c0924468527c8),
-    ("blowup kvaerno3", 0x9e4e860572540903),
-    ("blowup kvaerno5", 0xb8882cc044c897a6),
-    ("blowup kencarp3", 0x9f201ef1e0310683),
-    ("blowup kencarp5", 0xee26ac6801ac7ee3),
-    ("blowup lsoda", 0xe1a6d20e18aee228),
-    ("root sdirk4", 0x88244ce042c6698e),
-    ("root implicit_euler", 0x98e62068674c23c8),
-    ("root kvaerno3", 0x68fd448852f99e2b),
-    ("root kvaerno5", 0xe4817667c0a70a3e),
-    ("root kencarp3", 0x0f7225707ac907eb),
-    ("root kencarp5", 0x09890dbc881fca0e),
-    ("root lsoda", 0xe89671e763b3e588),
-    ("linear sdirk4", 0xb2e57a40eaedb62e),
-    ("linear implicit_euler", 0xf423f44443b6959a),
-    ("linear kvaerno3", 0x93b8536965c533bc),
-    ("linear kvaerno5", 0xfc0f539e95990458),
-    ("linear kencarp3", 0x262fb2eb93679cc4),
-    ("linear kencarp5", 0x62fb0435718da003),
-    ("linear lsoda", 0x8d7927a86d65765e),
+    ("golden sdirk4 W=1", 0x8dfd091151d0d9cb),
+    ("golden sdirk4 W=4", 0x0678739c70c2be6f),
+    ("golden implicit_euler W=1", 0x9ac7ed012e074c4f),
+    ("golden implicit_euler W=4", 0x2c9b010b8dd88bb1),
+    ("golden kvaerno3 W=1", 0x1cb679c8e1cb288d),
+    ("golden kvaerno3 W=4", 0x3018f97891a4e413),
+    ("golden kvaerno5 W=1", 0x7e00464300150a4d),
+    ("golden kvaerno5 W=4", 0xdc1dba880f6fccc6),
+    ("golden kencarp3 W=1", 0x2ff7115bdeea5d56),
+    ("golden kencarp3 W=4", 0xd7782f02c11de213),
+    ("golden kencarp5 W=1", 0x31312a7bfc3f79e9),
+    ("golden kencarp5 W=4", 0x6b0dbe0325bc09cd),
+    ("golden lsoda W=1", 0xa6a648f3ba232e11),
+    ("golden lsoda W=4", 0x3a630bddedb852b6),
+    ("blowup sdirk4 W=1", 0xd654d61425cbfdd0),
+    ("blowup sdirk4 W=4", 0x85a31e72a0b70fd7),
+    ("blowup implicit_euler W=1", 0x93f77ef4482b438c),
+    ("blowup implicit_euler W=4", 0x4b81aae326ed95cb),
+    ("blowup kvaerno3 W=1", 0x41f4125524ba468f),
+    ("blowup kvaerno3 W=4", 0xb45697f49f5fbe28),
+    ("blowup kvaerno5 W=1", 0x7caec1c3e63b009d),
+    ("blowup kvaerno5 W=4", 0x9d4fd6c82a71e83a),
+    ("blowup kencarp3 W=1", 0xef8a9d207055ca5d),
+    ("blowup kencarp3 W=4", 0xf48ff9ee75036cfa),
+    ("blowup kencarp5 W=1", 0x67ce2b3f66e46880),
+    ("blowup kencarp5 W=4", 0x810b5094b3b68367),
+    ("blowup lsoda W=1", 0x86770662b8311157),
+    ("blowup lsoda W=4", 0x1d6ca1bcdfc0d657),
+    ("root sdirk4 W=1", 0x91b4a28fff8dfac8),
+    ("root sdirk4 W=4", 0xf27d2b5469c69b8f),
+    ("root implicit_euler W=1", 0x43d0e9f00622efc7),
+    ("root implicit_euler W=4", 0xca6c17fa0b953fe0),
+    ("root kvaerno3 W=1", 0x786e0c5558a30faa),
+    ("root kvaerno3 W=4", 0x3814bb657d93430d),
+    ("root kvaerno5 W=1", 0x2087a34adb234db2),
+    ("root kvaerno5 W=4", 0x767cda6ed953f335),
+    ("root kencarp3 W=1", 0x51aedba7a4a51484),
+    ("root kencarp3 W=4", 0xe0f66e8c469cbd03),
+    ("root kencarp5 W=1", 0x1e5b456ec92ee794),
+    ("root kencarp5 W=4", 0x7606bd0674bfa593),
+    ("root lsoda W=1", 0x39b4f93770717b78),
+    ("root lsoda W=4", 0x9ac1481114a149f8),
+    ("linear sdirk4 W=1", 0x70629a3f25a470eb),
+    ("linear sdirk4 W=4", 0x527b2eba3dcdd65b),
+    ("linear implicit_euler W=1", 0x5ca663ff890c0363),
+    ("linear implicit_euler W=4", 0xf824e8af58ea3c56),
+    ("linear kvaerno3 W=1", 0xd86f750beceded61),
+    ("linear kvaerno3 W=4", 0xc234abeeba3c80b0),
+    ("linear kvaerno5 W=1", 0x1582d230451f4300),
+    ("linear kvaerno5 W=4", 0x4544e47ad28e4de8),
+    ("linear kencarp3 W=1", 0xd8e9b946662cf904),
+    ("linear kencarp3 W=4", 0x2efb3afd80429de2),
+    ("linear kencarp5 W=1", 0xef35c0ca96135e67),
+    ("linear kencarp5 W=4", 0x57a94adfa6967a63),
+    ("linear lsoda W=1", 0xf1f2d4ac9b6a09b0),
+    ("linear lsoda W=4", 0x8e91f6282f6e162b),
 ];

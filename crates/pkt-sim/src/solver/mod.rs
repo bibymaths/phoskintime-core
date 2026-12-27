@@ -21,6 +21,7 @@ use std::collections::{HashMap, HashSet};
 
 mod compile;
 mod eval;
+mod perlane;
 mod run;
 mod sdirk;
 mod work;

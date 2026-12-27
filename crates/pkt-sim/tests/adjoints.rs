@@ -133,8 +133,10 @@ fn discrete_adjoint_matches_fd_constant_steps() {
         let e = rel_err(&g.grad, &f);
         report.push(format!("{:15} rel {e:.2e} steps {}", m.name(), g.forward_steps));
         assert!(e < 1e-7, "{}: adjoint vs FD {e:e}\n{:?}\n{:?}", m.name(), g.grad, f);
-        // the forward values are the simulation's
-        let r = c.simulate::<4>(Some(&p), &times(), &sel(&c), &o).unwrap();
+        // the forward values are the simulation's with its steps recorded (several lanes: one step sequence, the
+        // shared step control the adjoint sweep replays; a batch without recording has per-lane steps)
+        let ro = SimOptions { record_steps: true, record_states: 1, ..o.clone() };
+        let r = c.simulate::<4>(Some(&p), &times(), &sel(&c), &ro).unwrap();
         assert_eq!(r.values, g.values);
     }
     eprintln!("{}", report.join("\n"));

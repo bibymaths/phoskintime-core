@@ -36,6 +36,10 @@ impl Compiled {
         if selections.iter().any(|&r| self.is_flux(r)) {
             return self.simulate_fluxes::<W>(consts, changes, times, selections, o);
         }
+        // a batch of independent sets: per-lane step control (owner decision 2026-12-27; `perlane`)
+        if Self::per_lane::<W>(o) {
+            return self.simulate_lanes::<W>(consts, changes, times, selections, o);
+        }
         let mut c: Vec<[f64; W]> = match consts {
             Some(c) => c.to_vec(),
             None => self.const_default.iter().map(|&v| [v; W]).collect(),
@@ -92,6 +96,21 @@ impl Compiled {
         selections: &[u32],
         o: &SimOptions,
     ) -> Result<SimResult<W>, CoreError> {
+        self.simulate_batch_mode::<W>(consts, changes, times, selections, o, false)
+    }
+
+    /// [`Compiled::simulate_batch`]; `per_lane`: per-lane step control (`perlane`; a One-step method), a lane whose
+    /// start or solve fails is reported in `lane_errors` and the others go on.
+    pub(crate) fn simulate_batch_mode<const W: usize>(
+        &self,
+        consts: Option<&[[f64; W]]>,
+        changes: &[(f64, Vec<(usize, [f64; W])>)],
+        times: &[f64],
+        selections: &[u32],
+        o: &SimOptions,
+        per_lane: bool,
+    ) -> Result<SimResult<W>, CoreError> {
+        let mut pre_err: Vec<Option<String>> = vec![None; W];
         if changes.windows(2).any(|p| p[1].0 < p[0].0) || changes.iter().any(|c| !(c.0 > o.t0)) {
             return Err(CoreError::Input("timed changes must be sorted and after t0".into()));
         }
@@ -135,7 +154,22 @@ impl Compiled {
             } else {
                 self.rest_state_settled(&mut w, t_hold, tol, t0)
             };
-            if let Some(q) = info.accepted.iter().position(|&a| !a) {
+            let failing: Vec<usize> = (0..W).filter(|&q| !info.accepted[q]).collect();
+            if per_lane && failing.len() < W {
+                for &q in &failing {
+                    let reason = format!(
+                        "no accepted {}: {}",
+                        if o.preequilibration.is_some() {
+                            "pre-equilibration (a stable rest state: residual within the tolerance, every eigenvalue \
+                             of the Jacobian negative, no negative state)"
+                        } else {
+                            "steady state (initial_condition_policy steady_state_all)"
+                        },
+                        info.reason[q].clone().unwrap_or_default()
+                    );
+                    pre_err[q] = Some(format!("solve failed at t = {t_hold}: {reason}"));
+                }
+            } else if let Some(&q) = failing.first() {
                 return Err(CoreError::SolveFailed {
                     lane: Some(q),
                     reason: format!(
@@ -196,7 +230,7 @@ impl Compiled {
         let mut next_change = 0;
 
         let mut res = SimResult { times: times.to_vec(), values: Vec::with_capacity(times.len()), steps: 0,
-            rejected: 0, newton_failures: 0, jac_evals: 0, newton_iters: 0, factor_secs: 0.0, steady: steady_info.clone(), lane_errors: vec![None; W], step_log: Vec::new(), step_y: Vec::new(),
+            rejected: 0, newton_failures: 0, jac_evals: 0, newton_iters: 0, factor_secs: 0.0, steady: steady_info.clone(), lane_errors: pre_err, step_log: Vec::new(), step_y: Vec::new(),
             step_stages: if o.record_stages { Vec::with_capacity(w.rec_cap) } else { Vec::new() }, ms: None,
             record_truncated: false, start_y: if o.record_states > 0 { w.y.clone() } else { Vec::new() } };
         let mut fired = vec![[false; W]; self.events.len()];
@@ -223,26 +257,30 @@ impl Compiled {
             }
             return Ok(res);
         }
-        // first step
-        let mut h = match o.h0 {
-            Some(h) => h,
+        // first step (shared: from the largest scaled state and rate over the lanes; per lane: each lane's own)
+        let first = |d0: f64, d1: f64| {
+            if d0 < 1e-5 || d1 < 1e-5 || !d1.is_finite() {
+                1e-6
+            } else {
+                (0.01 * d0 / d1).clamp(1e-10, 1.0)
+            }
+        };
+        let (mut h, h_lanes) = match o.h0 {
+            Some(h) => (h, [h; W]),
             None => {
                 let f = self.rates(&mut w);
-                let ns = self.n_states().max(1);
                 let (mut d0, mut d1) = (0.0f64, 0.0f64);
+                let (mut d0l, mut d1l) = ([0.0f64; W], [0.0f64; W]);
                 for i in 0..self.n_states() {
                     for q in 0..W {
                         let sc = o.atol + o.rtol * w.y[i][q].abs();
                         d0 = d0.max((w.y[i][q] / sc).abs());
                         d1 = d1.max((f[i][q] / sc).abs());
+                        d0l[q] = d0l[q].max((w.y[i][q] / sc).abs());
+                        d1l[q] = d1l[q].max((f[i][q] / sc).abs());
                     }
                 }
-                let _ = ns;
-                if d0 < 1e-5 || d1 < 1e-5 || !d1.is_finite() {
-                    1e-6
-                } else {
-                    (0.01 * d0 / d1).clamp(1e-10, 1.0)
-                }
+                (first(d0, d1), std::array::from_fn(|q| first(d0l[q], d1l[q])))
             }
         };
         let tab = o.method.tableau();
@@ -291,6 +329,10 @@ impl Compiled {
             res.factor_secs = w.factor_secs;
             return Ok(res);
         };
+        if per_lane {
+            self.integrate_lanes(&mut w, o, &tab, h_lanes, times, selections, changes, &ev_time, &mut fired, &mut res, next_out);
+            return Ok(res);
+        }
         let ctl = o.controller;
         if let Some(hc) = ctl.constant {
             h = hc;
@@ -472,8 +514,22 @@ impl Compiled {
         fired: &mut [[bool; W]],
         at_start: bool,
     ) -> bool {
+        self.events_at_lanes(w, t, ev_time, fired, at_start, [true; W]).iter().any(|&f| f)
+    }
+
+    /// [`Compiled::events_at`] for the lanes of `mask` only; returns the lanes where an event fired.
+    pub(crate) fn events_at_lanes<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        t: f64,
+        ev_time: &[[f64; W]],
+        fired: &mut [[bool; W]],
+        at_start: bool,
+        mask: [bool; W],
+    ) -> [bool; W] {
+        let mut lanes_fired = [false; W];
         if self.events.is_empty() {
-            return false;
+            return lanes_fired;
         }
         let mut any = false;
         let mut due: Vec<[bool; W]> = vec![[false; W]; self.events.len()];
@@ -489,15 +545,16 @@ impl Compiled {
                 } else {
                     ev.kind == TriggerKind::Rising && te == t
                 };
-                if fire && !fired[e][q] {
+                if fire && mask[q] && !fired[e][q] {
                     due[e][q] = true;
                     fired[e][q] = true;
+                    lanes_fired[q] = true;
                     any = true;
                 }
             }
         }
         if !any {
-            return false;
+            return lanes_fired;
         }
         // values of every due event from the state before any of them (use values from trigger time)
         let mut vals: Vec<Vec<[f64; W]>> = Vec::new();
@@ -517,8 +574,7 @@ impl Compiled {
             }
         }
         self.refresh(w);
-        let _ = &self.events.iter().map(|e| &e.id).count();
-        true
+        lanes_fired
     }
 }
 
