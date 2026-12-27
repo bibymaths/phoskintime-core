@@ -503,3 +503,12 @@ problem's nominal parameters.
     methods reach a state within the rest state's precision (`1e-4 tol + 1e-12 |y|`) of it; `fixed_point` bits
     unchanged (`golden_bits`, the newton_paths hashes).
   - Then G1 steady_state_all is rerun in full with the new default; the run on `9a30169` stays recorded.
+- **SBML Level 2 reader** (`pkt-sbml`, Levels 2 versions 1-5 into the same core model; for R-PB), fixed before code:
+  - E: every Level 3 input reads exactly as before (the reader's output hash on every SBML Test Suite 3.5.0 L3
+    file, fixture, and the benchmark problems' L3 models); Level 2 inputs, refused today, are new.
+  - N: every Test Suite case with an L2 file that the reader takes: trajectories of the core model against
+    libroadrunner on that L2 file at G1's rule, on the variables the case's settings list (the suite's rule, as
+    R-X1); the same case's L2 and L3 files give the same core model where both are read (canonical comparison, ids
+    and math equal), else the difference is listed.
+  - Refusals name the L2 feature (counted); never a silently wrong model.
+  - Then R-PB is run on every benchmark problem whose model is L2, through this route, v1 and v2.
