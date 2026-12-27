@@ -384,8 +384,8 @@ fn emit(ins: &[Ins], private: &[u32], w: usize, calls: &mut dyn Iterator<Item = 
         if !native(i.op) {
             // the interpreter reads the file and the call clobbers every vector register: store the dirty values
             // still read (by this call or later), then forget the cache
-            for j in 0..NCACHE {
-                if let Some(s) = c.slots[j].take() {
+            for (j, slot) in c.slots.iter_mut().enumerate() {
+                if let Some(s) = slot.take() {
                     if s.dirty && u.read_from(s.reg, k) {
                         a.store(CACHE0 + j as u8, off(s.reg, s.g, w));
                     }
