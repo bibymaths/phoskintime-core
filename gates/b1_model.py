@@ -12,7 +12,7 @@ Parts:
   ``values`` (assignments, reaction rates) at the reference trajectory's points and ``simulate`` with a ``y0``
   override at the G1 rule; ``state_jacobian`` against ``getFullJacobian`` per column at 1e-5 relative;
 - ``batch`` (E and timing): ``Model.simulate_batch`` of each G1 default-start job against ``pktcore-run``, bit for
-  bit, and both wall times as measured (``--repeats`` runs per side; run under ``taskset`` on one CPU).
+  bit, and both wall times as measured (``--repeats`` runs per side, one by default: the 1060-state job takes tens of minutes a run; run under ``taskset`` on one CPU).
 
 Reads the exports in place; writes counts and worst fractions only.
 
@@ -30,6 +30,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -51,29 +52,35 @@ def bits(a) -> bytes:
 
 # ------------------------------------------------------------------------------------------------------------- E
 
-def e_sim(g1: Path, core_run: Path) -> dict:
+def e_sim_job(job_path: Path, core_run: Path) -> tuple:
+    job = json.loads(job_path.read_text())
+    out = json.loads(subprocess.run([str(core_run), str(job_path)], check=True, capture_output=True, text=True).stdout)
+    results = {r["name"]: r for r in out["results"]}
+    model = Model.from_json(Path(job["model"]).read_text())
+    same, bad = 0, []
+    for case in job["cases"]:
+        r = results[case["name"]]
+        y = model.simulate(case["times"], constants=case.get("constants"), changes=case.get("changes", []),
+                           selections=case["selections"])
+        if r["ok"] and y.shape == np.shape(r["values"]) and bits(y) == bits(r["values"]):
+            same += 1
+        else:
+            bad.append(case["name"])
+    name = job_path.parent.name
+    print(f"e_sim  {name:32} {same}/{len(job['cases'])}", flush=True)
+    core = {k: out[k] for k in ("isa", "jit", "method", "lanes", "rtol", "atol", "core_version")}
+    return name, {"cases": len(job["cases"]), "same": same, "differ": bad[:10]}, core
+
+
+def e_sim(g1: Path, core_run: Path, jobs: int) -> dict:
+    """``jobs`` mechanisms at a time (the module releases the GIL; each comparison is one set alone)."""
     rec = {"mechanisms": {}, "cases": 0, "same": 0}
-    for job_path in sorted(g1.glob("*/job.json")):
-        job = json.loads(job_path.read_text())
-        out = json.loads(subprocess.run([str(core_run), str(job_path)], check=True, capture_output=True,
-                                        text=True).stdout)
-        results = {r["name"]: r for r in out["results"]}
-        model = Model.from_json(Path(job["model"]).read_text())
-        same, bad = 0, []
-        for case in job["cases"]:
-            r = results[case["name"]]
-            y = model.simulate(case["times"], constants=case.get("constants"), changes=case.get("changes", []),
-                               selections=case["selections"])
-            if r["ok"] and y.shape == np.shape(r["values"]) and bits(y) == bits(r["values"]):
-                same += 1
-            else:
-                bad.append(case["name"])
-        name = job_path.parent.name
-        rec["mechanisms"][name] = {"cases": len(job["cases"]), "same": same, "differ": bad[:10]}
-        rec["cases"] += len(job["cases"])
-        rec["same"] += same
-        rec["core"] = {k: out[k] for k in ("isa", "jit", "method", "lanes", "rtol", "atol", "core_version")}
-        print(f"e_sim  {name:32} {same}/{len(job['cases'])}", flush=True)
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        for name, row, core in pool.map(lambda p: e_sim_job(p, core_run), sorted(g1.glob("*/job.json"))):
+            rec["mechanisms"][name] = row
+            rec["cases"] += row["cases"]
+            rec["same"] += row["same"]
+            rec["core"] = core
     rec["status"] = "pass" if rec["cases"] == rec["same"] and len(rec["mechanisms"]) == 25 else "fail"
     return rec
 
@@ -409,7 +416,8 @@ def main() -> int:
     ap.add_argument("--bin", required=True, help="pktcore-run")
     ap.add_argument("--out", default=str(ROOT / "gates" / "results" / "b1_model.json"))
     ap.add_argument("--parts", nargs="*", default=["e_sim", "e_sbml", "n", "batch"])
-    ap.add_argument("--repeats", type=int, default=5, help="timed runs per side (part batch)")
+    ap.add_argument("--repeats", type=int, default=1, help="timed runs per side (part batch)")
+    ap.add_argument("--jobs", type=int, default=1, help="mechanisms at a time (part e_sim)")
     a = ap.parse_args()
     g1, core_run = Path(a.g1).resolve(), Path(a.bin).resolve()
     record = {
@@ -422,7 +430,7 @@ def main() -> int:
         "core_module_version": _core.__version__, "jit": _core.jit_enabled(),
     }
     if "e_sim" in a.parts:
-        record["e_sim"] = e_sim(g1, core_run)
+        record["e_sim"] = e_sim(g1, core_run, a.jobs)
     if "e_sbml" in a.parts:
         record["e_sbml"] = e_sbml(g1)
     if "n" in a.parts:
