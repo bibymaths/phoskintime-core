@@ -319,6 +319,9 @@ def n_case(label: str, sbml: str, core_json: str, before: dict, timed: list, tim
         return c
 
     point = Point(edited(sbml, before, None), states)
+    # getFullJacobian fails on a species that has an initial assignment (roadrunner cannot set it), so its reference
+    # reads the same ODE with each state's initial value given as the number instead; the rates do not depend on it
+    jac_point = Point(edited(sbml, before, dict(zip(states, map(float, ys[0])))), states)
     f_core, f_ref, v_core, v_ref = [], [], [], []
     jac_at = {0, len(times) // 3, len(times) - 1}
     for k, (t, y) in enumerate(zip(times, ys)):
@@ -329,8 +332,8 @@ def n_case(label: str, sbml: str, core_json: str, before: dict, timed: list, tim
         v_core.append(model.values(t, y, symbols, constants=c))
         v_ref.append(point.values(symbols))
         if k in jac_at:
-            point.at(t, y, c)
-            worst["jacobian"].jacobian(model.state_jacobian(t, y, constants=c), point.jacobian(), states,
+            jac_point.at(t, y, c)
+            worst["jacobian"].jacobian(model.state_jacobian(t, y, constants=c), jac_point.jacobian(), states,
                                        f"{label} t={t}")
     worst["rhs"].trajectories(np.array(f_core), np.array(f_ref), states, label)
     worst["values"].trajectories(np.array(v_core), np.array(v_ref), symbols, label)
