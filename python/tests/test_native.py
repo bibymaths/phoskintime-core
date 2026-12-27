@@ -363,8 +363,8 @@ def test_errors_raise_with_the_cores_messages(decay, decay_doc, tmp_path):
         decay.residuals(x, method="rk99")
     with pytest.raises(_core.InputError, match="unknown optimizer 'newton'"):
         decay.fit([x], optimizer="newton")
-    with pytest.raises(_core.InputError, match="unknown ptrf_structure 'sparse'"):
-        decay.fit([x], ptrf_structure="sparse")
+    with pytest.raises(_core.InputError, match="unknown ptrf_structure 'banded'"):
+        decay.fit([x], ptrf_structure="banded")
     with pytest.raises(_core.InputError, match="start 0 has 2 values"):
         decay.fit([x[:2]])
     with pytest.raises(_core.InputError, match="held index 5"):

@@ -82,7 +82,7 @@ fn unknown_names_and_bad_tolerances_are_input_errors() {
     input(SimArgs { newton_tol: Some(0.0), ..Default::default() }.options().unwrap_err(), "newton_tol");
     input(SimArgs { newton_tol: Some(f64::NAN), ..Default::default() }.options().unwrap_err(), "newton_tol");
     input(FitArgs { optimizer: Some("newton".into()), ..Default::default() }.options().unwrap_err(), "newton");
-    input(FitArgs { ptrf_structure: Some("sparse".into()), ..Default::default() }.options().unwrap_err(), "sparse");
+    input(FitArgs { ptrf_structure: Some("banded".into()), ..Default::default() }.options().unwrap_err(), "banded");
     input(FitArgs { gtol: Some(-1.0), ..Default::default() }.options().unwrap_err(), "gtol");
     input(FitArgs { xtol: Some(f64::NAN), ..Default::default() }.options().unwrap_err(), "xtol");
     let (p, _) = problem();
