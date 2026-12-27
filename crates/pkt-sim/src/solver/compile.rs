@@ -48,10 +48,38 @@ pub(crate) fn range_of(cols: &[Vec<(usize, f64)>], comp: &[usize]) -> (Vec<f64>,
         Err(_) => return (identity(n), n, vec![]),
     };
     let uf = full.U();
-    let mut null = vec![0.0; n * (n - r)];
+    let m = n - r;
+    let mut null = vec![0.0; n * m];
     for j in r..n {
         for i in 0..n {
             null[(j - r) * n + i] = uf[(i, j)];
+        }
+    }
+    // the laws' supports exact: an entry at the rounding of the decomposition (1e-16 on a state outside every law)
+    // is set to 0, then the basis orthonormalised again (modified Gram-Schmidt, twice; it keeps the zeros). Without
+    // that, W^T y reads states the laws do not hold, and keeping it constant moves the true totals by 1e-16 times
+    // the change of those states (3.8e-7 on kinase_complex, whose free substrates reach 1e9)
+    for k in 0..m {
+        let col = &mut null[k * n..(k + 1) * n];
+        let big = col.iter().fold(0.0f64, |a, v| a.max(v.abs()));
+        for v in col.iter_mut() {
+            if v.abs() <= 1e-12 * big {
+                *v = 0.0;
+            }
+        }
+    }
+    for _ in 0..2 {
+        for k in 0..m {
+            for l in 0..k {
+                let d: f64 = (0..n).map(|i| null[k * n + i] * null[l * n + i]).sum();
+                for i in 0..n {
+                    null[k * n + i] -= d * null[l * n + i];
+                }
+            }
+            let nn = (0..n).map(|i| null[k * n + i] * null[k * n + i]).sum::<f64>().sqrt();
+            for i in 0..n {
+                null[k * n + i] /= nn;
+            }
         }
     }
     (basis, r, null)

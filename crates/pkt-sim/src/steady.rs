@@ -79,6 +79,9 @@ impl Compiled {
             // Newton steps taken after the residual met `stop_tol` (at most `POLISH`)
             let mut polish = [0usize; W];
             let mut border = (blk.range_rank < n).then(|| Border::<W>::new(self, bi, w));
+            if std::env::var_os("PKTCORE_DEBUG_STEADY_Y").is_some() {
+                eprintln!("Y0 block {bi} states {:?} y {:?}", blk.states, (0..n).map(|i| w.r[blk.sreg[i] as usize][0]).collect::<Vec<_>>());
+            }
             let mut it = 0;
             loop {
                 // f and J at the current states
@@ -100,6 +103,15 @@ impl Compiled {
                         }
                     }
                     fnorm[q] = if m.is_nan() { f64::INFINITY } else { m };
+                }
+                if it == 0 && std::env::var_os("PKTCORE_DEBUG_STEADY_Y").is_some() {
+                    if let Some(b) = border.as_ref() {
+                        for k in 0..b.m {
+                            let t: f64 = (0..n).map(|i| blk.null_basis[k * n + i] * w.r[blk.freg[i] as usize][0]).sum();
+                            let fm = (0..n).map(|i| w.r[blk.freg[i] as usize][0].abs()).fold(0.0, f64::max);
+                            eprintln!("law {k}: W^T f {t:e}, max |f| {fm:e}, w {:?}", &blk.null_basis[k * n..(k + 1) * n]);
+                        }
+                    }
                 }
                 if done.iter().all(|&d| d) || it >= MAX_ITER {
                     break;
@@ -208,8 +220,14 @@ impl Compiled {
                 }
             }
             iters += it;
+            if std::env::var_os("PKTCORE_DEBUG_STEADY_Y").is_some() {
+                eprintln!("Y1 block {bi} states {:?} y {:?}", blk.states, (0..n).map(|i| w.r[blk.sreg[i] as usize][0]).collect::<Vec<_>>());
+            }
             if std::env::var_os("PKTCORE_DEBUG_STEADY").is_some() {
                 eprintln!("block {bi} n {n}: {it} iterations, |f| {:?}, h {:?}, done {:?}", fnorm, h, done);
+                if let Some(b) = border.as_ref() {
+                    eprintln!("block {bi}: totals drift {:?} totals {:?}", b.drift(self, bi, w), b.totals);
+                }
             }
             // stability of the block (exact Jacobian at the final point; conservation-reduced)
             if n > EIGEN_MAX_STATES {
@@ -707,6 +725,20 @@ impl<const W: usize> Border<W> {
             })
             .collect();
         Border { m, dense, piv, rhs, vals, col, totals }
+    }
+
+    /// max_k |W_k^T y - totals_k| per lane, at the block's states in the registers
+    fn drift(&self, c: &Compiled, bi: usize, w: &Work<W>) -> [f64; W] {
+        let blk = &c.blocks[bi];
+        let n = blk.states.len();
+        let mut out = [0.0f64; W];
+        for k in 0..self.m {
+            for q in 0..W {
+                let t: f64 = (0..n).map(|i| blk.null_basis[k * n + i] * w.r[blk.sreg[i] as usize][q]).sum();
+                out[q] = out[q].max((t - self.totals[k][q]).abs());
+            }
+        }
+        out
     }
 
     /// `y <- y - W (W^T y - totals)` on the block's states in the registers, for the lanes in `lanes`.
