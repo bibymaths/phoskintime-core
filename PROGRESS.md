@@ -706,4 +706,8 @@ Driver `runs/gates_38c7890.sh` (ignored); results under `runs/g23/38c7890_*`, `r
   k1 and k1 combinatorial (every start); pkt-sim 86 tests pass. Files `runs/exp/seedimg/`.
 - Not done, by the stop rule of 2026-12-26 (two register-layout misses in a row): the compact register layout of
   the 8-lane tangent tapes that the plan listed.
-- G4 in the G4 import step: 0.60 s of the core's 13.1 s (4.6%), Python + libsbml.
+- G4 rerun at `e92e3ad`: pass, **4.22×** (median 12.82 s vs 54.15 s, rounds 4.19–4.25), was 4.11×. Of the core's
+  12.82 s the PEtab import (Python, libsbml) is 0.59 s (4.6%).
+- Measured, not done (below 2% on tf): the broadcast stage's `eval_at` runs the whole value tape, of which tf's
+  stage reads 786 of 1008 instructions (k1s10 138 of 368, k1 203 of 748): a pruned tape would save about 1% on tf,
+  more on the k1 problems (not measured).
