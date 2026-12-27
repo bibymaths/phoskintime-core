@@ -689,6 +689,7 @@ def document(result):
         f"{result['reference']['petab']} formulas and likelihood.",
         f"- Core: commit `{result['core_commit']}`, rtol = atol = 1e-10, at the nominal parameters.",
         "- Rules and outcomes: ACCEPTANCE.md, R-PB. Result file: `gates/results/petab_benchmarks.json`.",
+        "- Harness review: R-PB asks for it before the first run; these results were made before that review.",
         "- Commands:",
         "",
         "      cargo build --release -p pkt-cli --bin pktcore-fit",
