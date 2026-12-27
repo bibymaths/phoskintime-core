@@ -21,7 +21,7 @@
    "status": "pass"
   },
   "failed_solve": {
-   "status": "fail"
+   "status": "pass"
   }
  },
  "parts": {
@@ -7134,8 +7134,8 @@
    "part": "failed_solve",
    "command": "python -I gates/g5_robustness.py failed_solve --work <work> --bin-dir <bin>",
    "bin": {
-    "pktcore": "73e0814ead3f9fb7",
-    "pktcore-run": "6df0e6939b50f485"
+    "pktcore": "a6e16eff09b1d668",
+    "pktcore-run": "44e9e9ae31f4cf9a"
    },
    "problem": "invented: X' = k X^2 (fails past t = 1/k), data t = 1..4, k in [1e-3, 10]",
    "checks": {
@@ -7229,8 +7229,8 @@
      "fit_blm": {
       "exit": 0,
       "failing_start": {
-       "status": "converged",
-       "converged": true,
+       "status": "failed",
+       "converged": false,
        "cost": null,
        "failed_simulations": 1,
        "in_unconverged": true,
@@ -7246,14 +7246,14 @@
        "3": 0
       },
       "status_per_start": {
-       "0": "converged",
+       "0": "failed",
        "1": "failed",
        "2": "failed",
        "3": "failed"
       },
       "optima_exercised": false,
-      "failing_start_reported_not_scored": false,
-      "ok": false
+      "failing_start_reported_not_scored": true,
+      "ok": true
      },
      "fit_lbfgsb": {
       "exit": 0,
@@ -7445,8 +7445,8 @@
      "fit_blm": {
       "exit": 0,
       "failing_start": {
-       "status": "converged",
-       "converged": true,
+       "status": "failed",
+       "converged": false,
        "cost": null,
        "failed_simulations": 1,
        "in_unconverged": true,
@@ -7462,14 +7462,14 @@
        "3": 0
       },
       "status_per_start": {
-       "0": "converged",
+       "0": "failed",
        "1": "failed",
        "2": "failed",
        "3": "failed"
       },
       "optima_exercised": false,
-      "failing_start_reported_not_scored": false,
-      "ok": false
+      "failing_start_reported_not_scored": true,
+      "ok": true
      },
      "fit_lbfgsb": {
       "exit": 0,
@@ -7572,7 +7572,450 @@
      }
     }
    },
-   "status": "fail"
+   "status": "pass",
+   "earlier": {
+    "status": "fail",
+    "bin": {
+     "pktcore": "73e0814ead3f9fb7",
+     "pktcore-run": "6df0e6939b50f485"
+    },
+    "binaries": "3b7f4d2",
+    "checks": {
+     "f64x4": {
+      "eval_failing_x": {
+       "exit": 101,
+       "error_named": true,
+       "cost_printed": false,
+       "ok": true
+      },
+      "eval_good_x_control": {
+       "exit": 0,
+       "cost_printed": true,
+       "ok": true
+      },
+      "jaccheck_failing_x": {
+       "exit": 101,
+       "error_named": true,
+       "verdict_printed": false,
+       "ok": true
+      },
+      "timing_failing_x": {
+       "exit": 0,
+       "cost": null,
+       "eval_error_reported": true,
+       "jacobian_errors_reported": true,
+       "ok": true
+      },
+      "fit_ptrf": {
+       "exit": 0,
+       "failing_start": {
+        "status": "failed",
+        "converged": false,
+        "cost": null,
+        "failed_simulations": 1,
+        "in_unconverged": true,
+        "in_optima": false
+       },
+       "optima": 1,
+       "optima_cost_is_a_successful_eval": [
+        true
+       ],
+       "starts_without_cost_in_an_optimum": [],
+       "failed_simulations_per_start": {
+        "0": 1,
+        "1": 3,
+        "2": 3,
+        "3": 0
+       },
+       "status_per_start": {
+        "0": "failed",
+        "1": "xtol",
+        "2": "xtol",
+        "3": "converged"
+       },
+       "optima_exercised": true,
+       "failing_start_reported_not_scored": true,
+       "ok": true
+      },
+      "fit_trf": {
+       "exit": 0,
+       "failing_start": {
+        "status": "failed",
+        "converged": false,
+        "cost": null,
+        "failed_simulations": 1,
+        "in_unconverged": true,
+        "in_optima": false
+       },
+       "optima": 1,
+       "optima_cost_is_a_successful_eval": [
+        true
+       ],
+       "starts_without_cost_in_an_optimum": [],
+       "failed_simulations_per_start": {
+        "0": 1,
+        "1": 3,
+        "2": 3,
+        "3": 0
+       },
+       "status_per_start": {
+        "0": "failed",
+        "1": "converged",
+        "2": "converged",
+        "3": "converged"
+       },
+       "optima_exercised": true,
+       "failing_start_reported_not_scored": true,
+       "ok": true
+      },
+      "fit_blm": {
+       "exit": 0,
+       "failing_start": {
+        "status": "converged",
+        "converged": true,
+        "cost": null,
+        "failed_simulations": 1,
+        "in_unconverged": true,
+        "in_optima": false
+       },
+       "optima": 0,
+       "optima_cost_is_a_successful_eval": [],
+       "starts_without_cost_in_an_optimum": [],
+       "failed_simulations_per_start": {
+        "0": 1,
+        "1": 9,
+        "2": 6,
+        "3": 0
+       },
+       "status_per_start": {
+        "0": "converged",
+        "1": "failed",
+        "2": "failed",
+        "3": "failed"
+       },
+       "optima_exercised": false,
+       "failing_start_reported_not_scored": false,
+       "ok": false
+      },
+      "fit_lbfgsb": {
+       "exit": 0,
+       "failing_start": {
+        "status": "failed",
+        "converged": false,
+        "cost": null,
+        "failed_simulations": 1,
+        "in_unconverged": true,
+        "in_optima": false
+       },
+       "optima": 1,
+       "optima_cost_is_a_successful_eval": [
+        true
+       ],
+       "starts_without_cost_in_an_optimum": [],
+       "failed_simulations_per_start": {
+        "0": 1,
+        "1": 20,
+        "2": 20,
+        "3": 54
+       },
+       "status_per_start": {
+        "0": "failed",
+        "1": "failed",
+        "2": "failed",
+        "3": "converged"
+       },
+       "optima_exercised": true,
+       "failing_start_reported_not_scored": true,
+       "ok": true
+      },
+      "fit_tnc": {
+       "exit": 0,
+       "failing_start": {
+        "status": "failed",
+        "converged": false,
+        "cost": null,
+        "failed_simulations": 1,
+        "in_unconverged": true,
+        "in_optima": false
+       },
+       "optima": 0,
+       "optima_cost_is_a_successful_eval": [],
+       "starts_without_cost_in_an_optimum": [],
+       "failed_simulations_per_start": {
+        "0": 1,
+        "1": 2,
+        "2": 4,
+        "3": 0
+       },
+       "status_per_start": {
+        "0": "failed",
+        "1": "failed",
+        "2": "failed",
+        "3": "failed"
+       },
+       "optima_exercised": false,
+       "failing_start_reported_not_scored": true,
+       "ok": true
+      },
+      "library": {
+       "sobol": {
+        "samples": 12,
+        "failed": 5,
+        "failed_are_nan": true,
+        "indices_nan_when_a_sample_failed": true
+       },
+       "morris": {
+        "samples": 8,
+        "failed": 4,
+        "failed_are_nan": true,
+        "effects_finite": 0
+       },
+       "bands": {
+        "samples": 32,
+        "failed": 0,
+        "failed_are_nan": true
+       },
+       "profile": {
+        "points": 4,
+        "refits_failed": 0,
+        "points_all_failed": 0,
+        "failed_point_with_a_number": 0,
+        "stopped": [
+         [
+          0,
+          false,
+          "Crossed"
+         ],
+         [
+          0,
+          true,
+          "Crossed"
+         ]
+        ]
+       },
+       "failures_seen": 9,
+       "ok": true
+      }
+     },
+     "scalar": {
+      "eval_failing_x": {
+       "exit": 101,
+       "error_named": true,
+       "cost_printed": false,
+       "ok": true
+      },
+      "eval_good_x_control": {
+       "exit": 0,
+       "cost_printed": true,
+       "ok": true
+      },
+      "jaccheck_failing_x": {
+       "exit": 101,
+       "error_named": true,
+       "verdict_printed": false,
+       "ok": true
+      },
+      "timing_failing_x": {
+       "exit": 0,
+       "cost": null,
+       "eval_error_reported": true,
+       "jacobian_errors_reported": true,
+       "ok": true
+      },
+      "fit_ptrf": {
+       "exit": 0,
+       "failing_start": {
+        "status": "failed",
+        "converged": false,
+        "cost": null,
+        "failed_simulations": 1,
+        "in_unconverged": true,
+        "in_optima": false
+       },
+       "optima": 1,
+       "optima_cost_is_a_successful_eval": [
+        true
+       ],
+       "starts_without_cost_in_an_optimum": [],
+       "failed_simulations_per_start": {
+        "0": 1,
+        "1": 3,
+        "2": 3,
+        "3": 0
+       },
+       "status_per_start": {
+        "0": "failed",
+        "1": "xtol",
+        "2": "xtol",
+        "3": "converged"
+       },
+       "optima_exercised": true,
+       "failing_start_reported_not_scored": true,
+       "ok": true
+      },
+      "fit_trf": {
+       "exit": 0,
+       "failing_start": {
+        "status": "failed",
+        "converged": false,
+        "cost": null,
+        "failed_simulations": 1,
+        "in_unconverged": true,
+        "in_optima": false
+       },
+       "optima": 1,
+       "optima_cost_is_a_successful_eval": [
+        true
+       ],
+       "starts_without_cost_in_an_optimum": [],
+       "failed_simulations_per_start": {
+        "0": 1,
+        "1": 3,
+        "2": 3,
+        "3": 0
+       },
+       "status_per_start": {
+        "0": "failed",
+        "1": "converged",
+        "2": "converged",
+        "3": "converged"
+       },
+       "optima_exercised": true,
+       "failing_start_reported_not_scored": true,
+       "ok": true
+      },
+      "fit_blm": {
+       "exit": 0,
+       "failing_start": {
+        "status": "converged",
+        "converged": true,
+        "cost": null,
+        "failed_simulations": 1,
+        "in_unconverged": true,
+        "in_optima": false
+       },
+       "optima": 0,
+       "optima_cost_is_a_successful_eval": [],
+       "starts_without_cost_in_an_optimum": [],
+       "failed_simulations_per_start": {
+        "0": 1,
+        "1": 9,
+        "2": 6,
+        "3": 0
+       },
+       "status_per_start": {
+        "0": "converged",
+        "1": "failed",
+        "2": "failed",
+        "3": "failed"
+       },
+       "optima_exercised": false,
+       "failing_start_reported_not_scored": false,
+       "ok": false
+      },
+      "fit_lbfgsb": {
+       "exit": 0,
+       "failing_start": {
+        "status": "failed",
+        "converged": false,
+        "cost": null,
+        "failed_simulations": 1,
+        "in_unconverged": true,
+        "in_optima": false
+       },
+       "optima": 1,
+       "optima_cost_is_a_successful_eval": [
+        true
+       ],
+       "starts_without_cost_in_an_optimum": [],
+       "failed_simulations_per_start": {
+        "0": 1,
+        "1": 20,
+        "2": 20,
+        "3": 54
+       },
+       "status_per_start": {
+        "0": "failed",
+        "1": "failed",
+        "2": "failed",
+        "3": "converged"
+       },
+       "optima_exercised": true,
+       "failing_start_reported_not_scored": true,
+       "ok": true
+      },
+      "fit_tnc": {
+       "exit": 0,
+       "failing_start": {
+        "status": "failed",
+        "converged": false,
+        "cost": null,
+        "failed_simulations": 1,
+        "in_unconverged": true,
+        "in_optima": false
+       },
+       "optima": 0,
+       "optima_cost_is_a_successful_eval": [],
+       "starts_without_cost_in_an_optimum": [],
+       "failed_simulations_per_start": {
+        "0": 1,
+        "1": 2,
+        "2": 4,
+        "3": 0
+       },
+       "status_per_start": {
+        "0": "failed",
+        "1": "failed",
+        "2": "failed",
+        "3": "failed"
+       },
+       "optima_exercised": false,
+       "failing_start_reported_not_scored": true,
+       "ok": true
+      },
+      "library": {
+       "sobol": {
+        "samples": 12,
+        "failed": 5,
+        "failed_are_nan": true,
+        "indices_nan_when_a_sample_failed": true
+       },
+       "morris": {
+        "samples": 8,
+        "failed": 4,
+        "failed_are_nan": true,
+        "effects_finite": 0
+       },
+       "bands": {
+        "samples": 32,
+        "failed": 0,
+        "failed_are_nan": true
+       },
+       "profile": {
+        "points": 4,
+        "refits_failed": 0,
+        "points_all_failed": 0,
+        "failed_point_with_a_number": 0,
+        "stopped": [
+         [
+          0,
+          false,
+          "Crossed"
+         ],
+         [
+          0,
+          true,
+          "Crossed"
+         ]
+        ]
+       },
+       "failures_seen": 9,
+       "ok": true
+      }
+     }
+    }
+   },
+   "note": "rerun 2026-12-27 on e92e3ad, after the fix of 99ebbb2 (a start whose final point cannot be evaluated is failed, every optimizer); the other sub-checks are not rerun"
   }
  }
 }
