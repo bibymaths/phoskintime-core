@@ -15,12 +15,18 @@
 //!   interpreter itself on that one instruction (`lanes::eval_unchecked`), so its bits are the interpreter's by
 //!   construction.
 //!
-//! No value is kept in a register between tape instructions: every operand is loaded and every result stored, so a
-//! read after a write sees the new value as in the sequential interpreter, and a destination that is also an
-//! operand is read before it is written (per group of lanes, which are disjoint memory).
+//! Values are kept in `ymm4` to `ymm15` between tape instructions (a cache per group of lanes, `Cache`: what is
+//! read again before the next call stays, the value read the latest is replaced): an operand the cache holds is
+//! read from its register, which holds the bits of the file (or, for an unstored private temporary, the bits the
+//! interpreter stores), so every operation, its order and its operands' bits are the interpreter's; only loads go.
+//! Every result is stored, as by the interpreter, except a private temporary of the tape (`Tape::with_private`:
+//! written once, read only after, read by nothing after the tape): it is stored only where a later read needs the
+//! file (its register is replaced first, or a call reads it, or it is read after a call). A destination that is
+//! also an operand is read before it is written (per group of lanes, which are disjoint memory); a write drops the
+//! old value from the cache; a call stores what it needs and clears the cache (it clobbers every vector register).
 //!
-//! Registers used: `rbx` (callee-saved: pushed and popped) holds `r`; `ymm0` to `ymm3`; `rdi`, `rsi`, `rax` for the
-//! calls. The System V calling convention is used on every OS (`extern "sysv64"`), so every vector register is
+//! Registers used: `rbx` (callee-saved: pushed and popped) holds `r`; `ymm0` to `ymm3` scratch, `ymm4` to `ymm15`
+//! the cache; `rdi`, `rsi`, `rax` for the calls. The System V calling convention is used on every OS (`extern "sysv64"`), so every vector register is
 //! caller-saved; `vzeroupper` before each call and before returning. Constants (-0.0, its complement, 1.0, 0.0,
 //! NaN; 32 bytes each) follow the code and are read RIP-relative.
 
@@ -519,8 +525,10 @@ fn emit_one(a: &mut Asm, c: &mut Cache, u: &Uses, k: usize, i: &Ins, g: usize, w
     // the destination: a cache slot if its value is read again soon, else ymm0
     let nd = u.next_cached(i.d, k);
     let slot = c.take(a, u, k, nd, &pin, w);
-    let y = slot.map_or(0, |j| CACHE0 + j as u8);
+    let mut y = slot.map_or(0, |j| CACHE0 + j as u8);
     match plan {
+        // a cached value copied to a register not kept in the cache: stored from its own register
+        Plan::Copy(Rm::Reg(x)) if slot.is_none() => y = x,
         Plan::Copy(s) => a.load(y, s),
         Plan::Bin(op, x, s) => a.op(op, y, x, s),
         Plan::Unary(op, x, kk) => a.op(op, y, x, Rm::Konst(kk)),
