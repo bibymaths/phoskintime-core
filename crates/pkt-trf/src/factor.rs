@@ -268,7 +268,9 @@ impl AugFactor {
             self.check(jac, d, diag_h, f, true)?;
             return self.dense(jac, d, diag_h, f);
         }
-        if self.structure == Structure::Sparse {
+        let sparse_first = self.structure == Structure::Sparse
+            || self.structure == Structure::Auto && self.n >= crate::sparse::SPARSE_MIN_N;
+        if sparse_first {
             self.check(jac, d, diag_h, f, true)?;
             let (m, n, aug) = (self.m, self.n, self.augmented);
             let sp = self.sp.get_or_insert_with(|| Box::new(SparseFactor::new(m, n, aug)));
@@ -277,7 +279,10 @@ impl AugFactor {
                 self.sparse = true;
                 return Ok(());
             }
-            return self.dense(jac, d, diag_h, f);
+            if self.structure == Structure::Sparse {
+                return self.dense(jac, d, diag_h, f);
+            }
+            // `auto`: on to the block structure or the dense path
         }
         if self.structure == Structure::Auto && self.n < crate::block::AUTO_MIN_N {
             // too small to be worth it whatever the structure: skip the detection

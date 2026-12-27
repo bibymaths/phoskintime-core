@@ -29,11 +29,11 @@
 //! for SciPy). Its statuses: SciPy's 1 (gtol), 2 (ftol), 4 (ftol and xtol) are `converged`, 3 (xtol) is `xtol`, 0
 //! (evaluation budget) and the iteration cap are `limit`, a failed Jacobian or factorisation is `failed`. Its G3:
 //! 7 of 8 data sets, basin's TRF 8 of 8 (`GATES.md`); the owner chose it as the default with that result.
-//! [`FitOptions::ptrf_structure`] chooses its factorisation of the trust-region model: `auto` (default) factors a
-//! block-angular Jacobian (per-protein blocks of local parameters plus a few shared ones) on its structure, with the
+//! [`FitOptions::ptrf_structure`] chooses its factorisation of the trust-region model: `auto` (default) factors
+//! from 256 parameters with the sparse QR below (owner 2026-12-27), else a block-angular Jacobian (per-protein blocks of local parameters plus a few shared ones) on its structure, with the
 //! same subproblem solutions up to rounding, and the dense QR + SVD otherwise; `dense` always the latter; `sparse`
 //! faer's sparse QR of the whole scaled Jacobian (SciPy's subproblem on its `R`, up to rounding; for large sparse
-//! problems, an option). Its termination string ends with the counts of the factorisations (sparse ones when any).
+//! problems). Its termination string ends with the counts of the factorisations (sparse ones when any).
 //!
 //! Other basin optimizers on the same bounded problem ([`Optimizer`], for benchmarks): bounded Levenberg–Marquardt
 //! (residuals and Jacobian; `gtol` its scaled-gradient test), and L-BFGS-B and TNC on the cost ½Σr² with gradient

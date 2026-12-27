@@ -265,3 +265,26 @@ fn whole_runs_match_dense() {
     println!("{runs} runs, {nsparse} sparse factorisations; worst cost rel {:.1e}, x {:.1e} of its tolerance", worst.0, worst.1);
     assert!(nsparse > 0);
 }
+
+/// `auto` takes the sparse path from `SPARSE_MIN_N` parameters and keeps the earlier choice below.
+#[test]
+fn auto_uses_sparse_from_threshold() {
+    let n_min = pkt_trf::sparse::SPARSE_MIN_N;
+    for (n, want) in [(n_min - 1, false), (n_min, true)] {
+        let mut r = Rng(n as u64);
+        let m = 2 * n;
+        let mut c = linear(n as u64, 1, 4, 4, 0, Special::None);
+        c.m = m;
+        c.d = (0..n).map(|_| 0.5 + r.u()).collect();
+        c.diag = (0..n).map(|_| r.u()).collect();
+        c.j = vec![0.0; m * n];
+        for i in 0..m {
+            c.j[i * n + (i % n)] = 1.0 + r.u();
+            c.j[i * n + ((i * 7 + 3) % n)] += r.s();
+        }
+        c.f = (0..m).map(|_| r.s()).collect();
+        let mut fac = AugFactor::with_structure(m, n, true, Structure::Auto);
+        fac.factor(&c.j, &c.d, Some(&c.diag), &c.f).unwrap();
+        assert_eq!(fac.is_sparse(), want, "n {n}");
+    }
+}

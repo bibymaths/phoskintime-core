@@ -151,9 +151,10 @@ impl Default for Options {
 /// How the trust-region model is factored each outer iteration ([`factor`], [`block`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Structure {
-    /// on the block-angular structure of `J`'s exact zeros when it is worth it (at least [`block::AUTO_MIN_N`]
-    /// parameters, two blocks, a flop estimate below a quarter of the dense one) and full rank is certain; else
-    /// dense
+    /// from [`sparse::SPARSE_MIN_N`] parameters on the sparse QR when full rank is certain ([`Structure::Sparse`];
+    /// owner 2026-12-27); otherwise on the block-angular structure of `J`'s exact zeros when it is worth it (at
+    /// least [`block::AUTO_MIN_N`] parameters, two blocks, a flop estimate below a quarter of the dense one) and
+    /// full rank is certain; else dense
     #[default]
     Auto,
     /// always dense (the QR of `J_aug` and the SVD of `R`)

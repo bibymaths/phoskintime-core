@@ -886,3 +886,7 @@ Every draw classified by script (`gates/g1_steady_diag.py` on the branch; output
   unit of its rate terms, against the absolute 1e-8; the Newton step there is below one ulp of the state; the rule
   is kept, so it is a fail). kinase_complex's worst relative difference 0.95 is at values under the absolute floor
   (its worst draw at 4.2e-5 of the bound).
+- **Owner 2026-12-27: `auto` takes the sparse factorisation from 256 parameters** (`SPARSE_MIN_N`; below it, and
+  when the sparse path declines, the earlier block / dense choice). Tests 114 / 114 (pkt-trf + pkt-fit, with
+  `auto_uses_sparse_from_threshold`); the four 20-start gate-size fits (59-132 parameters) identical to `f3a5c8c`;
+  s500 with the default options: 14 sparse factorisations, cost 54.2528809668 as with `sparse` forced.

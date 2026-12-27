@@ -38,7 +38,8 @@ use faer::sparse::{SparseColMatRef, SymbolicSparseColMatRef};
 use faer::{Conj, MatMut, Par};
 use std::cell::RefCell;
 
-/// Smallest `n` for which [`crate::Structure::Auto`] would consider the sparse path (not used by `Auto` yet).
+/// Smallest `n` for which [`crate::Structure::Auto`] tries the sparse path first (owner 2026-12-27; the gate problems
+/// have 59-132 parameters).
 pub const SPARSE_MIN_N: usize = 256;
 
 /// A compressed matrix (both orientations) and its supernodal QR, the symbolic analysis kept per pattern.
