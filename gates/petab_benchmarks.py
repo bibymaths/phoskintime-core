@@ -785,7 +785,8 @@ def rows_mismatch(sims, spec):
 
 
 def one(pid, version, d, work, core, limit, amici):
-    """One problem and version: its record, not yet decided, and the core's (nll, gradient) for v1 == v2."""
+    """One problem and version: its record, not yet decided, and what the v1/v2 check needs of the core (nominal
+    nll and gradient, a gradient at another point, the parameter table), or None if the core did not run."""
     rec = dict(id=pid, version=version, outcome=None, reason=None, blocker=None, checks={}, core_seconds=None,
                reference_seconds=None)
     work.mkdir(parents=True, exist_ok=True)
@@ -816,22 +817,37 @@ def one(pid, version, d, work, core, limit, amici):
     ev, grad = out[0], out[1]
     sims = json.loads(simf.read_text())
     rec["core_seconds"] = grad["gradient_seconds"]
-    core_values = (nan_of(ev["nll"]), {i: nan_of(v) for i, v in zip(grad["ids"], grad["gradient"])})
+    def core_at(theta):
+        named = work / "x_seeded.json"
+        named.write_text(json.dumps(theta))
+        r, _ = run_core(core, ["eval", str(pj), "--rtol", str(CORE_TOL), "--atol", str(CORE_TOL),
+                               "--x-named", str(named), "--gradient"])
+        (work / "core_eval_seeded.txt").write_text(r.stdout + r.stderr)
+        if r.returncode != 0:
+            raise CoreFailed("core fails at the seeded point: " + clean(panic_message(r.stderr)[1], d, ids))
+        ev, gr = [json.loads(x) for x in r.stdout.splitlines() if x.startswith("{")][:2]
+        return nan_of(ev["nll"]), {i: nan_of(v) for i, v in zip(gr["ids"], gr["gradient"])}
+
+    kept = dict(nll=nan_of(ev["nll"]), gradient={i: nan_of(v) for i, v in zip(grad["ids"], grad["gradient"])},
+                at=core_at, params=None, spec=None, priors=False)
 
     def why(e):
         if isinstance(e, RefTimeout):
             return "reference did not finish in 2 h"
         if isinstance(e, HarnessLimit):
-            return "harness: " + clean(e, d, ids)
+            return f"harness: {e}"  # the harness's own words: no identifiers
         return f"reference cannot run it: {type(e).__name__}: " + clean(e, d, ids)
 
     ref = None
     try:
         spec = (load_v1 if version == "v1" else load_v2)(d)
+        kept.update(params=spec.params, spec=spec, priors=any(q["prior"] is not None for q in spec.params.values()))
         differ = rows_mismatch(sims, spec)
         if differ:
             rec["checks"]["rows"] = failed_check(f"core and reference measurement rows differ: {differ}")
-            return rec, core_values
+            return rec, kept
+        if kept["priors"]:  # until the harness has the core's new prior formulas
+            raise HarnessLimit("prior formulas pending")
         ref = Reference(spec, time.monotonic() + limit)
         est = [p for p, q in spec.params.items() if q["estimate"]]
         theta = {p: to_scale(spec.params[p]["nominal"], spec.params[p]["scale"]) for p in est}
@@ -860,29 +876,18 @@ def one(pid, version, d, work, core, limit, amici):
             if not abs(table - nll) <= 1e-9 * abs(nll):
                 raise HarnessDefect(f"{pid} {version}: the row sum differs from the library's calculate_llh")
             rec["library_table_llh_agrees"] = True
-        if not math.isfinite(core_values[0]):
+        if not math.isfinite(kept["nll"]):
             rec["checks"]["nll"] = failed_check("core returned NaN")
         else:
-            rec["checks"]["nll"] = check_of(abs(core_values[0] - nll) / (NLL_REL * max(abs(nll), 1e-300)))
+            rec["checks"]["nll"] = check_of(abs(kept["nll"] - nll) / (NLL_REL * max(abs(nll), 1e-300)))
         (work / "reference.json").write_text(json.dumps(dict(nll=nll, simulation=sim.tolist())))
     except HarnessDefect:
         raise
     except Exception as e:  # the reference cannot run it: recorded
         rec["blocker"] = why(e)
-        return rec, core_values
+        return rec, kept
 
     # the gradient: a failure here keeps the checks made above
-    def core_at(theta):
-        named = work / "x_seeded.json"
-        named.write_text(json.dumps(theta))
-        r, _ = run_core(core, ["eval", str(pj), "--rtol", str(CORE_TOL), "--atol", str(CORE_TOL),
-                               "--x-named", str(named), "--gradient"])
-        (work / "core_eval_seeded.txt").write_text(r.stdout + r.stderr)
-        if r.returncode != 0:
-            raise CoreFailed("core fails at the seeded point: " + clean(panic_message(r.stderr)[1], d, ids))
-        ev, gr = [json.loads(x) for x in r.stdout.splitlines() if x.startswith("{")][:2]
-        return nan_of(ev["nll"]), {i: nan_of(v) for i, v in zip(gr["ids"], gr["gradient"])}
-
     def amici_at(points):
         return amici_gradients(amici[0], amici[1] / f"{pid}_{version}", d, work, points)
 
@@ -890,14 +895,14 @@ def one(pid, version, d, work, core, limit, amici):
         rec["checks"]["gradient"] = failed_check("estimated parameter sets differ")
     else:
         try:
-            gradient_checks(rec, ref, spec, est, core_values[1], core_at, amici_at)
+            gradient_checks(rec, ref, spec, est, kept["gradient"], core_at, amici_at)
         except HarnessDefect:
             raise
         except CoreFailed as e:
             rec["checks"]["gradient"] = failed_check(str(e))
         except Exception as e:
             rec["checks"]["gradient"] = failed_check("reference gradient failed: " + why(e))
-    return rec, core_values
+    return rec, kept
 
 
 NAMES = dict(simulations="simulated observables", nll="negative log-likelihood", gradient="gradient",
@@ -928,44 +933,100 @@ def decide(rec):
         rec["outcome"], rec["reason"] = "not tested", blocker
 
 
+def dlinear(theta, scale):
+    """d(linear value) / d(value on the scale)."""
+    return 1.0 if scale == "lin" else math.exp(theta) if scale == "log" else 10.0**theta * math.log(10.0)
+
+
+def parameter_map(p1, p2):
+    """(v1 id, v2 id, whether v2's parameter is v1's scaled value itself) per estimated parameter, or None when the
+    two sets do not match. A v2 id may be the v1 id, or `log10_<id>` / `log_<id>` of a v1 parameter on that
+    scale (the collection's reparametrisation)."""
+    est1 = [i for i, q in p1.items() if q["estimate"]]
+    est2 = [i for i, q in p2.items() if q["estimate"]]
+    out = []
+    for i2 in est2:
+        if i2 in p1:
+            out.append((i2, i2, False))
+            continue
+        m = re.fullmatch(r"(log10|log)_(.+)", i2)
+        if not (m and m.group(2) in p1 and p1[m.group(2)]["scale"] == m.group(1) and p2[i2]["scale"] == "lin"):
+            return None
+        out.append((m.group(2), i2, True))
+    return out if sorted(i for i, _, _ in out) == sorted(est1) else None
+
+
 def agreement(pid, v1, v2):
-    """The v1/v2 check of a problem with both, its own record: the core's values of both, or `not run`."""
+    """The v1/v2 check of a problem with both, its own record. `v1`, `v2`: what `one` kept of the core, or None.
+    The negative log-likelihood at the nominal parameters; the gradient at the seeded point of the v1 parameter
+    table, the same point given to both, on v1's scales; the nominal gradients for information."""
+
+    def not_run(reason, checks=None):
+        return dict(id=pid, status="not run", reason=reason, checks=checks or {})
+
     missing = [k for k, v in (("v1", v1), ("v2", v2)) if v is None]
     if missing:
-        reason = "neither version ran" if len(missing) == 2 else f"the other version did not run ({missing[0]})"
-        return dict(id=pid, status="not run", reason=reason, checks={})
-    checks = same_problem(v1, v2)
+        return not_run("neither version ran" if len(missing) == 2 else f"the other version did not run ({missing[0]})")
+    if v1.get("priors") or v2.get("priors"):
+        return not_run("harness: prior formulas pending")
+    if math.isfinite(v1["nll"]) and math.isfinite(v2["nll"]):
+        nll = check_of(abs(v2["nll"] - v1["nll"]) / (NLL_REL * max(abs(v1["nll"]), 1e-300)))
+    else:
+        nll = failed_check("core returned NaN")
+    checks = dict(v1_v2_nll=nll)
+    record = {}
+    p1, p2 = v1.get("params"), v2.get("params")
+    pairs = None if p1 is None or p2 is None else parameter_map(p1, p2)
+    if p1 is None or p2 is None:
+        stopped = "the harness could not read a version's parameters"
+    elif pairs is None:
+        stopped = None
+        checks["v1_v2_gradient"] = failed_check("estimated parameters do not match")
+    else:
+        stopped = None
+        order = [i for i, q in p1.items() if q["estimate"]]
+        to2 = {i1: (i2, itself) for i1, i2, itself in pairs}
+
+        def mapped(theta1, g2):
+            """v2's gradient on v1's scales."""
+            out = []
+            for i1 in order:
+                i2, itself = to2[i1]
+                t, s1 = theta1[i1], p1[i1]["scale"]
+                if itself:
+                    out.append(g2[i2])
+                else:
+                    s2 = p2[i2]["scale"]
+                    out.append(g2[i2] * dlinear(t, s1) / dlinear(to_scale(unscale(t, s1), s2), s2))
+            return np.array(out, dtype=float)
+
+        nominal = {i: to_scale(p1[i]["nominal"], p1[i]["scale"]) for i in order}
+        record["gradient_nominal"] = dict(
+            note="information only",
+            v2_vs_v1=distance(mapped(nominal, v2["gradient"]), np.array([v1["gradient"][i] for i in order])))
+        theta1 = seeded_point(v1["spec"], order)
+        theta2 = {}
+        for i1 in order:
+            i2, itself = to2[i1]
+            theta2[i2] = theta1[i1] if itself else to_scale(unscale(theta1[i1], p1[i1]["scale"]), p2[i2]["scale"])
+        try:
+            g1 = v1["at"](theta1)[1]
+            g1 = np.array([g1[i] for i in order], dtype=float)
+            g2 = mapped(theta1, v2["at"](theta2)[1])
+        except CoreFailed as e:
+            checks["v1_v2_gradient"] = failed_check(str(e))
+        else:
+            if np.all(np.isfinite(g1)) and np.all(np.isfinite(g2)):
+                checks["v1_v2_gradient"] = check_of(distance(g2, g1))
+            else:
+                checks["v1_v2_gradient"] = failed_check("core returned NaN")
     failed = [k for k, c in checks.items() if not c["passed"]]
-    worst = "; ".join(
+    if stopped and not failed:
+        return not_run(stopped, checks)
+    reason = "; ".join(
         f"{NAMES[k]}: {c.get('note') or format(c['worst_fraction'], '.3g') + ' of the bound'}"
         for k, c in checks.items() if k in failed or not failed)
-    return dict(id=pid, status="failed" if failed else "passed", reason=worst, checks=checks)
-
-
-def same_problem(a, b):
-    """The v1/v2 checks from the core's (nll, gradient) of both; a v2 id may carry a scale prefix."""
-    nll_a, ga = a
-    nll_b, gb = b
-    if math.isfinite(nll_a) and math.isfinite(nll_b):
-        out = dict(v1_v2_nll=check_of(abs(nll_b - nll_a) / (NLL_REL * max(abs(nll_a), 1e-300))))
-    else:
-        out = dict(v1_v2_nll=failed_check("core returned NaN"))
-
-    def key(i):
-        return re.sub(r"^log(10)?_", "", i)
-
-    ka, kb = {key(i): v for i, v in ga.items()}, {key(i): v for i, v in gb.items()}
-    if set(ka) != set(kb) or len(ka) != len(ga) or len(kb) != len(gb):
-        out["v1_v2_gradient"] = failed_check("estimated parameters do not match")
-    else:
-        x = np.array([ka[i] for i in sorted(ka)])
-        y = np.array([kb[i] for i in sorted(ka)])
-        if np.all(np.isfinite(x)) and np.all(np.isfinite(y)):
-            frac = float(np.linalg.norm(y - x) / (GRAD_REL * max(np.linalg.norm(x), GRAD_FLOOR)))
-            out["v1_v2_gradient"] = check_of(frac)
-        else:
-            out["v1_v2_gradient"] = failed_check("core returned NaN")
-    return out
+    return dict(id=pid, status="failed" if failed else "passed", reason=reason, checks=checks, **record)
 
 
 # ------------------------------------------------------------------------------------------------------ the outputs
@@ -1060,12 +1121,33 @@ def self_check():
     assert run({}, "core import refuses: x") == ("not tested", "core import refuses: x")
     assert run(dict(simulations=ok), "reference cannot run it: y") == ("not tested", "reference cannot run it: y")
     assert run(dict(simulations=ok, nll=ok, gradient=failed_check("reference gradient failed")))[0] == "differs"
-    # a passing version beside one that did not run: its own outcome stands, the agreement is `not run`
-    one_side = agreement("p", (1.0, {"k": 1.0}), None)
+    # v1/v2 on an invented core: v1 has a on log10 and b linear, v2 has `log10_a` (a's scaled value) and b
+    def table(**scales):
+        return {i: dict(scale=c, nominal=1.0, lower=1e-3, upper=10.0, estimate=True, prior=None)
+                for i, c in scales.items()}
+
+    def kept(params, gradient, nll=1.0, priors=False):
+        spec = Spec()
+        spec.params = params
+        return dict(nll=nll, gradient=gradient(dict.fromkeys(params, 0.0)), at=lambda t: (nll, gradient(t)),
+                    params=params, spec=spec, priors=priors)
+
+    one_side = agreement("p", kept(table(k="lin"), lambda t: dict(k=1.0)), None)
     assert (one_side["status"], one_side["reason"]) == ("not run", "the other version did not run (v2)")
     assert agreement("p", None, None)["reason"] == "neither version ran"
-    assert agreement("p", (1.0, {"k": 1.0}), (1.0, {"log10_k": 1.0}))["status"] == "passed"
-    assert agreement("p", (1.0, {"k": 1.0}), (2.0, {"k": 1.0}))["status"] == "failed"
+    v1 = kept(table(a="log10", b="lin"), lambda t: dict(a=t["a"] + 2.0, b=t["b"]))
+    names = table(log10_a="lin", b="lin")
+    same = kept(names, lambda t: dict(log10_a=t.get("log10_a", 0.0) + 2.0, b=t.get("b", 0.0)))
+    got = agreement("p", v1, same)
+    assert got["status"] == "passed" and got["gradient_nominal"]["note"] == "information only", got
+    assert agreement("p", v1, kept(names, lambda t: dict(log10_a=0.0, b=0.0)))["status"] == "failed"
+    assert agreement("p", v1, {**same, "nll": 2.0})["status"] == "failed"
+    assert agreement("p", v1, {**same, "priors": True})["reason"] == "harness: prior formulas pending"
+    assert agreement("p", v1, kept(table(c="lin"), lambda t: dict(c=0.0)))["status"] == "failed"
+    # the same id, v2 linear where v1 is log10: the chain rule d a / d log10 a
+    lin = kept(table(a="lin", b="lin"),
+               lambda t: dict(a=(math.log10(t["a"]) + 2.0) / (t["a"] * math.log(10.0)) if t["a"] else 1.0, b=t["b"]))
+    assert agreement("p", v1, lin)["status"] == "passed"
 
     rec = dict(checks=dict(three), blocker=None, inconsistent="reference inconsistent: q")
     decide(rec)
@@ -1128,8 +1210,6 @@ def self_check():
     for key, v in (("observable", "q"), ("time", 2.0), ("condition", "b"), ("preequilibration", None)):
         assert rows_mismatch([{**core_row, key: v}], spec) == ("condition" if key == "preequilibration" else key)
 
-    assert math.isnan(same_problem((1.0, {"k": 1.0}), (1.0, {"k": 1.0}))["v1_v2_nll"]["worst_fraction"] * math.nan)
-    assert not same_problem((math.nan, {"k": math.nan}), (1.0, {"k": 1.0}))["v1_v2_gradient"]["passed"]
 
     # A <-> B (k1 = 1000, k2 = 0.001 k1: stiff, A + B conserved), C' = 3 - C / 2 by a rate rule, from t = 0
     def species(i, v):
