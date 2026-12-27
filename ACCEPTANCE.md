@@ -512,3 +512,15 @@ problem's nominal parameters.
     and math equal), else the difference is listed.
   - Refusals name the L2 feature (counted); never a silently wrong model.
   - Then R-PB is run on every benchmark problem whose model is L2, through this route, v1 and v2.
+- 2026-12-27, **owner decision**: platform-independent bits. Every `f64` transcendental call outside the tapes
+  (`powf`, `exp`, `ln`, `log10`, `log2`, `exp_m1`, `ln_1p`, `cbrt`, trigonometric and hyperbolic functions) in
+  pkt-sim, pkt-fit, pkt-trf, pkt-problem, pkt-linalg and pkt-kernels goes through the `libm` crate (as the tapes
+  already do); `powi` stays (the same multiplication sequence on every target), `sqrt` is exact. Written before code:
+  - E: the wasm builds (simd128 and scalar) equal the native portable build bit for bit on the G1 conformance
+    cases and every G1 default-start draw (`gates/a2_wasm_parity.py`, now with the bit rule as a check); native
+    default equals native portable (G5's rule).
+  - E: a lint test fails the build on any such call outside `libm` in those crates.
+  - The golden hashes change once, in one commit with this change alone, regenerated and listed; then G1 (all
+    three), G2, G3, G4 and G5 are rerun on the new binary; earlier results stay recorded and are superseded.
+  - Wall time of a pinned whole fit and of the G1 default-start batched run, before and after: reported as
+    measured (an owner decision for reproducibility, not a speed change; the 2% rule does not decide it).
