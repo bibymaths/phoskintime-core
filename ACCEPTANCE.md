@@ -385,3 +385,22 @@ measurement of them. Tolerances of G1-G5 are unchanged; items reuse them.
   - Trajectories of SBML Test Suite cases are compared on the variables the case's settings file lists
     (`variables:`), as the suite itself judges them; gate exports and fixtures stay compared on every id both files
     share. The bound is unchanged (G1 rule).
+- **B1 model object, first increment** (Python `phoskintime_core.Model`: `from_json`, native `from_sbml` through
+  `pkt-sbml`, ids, `simulate` with constants, timed changes, `y0`, selections, `t0`; `rhs`, `values`,
+  `state_jacobian`, `initial_state`):
+  - E: `Model.simulate` gives the same bits as the Rust `Compiled` path (`pktcore-run`) for every G1 default-start
+    job (25 mechanisms × 101 sets) and every invented fixture; so G1's recorded default-start result carries over.
+  - N: `rhs`, `values` (assignments and reaction rates) and `simulate` with a `y0` override against libroadrunner
+    at the G1 rule; `state_jacobian` against libroadrunner's full Jacobian at 1e-5 relative (G2's derivative rule),
+    on the G1 conformance cases and the start θ of every G1 mechanism.
+  - E: `from_sbml` gives the same core model as `from_json` of the Python exporter's output on every G1 export and
+    fixture (the import parity rule of G4).
+- **B5 PEtab and fit engine, first increment** (`Problem.from_petab` native from Python; robust losses):
+  - E: `Problem.from_petab(yaml)` gives the same problem document as the Python exporter route
+    (`tools/check_import_parity.py`) on every G2/G3 data set and fixture, and the same objective bits at the start θ.
+  - N: losses `soft_l1`, `huber`, `cauchy`, `arctan` with `f_scale`, as SciPy's `least_squares(method="trf")`
+    defines them (its `scale_for_robust_loss_function`): cost, gradient and every iterate within the pkt-trf
+    reference rule of the linear loss against SciPy on the invented problems of `tools/gen_trf_refs.py`; cost at the
+    same θ equal to sbmlsim's (reference environment) within 1e-6 relative on the G2 data sets. `linear` unchanged
+    bit for bit (`golden_bits`, a fit's output).
+  - Start designs other than the current `START` sampling wait for the owner's random-stream decision.
