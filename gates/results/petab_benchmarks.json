@@ -1,0 +1,375 @@
+{
+ "gate": "R-PB",
+ "collection_commit": "49900951a559",
+ "core_commit": "d0bba2e",
+ "reference": {
+  "libroadrunner": "2.12.0",
+  "petab": "0.11.0",
+  "rtol": 1e-12,
+  "atol": 1e-12
+ },
+ "core": {
+  "rtol": 1e-10,
+  "atol": 1e-10
+ },
+ "counts": {
+  "verified": 1,
+  "differs": 0,
+  "not tested": 36
+ },
+ "problems": [
+  {
+   "id": "Alkan_SciSignal2018",
+   "version": "v1",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3)",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "Armistead_CellDeathDis2024",
+   "version": "v1",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: required SBML package 'comp'",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "Bachmann_MSB2011",
+   "version": "v1",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3)",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "Beer_MolBioSystems2014",
+   "version": "v1",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3)",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "Bertozzi_PNAS2020",
+   "version": "v1",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: condition <name>: <id> = <name> names a parameter (not yet)",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "Blasi_CellSystems2016",
+   "version": "v1",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3)",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "Boehm_JProteomeRes2014",
+   "version": "v1",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3)",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "Boehm_JProteomeRes2014",
+   "version": "v2",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: PEtab format_version \"2.0.0\"",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "Borghans_BiophysChem1997",
+   "version": "v1",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3)",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "Brannmark_JBC2010",
+   "version": "v1",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3)",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "Bruno_JExpBot2016",
+   "version": "v1",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3)",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "Chen_MSB2009",
+   "version": "v1",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3)",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "Crauste_CellSystems2017",
+   "version": "v1",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3)",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "Elowitz_Nature2000",
+   "version": "v1",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3)",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "Fiedler_BMCSystBiol2016",
+   "version": "v1",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3)",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "Froehlich_CellSystems2018",
+   "version": "v1",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3)",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "Fujita_SciSignal2010",
+   "version": "v1",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3)",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "Giordano_Nature2020",
+   "version": "v1",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3)",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "Isensee_JCB2018",
+   "version": "v1",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3)",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "Lang_PLOSComputBiol2024",
+   "version": "v1",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: condition <name>: <id> = <name> names a parameter (not yet)",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "Laske_PLOSComputBiol2019",
+   "version": "v1",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3)",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "Liu_IFACPapersOnLine2025",
+   "version": "v1",
+   "outcome": "not tested",
+   "reason": "core refuses the problem: unsupported: event trigger other than a comparison of time with a constant expression",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "Lucarelli_CellSystems2018",
+   "version": "v1",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3)",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "Okuonghae_ChaosSolitonsFractals2020",
+   "version": "v1",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3)",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "Oliveira_NatCommun2021",
+   "version": "v1",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3)",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "Perelson_Science1996",
+   "version": "v1",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3)",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "Rahman_MBS2016",
+   "version": "v1",
+   "outcome": "verified",
+   "reason": "worst gradient: 0.267 of the bound",
+   "checks": {
+    "simulations": {
+     "passed": true,
+     "worst_fraction": 0.0016349738156660454,
+     "rows": 23,
+     "groups": 1
+    },
+    "nll": {
+     "passed": true,
+     "worst_fraction": 3.879796609232085e-06
+    },
+    "gradient": {
+     "passed": true,
+     "worst_fraction": 0.2670012120567909,
+     "fd_converged": true,
+     "fd_halvings": 12,
+     "fd_smallest_change": 8.785633277970225e-08,
+     "held_scale_rows": 0
+    }
+   },
+   "core_seconds": 0.002130427,
+   "reference_seconds": 0.0014330348931252956,
+   "library_table_llh_agrees": true
+  },
+  {
+   "id": "Raia_CancerResearch2011",
+   "version": "v1",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3)",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "Raimundez_PCB2020",
+   "version": "v1",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3)",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "SalazarCavazos_MBoC2020",
+   "version": "v1",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: noiseParameter1_<id>: values that differ between measurements of one condition (not yet) (<id>)",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "Schwen_PONE2014",
+   "version": "v1",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3)",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "Schwen_PONE2014",
+   "version": "v2",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: PEtab format_version \"2.0.0\"",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "Smith_BMCSystBiol2013",
+   "version": "v1",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3)",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "Sneyd_PNAS2002",
+   "version": "v1",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3)",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "Weber_BMC2015",
+   "version": "v1",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3)",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "Zhao_QuantBiol2020",
+   "version": "v1",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3)",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  },
+  {
+   "id": "Zheng_PNAS2012",
+   "version": "v1",
+   "outcome": "not tested",
+   "reason": "core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3)",
+   "checks": {},
+   "core_seconds": null,
+   "reference_seconds": null
+  }
+ ]
+}
