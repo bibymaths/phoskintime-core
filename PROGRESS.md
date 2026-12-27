@@ -662,3 +662,19 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
   fit; bound 2.2–2.3× per forward run gives ≤12–18% of a fit for an estimated 28–40 h. Not built.
 - W5: tf's 59 estimated parameters all enter the ODE rates; none is an observation scale/offset/noise parameter,
   so hierarchical optimisation does not apply.
+
+## 2026-12-27 gate reruns on the new fit defaults (binary `38c7890`: Newton 3e-2, secant off, W3 merged)
+
+Driver `runs/gates_38c7890.sh` (ignored); results under `runs/g23/38c7890_*`, `runs/g5/threads_38c7890/`,
+`runs/g4/tgfb_net_small_tf_38c7890/`. Not yet collected into `gates/results` / GATES.md (owner decision pending).
+- G2 objective: pass on all 9 sets (worst 3.0e-8, k1_saturation; bound 1e-6). G2 Jacobian: pass at θ_start and the
+  reference best on all 9.
+- G3: pass on 8; **fail on k1_combinatorial**: rate 0.30 vs the reference's 0.35 (best objective passes, 7.9e-8
+  below). Start 13 ends in the second optimum (+0.46%) at Newton 3e-2; at 1e-3 (committed run) it reached the best.
+- G4 (tf, CPU 40, 5 rounds): pass, 4.30× (12.6 s vs 54.1 s; rounds 4.25–4.38); earlier 3.85× (`fb9dc14`).
+- G5 threads/seed: pass (both builds, both problems, identical digests at 1/2/4/8 threads and repeated; seeded parts
+  exit 0).
+- Python tests (scratch venv, `maturin develop`): 90 pass. `test_measurement_rows_have_sbmlsims_sign` fails at
+  Newton 3e-2 (one row 1.1e-7 vs atol 1e-7) and passes at 1e-3; `test_simulate_equals_pktcore_run` fails because
+  `simulate` takes 3e-2 and `pktcore-run` 1e-3 (settings differ, by design of the defaults); the jsonschema test
+  needs jsonschema, not installed in the scratch venv.
