@@ -78,6 +78,7 @@ impl Compiled {
             let mut fnorm = [f64::INFINITY; W];
             // Newton steps taken after the residual met `stop_tol` (at most `POLISH`)
             let mut polish = [0usize; W];
+            let mut border = (blk.range_rank < n).then(|| Border::<W>::new(self, bi, w));
             let mut it = 0;
             loop {
                 // f and J at the current states
@@ -109,27 +110,16 @@ impl Compiled {
                     w.rhs[i] = w.r[blk.freg[i] as usize];
                     w.yb[i] = w.r[blk.sreg[i] as usize];
                 }
-                let ok = self.factor_shifted(w, bi, &h);
-                self.solve_shifted(w, bi);
-                // a polishing step onto the range of the block's stoichiometry (dy <- Z Z^T dy): the step lies there
-                // in exact arithmetic; at the large h of polishing the rounding of f along a conservation law would
-                // be multiplied by h. Not before: on some blocks (kinase_complex, 71 states, 2 conservation laws)
-                // the projected continuation stalls at |f| ~ 3e-5 where the plain one converges (measured)
-                let r = blk.range_rank;
-                if r < n {
-                    let z = &blk.range_basis;
-                    for q in (0..W).filter(|&q| polish[q] > 0) {
-                        let mut c = [0.0f64; 64];
-                        let mut cv = Vec::new();
-                        let cs: &mut [f64] = if r <= 64 { &mut c[..r] } else { cv.resize(r, 0.0); &mut cv };
-                        for (k, ck) in cs.iter_mut().enumerate() {
-                            *ck = (0..n).map(|i| z[k * n + i] * w.rhs[i][q]).sum();
-                        }
-                        for i in 0..n {
-                            w.rhs[i][q] = (0..r).map(|k| z[k * n + i] * cs[k]).sum();
-                        }
+                // a block with conservation laws: the bordered system (see `Border`), whose step lies in the range of
+                // the stoichiometry; else (I/h - J) dy = f
+                let ok = match border.as_mut() {
+                    Some(b) => self.bordered_step(w, bi, &h, b),
+                    None => {
+                        let ok = self.factor_shifted(w, bi, &h);
+                        self.solve_shifted(w, bi);
+                        ok
                     }
-                }
+                };
                 // trial point
                 let mut step_rel = [0.0f64; W];
                 for i in 0..n {
@@ -140,6 +130,11 @@ impl Compiled {
                         step_rel[q] = step_rel[q].max(d.abs() / (1e-300 + y[q].abs().max(1e-12)));
                     }
                     w.r[blk.sreg[i] as usize] = y;
+                }
+                if let Some(b) = border.as_ref() {
+                    // the conserved totals of the guess, kept exactly (the step keeps them to its rounding only)
+                    let moved: [bool; W] = std::array::from_fn(|q| !done[q] && ok[q]);
+                    b.impose(self, bi, w, &moved);
                 }
                 lanes::run::<W>(&blk.inner_val, &mut w.r);
                 let mut restore = [false; W];
@@ -159,6 +154,9 @@ impl Compiled {
                         restore[q] = true;
                         done[q] = true;
                         continue;
+                    }
+                    if std::env::var_os("PKTCORE_DEBUG_STEADY_IT").is_some() {
+                        eprintln!("it {it} lane {q}: |f| {:.3e} -> {m:.3e}, h {:.3e}, step_rel {:.3e}, ok {}", fnorm[q], h[q], step_rel[q], ok[q]);
                     }
                     // a residual at rounding level is noise: never a reason to reject
                     if !finite || (m > 2.0 * fnorm[q] && m > 100.0 * stop_tol) {
@@ -522,8 +520,116 @@ impl Compiled {
         }
     }
 
+    /// One step of the rest search on a block with conservation laws (`W`, the orthonormal basis of the complement
+    /// of the stoichiometry's range): the bordered system `[A sW; sW^T 0] [dy; mu] = [f; 0]`, `A = I/h - J`, whose
+    /// `dy` lies in the range (W^T dy = 0) and solves `Z^T A dy = Z^T f` on it: the step of the conservation-reduced
+    /// block. `I/h - J` alone is singular along W as h grows (W^T J = 0): its solve amplifies the rounding of f along
+    /// W by h and, through the factorization's own rounding, spoils the step in the range as well (a projection of
+    /// that step afterwards stalls). `s = max(1/h, max |J|)` scales the border to the matrix. `f` in `w.rhs[..n]`,
+    /// the step returned there; false: the lane's matrix could not be factored.
+    fn bordered_step<const W: usize>(&self, w: &mut Work<W>, bi: usize, h: &[f64; W], b: &mut Border<W>) -> [bool; W] {
+        let blk = &self.blocks[bi];
+        let n = blk.states.len();
+        let m = b.m;
+        let nb = n + m;
+        let z = &blk.null_basis;
+        let mut s = [0.0f64; W];
+        for q in 0..W {
+            s[q] = 1.0 / h[q];
+        }
+        for &r in &blk.jreg {
+            let jv = w.r[r as usize];
+            for q in 0..W {
+                s[q] = s[q].max(jv[q].abs());
+            }
+        }
+        match &blk.bordered {
+            None => {
+                let a = &mut b.dense;
+                for v in a.iter_mut() {
+                    *v = [0.0; W];
+                }
+                for i in 0..n {
+                    a[i * nb + i] = std::array::from_fn(|q| 1.0 / h[q]);
+                }
+                for (e, &(i, j)) in blk.jent.iter().enumerate() {
+                    let jv = w.r[blk.jreg[e] as usize];
+                    let x = &mut a[i as usize * nb + j as usize];
+                    for q in 0..W {
+                        x[q] -= jv[q];
+                    }
+                }
+                for k in 0..m {
+                    for i in 0..n {
+                        let v: [f64; W] = std::array::from_fn(|q| s[q] * z[k * n + i]);
+                        a[i * nb + n + k] = v;
+                        a[(n + k) * nb + i] = v;
+                    }
+                }
+                let ok = lanes::factor::<W>(nb, a, &mut b.piv);
+                for i in 0..n {
+                    b.rhs[i] = w.rhs[i];
+                }
+                for k in 0..m {
+                    b.rhs[n + k] = [0.0; W];
+                }
+                lanes::lu_solve::<W>(nb, &b.dense, &b.piv, &mut b.rhs);
+                for i in 0..n {
+                    w.rhs[i] = b.rhs[i];
+                }
+                ok
+            }
+            Some(sp) => {
+                use faer::linalg::solvers::Solve;
+                let nnz = sp.pattern.row_idx().len();
+                let nj = blk.jent.len();
+                let mut ok = [true; W];
+                for q in 0..W {
+                    let vals = &mut b.vals[..nnz];
+                    vals.fill(0.0);
+                    for &d in &sp.diag_slot[..n] {
+                        vals[d] = 1.0 / h[q];
+                    }
+                    for e in 0..nj {
+                        vals[sp.ent_slot[e]] -= w.r[blk.jreg[e] as usize][q];
+                    }
+                    for k in 0..m {
+                        for i in 0..n {
+                            let v = s[q] * z[k * n + i];
+                            vals[sp.ent_slot[nj + k * n + i]] = v;
+                            vals[sp.ent_slot[nj + m * n + k * n + i]] = v;
+                        }
+                    }
+                    let mat = faer::sparse::SparseColMatRef::new(sp.pattern.as_ref(), vals);
+                    let Ok(lu) = faer::sparse::linalg::solvers::Lu::try_new_with_symbolic(sp.symbolic.clone(), mat)
+                    else {
+                        ok[q] = false;
+                        for i in 0..n {
+                            w.rhs[i][q] = 0.0;
+                        }
+                        continue;
+                    };
+                    for i in 0..n {
+                        b.col[i] = w.rhs[i][q];
+                    }
+                    b.col[n..nb].fill(0.0);
+                    lu.solve_in_place(faer::MatMut::from_column_major_slice_mut(&mut b.col[..nb], nb, 1));
+                    for i in 0..n {
+                        w.rhs[i][q] = b.col[i];
+                    }
+                }
+                ok
+            }
+        }
+    }
+
     /// Largest real part of the eigenvalues of the block's Jacobian (registers as evaluated) for lane `q`, on the
-    /// range of the block's stoichiometry (the conservation-reduced block).
+    /// block's conservation-reduced system. With conservation laws (`W^T y = c`) the reduced coordinates are the
+    /// states other than `m` eliminated ones (`y_p = c' - L y_i`, pivots by complete pivoting on `W^T`), whose Jacobian
+    /// is `J_ii - J_ip L`: it keeps the scaling of the states, so that the balancing (a diagonal similarity by powers
+    /// of 2, exact) evens out rows and columns as it does on `J` itself. The rotated `Z^T J Z` mixes the scales of
+    /// every state into every coordinate: with |J| up to 1e10 its eigenvalues are off by 1e-3, which made stable
+    /// rest states look unstable (kinase_complex). Its eigenvalues are those of `Z^T J Z` in exact arithmetic.
     fn block_max_real_eig<const W: usize>(&self, w: &Work<W>, bi: usize, q: usize) -> Option<f64> {
         let blk = &self.blocks[bi];
         let n = blk.states.len();
@@ -531,17 +637,189 @@ impl Compiled {
         if r == 0 {
             return Some(f64::NEG_INFINITY);
         }
-        let mut j = faer::Mat::<f64>::zeros(n, n);
+        let mut j = vec![0.0f64; n * n];
         for (e, &(a, b)) in blk.jent.iter().enumerate() {
-            j[(a as usize, b as usize)] = w.r[blk.jreg[e] as usize][q];
+            j[a as usize * n + b as usize] = w.r[blk.jreg[e] as usize][q];
         }
-        let red = if r == n {
+        let mut red = if r == n {
             j
         } else {
-            let z = faer::MatRef::from_column_major_slice(&blk.range_basis, n, r);
-            z.transpose() * &j * z
+            let (keep, l) = reduction(n, n - r, &blk.null_basis);
+            let (nr, m) = (keep.len(), n - r);
+            let piv: Vec<usize> = (0..n).filter(|i| !keep.contains(i)).collect();
+            let mut a = vec![0.0f64; nr * nr];
+            for (x, &ix) in keep.iter().enumerate() {
+                for (y, &iy) in keep.iter().enumerate() {
+                    let mut v = j[ix * n + iy];
+                    for k in 0..m {
+                        v -= j[ix * n + piv[k]] * l[k * nr + y];
+                    }
+                    a[x * nr + y] = v;
+                }
+            }
+            a
         };
-        let ev = red.eigenvalues().ok()?;
+        let nr = r;
+        balance(nr, &mut red);
+        let mat = faer::Mat::<f64>::from_fn(nr, nr, |a, b| red[a * nr + b]);
+        let ev = mat.eigenvalues().ok()?;
         Some(ev.iter().map(|c| c.re).fold(f64::NEG_INFINITY, f64::max))
+    }
+}
+
+/// The rest search on a block with conservation laws (`range_rank < n`): the scratch of its bordered solve
+/// (`Compiled::bordered_step`) and the conserved totals `W^T y` of the guess, per lane.
+struct Border<const W: usize> {
+    /// conservation laws (n - r)
+    m: usize,
+    /// dense blocks: the bordered matrix (row-major, (n + m)^2), its pivots and right-hand side
+    dense: Vec<[f64; W]>,
+    piv: Vec<[f64; W]>,
+    rhs: Vec<[f64; W]>,
+    /// sparse blocks: one lane's matrix values and right-hand side
+    vals: Vec<f64>,
+    col: Vec<f64>,
+    /// W^T y of the guess
+    totals: Vec<[f64; W]>,
+}
+
+impl<const W: usize> Border<W> {
+    fn new(c: &Compiled, bi: usize, w: &Work<W>) -> Border<W> {
+        let blk = &c.blocks[bi];
+        let n = blk.states.len();
+        let m = n - blk.range_rank;
+        let nb = n + m;
+        let (dense, piv, rhs, vals, col) = match &blk.bordered {
+            None => (vec![[0.0; W]; nb * nb], vec![[0.0; W]; nb], vec![[0.0; W]; nb], vec![], vec![]),
+            Some(sp) => (vec![], vec![], vec![], vec![0.0; sp.pattern.row_idx().len()], vec![0.0; nb]),
+        };
+        let z = &blk.null_basis;
+        let totals = (0..m)
+            .map(|k| {
+                let mut t = [0.0f64; W];
+                for i in 0..n {
+                    let y = w.r[blk.sreg[i] as usize];
+                    for q in 0..W {
+                        t[q] += z[k * n + i] * y[q];
+                    }
+                }
+                t
+            })
+            .collect();
+        Border { m, dense, piv, rhs, vals, col, totals }
+    }
+
+    /// `y <- y - W (W^T y - totals)` on the block's states in the registers, for the lanes in `lanes`.
+    fn impose(&self, c: &Compiled, bi: usize, w: &mut Work<W>, lanes: &[bool; W]) {
+        let blk = &c.blocks[bi];
+        let n = blk.states.len();
+        let z = &blk.null_basis;
+        for k in 0..self.m {
+            let mut d = [0.0f64; W];
+            for i in 0..n {
+                let y = w.r[blk.sreg[i] as usize];
+                for q in 0..W {
+                    d[q] += z[k * n + i] * y[q];
+                }
+            }
+            for q in 0..W {
+                d[q] -= self.totals[k][q];
+            }
+            for i in 0..n {
+                let y = &mut w.r[blk.sreg[i] as usize];
+                for q in (0..W).filter(|&q| lanes[q]) {
+                    y[q] -= z[k * n + i] * d[q];
+                }
+            }
+        }
+    }
+}
+
+/// The conservation reduction of a block with `m` laws `G = W^T` (`w`: n x m column-major): the states kept as
+/// coordinates (ascending) and `L` (m x (n - m), row-major) with `y_p = G_p^{-1} c - L y_keep`, `p` the eliminated
+/// states (ascending). Pivots by Gauss-Jordan elimination with complete pivoting on `G`.
+fn reduction(n: usize, m: usize, w: &[f64]) -> (Vec<usize>, Vec<f64>) {
+    // g: m x n row-major
+    let mut g: Vec<f64> = (0..m).flat_map(|k| (0..n).map(move |i| (k, i))).map(|(k, i)| w[k * n + i]).collect();
+    let mut used_row = vec![false; m];
+    let mut pivot_of_row = vec![usize::MAX; m];
+    let mut is_piv = vec![false; n];
+    for _ in 0..m {
+        let (mut best, mut br, mut bc) = (-1.0f64, 0, 0);
+        for k in (0..m).filter(|&k| !used_row[k]) {
+            for i in (0..n).filter(|&i| !is_piv[i]) {
+                if g[k * n + i].abs() > best {
+                    (best, br, bc) = (g[k * n + i].abs(), k, i);
+                }
+            }
+        }
+        used_row[br] = true;
+        is_piv[bc] = true;
+        pivot_of_row[br] = bc;
+        let p = g[br * n + bc];
+        for i in 0..n {
+            g[br * n + i] /= p;
+        }
+        for k in (0..m).filter(|&k| k != br) {
+            let f = g[k * n + bc];
+            if f != 0.0 {
+                for i in 0..n {
+                    g[k * n + i] -= f * g[br * n + i];
+                }
+            }
+        }
+    }
+    let keep: Vec<usize> = (0..n).filter(|&i| !is_piv[i]).collect();
+    let piv: Vec<usize> = (0..n).filter(|&i| is_piv[i]).collect();
+    let nr = keep.len();
+    let mut l = vec![0.0f64; m * nr];
+    for (k, &pc) in piv.iter().enumerate() {
+        let row = pivot_of_row.iter().position(|&c| c == pc).unwrap();
+        for (y, &iy) in keep.iter().enumerate() {
+            l[k * nr + y] = g[row * n + iy];
+        }
+    }
+    (keep, l)
+}
+
+/// Balancing of a dense matrix (row-major n x n) in place: a diagonal similarity by powers of 2 that evens out the
+/// norms of each row and column (off the diagonal), as LAPACK's `gebal` without permutations (Parlett & Reinsch
+/// 1969). The eigenvalues are unchanged (the scaling is exact) and computed more accurately.
+fn balance(n: usize, a: &mut [f64]) {
+    const RADIX: f64 = 2.0;
+    for _sweep in 0..100 {
+        let mut done = true;
+        for i in 0..n {
+            let (mut c, mut r) = (0.0f64, 0.0f64);
+            for k in (0..n).filter(|&k| k != i) {
+                c += a[k * n + i].abs();
+                r += a[i * n + k].abs();
+            }
+            if c == 0.0 || r == 0.0 || !c.is_finite() || !r.is_finite() {
+                continue;
+            }
+            let s = c + r;
+            let mut f = 1.0f64;
+            let mut g = r / RADIX;
+            while c < g {
+                f *= RADIX;
+                c *= RADIX * RADIX;
+            }
+            g = r * RADIX;
+            while c > g {
+                f /= RADIX;
+                c /= RADIX * RADIX;
+            }
+            if (c + r) / f < 0.95 * s {
+                done = false;
+                for k in 0..n {
+                    a[i * n + k] /= f;
+                    a[k * n + i] *= f;
+                }
+            }
+        }
+        if done {
+            break;
+        }
     }
 }

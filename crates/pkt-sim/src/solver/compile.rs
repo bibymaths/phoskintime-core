@@ -3,8 +3,9 @@
 use super::*;
 
 /// Orthonormal basis of the range of the block's stoichiometry (rows: the block's states, columns: every reaction or
-/// rate rule that changes one of them), column-major n x r, and its rank r.
-pub(crate) fn range_of(cols: &[Vec<(usize, f64)>], comp: &[usize]) -> (Vec<f64>, usize) {
+/// rate rule that changes one of them), column-major n x r, its rank r, and an orthonormal basis of the orthogonal
+/// complement (the conservation laws of the block: column-major n x (n - r), empty when r = n).
+pub(crate) fn range_of(cols: &[Vec<(usize, f64)>], comp: &[usize]) -> (Vec<f64>, usize, Vec<f64>) {
     let n = comp.len();
     let pos: HashMap<usize, usize> = comp.iter().enumerate().map(|(i, &s)| (s, i)).collect();
     let local: Vec<Vec<(usize, f64)>> = cols
@@ -13,7 +14,7 @@ pub(crate) fn range_of(cols: &[Vec<(usize, f64)>], comp: &[usize]) -> (Vec<f64>,
         .filter(|c: &Vec<(usize, f64)>| !c.is_empty())
         .collect();
     if local.is_empty() {
-        return (vec![], 0);
+        return (vec![], 0, identity(n));
     }
     let m = local.len();
     let mut a = faer::Mat::<f64>::zeros(n, m);
@@ -24,14 +25,14 @@ pub(crate) fn range_of(cols: &[Vec<(usize, f64)>], comp: &[usize]) -> (Vec<f64>,
     }
     let svd = match a.thin_svd() {
         Ok(s) => s,
-        Err(_) => return (identity(n), n),
+        Err(_) => return (identity(n), n, vec![]),
     };
     let sv = svd.S().column_vector();
     let smax = (0..sv.nrows()).map(|i| sv[i]).fold(0.0f64, f64::max);
     let tol = smax * (n.max(m) as f64) * f64::EPSILON * 16.0;
     let r = (0..sv.nrows()).filter(|&i| sv[i] > tol).count();
     if r == n {
-        return (identity(n), n);
+        return (identity(n), n, vec![]);
     }
     let u = svd.U();
     let mut basis = vec![0.0; n * r];
@@ -40,7 +41,20 @@ pub(crate) fn range_of(cols: &[Vec<(usize, f64)>], comp: &[usize]) -> (Vec<f64>,
             basis[j * n + i] = u[(i, j)];
         }
     }
-    (basis, r)
+    // the complement: the last n - r left singular vectors of the full decomposition (the thin one has only
+    // min(n, m) of them)
+    let full = match a.svd() {
+        Ok(s) => s,
+        Err(_) => return (identity(n), n, vec![]),
+    };
+    let uf = full.U();
+    let mut null = vec![0.0; n * (n - r)];
+    for j in r..n {
+        for i in 0..n {
+            null[(j - r) * n + i] = uf[(i, j)];
+        }
+    }
+    (basis, r, null)
 }
 
 pub(crate) fn identity(n: usize) -> Vec<f64> {
@@ -414,7 +428,12 @@ impl Compiled {
             let jdeg = degrees(&inner_jac, &vars, &regs);
             let jac_const = jreg.iter().all(|r| jdeg.get(r).copied().unwrap_or(0) == 0);
             let sparse = if n > DENSE_MAX { Some(SparseBlock::new(n, &jent)?) } else { None };
-            let (range_basis, range_rank) = range_of(&stoich_cols, comp);
+            let (range_basis, range_rank, null_basis) = range_of(&stoich_cols, comp);
+            // the bordered matrix of the rest search on a block with conservation laws (see `steady.rs`)
+            let bordered = match (&sparse, range_rank < n) {
+                (Some(_), true) => Some(SparseBlock::bordered(n, n - range_rank, &jent)?),
+                _ => None,
+            };
             // post: every assignment whose home is this block, at the block's final values
             let mut b = Builder::new(&mut regs);
             for &i in &a_order {
@@ -438,6 +457,8 @@ impl Compiled {
                 sparse,
                 range_basis,
                 range_rank,
+                null_basis,
+                bordered,
                 val_adj: Tape::default(),
                 post_adj: Tape::default(),
                 val_jvp: Tape::default(),

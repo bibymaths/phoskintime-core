@@ -133,6 +133,11 @@ pub struct Block {
     /// block's states can move in (r < n: the block has n - r conservation laws)
     pub(crate) range_basis: Vec<f64>,
     pub(crate) range_rank: usize,
+    /// orthonormal basis (n x (n - r), column-major) of the orthogonal complement of the range: the block's
+    /// conservation laws (W^T y is constant along the block's own dynamics); empty when r = n
+    pub(crate) null_basis: Vec<f64>,
+    /// a sparse block with conservation laws: the pattern of the rest search's bordered matrix (see `steady.rs`)
+    pub(crate) bordered: Option<SparseBlock>,
     /// reverse mode: λ (in the adjoint registers of the block's rates) through the rates to everything they read
     /// except the block's own states (whose part is the block Jacobian, J_bb^T λ)
     pub(crate) val_adj: Tape,
@@ -182,6 +187,25 @@ impl SparseBlock {
         let symbolic = faer::sparse::linalg::solvers::SymbolicLu::try_new(pattern.as_ref())
             .map_err(|e| CoreError::Invalid(format!("sparse LU analysis: {e:?}")))?;
         Ok(SparseBlock { pattern, symbolic, diag_slot, ent_slot })
+    }
+
+    /// The bordered matrix `[A W; W^T 0]` of a block with `m` conservation laws (`A` with the pattern of `jent` and
+    /// the diagonal, `W` dense n x m): size n + m; `ent_slot` holds the slots of `jent`, then of W's entries
+    /// (column n + k, rows 0..n, k = 0..m), then of W^T's (row n + k, columns 0..n); `diag_slot` covers every
+    /// diagonal, the border's (structurally zero) included.
+    pub(crate) fn bordered(n: usize, m: usize, jent: &[(u32, u32)]) -> Result<SparseBlock, CoreError> {
+        let mut ent: Vec<(u32, u32)> = jent.to_vec();
+        for k in 0..m {
+            for i in 0..n {
+                ent.push((i as u32, (n + k) as u32));
+            }
+        }
+        for k in 0..m {
+            for i in 0..n {
+                ent.push(((n + k) as u32, i as u32));
+            }
+        }
+        SparseBlock::new(n + m, &ent)
     }
 }
 
