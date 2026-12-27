@@ -479,3 +479,14 @@ problem's nominal parameters.
   - E: every v1 import is unchanged (the reader's output hash on every Test Suite case, fixture and benchmark v1
     problem before and after).
   - Then R-PB is run on the v2 problems through this route.
+- 2026-12-27, R-PB, **owner decision** after the first (unreviewed) run, written before the rerun: the reference
+  gradient is libroadrunner 2.12's forward sensitivities (CVODES, `timeSeriesSensitivities`) at rtol = atol = 1e-12,
+  carried through the problem's observable, noise and prior formulas by their exact derivatives (parsed by the
+  `petab` library), on the parameters' scales. Observable and noise parameters enter only those formulas and are
+  differentiated exactly there. A component libroadrunner gives no sensitivity for (for example a parameter that
+  only sets a species' initial value through a condition) is taken from the converged central difference of G2's
+  rule, recorded as such; one that does not converge either fails the check. The check itself is unchanged (G2's
+  Jacobian rule applied to the gradient as one column). Guard for the reference: on every problem where the
+  central difference converges, the sensitivity gradient and the central difference agree under the same rule; a
+  disagreement makes that problem `not tested` (reference inconsistent), not `verified`. The central difference is
+  kept in the result file for information. The first run's counts are not cited (run before review).
