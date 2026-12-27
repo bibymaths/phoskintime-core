@@ -969,3 +969,13 @@ Every draw classified by script (`gates/g1_steady_diag.py` on the branch; output
   attribute when an initial assignment sets the size. **Owner (2026-12-27): a bug, fix it in both**; worker started
   (tests first, Rust/Python parity, only affected cases may change, X1 trajectories rerun). 00953 (random event
   order by design; the suite checks only S, which matches) and the writer's model annotation wait for the owner.
+- **R-B0 merged** (`0d634b5`): `crates/pkt-py` is one module per area (`common`, `problem`, `fit`, `laplace`; empty
+  `model`, `scan`, `sens`, `profile`, `gsa` for the next items), PyO3 `multiple-pymethods` (adds `inventory`,
+  MIT/Apache), `phoskintime_core.Cancelled` (an `Exception`, not a `CoreError`), `common::Control` (progress/cancel,
+  not wired yet). Same bits checked by me: `tools/bits_b0.py` gives the same 398-entry hash for the bindings built
+  from develop and from the branch; `python/tests` 94 passed, 5 skipped (python-libsbml). Two stale tests fixed
+  (`sparse` is a ptrf structure since `0ae4d28`). GATES row R-B0 not run as a whole (python/tests output hash; cancel
+  and progress behaviour once wired).
+- **Owner decisions on X1** (ACCEPTANCE `482a863`): no model annotation (the writer lists the fields SBML cannot
+  hold); Test Suite trajectories judged on the suite's listed variables. Given to the importer-fix worker, whose
+  rerun of the X1 checks covers all three changes.
