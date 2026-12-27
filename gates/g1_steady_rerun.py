@@ -50,8 +50,12 @@ def laws(cm: dict) -> np.ndarray:
     g = sl.null_space(np.array(cols)).T
     # supports exact (an entry at the decomposition's rounding times a state of 1e9 would read as drift), then
     # orthonormal again
-    g[np.abs(g) <= 1e-12 * np.abs(g).max(axis=1, keepdims=True)] = 0.0
-    return np.linalg.qr(g.T)[0].T if g.size else g
+    if not g.size:
+        return g
+    keep = np.abs(g) > 1e-12 * np.abs(g).max(axis=1, keepdims=True)
+    g = np.linalg.qr(np.where(keep, g, 0.0).T)[0].T
+    # Householder QR does not keep exact zeros: the union of the supports again
+    return np.where(keep.any(axis=0), g, 0.0)
 
 
 def main() -> int:

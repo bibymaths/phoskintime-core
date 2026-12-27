@@ -79,6 +79,9 @@ impl Compiled {
             // Newton steps taken after the residual met `stop_tol` (at most `POLISH`)
             let mut polish = [0usize; W];
             let mut border = (blk.range_rank < n).then(|| Border::<W>::new(self, bi, w));
+            // the states not negative at the start: the search keeps them so (see the rejection below)
+            let nonneg: Vec<[bool; W]> =
+                (0..n).map(|i| std::array::from_fn(|q| w.r[blk.sreg[i] as usize][q] >= -tol)).collect();
             if std::env::var_os("PKTCORE_DEBUG_STEADY_Y").is_some() {
                 eprintln!("Y0 block {bi} states {:?} y {:?}", blk.states, (0..n).map(|i| w.r[blk.sreg[i] as usize][0]).collect::<Vec<_>>());
             }
@@ -143,11 +146,6 @@ impl Compiled {
                     }
                     w.r[blk.sreg[i] as usize] = y;
                 }
-                if let Some(b) = border.as_ref() {
-                    // the conserved totals of the guess, kept exactly (the step keeps them to its rounding only)
-                    let moved: [bool; W] = std::array::from_fn(|q| !done[q] && ok[q]);
-                    b.impose(self, bi, w, &moved);
-                }
                 lanes::run::<W>(&blk.inner_val, &mut w.r);
                 let mut restore = [false; W];
                 for q in 0..W {
@@ -156,10 +154,13 @@ impl Compiled {
                     }
                     let mut m = 0.0f64;
                     let mut finite = ok[q];
+                    let mut negative = false;
                     for i in 0..n {
                         let v = w.r[blk.freg[i] as usize][q];
+                        let y = w.r[blk.sreg[i] as usize][q];
                         m = m.max(v.abs());
-                        finite &= v.is_finite() && w.r[blk.sreg[i] as usize][q].is_finite();
+                        finite &= v.is_finite() && y.is_finite();
+                        negative |= nonneg[i][q] && y < -tol;
                     }
                     if polish[q] > 0 && !(finite && m <= stop_tol) {
                         // a polishing step that lost the residual: undone, and the block is done
@@ -170,14 +171,17 @@ impl Compiled {
                     if std::env::var_os("PKTCORE_DEBUG_STEADY_IT").is_some() {
                         eprintln!("it {it} lane {q}: |f| {:.3e} -> {m:.3e}, h {:.3e}, step_rel {:.3e}, ok {}", fnorm[q], h[q], step_rel[q], ok[q]);
                     }
-                    // a residual at rounding level is noise: never a reason to reject
-                    if !finite || (m > 2.0 * fnorm[q] && m > 100.0 * stop_tol) {
+                    // a residual at rounding level is noise: never a reason to reject. A step that takes a state
+                    // below -tol that was not negative at the start leaves the physical region: rejected, as a
+                    // simulation from the start would not go there (a large step can jump to a rest state with
+                    // negative amounts, which saturating rates allow: saturating_drive)
+                    if !finite || negative || (m > 2.0 * fnorm[q] && m > 100.0 * stop_tol) {
                         // reject: back to the last point, a shorter pseudo-time step
                         restore[q] = true;
                         h[q] *= 0.25;
                         if h[q] < 1e-14 {
                             done[q] = true;
-                            bad[q].get_or_insert_with(|| format!("block {bi}: continuation stalled (no finite step)"));
+                            bad[q].get_or_insert_with(|| format!("block {bi}: continuation stalled (no finite, non-negative step)"));
                         }
                         continue;
                     }
@@ -225,6 +229,16 @@ impl Compiled {
             }
             if std::env::var_os("PKTCORE_DEBUG_STEADY").is_some() {
                 eprintln!("block {bi} n {n}: {it} iterations, |f| {:?}, h {:?}, done {:?}", fnorm, h, done);
+                for q in 0..W {
+                    let (mut im, mut fm) = (0, 0.0f64);
+                    for i in 0..n {
+                        let v = w.r[blk.freg[i] as usize][q].abs();
+                        if v > fm {
+                            (im, fm) = (i, v);
+                        }
+                    }
+                    eprintln!("block {bi} lane {q}: max |f| {fm:e} at state {} (y {:e})", blk.states[im], w.r[blk.sreg[im] as usize][q]);
+                }
                 if let Some(b) = border.as_ref() {
                     eprintln!("block {bi}: totals drift {:?} totals {:?}", b.drift(self, bi, w), b.totals);
                 }
@@ -739,31 +753,6 @@ impl<const W: usize> Border<W> {
             }
         }
         out
-    }
-
-    /// `y <- y - W (W^T y - totals)` on the block's states in the registers, for the lanes in `lanes`.
-    fn impose(&self, c: &Compiled, bi: usize, w: &mut Work<W>, lanes: &[bool; W]) {
-        let blk = &c.blocks[bi];
-        let n = blk.states.len();
-        let z = &blk.null_basis;
-        for k in 0..self.m {
-            let mut d = [0.0f64; W];
-            for i in 0..n {
-                let y = w.r[blk.sreg[i] as usize];
-                for q in 0..W {
-                    d[q] += z[k * n + i] * y[q];
-                }
-            }
-            for q in 0..W {
-                d[q] -= self.totals[k][q];
-            }
-            for i in 0..n {
-                let y = &mut w.r[blk.sreg[i] as usize];
-                for q in (0..W).filter(|&q| lanes[q]) {
-                    y[q] -= z[k * n + i] * d[q];
-                }
-            }
-        }
     }
 }
 
