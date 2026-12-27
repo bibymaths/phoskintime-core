@@ -831,3 +831,24 @@ Every draw classified by script (`gates/g1_steady_diag.py` on the branch; output
   1.9 s; 140 LSMR iterations per solve), but slower convergence (cost 17.1277 vs 17.12642 after 20 evaluations); a
   full fit at `pktcore-fit`'s tolerances 1e-12 ran past 10 min (dense: 3.6 s, 30 iterations) and was stopped. SciPy's
   2-D subspace step is inexact; measured next: 20-evaluation budgets and full fits at 1e-8 at 150 / 500 / 1500 states.
+- LSMR at scale (develop `f3a5c8c`, forced-alignment build, one start, `runs/exp/lsmr/scale2.sh`, CPUs 5 / 6):
+
+  | states x params | 20 evaluations, dense / lsmr | fit at ftol = xtol = gtol = 1e-8, dense | same, lsmr |
+  |---|---|---|---|
+  | 152 x 300 | 2.0 s / 1.8 s | 2.2 s, 18 its, cost 17.1264221 | 22.2 s, 433 its, cost 17.1267340 |
+  | 495 x 800 | 31.9 s / 20.9 s | 21.0 s, 14 its, cost 54.2528810 | 230.9 s, 582 its, cost 54.2552032 |
+  | 1493 x 1500 | 307 s / 116 s (RSS 808 / 639 MiB) | 249 s, 18 its, cost 158.0663814 | (rerun, below) |
+
+  An LSMR iteration is up to 2.6x cheaper at 1500 states, but SciPy's 2-D subspace step needs 25-40x the
+  iterations to its ftol stop and stops at a slightly higher cost (4e-5 relative at 500 states): as a fit, about
+  10x slower on these problems. The option stays (owner decision); the dense solve stays the default. What would
+  help at scale instead (not started, owner's call): the exact trust-region step with the damped least-squares
+  solves done iteratively (LSMR with `damp = sqrt(alpha)` inside SciPy's alpha iteration), which keeps the dense
+  path's iterates up to the inner tolerance; at 1500 states the Jacobian alone is about 2.8 s of the 13.8 s per
+  dense iteration, so the subproblem's share bounds the gain at about 4x per iteration.
+- Review (harness `/code-review high` on `e6b52e9..` for pkt-trf and the steady fixes): one finding, fixed in
+  `7774832`: a lane that switched from continuation to integration ran ROS2's second stage in the same iteration
+  with a stale `k1` and the continuation's shift (the accepted step lost, `hi` perturbed). pkt-sim tests 92 / 92
+  with and without the JIT. G1 steady_state_all restarted on `7774832` (the run on `f3a5c8c` stopped at
+  methylation_chain; until then: 11 of 12 mechanisms pass, combinatorial 1 core failure, kinase_complex 98 pass +
+  3 excluded).
