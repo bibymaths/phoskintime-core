@@ -28,6 +28,8 @@ extension-module = ["pyo3/extension-module"]
 # the Cranelift JIT of the one-lane tapes, on by default as in the pktcore binaries (owner decision): native code on
 # x86-64, nothing elsewhere; bit-identical to the interpreter; PKTCORE_JIT=0 or set_jit(False) switches it off
 phoskintime-core = { path = "../core", features = ["jit"] }
+# the native SBML reader (Model.from_sbml); its J is the document it edits
+pkt-sbml = { path = "../pkt-sbml" }
 # abi3-py311: one wheel for CPython 3.11 and later (see src/lib.rs for the choice)
 # multiple-pymethods: the methods of Problem are written in the module of their area (fit, laplace, ...)
 pyo3 = { version = "0.30", features = ["abi3-py311", "multiple-pymethods"] }

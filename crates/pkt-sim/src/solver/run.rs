@@ -88,6 +88,39 @@ impl Compiled {
         }
     }
 
+    /// [`Compiled::simulate_changes`] of one set from the states `y0` at `opts.t0` (state order). They replace the
+    /// initial values and the initial assignments of states, the initial assignments of constants and discrete
+    /// variables are evaluated again from them, and a steady-state start of the model is not run. Events due at t0
+    /// apply to them as at any start. Err for a wrong number of states, a state not finite, or a
+    /// pre-equilibration in `opts`.
+    pub fn simulate_from(
+        &self,
+        consts: Option<&[[f64; 1]]>,
+        changes: &[(f64, Vec<(usize, [f64; 1])>)],
+        y0: &[f64],
+        times: &[f64],
+        selections: &[u32],
+        o: &SimOptions,
+    ) -> Result<SimResult<1>, CoreError> {
+        if y0.len() != self.n_states() {
+            return Err(CoreError::Input(format!("{} start states given, the model has {}", y0.len(), self.n_states())));
+        }
+        if y0.iter().any(|v| !v.is_finite()) {
+            return Err(CoreError::Input("a start state is not finite".into()));
+        }
+        if o.preequilibration.is_some() {
+            return Err(CoreError::Input("a start state together with a pre-equilibration (use one of them)".into()));
+        }
+        let y0: Vec<[f64; 1]> = y0.iter().map(|&v| [v]).collect();
+        let run = |sel: &[u32]| {
+            self.simulate_batch_from::<1>(consts, changes, times, sel, o, false, Some(&y0)).map(|(r, _)| r)
+        };
+        if selections.iter().any(|&r| self.is_flux(r)) {
+            return self.fluxes_of::<1>(times, selections, run);
+        }
+        run(selections)
+    }
+
     pub(crate) fn simulate_batch<const W: usize>(
         &self,
         consts: Option<&[[f64; W]]>,
@@ -109,6 +142,21 @@ impl Compiled {
         selections: &[u32],
         o: &SimOptions,
         per_lane: bool,
+    ) -> Result<(SimResult<W>, Vec<perlane::LaneFail>), CoreError> {
+        self.simulate_batch_from::<W>(consts, changes, times, selections, o, per_lane, None)
+    }
+
+    /// [`Compiled::simulate_batch_mode`] from the states `y0` when given (see [`Compiled::simulate_from`]).
+    #[allow(clippy::too_many_arguments)]
+    fn simulate_batch_from<const W: usize>(
+        &self,
+        consts: Option<&[[f64; W]]>,
+        changes: &[(f64, Vec<(usize, [f64; W])>)],
+        times: &[f64],
+        selections: &[u32],
+        o: &SimOptions,
+        per_lane: bool,
+        y0: Option<&[[f64; W]]>,
     ) -> Result<(SimResult<W>, Vec<perlane::LaneFail>), CoreError> {
         // per lane: a lane whose steady state or pre-equilibration is not accepted (its reason and time)
         let mut pre_err: Vec<perlane::LaneFail> = vec![None; W];
@@ -139,13 +187,22 @@ impl Compiled {
             return Err(CoreError::Input("output times must be sorted and not before t0".into()));
         }
         let mut steady_info = None;
-        let rest = self.rest_phase(o)?;
+        let rest = if y0.is_some() { None } else { self.rest_phase(o)? };
         match (&o.preequilibration, consts) {
             (Some(pre), _) => {
                 let c_run = self.consts_or_default::<W>(consts);
                 self.start(&mut w, Some(&self.pre_consts(&c_run, pre)), t0)?;
             }
             (None, c) => self.start(&mut w, c, t0)?,
+        }
+        if let Some(y0) = y0 {
+            for (i, &reg) in self.state_regs.iter().enumerate() {
+                w.y[i] = y0[i];
+                w.r[reg as usize] = y0[i];
+            }
+            // the other initial assignments read the given states; then every assignment at them
+            lanes::run::<W>(&self.rest_ia_tape, &mut w.r);
+            self.refresh(&mut w);
         }
         if let Some((t_hold, tol)) = rest {
             // with a pre-equilibration the initial assignments keep their values from the start (PEtab); a model's own

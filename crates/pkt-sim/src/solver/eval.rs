@@ -34,6 +34,17 @@ impl Compiled {
         selections: &[u32],
         o: &SimOptions,
     ) -> Result<SimResult<W>, CoreError> {
+        self.fluxes_of::<W>(times, selections, |inner| self.simulate_changes::<W>(consts, changes, times, inner, o))
+    }
+
+    /// The reaction rates among `selections` from the records of `run`, the simulation (at the output `times`) of
+    /// the selections it is given.
+    pub(crate) fn fluxes_of<const W: usize>(
+        &self,
+        times: &[f64],
+        selections: &[u32],
+        run: impl FnOnce(&[u32]) -> Result<SimResult<W>, CoreError>,
+    ) -> Result<SimResult<W>, CoreError> {
         let (ns, nd) = (self.state_regs.len(), self.discrete_regs.len());
         let mut inner: Vec<u32> =
             self.state_regs.iter().chain(&self.discrete_regs).chain(&self.const_regs).copied().collect();
@@ -46,7 +57,7 @@ impl Compiled {
                 })
             })
             .collect();
-        let mut res = self.simulate_changes::<W>(consts, changes, times, &inner, o)?;
+        let mut res = run(&inner)?;
         let mut w = self.take_work::<W>();
         for (k, row) in res.values.iter_mut().enumerate() {
             for (i, &reg) in self.discrete_regs.iter().enumerate() {
