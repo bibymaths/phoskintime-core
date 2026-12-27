@@ -535,3 +535,24 @@ problem's nominal parameters.
   σ to 1 on the core's side, so both sides apply the loss to the same residuals. The comparison with the imported σ
   stays in the result file for information. Cells sbmlsim cannot produce (`huber`; `f_scale` other than 1) are
   `not run` (no reference); the SciPy comparison covers them.
+- 2026-12-27, **owner decisions** after the review of the R-PB harness (they replace the forward-sensitivity
+  decision of `39a748a`, whose reference the review found unreliable: difference-quotient right-hand side, initial
+  assignment dependence ignored), written before any rerun:
+  - **Priors, one method (owner: the objective may change; no option):** the PEtab specification as the `petab`
+    0.11 library implements it (`petab.v1.priors`): a normal (and Laplace) prior truncated to the parameter's bounds
+    (its normalising term included), a prior on the parameter scale of a log-scaled parameter as the density of the
+    linear value (the change-of-variables term), a uniform prior on its interval clipped to the bounds, priors only
+    on estimated parameters. Checks: every prior type and scale against `petab.v1.priors` at 1e-12 relative on
+    invented parameters (value and gradient); on PhosKinTime's problems (normal and uniform, linear scale) the
+    residuals, Jacobians and every fit output stay bit for bit, and the negative log-likelihood changes by exactly
+    the computed constant; G2's objective comparison with v0.7.4 is then made after subtracting that constant.
+  - **R-PB reference gradient:** AMICI (BSD-3) in its own test-only environment (`.ref-env-amici`, never a
+    dependency), forward sensitivities of its own symbolic model, at rtol = atol = 1e-12 (and at 1e-10, the two
+    agreeing under G2's Jacobian rule as its convergence check), through AMICI's PEtab objective. libroadrunner
+    stays the reference for simulations and the likelihood.
+  - **R-PB gradient point:** the gradient is judged at a seeded point: each estimated parameter shifted by a draw
+    uniform in [-0.3, 0.3] on its scale (seed fixed in the harness and recorded), clipped to its bounds; the same
+    point for core and reference. At the nominal parameters, where the gradient is a cancellation residue near the
+    optimum, it is reported for information only. Guard: where the converged central difference exists at the
+    seeded point, it agrees with AMICI under the same rule, else the problem is `not tested` (reference
+    inconsistent).
