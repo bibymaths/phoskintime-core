@@ -1,0 +1,176 @@
+"""ACCEPTANCE R, X1 (SBML writer): libSBML validity and libroadrunner trajectories of the written files.
+
+    PKT_SBML_TEST_SUITE=<suite>/semantic PKT_SBML_EXPORTS=<folder of *.core.json> PKT_SBML_WRITE_DIR=<dir> \
+        cargo test -p pkt-sbml --release --test write -- --include-ignored
+    .ref-env-074/bin/python -I gates/x1_sbml_writer.py <dir> --out <results.json>
+
+``<dir>`` is searched for ``manifest.tsv`` files (name, written file, source file), as the Rust test writes them.
+
+- validity: libSBML's consistency checks, every category except units; 0 errors on every written file;
+- N: libroadrunner trajectories of the written file equal those of the source SBML at the G1 rule
+  (|w - s| <= 1e-6 max|s| + 1e-10, per variable). Compared: every species, parameter and compartment of the written
+  file whose id the source has too, constants included (a kinetic law's local parameter has another name in the
+  written file and is not compared). The writer's species are amounts holding the model's state, so a
+  concentration species of the source is compared as ``[id]``. Times: the Test Suite case's settings; else 100 steps to the last
+  breakpoint of the piecewise inputs, or to 10.
+
+A source that libroadrunner cannot run is ``reference_failed`` (not compared, not a pass).
+libSBML and libroadrunner are test-only references.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+RTOL, ATOL = 1e-6, 1e-10
+#: integrator tolerances of both simulations
+SOLVER = (1e-12, 1e-16)
+
+
+def check(path: str) -> list[str]:
+    import libsbml
+
+    doc = libsbml.readSBMLFromFile(path)
+    doc.setConsistencyChecks(libsbml.LIBSBML_CAT_UNITS_CONSISTENCY, False)
+    errors = [doc.getError(i) for i in range(doc.getNumErrors())]
+    doc.checkConsistency()
+    errors += [doc.getError(i) for i in range(doc.getNumErrors())]
+    out = {f"{e.getErrorId()} [{e.getCategoryAsString()}] {e.getMessage().strip()[-300:]}"
+           for e in errors
+           if e.getSeverity() >= libsbml.LIBSBML_SEV_ERROR and e.getCategory() != libsbml.LIBSBML_CAT_UNITS_CONSISTENCY}
+    return sorted(out)
+
+
+def times(source: Path, written_model) -> tuple[float, float, int]:
+    settings = source.with_name(source.name.split("-sbml-")[0] + "-settings.txt")
+    if "-sbml-" in source.name and settings.exists():
+        kv = dict(line.split(":", 1) for line in settings.read_text().splitlines() if ":" in line)
+        start = float(kv["start"])
+        return start, start + float(kv["duration"]), int(kv["steps"])
+    core = source.with_name("model.core.json")
+    knots = json.loads(core.read_text())["breakpoints"] if core.exists() else []
+    return 0.0, max([k for k in knots if k > 0], default=10.0), 100
+
+
+def simulate(path: str, selections: list[str], grid: tuple[float, float, int]):
+    import numpy as np
+    import roadrunner
+
+    roadrunner.Logger.setLevel(roadrunner.Logger.LOG_FATAL)
+    rr = roadrunner.RoadRunner(path)
+    rr.integrator.relative_tolerance, rr.integrator.absolute_tolerance = SOLVER
+    rr.integrator.maximum_num_steps = 1_000_000
+    rr.integrator.variable_step_size = False
+    start, end, steps = grid
+    rr.timeCourseSelections = ["time", *selections]
+    return np.array(rr.simulate(start, end, steps + 1))
+
+
+def compare(written: str, source: str) -> dict:
+    import libsbml
+    import numpy as np
+
+    wdoc, sdoc = libsbml.readSBMLFromFile(written), libsbml.readSBMLFromFile(source)
+    wm, sm = wdoc.getModel(), sdoc.getModel()
+    names = [s.getId() for s in wm.getListOfSpecies()]
+    names += [p.getId() for p in wm.getListOfParameters()]
+    names += [c.getId() for c in wm.getListOfCompartments()]
+    shared = [sm.getSpecies(n) or sm.getParameter(n) or sm.getCompartment(n) for n in names]
+    names = [n for n, other in zip(names, shared) if other is not None]
+    if not names:
+        return {"n": "nothing_to_compare"}
+    source_sel = []
+    for n in names:
+        sp = sm.getSpecies(n)
+        source_sel.append(f"[{n}]" if sp is not None and not sp.getHasOnlySubstanceUnits() else n)
+    grid = times(Path(source), wm)
+    try:
+        s = simulate(source, source_sel, grid)
+    except Exception as e:  # noqa: BLE001 - recorded
+        return {"n": "reference_failed", "n_error": str(e)[:300]}
+    try:
+        w = simulate(written, names, grid)
+    except Exception as e:  # noqa: BLE001 - a failure of the written file
+        return {"n": "fail", "n_error": f"written file not simulated: {str(e)[:300]}"}
+    worst, bad = 0.0, []
+    for k, n in enumerate(names, start=1):
+        a, b = w[:, k], s[:, k]
+        same = (a == b) | (np.isnan(a) & np.isnan(b))
+        finite = np.abs(b[np.isfinite(b)])
+        limit = RTOL * (finite.max() if finite.size else 0.0) + ATOL
+        with np.errstate(invalid="ignore"):
+            diff = np.where(same, 0.0, np.abs(a - b))
+        if not np.all(diff <= limit):
+            bad.append(f"{n}: max diff {np.nanmax(diff):.3g} (limit {limit:.3g})")
+        else:
+            worst = max(worst, float(diff.max() / limit))
+    if bad:
+        return {"n": "fail", "n_error": "; ".join(bad[:4]), "n_bad": len(bad), "variables": len(names)}
+    return {"n": "pass", "n_worst": worst, "variables": len(names)}
+
+
+def one(written: str, source: str) -> dict:
+    rec = {"errors": check(written)}
+    if not Path(source).exists() or Path(source).suffix != ".xml":
+        rec["n"] = "no_source"
+    else:
+        rec.update(compare(written, source))
+    return rec
+
+
+def run(job: tuple[str, str, str, str]) -> dict:
+    part, name, written, source = job
+    rec = {"part": part, "name": name, "written": written, "source": source}
+    try:
+        r = subprocess.run([sys.executable, "-I", __file__, "--one", written, source], capture_output=True, text=True,
+                           timeout=1800)
+        rec.update(json.loads(r.stdout.strip().splitlines()[-1]))
+    except (IndexError, json.JSONDecodeError, subprocess.TimeoutExpired) as e:
+        rec.update(errors=None, n="fail", n_error=f"check process failed: {type(e).__name__}")
+    return rec
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("dir")
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--jobs", type=int, default=6)
+    args = ap.parse_args(argv)
+    jobs = []
+    for manifest in sorted(Path(args.dir).rglob("manifest.tsv")):
+        for line in manifest.read_text().splitlines():
+            jobs.append((manifest.parent.name, *line.split("\t")))
+    if not jobs:
+        print("no written files")
+        return 1
+    with ThreadPoolExecutor(args.jobs) as pool:
+        out = list(pool.map(run, jobs))
+    summary = {}
+    for part in sorted({r["part"] for r in out}):
+        rs = [r for r in out if r["part"] == part]
+        n = {}
+        for r in rs:
+            n[r["n"]] = n.get(r["n"], 0) + 1
+        summary[part] = {"files": len(rs), "files_with_libsbml_errors": sum(r["errors"] != [] for r in rs), "n": n}
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.out).write_text(json.dumps({"rule": {"rtol": RTOL, "atol": ATOL}, "summary": summary, "results": out},
+                                         indent=1) + "\n")
+    for r in out:
+        if r["errors"] != []:
+            print(f"INVALID {r['part']}/{r['name']}: {(r['errors'] or ['check failed'])[0][:200]}")
+        if r["n"] in ("fail", "reference_failed"):
+            print(f"{r['n'].upper()} {r['part']}/{r['name']}: {r.get('n_error', '')[:200]}")
+    print(json.dumps(summary))
+    ok = all(r["errors"] == [] and r["n"] != "fail" for r in out)
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "--one":
+        print(json.dumps(one(sys.argv[2], sys.argv[3])))
+        sys.exit(0)
+    sys.exit(main())

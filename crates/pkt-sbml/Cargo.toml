@@ -8,4 +8,6 @@ repository.workspace = true
 include = ["src/**", "tests/**", "Cargo.toml"]
 
 [dependencies]
+pkt-model = { path = "../pkt-model" }
+serde_json = { version = "1", features = ["float_roundtrip"] }
 roxmltree = "0.21"
