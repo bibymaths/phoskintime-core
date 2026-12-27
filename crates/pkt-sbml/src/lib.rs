@@ -1,18 +1,19 @@
 //! Native import of SBML and PEtab (v1 and v2) into phoskintime-core's JSON formats (`phoskintime-core-model/1`,
 //! `phoskintime-core-problem/1`), without Python or libsbml, and the SBML writer for a core model ([`mod@write`]):
-//! it writes what SBML holds and lists the fields it left out.
+//! it writes what SBML holds, at any level and version, and lists the fields it left out. SBML core is read at
+//! Level 1 (versions 1-2), Level 2 (1-5) and Level 3 (1-2).
 //!
 //! The reference is the package's Python exporter (`python/phoskintime_core/sbml_import.py`, `petab_import.py`,
 //! which read through libsbml): for the documents PhosKinTime writes, [`petab_json`] gives the same bytes as
 //! `python -m phoskintime_core.petab_import`, so a fit that starts from either file is the same fit. What the
 //! formats cannot express is refused by name ([`Error::Unsupported`]), never approximated; so is what this
-//! reader does not cover yet (SBML Level 1, packages that a document requires, quoted PEtab tables, units in
+//! reader does not cover yet (packages that a document requires, quoted PEtab tables, units in
 //! PEtab formulas, chained comparisons). It reads the document's structure; libsbml's full validation of a
 //! document is not repeated here (the Python exporter remains the path for that).
 //!
-//! Modules: [`json`] (Python's `json.dumps` byte for byte), [`mod@write`] (core model to SBML L3V2), `expr` (the AST and its translation), `mathml`,
+//! Modules: [`json`] (Python's `json.dumps` byte for byte), [`mod@write`] (core model to SBML), `expr` (the AST and its translation), `mathml`,
 //! `l3` (PEtab formulas: SBML's Level 3 infix syntax as libsbml parses it), `sbml` (Levels 2 and 3), `l2` (where Level 2
-//! differs), `petab` (v1; v2 in `petab::v2`,
+//! differs), `l1` (Level 1, read through Level 3), `infix` (Level 1's formulas), `petab` (v1; v2 in `petab::v2`,
 //! whose module docs state how v2 is read and what is refused).
 
 pub mod json;

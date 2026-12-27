@@ -434,6 +434,41 @@ mod tests {
         }
     }
 
+    /// Every formula of the Test Suite's Level 1 files (`PKT_SBML_TEST_SUITE=<suite>/semantic`) is parsed, and what
+    /// is printed from it reads back as the same expression.
+    #[test]
+    #[ignore = "needs the SBML Test Suite"]
+    fn test_suite_formulas() {
+        let suite = std::env::var("PKT_SBML_TEST_SUITE").expect("PKT_SBML_TEST_SUITE");
+        let (mut count, mut refused, mut failed) = (0, 0, vec![]);
+        for case in std::fs::read_dir(suite).expect("suite") {
+            let case = case.expect("case").path();
+            for version in [1, 2] {
+                let name = case.file_name().expect("name").to_string_lossy().into_owned();
+                let Ok(text) = std::fs::read_to_string(case.join(format!("{name}-sbml-l1v{version}.xml"))) else { continue };
+                let doc = roxmltree::Document::parse(&text).expect("XML");
+                for f in doc.descendants().filter_map(|n| n.attribute("formula")) {
+                    count += 1;
+                    // the functions the format does not have are refused by name (acos, asin, atan)
+                    let parsed = parse(f, version, "test").and_then(|a| walk(&a, "test", &Default::default(), &Default::default()));
+                    let e = match parsed {
+                        Ok(e) => e,
+                        Err(Error::Unsupported { .. }) => {
+                            refused += 1;
+                            continue;
+                        }
+                        Err(x) => panic!("{name}: {f}: {x}"),
+                    };
+                    if print(&e).map(|p| tree(&p, version)).ok().as_ref() != Some(&e) {
+                        failed.push(format!("{name} v{version}: {f}"));
+                    }
+                }
+            }
+        }
+        println!("{count} formulas, {refused} refused, {} failed", failed.len());
+        assert!(count > 0 && failed.is_empty(), "{failed:?}");
+    }
+
     /// Every law of the tables parses with the arguments its row names, and reads no other symbol.
     #[test]
     fn laws_are_closed() {

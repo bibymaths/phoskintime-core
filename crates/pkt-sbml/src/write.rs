@@ -157,6 +157,30 @@ fn evaluation_order(rules: &[J]) -> Result<Vec<&J>, Error> {
     Ok(out)
 }
 
+/// Whether an expression is Boolean (`Some(true)`) or numeric; `None` if it mixes them.
+fn is_boolean(e: &J) -> Option<bool> {
+    let Some(v) = e.as_arr() else { return Some(matches!(e.as_str(), Some("true" | "false"))) };
+    let x = &v[1..];
+    let all = |args: &[J], boolean: bool| args.iter().all(|a| is_boolean(a) == Some(boolean));
+    match v.first().and_then(J::as_str)? {
+        "and" | "or" | "xor" | "not" => all(x, true).then_some(true),
+        "lt" | "leq" | "gt" | "geq" => all(x, false).then_some(true),
+        "eq" | "neq" => {
+            let first = is_boolean(x.first()?)?;
+            all(x, first).then_some(true)
+        }
+        // [value, condition, value, condition, ..., otherwise?]
+        "piecewise" => {
+            let kind = is_boolean(x.first()?)?;
+            x.iter()
+                .enumerate()
+                .all(|(i, a)| is_boolean(a) == Some(if i % 2 == 1 { true } else { kind }))
+                .then_some(kind)
+        }
+        _ => all(x, false).then_some(false),
+    }
+}
+
 fn invalid(m: &str) -> Error {
     Error::Invalid(format!("SBML writer: {m}"))
 }
@@ -362,13 +386,15 @@ impl<'a> Writer<'a> {
         if self.target == (2, 1) && !list(self.doc, "initial_assignments")?.is_empty() {
             return no("initial assignments", "");
         }
-        // every target but Level 1 Version 2 and Level 3 Version 2: a reaction has a reactant or a product
-        if self.target != (1, 2) {
-            for r in list(self.doc, "reactions")? {
-                if list(r, "stoichiometry")?.is_empty() {
-                    return no("a reaction that changes no species", text_of(r, "id")?);
-                }
+        // before Level 3 Version 2 a reaction has a reactant or a product
+        for r in list(self.doc, "reactions")? {
+            if list(r, "stoichiometry")?.is_empty() {
+                return no("a reaction that changes no species", text_of(r, "id")?);
             }
+        }
+        // Level 2 Versions 2-5 and Level 3 Version 1 keep Booleans and numbers apart
+        if level > 1 && self.target != (2, 1) {
+            self.typed()?;
         }
         for ev in list(self.doc, "events")? {
             let id = text_of(ev, "id")?;
@@ -388,6 +414,32 @@ impl<'a> Writer<'a> {
                 if list(ev, "assignments")?.is_empty() {
                     return no("an event without assignments", id);
                 }
+            }
+        }
+        Ok(())
+    }
+
+    /// An error if a Boolean stands where a number is needed or the reverse.
+    fn typed(&self) -> Result<(), Error> {
+        let (level, version) = self.target;
+        let check = |e: &J, boolean: bool, at: &str| {
+            if is_boolean(e) == Some(boolean) {
+                Ok(())
+            } else {
+                Err(unsupported(&format!("Boolean and numeric values mixed in SBML Level {level} Version {version}"), at))
+            }
+        };
+        let doc = self.doc;
+        for (l, math, at) in [("assignments", "math", "target"), ("rate_rules", "math", "target"), ("initial_assignments", "math", "target"), ("reactions", "rate", "id")] {
+            for x in list(doc, l)? {
+                check(field(x, math)?, false, text_of(x, at)?)?;
+            }
+        }
+        for ev in list(doc, "events")? {
+            let id = text_of(ev, "id")?;
+            check(field(ev, "trigger")?, true, id)?;
+            for a in list(ev, "assignments")? {
+                check(field(a, "math")?, false, id)?;
             }
         }
         Ok(())
@@ -422,27 +474,27 @@ impl<'a> Writer<'a> {
         for s in states {
             as_species |= !ruled.contains(text_of(s, "id")?);
         }
-        if version == 1 && (states.is_empty() || !as_species || reactions.is_empty()) {
+        if version == 1 && (states.is_empty() || reactions.is_empty()) {
             return Err(no("a model without compartment, species and reaction", ""));
         }
         let spelling = if version == 1 { "specie" } else { "species" };
-        let (compartment, constants) = if as_species {
-            let (first, rest) = constants.split_first().ok_or_else(|| invalid("states need a compartment, and there is no constant to be it"))?;
-            (Some(first), rest)
-        } else {
-            (None, constants)
-        };
+        // Level 1 requires a compartment: the first constant, which is one in a model with species
+        let (compartment, constants) = constants
+            .split_first()
+            .filter(|(c, _)| c.get("value").and_then(J::as_f64).is_some_and(|v| v.is_finite() && v > 0.0))
+            .ok_or_else(|| no("a model without a compartment", ""))?;
+        // states that only rules set are species if their initial amounts are exact, else parameters
+        if !as_species {
+            let volume = compartment.get("value").and_then(J::as_f64).unwrap_or(1.0);
+            as_species = states.iter().all(|s| s.get("initial").and_then(J::as_f64).is_some_and(|x| ((x * volume) / volume).to_bits() == x.to_bits()));
+        }
         let mut compartments = String::new();
         let mut species = String::new();
         let mut species_ids = HashSet::new();
-        let mut volume = 1.0;
-        if let Some(c) = compartment {
-            let id = name(text_of(c, "id")?)?;
-            volume = field(c, "value")?
-                .as_f64()
-                .filter(|v| v.is_finite() && *v > 0.0)
-                .ok_or_else(|| no("a compartment without a positive volume", id))?;
-            let _ = writeln!(compartments, "<compartment name=\"{id}\" volume=\"{}\"/>", double(volume));
+        let id = name(text_of(compartment, "id")?)?;
+        let volume = field(compartment, "value")?.as_f64().ok_or_else(|| invalid("a compartment without value"))?;
+        let _ = writeln!(compartments, "<compartment name=\"{id}\" volume=\"{}\"/>", double(volume));
+        if as_species {
             for s in states {
                 let sp = name(text_of(s, "id")?)?;
                 species_ids.insert(sp);

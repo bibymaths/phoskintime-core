@@ -408,6 +408,10 @@ fn refused_by_the_target() {
     to_sbml_level(&event(true), 2, 1).expect("Level 2 events");
     to_sbml_level(&event(false), 3, 1).expect("Level 3 events");
     let rate = |math: &str| with("reactions", &format!(r#"[{{"id": "r", "rate": {math}, "stoichiometry": [["B", 0.25]]}}]"#));
+    refused(&rate(r#"["piecewise", "A", "k", 0.0]"#), 2, 4, "Boolean and numeric");
+    refused(&rate(r#"["piecewise", "A", "k", 0.0]"#), 3, 1, "Boolean and numeric");
+    to_sbml_level(&rate(r#"["piecewise", "A", "k", 0.0]"#), 3, 2).expect("Level 3 Version 2 converts");
+    refused(&with("reactions", r#"[{"id": "r", "rate": "k", "stoichiometry": []}]"#), 1, 2, "changes no species");
     refused(&rate(r#"["max", "A", "k"]"#), 2, 5, "MathML <max>");
     refused(&rate(r#"["max", "A", "k"]"#), 3, 1, "MathML <max>");
     refused(&rate(r#"["piecewise", 1.0, ["lt", "A", "k"], 0.0]"#), 1, 2, "'piecewise' in a Level 1 formula");
