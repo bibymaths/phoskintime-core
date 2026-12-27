@@ -220,13 +220,16 @@ def one(path: Path | None, family: str | None, work: Path, n_draws: int, lanes: 
         worst = max((d.get("max_rel_diff") or 0.0) for d in traj)
         cases.append({"draw": label, "ok": not bad, "outcome": "compared", "worst_rel": worst,
                       "worst_of_bound": max(d.get("of_bound", float("inf")) for d in traj),
-                      "steps": res["steps"], "n_failed": len(bad), "failed": bad[:20]})
+                      "steps": res["steps"], "n_failed": len(bad), "failed": bad[:20],
+                      # the core's rest state accepted through its rounding floor (ACCEPTANCE.md 2026-12-27)
+                      **({"rounding_floor": True} if res.get("steady_rounding_floor") else {})})
     rec["cases"] = cases
     counts = {}
     for c in cases:
         k = "pass" if c["ok"] else c["outcome"] if c["outcome"] != "compared" else "fail"
         counts[k] = counts.get(k, 0) + 1
     rec["counts"] = counts
+    rec["rounding_floor_draws"] = sum(1 for c in cases if c.get("rounding_floor"))
     rec["worst_rel"] = max((c.get("worst_rel") or 0.0) for c in cases) if cases else None
     excluded = counts.get("excluded_reference_no_steady_state", 0)
     if counts.get("pass", 0) + excluded == len(draws):

@@ -72,7 +72,8 @@ fn run_batch<const W: usize>(c: &Compiled, cases: &[&Case], o: &SimOptions) -> V
                 let values: Vec<Vec<f64>> = r.values.iter().map(|row| row.iter().map(|v| v[q]).collect()).collect();
                 json!({"name": cases[q].name, "ok": true, "error": null, "values": values, "steps": r.steps,
                        "rejected": r.rejected,
-                       "steady_max_abs_rate": r.steady.as_ref().map(|s| s.max_abs_rate[q])})
+                       "steady_max_abs_rate": r.steady.as_ref().map(|s| s.max_abs_rate[q]),
+                       "steady_rounding_floor": r.steady.as_ref().map(|s| s.rounding_floor[q])})
             })
             .collect(),
         Err(e) => (0..n)

@@ -27,6 +27,11 @@
 //!   way to rest: the continuation's step control refuses that).
 //!
 //! Accepted per lane by PhosKinTime's rule (`System.steady_state_y0` in `model/network.py`): max |dy/dt| <= `tol`,
+//! with a rounding floor per state (owner decision 2026-12-27, ACCEPTANCE.md): state i's rate passes at
+//! `|f_i| <= max(tol, ROUNDING_FLOOR eps s_i)`, `s_i = sum_j |J_ij| |y_j|` over its block's states (the change of
+//! f_i that a few ulps of each state make; where the terms of a rate are far above `tol`, no floating-point state
+//! brings it below `tol`); blocks above `EIGEN_MAX_STATES` states keep `tol` alone. The floor only accepts: the
+//! iteration and its stop test do not use it, so the rest state is the same bits with or without it. Then
 //! every state >= -`tol`, and every eigenvalue of the Jacobian, conservation-reduced, with a negative real part. The
 //! Jacobian of the whole system is block triangular in the block order, so its eigenvalues are those of the blocks'
 //! Jacobians, which are exact here; above `EIGEN_MAX_STATES` states in one block the check is skipped and reported.
@@ -58,6 +63,9 @@ const INTEGRATE: usize = 4;
 /// ROS2's γ (Verwer, Spee, Blom & Hundsdorfer 1999, L-stable), and the relative local error of its steps
 const GAMMA: f64 = 1.0 + std::f64::consts::FRAC_1_SQRT_2;
 const INT_RTOL: f64 = 1e-3;
+/// The rounding floor of the residual test, in units of eps s_i (see the module documentation): the factor of the
+/// implicit stages' Newton floor (`rk::newton_tol`, 10 eps / rtol), fixed before any measurement of it.
+pub const ROUNDING_FLOOR: f64 = 10.0;
 /// As PhosKinTime's `SbmlModel.REST_ITERATIONS`: the rest solves of a model whose initial assignments set constants.
 pub const REST_ITERATIONS: usize = 50;
 
@@ -68,6 +76,12 @@ pub struct SteadyInfo<const W: usize> {
     pub accepted: [bool; W],
     /// max |dy/dt| over the states at the final point, before clamping at 0
     pub max_abs_rate: [f64; W],
+    /// every state's rate within its bound `max(tol, ROUNDING_FLOOR eps s_i)` (the residual part of the acceptance)
+    pub rate_ok: [bool; W],
+    /// the residual passed only through the rounding floor (some |f_i| > tol, every one within its bound)
+    pub rounding_floor: [bool; W],
+    /// per state: the bound of its rate, `max(tol, ROUNDING_FLOOR eps s_i)`
+    pub rate_bound: Vec<[f64; W]>,
     /// smallest state at the final point, before clamping at 0
     pub min_state: [f64; W],
     /// largest real part of the eigenvalues (NaN where not checked)
@@ -92,6 +106,7 @@ impl Compiled {
         let mut checked = true;
         let mut bad: Vec<Option<String>> = vec![None; W];
         let stop_tol = tol * 1e-4;
+        let mut scale = vec![[0.0f64; W]; self.n_states()];
         for bi in 0..self.blocks.len() {
             let blk = &self.blocks[bi];
             let n = blk.states.len();
@@ -324,6 +339,7 @@ impl Compiled {
                 checked = false;
             } else {
                 lanes::run::<W>(&blk.inner_jac, &mut w.r);
+                self.add_rounding_scale(w, bi, &mut scale);
                 for q in 0..W {
                     match self.block_max_real_eig::<W>(w, bi, q) {
                         Some(l) => eig[q] = eig[q].max(l),
@@ -336,7 +352,20 @@ impl Compiled {
             }
             lanes::run::<W>(&blk.post, &mut w.r);
         }
-        self.accept(w, tol, eig, checked, bad, iters, t_save)
+        self.accept(w, tol, eig, checked, bad, iters, t_save, scale)
+    }
+
+    /// Adds `sum_j |J_ij| |y_j|` of block `bi` (its Jacobian registers evaluated at the current states) to `scale`,
+    /// per state i of the block: the rounding scale of the residual test.
+    fn add_rounding_scale<const W: usize>(&self, w: &Work<W>, bi: usize, scale: &mut [[f64; W]]) {
+        let blk = &self.blocks[bi];
+        for (e, &(a, b)) in blk.jent.iter().enumerate() {
+            let (jv, y) = (w.r[blk.jreg[e] as usize], w.r[blk.sreg[b as usize] as usize]);
+            let s = &mut scale[blk.states[a as usize]];
+            for q in 0..W {
+                s[q] += (jv[q] * y[q]).abs();
+            }
+        }
     }
 
     /// Acceptance on the whole system at the current states (time held, the registers as set), the states clamped
@@ -351,39 +380,68 @@ impl Compiled {
         bad: Vec<Option<String>>,
         iters: usize,
         t_save: [f64; W],
+        scale: Vec<[f64; W]>,
     ) -> SteadyInfo<W> {
         let ns = self.n_states();
         let f = self.rates_frozen(w);
+        let mut rate_bound = scale;
+        for b in rate_bound.iter_mut() {
+            for v in b.iter_mut() {
+                // NaN scale (a non-finite Jacobian entry): tol alone
+                let fl = ROUNDING_FLOOR * f64::EPSILON * *v;
+                *v = if fl > tol { fl } else { tol };
+            }
+        }
         let mut info = SteadyInfo {
             accepted: [false; W],
             max_abs_rate: [0.0; W],
+            rate_ok: [true; W],
+            rounding_floor: [false; W],
+            rate_bound: vec![],
             min_state: [f64::INFINITY; W],
             max_real_eigenvalue: if checked { eig } else { [f64::NAN; W] },
             stability_checked: checked,
             iterations: iters,
             reason: bad,
         };
+        info.rate_bound = rate_bound;
         for q in 0..W {
             let mut finite = true;
             for i in 0..ns {
                 let y = w.r[self.state_regs[i] as usize][q];
                 info.min_state[q] = info.min_state[q].min(y);
                 info.max_abs_rate[q] = info.max_abs_rate[q].max(f[i][q].abs());
+                info.rate_ok[q] &= f[i][q].abs() <= info.rate_bound[i][q];
                 finite &= y.is_finite() && f[i][q].is_finite();
             }
             if ns == 0 {
                 info.min_state[q] = 0.0;
             }
             let stable = !checked || eig[q] < 0.0 || eig[q] == f64::NEG_INFINITY;
-            let ok = finite && info.max_abs_rate[q] <= tol && info.min_state[q] >= -tol && stable;
+            info.rate_ok[q] &= finite;
+            info.rounding_floor[q] = info.rate_ok[q] && info.max_abs_rate[q] > tol;
+            let ok = finite && info.rate_ok[q] && info.min_state[q] >= -tol && stable;
             info.accepted[q] = ok;
             if !ok && info.reason[q].is_none() {
                 let mut why = vec![];
                 if !finite {
                     why.push("a state is not finite".to_string());
                 }
-                if info.max_abs_rate[q] > tol {
-                    why.push(format!("max |dy/dt| {:.3e} > {tol:e}", info.max_abs_rate[q]));
+                if finite && !info.rate_ok[q] {
+                    let (mut worst, mut at) = (0.0f64, 0);
+                    for i in 0..ns {
+                        let r = f[i][q].abs() / info.rate_bound[i][q];
+                        if r > worst {
+                            (worst, at) = (r, i);
+                        }
+                    }
+                    why.push(format!(
+                        "max |dy/dt| {:.3e} > {tol:e} (state {at}: |dy/dt| {:.3e} over its bound {:.3e}, the \
+                         larger of {tol:e} and the rounding floor)",
+                        info.max_abs_rate[q],
+                        f[at][q].abs(),
+                        info.rate_bound[at][q]
+                    ));
                 }
                 if info.min_state[q] < -tol {
                     why.push(format!("smallest state {:.3e} < -{tol:e}", info.min_state[q]));
@@ -418,11 +476,13 @@ impl Compiled {
         let mut eig = [f64::NEG_INFINITY; W];
         let mut checked = true;
         let mut bad: Vec<Option<String>> = vec![None; W];
+        let mut scale = vec![[0.0f64; W]; self.n_states()];
         for (bi, blk) in self.blocks.iter().enumerate() {
             if blk.states.len() > EIGEN_MAX_STATES {
                 checked = false;
             } else {
                 lanes::run::<W>(&blk.inner_jac, &mut w.r);
+                self.add_rounding_scale(w, bi, &mut scale);
                 for q in 0..W {
                     match self.block_max_real_eig::<W>(w, bi, q) {
                         Some(l) => eig[q] = eig[q].max(l),
@@ -436,7 +496,7 @@ impl Compiled {
             lanes::run::<W>(&blk.inner_val, &mut w.r);
             lanes::run::<W>(&blk.post, &mut w.r);
         }
-        self.accept(w, tol, eig, checked, bad, 0, t_save)
+        self.accept(w, tol, eig, checked, bad, 0, t_save, scale)
     }
 
     /// The rest state of a model whose initial assignments set constants (x0 := X, Ptotal0 := P + ΣX, ...), as
@@ -472,6 +532,8 @@ impl Compiled {
         // per lane, once frozen: the reason it was not settled (a round's residual, or no settling), None: settled
         let mut failed: Vec<Option<String>> = vec![None; W];
         let mut iters = 0;
+        // per state and lane: the residual bound of the lane's last round (tol, or its rounding floor)
+        let mut bound = vec![[tol; W]; ns];
         for k in 0..REST_ITERATIONS {
             let y_prev = w.y.clone();
             if k > 0 {
@@ -492,10 +554,11 @@ impl Compiled {
                             continue;
                         }
                         let r = f.iter().map(|v| v[q].abs()).fold(0.0f64, |a, b| if b.is_nan() { f64::INFINITY } else { a.max(b) });
+                        let within = f.iter().zip(&bound).all(|(v, b)| v[q].abs() <= b[q]);
                         if debug {
                             eprintln!("rest round {k} lane {q}: settled, max |dy/dt| {r:.3e} at its own initial assignments");
                         }
-                        if r <= tol {
+                        if within {
                             frozen[q] = true;
                             for (dst, src) in kept.iter_mut().zip(&w.r) {
                                 dst[q] = src[q];
@@ -524,7 +587,10 @@ impl Compiled {
                 }
                 // a round must reach the residual (as each of PhosKinTime's simulations must converge); the smallest
                 // state and the stability are judged at the end
-                let converged = info.max_abs_rate[q] <= tol;
+                let converged = info.rate_ok[q];
+                for (b, rb) in bound.iter_mut().zip(&info.rate_bound) {
+                    b[q] = rb[q];
+                }
                 let last = k + 1 == REST_ITERATIONS;
                 if converged && !(fine && delta <= tol) && !last {
                     continue;

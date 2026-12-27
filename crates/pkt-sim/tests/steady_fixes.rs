@@ -437,3 +437,43 @@ fn a_settled_round_is_kept_at_its_own_residual() {
     // from that round leaves a residual above tol: the rounds go on
     check_cross("settle", [&SETTLE[0], &SETTLE[1]]);
 }
+
+/// The rounding floor of the residual test (owner decision 2026-12-27, ACCEPTANCE.md): y' = a - b y with
+/// a = 2.467e17, b = 1.002e8 rests at 2.462e9, where the rate's two terms are 2.5e17 and cannot cancel below their
+/// rounding: no floating-point y within 40 ulps of a / b has |a - fl(b y)| below 32 (checked in Python), so none
+/// has |y'| <= 1e-8. The floor `10 eps |b| |y|` (about 548) accepts it, reported as
+/// `rounding_floor`; a state of unit terms beside it (z' = 1 - z) keeps the bound tol; a state with no rest state
+/// (w' = 1, no Jacobian) is still refused.
+#[test]
+fn rest_state_at_the_rounding_floor_is_accepted_and_reported() {
+    let mut m = M::default();
+    m.c("a", 2.4671921154411187e17);
+    m.c("b", 100210605.33511105);
+    m.s("y", 1e9);
+    m.s("z", 0.5);
+    m.r("prod", r#""a""#, &[("y", 1.0)]);
+    m.r("loss", r#"["*","b","y"]"#, &[("y", -1.0)]);
+    m.r("zprod", "1.0", &[("z", 1.0)]);
+    m.r("zloss", r#""z""#, &[("z", -1.0)]);
+    let c = m.compile();
+    let (y, info) = c.rest_state_at::<1>(None, 0.0).unwrap();
+    assert!(info.accepted[0], "{:?}", info.reason);
+    assert!(info.rounding_floor[0] && info.rate_ok[0]);
+    assert!(info.max_abs_rate[0] > 1e-8, "{}", info.max_abs_rate[0]);
+    let (yy, zz) = (state(&m, &y, "y"), state(&m, &y, "z"));
+    let rest = 2.4671921154411187e17 / 100210605.33511105;
+    assert!((yy - rest).abs() <= 64.0 * f64::EPSILON * rest, "{yy} vs {rest}");
+    assert!((zz - 1.0).abs() <= 1e-8, "{zz}");
+    let iy = m.states.iter().position(|(s, _)| s == "y").unwrap();
+    let iz = m.states.iter().position(|(s, _)| s == "z").unwrap();
+    let want = 10.0 * f64::EPSILON * 100210605.33511105 * yy;
+    assert!((info.rate_bound[iy][0] - want).abs() <= 1e-12 * want, "{} vs {want}", info.rate_bound[iy][0]);
+    assert_eq!(info.rate_bound[iz][0], 1e-8);
+
+    let mut m = M::default();
+    m.s("w", 0.0);
+    m.r("wprod", "1.0", &[("w", 1.0)]);
+    let c = m.compile();
+    let (_, info) = c.rest_state_at::<1>(None, 0.0).unwrap();
+    assert!(!info.accepted[0] && !info.rate_ok[0] && !info.rounding_floor[0], "{:?}", info.reason);
+}
