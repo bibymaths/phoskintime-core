@@ -617,3 +617,24 @@ problem's nominal parameters.
   rules (the validator covers the fbc, layout and render rules of their specifications for these documents);
   conversion there and back gives the input again where libSBML's does. The "not run" line for these converters is
   replaced by this.
+- 2026-12-28, **R1 equation report**, fixed before code: a new crate `pkt-report` (document model `Document`,
+  `Section`, `Table`, `Equation`, paragraph; LaTeX and Typst renderers; PDF through the Typst Rust library, no
+  pdflatex) and its Python binding `phoskintime_core.report` with the names PhosKinTime uses from
+  `sbmlsim.report` (0.84, reference environment).
+  - E: for every document PhosKinTime's `write_equations` builds (on invented runs) and invented documents covering
+    every element and escape case, the `.tex` and `.typ` texts equal `sbmlsim.report`'s `LaTeXRenderer`/
+    `TypstRenderer` output byte for byte, or each difference is listed with its cause and judged by the owner.
+  - E: the `.tex` compiles with pdflatex in the test environment where it exists (test-only); the PDF from the
+    core's Typst compile has the same text (pdftotext, whitespace normalised) as the PDF from `sbmlsim.report`'s
+    `compile_pdf` on the same `.typ`; equations and table cells equal.
+  - Licences: Typst crates and bundled fonts listed in `docs/LICENCES.md` (BSD-3-compatible; fonts under OFL or
+    similar permissive font licences), `cargo deny` clean.
+- 2026-12-28, **wasm simd128 kernels for 4 or more lanes** (A2 follow-up; today the wasm build falls back to the
+  portable kernels at 4+ lanes), fixed before code:
+  - E: simd128 kernels at 4 and 8 lanes (pairs of f64x2) equal the portable kernels at the same width bit for bit
+    on every tape instruction (invented tapes covering each opcode, NaN, infinities, signed zeros, subnormals) and on
+    the G1 conformance cases and default-start draws through `pkt-wasm` (no fused operations unless the portable
+    path fuses the same).
+  - N: unchanged: the A2 parity check (G1's rule against native) passes at 4 and 8 lanes.
+  - Speed: wasm simd128 against wasm portable at 4 lanes on the G1 default-start jobs, on a quiet host, pinned,
+    3 alternating rounds, median; kept only if at least 2 % faster (perf-target rule), else recorded and dropped.
