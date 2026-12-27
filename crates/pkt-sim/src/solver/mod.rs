@@ -76,6 +76,9 @@ pub struct SimOptions {
     /// lane is bit for bit its set alone) or one step size for all lanes (the batch's worst lane; the earlier
     /// behaviour, kept as an option). One-lane runs and recorded runs are the same either way.
     pub step_control: StepControl,
+    /// How a steady-state start whose initial assignments set constants is settled (default: the fixed point
+    /// iteration; see [`crate::steady::RestSettle`]).
+    pub rest_settle: crate::steady::RestSettle,
 }
 
 /// How the lanes of a batch share step control; see [`SimOptions::step_control`].
@@ -140,6 +143,7 @@ impl Default for SimOptions {
             legacy_sdirk4: false,
             preequilibration: None,
             step_control: StepControl::PerLane,
+            rest_settle: crate::steady::RestSettle::FixedPoint,
         }
     }
 }

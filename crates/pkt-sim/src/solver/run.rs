@@ -153,7 +153,7 @@ impl Compiled {
             let info = if o.preequilibration.is_some() {
                 self.rest_state(&mut w, t_hold, tol)
             } else {
-                self.rest_state_settled(&mut w, t_hold, tol, t0)
+                self.rest_state_settled(&mut w, t_hold, tol, t0, o.rest_settle)
             };
             let failing: Vec<usize> = (0..W).filter(|&q| !info.accepted[q]).collect();
             if per_lane && failing.len() < W {

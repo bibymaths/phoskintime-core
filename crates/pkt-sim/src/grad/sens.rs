@@ -12,6 +12,7 @@
 //! conservation-reduced blocks). Not yet: timed changes, events whose time depends on a differentiated constant,
 //! the multistep methods Radau5/BDF/LSODA (use the interpolated adjoint).
 
+use crate::steady::Border;
 use pkt_model::error::CoreError;
 use pkt_kernels::lanes;
 use crate::multistep::{MsOp, ShiftLu};
@@ -960,6 +961,118 @@ impl Compiled {
             sd[d] = sdd;
         }
         Ok(())
+    }
+
+    /// The Newton step of the combined rest-state system `G(y) = f(y, c(y)) = 0` (`c` the initial assignments'
+    /// targets, `steady.rs`'s `rest_settle` "newton"), per lane: `d = -(J_y + J_c dc/dy)^{-1} G`, with `d` in the
+    /// range of every block's stoichiometry (the conserved totals stay). The registers hold `(t_hold, y, c(y))`;
+    /// `f` is `G(y)`. By Sherman-Morrison-Woodbury on the low-rank term: with `J_y` solved block by block in the
+    /// topological order (block lower triangular), `u = -J_y^{-1} G`, `V = -J_y^{-1} J_c` (one solve per target),
+    /// then `(I - dc/dy V) a = dc/dy u` and `d = u + V a`. `J_c` comes from the tangent tapes seeded with a unit
+    /// target tangent, `dc/dy` from the rest iteration's initial-assignment tangent tape. False: a lane whose
+    /// matrices could not be factored.
+    pub(crate) fn rest_newton_step<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        t0: f64,
+        t_hold: f64,
+        y: &[[f64; W]],
+        f: &[[f64; W]],
+    ) -> (Vec<[f64; W]>, [bool; W]) {
+        self.eval_at(w, t_hold, y);
+        let mut ok = [true; W];
+        // -J per block, factored (1/h = 0); with conservation laws, bordered
+        let mut borders: Vec<Option<Border<W>>> = Vec::with_capacity(self.blocks.len());
+        for (bi, blk) in self.blocks.iter().enumerate() {
+            lanes::run::<W>(&blk.inner_jac, &mut w.r);
+            let h = [f64::INFINITY; W];
+            let (border, good) = if blk.range_rank < blk.states.len() {
+                let mut b = Border::<W>::new(self, bi);
+                let good = self.bordered_factor(w, bi, &h, &mut b);
+                (Some(b), good)
+            } else {
+                (None, self.factor_shifted(w, bi, &h))
+            };
+            for q in 0..W {
+                ok[q] &= good[q];
+            }
+            borders.push(border);
+        }
+        let slots = self.ia_slots();
+        let m = slots.len();
+        let none: Seeds<W> = std::array::from_fn(|_| vec![]);
+        let zero_sd = vec![[0.0; W]; self.discrete_regs.len() + self.ia_const_regs.len()];
+        let u = self.rest_solve(w, &mut borders, &none, &zero_sd, Some(f));
+        let du = self.rest_ia_of(w, t0, t_hold, y, &u);
+        let mut v = Vec::with_capacity(m);
+        let mut h = Vec::with_capacity(m);
+        for &slot in &slots {
+            let mut sd = zero_sd.clone();
+            sd[slot] = [1.0; W];
+            let vj = self.rest_solve(w, &mut borders, &none, &sd, None);
+            h.push(self.rest_ia_of(w, t0, t_hold, y, &vj));
+            v.push(vj);
+        }
+        let mut d = u;
+        for q in 0..W {
+            let mut a = vec![[0.0f64; 1]; m * m];
+            for i in 0..m {
+                for (j, col) in h.iter().enumerate() {
+                    a[i * m + j] = [f64::from(u8::from(i == j)) - col[i][q]];
+                }
+            }
+            let mut piv = vec![[0.0f64; 1]; m];
+            if !pkt_linalg::linalg::lu_factor_lanes::<1>(m, &mut a, &mut piv)[0] {
+                ok[q] = false;
+                continue;
+            }
+            let mut x: Vec<[f64; 1]> = du.iter().map(|x| [x[q]]).collect();
+            pkt_linalg::linalg::lu_solve_lanes::<1>(m, &a, &piv, &mut x);
+            for (i, di) in d.iter_mut().enumerate() {
+                for (j, vj) in v.iter().enumerate() {
+                    di[q] += vj[i][q] * x[j][0];
+                }
+            }
+        }
+        (d, ok)
+    }
+
+    /// `x` with `-J_y x = f + (the rates' tangents from the earlier blocks' x and the seeds)`, block by block with the
+    /// factors of `rest_newton_step` (`f` None: zero).
+    fn rest_solve<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        borders: &mut [Option<Border<W>>],
+        dir: &Seeds<W>,
+        sd: &[[f64; W]],
+        f: Option<&[[f64; W]]>,
+    ) -> Vec<[f64; W]> {
+        self.seed_tan(w, dir, sd);
+        lanes::run::<W>(&self.time_jvp, &mut w.r);
+        let mut x = vec![[0.0; W]; self.n_states()];
+        for (bi, blk) in self.blocks.iter().enumerate() {
+            lanes::run::<W>(&blk.val_jvp, &mut w.r);
+            for (k, &st) in blk.states.iter().enumerate() {
+                let tan = w.r[self.tan[blk.freg[k] as usize] as usize];
+                w.rhs[k] = std::array::from_fn(|q| tan[q] + f.map_or(0.0, |f| f[st][q]));
+            }
+            match borders[bi].as_mut() {
+                Some(b) => self.bordered_solve(w, bi, b),
+                None => self.solve_shifted(w, bi),
+            }
+            for (k, &st) in blk.states.iter().enumerate() {
+                x[st] = w.rhs[k];
+                w.r[self.tan[blk.sreg[k] as usize] as usize] = w.rhs[k];
+            }
+            lanes::run::<W>(&blk.post_jvp, &mut w.r);
+        }
+        x
+    }
+
+    /// `dc/dy x`: the initial assignments' targets' tangents from the states' tangents `x` alone.
+    fn rest_ia_of<const W: usize>(&self, w: &mut Work<W>, t0: f64, t_hold: f64, y: &[[f64; W]], x: &[[f64; W]]) -> Vec<[f64; W]> {
+        self.zero_tan(w);
+        self.ia_tangents(w, t0, t_hold, y, x)
     }
 
     /// One pass of `steady_tan` for one direction: `s_d` (ẏ0 on entry, ẏ* given the tangents in `sd_d` on return).
