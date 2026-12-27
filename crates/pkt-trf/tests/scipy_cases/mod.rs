@@ -432,23 +432,8 @@ pub fn check_all_reporting(file: &str, label: &str, reported: &[&str]) {
     check_all_structure(file, label, reported, None)
 }
 
-/// [`check_all_in`] where the cases named in `not_met` are known to miss the criteria: they are run and printed
-/// (`FAIL`) like every other; the test fails when a case outside the list misses them. A listed case is NOT a pass.
-pub fn check_all_not_met(file: &str, label: &str, not_met: &[&str]) {
-    let bad = run_all(file, label, &[], None);
-    let new: Vec<&String> = bad.iter().filter(|n| !not_met.contains(&n.as_str())).collect();
-    println!("not met: {} case(s) {bad:?}", bad.len());
-    assert!(new.is_empty(), "differs from SciPy: {new:?}");
-}
-
 /// [`check_all_reporting`] with the factorisation's structure choice forced to `structure` (when `Some`).
 pub fn check_all_structure(file: &str, label: &str, reported: &[&str], structure: Option<pkt_trf::Structure>) {
-    let bad = run_all(file, label, reported, structure);
-    assert!(bad.is_empty(), "differs from SciPy: {bad:?}");
-}
-
-/// Every case of the fixture, printed; the names of those that miss the criteria.
-fn run_all(file: &str, label: &str, reported: &[&str], structure: Option<pkt_trf::Structure>) -> Vec<String> {
     let f = fixtures_in(file);
     assert_eq!(f["scipy"].as_str(), Some("1.18.1"));
     let rows: Vec<Row> = f["cases"].as_array().unwrap().iter().map(|c| run_case(c, reported, structure)).collect();
@@ -456,6 +441,7 @@ fn run_all(file: &str, label: &str, reported: &[&str], structure: Option<pkt_trf
     for r in &rows {
         println!("{} {}", if r.ok { "ok  " } else { "FAIL" }, r.line);
     }
-    rows.into_iter().filter(|r| !r.ok).map(|r| r.name).collect()
+    let bad: Vec<&String> = rows.iter().filter(|r| !r.ok).map(|r| &r.name).collect();
+    assert!(bad.is_empty(), "differs from SciPy: {bad:?}");
 }
 
