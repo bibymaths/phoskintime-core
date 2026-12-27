@@ -353,7 +353,7 @@ class Point:
         per_cond: dict[str, dict] = {}
         if len(e["residuals"]) < len(meas):
             raise RuntimeError("the core returned fewer residuals than measurements")
-        for m, r in zip(meas, map(num, e["residuals"])):
+        for k, (m, r) in enumerate(zip(meas, map(num, e["residuals"]))):
             mod = MODALITY[m["observable"].split("_")[1]]
             half = 0.5 * r * r
             count[mod] = count.get(mod, 0) + 1
@@ -361,7 +361,10 @@ class Point:
             cond[mod] = cond.get(mod, 0.0) + half
             if noise_nll:
                 noise = obs[m["observable"]]["noise"]
-                s = noise if isinstance(noise, (int, float)) else sigma_of[noise]
+                # a number or a parameter: the importer's value; a formula (a noise that varies with θ): the
+                # core's σ of the row
+                s = (noise if isinstance(noise, (int, float)) else sigma_of[noise] if isinstance(noise, str)
+                     else num(e["sigma"][k]))
                 sig[mod] = s
                 half += math.log(s * math.sqrt(2.0 * math.pi))
                 rss[mod] = rss.get(mod, 0.0) + (r * s) ** 2

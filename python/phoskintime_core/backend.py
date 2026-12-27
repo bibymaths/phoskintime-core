@@ -591,6 +591,12 @@ class CoreProblem:
         parameters keep their start values. A new start value is the nominal value clipped into the bounds, as
         sbmlsim's PEtab reader does."""
         core = Problem.from_json(json.dumps(doc)) if core is None else core
+        if core.n_scale_rows:
+            # the surface's rows are the measurements' and the priors' (sbmlsim's likelihood rows of a noise that
+            # depends on x are not reproduced here): refused by name, not computed without them
+            raise UnsupportedError("unsupported: noise that depends on the estimated parameters or the states (the "
+                                   "core's scale rows; this backend's sbmlsim surface has the measurement and prior "
+                                   "rows only)")
         uniform = _uniform_rows(doc, core)
         self.core, self._effective, self._uniform = core, doc, uniform
         self._derived: dict = {}

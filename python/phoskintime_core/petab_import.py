@@ -9,7 +9,11 @@ prior formula is the PEtab one, translated; a PEtab feature the core does not im
 What the core's objective is (``crates/pkt-problem/src/problem.rs``): residuals ``(t(y) - t(h)) / sigma`` per measurement
 (``t`` the observable transformation), and ``(v - mu) / sd`` per normal objective prior; cost ``½ Σ r²``; the PEtab
 negative log-likelihood (posterior) adds ``Σ ln(sigma √(2π))`` (and the transformation's Jacobian) and the priors'
-normalising constants.
+normalising constants. A noise formula that reads estimated parameters or states is kept as it is: the core gives
+its measurements scale rows, so that the least-squares cost is that negative log-likelihood plus a constant.
+
+Placeholders (``observableParameter<k>_<id>``, ``noiseParameter<k>_<id>`` and the measurement table's
+``observableParameters`` / ``noiseParameters``): see ``_placeholders``; no field of the format is added.
 
 The problem file contains measurements: it is data and is written only under ``runs/`` (ignored), never committed.
 """
@@ -19,10 +23,11 @@ import csv
 import hashlib
 import json
 import math
+import re
 from pathlib import Path
 from typing import Any
 
-from .sbml_import import Expr, Unsupported, from_sbml, read_document, symbols, validate
+from .sbml_import import Expr, Unsupported, _substitute, from_sbml, read_document, symbols, validate
 
 FORMAT = "phoskintime-core-problem/1"
 
@@ -58,6 +63,97 @@ def _empty(v: str | None) -> bool:
 
 def _float(v: str) -> float:
     return float(str(v).strip())
+
+
+#: PEtab v1's placeholders of an observable's formulas: ``observableParameter<k>_<id>``, ``noiseParameter<k>_<id>``
+PLACEHOLDER = re.compile(r"(observable|noise)Parameter([0-9]+)_(.+)")
+#: the measurement table's column of the values of each kind of placeholder
+PLACEHOLDER_COLUMN = {"observable": "observableParameters", "noise": "noiseParameters"}
+
+
+def _placeholders(observables: list[dict], meas_rows: list[dict], cond_values: dict[str, dict[str, float]],
+                  model: dict, param_ids: set[str]) -> None:
+    """PEtab's placeholders of the observable and noise formulas, with their values from the measurement table
+    (``observableParameters`` / ``noiseParameters``: one value per placeholder, ``;``-separated, in placeholder order;
+    a number or a parameter of the table), as the core's terms; ``observables``, ``cond_values`` and ``model`` are
+    changed in place:
+
+    - a placeholder with one value in every measurement of its observable: that value (the number, or the
+      parameter's symbol) is put in the formula;
+    - numbers that differ between conditions but not within one simulation condition: a constant of the model with
+      that id, which each condition sets (the conditions table's form; a placeholder is read by the observable and
+      noise formulas only, so a pre-equilibration does not read it); the model's own value is the first one met;
+    - anything else is refused by name (values that differ within one condition, or between measurements that name
+      parameters).
+
+    Raises:
+        Unsupported: a placeholder of another observable, placeholders not numbered 1..n, a measurement with
+            another number of values than its observable has placeholders, a value that is neither a number nor a
+            parameter of the table, or values the forms above do not cover.
+    """
+    counts: dict[str, dict[str, int]] = {}
+    for o in observables:
+        found: dict[str, set[int]] = {"observable": set(), "noise": set()}
+        for sym in symbols(o["math"]) | symbols(o["noise"]):
+            mt = PLACEHOLDER.fullmatch(sym)
+            if mt is None:
+                continue
+            if mt.group(3) != o["id"]:
+                raise Unsupported(f"placeholder {sym!r} of another observable", o["id"])
+            found[mt.group(1)].add(int(mt.group(2)))
+        for kind, ks in found.items():
+            if ks != set(range(1, len(ks) + 1)):
+                raise Unsupported(f"{kind} placeholders numbered {sorted(ks)} (PEtab: 1..n)", o["id"])
+        if any(f"noiseParameter{k}_{o['id']}" in symbols(o["math"]) for k in found["noise"]):
+            raise Unsupported("a noise placeholder in the observable formula", o["id"])
+        counts[o["id"]] = {kind: len(ks) for kind, ks in found.items()}
+    values: dict[tuple[str, str], list[tuple[str, Any]]] = {}
+    for r in meas_rows:
+        oid = r["observableId"]
+        if oid not in counts:
+            continue  # an unknown observable: refused with the measurements
+        for kind, col in PLACEHOLDER_COLUMN.items():
+            cell = r.get(col)
+            tokens = [] if _empty(cell) else [t.strip() for t in str(cell).split(";")]
+            if len(tokens) != counts[oid][kind]:
+                raise Unsupported(f"a measurement with {len(tokens)} {col} for {counts[oid][kind]} placeholders", oid)
+            for k, tok in enumerate(tokens, start=1):
+                try:
+                    v: Any = float(tok)
+                except ValueError:
+                    if tok not in param_ids:
+                        raise Unsupported(f"{col} value {tok!r} is neither a number nor a parameter of the table",
+                                          oid) from None
+                    v = tok
+                if isinstance(v, float) and not math.isfinite(v):
+                    raise Unsupported(f"{col} value {tok!r} is not finite", oid)
+                values.setdefault((oid, f"{kind}Parameter{k}_{oid}"), []).append((r["simulationConditionId"], v))
+    env: dict[str, dict[str, Any]] = {}
+    for (oid, sym), rows in values.items():
+        distinct = {v for _, v in rows}
+        if len(distinct) == 1:
+            env.setdefault(oid, {})[sym] = next(iter(distinct))
+            continue
+        if any(isinstance(v, str) for v in distinct):
+            raise Unsupported(f"{sym}: values that differ between measurements and name parameters (not yet)", oid)
+        per: dict[str, set[float]] = {}
+        for c, v in rows:
+            per.setdefault(c, set()).add(v)
+        if any(len(vs) > 1 for vs in per.values()):
+            raise Unsupported(f"{sym}: values that differ between measurements of one condition (not yet)", oid)
+        model["constants"].append({"id": sym, "value": rows[0][1]})
+        for c, vs in per.items():
+            if c in cond_values:  # an unknown condition: refused with the measurements
+                cond_values[c][sym] = next(iter(vs))
+    constants = {c["id"] for c in model["constants"]}
+    for o in observables:
+        if o["id"] in env:
+            o["math"] = _substitute(o["math"], env[o["id"]])
+            o["noise"] = _substitute(o["noise"], env[o["id"]])
+        left = {sym for sym in symbols(o["math"]) | symbols(o["noise"])
+                if PLACEHOLDER.fullmatch(sym) and sym not in constants}
+        if left:
+            raise Unsupported(f"placeholders without values (no measurement): {sorted(left)}", o["id"])
 
 
 def from_petab(petab_dir: str | Path) -> dict:
@@ -155,7 +251,8 @@ def from_petab(petab_dir: str | Path) -> dict:
 
     # observables
     obs_rows = _tsv(d / pr["observable_files"][0])
-    est_ids = {p["id"] for p in params if p["estimate"]}
+    meas_rows = _tsv(d / pr["measurement_files"][0])
+    obs_ids = {r["observableId"] for r in obs_rows}
     observables = []
     for r in obs_rows:
         oid = r["observableId"]
@@ -167,25 +264,19 @@ def from_petab(petab_dir: str | Path) -> dict:
             raise Unsupported(f"noiseDistribution {dist!r} (not yet)", oid)
         math_ = _formula(r["observableFormula"], f"observable {oid}")
         noise = _formula(r["noiseFormula"], f"noise {oid}")
-        nsyms = symbols(noise)
-        if any(s.startswith("noiseParameter") or s.startswith("observableParameter") for s in
-               nsyms | symbols(math_)):
-            raise Unsupported("placeholder noise/observable parameters (not yet)", oid)
-        if nsyms & (est_ids | {s["id"] for s in model["states"]} | {a["target"] for a in model["assignments"]}):
-            # the noise varies with θ: ln σ is not constant, the objective is not ½Σr² + const
-            raise Unsupported("noise that depends on estimated parameters or states (not yet)", oid)
+        if (symbols(math_) | symbols(noise)) & obs_ids:
+            raise Unsupported("an observable or noise formula that names an observable (not yet)", oid)
+        # noise that varies with θ (estimated parameters, states) is the core's: its scale rows
+        # (crates/pkt-problem/src/problem.rs)
         observables.append({"id": oid, "math": math_, "transformation": tr, "noise": noise, "distribution": dist})
+    _placeholders(observables, meas_rows, cond_values, model, {p["id"] for p in params})
     model["observables"] = observables
     validate(model)
 
     # measurements
-    obs_ids = {o["id"] for o in observables}
     meas = []
     used = set()
-    for r in _tsv(d / pr["measurement_files"][0]):
-        for col in ("observableParameters", "noiseParameters"):
-            if not _empty(r.get(col)):
-                raise Unsupported(f"measurement column {col}", r["observableId"])
+    for r in meas_rows:
         sim, pre = r["simulationConditionId"], r.get("preequilibrationConditionId")
         pre = None if _empty(pre) else pre
         for c in (sim, pre):

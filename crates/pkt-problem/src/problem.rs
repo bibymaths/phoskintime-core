@@ -2,11 +2,23 @@
 //! `python/phoskintime_core/petab_import.py`), and the objective on them.
 //!
 //! Residuals: `(T(y) - T(h)) / sigma` per measurement (`T` the observable transformation: lin, ln, log10; `h` the
-//! observable, `sigma` its noise, fixed: the importer refuses noise that varies with θ) and `(v - mu) / sd` per
-//! normal objective prior (`v` the parameter on the linear scale for `normal`, on its parameter scale for
-//! `parameterScaleNormal`). `cost = ½ Σ r²`; `nll` = the PEtab negative log-likelihood (posterior with priors):
-//! cost plus `Σ ln(sigma √(2π))`, the transformation's `Σ ln y` (`ln(y ln 10)`), `Σ ln(sd √(2π))` of the normal
-//! priors and `Σ ln(b - a)` of the uniform ones.
+//! observable, `sigma` its noise formula at the measurement) and `(v - mu) / sd` per normal objective prior (`v` the
+//! parameter on the linear scale for `normal`, on its parameter scale for `parameterScaleNormal`). `cost = ½ Σ r²`;
+//! `nll` = the PEtab negative log-likelihood (posterior with priors): the data and prior rows' `½ Σ r²` plus
+//! `Σ ln(sigma √(2π))`, the transformation's `Σ ln y` (`ln(y ln 10)`), `Σ ln(sd √(2π))` of the normal priors and
+//! `Σ ln(b - a)` of the uniform ones.
+//!
+//! Noise that varies with x (its formula reads an estimated parameter, a state, a discrete variable or a constant
+//! that an initial assignment or an event sets, directly or through assignments): `Σ ln sigma` is then not a
+//! constant, and a least-squares fit of the rows above would minimise something other than `nll`. Each measurement
+//! of such an observable has a second row, the scale row `sqrt(max(2 t + c, 0))` with `t = ln sigma + ½ ln 2π` plus
+//! the transformation's term above and the offset `c = 100` (`+ max(0, -2 ln y)` under log / log10), so that
+//! `½ Σ (scale rows)² = Σ t + ½ Σ c`: the least-squares cost is `nll` plus a constant of the problem (below
+//! `sigma ≈ e^-50` the row is 0 and the cost no longer follows `nll`). This is the formulation of sbmlsim 0.84.0
+//! (MIT) `sbmlsim/fit/petab_v2/likelihood.py` (`likelihood_residuals`, `likelihood_offsets`, `LIKELIHOOD_OFFSET`),
+//! with which PhosKinTime fits such problems (`fit/fit_sbmlsim.py`); reimplemented from its documented behaviour.
+//! The scale rows follow the data rows, in measurement order, before the prior rows; a problem without varying
+//! noise has none (and the same residuals as before, bit for bit).
 //!
 //! Correlated priors (`prior_correlation`: pairs `[a, b, ρ]`, PhosKinTime's pooling `fixed_tau` and sbmlsim's
 //! `prior_correlation`): the normal priors of the parameters named are one multivariate normal of their scores
@@ -275,27 +287,38 @@ pub struct Problem {
     /// per parameter: a member of the correlated block
     member: Vec<bool>,
     prior_rows: Vec<PriorRow>,
+    /// the scale rows: (measurement index, offset c), in measurement order (see the module docs)
+    scale_rows: Vec<(usize, f64)>,
 }
+
+/// sbmlsim's `LIKELIHOOD_OFFSET`: the offset of a scale row (a scale down to `e^-50` keeps its square positive).
+pub const SCALE_ROW_OFFSET: f64 = 100.0;
 
 /// Residuals and the objective terms of one parameter vector.
 #[derive(Debug, Clone)]
 pub struct Eval {
-    /// One per measurement in document order, then the prior rows of [`Problem::prior_rows`].
+    /// One per measurement in document order, then the scale rows ([`Problem::n_scale_rows`]), then the prior
+    /// rows of [`Problem::prior_rows`].
     pub residuals: Vec<f64>,
     /// ½ Σ r² over the measurements
     pub data_cost: f64,
     /// ½ Σ r² over the priors
     pub prior_cost: f64,
+    /// ½ Σ r² over the scale rows (0 without them)
+    pub scale_cost: f64,
     /// PEtab negative log-likelihood / posterior
     pub nll: f64,
     /// ½ Σ r² per observable (in `Problem::observable_ids` order)
     pub data_by_obs: Vec<f64>,
+    /// The noise `sigma` of each measurement, in document order.
+    pub sigma: Vec<f64>,
 }
 
 impl Eval {
-    /// The least-squares cost, `data_cost + prior_cost`.
+    /// The least-squares cost `½ Σ r²` over every row, `data_cost + prior_cost + scale_cost`. Without scale rows
+    /// the last term is +0, which leaves the sum's bits as they were (the sum of squares is never -0).
     pub fn cost(&self) -> f64 {
-        self.data_cost + self.prior_cost
+        self.data_cost + self.prior_cost + self.scale_cost
     }
 }
 
@@ -419,6 +442,25 @@ impl Problem {
                 member[i] = true;
             }
         }
+        let estimated: std::collections::HashSet<&str> = est.iter().map(|&i| params[i].id.as_str()).collect();
+        let varies: Vec<bool> = p.model.observables.iter().map(|o| noise_varies(&p.model, o.noise.as_ref(), &estimated)).collect();
+        let scale_rows: Vec<(usize, f64)> = meas
+            .iter()
+            .enumerate()
+            .filter(|(_, m)| varies[m.obs])
+            .map(|(k, m)| {
+                let extra = match transform[m.obs] {
+                    Scale::Lin => 0.0,
+                    // sbmlsim's offset of a log distribution (log10 is log-normal there): -2 ln y where it is
+                    // finite and positive
+                    Scale::Log | Scale::Log10 => {
+                        let l = m.y.ln();
+                        if l.is_finite() { (-2.0 * l).max(0.0) } else { 0.0 }
+                    }
+                };
+                (k, SCALE_ROW_OFFSET + extra)
+            })
+            .collect();
         let mut prior_rows: Vec<PriorRow> = (0..params.len())
             .filter(|&i| matches!(params[i].prior, Some(Prior::Normal { .. })) && !member[i])
             .map(|i| PriorRow { terms: vec![(i, 1.0)] })
@@ -428,8 +470,18 @@ impl Problem {
         }
         Ok(Problem {
             compiled, params, est, times, experiments, t0: p.t0, sel, transform, obs_ids, meas, base, reference: p.reference,
-            correlated, col, member, prior_rows,
+            correlated, col, member, prior_rows, scale_rows,
         })
+    }
+
+    /// Number of scale rows: one per measurement of an observable whose noise varies with x (module docs).
+    pub fn n_scale_rows(&self) -> usize {
+        self.scale_rows.len()
+    }
+
+    /// The measurements that have a scale row, in row order (indices into the measurements).
+    pub fn scale_row_measurements(&self) -> impl Iterator<Item = usize> + '_ {
+        self.scale_rows.iter().map(|&(k, _)| k)
     }
 
     fn is_member(&self, i: usize) -> bool {
@@ -481,9 +533,9 @@ impl Problem {
         self.meas.len()
     }
 
-    /// Number of residuals: the measurements and one per normal prior.
+    /// Number of residuals: the measurements, the scale rows and one per normal prior.
     pub fn n_residuals(&self) -> usize {
-        self.meas.len() + self.params.iter().filter(|p| matches!(p.prior, Some(Prior::Normal { .. }))).count()
+        self.meas.len() + self.scale_rows.len() + self.params.iter().filter(|p| matches!(p.prior, Some(Prior::Normal { .. }))).count()
     }
 
     /// x at the nominal values (scaled)
@@ -522,21 +574,25 @@ impl Problem {
         let mut r = Vec::with_capacity(self.n_residuals());
         let (mut data, mut prior, mut nll) = (0.0, 0.0, 0.0);
         let mut by_obs = vec![0.0; nobs];
+        let mut sigmas = Vec::with_capacity(self.meas.len());
         for m in &self.meas {
             let out = &outs[m.exp];
             let h = out[m.time][m.obs];
             let sigma = out[m.time][nobs + m.obs];
+            sigmas.push(sigma);
             let tr = self.transform[m.obs];
             let ri = (tr.apply(m.y) - tr.apply(h)) / sigma;
             r.push(ri);
             data += 0.5 * ri * ri;
             by_obs[m.obs] += 0.5 * ri * ri;
             nll += 0.5 * ri * ri + sigma.ln() + 0.5 * ln2pi;
-            nll += match tr {
-                Scale::Lin => 0.0,
-                Scale::Log => m.y.ln(),
-                Scale::Log10 => (m.y * std::f64::consts::LN_10).ln(),
-            };
+            nll += transformation_term(tr, m.y);
+        }
+        let mut scale = 0.0;
+        for &(k, c) in &self.scale_rows {
+            let s = self.scale_row(k, sigmas[k], c);
+            r.push(s);
+            scale += 0.5 * s * s;
         }
         for i in self.prior_order() {
             let p = &self.params[i];
@@ -577,7 +633,17 @@ impl Problem {
             }
             nll += c.log_det_l;
         }
-        Eval { residuals: r, data_cost: data, prior_cost: prior, nll, data_by_obs: by_obs }
+        Eval { residuals: r, data_cost: data, prior_cost: prior, scale_cost: scale, nll, data_by_obs: by_obs, sigma: sigmas }
+    }
+
+    /// The scale row of measurement `k` at its noise `sigma`, offset `c`: `sqrt(max(2 t + c, 0))`,
+    /// `t = ln sigma + ½ ln 2π + ` the transformation's term (module docs).
+    fn scale_row(&self, k: usize, sigma: f64, c: f64) -> f64 {
+        let m = &self.meas[k];
+        let t = sigma.ln() + 0.5 * (2.0 * std::f64::consts::PI).ln() + transformation_term(self.transform[m.obs], m.y);
+        let v = 2.0 * t + c;
+        // NaN stays NaN (a noise that is not a number must not read as a zero row); below 0: the row is 0
+        if v < 0.0 { 0.0 } else { v.sqrt() }
     }
 
     /// parameters with a prior, in table order (estimated and fixed ones: a fixed one's prior is a constant term)
@@ -773,9 +839,25 @@ impl Problem {
             jac.extend(dh.iter().zip(ds).zip(&dlin).map(|((&dh, &ds), &dl)| (a * dh / sigma - ri * ds / sigma) * dl));
         }
         debug_assert_eq!(jac.len(), self.meas.len() * n);
+        // the scale rows: s = sqrt(2 t + c), ds = dt / s = dσ / (σ s); 0 where the row is held at 0
+        for (j, &(k, _)) in self.scale_rows.iter().enumerate() {
+            let m = &self.meas[k];
+            let (out, d) = (&outs[m.exp], &ds[m.exp]);
+            let sigma = out[m.time][nobs + m.obs];
+            let s = ev.residuals[self.meas.len() + j];
+            let dsig = d.row(m.time, nobs + m.obs);
+            if s > 0.0 {
+                let f = 1.0 / (sigma * s);
+                jac.extend(dsig.iter().zip(&dlin).map(|(&dv, &dl)| f * dv * dl));
+            } else {
+                // s is 0 (held) or not a number: the row's derivative is 0 or not a number with it
+                jac.extend(std::iter::repeat_n(if s == 0.0 { 0.0 } else { f64::NAN }, n));
+            }
+        }
         jac.resize(len, 0.0);
+        let first_prior = self.meas.len() + self.scale_rows.len();
         for (j, pr) in self.prior_rows().iter().enumerate() {
-            let row = self.meas.len() + j;
+            let row = first_prior + j;
             for &(i, w) in &pr.terms {
                 if let Some(k) = self.col[i] {
                     let p = &self.params[i];
@@ -787,6 +869,46 @@ impl Problem {
         }
         Ok((ev, jac))
     }
+}
+
+/// The term of the transformation's Jacobian in a measurement's negative log density: 0 (lin), `ln y` (log),
+/// `ln(y ln 10)` (log10).
+fn transformation_term(tr: Scale, y: f64) -> f64 {
+    match tr {
+        Scale::Lin => 0.0,
+        Scale::Log => y.ln(),
+        Scale::Log10 => (y * std::f64::consts::LN_10).ln(),
+    }
+}
+
+/// Whether an observable's noise can vary with x: its formula reads, directly or through assignment rules, a
+/// state, a discrete variable, an estimated parameter or a constant that an initial assignment or an event sets.
+/// Conservative: such a noise gets scale rows even where its value turns out not to move (their Jacobian is then 0).
+/// No noise (None): false (the problem refuses it elsewhere).
+fn noise_varies(model: &Model, noise: Option<&pkt_model::expr::Expr>, estimated: &std::collections::HashSet<&str>) -> bool {
+    use std::collections::{HashMap, HashSet};
+    let Some(noise) = noise else { return false };
+    let rules: HashMap<&str, &pkt_model::expr::Expr> = model.assignments.iter().map(|a| (a.target.as_str(), &a.math)).collect();
+    let mut moving: HashSet<&str> = model.states.iter().map(|s| s.id.as_str()).collect();
+    moving.extend(model.discrete.iter().map(|d| d.id.as_str()));
+    moving.extend(estimated.iter().copied());
+    moving.extend(model.initial_assignments.iter().map(|a| a.target.as_str()));
+    moving.extend(model.events.iter().flat_map(|e| e.assignments.iter().map(|a| a.target.as_str())));
+    let mut stack = vec![];
+    noise.symbols(&mut stack);
+    let mut seen: HashSet<&str> = HashSet::new();
+    while let Some(s) = stack.pop() {
+        if !seen.insert(s) {
+            continue;
+        }
+        if moving.contains(s) {
+            return true;
+        }
+        if let Some(e) = rules.get(s) {
+            e.symbols(&mut stack);
+        }
+    }
+    false
 }
 
 // The refusals (normal priors only, |rho| < 1, positive definite) match sbmlsim 0.84.0 (MIT)
