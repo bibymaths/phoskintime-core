@@ -767,3 +767,22 @@ Driver `runs/gates_38c7890.sh` (ignored); results under `runs/g23/38c7890_*`, `r
 - Backlog (scale, not same bits): pkt-trf's Auto structure retries detection on every iteration and falls back to
   dense at 500-1500 states (about 5% of a fit there); detection and certification depend on J's values, so
   remembering a fallback changes the path (G3 rerun). tf uses the structured path (82/82), unaffected.
+
+## 2026-12-27 G1 steady_state_all analysed (report only, branch `g1-steady-diag` `e285172`, not merged)
+
+Every draw classified by script (`gates/g1_steady_diag.py` on the branch; outputs in its worktree's runs/):
+- 139 of the 207 compared fails: the reference is off. Its rest state is PhosKinTime's own (simulation from the
+  data start until max |dy/dt| <= 1e-8 at CVODE 1e-8), which stops about 1e-4 short on slow modes (median slowest
+  mode 2e-4/min; residual there median 8.5e-9, the core's 3.7e-11). Against PhosKinTime's own
+  `steady_state_method = "simulation+newton"` the core passes 179 of 179 compared draws outside kinase_complex
+  (worst 0.05 of the bound). drug_inhibitor's "3e138" is a relative difference on ~1e-160 trajectories, not an
+  overflow.
+- 68 (kinase_complex): the core is off: its conserved totals drift 6e-7..3.6e-2 (the reference keeps them to
+  2.6e-7); the unprojected continuation steps (|J| up to 1e10) leave the conservation class.
+- The 48 core failures: 28 site_weighted_activity* continuation stalls / second-round divergence, 9 at the rounding
+  floor (1e-8 absolute unreachable at states ~1e8), 1 not settled in 50 rounds, 5 saturating_drive at a
+  non-physical (negative) stable rest state, 4 kinase_complex false positive eigenvalues in the stability check.
+- 155 not exported: the reference's own steady state rejected (115 site_weighted_activity*).
+- Owner decisions: the reference's steady-state method (simulation+newton) as an amendment like G1's default-start
+  one; how not-exported draws count. Core fixes, each with a named test set: conserved totals kept exactly; a
+  scale-aware stability check; non-negative search or fallback to simulation; integration fallback on stalls.
