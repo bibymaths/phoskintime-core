@@ -146,6 +146,10 @@ def main() -> int:
         prev = earlier(RES / name)
         if prev is not None:
             obj["earlier"] = prev
+            # results kept whole by an owner decision (GATES.md notes) move to the new file as they are
+            old = json.loads((RES / name).read_text())
+            if "before_owner_decision" in old and "before_owner_decision" not in obj:
+                obj["before_owner_decision"] = old["before_owner_decision"]
         text = json.dumps(obj, indent=1, sort_keys=False) + "\n"
         bad = re.findall(r"/home/|ln_[A-Za-z0-9]|\"id\":", text)
         if bad:
