@@ -774,10 +774,10 @@ NAMES = dict(simulations="simulated observables", nll="negative log-likelihood",
              rows="measurement rows", core="core")
 
 
-def decide(rec, pair):
-    """The outcome, once, from every check made. `pair`: the problem also has a second version, whose agreement
-    is then required. A failed check: `differs`. `verified` only with every required check present and passed."""
-    required = {"simulations", "nll", "gradient"} | ({"v1_v2_nll", "v1_v2_gradient"} if pair else set())
+def decide(rec):
+    """A version's outcome, once, from its own checks. A failed check: `differs`. `verified` only with every
+    required check present and passed; otherwise `not tested`, with the reason that stopped it."""
+    required = {"simulations", "nll", "gradient"}
     blocker = rec.pop("blocker")
     worst = lambda kc: math.inf if kc[1]["worst_fraction"] is None else kc[1]["worst_fraction"]
     failed = [(k, c) for k, c in rec["checks"].items() if not c["passed"]]
@@ -792,11 +792,22 @@ def decide(rec, pair):
     elif required <= set(rec["checks"]):
         k, c = max(rec["checks"].items(), key=worst)
         rec["outcome"], rec["reason"] = "verified", f"worst {NAMES[k]}: {c['worst_fraction']:.3g} of the bound"
-    elif blocker:
+    else:
         rec["outcome"], rec["reason"] = "not tested", blocker
-    else:  # it ran and only the other version's agreement is missing
-        rec["outcome"] = "differs"
-        rec["reason"] = "v1/v2 agreement not checked (the core did not run the other version)"
+
+
+def agreement(pid, v1, v2):
+    """The v1/v2 check of a problem with both, its own record: the core's values of both, or `not run`."""
+    missing = [k for k, v in (("v1", v1), ("v2", v2)) if v is None]
+    if missing:
+        reason = "neither version ran" if len(missing) == 2 else f"the other version did not run ({missing[0]})"
+        return dict(id=pid, status="not run", reason=reason, checks={})
+    checks = same_problem(v1, v2)
+    failed = [k for k, c in checks.items() if not c["passed"]]
+    worst = "; ".join(
+        f"{NAMES[k]}: {c.get('note') or format(c['worst_fraction'], '.3g') + ' of the bound'}"
+        for k, c in checks.items() if k in failed or not failed)
+    return dict(id=pid, status="failed" if failed else "passed", reason=worst, checks=checks)
 
 
 def same_problem(a, b):
@@ -845,6 +856,8 @@ def document(result):
     for r in recs:
         by_id.setdefault(r["id"], {})[r["version"]] = r
     c = result["counts"]
+    agreed = {a["id"]: a["status"] + (f" ({a['reason']})" if a["status"] != "passed" else "")
+              for a in result["v1_v2"]}
     lines = [
         "# PEtab benchmark collection (ACCEPTANCE.md R-PB)",
         "",
@@ -866,8 +879,8 @@ def document(result):
         "",
         "Core time: one objective-and-gradient evaluation. Reference time: its simulations of all conditions once.",
         "",
-        "| ID | v1 outcome | v2 outcome | reason / worst check | core time | reference time |",
-        "|---|---|---|---|---|---|",
+        "| ID | v1 outcome | v2 outcome | v1/v2 agreement | reason / worst check | core time | reference time |",
+        "|---|---|---|---|---|---|---|",
     ]
     for pid, v in by_id.items():
         def join(f):
@@ -877,7 +890,7 @@ def document(result):
             return "; ".join(f"{k}: {t}" for k, t in got)
 
         lines.append("| " + " | ".join([
-            pid, v["v1"]["outcome"], v["v2"]["outcome"] if "v2" in v else "-",
+            pid, v["v1"]["outcome"], v["v2"]["outcome"] if "v2" in v else "-", agreed.get(pid, "-"),
             join(lambda r: r["reason"].replace("|", "\\|").replace("<", "&lt;")),
             join(lambda r: seconds(r["core_seconds"])), join(lambda r: seconds(r["reference_seconds"]))]) + " |")
     notes = [NOTES[pid] for pid in by_id if pid in NOTES]
@@ -903,19 +916,22 @@ def self_check():
     """Invented cases for the outcome rules, the row comparison, the core's failures and the steady state."""
     ok = dict(passed=True, worst_fraction=0.5)
 
-    def run(checks, blocker=None, pair=False):
+    def run(checks, blocker=None):
         rec = dict(checks=checks, blocker=blocker)
-        decide(rec, pair)
+        decide(rec)
         return rec["outcome"], rec["reason"]
 
     three = dict(simulations=ok, nll=ok, gradient=ok)
     assert run(dict(three))[0] == "verified"
-    assert run(dict(three), pair=True)[0] == "differs"
     assert run({}, "core import refuses: x") == ("not tested", "core import refuses: x")
     assert run(dict(simulations=ok), "reference cannot run it: y") == ("not tested", "reference cannot run it: y")
-    assert run(dict(simulations=ok, v1_v2_nll=ok), "why", pair=True) == ("not tested", "why")
     assert run(dict(simulations=ok, nll=ok, gradient=failed_check("reference gradient failed")))[0] == "differs"
-    assert run(dict(v1_v2_nll=failed_check("z")), "why", pair=True)[0] == "differs"
+    # a passing version beside one that did not run: its own outcome stands, the agreement is `not run`
+    one_side = agreement("p", (1.0, {"k": 1.0}), None)
+    assert (one_side["status"], one_side["reason"]) == ("not run", "the other version did not run (v2)")
+    assert agreement("p", None, None)["reason"] == "neither version ran"
+    assert agreement("p", (1.0, {"k": 1.0}), (1.0, {"log10_k": 1.0}))["status"] == "passed"
+    assert agreement("p", (1.0, {"k": 1.0}), (2.0, {"k": 1.0}))["status"] == "failed"
 
     d, ids = Path("/nowhere"), set()
     for code, err, want in ((2, "pktcore-fit: unsupported by x", None), (101, "thread 'main' panicked at a:1:\nboom",
@@ -1014,7 +1030,7 @@ def main():
     dirs = sorted(p for p in (base / "problems").iterdir() if p.is_dir())
     if a.only:
         dirs = [p for p in dirs if p.name in a.only.split(",")]
-    records = []
+    records, pairs = [], []
     for p in dirs:
         got = {}
         for version in ("v1", "v2"):
@@ -1024,20 +1040,20 @@ def main():
             rec, values = one(p.name, version, d, a.work / f"{p.name}_{version}", a.core, a.limit)
             got[version] = (rec, values)
             records.append(rec)
-        pair = "v2" in got
-        if pair and got["v1"][1] is not None and got["v2"][1] is not None:
-            checks = same_problem(got["v1"][1], got["v2"][1])
-            for rec, _ in got.values():
-                rec["checks"].update(checks)
         for rec, _ in got.values():
-            decide(rec, pair)
+            decide(rec)
             print(f"{rec['id']} {rec['version']}: {rec['outcome']}: {rec['reason']}", flush=True)
+        if "v2" in got:
+            pair = agreement(p.name, got["v1"][1], got["v2"][1])
+            pairs.append(pair)
+            print(f"{p.name} v1/v2: {pair['status']}: {pair['reason']}", flush=True)
     counts = {k: sum(r["outcome"] == k for r in records) for k in ("verified", "differs", "not tested")}
     result = dict(
         gate="R-PB", collection_commit=head_of(base)[:12], core_commit=core_commit,
         reference=dict(libroadrunner=roadrunner.__version__, petab=__import__("petab").__version__,
                        rtol=REF_TOL, atol=REF_TOL),
-        core=dict(rtol=CORE_TOL, atol=CORE_TOL), counts=counts, problems=records)
+        core=dict(rtol=CORE_TOL, atol=CORE_TOL), counts=counts, problems=records,
+        v1_v2=pairs)
 
     def finite(v):
         if isinstance(v, dict):
