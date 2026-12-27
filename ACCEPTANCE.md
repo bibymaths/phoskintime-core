@@ -535,3 +535,116 @@ problem's nominal parameters.
   σ to 1 on the core's side, so both sides apply the loss to the same residuals. The comparison with the imported σ
   stays in the result file for information. Cells sbmlsim cannot produce (`huber`; `f_scale` other than 1) are
   `not run` (no reference); the SciPy comparison covers them.
+- 2026-12-27, **owner decisions** after the review of the R-PB harness (they replace the forward-sensitivity
+  decision of `39a748a`, whose reference the review found unreliable: difference-quotient right-hand side, initial
+  assignment dependence ignored), written before any rerun:
+  - **Priors, one method (owner: the objective may change; no option):** the PEtab specification as the `petab`
+    0.11 library implements it (`petab.v1.priors`): a normal (and Laplace) prior truncated to the parameter's bounds
+    (its normalising term included), a prior on the parameter scale of a log-scaled parameter as the density of the
+    linear value (the change-of-variables term), a uniform prior on its interval clipped to the bounds, priors only
+    on estimated parameters. Checks: every prior type and scale against `petab.v1.priors` at 1e-12 relative on
+    invented parameters (value and gradient); on PhosKinTime's problems (normal and uniform, linear scale) the
+    residuals, Jacobians and every fit output stay bit for bit, and the negative log-likelihood changes by exactly
+    the computed constant; G2's objective comparison with v0.7.4 is then made after subtracting that constant.
+  - **R-PB reference gradient:** AMICI (BSD-3) in its own test-only environment (`.ref-env-amici`, never a
+    dependency), forward sensitivities of its own symbolic model, at rtol = atol = 1e-12 (and at 1e-10, the two
+    agreeing under G2's Jacobian rule as its convergence check), through AMICI's PEtab objective. libroadrunner
+    stays the reference for simulations and the likelihood.
+  - **R-PB gradient point:** the gradient is judged at a seeded point: each estimated parameter shifted by a draw
+    uniform in [-0.3, 0.3] on its scale (seed fixed in the harness and recorded), clipped to its bounds; the same
+    point for core and reference. At the nominal parameters, where the gradient is a cancellation residue near the
+    optimum, it is reported for information only. Guard: where the converged central difference exists at the
+    seeded point, it agrees with AMICI under the same rule, else the problem is `not tested` (reference
+    inconsistent).
+- 2026-12-27, **owner request**: SBML **every level and version** in `pkt-sbml`, reader and writer: Level 1 versions
+  1-2, Level 2 versions 1-5, Level 3 versions 1-2 (core), each by the official specification document of that level
+  and version (sbml.org); extends the Level 2 reader bullet above and X1 (whose Level 3 results stay). Fixed before
+  code:
+  - Reader, every level/version: as the Level 2 reader bullet — Level 3 output byte-identical before and after (E);
+    every Test Suite 3.5.0 file of that level/version the reader takes against libroadrunner at G1's rule on the
+    case's listed variables (N); for one case read at several levels/versions, the core models equal (canonical) or
+    each difference listed with its cause; anything else refused with a named feature, counts by level/version.
+  - Writer, every level/version (`pkt_sbml::write` with a target level/version; the default stays Level 3 version 2
+    as X1, bit for bit): a model the target cannot express (e.g. events, initial assignments, function definitions
+    or delays in Level 1; initial assignments, constraints in Level 2 version 1) is refused with a named feature —
+    never a lossy or approximate file. For every Test Suite case read and every fixture: (E) the written file
+    validates with libSBML at its level/version with 0 errors (consistency checks on, as X1); (E) reading it back
+    gives the same core model (canonical); (N) libroadrunner on the written file against the core at G1's rule on
+    the listed variables; counts written/refused by level/version and feature.
+  - Level 1 spellings (`specie`, `specieReference`, infix formulas, its predefined rate-law names) by its
+    specification; MathML ↔ infix through one parser tested on every Level 1 Test Suite formula.
+  - Checks in `gates/` scripts with the reference environment (`.ref-env-074`, libSBML 5.22, libroadrunner 2.12);
+    result files carry ids, counts and fractions only.
+- 2026-12-28, **owner decision**: X3 becomes a **Rust SBML validator and converter** in `pkt-sbml` (BSD-3, the same
+  code in native, Python and wasm), with libSBML only as the test reference; validation must pass before writing.
+  Sources: the specification documents of every level/version (sbmlteam/sbml-specifications at `e2e007f`, read in
+  place under `data/references/`; their validation-rule appendices are the rule list), the API and option set of
+  libsbml-utils.js (BSD-2, at `9ca1fec`: `validateSBMLString` categories, `getAllConvertersOptions` keys). The
+  schemas there (XSD, RelaxNG) are LGPL-2.1: test references only, never packaged. Fixed before code:
+  - API: `validate(text, options) -> issues` (rule id = libSBML's error id, severity, category, package, line,
+    column, message); categories as libSBML's (general, identifier, units, MathML, SBO, overdetermined, modeling
+    practice, strict units), each an option, default all on. `convert(text, converter, options)` with libSBML's
+    converter keys and options. `write` validates its output and refuses it on any error (the issues returned);
+    warnings are returned with the document. Not an option (owner: validation needs to pass before writing).
+  - E, validator: per document, the multiset of (error id, severity) equals libSBML 5.22's (reference environment,
+    `checkConsistency` with the same categories) on: every SBML Test Suite 3.5.0 file of every level/version, every
+    fixture, the PEtab benchmark collection's models, libSBML's own validator test files (read in place from a
+    clone under `data/references/`), and invented broken documents, at least one per implemented rule (committed
+    fixtures are invented). Line/column agreement reported. Results per rule id: implemented and agreeing,
+    implemented and differing (with the document), not implemented; a rule not implemented makes the document's
+    check `not run`, never a pass. Every document the writer produces also validates against its level's schema
+    (test-only, `xmllint`/lxml).
+  - E, converters (those with a use for PhosKinTime and the campaign: expandFunctionDefinitions,
+    expandInitialAssignments, promoteLocalParameters, sortRules, replaceReactions (reactions → rate rules), rateOf,
+    renameSIds, stripPackage, comp flattening, inferUnits, units, distrib ↔ annotation; level/version is the
+    all-levels writer): on the same documents, the core's output and libSBML's (same options) read back to equal
+    core models (canonical), both validate with 0 errors, and libroadrunner on both against the core at G1's rule
+    on the Test Suite's listed variables; a converter libSBML refuses, the core refuses too (same reason class).
+    FBC/COBRA, render and layout converters: `not run` (no use; listed).
+  - libsbml-utils.js / the precompiled `sbml_validator.wasm`, `sbml_utils.wasm` (libSBML 5.21.1): a second
+    reference run under Node in `gates/` for the wasm host (same verdicts as 5.22 on the documents above, or each
+    version difference listed); never packaged.
+  - Speed: validation time (all categories, units on) of an invented large model (≥ 400 states, ≥ 900 reactions)
+    and of every G4 model, core against libSBML, measured, reported (PhosKinTime records 650.9 s for libSBML's
+    units category on a 206-gene model).
+- 2026-12-28, **owner decision** (amends the X3 bullet above): the FBC (v1 ↔ v2, COBRA ↔ FBC), render and layout
+  converters are in scope too (PhosKinTime will use them through the core). They act on the SBML document, not on
+  the simulation model, so the core keeps those packages' content in its document model (read, carried through,
+  written). Checks, written before code: on every document of the X3 set that carries the package (plus the
+  libSBML test files for fbc, layout and render, read in place, and invented documents): the core's output and
+  libSBML's at the same options are equal as canonical XML (attribute order, whitespace and namespace prefixes
+  normalised) or each difference listed with its cause; both validate with 0 errors including the package's own
+  rules (the validator covers the fbc, layout and render rules of their specifications for these documents);
+  conversion there and back gives the input again where libSBML's does. The "not run" line for these converters is
+  replaced by this.
+- 2026-12-28, **R1 equation report**, fixed before code: a new crate `pkt-report` (document model `Document`,
+  `Section`, `Table`, `Equation`, paragraph; LaTeX and Typst renderers; PDF through the Typst Rust library, no
+  pdflatex) and its Python binding `phoskintime_core.report` with the names PhosKinTime uses from
+  `sbmlsim.report` (0.84, reference environment).
+  - E: for every document PhosKinTime's `write_equations` builds (on invented runs) and invented documents covering
+    every element and escape case, the `.tex` and `.typ` texts equal `sbmlsim.report`'s `LaTeXRenderer`/
+    `TypstRenderer` output byte for byte, or each difference is listed with its cause and judged by the owner.
+  - E: the `.tex` compiles with pdflatex in the test environment where it exists (test-only); the PDF from the
+    core's Typst compile has the same text (pdftotext, whitespace normalised) as the PDF from `sbmlsim.report`'s
+    `compile_pdf` on the same `.typ`; equations and table cells equal.
+  - Licences: Typst crates and bundled fonts listed in `docs/LICENCES.md` (BSD-3-compatible; fonts under OFL or
+    similar permissive font licences), `cargo deny` clean.
+- 2026-12-28, **wasm simd128 kernels for 4 or more lanes** (A2 follow-up; today the wasm build falls back to the
+  portable kernels at 4+ lanes), fixed before code:
+  - E: simd128 kernels at 4 and 8 lanes (pairs of f64x2) equal the portable kernels at the same width bit for bit
+    on every tape instruction (invented tapes covering each opcode, NaN, infinities, signed zeros, subnormals) and on
+    the G1 conformance cases and default-start draws through `pkt-wasm` (no fused operations unless the portable
+    path fuses the same).
+  - N: unchanged: the A2 parity check (G1's rule against native) passes at 4 and 8 lanes.
+  - Speed: wasm simd128 against wasm portable at 4 lanes on the G1 default-start jobs, on a quiet host, pinned,
+    3 alternating rounds, median; kept only if at least 2 % faster (perf-target rule), else recorded and dropped.
+- 2026-12-28, rest_settle, **owner decision** after the first run (replaces the clause "the new methods reach a
+  state within `1e-4 tol + 1e-12 |y|` of the fixed-point state", which failed on 12 of 287 invented models where
+  the fixed point was the less accurate one; that run is recorded as fail under the old clause): each method is
+  judged against an independent reference rest state — the closed form where the invented model has one, else the
+  combined system `f(y; c(y)) = 0` solved in extended precision (double-double Newton polished to its rounding
+  floor). Pass for a method on a model: within `1e-4 tol + 1e-12 |y|` of the reference **and**, where
+  `fixed_point` settles, no farther from it than `fixed_point` is (both conditions; corrected the same day: the
+  first wording said "or", which the owner did not approve). Reported per method: count within, worst, and the models where
+  it is farther than `fixed_point`. `fixed_point` stays bit for bit. One method is chosen after the G1 rerun with
+  each (owner: one method in the long run), with its cost on the largest G1/G4 models measured first.

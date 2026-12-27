@@ -1,5 +1,5 @@
 //! Trust-region-reflective least squares: a port of SciPy 1.18.1's
-//! `least_squares(method="trf", tr_solver="exact", loss="linear")` (bounded `trf_bounds` and unbounded
+//! `least_squares(method="trf", tr_solver="exact")` (bounded `trf_bounds` and unbounded
 //! `trf_no_bounds`, with `x_scale` an array, ones by default as in SciPy), with its own linear algebra.
 //!
 //! SciPy factors the augmented, scaled Jacobian `J_aug` with a dense SVD once per outer iteration and keeps
@@ -39,7 +39,10 @@
 //! - SciPy's last update of `alpha` in `solve_lsq_trust_region` is not safeguarded and can end slightly below zero
 //!   (its step `suf / (s² + alpha)` is still defined); the structured path takes that step by a fixed-point
 //!   iteration from the Gauss-Newton step, and hands any `alpha` it cannot take to the dense path.
-//! - Not ported: robust losses, `x_scale='jac'`, finite-difference Jacobians, `verbose`.
+//! - Not ported: callable losses, `x_scale='jac'`, finite-difference Jacobians, `verbose`.
+//!
+//! The robust losses (`soft_l1`, `huber`, `cauchy`, `arctan` with `f_scale`) are ported ([`loss`],
+//! [`Options::loss`]); without one the path is the linear one, bit for bit as before.
 //!
 //! [`Options::tr_solver`] = [`TrSolver::Lsmr`] takes SciPy's `tr_solver = "lsmr"` path instead ([`lsmr`]): the
 //! Gauss-Newton step by LSMR and the trust-region problem on the plane of it and the gradient, with no
@@ -55,10 +58,12 @@ pub mod common;
 pub mod factor;
 pub mod jacobi;
 pub mod kernels;
+pub mod loss;
 pub mod lsmr;
 pub mod sparse;
 mod trf;
 
+pub use loss::{Loss, LossKind};
 pub use trf::StepKind;
 
 /// A least-squares problem `min ½ ‖f(x)‖²` with `m` residuals and `n` parameters.
@@ -102,6 +107,9 @@ pub struct Options {
     pub secant: usize,
     /// the trust-region subproblem: SciPy's `tr_solver` (default [`TrSolver::Exact`])
     pub tr_solver: TrSolver,
+    /// SciPy's `loss` and `f_scale` ([`loss`]); `None` (default): `linear`. With a loss, [`Solution::cost`] is the
+    /// loss's cost, [`Solution::fun`] stays the plain residuals, and [`Options::secant`] must be 0.
+    pub loss: Option<Loss>,
 }
 
 /// SciPy's `tr_solver`: how each outer iteration's trust-region subproblem is solved.
@@ -144,6 +152,7 @@ impl Default for Options {
             structure: Structure::Auto,
             secant: 0,
             tr_solver: TrSolver::Exact,
+            loss: None,
         }
     }
 }
@@ -311,6 +320,8 @@ pub enum InputError {
     Tolerances,
     /// `x_scale` has a non-positive or non-finite entry
     XScale,
+    /// [`Options::loss`]: `f_scale` not finite and positive, `rows` above the residual count, or secant updates
+    Loss(String),
     /// the residuals at the start failed or are not finite
     StartResiduals,
     /// the Jacobian at the start failed or is not finite
@@ -377,6 +388,17 @@ pub fn least_squares_with_callback<P: Problem + ?Sized>(
     };
     if matches!(o.tr_solver, TrSolver::Lsmr(_)) && n < 2 {
         return Err(InputError::Shape(format!("tr_solver lsmr needs n >= 2 (a 2-D subspace), n = {n}")));
+    }
+    if let Some(l) = &o.loss {
+        if !(l.f_scale.is_finite() && l.f_scale > 0.0) {
+            return Err(InputError::Loss(format!("f_scale must be finite and > 0, got {}", l.f_scale)));
+        }
+        if l.rows.is_some_and(|k| k > m) {
+            return Err(InputError::Loss(format!("loss rows {} for m {m}", l.rows.unwrap_or(0))));
+        }
+        if o.secant > 0 {
+            return Err(InputError::Loss("secant updates with a robust loss".into()));
+        }
     }
     let eps = common::EPS;
     if o.ftol < eps && o.xtol < eps && o.gtol < eps {

@@ -829,6 +829,7 @@ version = "0.1.0"
 dependencies = [
  "basin",
  "faer",
+ "libm",
  "pkt-kernels",
  "pkt-model",
  "pkt-problem",

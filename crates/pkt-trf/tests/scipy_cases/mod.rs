@@ -309,6 +309,10 @@ fn run_case(c: &Value, reported: &[&str], structure: Option<pkt_trf::Structure>)
     if let Some(v) = c.get("tr_solver") {
         o.tr_solver = pkt_trf::TrSolver::from_name(v.as_str().unwrap()).expect("tr_solver");
     }
+    if let Some(v) = opts.get("loss") {
+        let kind = pkt_trf::LossKind::from_name(v.as_str().unwrap()).expect("loss");
+        o.loss = Some(pkt_trf::Loss::new(kind, num(&opts["f_scale"])));
+    }
     if let Some(st) = structure {
         o.structure = st;
     }
@@ -355,9 +359,29 @@ fn run_case(c: &Value, reported: &[&str], structure: Option<pkt_trf::Structure>)
     } else {
         mine.success == scipy.success && us.dc <= DECIDED_BY_ROUNDING_COST_REL
     };
+    // the gradient, where the fixture records it (the loss fixture): at the start and at the solution, within the
+    // x tolerance relative to the start gradient's max norm (at a minimum the gradient is a difference of large terms)
+    let mut grad_ok = true;
+    let mut grad_line = String::new();
+    if let Some(g) = c["scipy"].get("grad") {
+        let (g, g0) = (vecf(g), vecf(&c["scipy"]["grad0"]));
+        let scale = g0.iter().fold(0.0f64, |m, v| m.max(v.abs())).max(f64::MIN_POSITIVE);
+        let start = {
+            let mut o1 = o.clone();
+            o1.max_nfev = Some(1);
+            let mut prob = Case::new(c["problem"].as_str().unwrap(), &c["data"], x0.len());
+            pkt_trf::least_squares(&mut prob, &x0, &lb, &ub, &o1).expect("valid input")
+        };
+        let err = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(p, q)| (p - q).abs()).fold(0.0, f64::max) / scale;
+        let (e0, e1) = (err(&start.grad, &g0), err(&sol.grad, &g));
+        let c0 = rel(start.cost, num(&c["scipy"]["cost0"]), COST_ABS);
+        grad_ok = e0 <= X_REL && c0 <= COST_REL && (!determined || e1 <= X_REL);
+        grad_line = format!("| start cost {c0:8.1e} grad {e0:8.1e}, final grad {e1:8.1e} ");
+    }
+    let ok = ok && grad_ok;
     let line = format!(
         "{name:26} {} status {:2}/{:2} nfev {:3}/{:3} njev {:3}/{:3} its {:3}/{:3} x {:8.1e} (raw {:8.1e}{}) \
-         cost {:8.1e} iterates x {:8.1e} cost {:8.1e} steps {:?} {}{}| SciPy reversed rows: x {:8.1e} cost {:8.1e}{}",
+         cost {:8.1e} iterates x {:8.1e} cost {:8.1e} steps {:?} {}{}{grad_line}| SciPy reversed rows: x {:8.1e} cost {:8.1e}{}",
         if determined { "determined" } else if at_zero { "ROUND@ZERO" } else { "ROUNDING  " },
         mine.status,
         scipy.status,
@@ -417,7 +441,7 @@ pub fn check_all_structure(file: &str, label: &str, reported: &[&str], structure
     for r in &rows {
         println!("{} {}", if r.ok { "ok  " } else { "FAIL" }, r.line);
     }
-    let bad: Vec<&str> = rows.iter().filter(|r| !r.ok).map(|r| r.name.as_str()).collect();
+    let bad: Vec<&String> = rows.iter().filter(|r| !r.ok).map(|r| &r.name).collect();
     assert!(bad.is_empty(), "differs from SciPy: {bad:?}");
 }
 

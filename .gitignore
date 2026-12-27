@@ -45,3 +45,4 @@ node_modules/
 # Local notes
 *.local.md
 /.ref-env-074/
+/.ref-env-amici/

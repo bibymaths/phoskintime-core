@@ -19,11 +19,11 @@ take sbmlsim's arguments (a ``step``, sbmlsim's central differences, raises); :f
 objectives as sbmlsim, checks a given ``fisher`` as sbmlsim and uses its matrix as sbmlsim does, refuses where
 sbmlsim's differences of the prior's Hessian reach a density of 0, tests the rank of the precision as sbmlsim does
 (its test, its default 1e-8) and raises its error where it does, and gives sbmlsim's problems in its words. The fit
-itself is :meth:`CoreProblem.fit` (the core's multistart, ``ptrf`` by default) in place of ``run_optimization``. ``start_values`` has sbmlsim's signature and gives only the
-``START`` sampling: sbmlsim's random designs, its default included, raise, and so does an algorithm which is not
-sbmlsim's enum member (sbmlsim returns None per run for a string). Start values are the nominal values clipped into
-the bounds, as sbmlsim's PEtab reader sets them. :class:`Settings` is frozen, as sbmlsim's. What is not covered is
-listed in :data:`SBMLSIM_SURFACE` and ``docs/INTEGRATION.md``.
+itself is :meth:`CoreProblem.fit` (the core's multistart, ``ptrf`` by default) in place of ``run_optimization``. ``start_values`` has sbmlsim's signature and its designs, drawn
+from the core's own random streams (not sbmlsim's points; ``START`` is every run at the start values); an algorithm
+which is not sbmlsim's enum member raises (sbmlsim returns None per run for a string). Start values are the nominal
+values clipped into the bounds, as sbmlsim's PEtab reader sets them. :class:`Settings` is frozen, as sbmlsim's. What is
+not covered is listed in :data:`SBMLSIM_SURFACE` and ``docs/INTEGRATION.md``.
 
 x ("the optimizer's space") is on the parameters' scales (``lin``, ``log`` = ln, ``log10``). Values (``start_value``,
 ``bounds``, ``start_values``, a ParameterSet) are in the model's units. Which scale a parameter is searched on
@@ -926,10 +926,10 @@ class CoreProblem:
                      seed: int | None = None) -> list[np.ndarray | None]:
         """sbmlsim's ``start_values(size, algorithm=LEAST_SQUARE, sampling=LOGUNIFORM_LHS, seed=None)``: one start
         per run in the model's units, ``None`` per run for another algorithm (the global optimizer draws its own).
-        Only ``sampling`` ``START`` (every run at the parameters' ``start_value``) is given: sbmlsim-core draws the
-        other designs, its default ``LOGUNIFORM_LHS`` included, from its own random streams, which are not
-        reproduced here, so they raise ``UnsupportedError`` naming the sampling; draw them with sbmlsim, or read
-        the starts of an earlier run, and pass them to :meth:`fit`. ``algorithm`` is sbmlsim's enum member (an
+        ``START`` is every run at the parameters' ``start_value``. The other designs are sbmlsim's in kind, not in
+        their points: they are drawn from the core's own streams (``_core.start_design``; owner decision
+        2026-12-27), a parameter searched on ``log`` / ``log10`` log-uniform under the ``LOGUNIFORM`` designs and
+        every other one uniform; ``seed`` ``None`` draws one, as sbmlsim. ``algorithm`` is sbmlsim's enum member (an
         object with ``name``): for a string sbmlsim returns ``None`` per run, which the backend does not copy, it
         raises ``InputError``."""
         algo = _choice(algorithm) if hasattr(algorithm, "name") else None
@@ -946,12 +946,15 @@ class CoreProblem:
             # from its Python source.
             raise ValueError(f"The seed of a fit is a non-negative integer, not {seed!r}.")  # sbmlsim's fit_seed
         name = _choice(sampling)
-        if name != "start":
-            raise UnsupportedError(f"unsupported: start sampling {name} (sbmlsim-core's random streams, not "
-                                   "reproduced here: pass sampling START, or draw the starts with sbmlsim and pass "
-                                   "them to fit)")
         start = [p.start_value for p in self.parameters]
-        return [np.array(start, dtype=float) for _ in range(int(size))]
+        if name == "start":
+            return [np.array(start, dtype=float) for _ in range(int(size))]
+        if seed is None:
+            seed = int(np.random.SeedSequence().generate_state(1, dtype=np.uint64)[0])
+        lower, upper = self.bounds
+        rows = _core.start_design(lower, upper, start, [s != "lin" for s in self.scales], int(size),
+                                  sampling=name, seed=int(seed))
+        return [np.array(row, dtype=float) for row in rows]
 
     # --- the core's own calls, in the problem's terms ------------------------------------------------------------
     def evaluate(self, x: Any) -> dict:
@@ -1579,10 +1582,10 @@ SBMLSIM_SURFACE: dict[str, str] = {
                                     "its uniform density is 0 at a bound)",
     "problem._last_evaluation_failed": "covered (set by residuals and cost_least_square)",
     "problem.prior_correlation": "covered read-only (from the document; assigning raises)",
-    "problem.start_values(size, algorithm, sampling, seed)": "gap: sbmlsim's signature; only sampling START (and "
-                                                             "None per run for DIFFERENTIAL_EVOLUTION); its random "
-                                                             "designs, the default LOGUNIFORM_LHS included, raise; "
-                                                             "an algorithm not an enum member (a string) raises",
+    "problem.start_values(size, algorithm, sampling, seed)": "covered: sbmlsim's signature and designs, drawn "
+                                                             "from the core's own streams (not sbmlsim's points); "
+                                                             "None per run for DIFFERENTIAL_EVOLUTION; an algorithm "
+                                                             "not an enum member (a string) raises",
     "sbmlsim.fit.runner.run_optimization": "replaced by CoreProblem.fit (ptrf multistart); no sbmlsim run files "
                                            "(_store_run, OptimizationResult.from_directory): the caller writes them; "
                                            "with a uniform prior of density 0 at a bound, only ptrf and trf",
@@ -1599,6 +1602,8 @@ SBMLSIM_SURFACE: dict[str, str] = {
                                                "platform's x; sbmlsim's order and words; a step raises)",
     "sbmlsim.fit.identifiability.profile_likelihood": "gap: not wrapped; the walk's refits are CoreProblem.fit_start"
                                                       " (held parameters); pktcore::profile has no binding yet",
-    "algorithm differential_evolution, losses other than linear": "gap: not in the core",
+    "algorithm differential_evolution": "gap: not in the core",
+    "losses other than linear": "gap: CoreProblem.fit takes loss= and loss_scale= (the core's extension); the "
+                                "settings' loss_function is refused (sbmlsim applies it to its least squares only)",
     "timeout (run_optimization)": "gap: no time limit in the core's fit (max_nfev / max_iter only)",
 }

@@ -263,6 +263,10 @@ pub fn profile_with(
     if x_ref.len() != n || indices.iter().any(|&i| i >= n) {
         return Err(CoreError::Input("x_ref or an index does not match the problem".into()));
     }
+    if s.fit.loss.is_some() {
+        // the threshold is a likelihood ratio; a robust cost is not one
+        return Err(CoreError::Input("a profile likelihood has the linear loss".into()));
+    }
     if indices.iter().enumerate().any(|(k, i)| indices[..k].contains(i)) {
         return Err(CoreError::Input("an index is listed twice".into()));
     }
