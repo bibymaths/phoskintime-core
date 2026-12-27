@@ -39,7 +39,12 @@
 //! - SciPy's last update of `alpha` in `solve_lsq_trust_region` is not safeguarded and can end slightly below zero
 //!   (its step `suf / (s² + alpha)` is still defined); the structured path takes that step by a fixed-point
 //!   iteration from the Gauss-Newton step, and hands any `alpha` it cannot take to the dense path.
-//! - Not ported: robust losses, `x_scale='jac'`, `tr_solver='lsmr'`, finite-difference Jacobians, `verbose`.
+//! - Not ported: robust losses, `x_scale='jac'`, finite-difference Jacobians, `verbose`.
+//!
+//! [`Options::tr_solver`] = [`TrSolver::Lsmr`] takes SciPy's `tr_solver = "lsmr"` path instead ([`lsmr`]): the
+//! Gauss-Newton step by LSMR and the trust-region problem on the plane of it and the gradient, with no
+//! factorisation of `J` (each LSMR iteration is one product with `J` and one with `Jᵀ`). The dense solve stays the
+//! default. It needs `n >= 2` (SciPy's 2-D subspace; SciPy fails on `n = 1`).
 //!
 //! The algorithm is SciPy's (BSD-3-Clause, notice in `LICENSE-SciPy`).
 
@@ -50,6 +55,7 @@ pub mod common;
 pub mod factor;
 pub mod jacobi;
 pub mod kernels;
+pub mod lsmr;
 mod trf;
 
 pub use trf::StepKind;
@@ -93,6 +99,36 @@ pub struct Options {
     /// (`gtol`, `ftol`, `xtol`) is decided on an exact one: met on an updated Jacobian, it takes an exact one at the
     /// point (after the step, for `ftol` / `xtol`) and goes on.
     pub secant: usize,
+    /// the trust-region subproblem: SciPy's `tr_solver` (default [`TrSolver::Exact`])
+    pub tr_solver: TrSolver,
+}
+
+/// SciPy's `tr_solver`: how each outer iteration's trust-region subproblem is solved.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub enum TrSolver {
+    /// `"exact"`: the factorisation of `J_aug` ([`Options::structure`]) and SciPy's `solve_lsq_trust_region`
+    #[default]
+    Exact,
+    /// `"lsmr"` with these `tr_options` ([`lsmr`])
+    Lsmr(lsmr::LsmrOptions),
+}
+
+impl TrSolver {
+    /// `exact` or `lsmr`.
+    pub fn name(&self) -> &'static str {
+        match self {
+            TrSolver::Exact => "exact",
+            TrSolver::Lsmr(_) => "lsmr",
+        }
+    }
+    /// The solver with the [`TrSolver::name`] `s`, LSMR with SciPy's default options.
+    pub fn from_name(s: &str) -> Option<Self> {
+        match s {
+            "exact" => Some(TrSolver::Exact),
+            "lsmr" => Some(TrSolver::Lsmr(lsmr::LsmrOptions::default())),
+            _ => None,
+        }
+    }
 }
 
 impl Default for Options {
@@ -106,6 +142,7 @@ impl Default for Options {
             x_scale: None,
             structure: Structure::Auto,
             secant: 0,
+            tr_solver: TrSolver::Exact,
         }
     }
 }
@@ -231,6 +268,10 @@ pub struct Solution {
     pub dense_factorizations: usize,
     /// Jacobians that were secant updates ([`Options::secant`]), not evaluations (not in `njev`)
     pub secant_updates: usize,
+    /// LSMR solves, one per outer iteration ([`TrSolver::Lsmr`]; diagnostics)
+    pub lsmr_solves: usize,
+    /// LSMR iterations over all solves (diagnostics)
+    pub lsmr_iterations: usize,
 }
 
 /// The state after an outer iteration (SciPy's `callback` receives `x`, `cost`, `nit`, `nfev`).
@@ -326,6 +367,9 @@ pub fn least_squares_with_callback<P: Problem + ?Sized>(
             s.clone()
         }
     };
+    if matches!(o.tr_solver, TrSolver::Lsmr(_)) && n < 2 {
+        return Err(InputError::Shape(format!("tr_solver lsmr needs n >= 2 (a 2-D subspace), n = {n}")));
+    }
     let eps = common::EPS;
     if o.ftol < eps && o.xtol < eps && o.gtol < eps {
         return Err(InputError::Tolerances);

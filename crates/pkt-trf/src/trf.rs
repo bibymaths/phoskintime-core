@@ -5,7 +5,46 @@
 use crate::common::*;
 use crate::factor::{AugFactor, FactorError};
 use crate::kernels::dot;
-use crate::{Iterate, Options, Problem, Solution, Status};
+use crate::lsmr::{Subspace, TwoDError};
+use crate::{Iterate, Options, Problem, Solution, Status, TrSolver};
+
+/// The trust-region model's quadratics that `select_step` evaluates: on the dense or structured factorisation
+/// (`‖R s‖²`) or on the scaled Jacobian of the LSMR subproblem (`‖J_h s‖² + sᵀ diag_h s`, SciPy's form).
+trait Model {
+    fn evaluate(&self, g: &[f64], s: &[f64]) -> f64;
+    fn quad_1d(&self, g: &[f64], s: &[f64]) -> (f64, f64);
+    fn quad_1d_s0(&self, g: &[f64], s: &[f64], s0: &[f64]) -> (f64, f64, f64);
+}
+
+impl Model for AugFactor {
+    #[inline]
+    fn evaluate(&self, g: &[f64], s: &[f64]) -> f64 {
+        evaluate_quadratic(self, g, s)
+    }
+    #[inline]
+    fn quad_1d(&self, g: &[f64], s: &[f64]) -> (f64, f64) {
+        build_quadratic_1d(self, g, s)
+    }
+    #[inline]
+    fn quad_1d_s0(&self, g: &[f64], s: &[f64], s0: &[f64]) -> (f64, f64, f64) {
+        build_quadratic_1d_s0(self, g, s, s0)
+    }
+}
+
+impl Model for Subspace {
+    #[inline]
+    fn evaluate(&self, g: &[f64], s: &[f64]) -> f64 {
+        Subspace::evaluate(self, g, s)
+    }
+    #[inline]
+    fn quad_1d(&self, g: &[f64], s: &[f64]) -> (f64, f64) {
+        Subspace::quad_1d(self, g, s)
+    }
+    #[inline]
+    fn quad_1d_s0(&self, g: &[f64], s: &[f64], s0: &[f64]) -> (f64, f64, f64) {
+        Subspace::quad_1d_s0(self, g, s, s0)
+    }
+}
 
 /// State of a run shared by the two loops.
 pub(crate) struct Start {
@@ -75,9 +114,9 @@ pub enum StepKind {
 /// on entry; on return the chosen step and its hat-space form are in (`step`, `step_h`) of the returned kind's
 /// buffers and the predicted reduction is returned.
 #[allow(clippy::too_many_arguments)]
-fn select_step(
+fn select_step<M: Model>(
     x: &[f64],
-    fac: &AugFactor,
+    fac: &M,
     g_h: &[f64],
     d: &[f64],
     delta: f64,
@@ -91,7 +130,7 @@ fn select_step(
         w.tmp[i] = x[i] + w.p[i];
     }
     if in_bounds(&w.tmp, lb, ub) {
-        let p_value = evaluate_quadratic(fac, g_h, &w.p_h);
+        let p_value = fac.evaluate(g_h, &w.p_h);
         return Ok((StepKind::TrustRegion, -p_value));
     }
     let p_stride = step_size_to_bound(x, &w.p, lb, ub, &mut w.hits);
@@ -118,7 +157,7 @@ fn select_step(
         (0.0, -1.0)
     };
     let r_value = if r_stride_l <= r_stride_u {
-        let (a, b, c) = build_quadratic_1d_s0(fac, g_h, &w.r_h, &w.p_h);
+        let (a, b, c) = fac.quad_1d_s0(g_h, &w.r_h, &w.p_h);
         let (r_stride, r_value) = minimize_quadratic_1d(a, b, r_stride_l, r_stride_u, c);
         for i in 0..n {
             w.r_h[i] *= r_stride;
@@ -135,7 +174,7 @@ fn select_step(
         w.p[i] *= theta;
         w.p_h[i] *= theta;
     }
-    let p_value = evaluate_quadratic(fac, g_h, &w.p_h);
+    let p_value = fac.evaluate(g_h, &w.p_h);
 
     for i in 0..n {
         w.ag_h[i] = -g_h[i];
@@ -144,7 +183,7 @@ fn select_step(
     let to_tr = delta / norm(&w.ag_h);
     let to_bound = step_size_to_bound(x, &w.ag, lb, ub, &mut w.hits);
     let ag_stride = if to_bound < to_tr { theta * to_bound } else { to_tr };
-    let (a, b) = build_quadratic_1d(fac, g_h, &w.ag_h);
+    let (a, b) = fac.quad_1d(g_h, &w.ag_h);
     let (ag_stride, ag_value) = minimize_quadratic_1d(a, b, 0.0, ag_stride, 0.0);
     for i in 0..n {
         w.ag_h[i] *= ag_stride;
@@ -176,6 +215,7 @@ enum Stop {
     JacobianFailed,
     Factor(FactorError),
     Intersect(IntersectError),
+    TwoD(TwoDError),
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -213,6 +253,7 @@ fn finish(
         Some(Stop::JacobianFailed) => Status::JacobianFailed,
         Some(Stop::Factor(e)) => Status::LinAlg(format!("{e:?}")),
         Some(Stop::Intersect(e)) => Status::LinAlg(format!("intersect_trust_region: {e:?}")),
+        Some(Stop::TwoD(e)) => Status::LinAlg(format!("solve_trust_region_2d: {e:?}")),
     };
     Solution {
         x,
@@ -230,6 +271,8 @@ fn finish(
         dense_factorizations: factorizations[0],
         structured_factorizations: factorizations[1],
         secant_updates: 0,
+        lsmr_solves: 0,
+        lsmr_iterations: 0,
     }
 }
 
@@ -323,6 +366,12 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
     let mut stop: Option<Stop> = None;
     let mut iteration = 0usize;
     let mut fac = AugFactor::with_structure(m, n, true, o.structure);
+    // `tr_solver = "lsmr"`: SciPy's 2-D subspace model instead of the factorisation
+    let lsmr_o = match &o.tr_solver {
+        TrSolver::Lsmr(l) => Some(l),
+        TrSolver::Exact => None,
+    };
+    let mut sub = lsmr_o.map(|_| Subspace::new(m, n));
     let mut kinds = [0usize; 2];
     let mut w = Work::new(n, fac.k());
     let (mut d, mut diag_h, mut g_h, mut gv) = (vec![0.0; n], vec![0.0; n], vec![0.0; n], gv);
@@ -380,38 +429,57 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
             diag_h[i] = g[i] * dv[i] * scale[i];
             g_h[i] = d[i] * g[i];
         }
-        if let Err(e) = fac.factor(&j, &d, Some(&diag_h), &f) {
-            if secant_run > 0 {
-                // an updated Jacobian that does not factor: an exact one at x
-                refresh = true;
-                continue;
+        if let (Some(sub), Some(lo)) = (sub.as_mut(), lsmr_o) {
+            sub.build(&j, &d, Some(&diag_h), &f, &g_h, delta, lo);
+        } else {
+            if let Err(e) = fac.factor(&j, &d, Some(&diag_h), &f) {
+                if secant_run > 0 {
+                    // an updated Jacobian that does not factor: an exact one at x
+                    refresh = true;
+                    continue;
+                }
+                stop = Some(Stop::Factor(e));
+                break;
             }
-            stop = Some(Stop::Factor(e));
-            break;
+            kinds[fac.is_structured() as usize] += 1;
         }
-        kinds[fac.is_structured() as usize] += 1;
         let theta = py_max(0.995, 1.0 - g_norm);
 
         let mut actual_reduction = -1.0f64;
         let mut last_ratio = 0.0f64;
         while actual_reduction <= 0.0 && nfev < max_nfev {
-            let mut refactor = |fac: &mut AugFactor| fac.factor_dense(&j, &d, Some(&diag_h), &f);
-            alpha = match solve_tr(n, m, &mut fac, &mut refactor, delta, alpha, &mut w, &mut kinds) {
-                Ok(a) => a,
-                Err(e) => {
-                    // on an updated Jacobian: an exact one at x, not a stop
+            if let Some(sub) = sub.as_ref() {
+                if let Err(e) = sub.step(delta, &mut w.p_h) {
                     if secant_run > 0 {
                         refresh = true;
                     } else {
-                        stop = Some(Stop::Factor(e));
+                        stop = Some(Stop::TwoD(e));
                     }
                     break;
                 }
-            };
+            } else {
+                let mut refactor = |fac: &mut AugFactor| fac.factor_dense(&j, &d, Some(&diag_h), &f);
+                alpha = match solve_tr(n, m, &mut fac, &mut refactor, delta, alpha, &mut w, &mut kinds) {
+                    Ok(a) => a,
+                    Err(e) => {
+                        // on an updated Jacobian: an exact one at x, not a stop
+                        if secant_run > 0 {
+                            refresh = true;
+                        } else {
+                            stop = Some(Stop::Factor(e));
+                        }
+                        break;
+                    }
+                };
+            }
             for i in 0..n {
                 w.p[i] = d[i] * w.p_h[i];
             }
-            let (kind, predicted_reduction) = match select_step(&x, &fac, &g_h, &d, delta, lb, ub, theta, &mut w) {
+            let selected = match sub.as_ref() {
+                Some(sub) => select_step(&x, sub, &g_h, &d, delta, lb, ub, theta, &mut w),
+                None => select_step(&x, &fac, &g_h, &d, delta, lb, ub, theta, &mut w),
+            };
+            let (kind, predicted_reduction) = match selected {
                 Ok(r) => r,
                 Err(e) => {
                     if secant_run > 0 {
@@ -464,7 +532,7 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
                 break;
             }
         }
-        if matches!(stop, Some(Stop::Intersect(_)) | Some(Stop::Factor(_))) {
+        if matches!(stop, Some(Stop::Intersect(_)) | Some(Stop::Factor(_)) | Some(Stop::TwoD(_))) {
             break;
         }
         if actual_reduction > 0.0 {
@@ -516,6 +584,10 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
     }
     let mut sol = finish(x, cost, f_true, g, g_norm, lb, ub, true, o.xtol, stop, nfev, njev, iteration, step_kinds, kinds);
     sol.secant_updates = secant_total;
+    if let Some(sub) = sub {
+        sol.lsmr_solves = sub.lsmr_solves;
+        sol.lsmr_iterations = sub.lsmr_iterations;
+    }
     sol
 }
 
@@ -549,6 +621,11 @@ pub(crate) fn trf_no_bounds<P: Problem + ?Sized>(
     let mut stop: Option<Stop> = None;
     let mut iteration = 0usize;
     let mut fac = AugFactor::with_structure(m, n, false, o.structure);
+    let lsmr_o = match &o.tr_solver {
+        TrSolver::Lsmr(l) => Some(l),
+        TrSolver::Exact => None,
+    };
+    let mut sub = lsmr_o.map(|_| Subspace::new(m, n));
     let mut kinds = [0usize; 2];
     let mut w = Work::new(n, fac.k());
     let d = scale.to_vec();
@@ -573,22 +650,34 @@ pub(crate) fn trf_no_bounds<P: Problem + ?Sized>(
         for i in 0..n {
             g_h[i] = d[i] * g[i];
         }
-        if let Err(e) = fac.factor(&j, &d, None, &f) {
-            stop = Some(Stop::Factor(e));
-            break;
+        if let (Some(sub), Some(lo)) = (sub.as_mut(), lsmr_o) {
+            sub.build(&j, &d, None, &f, &g_h, delta, lo);
+        } else {
+            if let Err(e) = fac.factor(&j, &d, None, &f) {
+                stop = Some(Stop::Factor(e));
+                break;
+            }
+            kinds[fac.is_structured() as usize] += 1;
         }
-        kinds[fac.is_structured() as usize] += 1;
         let mut actual_reduction = -1.0f64;
         while actual_reduction <= 0.0 && nfev < max_nfev {
-            let mut refactor = |fac: &mut AugFactor| fac.factor_dense(&j, &d, None, &f);
-            alpha = match solve_tr(n, m, &mut fac, &mut refactor, delta, alpha, &mut w, &mut kinds) {
-                Ok(a) => a,
-                Err(e) => {
-                    stop = Some(Stop::Factor(e));
+            let predicted_reduction = if let Some(sub) = sub.as_ref() {
+                if let Err(e) = sub.step(delta, &mut w.p_h) {
+                    stop = Some(Stop::TwoD(e));
                     break;
                 }
+                -sub.evaluate(&g_h, &w.p_h)
+            } else {
+                let mut refactor = |fac: &mut AugFactor| fac.factor_dense(&j, &d, None, &f);
+                alpha = match solve_tr(n, m, &mut fac, &mut refactor, delta, alpha, &mut w, &mut kinds) {
+                    Ok(a) => a,
+                    Err(e) => {
+                        stop = Some(Stop::Factor(e));
+                        break;
+                    }
+                };
+                -evaluate_quadratic(&fac, &g_h, &w.p_h)
             };
-            let predicted_reduction = -evaluate_quadratic(&fac, &g_h, &w.p_h);
             step_kinds[0] += 1;
             for i in 0..n {
                 w.p[i] = d[i] * w.p_h[i];
@@ -613,7 +702,7 @@ pub(crate) fn trf_no_bounds<P: Problem + ?Sized>(
             alpha *= delta / delta_new;
             delta = delta_new;
         }
-        if matches!(stop, Some(Stop::Factor(_))) {
+        if matches!(stop, Some(Stop::Factor(_)) | Some(Stop::TwoD(_))) {
             break;
         }
         if actual_reduction > 0.0 {
@@ -636,7 +725,12 @@ pub(crate) fn trf_no_bounds<P: Problem + ?Sized>(
             break;
         }
     }
-    finish(x, cost, f_true, g, g_norm, &[], &[], false, o.xtol, stop, nfev, njev, iteration, step_kinds, kinds)
+    let mut sol = finish(x, cost, f_true, g, g_norm, &[], &[], false, o.xtol, stop, nfev, njev, iteration, step_kinds, kinds);
+    if let Some(sub) = sub {
+        sol.lsmr_solves = sub.lsmr_solves;
+        sol.lsmr_iterations = sub.lsmr_iterations;
+    }
+    sol
 }
 
 #[cfg(test)]

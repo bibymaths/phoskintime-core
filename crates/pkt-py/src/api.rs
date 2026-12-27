@@ -5,7 +5,7 @@
 //! [`pktcore::optima`], [`pktcore::laplace`]) with the options the caller gave; nothing is recomputed, so the bindings
 //! give the bits the Rust API (and the CLI, `pktcore eval | fit`) gives for the same options.
 
-use pktcore::fit::{fit_start_held, fit_starts, FitOptions, Optimizer, PtrfStructure, StartResult};
+use pktcore::fit::{fit_start_held, fit_starts, FitOptions, Optimizer, PtrfStructure, PtrfTrSolver, StartResult};
 use pktcore::optima::{distinct_optima, Optima, OptimaSettings};
 use pktcore::problem::{Problem, Scale};
 use pktcore::rk::Method;
@@ -77,6 +77,8 @@ pub struct FitArgs {
     pub ptrf_structure: Option<String>,
     /// secant updates in a row between exact Jacobians (`ptrf` only; 0: none)
     pub ptrf_secant: Option<usize>,
+    /// `exact` or `lsmr` ([`PtrfTrSolver::from_name`]; `ptrf` only)
+    pub ptrf_tr_solver: Option<String>,
     /// relative cost-change tolerance
     pub ftol: Option<f64>,
     /// relative step tolerance
@@ -104,6 +106,10 @@ impl FitArgs {
         if let Some(name) = &self.ptrf_structure {
             o.ptrf_structure = PtrfStructure::from_name(name)
                 .ok_or_else(|| CoreError::Input(format!("unknown ptrf_structure '{name}' (one of auto, dense, forced)")))?;
+        }
+        if let Some(name) = &self.ptrf_tr_solver {
+            o.ptrf_tr_solver = PtrfTrSolver::from_name(name)
+                .ok_or_else(|| CoreError::Input(format!("unknown ptrf_tr_solver '{name}' (one of exact, lsmr)")))?;
         }
         for (k, v, slot) in [("ftol", self.ftol, &mut o.ftol), ("xtol", self.xtol, &mut o.xtol), ("gtol", self.gtol, &mut o.gtol)] {
             if let Some(v) = v {

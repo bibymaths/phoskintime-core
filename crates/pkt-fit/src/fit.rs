@@ -51,6 +51,7 @@ use std::convert::Infallible;
 use web_time::Instant;
 
 pub use pkt_trf::Structure as PtrfStructure;
+pub use pkt_trf::TrSolver as PtrfTrSolver;
 
 /// The optimizer of a fit (see the module docs).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -108,6 +109,10 @@ pub struct FitOptions {
     pub ptrf_structure: PtrfStructure,
     /// pkt-trf's secant updates in a row ([`pkt_trf::Options::secant`]; default 0, off, owner 2026-12-27)
     pub ptrf_secant: usize,
+    /// `ptrf` only: its trust-region subproblem ([`pkt_trf::Options::tr_solver`]): `exact` (default, the
+    /// factorisation of [`FitOptions::ptrf_structure`]) or `lsmr` (SciPy's iterative subproblem, for large problems;
+    /// owner 2026-12-27: an option, the dense solve stays the default)
+    pub ptrf_tr_solver: PtrfTrSolver,
 }
 
 impl Default for FitOptions {
@@ -119,7 +124,8 @@ impl Default for FitOptions {
         FitOptions {
             optimizer: Optimizer::Ptrf,
             sim: SimOptions { method: pkt_sim::rk::Method::KenCarp5, ..SimOptions::default() },
-            ftol: 1e-8, xtol: 1e-8, gtol: 1e-8, max_nfev: 0, max_iter: 100_000, ptrf_structure: PtrfStructure::Auto, ptrf_secant: 0 }
+            ftol: 1e-8, xtol: 1e-8, gtol: 1e-8, max_nfev: 0, max_iter: 100_000, ptrf_structure: PtrfStructure::Auto, ptrf_secant: 0,
+            ptrf_tr_solver: PtrfTrSolver::Exact }
     }
 }
 
@@ -629,6 +635,7 @@ fn fit_ptrf(
         x_scale: None,
         structure: o.ptrf_structure,
         secant: o.ptrf_secant,
+        tr_solver: o.ptrf_tr_solver.clone(),
     };
     let res = pkt_trf::least_squares(&mut prob, z0, lo, hi, &opts);
     let secs = t.elapsed().as_secs_f64();
@@ -664,6 +671,11 @@ fn fit_ptrf(
                     sol.structured_factorizations,
                     sol.dense_factorizations,
                     if o.ptrf_secant > 0 { format!("; secant updates {}", sol.secant_updates) } else { String::new() }
+                        + &if sol.lsmr_solves > 0 {
+                            format!("; lsmr solves {}, iterations {}", sol.lsmr_solves, sol.lsmr_iterations)
+                        } else {
+                            String::new()
+                        }
                 ),
                 &ev,
             );

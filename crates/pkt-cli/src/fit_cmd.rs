@@ -6,7 +6,8 @@
 //! fit results; it is read here, no code taken. Output (stdout): `{"x": [...], "data_cost", "prior_cost", "cost", "nll", "n_residuals"}`.
 //!
 //! `pktcore-fit fit <problem.json> --sbmlsim-runs <dir> [--threads n] [--ftol f --xtol f --gtol f --max-nfev n]
-//! [--only k,k,..] [--optimizer trf|ptrf|blm|lbfgsb|tnc] [--ptrf-structure auto|dense|forced]`: a least-squares fit
+//! [--only k,k,..] [--optimizer trf|ptrf|blm|lbfgsb|tnc] [--ptrf-structure auto|dense|forced]
+//! [--ptrf-tr-solver exact|lsmr]`: a least-squares fit
 //! (pkt-trf, `ptrf`, by default; `trf` is basin's) from the start x0 of every sbmlsim run file
 //! (`*_run_<k>.json`, by parameter id): the same starts as the reference. Output (stdout): per start x0, x, cost
 //! terms, termination, evaluations, seconds.
@@ -145,6 +146,10 @@ pub fn main(args: Vec<String>) {
                     .unwrap_or_default(),
                 // pkt-trf's secant updates (off by default, owner 2026-12-27; 0: off)
                 ptrf_secant: f("--ptrf-secant", FitOptions::default().ptrf_secant as f64) as usize,
+                // pkt-trf's trust-region subproblem (exact, the default; lsmr an option, owner 2026-12-27)
+                ptrf_tr_solver: arg(&args, "--ptrf-tr-solver")
+                    .map(|v| pktcore::fit::PtrfTrSolver::from_name(v).expect("--ptrf-tr-solver: exact | lsmr"))
+                    .unwrap_or_default(),
                 ..Default::default()
             };
             let threads = f("--threads", 4.0) as usize;
@@ -180,7 +185,7 @@ pub fn main(args: Vec<String>) {
                 "{}",
                 json!({"starts": rows, "optima": optima, "unconverged_starts": unconverged, "wall_seconds": wall, "threads": threads, "rtol": o.rtol, "atol": o.atol,
                        "method": o.method.name(), "optimizer": fo.optimizer.name(), "ptrf_structure": fo.ptrf_structure.name(), "jit": pktcore::jit::enabled(), "portable": pktcore::lanes::portable_forced(),
-                       "ftol": fo.ftol, "xtol": fo.xtol, "gtol": fo.gtol, "newton_tol": o.newton_tol, "ptrf_secant": fo.ptrf_secant,
+                       "ftol": fo.ftol, "xtol": fo.xtol, "gtol": fo.gtol, "newton_tol": o.newton_tol, "ptrf_secant": fo.ptrf_secant, "ptrf_tr_solver": fo.ptrf_tr_solver.name(),
                        "max_nfev": if fo.max_nfev > 0 { fo.max_nfev } else { 100 * p.n_x() as u64 },
                        "ids": p.est.iter().map(|&i| p.params[i].id.clone()).collect::<Vec<_>>()})
             );

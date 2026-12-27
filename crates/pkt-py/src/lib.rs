@@ -221,6 +221,7 @@ fn options_dict<'py>(py: Python<'py>, o: &pktcore::fit::FitOptions) -> PyResult<
     d.set_item("optimizer", o.optimizer.name())?;
     d.set_item("ptrf_structure", o.ptrf_structure.name())?;
     d.set_item("ptrf_secant", o.ptrf_secant)?;
+    d.set_item("ptrf_tr_solver", o.ptrf_tr_solver.name())?;
     d.set_item("ftol", o.ftol)?;
     d.set_item("xtol", o.xtol)?;
     d.set_item("gtol", o.gtol)?;
@@ -596,13 +597,13 @@ impl PyProblem {
     /// A multistart least-squares fit from every row of `starts` (`(k, n_x)`, on the parameter scales), each start
     /// on one of `threads` threads (0: every core; at most one per start). Options as `FitOptions` (None: its
     /// default): `optimizer` (`ptrf`, `trf`, `blm`, `lbfgsb`, `tnc`), `ptrf_structure` (`auto`, `dense`,
-    /// `forced`), `ftol`, `xtol`, `gtol`, `max_nfev` (0: 100 per parameter), `max_iter`, and the simulation's
+    /// `forced`), `ptrf_tr_solver` (`exact`, the default, or `lsmr`), `ftol`, `xtol`, `gtol`, `max_nfev` (0: 100 per parameter), `max_iter`, and the simulation's
     /// `rtol`, `atol`, `method`, `max_steps`. Returns a dict: `starts` (per start: `start`, `x0`, `x`, `cost`,
     /// `data_cost`, `prior_cost`, `nll`, `termination`, `status`, `converged`, `iterations`, `residual_evals`,
     /// `jacobian_evals`, `failed_simulations`, `seconds`), `optima` (the distinct optima: `rank`, `cost`,
     /// `cost_gap`, `representative`, `starts`, `spread`, `same_cost_as`), `unconverged_starts`, `options`, `threads`
     /// and `wall_seconds`.
-    #[pyo3(signature = (starts, *, threads=1, optimizer=None, ptrf_structure=None, ptrf_secant=None, ftol=None, xtol=None, gtol=None,
+    #[pyo3(signature = (starts, *, threads=1, optimizer=None, ptrf_structure=None, ptrf_secant=None, ptrf_tr_solver=None, ftol=None, xtol=None, gtol=None,
                         max_nfev=None, max_iter=None, rtol=None, atol=None, method=None, max_steps=None, newton_tol=None))]
     #[allow(clippy::too_many_arguments)]
     fn fit<'py>(
@@ -613,6 +614,7 @@ impl PyProblem {
         optimizer: Option<String>,
         ptrf_structure: Option<String>,
         ptrf_secant: Option<usize>,
+        ptrf_tr_solver: Option<String>,
         ftol: Option<f64>,
         xtol: Option<f64>,
         gtol: Option<f64>,
@@ -626,7 +628,7 @@ impl PyProblem {
     ) -> PyResult<Bound<'py, PyDict>> {
         let starts = starts.0;
         let args = FitArgs {
-            optimizer, ptrf_structure, ptrf_secant, ftol, xtol, gtol, max_nfev, max_iter, sim: SimArgs { rtol, atol, method, max_steps, newton_tol },
+            optimizer, ptrf_structure, ptrf_secant, ptrf_tr_solver, ftol, xtol, gtol, max_nfev, max_iter, sim: SimArgs { rtol, atol, method, max_steps, newton_tol },
         };
         let o = args.options().map_err(py_err)?;
         let p = &self.problem;
@@ -661,7 +663,7 @@ impl PyProblem {
 
     /// One fit from x0 with the parameters `held` (indices into x) kept at their x0 values (a profile refit); the
     /// options as in `fit`. Returns the per-start dict of `fit` (`start` 0); `x` and `x0` are full vectors.
-    #[pyo3(signature = (x0, *, held=Vec::new(), optimizer=None, ptrf_structure=None, ptrf_secant=None, ftol=None, xtol=None, gtol=None,
+    #[pyo3(signature = (x0, *, held=Vec::new(), optimizer=None, ptrf_structure=None, ptrf_secant=None, ptrf_tr_solver=None, ftol=None, xtol=None, gtol=None,
                         max_nfev=None, max_iter=None, rtol=None, atol=None, method=None, max_steps=None, newton_tol=None))]
     #[allow(clippy::too_many_arguments)]
     fn fit_start<'py>(
@@ -672,6 +674,7 @@ impl PyProblem {
         optimizer: Option<String>,
         ptrf_structure: Option<String>,
         ptrf_secant: Option<usize>,
+        ptrf_tr_solver: Option<String>,
         ftol: Option<f64>,
         xtol: Option<f64>,
         gtol: Option<f64>,
@@ -685,7 +688,7 @@ impl PyProblem {
     ) -> PyResult<Bound<'py, PyDict>> {
         let x0 = x0.0;
         let args = FitArgs {
-            optimizer, ptrf_structure, ptrf_secant, ftol, xtol, gtol, max_nfev, max_iter, sim: SimArgs { rtol, atol, method, max_steps, newton_tol },
+            optimizer, ptrf_structure, ptrf_secant, ptrf_tr_solver, ftol, xtol, gtol, max_nfev, max_iter, sim: SimArgs { rtol, atol, method, max_steps, newton_tol },
         };
         let o = args.options().map_err(py_err)?;
         let p = &self.problem;

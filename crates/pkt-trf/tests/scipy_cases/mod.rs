@@ -1,6 +1,8 @@
 #![allow(dead_code)]
 // pkt-trf against SciPy 1.18.1's `least_squares(method="trf", tr_solver="exact")` on the invented problems of
-// `tools/gen_trf_refs.py` (fixture `tests/fixtures/scipy_trf.json`).
+// `tools/gen_trf_refs.py` (fixture `tests/fixtures/scipy_trf.json`), and with `tr_solver="lsmr"`
+// (`tools/gen_trf_refs.py --lsmr`, fixture `tests/fixtures/scipy_trf_lsmr.json`, whose SciPy self-check runs the
+// residuals in reversed order instead of the SVD on reversed rows).
 //
 // Per problem: status, nfev, njev and the number of outer iterations equal; at every outer iteration nfev equal,
 // x within 1e-8 relative (1e-10 absolute floor) and the cost within 1e-10 relative (1e-20 absolute floor, for costs
@@ -61,6 +63,7 @@ impl Case {
             "sqrt_nan" => 3,
             "box_linear" => a.len(),
             "underdetermined" => 2,
+            "quad_lin" => a.len(),
             p => panic!("unknown problem {p}"),
         };
         Case { problem: problem.to_string(), m, n, t, y, a, b }
@@ -141,6 +144,19 @@ impl Case {
                     }
                     r[i] = s - self.b[i];
                     jj[i * n..(i + 1) * n].copy_from_slice(row);
+                }
+            }
+            "quad_lin" => {
+                // (A x - b)_i + 0.05 x_{i mod n}^2
+                for (i, row) in self.a.iter().enumerate() {
+                    let mut s = 0.0;
+                    for k in 0..n {
+                        s += row[k] * x[k];
+                    }
+                    let q = x[i % n];
+                    r[i] = s - self.b[i] + 0.05 * (q * q);
+                    jj[i * n..(i + 1) * n].copy_from_slice(row);
+                    jj[i * n + i % n] += 0.1 * q;
                 }
             }
             "underdetermined" => {
@@ -269,7 +285,7 @@ fn compare(a: &Run, b: &Run, proj: &dyn Fn(&[f64]) -> Vec<f64>) -> Cmp {
 /// Sanity bound for the cases whose path rounding decides: the same minimum (final cost) and the same success.
 const DECIDED_BY_ROUNDING_COST_REL: f64 = 1e-6;
 
-fn run_case(c: &Value) -> Row {
+fn run_case(c: &Value, reported: &[&str]) -> Row {
     let name = c["name"].as_str().unwrap().to_string();
     let x0 = vecf(&c["x0"]);
     let (lb, ub) = (vecf(&c["lb"]), vecf(&c["ub"]));
@@ -289,6 +305,9 @@ fn run_case(c: &Value) -> Row {
     }
     if let Some(v) = opts.get("x_scale") {
         o.x_scale = Some(vecf(v));
+    }
+    if let Some(v) = c.get("tr_solver") {
+        o.tr_solver = pkt_trf::TrSolver::from_name(v.as_str().unwrap()).expect("tr_solver");
     }
     let mut prob = Case::new(c["problem"].as_str().unwrap(), &c["data"], x0.len());
     let mut its: Vec<(usize, usize, Vec<f64>, f64)> = Vec::new();
@@ -320,15 +339,23 @@ fn run_case(c: &Value) -> Row {
     let us = compare(&mine, &scipy, &proj);
     let selfc = compare(&scipy_rev, &scipy, &proj);
     let determined = selfc.ok;
+    let at_zero = !determined && reported.contains(&name.as_str());
     let ok = if determined {
         us.ok
+    } else if at_zero {
+        // a zero-residual minimum whose last step rounding decides (see the caller): the counts, not the cost
+        mine.success == scipy.success
+            && mine.status == scipy.status
+            && mine.nfev == scipy.nfev
+            && mine.njev == scipy.njev
+            && mine.iterates.len() == scipy.iterates.len()
     } else {
         mine.success == scipy.success && us.dc <= DECIDED_BY_ROUNDING_COST_REL
     };
     let line = format!(
         "{name:26} {} status {:2}/{:2} nfev {:3}/{:3} njev {:3}/{:3} its {:3}/{:3} x {:8.1e} (raw {:8.1e}{}) \
          cost {:8.1e} iterates x {:8.1e} cost {:8.1e} steps {:?} {}{}| SciPy reversed rows: x {:8.1e} cost {:8.1e}{}",
-        if determined { "determined" } else { "ROUNDING  " },
+        if determined { "determined" } else if at_zero { "ROUND@ZERO" } else { "ROUNDING  " },
         mine.status,
         scipy.status,
         mine.nfev,
@@ -354,14 +381,30 @@ fn run_case(c: &Value) -> Row {
 }
 
 pub fn fixtures() -> Value {
-    let p = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/scipy_trf.json");
+    fixtures_in("scipy_trf.json")
+}
+
+/// The fixture `tests/fixtures/<file>`.
+pub fn fixtures_in(file: &str) -> Value {
+    let p = format!("{}/tests/fixtures/{file}", env!("CARGO_MANIFEST_DIR"));
     serde_json::from_str(&std::fs::read_to_string(p).expect("fixture")).expect("json")
 }
 
 pub fn check_all(label: &str) {
-    let f = fixtures();
+    check_all_in("scipy_trf.json", label)
+}
+
+/// [`check_all`] on the fixture `file` (`scipy_trf_lsmr.json`: SciPy's `tr_solver = "lsmr"` runs).
+pub fn check_all_in(file: &str, label: &str) {
+    check_all_reporting(file, label, &[])
+}
+
+/// [`check_all_in`], with the cases named in `reported` (when SciPy's self-check finds them decided by rounding)
+/// held to the same success, status, nfev, njev and iteration count, their final cost printed, not asserted.
+pub fn check_all_reporting(file: &str, label: &str, reported: &[&str]) {
+    let f = fixtures_in(file);
     assert_eq!(f["scipy"].as_str(), Some("1.18.1"));
-    let rows: Vec<Row> = f["cases"].as_array().unwrap().iter().map(run_case).collect();
+    let rows: Vec<Row> = f["cases"].as_array().unwrap().iter().map(|c| run_case(c, reported)).collect();
     println!("{label} ({})", pkt_trf::kernels::isa_name());
     for r in &rows {
         println!("{} {}", if r.ok { "ok  " } else { "FAIL" }, r.line);

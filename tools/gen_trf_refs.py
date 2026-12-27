@@ -2,7 +2,8 @@
 
 Run with the pinned reference environment:
 
-    .ref-env-074/bin/python -I tools/gen_trf_refs.py
+    .ref-env-074/bin/python -I tools/gen_trf_refs.py           # tr_solver="exact": tests/fixtures/scipy_trf.json
+    .ref-env-074/bin/python -I tools/gen_trf_refs.py --lsmr    # tr_solver="lsmr": tests/fixtures/scipy_trf_lsmr.json
 
 Writes crates/pkt-trf/tests/fixtures/scipy_trf.json: per problem its definition (name, data, x0, bounds,
 options) and SciPy's result of least_squares(method="trf", tr_solver="exact", loss="linear") with an analytic
@@ -120,6 +121,18 @@ def box_linear(x, data):
     return a @ x - b, a.copy()
 
 
+def quad_lin(x, data):
+    # a linear least-squares problem with a small quadratic term per row: r_i = (A x - b)_i + 0.05 x_{i mod n}^2
+    a = np.asarray(data["a"])
+    b = np.asarray(data["b"])
+    n = a.shape[1]
+    idx = np.arange(a.shape[0]) % n
+    f = a @ x - b + 0.05 * x[idx] ** 2
+    j = a.copy()
+    j[np.arange(a.shape[0]), idx] += 0.1 * x[idx]
+    return f, j
+
+
 def underdetermined(x, data):
     f = np.array([x[0] + x[1] ** 2 - 1.0, x[1] + x[2] - 2.0])
     j = np.array([[1.0, 2.0 * x[1], 0.0], [0.0, 1.0, 1.0]])
@@ -136,6 +149,7 @@ PROBLEMS = {
     "sqrt_nan": sqrt_nan,
     "box_linear": box_linear,
     "underdetermined": underdetermined,
+    "quad_lin": quad_lin,
 }
 
 
@@ -159,6 +173,15 @@ def box_data():
     a = [[1.0, 0.3, -0.2], [0.2, 1.0, 0.4], [-0.1, 0.5, 1.0], [0.6, -0.4, 0.3], [0.3, 0.2, 0.9]]
     xs = [3.0, -2.5, 1.7]
     b = [sum(ai[k] * xs[k] for k in range(3)) for ai in a]
+    return {"a": a, "b": b}
+
+
+def quad_lin_data():
+    m, n = 40, 30
+    noise = lcg_noise(m * n, 23, 2.0)
+    a = [[(1.0 if i == k else 0.0) + 0.3 * noise[i * n + k] for k in range(n)] for i in range(m)]
+    xs = [0.5 + 0.1 * k for k in range(n)]
+    b = [sum(a[i][k] * xs[k] for k in range(n)) + 0.05 * xs[i % n] ** 2 for i in range(m)]
     return {"a": a, "b": b}
 
 
@@ -195,6 +218,13 @@ CASES = [
     ("underdetermined", "underdetermined", {}, [2.0, 2.0, 2.0], [-INF] * 3, [INF] * 3, {}),
 ]
 
+# the LSMR fixture's cases: the above and a larger one whose LSMR solves stop on their tolerances before n steps
+LSMR_EXTRA = [
+    ("quad_lin_unbounded", "quad_lin", quad_lin_data(), [0.0] * 30, [-INF] * 30, [INF] * 30, {}),
+    ("quad_lin_bounded", "quad_lin", quad_lin_data(), [0.0] * 30, [-1.0] * 30, [1.2] * 30, {}),
+]
+OUT_LSMR = OUT.parent / "scipy_trf_lsmr.json"
+
 
 # Rows P with P x unique at the solution, for the problems whose Jacobian has collinear columns: x along the null
 # direction is decided by rounding alone (SciPy's own iterates drift there), so the tests compare P x.
@@ -208,10 +238,14 @@ def svd_rows_reversed(a, full_matrices=True):
     return u[::-1], s, vt
 
 
-def solve(case, perturbed):
-    """SciPy's TRF on the case; `perturbed`: its trust-region model's SVD on the reversed rows."""
+def solve(case, perturbed, tr_solver="exact"):
+    """SciPy's TRF on the case; `perturbed`: its trust-region model's SVD on the reversed rows ("exact"), or the
+    residuals in reversed order ("lsmr": the same problem, its sums rounded differently)."""
     name, prob, data, x0, lb, ub, opts = case
     fn = PROBLEMS[prob]
+    if perturbed and tr_solver == "lsmr":
+        base = fn
+        fn = lambda x, data: tuple(v[::-1] for v in base(x, data))
     iterates = []
 
     def cb(intermediate_result):
@@ -222,11 +256,11 @@ def solve(case, perturbed):
             "x": [float(v) for v in intermediate_result.x],
         })
 
-    kw = dict(method="trf", tr_solver="exact", loss="linear")
+    kw = dict(method="trf", tr_solver=tr_solver, loss="linear")
     kw.update({k: v for k, v in opts.items() if k != "x_scale"})
     kw["x_scale"] = opts.get("x_scale", 1.0)
     saved = scipy_trf.svd
-    if perturbed:
+    if perturbed and tr_solver == "exact":
         scipy_trf.svd = svd_rows_reversed
     try:
         res = least_squares(lambda x: fn(x, data)[0], np.array(x0, dtype=float), jac=lambda x: fn(x, data)[1],
@@ -245,7 +279,7 @@ def solve(case, perturbed):
     }
 
 
-def run(case):
+def run(case, tr_solver="exact"):
     name, prob, data, x0, lb, ub, opts = case
     jsn = lambda v: v if math.isfinite(v) else ("inf" if v > 0 else "-inf")
     return {
@@ -258,21 +292,24 @@ def run(case):
         "options": opts,
         "identifiable": IDENTIFIABLE.get(prob),
         # SciPy as shipped, and with its SVD on the reversed rows: where the two disagree, rounding sets the path
-        "scipy": solve(case, False),
-        "scipy_reversed": solve(case, True),
+        "scipy": solve(case, False, tr_solver),
+        "scipy_reversed": solve(case, True, tr_solver),
+        **({"tr_solver": tr_solver} if tr_solver != "exact" else {}),
     }
 
 
 def main():
+    lsmr = "--lsmr" in sys.argv[1:]
     out = {
-        "generator": "tools/gen_trf_refs.py",
+        "generator": "tools/gen_trf_refs.py" + (" --lsmr" if lsmr else ""),
         "scipy": scipy.__version__,
         "numpy": np.__version__,
         "python": sys.version.split()[0],
-        "cases": [run(c) for c in CASES],
+        "cases": [run(c, "lsmr") for c in CASES + LSMR_EXTRA] if lsmr else [run(c) for c in CASES],
     }
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(out, indent=1) + "\n")
+    dest = OUT_LSMR if lsmr else OUT
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(json.dumps(out, indent=1) + "\n")
     for c in out["cases"]:
         s, t = c["scipy"], c["scipy_reversed"]
         same = (s["status"], s["nfev"], s["njev"], len(s["iterates"])) == (t["status"], t["nfev"], t["njev"], len(t["iterates"]))
