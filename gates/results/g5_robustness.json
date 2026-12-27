@@ -6805,47 +6805,47 @@
    "part": "threads",
    "command": "python -I gates/g5_robustness.py threads --work <work> --bin-dir <bin> --problems <problems> --runs-k1s10 <runs> --runs-k1 <runs>",
    "bin": {
-    "pktcore": "73e0814ead3f9fb7",
-    "pktcore-run": "6df0e6939b50f485",
-    "g5_seeded": "e5d48fc07f3616e4"
+    "pktcore": "3b530f77a760bf75",
+    "pktcore-run": "44e9e9ae31f4cf9a",
+    "g5_seeded": "4589dba23a9bd352"
    },
    "compared": "sha256 of the canonical output (keys sorted) without 'seconds', 'wall_seconds', 'threads'",
    "fit": {
     "f64x4": {
      "tgfb_net_small_k1s10": {
       "identical": true,
-      "digest": "c245ec3c3ef42ca8",
+      "digest": "fa3c5ad9a16c744f",
       "runs": {
        "t1": {
-        "wall_seconds": 10.5,
+        "wall_seconds": 7.3,
         "threads": 1,
         "starts": 20,
         "converged": 20,
         "failed_simulations": 0
        },
        "t2": {
-        "wall_seconds": 5.4,
+        "wall_seconds": 3.8,
         "threads": 2,
         "starts": 20,
         "converged": 20,
         "failed_simulations": 0
        },
        "t4": {
-        "wall_seconds": 2.8,
+        "wall_seconds": 2.0,
         "threads": 4,
         "starts": 20,
         "converged": 20,
         "failed_simulations": 0
        },
        "t8": {
-        "wall_seconds": 1.5,
+        "wall_seconds": 1.1,
         "threads": 8,
         "starts": 20,
         "converged": 20,
         "failed_simulations": 0
        },
        "t8_again": {
-        "wall_seconds": 1.5,
+        "wall_seconds": 1.1,
         "threads": 8,
         "starts": 20,
         "converged": 20,
@@ -6855,38 +6855,38 @@
      },
      "tgfb_net_small_k1": {
       "identical": true,
-      "digest": "e2ccc19813509a30",
+      "digest": "79c628d7ea61a04c",
       "runs": {
        "t1": {
-        "wall_seconds": 30.4,
+        "wall_seconds": 20.6,
         "threads": 1,
         "starts": 20,
         "converged": 20,
         "failed_simulations": 0
        },
        "t2": {
-        "wall_seconds": 15.7,
+        "wall_seconds": 10.8,
         "threads": 2,
         "starts": 20,
         "converged": 20,
         "failed_simulations": 0
        },
        "t4": {
-        "wall_seconds": 8.6,
+        "wall_seconds": 6.0,
         "threads": 4,
         "starts": 20,
         "converged": 20,
         "failed_simulations": 0
        },
        "t8": {
-        "wall_seconds": 5.4,
+        "wall_seconds": 3.4,
         "threads": 8,
         "starts": 20,
         "converged": 20,
         "failed_simulations": 0
        },
        "t8_again": {
-        "wall_seconds": 5.2,
+        "wall_seconds": 3.4,
         "threads": 8,
         "starts": 20,
         "converged": 20,
@@ -6898,38 +6898,38 @@
     "scalar": {
      "tgfb_net_small_k1s10": {
       "identical": true,
-      "digest": "908e741d5532071a",
+      "digest": "dfffb0740c574d80",
       "runs": {
        "t1": {
-        "wall_seconds": 14.3,
+        "wall_seconds": 10.8,
         "threads": 1,
         "starts": 20,
         "converged": 20,
         "failed_simulations": 0
        },
        "t2": {
-        "wall_seconds": 7.1,
+        "wall_seconds": 5.6,
         "threads": 2,
         "starts": 20,
         "converged": 20,
         "failed_simulations": 0
        },
        "t4": {
-        "wall_seconds": 3.6,
+        "wall_seconds": 3.0,
         "threads": 4,
         "starts": 20,
         "converged": 20,
         "failed_simulations": 0
        },
        "t8": {
-        "wall_seconds": 2.0,
+        "wall_seconds": 1.6,
         "threads": 8,
         "starts": 20,
         "converged": 20,
         "failed_simulations": 0
        },
        "t8_again": {
-        "wall_seconds": 2.0,
+        "wall_seconds": 1.6,
         "threads": 8,
         "starts": 20,
         "converged": 20,
@@ -6939,38 +6939,38 @@
      },
      "tgfb_net_small_k1": {
       "identical": true,
-      "digest": "5cb07359d8947bee",
+      "digest": "58faf504b98ae447",
       "runs": {
        "t1": {
-        "wall_seconds": 39.2,
+        "wall_seconds": 30.4,
         "threads": 1,
         "starts": 20,
         "converged": 20,
         "failed_simulations": 0
        },
        "t2": {
-        "wall_seconds": 20.3,
+        "wall_seconds": 16.0,
         "threads": 2,
         "starts": 20,
         "converged": 20,
         "failed_simulations": 0
        },
        "t4": {
-        "wall_seconds": 10.9,
+        "wall_seconds": 8.5,
         "threads": 4,
         "starts": 20,
         "converged": 20,
         "failed_simulations": 0
        },
        "t8": {
-        "wall_seconds": 6.3,
+        "wall_seconds": 4.9,
         "threads": 8,
         "starts": 20,
         "converged": 20,
         "failed_simulations": 0
        },
        "t8_again": {
-        "wall_seconds": 6.7,
+        "wall_seconds": 4.9,
         "threads": 8,
         "starts": 20,
         "converged": 20,
@@ -6994,12 +6994,12 @@
       "digest_seed2": "41139a4a9552e6bb",
       "errors": null,
       "seconds": {
-       "t1_s1": 13.1,
-       "t2_s1": 7.0,
-       "t4_s1": 4.0,
-       "t8_s1": 2.6,
-       "t8_s1_again": 2.6,
-       "t8_s2": 2.8
+       "t1_s1": 8.5,
+       "t2_s1": 5.0,
+       "t4_s1": 3.0,
+       "t8_s1": 1.9,
+       "t8_s1_again": 2.0,
+       "t8_s2": 2.1
       }
      },
      "sobol": {
@@ -7027,7 +7027,7 @@
       "errors": null,
       "seconds": {
        "t1_s1": 0.5,
-       "t2_s1": 0.3,
+       "t2_s1": 0.2,
        "t4_s1": 0.1,
        "t8_s1": 0.1,
        "t8_s1_again": 0.1,
@@ -7060,12 +7060,12 @@
       "digest_seed2": "41139a4a9552e6bb",
       "errors": null,
       "seconds": {
-       "t1_s1": 16.6,
-       "t2_s1": 9.3,
-       "t4_s1": 5.6,
-       "t8_s1": 3.6,
-       "t8_s1_again": 3.6,
-       "t8_s2": 3.8
+       "t1_s1": 12.6,
+       "t2_s1": 7.8,
+       "t4_s1": 4.6,
+       "t8_s1": 2.9,
+       "t8_s1_again": 2.9,
+       "t8_s2": 3.0
       }
      },
      "sobol": {
@@ -7092,7 +7092,7 @@
       "digest_seed2": "233ff07a7c5f42f6",
       "errors": null,
       "seconds": {
-       "t1_s1": 0.6,
+       "t1_s1": 0.5,
        "t2_s1": 0.3,
        "t4_s1": 0.2,
        "t8_s1": 0.1,
@@ -7119,7 +7119,16 @@
     }
    },
    "history": "first run (2026-12-25): the bands part drew inside the bounds and every run refused with '0 of 4200 draws were inside the bounds' (k1s10's fit has parameters at their bounds), the same at every thread count and seed; g5_seeded draws without bounds since",
-   "status": "pass"
+   "status": "pass",
+   "earlier": {
+    "bin": {
+     "pktcore": "73e0814ead3f9fb7",
+     "pktcore-run": "6df0e6939b50f485",
+     "g5_seeded": "e5d48fc07f3616e4"
+    },
+    "status": "pass"
+   },
+   "note": "rerun 2026-12-27 on the fit defaults of 40f2adf (W3 wide-JIT cache merged); the other sub-checks are not rerun"
   },
   "failed_solve": {
    "part": "failed_solve",

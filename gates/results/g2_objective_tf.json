@@ -3,7 +3,7 @@
  "status": "pass",
  "tolerance": 1e-06,
  "solver_tolerance": 1e-10,
- "command": ".ref-env-074/bin/python gates/g2_objective.py --problem runs/problems/tgfb_net_small_tf.problem.json --run-dir <baselines>/tgfb_net_small_tf-v0.7.4 --core-fit runs/g23/tgfb_net_small_tf/fit.json --bin runs/g23/tgfb_net_small_tf/pktcore-fit --work runs/g23/tgfb_net_small_tf --out runs/g23/tgfb_net_small_tf/g2_objective.json",
+ "command": ".ref-env-074/bin/python gates/g2_objective.py --problem runs/problems/tgfb_net_small_tf.problem.json --run-dir <baselines>/tgfb_net_small_tf-v0.7.4 --core-fit runs/g23/40f2adf_tf/fit.json --bin runs/g23/40f2adf_tf/pktcore-fit --work runs/g23/40f2adf_tf --out runs/g23/40f2adf_tf/g2_objective.json",
  "counts": {
   "pass": 41
  },
@@ -15,13 +15,13 @@
    1e-08,
    1e-08
   ],
-  "rebuild_seconds": 3.8176321629434824,
+  "rebuild_seconds": 3.9400258369278163,
   "p2_check": "passed"
  },
  "core": {
-  "bin": "runs/g23/tgfb_net_small_tf/pktcore-fit",
+  "bin": "runs/g23/40f2adf_tf/pktcore-fit",
   "method": "sdirk4",
-  "commit": "6b0fc22"
+  "commit": "40f2adf"
  },
  "rows": [
   {
@@ -63,8 +63,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.126851119,
-   "ref_seconds": 0.01259032404050231
+   "core_seconds": 0.127822141,
+   "ref_seconds": 0.012609800091013312
   },
   {
    "point": "sbmlsim_0",
@@ -105,8 +105,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.016588741,
-   "ref_seconds": 0.007441150024533272
+   "core_seconds": 0.01669169,
+   "ref_seconds": 0.007445730036124587
   },
   {
    "point": "sbmlsim_1",
@@ -147,8 +147,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.016784077,
-   "ref_seconds": 0.007380878087133169
+   "core_seconds": 0.017100574,
+   "ref_seconds": 0.007359308889135718
   },
   {
    "point": "sbmlsim_2",
@@ -189,8 +189,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.016650255,
-   "ref_seconds": 0.007424469105899334
+   "core_seconds": 0.016710385,
+   "ref_seconds": 0.007362094009295106
   },
   {
    "point": "sbmlsim_3",
@@ -231,8 +231,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.016707123,
-   "ref_seconds": 0.007363314041867852
+   "core_seconds": 0.017133806,
+   "ref_seconds": 0.007416825043037534
   },
   {
    "point": "sbmlsim_4",
@@ -273,8 +273,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.025113493,
-   "ref_seconds": 0.008536053821444511
+   "core_seconds": 0.025341648,
+   "ref_seconds": 0.008511889958754182
   },
   {
    "point": "sbmlsim_5",
@@ -315,8 +315,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.025085059,
-   "ref_seconds": 0.008534950902685523
+   "core_seconds": 0.025491418,
+   "ref_seconds": 0.008556703105568886
   },
   {
    "point": "sbmlsim_6",
@@ -357,8 +357,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.016614689,
-   "ref_seconds": 0.007409201003611088
+   "core_seconds": 0.016829508,
+   "ref_seconds": 0.0073923899326473475
   },
   {
    "point": "sbmlsim_7",
@@ -399,8 +399,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.024977056,
-   "ref_seconds": 0.008580907946452498
+   "core_seconds": 0.025341378,
+   "ref_seconds": 0.008520166156813502
   },
   {
    "point": "sbmlsim_8",
@@ -441,8 +441,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.016744162,
-   "ref_seconds": 0.007392670027911663
+   "core_seconds": 0.016757183,
+   "ref_seconds": 0.007394945016130805
   },
   {
    "point": "sbmlsim_9",
@@ -483,8 +483,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.016752217,
-   "ref_seconds": 0.00742879812605679
+   "core_seconds": 0.01686252,
+   "ref_seconds": 0.007359979907050729
   },
   {
    "point": "sbmlsim_10",
@@ -525,8 +525,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.016688808,
-   "ref_seconds": 0.007409081095829606
+   "core_seconds": 0.017051332,
+   "ref_seconds": 0.007354869972914457
   },
   {
    "point": "sbmlsim_11",
@@ -567,8 +567,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.016772555,
-   "ref_seconds": 0.007375648012384772
+   "core_seconds": 0.016783181,
+   "ref_seconds": 0.007353547960519791
   },
   {
    "point": "sbmlsim_12",
@@ -609,8 +609,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.016669061,
-   "ref_seconds": 0.007398901041597128
+   "core_seconds": 0.01677199,
+   "ref_seconds": 0.007393572945147753
   },
   {
    "point": "sbmlsim_13",
@@ -651,8 +651,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.016730236,
-   "ref_seconds": 0.00739268003962934
+   "core_seconds": 0.016741503,
+   "ref_seconds": 0.007337287999689579
   },
   {
    "point": "sbmlsim_14",
@@ -693,8 +693,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.016790649,
-   "ref_seconds": 0.007388921920210123
+   "core_seconds": 0.016938561,
+   "ref_seconds": 0.00733754807151854
   },
   {
    "point": "sbmlsim_15",
@@ -735,8 +735,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.025695283,
-   "ref_seconds": 0.008541212882846594
+   "core_seconds": 0.025286625,
+   "ref_seconds": 0.008499888004735112
   },
   {
    "point": "sbmlsim_16",
@@ -777,8 +777,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.01666326,
-   "ref_seconds": 0.0074156520422548056
+   "core_seconds": 0.016819278,
+   "ref_seconds": 0.007351453881710768
   },
   {
    "point": "sbmlsim_17",
@@ -819,8 +819,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.016712743,
-   "ref_seconds": 0.007347856182605028
+   "core_seconds": 0.01685731,
+   "ref_seconds": 0.00735758594237268
   },
   {
    "point": "sbmlsim_18",
@@ -861,8 +861,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.016730396,
-   "ref_seconds": 0.0073862080462276936
+   "core_seconds": 0.016774465,
+   "ref_seconds": 0.007368395105004311
   },
   {
    "point": "sbmlsim_19",
@@ -903,8 +903,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.016558153,
-   "ref_seconds": 0.00735859596170485
+   "core_seconds": 0.016849605,
+   "ref_seconds": 0.007414742140099406
   },
   {
    "point": "core_0",
@@ -945,8 +945,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.016702113,
-   "ref_seconds": 0.007353766122832894
+   "core_seconds": 0.016912152,
+   "ref_seconds": 0.007318122079595923
   },
   {
    "point": "core_1",
@@ -987,8 +987,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.016794496,
-   "ref_seconds": 0.007370698032900691
+   "core_seconds": 0.016749228,
+   "ref_seconds": 0.0073106668423861265
   },
   {
    "point": "core_2",
@@ -1029,8 +1029,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.016800227,
-   "ref_seconds": 0.00731100607663393
+   "core_seconds": 0.016885001,
+   "ref_seconds": 0.007379906950518489
   },
   {
    "point": "core_3",
@@ -1071,8 +1071,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.016721059,
-   "ref_seconds": 0.007297421107068658
+   "core_seconds": 0.016746292,
+   "ref_seconds": 0.007309355074539781
   },
   {
    "point": "core_4",
@@ -1113,8 +1113,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.016656698,
-   "ref_seconds": 0.007340180920436978
+   "core_seconds": 0.016810061,
+   "ref_seconds": 0.0073401229456067085
   },
   {
    "point": "core_5",
@@ -1155,8 +1155,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.016693978,
-   "ref_seconds": 0.007299384800717235
+   "core_seconds": 0.016800163,
+   "ref_seconds": 0.007313563022762537
   },
   {
    "point": "core_6",
@@ -1197,8 +1197,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.016643724,
-   "ref_seconds": 0.007319442927837372
+   "core_seconds": 0.016833695,
+   "ref_seconds": 0.0073157669976353645
   },
   {
    "point": "core_7",
@@ -1239,8 +1239,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.016667197,
-   "ref_seconds": 0.007353015011176467
+   "core_seconds": 0.01690618,
+   "ref_seconds": 0.007323861820623279
   },
   {
    "point": "core_8",
@@ -1281,8 +1281,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.016769329,
-   "ref_seconds": 0.007340220967307687
+   "core_seconds": 0.017202624,
+   "ref_seconds": 0.0073014600202441216
   },
   {
    "point": "core_9",
@@ -1323,8 +1323,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.017036971,
-   "ref_seconds": 0.007378423120826483
+   "core_seconds": 0.016767131,
+   "ref_seconds": 0.007321278098970652
   },
   {
    "point": "core_10",
@@ -1365,8 +1365,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.016670644,
-   "ref_seconds": 0.007306077051907778
+   "core_seconds": 0.016766921,
+   "ref_seconds": 0.007394865155220032
   },
   {
    "point": "core_11",
@@ -1407,8 +1407,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.016606444,
-   "ref_seconds": 0.00736739207059145
+   "core_seconds": 0.01671854,
+   "ref_seconds": 0.006815663073211908
   },
   {
    "point": "core_12",
@@ -1449,8 +1449,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.016732811,
-   "ref_seconds": 0.007383573101833463
+   "core_seconds": 0.016815341,
+   "ref_seconds": 0.007321889046579599
   },
   {
    "point": "core_13",
@@ -1491,8 +1491,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.016616953,
-   "ref_seconds": 0.007391507970169187
+   "core_seconds": 0.016701589,
+   "ref_seconds": 0.007294778013601899
   },
   {
    "point": "core_14",
@@ -1533,8 +1533,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.016693247,
-   "ref_seconds": 0.007360219024121761
+   "core_seconds": 0.016764225,
+   "ref_seconds": 0.007361541967839003
   },
   {
    "point": "core_15",
@@ -1575,8 +1575,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.017040718,
-   "ref_seconds": 0.007340362062677741
+   "core_seconds": 0.01711435,
+   "ref_seconds": 0.007376831956207752
   },
   {
    "point": "core_16",
@@ -1617,8 +1617,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.016606774,
-   "ref_seconds": 0.007346442900598049
+   "core_seconds": 0.016863591,
+   "ref_seconds": 0.007383162854239345
   },
   {
    "point": "core_17",
@@ -1659,8 +1659,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.016629707,
-   "ref_seconds": 0.01678872504271567
+   "core_seconds": 0.016992843,
+   "ref_seconds": 0.007336695911362767
   },
   {
    "point": "core_18",
@@ -1701,8 +1701,8 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.016773668,
-   "ref_seconds": 0.0077755271922796965
+   "core_seconds": 0.016817525,
+   "ref_seconds": 0.007322499994188547
   },
   {
    "point": "core_19",
@@ -1743,10 +1743,15 @@
    "unmatched_breakdown": [
     "prior"
    ],
-   "core_seconds": 0.016633494,
-   "ref_seconds": 0.0073170780669897795
+   "core_seconds": 0.01677188,
+   "ref_seconds": 0.00733172707259655
   }
  ],
- "core_fit_commit": "6b0fc22",
- "note": "the G4 problem (owner 2026-12-26): 8 kinases, 5 TFs, 10 proteins, 59 of 79 parameters estimated; core fits KenCarp5 + ptrf (the defaults)"
+ "core_fit_commit": "40f2adf",
+ "note": "the fit defaults of 2026-12-27 (KenCarp5, pkt-trf, Newton 1e-3, secant off; W3 wide-JIT cache), binary 40f2adf",
+ "earlier": {
+  "commit": "444f6dd",
+  "status": "pass",
+  "worst_rel": 1.2984193241378335e-08
+ }
 }

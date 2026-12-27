@@ -2,12 +2,12 @@
  "gate": "G3 fits (best objective, convergence rate)",
  "dataset": "tgfb_net_small_k1s10_sequential",
  "status": "pass",
- "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g3faer/tgfb_net_small_k1s10_sequential/g2_objective.json --summary <baselines>/tgfb_net_small_k1s10_sequential-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g3faer/tgfb_net_small_k1s10_sequential/fit.json --dataset tgfb_net_small_k1s10_sequential --out runs/g3faer/tgfb_net_small_k1s10_sequential/g3.json",
+ "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g23/40f2adf_k1s10_sequential/g2_objective.json --summary <baselines>/tgfb_net_small_k1s10_sequential-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g23/40f2adf_k1s10_sequential/fit.json --dataset tgfb_net_small_k1s10_sequential --out runs/g23/40f2adf_k1s10_sequential/g3.json",
  "scored_by": "PhosKinTime Problem.terms at rtol = atol = 1e-10 (0.7.4)",
  "best": {
-  "core": 0.03576900097539193,
+  "core": 0.03576900097358099,
   "ref": 0.03576900367157817,
-  "rel": -7.537772828136724e-08,
+  "rel": -7.54283570048031e-08,
   "pass": true
  },
  "rate": {
@@ -16,7 +16,8 @@
   "pass": true
  },
  "core_status_counts": {
-  "converged": 20
+  "converged": 18,
+  "xtol": 2
  },
  "ref_status_counts": {
   "budget_exhausted": 1,
@@ -174,140 +175,140 @@
   "core": [
    {
     "start": 0,
-    "objective": 0.035769000984973626,
+    "objective": 0.035769000985428276,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 1,
-    "objective": 0.035769000980102106,
+    "objective": 0.03576900098067626,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 2,
-    "objective": 0.035769000981097386,
+    "objective": 0.03576900098204731,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 3,
-    "objective": 0.035769000983949126,
+    "objective": 0.03576900098461596,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 4,
-    "objective": 0.035769000977255265,
+    "objective": 0.0357690009770217,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 5,
-    "objective": 0.03576900098456161,
+    "objective": 0.035769000984529065,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 6,
-    "objective": 0.03576900097887928,
+    "objective": 0.03576900097783967,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 7,
-    "objective": 0.03576900098296111,
+    "objective": 0.03576900098338155,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 8,
-    "objective": 0.03576900097975159,
+    "objective": 0.03576900097626947,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 9,
-    "objective": 0.03576900098416166,
+    "objective": 0.035769000984105084,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 10,
-    "objective": 0.03576900097882055,
+    "objective": 0.03576900097805024,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 11,
-    "objective": 0.03576900098059025,
+    "objective": 0.035769000979481325,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 12,
-    "objective": 0.035769000976117966,
+    "objective": 0.03576900098018243,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 13,
-    "objective": 0.035769000984030894,
+    "objective": 0.035769000980288915,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 14,
-    "objective": 0.03576900097653188,
+    "objective": 0.03576900097901176,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 15,
-    "objective": 0.03576900098108983,
+    "objective": 0.035769000981150156,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 16,
-    "objective": 0.03576900098452329,
+    "objective": 0.03576900098528475,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 17,
-    "objective": 0.03576900097539193,
+    "objective": 0.03576900097358099,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 18,
-    "objective": 0.03576900097853687,
+    "objective": 0.035769000979629595,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 19,
-    "objective": 0.035769000980107934,
+    "objective": 0.035769000978576146,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
@@ -315,33 +316,49 @@
   ]
  },
  "core_fit": {
-  "command": "PKTCORE_FIT=<binary of ba03b67> G23_WORK=runs/g3faer/tgfb_net_small_k1s10_sequential gates/g23_dataset.sh <baselines>/tgfb_net_small_k1s10_sequential-v0.7.4 tgfb_net_small_k1s10_sequential 16",
-  "commit": "19628b9",
+  "command": "PKTCORE_FIT=<binary of 40f2adf> gates/g23_dataset.sh <baselines>/40f2adf_k1s10_sequential-v0.7.4 40f2adf_k1s10_sequential 20",
+  "commit": "40f2adf",
   "tree": "clean",
-  "binary_sha256": "6c56e05ae30842ff4d351260d346088afbb22affa172810e1529abb0b3fc5fd5",
+  "binary_sha256": "993e3b6d1264af5144d1b99131bee4c64ee5d6552e170f46f0ae1a331dad1bc3",
   "sim": "kencarp5 rtol = 1e-08 atol = 1e-08",
-  "optimizer": "trf (basin's faer backend: faer thin SVD)",
+  "optimizer": "ptrf",
   "ftol=xtol=gtol": 1e-12,
   "max_nfev": 6100,
-  "threads": 16,
-  "wall_seconds": 4.102691518,
+  "threads": 20,
+  "wall_seconds": 0.544089438,
   "not_a_timing_claim": "wall time on a shared machine; G4 is the speed gate"
  },
- "earlier": [
-  {
-   "commit": "7933b92",
-   "status": "pass",
-   "best": {
-    "core": 0.035769000976637544,
-    "ref": 0.03576900367157817,
-    "rel": -7.534290447086534e-08,
-    "pass": true
-   },
-   "rate": {
-    "core": 1.0,
-    "ref": 0.9,
-    "pass": true
+ "note": "the fit defaults of 2026-12-27 (KenCarp5, pkt-trf, Newton 1e-3, secant off; W3 wide-JIT cache), binary 40f2adf",
+ "earlier": {
+  "commit": "7fab3ce",
+  "status": "pass",
+  "best": {
+   "core": 0.03576900097539193,
+   "ref": 0.03576900367157817,
+   "rel": -7.537772828136724e-08,
+   "pass": true
+  },
+  "rate": {
+   "core": 1.0,
+   "ref": 0.9,
+   "pass": true
+  },
+  "earlier": [
+   {
+    "commit": "7933b92",
+    "status": "pass",
+    "best": {
+     "core": 0.035769000976637544,
+     "ref": 0.03576900367157817,
+     "rel": -7.534290447086534e-08,
+     "pass": true
+    },
+    "rate": {
+     "core": 1.0,
+     "ref": 0.9,
+     "pass": true
+    }
    }
-  }
- ]
+  ]
+ }
 }

@@ -2,7 +2,7 @@
  "gate": "G3 fits (best objective, convergence rate)",
  "dataset": "tgfb_net_small_tf",
  "status": "pass",
- "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g23/tgfb_net_small_tf/g2_objective.json --summary <baselines>/tgfb_net_small_tf-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g23/tgfb_net_small_tf/fit.json --dataset tgfb_net_small_tf --out runs/g23/tgfb_net_small_tf/g3.json",
+ "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g23/40f2adf_tf/g2_objective.json --summary <baselines>/tgfb_net_small_tf-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g23/40f2adf_tf/fit.json --dataset tgfb_net_small_tf --out runs/g23/40f2adf_tf/g3.json",
  "scored_by": "PhosKinTime Problem.terms at rtol = atol = 1e-10 (0.7.4)",
  "best": {
   "core": 0.03273810472709096,
@@ -315,17 +315,32 @@
   ]
  },
  "core_fit": {
-  "command": "PKTCORE_FIT=<binary of 6b0fc22> gates/g23_dataset.sh <baselines>/tgfb_net_small_tf-v0.7.4 tgfb_net_small_tf 20",
-  "commit": "6b0fc22",
+  "command": "PKTCORE_FIT=<binary of 40f2adf> gates/g23_dataset.sh <baselines>/40f2adf_tf-v0.7.4 40f2adf_tf 20",
+  "commit": "40f2adf",
   "tree": "clean",
-  "binary_sha256": "2e701fa5c3ac879a64b127431414590fa45800d22ddbcffc668db8acb39b24b2",
+  "binary_sha256": "993e3b6d1264af5144d1b99131bee4c64ee5d6552e170f46f0ae1a331dad1bc3",
   "sim": "kencarp5 rtol = 1e-08 atol = 1e-08",
   "optimizer": "ptrf",
   "ftol=xtol=gtol": 1e-12,
   "max_nfev": 5900,
   "threads": 20,
-  "wall_seconds": 1.165473012,
+  "wall_seconds": 0.767554809,
   "not_a_timing_claim": "wall time on a shared machine; G4 is the speed gate"
  },
- "note": "the G4 problem (owner 2026-12-26): 8 kinases, 5 TFs, 10 proteins, 59 of 79 parameters estimated; core fits KenCarp5 + ptrf (the defaults)"
+ "note": "the fit defaults of 2026-12-27 (KenCarp5, pkt-trf, Newton 1e-3, secant off; W3 wide-JIT cache), binary 40f2adf",
+ "earlier": {
+  "commit": "444f6dd",
+  "status": "pass",
+  "best": {
+   "core": 0.03273810472709096,
+   "ref": 0.03273811658108345,
+   "rel": -3.620853527008805e-07,
+   "pass": true
+  },
+  "rate": {
+   "core": 1.0,
+   "ref": 0.8,
+   "pass": true
+  }
+ }
 }

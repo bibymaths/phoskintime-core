@@ -1,18 +1,18 @@
 {
  "gate": "G2 Jacobian",
- "dataset": "tgfb_net_small_k1_sequential",
+ "dataset": "40f2adf_k1_sequential",
  "tolerance": "||J_core,j - J_fd,j|| <= 1e-5 max(||J_fd,j||, 1e-12); J_fd per ACCEPTANCE.md G2 (FD solves rtol 1e-13 atol 1e-16; FD noise floor <= 1e-6 allowed, owner 2026-12-23)",
  "points": {
   "theta_start": {
    "status": "pass",
-   "command": "runs/pktcore-7ade51a jaccheck runs/problems/tgfb_net_small_k1_sequential.problem.json --rtol 1e-10 --atol 1e-10 --fd-rtol 1e-13 --fd-atol 1e-16",
+   "command": "runs/pktcore-40f2adf jaccheck runs/problems/40f2adf_k1_sequential.problem.json --rtol 1e-10 --atol 1e-10 --fd-rtol 1e-13 --fd-atol 1e-16",
    "rule": "ACCEPTANCE.md G2 + owner decision 2026-12-23 (FD noise floor <= 1e-6 allowed)",
    "worst_rel": 3.278982169573225e-08,
    "columns_pass": 132,
    "columns": 132,
    "fd_noise_floor_columns": {},
    "fd_unconverged": [],
-   "jacobian_seconds": 1.16359441,
+   "jacobian_seconds": 0.103446405,
    "method": "kencarp5",
    "rtol": 1e-10,
    "atol": 1e-10,
@@ -1341,14 +1341,14 @@
   },
   "sbmlsim_7 (reference best)": {
    "status": "pass",
-   "command": "runs/pktcore-7ade51a jaccheck runs/problems/tgfb_net_small_k1_sequential.problem.json --sbmlsim-run <baselines>/tgfb_net_small_k1_sequential-v0.7.4/optimization/sbmlsim_runs/PetabExperiment_run_7.json --rtol 1e-10 --atol 1e-10 --fd-rtol 1e-13 --fd-atol 1e-16",
+   "command": "runs/pktcore-40f2adf jaccheck runs/problems/40f2adf_k1_sequential.problem.json --sbmlsim-run <baselines>/40f2adf_k1_sequential-v0.7.4/optimization/sbmlsim_runs/PetabExperiment_run_7.json --rtol 1e-10 --atol 1e-10 --fd-rtol 1e-13 --fd-atol 1e-16",
    "rule": "ACCEPTANCE.md G2 + owner decision 2026-12-23 (FD noise floor <= 1e-6 allowed)",
    "worst_rel": 5.2759749711331016e-08,
    "columns_pass": 132,
    "columns": 132,
    "fd_noise_floor_columns": {},
    "fd_unconverged": [],
-   "jacobian_seconds": 0.310813765,
+   "jacobian_seconds": 0.031030919,
    "method": "kencarp5",
    "rtol": 1e-10,
    "atol": 1e-10,
@@ -2676,6 +2676,21 @@
    ]
   }
  },
- "commit": "7ade51a",
- "status": "pass"
+ "commit": "40f2adf",
+ "status": "pass",
+ "note": "the fit defaults of 2026-12-27 (KenCarp5, pkt-trf, Newton 1e-3, secant off; W3 wide-JIT cache), binary 40f2adf",
+ "earlier": {
+  "commit": "0e57fde",
+  "status": "pass",
+  "points": {
+   "theta_start": {
+    "status": "pass",
+    "worst_rel": 3.278982169573225e-08
+   },
+   "sbmlsim_7 (reference best)": {
+    "status": "pass",
+    "worst_rel": 5.2759749711331016e-08
+   }
+  }
+ }
 }

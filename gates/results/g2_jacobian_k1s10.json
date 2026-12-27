@@ -1,18 +1,18 @@
 {
  "gate": "G2 Jacobian",
- "dataset": "tgfb_net_small_k1s10",
+ "dataset": "40f2adf_k1s10",
  "tolerance": "||J_core,j - J_fd,j|| <= 1e-5 max(||J_fd,j||, 1e-12); J_fd per ACCEPTANCE.md G2 (FD solves rtol 1e-13 atol 1e-16; FD noise floor <= 1e-6 allowed, owner 2026-12-23)",
  "points": {
   "theta_start": {
    "status": "pass",
-   "command": "runs/pktcore-7ade51a jaccheck runs/problems/tgfb_net_small_k1s10.problem.json --rtol 1e-10 --atol 1e-10 --fd-rtol 1e-13 --fd-atol 1e-16",
+   "command": "runs/pktcore-40f2adf jaccheck runs/problems/40f2adf_k1s10.problem.json --rtol 1e-10 --atol 1e-10 --fd-rtol 1e-13 --fd-atol 1e-16",
    "rule": "ACCEPTANCE.md G2 + owner decision 2026-12-23 (FD noise floor <= 1e-6 allowed)",
    "worst_rel": 3.853488602759758e-08,
    "columns_pass": 61,
    "columns": 61,
    "fd_noise_floor_columns": {},
    "fd_unconverged": [],
-   "jacobian_seconds": 0.251441203,
+   "jacobian_seconds": 0.031364071,
    "method": "kencarp5",
    "rtol": 1e-10,
    "atol": 1e-10,
@@ -631,14 +631,14 @@
   },
   "sbmlsim_13 (reference best)": {
    "status": "pass",
-   "command": "runs/pktcore-7ade51a jaccheck runs/problems/tgfb_net_small_k1s10.problem.json --sbmlsim-run <baselines>/tgfb_net_small_k1s10-v0.7.4/optimization/sbmlsim_runs/PetabExperiment_run_13.json --rtol 1e-10 --atol 1e-10 --fd-rtol 1e-13 --fd-atol 1e-16",
+   "command": "runs/pktcore-40f2adf jaccheck runs/problems/40f2adf_k1s10.problem.json --sbmlsim-run <baselines>/40f2adf_k1s10-v0.7.4/optimization/sbmlsim_runs/PetabExperiment_run_13.json --rtol 1e-10 --atol 1e-10 --fd-rtol 1e-13 --fd-atol 1e-16",
    "rule": "ACCEPTANCE.md G2 + owner decision 2026-12-23 (FD noise floor <= 1e-6 allowed)",
    "worst_rel": 3.629950760690501e-08,
    "columns_pass": 61,
    "columns": 61,
    "fd_noise_floor_columns": {},
    "fd_unconverged": [],
-   "jacobian_seconds": 0.037263273,
+   "jacobian_seconds": 0.00546946,
    "method": "kencarp5",
    "rtol": 1e-10,
    "atol": 1e-10,
@@ -1256,19 +1256,34 @@
    ]
   }
  },
- "commit": "7ade51a",
+ "commit": "40f2adf",
  "status": "pass",
+ "note": "the fit defaults of 2026-12-27 (KenCarp5, pkt-trf, Newton 1e-3, secant off; W3 wide-JIT cache), binary 40f2adf",
  "earlier": {
-  "commit": "8ae6793",
+  "commit": "0e57fde",
   "status": "pass",
   "points": {
    "theta_start": {
     "status": "pass",
-    "worst_rel": 1.0001466442996951e-07
+    "worst_rel": 3.853488602759758e-08
    },
    "sbmlsim_13 (reference best)": {
     "status": "pass",
-    "worst_rel": 3.381019274100789e-08
+    "worst_rel": 3.629950760690501e-08
+   }
+  },
+  "earlier": {
+   "commit": "8ae6793",
+   "status": "pass",
+   "points": {
+    "theta_start": {
+     "status": "pass",
+     "worst_rel": 1.0001466442996951e-07
+    },
+    "sbmlsim_13 (reference best)": {
+     "status": "pass",
+     "worst_rel": 3.381019274100789e-08
+    }
    }
   }
  }

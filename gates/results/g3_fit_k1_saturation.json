@@ -2,12 +2,12 @@
  "gate": "G3 fits (best objective, convergence rate)",
  "dataset": "tgfb_net_small_k1_saturation",
  "status": "pass",
- "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g3faer/tgfb_net_small_k1_saturation/g2_objective.json --summary <baselines>/tgfb_net_small_k1_saturation-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g3faer/tgfb_net_small_k1_saturation/fit.json --dataset tgfb_net_small_k1_saturation --out runs/g3faer/tgfb_net_small_k1_saturation/g3.json",
+ "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g23/40f2adf_k1_saturation/g2_objective.json --summary <baselines>/tgfb_net_small_k1_saturation-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g23/40f2adf_k1_saturation/fit.json --dataset tgfb_net_small_k1_saturation --out runs/g23/40f2adf_k1_saturation/g3.json",
  "scored_by": "PhosKinTime Problem.terms at rtol = atol = 1e-10 (0.7.4)",
  "best": {
-  "core": 0.04157840524126493,
+  "core": 0.04157840524102916,
   "ref": 0.04157844544197317,
-  "rel": -9.668641482996065e-07,
+  "rel": -9.668698187637048e-07,
   "pass": true
  },
  "rate": {
@@ -173,140 +173,140 @@
   "core": [
    {
     "start": 0,
-    "objective": 0.04157840532305579,
+    "objective": 0.04157840527982314,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 1,
-    "objective": 0.04157840559304184,
+    "objective": 0.04157840527549876,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 2,
-    "objective": 0.041578405246963504,
+    "objective": 0.041578405262758564,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 3,
-    "objective": 0.041578405273144436,
+    "objective": 0.041578405294070905,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 4,
-    "objective": 0.04157840528313351,
+    "objective": 0.04157840525428047,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 5,
-    "objective": 0.041578405263375924,
+    "objective": 0.041578405281246546,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 6,
-    "objective": 0.04157840527646763,
+    "objective": 0.041578405265439614,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 7,
-    "objective": 0.04157840524126493,
+    "objective": 0.04157840526703824,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 8,
-    "objective": 0.04157840546740385,
+    "objective": 0.041578405241050366,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 9,
-    "objective": 0.0422464066464634,
+    "objective": 0.04224640660643762,
     "reports_converged": true,
     "within_1e-6": false,
     "counts": false
    },
    {
     "start": 10,
-    "objective": 0.041578405463217526,
+    "objective": 0.04157840524102916,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 11,
-    "objective": 0.04224640673014893,
+    "objective": 0.042246406599736136,
     "reports_converged": true,
     "within_1e-6": false,
     "counts": false
    },
    {
     "start": 12,
-    "objective": 0.04157840534714213,
+    "objective": 0.04157840525856258,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 13,
-    "objective": 0.04157840526791815,
+    "objective": 0.041578405272497586,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 14,
-    "objective": 0.041578405404209,
+    "objective": 0.04157840527995586,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 15,
-    "objective": 0.04157840557388421,
+    "objective": 0.041578405254089894,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 16,
-    "objective": 0.04157840525415299,
+    "objective": 0.04157840528258835,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 17,
-    "objective": 0.041578405262074326,
+    "objective": 0.04157840527856011,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 18,
-    "objective": 0.041578405259960996,
+    "objective": 0.04157840526099798,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
    },
    {
     "start": 19,
-    "objective": 0.041578405849785324,
+    "objective": 0.04157840525146808,
     "reports_converged": true,
     "within_1e-6": true,
     "counts": true
@@ -314,32 +314,47 @@
   ]
  },
  "core_fit": {
-  "command": "PKTCORE_FIT=<binary of 3713f4a> gates/g23_dataset.sh <baselines>/tgfb_net_small_k1_saturation-v0.7.4 tgfb_net_small_k1_saturation 16",
-  "commit": "3713f4a",
-  "tree": "dirty (uncommitted changes)",
-  "binary_sha256": "6c56e05ae30842ff4d351260d346088afbb22affa172810e1529abb0b3fc5fd5",
+  "command": "PKTCORE_FIT=<binary of 40f2adf> gates/g23_dataset.sh <baselines>/40f2adf_k1_saturation-v0.7.4 40f2adf_k1_saturation 20",
+  "commit": "40f2adf",
+  "tree": "clean",
+  "binary_sha256": "993e3b6d1264af5144d1b99131bee4c64ee5d6552e170f46f0ae1a331dad1bc3",
   "sim": "kencarp5 rtol = 1e-08 atol = 1e-08",
-  "optimizer": "trf",
+  "optimizer": "ptrf",
   "ftol=xtol=gtol": 1e-12,
   "max_nfev": 13200,
-  "threads": 16,
-  "wall_seconds": 190.440451917,
+  "threads": 20,
+  "wall_seconds": 26.562831863,
   "not_a_timing_claim": "wall time on a shared machine; G4 is the speed gate"
  },
- "note": "rerun with faer's SVD in TRF (fits ba03b67), scored 2026-12-25 after the v0.7.4 reference checkout was rebuilt from aed9450 (prior file sha256 as recorded)",
+ "note": "the fit defaults of 2026-12-27 (KenCarp5, pkt-trf, Newton 1e-3, secant off; W3 wide-JIT cache), binary 40f2adf",
  "earlier": {
-  "commit": "0e57fde",
+  "commit": "2b8f06d",
   "status": "pass",
   "best": {
-   "core": 0.04157840524104341,
+   "core": 0.04157840524126493,
    "ref": 0.04157844544197317,
-   "rel": -9.668694760378571e-07,
+   "rel": -9.668641482996065e-07,
    "pass": true
   },
   "rate": {
    "core": 0.9,
    "ref": 0.1,
    "pass": true
+  },
+  "earlier": {
+   "commit": "0e57fde",
+   "status": "pass",
+   "best": {
+    "core": 0.04157840524104341,
+    "ref": 0.04157844544197317,
+    "rel": -9.668694760378571e-07,
+    "pass": true
+   },
+   "rate": {
+    "core": 0.9,
+    "ref": 0.1,
+    "pass": true
+   }
   }
  }
 }
