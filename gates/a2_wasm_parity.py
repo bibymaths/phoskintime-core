@@ -19,6 +19,7 @@ import os
 import struct
 import subprocess
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,7 +45,7 @@ def run(engine: str, job: Path, lanes: int, work: Path, args) -> tuple[dict, dic
             env["PKTCORE_PORTABLE"] = "1"
         j = json.loads(job.read_text())
         j["lanes"] = lanes
-        jp = work / "job.json"
+        jp = work / f"{engine}.job.json"
         jp.write_text(json.dumps(j))
         cmd = [str(TARGET / "release" / "pktcore-run"), str(jp)]
     else:
@@ -115,6 +116,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--draws", type=Path, help="a G1 work directory: <mechanism>/job.json")
     ap.add_argument("--only", nargs="*", help="mechanisms of --draws")
+    ap.add_argument("--skip", nargs="*", default=[], help="mechanisms of --draws left out (recorded)")
+    ap.add_argument("--parallel", action="store_true", help="the four engines of a job run side by side")
     ap.add_argument("--conformance", type=Path, help="directory of *.job.json")
     ap.add_argument("--lanes", default="2,4")
     ap.add_argument("--node", default="node")
@@ -133,7 +136,7 @@ def main() -> int:
                  for p in sorted(args.conformance.glob("*.job.json"))]
     if args.draws:
         jobs += [("draws", p.parent.name, p) for p in sorted(args.draws.glob("*/job.json"))
-                 if not args.only or p.parent.name in args.only]
+                 if (not args.only or p.parent.name in args.only) and p.parent.name not in args.skip]
     if not jobs:
         ap.error("no jobs")
     args.work.mkdir(parents=True, exist_ok=True)
@@ -152,11 +155,14 @@ def main() -> int:
     }
     kinds = [k for k, _, _ in jobs]
     record["job_counts"] = {k: kinds.count(k) for k in sorted(set(kinds))}
+    record["skipped"], record["engines_side_by_side"] = args.skip, args.parallel
+    args.out.parent.mkdir(parents=True, exist_ok=True)
     for kind, name, job in jobs:
         for lanes in lanes_list:
-            results, times = {}, {}
-            for e in ENGINES:
-                results[e], times[e] = run(e, job, lanes, args.work, args)
+            with ThreadPoolExecutor(len(ENGINES) if args.parallel else 1) as pool:
+                done = list(pool.map(lambda e: run(e, job, lanes, args.work, args), ENGINES))
+            results = {e: d[0] for e, d in zip(ENGINES, done)}
+            times = {e: d[1] for e, d in zip(ENGINES, done)}
             row = {"set": kind, "name": name, "lanes": lanes,
                    "isa": {e: results[e].get("isa") for e in ENGINES},
                    "vs_native": {e: compare(results[e], results["native"]) for e in ("simd128", "scalar")},
@@ -181,7 +187,6 @@ def main() -> int:
     # the two wasm builds must agree bit for bit where the portable native build agrees with the default one
     record["status"] = "pass" if all(r["ok"] and (r["bits"]["simd128_vs_scalar"] or not r["bits"]["native_vs_portable"])
                                      for r in rows) else "fail"
-    args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(record, indent=1))
     print("A2 wasm parity:", record["status"], "worst of bound", record["worst_of_bound"],
           "bit-equal jobs", record["bits_equal_jobs"])
