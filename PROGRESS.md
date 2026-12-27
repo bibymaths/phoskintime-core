@@ -786,3 +786,9 @@ Every draw classified by script (`gates/g1_steady_diag.py` on the branch; output
 - Owner decisions: the reference's steady-state method (simulation+newton) as an amendment like G1's default-start
   one; how not-exported draws count. Core fixes, each with a named test set: conserved totals kept exactly; a
   scale-aware stability check; non-negative search or fallback to simulation; integration fallback on stalls.
+- G2 on develop `a431ffa` (after the merge of `g2-estimated-noise`, `e00d0bd`): G2 order **pass** 48/48 (was 43 + 5
+  refused); G2 goldens fail 77 pass / 2 fail / 0 refused (was 72 / 2 / 5), the 2 the known sequential `rhs.json`
+  entries. Fits of tf, k1s10, k1, k1 saturation identical before and after the merge; workspace tests 217 pass.
+  Owner review asked: the gate-script changes (σ of a formula noise and noise_prior from the core's rows), scale
+  rows only where σ varies (sbmlsim adds them for every row in likelihood mode: a constant shift, which can move a
+  relative ftol stop), Laplace and the backend's sbmlsim surface refuse such problems, no fit of the 5 compared.
