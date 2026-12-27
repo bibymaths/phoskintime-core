@@ -711,6 +711,9 @@ Driver `runs/gates_38c7890.sh` (ignored); results under `runs/g23/38c7890_*`, `r
 - Measured, not done (below 2% on tf): the broadcast stage's `eval_at` runs the whole value tape, of which tf's
   stage reads 786 of 1008 instructions (k1s10 138 of 368, k1 203 of 748): a pruned tape would save about 1% on tf,
   more on the k1 problems (not measured).
+- Docs: `RUSTDOCFLAGS="-W missing_docs" cargo doc --workspace --no-deps` gives 0 warnings (the 15 BDF record fields
+  documented). CI's Python job already installs the test extra (jsonschema) and scipy; the jsonschema failure seen
+  before was the scratch venv only.
 - G5 *failed solve* rerun on `e92e3ad`: pass on both builds (every optimizer, blm included, reports the start
   whose first simulation fails as failed; the fix of `99ebbb2`). G5 stays fail: *builds* (each build reproduces
   G1, whose steady_state_all policy fails) and *batch* (shared step control), wasm builds not run.

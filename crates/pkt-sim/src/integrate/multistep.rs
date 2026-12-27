@@ -61,25 +61,59 @@ pub(crate) fn bdf_gamma_alpha() -> ([f64; MAX_ORDER + 1], [f64; MAX_ORDER + 1]) 
 pub enum MsOp {
     /// `D[0] = y`, `D[1] = h f(t, y)` at the state it carries: the start, and a restart after a stop that changed
     /// the state
-    Restart { t: f64, h: f64 },
+    Restart {
+        /// the time of the restart
+        t: f64,
+        /// the step the restart starts with
+        h: f64,
+    },
     /// `D[..=order]` rescaled to a step `factor` times the current one (SciPy's `change_D`)
-    Rescale { order: usize, factor: f64 },
+    Rescale {
+        /// the highest difference rescaled
+        order: usize,
+        /// the new step over the current one
+        factor: f64,
+    },
     /// an accepted step to `t`: the corrector `y - c f(t, y) = ypred - psi` of `order`, carrying the new state
-    Accept { t: f64, c: f64, order: usize },
+    Accept {
+        /// the end of the step
+        t: f64,
+        /// the corrector's coefficient of f
+        c: f64,
+        /// the step's order
+        order: usize,
+    },
     /// an output at `to` from the interpolant of the step that ended at `t` (step `h`, `order`), carrying the
     /// interpolated state
-    Interp { to: f64, t: f64, h: f64, order: usize },
+    Interp {
+        /// the output time
+        to: f64,
+        /// the end of the step whose interpolant is used
+        t: f64,
+        /// that step
+        h: f64,
+        /// its order
+        order: usize,
+    },
     /// an output at `t` from the current state, carrying it
-    At { t: f64 },
+    At {
+        /// the output time
+        t: f64,
+    },
     /// the run at a stop (events and changes at `t` follow), carrying the state before them
-    Stop { t: f64 },
+    Stop {
+        /// the time of the stop
+        t: f64,
+    },
 }
 
 /// A BDF run's record ([`SimResult::ms`]): its operations on its differences, in order, and the states they carry
 /// (`n_states` entries for each operation that carries one, in the operations' order)
 #[derive(Clone, Debug, Default)]
 pub struct MsRecord<const W: usize> {
+    /// the operations, in run order
     pub ops: Vec<MsOp>,
+    /// the states the operations carry, `n_states` entries each, in the operations' order
     pub states: Vec<[f64; W]>,
 }
 
