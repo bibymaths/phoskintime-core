@@ -1272,5 +1272,14 @@
     "worst_rel": 3.336438720899805e-08
    }
   }
+ },
+ "before_owner_decision": {
+  "theta_start": {
+   "status": "pass",
+   "worst_rel": 8.732780261924227e-08,
+   "columns_pass": 61,
+   "columns": 61,
+   "fd_unconverged": []
+  }
  }
 }
