@@ -1820,3 +1820,16 @@ def test_a_failed_experiment_of_measurements_naming_no_condition_leaves_the_othe
     at = dict(zip(tr["times"].tolist(), tr["values"][:, 0]))
     assert hexes(r[:3]) == hexes([(at[m["time"]] - m["value"]) / 0.1 for m in doc["measurements"][:3]])  # sbmlsim's sign
     assert r[5] == (0.1 - 0.1) / 1.0 and j[5].tolist() == [1.0, 0.0]  # the prior row
+
+
+def test_noise_that_varies_with_x_is_refused_by_the_surface():
+    # the core gives such a problem scale rows (n_scale_rows); the sbmlsim surface's row arithmetic is that of the
+    # measurement and prior rows, so it refuses the problem by name rather than compute without them
+    doc = decay_document()
+    doc["model"]["observables"][0]["noise"] = ["*", 0.05, "k2"]  # k2 is estimated
+    core = _core.Problem.from_json(json.dumps(doc))
+    assert core.n_scale_rows == len(doc["measurements"]) // 2
+    assert core.n_residuals == len(doc["measurements"]) + core.n_scale_rows + 2
+    with pytest.raises(_core.UnsupportedError, match="noise that depends on the estimated parameters or the states"):
+        load_core(doc)
+    assert _core.Problem.from_json(json.dumps(decay_document())).n_scale_rows == 0
