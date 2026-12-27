@@ -96,7 +96,8 @@ def steady_start(model: dict, problem, plan) -> None:
     model["steady_state"] = {"t_hold": float(sys_.kin.grid[0]),
                              "tol": float(STEADY_STATE_TOL if tol is None else tol)}
     model["source"]["initial_condition_policy"] = "steady_state_all"
-    model["source"]["reference_steady_state_method"] = str(getattr(sys_, "steady_state_method", None) or "simulation")
+    opts = dict(getattr(sys_, "steady_state_options", None) or {})
+    model["source"]["reference_steady_state_method"] = str(opts.get("steady_state_method") or "simulation")
 
 
 def write(model: dict, path: str | Path) -> Path:

@@ -270,3 +270,26 @@ earlier measurement stays on record.
     the same at 1e-3 (binary `40f2adf`): the known pkt-trf rate result (start 13 at the second optimum, accepted for
     the default on 2026-12-25). The comparison that suggested otherwise used a basin-TRF run. Told this, the owner
     keeps Newton **1e-3** as the fit default (3e-2's measured fault: a Python backend test, 1.1e-7 vs atol 1e-7).
+- 2026-12-27, G1 steady_state_all, **owner amendment** (reference method and draws the reference cannot export;
+  made after the analysis of `a431ffa`, before any rerun; no tolerance changed):
+  - The reference's rest state is computed with PhosKinTime's own `steady_state_method = "simulation+newton"`
+    (its run option: the simulation as before, then its Newton polish), set in the run config of every problem of
+    the steady_state_all runs (`gates/g1_random.py --steady-method simulation+newton`). Reason: the default
+    `"simulation"` stops at max |dy/dt| <= 1e-8, about 1e-4 short of the rest state on slow modes, which the 1e-6
+    rule then scores as the core's error (139 of 207 failing draws on `854a8d4`). The rule, the libroadrunner run
+    (rtol = atol = 1e-12) and the core's settings are unchanged. The default-start runs are unaffected.
+  - A draw for which PhosKinTime itself has no accepted rest state (its export raises `SteadyStateError`) is
+    **excluded and recorded**: counted as `excluded_reference_no_steady_state` with the error, not compared, not a
+    pass and not a fail. Every other non-pass (an other export error, the reference or the core failing, a
+    trajectory over its bound) still fails the draw. A mechanism passes if every draw not excluded passes and at
+    least one draw is compared; one with no compared draw is `no_draw_compared`, not a pass.
+  - Every steady_state_all result file made before this amendment stays as recorded and is superseded by the rerun;
+    it is not rescored (the reference values change).
+- 2026-12-27, G2, **owner acceptance** of the gate-script changes of `e00d0bd` (no tolerance changed): for a noise
+  given as a formula of the states or parameters, σ is read from the core's own output of that formula; and the
+  `noise_prior` term is compared as computed from the core's prior rows. The scale rows (sbmlsim's form of a noise
+  that varies with θ) are added only where σ varies.
+- 2026-12-27, pkt-trf, **owner decision** (large problems): an iterative trust-region subproblem (LSMR, SciPy's
+  `tr_solver = "lsmr"` path of TRF) is added as an option; the dense solve stays and stays the default, so the
+  default fit path and every gate result on it are unchanged. The LSMR option is checked against SciPy's TRF with
+  `tr_solver = "lsmr"` before it is offered; G3 on it is a separate run, not the default's verdict.

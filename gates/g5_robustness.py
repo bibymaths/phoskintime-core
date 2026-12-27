@@ -61,7 +61,7 @@ EXPECT = {"f64x4": {"portable": False}, "scalar": {"portable": True}}
 G1_PARTS = {
     "conformance": ["gates/g1_conformance.py"],
     "random_default": ["gates/g1_random.py"],
-    "random_steady": ["gates/g1_random.py", "--policy", "steady_state_all"],
+    "random_steady": ["gates/g1_random.py", "--policy", "steady_state_all", "--steady-method", "simulation+newton"],
 }
 SEED = 20261225  # the shuffles of the batch compositions
 THREADS = [1, 2, 4, 8]

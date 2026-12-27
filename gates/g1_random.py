@@ -91,7 +91,7 @@ def strip_values(m: dict) -> str:
 
 
 def one(path: Path | None, family: str | None, work: Path, n_draws: int, lanes: int, policy: str = "",
-        method: str = "") -> dict:
+        method: str = "", steady_method: str = "") -> dict:
     from phoskintime_core import export as ex
     from phoskintime_core.sbml_import import Unsupported
 
@@ -108,9 +108,12 @@ def one(path: Path | None, family: str | None, work: Path, n_draws: int, lanes: 
     from phoskintime.networkmodel.run import api
 
     name = family or path.stem
-    rec = {"mechanism": name, "draws": n_draws, "seed": SEED, "policy": policy or "default"}
+    rec = {"mechanism": name, "draws": n_draws, "seed": SEED, "policy": policy or "default",
+           "steady_method": steady_method or "default"}
     try:
-        prob = api.problem(str(conf), [], work_dir=work / "work")
+        # the reference's rest-state method, as the run's own option (ACCEPTANCE.md, 2026-12-27 G1 amendment)
+        extra = ["--steady-state-method", steady_method] if steady_method else []
+        prob = api.problem(str(conf), extra, work_dir=work / "work")
         eff = api._problem_settings(prob)
     except Exception as exc:  # noqa: BLE001
         rec.update(outcome="reference_failed", error=f"{type(exc).__name__}: {exc}"[:800])
@@ -139,8 +142,13 @@ def one(path: Path | None, family: str | None, work: Path, n_draws: int, lanes: 
             rec.update(outcome="refused", feature=exc.feature, where=exc.where)
             return rec
         except Exception as exc:  # noqa: BLE001 - PhosKinTime could not build this θ (e.g. no steady state)
-            cases.append({"draw": label, "ok": False, "outcome": "export_failed",
-                          "error": f"{type(exc).__name__}: {exc}"[:400]})
+            err = f"{type(exc).__name__}: {exc}"[:400]
+            if policy == "steady_state_all" and type(exc).__name__ == "SteadyStateError":
+                # PhosKinTime has no accepted rest state here: excluded and recorded (ACCEPTANCE.md 2026-12-27)
+                cases.append({"draw": label, "ok": False, "outcome": "excluded_reference_no_steady_state",
+                              "error": err})
+            else:
+                cases.append({"draw": label, "ok": False, "outcome": "export_failed", "error": err})
             continue
         exported.append((label, model, sbml))
     if not exported:
@@ -220,7 +228,11 @@ def one(path: Path | None, family: str | None, work: Path, n_draws: int, lanes: 
         counts[k] = counts.get(k, 0) + 1
     rec["counts"] = counts
     rec["worst_rel"] = max((c.get("worst_rel") or 0.0) for c in cases) if cases else None
-    rec["outcome"] = "pass" if counts.get("pass", 0) == len(draws) else "fail"
+    excluded = counts.get("excluded_reference_no_steady_state", 0)
+    if counts.get("pass", 0) + excluded == len(draws):
+        rec["outcome"] = "pass" if counts.get("pass", 0) > 0 else "no_draw_compared"
+    else:
+        rec["outcome"] = "fail"
     return rec
 
 
@@ -242,6 +254,8 @@ def main() -> int:
     ap.add_argument("--only", nargs="*", default=None)
     ap.add_argument("--policy", default="", help="initial_condition_policy for every problem (default: the config's)")
     ap.add_argument("--method", default="", help="the core's method (default: pktcore-run's)")
+    ap.add_argument("--steady-method", default="",
+                    help="the reference's steady_state_method (PhosKinTime run option; default: the config's)")
     args = ap.parse_args()
     if not os.environ.get("PKTCORE_GATE_BIN"):
         subprocess.run(["cargo", "build", "--release", "-q", "-p", "pkt-cli", "--bin", "pktcore-run"],
@@ -257,7 +271,7 @@ def main() -> int:
         t0 = time.perf_counter()
         r = subprocess.run([sys.executable, "-I", __file__, "--_one", str(path) if path else "", fam or "",
                             str((Path(args.work) / name).resolve()), str(args.draws), str(args.lanes), args.policy,
-                            args.method],
+                            args.method, args.steady_method],
                            capture_output=True, text=True)
         try:
             rec = json.loads(r.stdout.strip().splitlines()[-1])
@@ -273,10 +287,12 @@ def main() -> int:
            "command": "python -I gates/g1_random.py" + (f" --draws {args.draws}" if args.draws != 100 else "")
                       + (f" --policy {args.policy}" if args.policy else "")
                       + (f" --method {args.method}" if args.method else "")
+                      + (f" --steady-method {args.steady_method}" if args.steady_method else "")
                       + (f" --work {_shown(args.work)}"
                          if Path(args.work).resolve() != (ROOT / "runs" / "g1_random").resolve() else ""),
            "policy": args.policy or "default",
            "method": args.method or "default",
+           "steady_method": args.steady_method or "default",
            "tolerance": {"rel_of_max": TOL_REL, "abs": TOL_ABS,
                          "rule": "max_t |core - ref| <= rel_of_max * max_t |ref| + abs"},
            "reference": {"engine": "libroadrunner", "rtol": REF_RTOL, "atol": REF_ATOL}, "core_atol": CORE_ATOL,
@@ -293,8 +309,10 @@ if __name__ == "__main__":
         p, fam, work, n, lanes = sys.argv[2:7]
         policy = sys.argv[7] if len(sys.argv) > 7 else ""
         method = sys.argv[8] if len(sys.argv) > 8 else ""
+        steady_method = sys.argv[9] if len(sys.argv) > 9 else ""
         try:
-            rec = one(Path(p) if p else None, fam or None, Path(work), int(n), int(lanes), policy, method)
+            rec = one(Path(p) if p else None, fam or None, Path(work), int(n), int(lanes), policy, method,
+                      steady_method)
         except Exception as exc:  # noqa: BLE001
             rec = {"mechanism": fam or Path(p).stem, "outcome": "harness_error",
                    "error": f"{type(exc).__name__}: {exc}", "trace": traceback.format_exc()[-3000:]}
