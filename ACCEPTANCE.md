@@ -490,3 +490,16 @@ problem's nominal parameters.
   central difference converges, the sensitivity gradient and the central difference agree under the same rule; a
   disagreement makes that problem `not tested` (reference inconsistent), not `verified`. The central difference is
   kept in the result file for information. The first run's counts are not cited (run before review).
+- 2026-12-27, G1 steady_state_all, **owner approval**: the outer rest-state loop (`rest_state_settled`: initial
+  assignments evaluated again from each rest state) gets a faster method, written before code and measurement; no
+  tolerance changes:
+  - Option `rest_settle`: `fixed_point` (today's loop, PhosKinTime's rule, kept bit for bit), `anderson` (Anderson
+    acceleration of the same fixed point) and `newton` (Newton on the combined system f(y; c(y)) = 0, c the initial
+    assignments to constants, Jacobian J_y + J_c dc/dy). The default is chosen by the G1 rerun below and recorded.
+  - Acceptance of a rest state unchanged for every method: the residual at the state's own initial assignments
+    within `tol` (with the rounding floor of `a3855a6`), states >= -tol, a stable Jacobian, the same reports.
+  - Tests first: an invented model whose fixed point contracts slowly (factor 0.95 per round) that `fixed_point`
+    does not settle in 50 rounds and the new methods do; on every invented model where `fixed_point` settles, the new
+    methods reach a state within the rest state's precision (`1e-4 tol + 1e-12 |y|`) of it; `fixed_point` bits
+    unchanged (`golden_bits`, the newton_paths hashes).
+  - Then G1 steady_state_all is rerun in full with the new default; the run on `9a30169` stays recorded.
