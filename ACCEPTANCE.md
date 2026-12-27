@@ -433,3 +433,12 @@ measurement of them. Tolerances of G1-G5 are unchanged; items reuse them.
     noise; multivariate-normal prior cases within 1e-6 relative of the same independent implementation.
   - S: MCMC means from zeus using the batched density within 2 Monte-Carlo standard errors of zeus using the
     per-point density (G3 rule).
+- 2026-12-27, **owner decision**: `Model.simulate_batch` is added in B1 (brought forward from B3), fixed before code:
+  `simulate_batch(times, constant_sets, *, changes=(), y0s=None, selections=None, t0=0.0, lanes=4,
+  step_control="per_lane", threads=0, ...)` -> values `(n_sets, n_times, n_selections)` and one error (or None) per set.
+  - E, `per_lane`: every set equals `Model.simulate` of that set alone bit for bit, for lanes 1, 2, 4, 8, any set
+    order, a number of sets not a multiple of the lane width, any thread count, with timed changes, with `y0s` and
+    with failing sets (a failing set gives NaN and its error alone gives the same text; the others are unaffected).
+  - E, `shared`: every batch equals `pktcore-run` with `"step_control": "shared"` on the same sets in the same order
+    and width (its batching and padding), bit for bit, for any thread count.
+  - Timing reported as measured: the G1 default-start jobs through `simulate_batch` against `pktcore-run`.
