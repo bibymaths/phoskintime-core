@@ -426,3 +426,13 @@ def test_the_gil_is_released_during_a_call(decay):
     assert took["s"] > 0.05, took
     # with the GIL held for the whole call this thread would stall until it returns
     assert ticks > 10_000, (ticks, took)
+
+
+def test_cancelled_is_exported_and_is_not_a_core_error(decay):
+    """``phoskintime_core.Cancelled`` (no call raises it yet): an Exception of its own, not a CoreError."""
+    import phoskintime_core  # noqa: PLC0415
+
+    c = phoskintime_core.Cancelled
+    assert c is _core.Cancelled and c.__mro__[1] is Exception and not issubclass(c, _core.CoreError)
+    e = pickle.loads(pickle.dumps(c("stopped")))
+    assert type(e) is c and str(e) == "stopped"
