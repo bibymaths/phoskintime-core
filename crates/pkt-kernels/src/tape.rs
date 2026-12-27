@@ -111,6 +111,34 @@ pub struct Tape {
     pub(crate) jit: Option<crate::jit::Code>,
     /// machine code on [`crate::jit::WIDE_LANES`] lanes (`jit::compile_wide`)
     pub(crate) wide: [Option<crate::jit::WideCode>; 2],
+    /// the tape's private temporaries, sorted ([`Tape::with_private`]): the wide code need not store them
+    private: std::sync::Arc<[u32]>,
+}
+
+/// Of `cand`, the registers `ins` writes exactly once and reads only after that write (an instruction reads its
+/// operands before it writes), sorted and without duplicates.
+fn private_of(ins: &[Ins], cand: impl IntoIterator<Item = u32>) -> Vec<u32> {
+    let mut v: Vec<u32> = cand.into_iter().collect();
+    v.sort_unstable();
+    v.dedup();
+    // per candidate: written (index of the write), or refused (read before its write, or written twice)
+    let mut at: HashMap<u32, Option<usize>> = v.iter().map(|&r| (r, None)).collect();
+    let mut bad: std::collections::HashSet<u32> = Default::default();
+    for (k, i) in ins.iter().enumerate() {
+        for r in [i.a, i.b, i.c] {
+            if matches!(at.get(&r), Some(None)) {
+                bad.insert(r);
+            }
+        }
+        if let Some(w) = at.get_mut(&i.d) {
+            if w.is_some() {
+                bad.insert(i.d);
+            }
+            *w = Some(k);
+        }
+    }
+    v.retain(|r| !bad.contains(r) && at[r].is_some());
+    v
 }
 
 /// Registers a tape reads or writes: one more than its largest index (`d`, `a`, `b`, `c` of every instruction,
@@ -123,7 +151,32 @@ impl Tape {
     /// The tape of `ins`, without native code.
     pub fn new(ins: Vec<Ins>) -> Tape {
         let nreg = regs_used(&ins);
-        Tape { ins, nreg, jit: None, wide: [None, None] }
+        Tape { ins, nreg, jit: None, wide: [None, None], private: std::sync::Arc::from([]) }
+    }
+    /// The tape of `ins` with private temporaries: registers whose values nothing reads after the tape (no other
+    /// tape, no code reading the register file), which the caller guarantees. Of `private`, only the registers the
+    /// tape writes exactly once and reads only after that write are kept ([`Tape::private`]): inside the tape every
+    /// read of one sees the value of its one write. The wide code ([`crate::jit::compile_wide`]) may then keep such a
+    /// value in a vector register for its reads and not store it: after the tape the register file holds the
+    /// interpreter's bits in every other register, and in a private one what it held before, or the value.
+    pub fn with_private(ins: Vec<Ins>, private: impl IntoIterator<Item = u32>) -> Tape {
+        let mut t = Tape::new(ins);
+        t.private = private_of(&t.ins, private).into();
+        t
+    }
+    /// The private temporaries ([`Tape::with_private`]), sorted; empty for [`Tape::new`].
+    pub fn private(&self) -> &[u32] {
+        &self.private
+    }
+    /// Keep only the private temporaries for which `keep` holds (a register another tape reads is not private).
+    /// Native code already attached is dropped (it may have left out a store `keep` now refuses).
+    pub fn retain_private(&mut self, mut keep: impl FnMut(u32) -> bool) {
+        if self.private.iter().all(|&r| keep(r)) {
+            return;
+        }
+        let v: Vec<u32> = self.private.iter().copied().filter(|&r| keep(r)).collect();
+        self.private = v.into();
+        self.wide = [None, None];
     }
     /// Registers the tape uses ([`regs_used`]): a register file for it needs at least this many.
     pub fn regs(&self) -> usize {
@@ -927,6 +980,15 @@ impl<'a> Builder<'a> {
                 self.store(dst, s);
             }
         }
+    }
+
+    /// [`Builder::finish`] as a [`Tape`] whose private temporaries ([`Tape::with_private`]) are this builder's
+    /// temporaries. Only for a tape whose temporaries nothing reads after it: no other tape (`b.ins` set from another
+    /// tape's instructions brings in no temporaries of this builder; the caller must not hand them to another), and
+    /// no register returned by this builder is read by the caller after the tape.
+    pub fn finish_private(self) -> Tape {
+        let temps: Vec<u32> = self.temps.iter().copied().collect();
+        Tape::with_private(self.finish(), temps)
     }
 
     /// The tape, without instructions whose temporary result nothing reads (stores to symbol registers stay).

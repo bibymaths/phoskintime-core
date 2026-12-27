@@ -200,7 +200,7 @@ pub fn compile_wide(tapes: &mut [&mut Tape]) -> Result<Stats, String> {
             return Err("jit (wide): no AVX2 kernels on this CPU (or the portable kernels are forced)".into());
         }
         let t0 = std::time::Instant::now();
-        let ins: Vec<&[crate::tape::Ins]> = tapes.iter().map(|t| t.ins()).collect();
+        let ins: Vec<(&[crate::tape::Ins], &[u32])> = tapes.iter().map(|t| (t.ins(), t.private())).collect();
         let (codes, mut stats) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| wide::compile(&ins)))
             .map_err(|_| "jit (wide): panicked while compiling".to_string())??;
         for (t, c) in tapes.iter_mut().zip(codes) {

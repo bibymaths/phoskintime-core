@@ -461,6 +461,20 @@ impl Compiled {
         for e in &mut self.events {
             all.extend([&mut e.time_tape, &mut e.value_tape, &mut e.value_jvp]);
         }
+        // a private temporary (`Tape::with_private`) is one register of one tape: one another tape reads or writes
+        // is not private (none is, by construction: a guard)
+        let mut users: HashMap<u32, usize> = HashMap::new();
+        for t in all.iter() {
+            let mut regs: Vec<u32> = t.iter().flat_map(|i| [i.a, i.b, i.c, i.d]).collect();
+            regs.sort_unstable();
+            regs.dedup();
+            for r in regs {
+                *users.entry(r).or_default() += 1;
+            }
+        }
+        for t in all.iter_mut() {
+            t.retain_private(|r| users.get(&r) == Some(&1));
+        }
         self.jit_wide = Some(pkt_kernels::jit::compile_wide(&mut all));
         r
     }

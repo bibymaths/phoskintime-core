@@ -1,5 +1,19 @@
 # PROGRESS
 
+## W3: wide JIT value cache (2026-12-27, branch `w3-jit-regs`, not merged)
+
+`jit_wide.rs` keeps values in ymm4-15 between tape instructions (next-use replacement, per group of 4 lanes;
+calls store what they need and clear it) and leaves unstored the private temporaries of the tangent tapes
+(`Tape::with_private` / `Builder::finish_private`: the jvp builders' temporaries, checked written once and read
+only after; `jit_compile` drops any another tape touches). Same operations, order and operand bits; only memory
+traffic changes. G4 tf fit, `--threads 1`, CPU 13, forced-alignment binaries, 5 interleaved runs:
+develop 6541e03 median 13.471 s -> 12.547 s (**-6.9%**); second session 13.434 -> 12.574 (-6.4%, with a Copy
+tweak since reverted: no separate gain); cache alone, no private temporaries: 13.057 (-2.8%). Bits: `starts[i].x`,
+`cost`, `jacobian_evals`, `residual_evals` identical on tf, k1s10, k1, k1_combinatorial (`--threads 4`) and on
+every timed tf run. Tests: `cargo test --release -p pkt-kernels -p pkt-sim` (with and without the jit
+features), `PKTCORE_JIT=0 cargo test --release -p pkt-sim`; new heavy-reuse tape test fails under 4 of 5
+mutations (the fifth, no operand pre-pin, is equivalent since evictions store what the instruction reads).
+
 ## Fit speed (2026-12-25)
 
 k1s10 fit, starts 0 and 13, one thread, pinned, same bits throughout (run baselines and fit identical apart from
