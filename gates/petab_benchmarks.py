@@ -517,12 +517,13 @@ def clean(text, d, ids):
     if m:
         text = f"{m.group(1).lower()}: " + m.group(2).replace('\\"', "'").replace("\\'", "'")
     text = text.replace(str(d), "<problem>")
+    text = re.sub(r'Some\(Str\(("[\d.]+")\)\)', r"\1", text)
     text = re.sub(r"(/[\w.\-]+){2,}/?", "<path>", text)
     long = sorted((i for i in ids if len(i) >= 4 and ("_" in i or any(c.isdigit() for c in i))), key=len, reverse=True)
     for i in long:
         text = text.replace(i, "<id>")
     text = re.sub(r"""(["'])([^"']*)\1""",
-                  lambda m: m.group(0) if m.group(2) == "comp" else "<name>", text)
+                  lambda m: m.group(0) if m.group(2) == "comp" or re.fullmatch(r"[\d.]+", m.group(2)) else "<name>", text)
     for i in sorted(ids, key=len, reverse=True):
         if len(i) >= 2:
             text = re.sub(rf"(?<![\w<]){re.escape(i)}(?![\w>])", "<id>", text)
