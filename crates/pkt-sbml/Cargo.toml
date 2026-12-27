@@ -1,6 +1,6 @@
 [package]
 name = "pkt-sbml"
-description = "Native SBML (Level 3 core, the subset PhosKinTime writes) and PEtab v1 import into phoskintime-core's model and problem JSON, the same bytes as the Python exporter"
+description = "Native SBML (Level 3 core, the subset PhosKinTime writes) and PEtab v1 / v2 import into phoskintime-core's model and problem JSON (v1: the same bytes as the Python exporter)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -11,3 +11,7 @@ include = ["src/**", "tests/**", "Cargo.toml"]
 pkt-model = { path = "../pkt-model" }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 roxmltree = "0.21"
+
+[dev-dependencies]
+pkt-problem = { path = "../pkt-problem" }
+pkt-sim = { path = "../pkt-sim" }

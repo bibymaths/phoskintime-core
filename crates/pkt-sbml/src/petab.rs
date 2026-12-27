@@ -1,4 +1,4 @@
-//! PEtab v1 -> the `phoskintime-core-problem/1` JSON, the Python exporter's `petab_import.from_petab` line for
+//! PEtab v1 or v2 -> the `phoskintime-core-problem/1` JSON. v2 is in [`v2`]. v1: the Python exporter's `petab_import.from_petab` line for
 //! line (same fields, same order, same numbers): one problem, one SBML file, the tables read as Python's
 //! `csv.DictReader` reads them (tab-separated; quoted fields are refused), numbers as Python's `float`.
 
@@ -9,6 +9,8 @@ use crate::expr::{substitute, symbols, validate, walk, Functions};
 use crate::json::J;
 use crate::sbml::{from_sbml, universal_newlines};
 use crate::{sha256_hex, unsupported, Error};
+
+mod v2;
 
 /// Python's `str(x)` of a JSON scalar (containers are refused: their `str` is Python's repr).
 fn py_str(x: &J) -> Result<String, Error> {
@@ -215,6 +217,9 @@ fn scalar(s: &str) -> Result<Y, Error> {
             return Err(bad("escape"));
         }
         return Ok(Y::Str(inner.to_string()));
+    }
+    if t == "{}" {
+        return Ok(Y::Map(vec![]));
     }
     if t.starts_with(['&', '*', '!', '|', '>', '{', '%', '@', '`']) {
         return Err(bad("construct"));
@@ -581,6 +586,7 @@ pub fn from_petab(petab_dir: &str) -> Result<J, Error> {
     let spec = Yaml::parse(&read_text(&d.join("problem.yaml"))?)?;
     match spec.get("format_version") {
         Some(Y::Str(v)) if v == "1" => {}
+        Some(Y::Str(v)) if matches!(v.as_str(), "2" | "2.0" | "2.0.0") => return v2::from_petab_v2(petab_dir, &spec),
         other => return Err(unsupported(&format!("PEtab format_version {other:?}"), "")),
     }
     let probs = match spec.get("problems") {
@@ -605,6 +611,9 @@ pub fn from_petab(petab_dir: &str) -> Result<J, Error> {
     let mut model = sb.model;
     // compartment sizes are folded into the rates at import (1 / V of concentration species): not settable
     let compartments: HashSet<String> = sb.compartments.into_iter().collect();
+    // species whose initial value is derived from a compartment size set by an initial assignment: a value given to
+    // one here would be overwritten by that derivation
+    let from_size: HashSet<String> = sb.from_size.into_iter().collect();
 
     // conditions: numeric values of model constants (not of species, not naming parameters)
     let cond_file = d.join(&one["condition_files"]);
@@ -709,6 +718,12 @@ pub fn from_petab(petab_dir: &str) -> Result<J, Error> {
         if model_ids.contains(pid) && !const_ids.contains(pid) {
             return Err(unsupported("an estimated or tabled parameter that is not a constant of the model", pid));
         }
+        if from_size.contains(pid) {
+            return Err(unsupported(
+                "a parameter of the table that is a species of a compartment sized by an initial assignment (not yet)",
+                pid,
+            ));
+        }
         if !model_ids.contains(pid) {
             // a parameter of the observables or the noise only: a constant of the problem's model
             model.get_mut("constants").and_then(|c| c.as_arr_mut()).expect("constants").push(J::obj(vec![
@@ -739,6 +754,12 @@ pub fn from_petab(petab_dir: &str) -> Result<J, Error> {
             }
             if !const_ids.contains(k) {
                 return Err(unsupported(&format!("condition {cid:?} sets {k:?}, which is not a constant of the model"), ""));
+            }
+            if from_size.contains(k) {
+                return Err(unsupported(
+                    &format!("condition {cid:?} sets species {k:?} of a compartment sized by an initial assignment (not yet)"),
+                    "",
+                ));
             }
         }
     }

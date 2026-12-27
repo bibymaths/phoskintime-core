@@ -979,3 +979,37 @@ Every draw classified by script (`gates/g1_steady_diag.py` on the branch; output
 - **Owner decisions on X1** (ACCEPTANCE `482a863`): no model annotation (the writer lists the fields SBML cannot
   hold); Test Suite trajectories judged on the suite's listed variables. Given to the importer-fix worker, whose
   rerun of the X1 checks covers all three changes.
+- **R-X1 pass** (`06a34cc`): importer fix in both importers (a compartment size set by an initial assignment is the
+  compartment's symbol: derived initial assignments, extra reaction `<rid>__per_<C>` for rate/C; newly refused: a
+  PEtab override of such a derived species), no model annotation (`Written { text, left_out }`), Test Suite on its
+  listed variables. Checked by me: pkt-sbml tests, 00471 imported as 1/C, the gate summary (804/804).
+- **StepControl** (`2cfe852`, owner: keep both): `per_lane` (default) or `shared`; `shared` reproduces the 50 pinned
+  4-lane hashes of `e79f747`. The keep measurement now only chooses the default; the running one is disturbed by the
+  workers' load (round 1 per-lane 1935 s against 1245 s in round 0) and is redone on a quiet machine with one binary.
+- **R-PB** (owner): the whole PEtab benchmark collection (v1 and v2) as a gate (ACCEPTANCE `7a36b06`), collection
+  at `49900951a559` in `data/benchmarks/` (ignored); harness worker started. PEtab v2 import: next item for pkt-sbml.
+- Owner, 2026-12-27: goal better mathematically, faster, more efficient; the core stays tunable and standalone
+  (`158e770`, `db05aff`). `Model.simulate_batch` brought into B1 (`779c986`). Random streams: the core's own (`9766177`).
+- Workspace test runs `cargo test --workspace` broke twice from two cargo processes sharing `target-floor` (my
+  mistake) and stale objects on the NFS home; now run in a fresh local target under the scratchpad.
+- **G1 steady_state_all with the rounding floor** (`9a30169`, ended): **fail**, 24 of 25 mechanisms pass; the one
+  failure is site_weighted_activity draw021, core-side: the outer loop (initial assignments re-evaluated from the
+  rest state) did not settle in 50 solves (last change 2.6e-8 > 1e-8): a linearly converging fixed point, not a
+  wrong state. Candidate fix (better maths, acceptance unchanged): accelerate that outer iteration (Anderson /
+  Newton on the combined fixed point) — to be fixed in ACCEPTANCE before code. `gates/results/g1_random_steady_floor.json`.
+- **Merged** A2 `pkt-wasm` (`c997c88`: parity pass, 32 conformance cases + 25 mechanisms, worst 0.256 of the
+  bound; simd128 = scalar bit for bit; wasm ≠ native in the last bits from the platform `pow` in step control),
+  B6 `Problem.profile` (`5759dd3`: bits = Rust walk for any thread count; SciPy refits within 1e-6 only at rtol
+  1e-11, 3.3e-6 at the defaults — recorded as such), PEtab v2 import (`e20e3dd`: v1 output unchanged on 9877 inputs;
+  the collection's two v2 problems are SBML L2, refused until the L2 reader).
+- **R-PB harness reviewed** (after its first run, which is not cited): defects 1-3, 5-7 sent back for fixing;
+  roadrunner's forward sensitivities unreliable; the gradient at the nominal point is a cancellation residue.
+  Owner decisions (`8c3c50a`): AMICI reference gradient (test-only `.ref-env-amici`, being built), gradient at a
+  seeded shifted point, priors as the PEtab specification (one method; the objective may change).
+- **Owner decisions** also: libm for every transcendental outside the tapes (`576b824`, after B1/B5 merge); B5 loss
+  check against sbmlsim on least-squares costs with σ = 1 (`30d584a`, `55431ae`; 36/36 pass, 45 not run, SciPy
+  comparison fail 169/176 recorded); Chen_MSB2009: upstream issue #175 is about its measurement table, our 0.3 %
+  trajectory difference from its `simulations.tsv` is settled by R-PB once L2 imports.
+- **Cleanup** (owner: periodic): 14 finished worktrees, 8 merged branches, 4 old target dirs and scratch builds
+  removed (~19 GB); their `runs/` kept under `runs/archive/<branch>/`.
+- Started: SBML Level 2 reader (+ `Infinity` bounds in `Problem::from_json`), `rest_settle` (anderson, newton).

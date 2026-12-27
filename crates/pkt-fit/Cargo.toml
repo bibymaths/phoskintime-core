@@ -14,6 +14,8 @@ pkt-problem = { path = "../pkt-problem" }
 pkt-trf = { path = "../pkt-trf" }
 basin = { version = "4.2", default-features = false, features = ["faer"] }
 web-time = "1"
+# the start designs: the same bits on every platform (already in the tree)
+libm = "0.2"
 faer = { version = "0.24", default-features = false, features = ["std", "linalg"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 

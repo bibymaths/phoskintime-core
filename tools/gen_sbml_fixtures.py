@@ -159,6 +159,30 @@ def refusals(base: Path) -> list[dict]:
         m = m.replace('<parameter id="k" value="1.5" constant="true"/>', '<parameter id="k" value="1.5" constant="false"/>')
         (folder / "model.xml").write_text(m.replace("<listOfReactions>", rule + "<listOfReactions>"))
 
+    def sized_species(folder):
+        # c's size from an initial assignment, B a boundary species in it: B's initial value is derived from c, and
+        # an override of B would be overwritten by that derivation
+        m = (folder / "model.xml").read_text()
+        b = ('<species id="B" compartment="c" initialAmount="2" hasOnlySubstanceUnits="false" '
+             'boundaryCondition="true" constant="false"/>')
+        ia = ('<listOfInitialAssignments><initialAssignment symbol="c"><math xmlns="http://www.w3.org/1998/Math/'
+              'MathML"><cn>2</cn></math></initialAssignment></listOfInitialAssignments>')
+        m = m.replace("</listOfSpecies>", b + "</listOfSpecies>")
+        (folder / "model.xml").write_text(m.replace("<listOfReactions>", ia + "<listOfReactions>"))
+
+    def sized_species_condition(folder):
+        sized_species(folder)
+        t = folder / "conditions.tsv"
+        lines = t.read_text().splitlines()
+        t.write_text("\n".join([lines[0] + "\tB", lines[1] + "\t", lines[2] + "\t3"]) + "\n")
+
+    def sized_species_parameter(folder):
+        sized_species(folder)
+        with open(folder / "parameters.tsv", "a") as fh:
+            fh.write("B\tlin\t0\t10\t3\t0\t\t\n")
+
+    case("sized_compartment_species_in_condition", sized_species_condition)
+    case("sized_compartment_species_in_parameters", sized_species_parameter)
     case("short_estimate", short_estimate)
     case("condition_extra_field", condition_extra)
     case("nan_breakpoint", nan_breakpoint)

@@ -829,6 +829,7 @@ version = "0.1.0"
 dependencies = [
  "basin",
  "faer",
+ "libm",
  "pkt-kernels",
  "pkt-model",
  "pkt-problem",
@@ -880,6 +881,8 @@ name = "pkt-sbml"
 version = "0.1.0"
 dependencies = [
  "pkt-model",
+ "pkt-problem",
+ "pkt-sim",
  "roxmltree",
  "serde_json",
 ]
@@ -900,6 +903,16 @@ version = "0.1.0"
 dependencies = [
  "faer",
  "serde_json",
+]
+
+[[package]]
+name = "pkt-wasm"
+version = "0.1.0"
+dependencies = [
+ "pkt-kernels",
+ "pkt-sim",
+ "serde_json",
+ "wasm-bindgen",
 ]
 
 [[package]]

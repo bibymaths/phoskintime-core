@@ -15,6 +15,8 @@ use crate::{sha256_hex, unsupported, Error, FORMAT};
 pub struct Read {
     pub model: J,
     pub compartments: Vec<String>,
+    /// Species whose initial value is derived from a compartment size that an initial assignment sets.
+    pub from_size: Vec<String>,
 }
 
 fn core_ns(ns: &str) -> bool {
@@ -113,29 +115,6 @@ pub fn universal_newlines(text: &str) -> String {
     } else {
         text.to_string()
     }
-}
-
-/// The namespace of the writer's model annotation.
-pub(crate) const ANNOTATION: &str = "urn:phoskintime-core:model:1";
-
-/// The fields SBML has no place for, which [`crate::write`] keeps in a model annotation: `source`, `observables`,
-/// `breakpoints`, `state_order`, `steady_state`. A document without the annotation is read as before (the
-/// Python exporter ignores it).
-fn restore(m: Node, model: &mut J) -> Result<(), Error> {
-    let Some(a) = child(m, "annotation") else { return Ok(()) };
-    let ours = |c: &Node| c.is_element() && c.tag_name().name() == "core" && c.tag_name().namespace() == Some(ANNOTATION);
-    let Some(core) = a.children().find(ours) else { return Ok(()) };
-    let text: String = core.children().filter(|c| c.is_text()).filter_map(|c| c.text()).collect();
-    let J::Obj(kv) = crate::json::parse(&text).map_err(|e| Error::Invalid(format!("model annotation: {e}")))? else {
-        return Err(Error::Invalid("model annotation: not an object".into()));
-    };
-    for (k, v) in kv {
-        if !matches!(k.as_str(), "source" | "observables" | "breakpoints" | "state_order" | "steady_state") {
-            return Err(Error::Invalid(format!("model annotation: unknown field '{k}'")));
-        }
-        model.set(&k, v);
-    }
-    Ok(())
 }
 
 /// The core model of an SBML document's text (as Python reads the file: universal newlines).
@@ -276,6 +255,14 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
         }
     }
 
+    // A compartment whose size an initial assignment sets (an assignment or rate rule and events are refused): the
+    // size attribute is not its size, which is the compartment's symbol from the start on. Conversions between
+    // amounts and concentrations of its species are written with that symbol.
+    let ia_symbols: HashSet<&str> =
+        items(m, "listOfInitialAssignments", &["initialAssignment"]).iter().filter_map(|ia| attr(*ia, "symbol")).collect();
+    let mut from_size: Vec<J> = vec![]; // initial assignments for species initial values that need the compartment
+    let mut per_size: HashMap<String, String> = HashMap::new(); // concentration species of such a compartment -> it
+
     // 1 / compartment size of a concentration species' rates, else 1
     let mut species_scale: HashMap<String, f64> = HashMap::new();
     let mut species_kind: HashMap<String, bool> = HashMap::new(); // boundary or constant
@@ -287,17 +274,48 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
         let comp = req(s, "compartment", sid)?;
         let size = sizes.get(comp).copied().unwrap_or(f64::NAN);
         let amount_only = req_bool(s, "hasOnlySubstanceUnits", sid)?;
+        let live = sizes.contains_key(comp) && ia_symbols.contains(comp);
+        let by_size = |op: &str, v: f64| (!v.is_nan()).then(|| J::Arr(vec![J::s(op), J::Float(v), J::s(comp)]));
+        let mut converted = None; // the initial value as an expression of the compartment's symbol
         let init = if let Some(amount) = opt_double(s, "initialAmount", sid)? {
-            if amount_only { amount } else { div(amount, size, sid)? }
+            if amount_only {
+                amount
+            } else if live {
+                converted = by_size("/", amount);
+                f64::NAN
+            } else {
+                div(amount, size, sid)?
+            }
         } else if let Some(conc) = opt_double(s, "initialConcentration", sid)? {
-            if amount_only { conc * size } else { conc }
+            if !amount_only {
+                conc
+            } else if live {
+                converted = by_size("*", conc);
+                f64::NAN
+            } else {
+                conc * size
+            }
         } else {
             f64::NAN
         };
-        species_scale.insert(sid.to_string(), if amount_only { 1.0 } else { div(1.0, size, sid)? });
-        if !amount_only && size.is_nan() {
-            return Err(unsupported("concentration species in a compartment without size", sid));
+        if let Some(math) = converted {
+            if !ia_symbols.contains(sid) && !rules_assign.contains_key(sid) {
+                from_size.push(J::obj(vec![("target", J::s(sid)), ("math", math)]));
+            }
         }
+        let scale = if amount_only {
+            1.0
+        } else if live {
+            per_size.insert(sid.to_string(), comp.to_string());
+            1.0
+        } else {
+            let scale = div(1.0, size, sid)?;
+            if size.is_nan() {
+                return Err(unsupported("concentration species in a compartment without size", sid));
+            }
+            scale
+        };
+        species_scale.insert(sid.to_string(), scale);
         let boundary = req_bool(s, "boundaryCondition", sid)?;
         let constant = req_bool(s, "constant", sid)?;
         species_kind.insert(sid.to_string(), boundary || constant);
@@ -317,6 +335,8 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
         }
     }
 
+    let mut reaction_ids: HashSet<String> =
+        items(m, "listOfReactions", &["reaction"]).iter().filter_map(|r| attr(*r, "id")).map(String::from).collect();
     let mut reactions = vec![];
     for r in items(m, "listOfReactions", &["reaction"]) {
         let rid = req(r, "id", "reaction")?;
@@ -363,6 +383,7 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
             }
         }
         let mut terms = vec![];
+        let mut divided: Vec<(&str, Vec<J>)> = vec![]; // compartment, the terms whose rate is divided by it
         for sp in &stoich_keys {
             let st = stoich[sp];
             if st == 0.0 {
@@ -377,9 +398,30 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
             if rules_rate.contains_key(sp) || rules_assign.contains_key(sp) {
                 return Err(unsupported("species changed by a reaction and a rule", sp));
             }
-            terms.push(J::Arr(vec![J::s(sp), J::Float(st * species_scale[sp])]));
+            let term = J::Arr(vec![J::s(sp), J::Float(st * species_scale[sp])]);
+            match per_size.get(sp) {
+                None => terms.push(term),
+                Some(comp) => match divided.iter_mut().find(|d| d.0 == comp) {
+                    Some(d) => d.1.push(term),
+                    None => divided.push((comp, vec![term])),
+                },
+            }
         }
-        reactions.push(J::obj(vec![("id", J::s(rid)), ("rate", rate), ("stoichiometry", J::Arr(terms))]));
+        reactions.push(J::obj(vec![("id", J::s(rid)), ("rate", rate.clone()), ("stoichiometry", J::Arr(terms))]));
+        for (comp, moved) in divided {
+            let mut new = format!("{rid}__per_{comp}");
+            while reaction_ids.contains(&new)
+                || constants.vals.contains_key(&new)
+                || discrete.vals.contains_key(&new)
+                || states.iter().any(|s| s.0 == new)
+                || rules_assign.contains_key(&new)
+            {
+                new.push('_');
+            }
+            reaction_ids.insert(new.clone());
+            let per = J::Arr(vec![J::s("/"), rate.clone(), J::s(comp)]);
+            reactions.push(J::obj(vec![("id", J::s(&new)), ("rate", per), ("stoichiometry", J::Arr(moved))]));
+        }
     }
 
     let assignments: Vec<J> =
@@ -391,6 +433,8 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
         let e = expr(ia, &format!("initial assignment {tgt}"), &none, &functions)?;
         initial_assignments.push(J::obj(vec![("target", J::s(tgt)), ("math", e)]));
     }
+    let derived = from_size.iter().filter_map(|a| a.get("target").and_then(|t| t.as_str()).map(String::from)).collect();
+    initial_assignments.extend(from_size);
 
     for ev in &events {
         for a in ev.get("assignments").and_then(|a| a.as_arr()).into_iter().flatten() {
@@ -429,8 +473,6 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
         ("observables", J::Arr(vec![])),
         ("breakpoints", J::Arr(found.into_iter().map(J::Float).collect())),
     ]);
-    let mut model = model;
-    restore(m, &mut model)?;
     validate(&model)?;
-    Ok(Read { model, compartments })
+    Ok(Read { model, compartments, from_size: derived })
 }

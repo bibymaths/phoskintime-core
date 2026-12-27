@@ -532,15 +532,21 @@ def test_load_petab_refuses_a_v1_table_without_scales(tmp_path):
 
 def test_start_values_as_sbmlsims_signature(problem):
     """sbmlsim's start_values(size, algorithm=LEAST_SQUARE, sampling=LOGUNIFORM_LHS, seed=None): START is every run
-    at the start values, another algorithm None per run; the random designs, the default included, are refused."""
+    at the start values, another algorithm None per run; the random designs (the core's own streams) are inside the
+    bounds and repeat with their seed."""
     starts = problem.start_values(3, OptimizationAlgorithmType.LEAST_SQUARE, SamplingType.START, seed=1)
     assert isinstance(starts, list) and [v.tolist() for v in starts] == [[0.5, 0.5, 2.5]] * 3
     assert [v.tolist() for v in problem.start_values(2, sampling=SamplingType.START)] == [[0.5, 0.5, 2.5]] * 2
     assert problem.start_values(3, OptimizationAlgorithmType.DIFFERENTIAL_EVOLUTION) == [None] * 3
-    for call in (lambda: problem.start_values(3), lambda: problem.start_values(3, seed=1),
-                 lambda: problem.start_values(3, sampling=SamplingType.UNIFORM, seed=1)):
-        with pytest.raises(_core.UnsupportedError, match="start sampling (loguniform_lhs|uniform) "):
-            call()
+    lower, upper = problem.bounds
+    for sampling in (SamplingType.LOGUNIFORM_LHS, SamplingType.LOGUNIFORM, SamplingType.UNIFORM,
+                     SamplingType.UNIFORM_LHS):
+        a, b = (np.array(problem.start_values(20, sampling=sampling, seed=7)) for _ in range(2))
+        assert a.shape == (20, 3) and a.tobytes() == b.tobytes()
+        assert (a >= lower).all() and (a <= upper).all()
+    assert np.array(problem.start_values(20, seed=7)).tobytes() == np.array(
+        problem.start_values(20, sampling=SamplingType.LOGUNIFORM_LHS, seed=7)).tobytes()
+    assert len(problem.start_values(3)) == 3  # no seed: one is drawn, as sbmlsim
     with pytest.raises(_core.InputError, match="the sampling is the third argument"):
         problem.start_values(3, SamplingType.START)  # positional: the second argument is the algorithm
     with pytest.raises(ValueError, match="non-negative integer"):

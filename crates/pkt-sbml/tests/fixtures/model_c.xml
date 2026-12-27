@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <!-- invented: compartment sizes set by initial assignments (c = v0/50 = 2, e = 10) beside a plain one (d = 4) -->
+  <model id="sized">
+    <listOfCompartments>
+      <compartment id="c" size="5.4" constant="true"/>
+      <compartment id="d" size="4" constant="true"/>
+      <compartment id="e" constant="false"/>
+    </listOfCompartments>
+    <listOfSpecies>
+      <species id="S" compartment="c" initialAmount="1" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/>
+      <species id="P" compartment="c" initialConcentration="1.5" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/>
+      <species id="Q" compartment="c" initialConcentration="3" hasOnlySubstanceUnits="true" boundaryCondition="false" constant="false"/>
+      <species id="W" compartment="d" initialAmount="8" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/>
+      <species id="U" compartment="e" initialAmount="5" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/>
+      <species id="B" compartment="c" initialAmount="4" hasOnlySubstanceUnits="false" boundaryCondition="true" constant="false"/>
+      <species id="X" compartment="c" initialAmount="7" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/>
+      <species id="R" compartment="c" initialAmount="6" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/>
+      <species id="Z" compartment="c" initialAmount="2" hasOnlySubstanceUnits="false" boundaryCondition="true" constant="false"/>
+    </listOfSpecies>
+    <listOfParameters>
+      <parameter id="v0" value="100" constant="true"/>
+      <parameter id="k" value="0.5" constant="true"/>
+    </listOfParameters>
+    <listOfInitialAssignments>
+      <initialAssignment symbol="c"><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><divide/><ci>v0</ci><cn>50</cn></apply></math></initialAssignment>
+      <initialAssignment symbol="e"><math xmlns="http://www.w3.org/1998/Math/MathML"><cn>10</cn></math></initialAssignment>
+      <initialAssignment symbol="X"><math xmlns="http://www.w3.org/1998/Math/MathML"><cn>9</cn></math></initialAssignment>
+    </listOfInitialAssignments>
+    <listOfRules>
+      <rateRule variable="R"><math xmlns="http://www.w3.org/1998/Math/MathML"><ci>k</ci></math></rateRule>
+    </listOfRules>
+    <listOfReactions>
+      <reaction id="r1" reversible="false">
+        <listOfReactants><speciesReference species="S" stoichiometry="1" constant="true"/></listOfReactants>
+        <listOfProducts><speciesReference species="P" stoichiometry="1" constant="true"/><speciesReference species="W" stoichiometry="1" constant="true"/><speciesReference species="Q" stoichiometry="1" constant="true"/><speciesReference species="U" stoichiometry="2" constant="true"/></listOfProducts>
+        <kineticLaw><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><times/><ci>c</ci><ci>k</ci><ci>S</ci></apply></math></kineticLaw>
+      </reaction>
+      <reaction id="r1__per_c" reversible="false">
+        <listOfReactants><speciesReference species="W" stoichiometry="1" constant="true"/></listOfReactants>
+        <kineticLaw><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><times/><ci>k</ci><ci>W</ci></apply></math></kineticLaw>
+      </reaction>
+    </listOfReactions>
+    <listOfEvents>
+      <event id="on" useValuesFromTriggerTime="true">
+        <trigger initialValue="true" persistent="true"><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><geq/><csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/time">t</csymbol><cn>5</cn></apply></math></trigger>
+        <listOfEventAssignments><eventAssignment variable="Z"><math xmlns="http://www.w3.org/1998/Math/MathML"><cn>1</cn></math></eventAssignment></listOfEventAssignments>
+      </event>
+    </listOfEvents>
+  </model>
+</sbml>

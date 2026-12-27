@@ -180,6 +180,10 @@ def from_petab(petab_dir: str | Path) -> dict:
     # compartment sizes are folded into the rates at import (1 / V of concentration species): not settable
     doc = read_document(sbml)[0]  # held: the model belongs to the document
     compartments = {c.getId() for c in doc.getModel().getListOfCompartments()}
+    # species whose initial value the reader derived from a compartment size set by an initial assignment: a value
+    # given to one here would be overwritten by that derivation
+    assigned = {ia.getSymbol() for ia in doc.getModel().getListOfInitialAssignments()}
+    from_size = {a["target"] for a in model["initial_assignments"]} - assigned
     del doc
 
     # conditions: numeric values of model constants (not of species, not naming parameters)
@@ -234,6 +238,9 @@ def from_petab(petab_dir: str | Path) -> dict:
             raise Unsupported("a parameter of the table that a condition also sets", pid)
         if pid in model_ids and pid not in const_ids:
             raise Unsupported("an estimated or tabled parameter that is not a constant of the model", pid)
+        if pid in from_size:
+            raise Unsupported("a parameter of the table that is a species of a compartment sized by an initial "
+                              "assignment (not yet)", pid)
         if pid not in model_ids:
             # a parameter of the observables or the noise only: a constant of the problem's model
             model["constants"].append({"id": pid, "value": p["nominal"]})
@@ -252,6 +259,9 @@ def from_petab(petab_dir: str | Path) -> dict:
                 raise Unsupported(f"condition {cid_!r} sets the initial value of species {k!r} (not yet)")
             if k not in const_ids:
                 raise Unsupported(f"condition {cid_!r} sets {k!r}, which is not a constant of the model")
+            if k in from_size:
+                raise Unsupported(f"condition {cid_!r} sets species {k!r} of a compartment sized by an initial "
+                                  "assignment (not yet)")
 
     # observables
     obs_rows = _tsv(d / pr["observable_files"][0])

@@ -1,5 +1,6 @@
-//! Native import of SBML and PEtab v1 into phoskintime-core's JSON formats (`phoskintime-core-model/1`,
-//! `phoskintime-core-problem/1`), without Python or libsbml.
+//! Native import of SBML and PEtab (v1 and v2) into phoskintime-core's JSON formats (`phoskintime-core-model/1`,
+//! `phoskintime-core-problem/1`), without Python or libsbml, and the SBML writer for a core model ([`mod@write`]):
+//! it writes what SBML holds and lists the fields it left out.
 //!
 //! The reference is the package's Python exporter (`python/phoskintime_core/sbml_import.py`, `petab_import.py`,
 //! which read through libsbml): for the documents PhosKinTime writes, [`petab_json`] gives the same bytes as
@@ -9,8 +10,9 @@
 //! PEtab formulas, chained comparisons). It reads the document's structure; libsbml's full validation of a
 //! document is not repeated here (the Python exporter remains the path for that).
 //!
-//! Modules: [`json`] (Python's `json.dumps` byte for byte), `expr` (the AST and its translation), `mathml`,
-//! `l3` (PEtab formulas: SBML's Level 3 infix syntax as libsbml parses it), `sbml`, `petab`.
+//! Modules: [`json`] (Python's `json.dumps` byte for byte), [`mod@write`] (core model to SBML L3V2), `expr` (the AST and its translation), `mathml`,
+//! `l3` (PEtab formulas: SBML's Level 3 infix syntax as libsbml parses it), `sbml`, `petab` (v1; v2 in `petab::v2`,
+//! whose module docs state how v2 is read and what is refused).
 
 pub mod json;
 pub mod write;
@@ -66,8 +68,9 @@ pub fn from_sbml_file(path: &std::path::Path) -> Result<J, Error> {
     from_sbml(&sbml::universal_newlines(&text))
 }
 
-/// The core problem (`phoskintime-core-problem/1`) of a PEtab v1 directory, as the Python exporter's
-/// `from_petab(petab_dir)` makes it (`petab_dir` is recorded as given, as Python's `str(Path(petab_dir))`).
+/// The core problem (`phoskintime-core-problem/1`) of a PEtab directory: v1 as the Python exporter's
+/// `from_petab(petab_dir)` makes it, v2 (`format_version: 2.0.0`) in the same format (`petab_dir` is recorded as
+/// given, as Python's `str(Path(petab_dir))`).
 pub fn from_petab(petab_dir: &str) -> Result<J, Error> {
     petab::from_petab(petab_dir)
 }

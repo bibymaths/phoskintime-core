@@ -1,0 +1,113 @@
+{
+ "gate": "ACCEPTANCE R: A2 wasm engine, first increment",
+ "command": "python3 gates/a2_wasm_parity.py --draws <G1 work dir> --conformance <jobs dir>",
+ "tolerance": {
+  "rel_of_max": 1e-06,
+  "abs": 1e-10,
+  "rule": "max_t |wasm - native| <= rel_of_max * max_t |native| + abs"
+ },
+ "node": "v26.2.0",
+ "git_head": "93b0e1df2dc8f143cbdc6c743a7b0c28a370643a",
+ "loadavg_at_start": [
+  17.2255859375,
+  14.61083984375,
+  11.8994140625
+ ],
+ "native_binary_sha256": "fd56ecdd8609404642d0a87654042a010c605917e8bcb0776fcc659a0c7c5694",
+ "wasm": {
+  "simd128": {
+   "sha256": "3944c861672c62bfc6320405f50cf217c11dd6e9cab8a93ef07287752689a073",
+   "bytes": 3676451
+  },
+  "scalar": {
+   "sha256": "ea68c6226377bd36324a4d2c524fa61171758ed9f17e50c0d136bf8377d557b8",
+   "bytes": 3773137
+  }
+ },
+ "jobs": [
+  {
+   "set": "draws",
+   "name": "methylation_chain",
+   "lanes": 2,
+   "isa": {
+    "native": "portable",
+    "portable": "portable",
+    "simd128": "simd128 (f64x2)",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 112817,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 4.374329775132206e-07,
+     "worst": "draw070 selection 1039"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 112817,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 4.374329775132206e-07,
+     "worst": "draw070 selection 1039"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 1285842.4529149197
+    },
+    "portable": {
+     "process_ms": 1223386.6662529763
+    },
+    "simd128": {
+     "process_ms": 1653049.3245138787,
+     "load_ms": 79.939056,
+     "compile_ms": 3991.7443320000007,
+     "simulate_ms": 1648548.4838379999
+    },
+    "scalar": {
+     "process_ms": 1575951.2255040463,
+     "load_ms": 136.14710200000002,
+     "compile_ms": 3777.8211929999998,
+     "simulate_ms": 1571564.506604
+    }
+   },
+   "ok": true
+  }
+ ],
+ "job_counts": {
+  "draws": 1
+ },
+ "skipped": [],
+ "engines_side_by_side": true,
+ "worst_of_bound": {
+  "simd128": 4.374329775132206e-07,
+  "scalar": 4.374329775132206e-07
+ },
+ "bits_equal_jobs": {
+  "simd128_vs_scalar": "1/1",
+  "native_vs_portable": "1/1",
+  "simd128_vs_portable": "0/1",
+  "scalar_vs_portable": "0/1"
+ },
+ "total_process_ms": {
+  "native lanes 2": 1285842.5,
+  "portable lanes 2": 1223386.7,
+  "simd128 lanes 2": 1653049.3,
+  "scalar lanes 2": 1575951.2
+ },
+ "total_wasm_simulate_ms": {
+  "simd128 lanes 2": 1648548.5,
+  "scalar lanes 2": 1571564.5
+ },
+ "status": "pass"
+}

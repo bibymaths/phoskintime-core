@@ -470,3 +470,108 @@ problem's nominal parameters.
   collection requires the two to be the same problem).
 - Wall time of one objective-and-gradient evaluation in the core and of the reference's simulations: reported as
   measured, not gated.
+- **PEtab v2 import** (`pkt-sbml`, `format_version: 2.0.0`; for R-PB), fixed before code:
+  - E: the v2 route reads every v2 problem of the collection, and every v1 problem converted by the `petab` 0.11
+    library's own converter (`petab.v2.petab1to2`), or refuses it with a named unsupported feature (counted).
+  - N: for each problem with both, the core's v2 import and its v1 import give the same negative log-likelihood and
+    gradient at the nominal parameters (G2's rules, on each version's parameter scales mapped to each other); for
+    the converted problems likewise against their v1 source.
+  - E: every v1 import is unchanged (the reader's output hash on every Test Suite case, fixture and benchmark v1
+    problem before and after).
+  - Then R-PB is run on the v2 problems through this route.
+- 2026-12-27, R-PB, **owner decision** after the first (unreviewed) run, written before the rerun: the reference
+  gradient is libroadrunner 2.12's forward sensitivities (CVODES, `timeSeriesSensitivities`) at rtol = atol = 1e-12,
+  carried through the problem's observable, noise and prior formulas by their exact derivatives (parsed by the
+  `petab` library), on the parameters' scales. Observable and noise parameters enter only those formulas and are
+  differentiated exactly there. A component libroadrunner gives no sensitivity for (for example a parameter that
+  only sets a species' initial value through a condition) is taken from the converged central difference of G2's
+  rule, recorded as such; one that does not converge either fails the check. The check itself is unchanged (G2's
+  Jacobian rule applied to the gradient as one column). Guard for the reference: on every problem where the
+  central difference converges, the sensitivity gradient and the central difference agree under the same rule; a
+  disagreement makes that problem `not tested` (reference inconsistent), not `verified`. The central difference is
+  kept in the result file for information. The first run's counts are not cited (run before review).
+- 2026-12-27, G1 steady_state_all, **owner approval**: the outer rest-state loop (`rest_state_settled`: initial
+  assignments evaluated again from each rest state) gets a faster method, written before code and measurement; no
+  tolerance changes:
+  - Option `rest_settle`: `fixed_point` (today's loop, PhosKinTime's rule, kept bit for bit), `anderson` (Anderson
+    acceleration of the same fixed point) and `newton` (Newton on the combined system f(y; c(y)) = 0, c the initial
+    assignments to constants, Jacobian J_y + J_c dc/dy). The default is chosen by the G1 rerun below and recorded.
+  - Acceptance of a rest state unchanged for every method: the residual at the state's own initial assignments
+    within `tol` (with the rounding floor of `a3855a6`), states >= -tol, a stable Jacobian, the same reports.
+  - Tests first: an invented model whose fixed point contracts slowly (factor 0.95 per round) that `fixed_point`
+    does not settle in 50 rounds and the new methods do; on every invented model where `fixed_point` settles, the new
+    methods reach a state within the rest state's precision (`1e-4 tol + 1e-12 |y|`) of it; `fixed_point` bits
+    unchanged (`golden_bits`, the newton_paths hashes).
+  - Then G1 steady_state_all is rerun in full with the new default; the run on `9a30169` stays recorded.
+- **SBML Level 2 reader** (`pkt-sbml`, Levels 2 versions 1-5 into the same core model; for R-PB), fixed before code:
+  - E: every Level 3 input reads exactly as before (the reader's output hash on every SBML Test Suite 3.5.0 L3
+    file, fixture, and the benchmark problems' L3 models); Level 2 inputs, refused today, are new.
+  - N: every Test Suite case with an L2 file that the reader takes: trajectories of the core model against
+    libroadrunner on that L2 file at G1's rule, on the variables the case's settings list (the suite's rule, as
+    R-X1); the same case's L2 and L3 files give the same core model where both are read (canonical comparison, ids
+    and math equal), else the difference is listed.
+  - Refusals name the L2 feature (counted); never a silently wrong model.
+  - Then R-PB is run on every benchmark problem whose model is L2, through this route, v1 and v2.
+- 2026-12-27, **owner decision**: platform-independent bits. Every `f64` transcendental call outside the tapes
+  (`powf`, `exp`, `ln`, `log10`, `log2`, `exp_m1`, `ln_1p`, `cbrt`, trigonometric and hyperbolic functions) in
+  pkt-sim, pkt-fit, pkt-trf, pkt-problem, pkt-linalg and pkt-kernels goes through the `libm` crate (as the tapes
+  already do); `powi` stays (the same multiplication sequence on every target), `sqrt` is exact. Written before code:
+  - E: the wasm builds (simd128 and scalar) equal the native portable build bit for bit on the G1 conformance
+    cases and every G1 default-start draw (`gates/a2_wasm_parity.py`, now with the bit rule as a check); native
+    default equals native portable (G5's rule).
+  - E: a lint test fails the build on any such call outside `libm` in those crates.
+  - The golden hashes change once, in one commit with this change alone, regenerated and listed; then G1 (all
+    three), G2, G3, G4 and G5 are rerun on the new binary; earlier results stay recorded and are superseded.
+  - Wall time of a pinned whole fit and of the G1 default-start batched run, before and after: reported as
+    measured (an owner decision for reproducibility, not a speed change; the 2% rule does not decide it).
+- 2026-12-27, B5 robust losses, **owner decision** after the first run (whose sbmlsim comparison is recorded as an
+  invalid check, not a pass): sbmlsim 0.84 applies a loss only to its least-squares objective (under likelihood and
+  posterior the loss has no effect). The check becomes: at the same θ, the core's cost with the loss on its data
+  rows equals sbmlsim's least-squares cost with the same loss and `f_scale`, within 1e-6 relative, on the G2 data
+  sets, for `linear`, `soft_l1`, `huber`, `cauchy`, `arctan` and two `f_scale` values. The SciPy comparison stays as
+  written (169 of 176 in the first run: fail).
+- 2026-12-27, B5 least-squares loss check, **owner decision** (after its run): sbmlsim's least-squares objective
+  uses raw residuals (measurement − simulation) while the core divides by σ; the comparison sets every observable's
+  σ to 1 on the core's side, so both sides apply the loss to the same residuals. The comparison with the imported σ
+  stays in the result file for information. Cells sbmlsim cannot produce (`huber`; `f_scale` other than 1) are
+  `not run` (no reference); the SciPy comparison covers them.
+- 2026-12-27, **owner decisions** after the review of the R-PB harness (they replace the forward-sensitivity
+  decision of `39a748a`, whose reference the review found unreliable: difference-quotient right-hand side, initial
+  assignment dependence ignored), written before any rerun:
+  - **Priors, one method (owner: the objective may change; no option):** the PEtab specification as the `petab`
+    0.11 library implements it (`petab.v1.priors`): a normal (and Laplace) prior truncated to the parameter's bounds
+    (its normalising term included), a prior on the parameter scale of a log-scaled parameter as the density of the
+    linear value (the change-of-variables term), a uniform prior on its interval clipped to the bounds, priors only
+    on estimated parameters. Checks: every prior type and scale against `petab.v1.priors` at 1e-12 relative on
+    invented parameters (value and gradient); on PhosKinTime's problems (normal and uniform, linear scale) the
+    residuals, Jacobians and every fit output stay bit for bit, and the negative log-likelihood changes by exactly
+    the computed constant; G2's objective comparison with v0.7.4 is then made after subtracting that constant.
+  - **R-PB reference gradient:** AMICI (BSD-3) in its own test-only environment (`.ref-env-amici`, never a
+    dependency), forward sensitivities of its own symbolic model, at rtol = atol = 1e-12 (and at 1e-10, the two
+    agreeing under G2's Jacobian rule as its convergence check), through AMICI's PEtab objective. libroadrunner
+    stays the reference for simulations and the likelihood.
+  - **R-PB gradient point:** the gradient is judged at a seeded point: each estimated parameter shifted by a draw
+    uniform in [-0.3, 0.3] on its scale (seed fixed in the harness and recorded), clipped to its bounds; the same
+    point for core and reference. At the nominal parameters, where the gradient is a cancellation residue near the
+    optimum, it is reported for information only. Guard: where the converged central difference exists at the
+    seeded point, it agrees with AMICI under the same rule, else the problem is `not tested` (reference
+    inconsistent).
+- 2026-12-27, **owner request**: SBML **every level and version** in `pkt-sbml`, reader and writer: Level 1 versions
+  1-2, Level 2 versions 1-5, Level 3 versions 1-2 (core), each by the official specification document of that level
+  and version (sbml.org); extends the Level 2 reader bullet above and X1 (whose Level 3 results stay). Fixed before
+  code:
+  - Reader, every level/version: as the Level 2 reader bullet — Level 3 output byte-identical before and after (E);
+    every Test Suite 3.5.0 file of that level/version the reader takes against libroadrunner at G1's rule on the
+    case's listed variables (N); for one case read at several levels/versions, the core models equal (canonical) or
+    each difference listed with its cause; anything else refused with a named feature, counts by level/version.
+  - Writer, every level/version (`pkt_sbml::write` with a target level/version; the default stays Level 3 version 2
+    as X1, bit for bit): a model the target cannot express (e.g. events, initial assignments, function definitions
+    or delays in Level 1; initial assignments, constraints in Level 2 version 1) is refused with a named feature —
+    never a lossy or approximate file. For every Test Suite case read and every fixture: (E) the written file
+    validates with libSBML at its level/version with 0 errors (consistency checks on, as X1); (E) reading it back
+    gives the same core model (canonical); (N) libroadrunner on the written file against the core at G1's rule on
+    the listed variables; counts written/refused by level/version and feature.
+  - Level 1 spellings (`specie`, `specieReference`, infix formulas, its predefined rate-law names) by its
+    specification; MathML ↔ infix through one parser tested on every Level 1 Test Suite formula.
+  - Checks in `gates/` scripts with the reference environment (`.ref-env-074`, libSBML 5.22, libroadrunner 2.12);
+    result files carry ids, counts and fractions only.
