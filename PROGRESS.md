@@ -565,6 +565,18 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
   - Not for this workload (measured or structural): polar / Newton-Schulz SVD (TRF needs the small singular
     values for its rank cut-off); randomized or top-k SVD (TRF needs all of them); two-stage bidiagonalisation
     (pays at n in the thousands; 61 x 61 is 30 KB). After the faer switch the SVD is 10.8% of a k1s10 fit.
+  - Measured 2026-12-27 on invented problems (`bench/synth_problem.py`, seed 1; `bench/README.md`; branch
+    `scale-synth`), one CPU, median of 3, KenCarp5 + ptrf defaults. One fit start (full, from the seeded x0):
+    28 x 60: 0.08 s (16 Jacobians); 152 x 300: 3.4 s (31); 495 x 800: 31.9 s (24); 1493 x 1500: 328 s (25), all
+    converged; peak RSS 17 / 41 / 195 / 807 MiB. Per iteration at 1493 x 1500: Jacobian 2.8 s (295 colours, 37
+    sweeps of 8), TRF factorisation 10.4 s (`bench_factor --jac` on the real 8706 x 1500 Jacobian: staircase QR
+    6.7 s + SVD of R 3.7 s), residual 0.065 s; setup 2.5 s (1.6 s without the JIT). The factorisation is ~76% of
+    the 495 x 800 and 1493 x 1500 fits (O(m n^2): 69 ms, 1.5 s, 10.4 s), the Jacobian ~21% (O(states x colours)),
+    so the iterative TRF subproblem is the item with the measured weight. Not in the list: `Compiled::new` seeds
+    every input register per block in its forward tapes (`jvp`: 1499 calls x ~7.5k SipHash inserts, half the
+    load's instructions at 1493 states, quadratic); a 204-state SCC at 495 states triples the colours (422 vs
+    138) and the Jacobian (2.0 s vs 0.3 s); the sparse LU of a 131-state block is ~18% of the Jacobian's
+    instructions; W = 16 takes 5.0 s against 2.8 s at W = 8 at 1493 states (the slot rule picks 8 there).
 - Owner direction 2026-12-24: everything in Rust/AVX2/SIMD/wasm wherever possible, now. Order by the sizes in
   `docs/INTEGRATION.md`. Cheap engine items first:
   - ~~Morris / Sobol~~ (done; FAST, groups, optimal trajectories not yet);
