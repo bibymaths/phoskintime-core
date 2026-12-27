@@ -530,3 +530,8 @@ problem's nominal parameters.
   rows equals sbmlsim's least-squares cost with the same loss and `f_scale`, within 1e-6 relative, on the G2 data
   sets, for `linear`, `soft_l1`, `huber`, `cauchy`, `arctan` and two `f_scale` values. The SciPy comparison stays as
   written (169 of 176 in the first run: fail).
+- 2026-12-27, B5 least-squares loss check, **owner decision** (after its run): sbmlsim's least-squares objective
+  uses raw residuals (measurement − simulation) while the core divides by σ; the comparison sets every observable's
+  σ to 1 on the core's side, so both sides apply the loss to the same residuals. The comparison with the imported σ
+  stays in the result file for information. Cells sbmlsim cannot produce (`huber`; `f_scale` other than 1) are
+  `not run` (no reference); the SciPy comparison covers them.
