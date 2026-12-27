@@ -5,8 +5,8 @@
 use crate::common::{matrix, py_err, Real1, SimArgs};
 use numpy::{IntoPyArray, PyArray1, PyArray2};
 use pkt_sbml::json::{dumps, J};
-use pktcore::{Compiled, CoreError, Model, SimOptions};
-use pyo3::exceptions::PyTypeError;
+use pktcore::{Compiled, CoreError, Model, SimOptions, StepControl};
+use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 use std::collections::HashMap;
@@ -272,8 +272,10 @@ impl PyModel {
     /// values and the states' initial assignments, the other initial assignments are evaluated from it, and a
     /// steady-state start of the model is not run. `rtol`, `atol`, `method`, `max_steps` default to the core's
     /// simulation defaults (`SimOptions`: SDIRK4, rtol 1e-8, atol 1e-10), not to the fit's as `Problem` does.
+    /// `step_control` (`per_lane` or `shared`) is how a batch of sets shares steps in the core; this call runs one
+    /// set, for which both give the same bits.
     #[pyo3(signature = (times, *, constants=None, changes=Vec::new(), y0=None, selections=None, t0=0.0, rtol=None,
-                        atol=None, method=None, max_steps=None))]
+                        atol=None, method=None, max_steps=None, step_control="per_lane"))]
     #[allow(clippy::too_many_arguments)]
     fn simulate<'py>(
         &self,
@@ -288,7 +290,12 @@ impl PyModel {
         atol: Option<f64>,
         method: Option<String>,
         max_steps: Option<usize>,
+        step_control: &str,
     ) -> PyResult<Bound<'py, PyArray2<f64>>> {
+        let step_control = StepControl::from_name(step_control).ok_or_else(|| {
+            let names: Vec<&str> = StepControl::ALL.iter().map(|s| s.name()).collect();
+            PyValueError::new_err(format!("unknown step_control '{step_control}' (one of {})", names.join(", ")))
+        })?;
         let m = &self.loaded;
         let times = times.0;
         let sel = selections.unwrap_or_else(|| m.state_ids());
@@ -301,7 +308,7 @@ impl PyModel {
                 if let Some((i, v)) = times.iter().enumerate().find(|(_, v)| !v.is_finite()) {
                     return Err(input(format!("output time times[{i}] = {v} is not finite")));
                 }
-                let o = args.over(SimOptions { t0: finite(t0, "t0")?, ..SimOptions::default() })?;
+                let o = args.over(SimOptions { t0: finite(t0, "t0")?, step_control, ..SimOptions::default() })?;
                 // a run does not record the rates' registers: at an output time they are not the rates there
                 if let Some(n) = sel.iter().find(|n| n.starts_with("__d_")) {
                     return Err(input(format!("unknown selection '{n}': a simulation does not give rates (use rhs)")));

@@ -269,3 +269,26 @@ def test_from_sbml_extras():
         Model.from_sbml("<sbml")
     with pytest.raises(_core.UnsupportedError):
         Model.from_sbml('<sbml xmlns="http://www.sbml.org/sbml/level2" level="2" version="4"><model/></sbml>')
+
+
+def test_step_control(cli, tmp_path):
+    """One set: both step controls give its bits. A ``per_lane`` batch of different sets: every lane is its set
+    alone; a ``shared`` batch of four equal sets is that set too (a batch of different sets is not: its lanes share
+    steps, and ``Model`` runs one set)."""
+    name, doc, cases = next(c for c in _cases() if c[0] == "chain")
+    (tmp_path / "m.json").write_text(json.dumps(doc))
+    m = Model.from_json(json.dumps(doc))
+    for control, batch in (("per_lane", cases[:4]), ("shared", [dict(cases[3], name=f"e{k}") for k in range(4)])):
+        job = tmp_path / f"{control}.json"
+        job.write_text(json.dumps({"model": str(tmp_path / "m.json"), "lanes": 4, "step_control": control,
+                                   "cases": batch}))
+        out = run_json(cli, "run", job)
+        assert out["step_control"] == control
+        results = {r["name"]: r for r in out["results"]}
+        for c in batch:
+            kw = {"constants": c["constants"], "changes": c["changes"], "selections": c["selections"]}
+            y = m.simulate(c["times"], step_control=control, **kw)
+            assert hexes(y) == hexes(results[c["name"]]["values"]), (control, c["name"])
+            assert hexes(y) == hexes(m.simulate(c["times"], **kw))
+    with pytest.raises(ValueError, match="per_lane.*shared"):
+        m.simulate(TIMES, step_control="both")
