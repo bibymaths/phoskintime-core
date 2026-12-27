@@ -25,6 +25,18 @@ fn main() {
         let colours = p.compiled.direction_colours(&which).into_iter().max().map_or(0, |m| m + 1);
         let colour_secs = t1.elapsed().as_secs_f64();
         let w = p.jacobian_width();
+        if let Ok(dir) = std::env::var("SCALE_DUMP_JAC") {
+            // the least-squares Jacobian at the nominal x in bench_factor's `--jac` layout (u64 m, u64 n, m n f64
+            // row-major, m f64 residuals), little-endian
+            let o = pktcore::fit::FitOptions::default().sim;
+            let (e, j) = p.jacobian_auto(&p.x_nominal(), &o).unwrap();
+            let mut b: Vec<u8> = vec![];
+            b.extend((e.residuals.len() as u64).to_le_bytes());
+            b.extend((p.n_x() as u64).to_le_bytes());
+            j.iter().chain(&e.residuals).for_each(|v| b.extend(v.to_le_bytes()));
+            let name = std::path::Path::new(&path).file_stem().unwrap().to_string_lossy().to_string();
+            std::fs::write(format!("{dir}/{name}.jac"), b).unwrap();
+        }
         let blocks: Vec<String> = sizes.iter().map(|(k, v)| format!("\"{k}\": {v}")).collect();
         println!(
             "{{\"problem\": {path:?}, \"load_seconds\": {load}, \"states\": {}, \"n_x\": {}, \"residual_rows\": {}, \
