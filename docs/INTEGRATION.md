@@ -64,14 +64,14 @@ PhosKinTime change would do. The call sites come from reading PhosKinTime v0.7.4
     `reference`.
   - Methods: `to_scale` / `from_scale`, `residuals(x)`, `jacobian(x)` and `residuals_and_jacobian(x)` (forward
     sensitivities), `evaluate(x)` (residuals, `data_cost`, `prior_cost`, `cost`, `nll`, `data_by_observable`),
-    `simulate(x, selections=, times=, experiments=)`, `fit(starts, threads=, optimizer=, ptrf_structure=, ftol=,
-    xtol=, gtol=, max_nfev=, max_iter=)`, `fit_start(x0, held=)`, `laplace(x)`, `posterior_json(x, covariance=)`
+    `simulate(x, selections=, times=, experiments=)`, `fit(starts, threads=, optimizer=, ptrf_structure=,
+    ptrf_secant=, ftol=, xtol=, gtol=, max_nfev=, max_iter=)`, `fit_start(x0, held=)`, `laplace(x)`, `posterior_json(x, covariance=)`
     (`covariance`: the document of a covariance given in place of the core's own).
   - An experiment is a (condition, pre-equilibration condition) pair; a measurement naming no condition is in the
     problem's single condition (the core's rule), so the backend's rows of a failed experiment (1e3, Jacobian 0)
     are only that experiment's (tested: one condition, measurements without it, some pre-equilibrated in it).
-  - Every call takes `rtol`, `atol`, `method` and `max_steps`. The defaults are the fit's (KenCarp5, 1e-8 / 1e-10,
-    optimizer `ptrf`). `json` is the document as loaded.
+  - Every call takes `rtol`, `atol`, `method`, `max_steps` and `newton_tol`. The defaults are the fit's (KenCarp5,
+    1e-8 / 1e-10, Newton tolerance 3e-2, optimizer `ptrf` with 2 secant updates in a row; owner 2026-12-27). `json` is the document as loaded.
   - Arrays must hold real numbers: complex, string and object arrays raise `TypeError` (NumPy's cast would drop the
     imaginary part with a warning only), and so do masked arrays, also inside lists and tuples (`numpy.asarray` would
     drop the mask and read the data under it). Output times that are not finite raise `InputError`.

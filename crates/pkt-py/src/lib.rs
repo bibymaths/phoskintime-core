@@ -220,6 +220,7 @@ fn options_dict<'py>(py: Python<'py>, o: &pktcore::fit::FitOptions) -> PyResult<
     let d = PyDict::new(py);
     d.set_item("optimizer", o.optimizer.name())?;
     d.set_item("ptrf_structure", o.ptrf_structure.name())?;
+    d.set_item("ptrf_secant", o.ptrf_secant)?;
     d.set_item("ftol", o.ftol)?;
     d.set_item("xtol", o.xtol)?;
     d.set_item("gtol", o.gtol)?;
@@ -229,6 +230,7 @@ fn options_dict<'py>(py: Python<'py>, o: &pktcore::fit::FitOptions) -> PyResult<
     d.set_item("rtol", o.sim.rtol)?;
     d.set_item("atol", o.sim.atol)?;
     d.set_item("max_steps", o.sim.max_steps)?;
+    d.set_item("newton_tol", o.sim.newton_tol)?;
     Ok(d)
 }
 
@@ -437,7 +439,7 @@ impl PyProblem {
     }
 
     /// The residuals at x: `(T(y) - T(h)) / sigma` per measurement (document order), then the prior rows.
-    #[pyo3(signature = (x, *, rtol=None, atol=None, method=None, max_steps=None))]
+    #[pyo3(signature = (x, *, rtol=None, atol=None, method=None, max_steps=None, newton_tol=None))]
     fn residuals<'py>(
         &self,
         py: Python<'py>,
@@ -446,9 +448,10 @@ impl PyProblem {
         atol: Option<f64>,
         method: Option<String>,
         max_steps: Option<usize>,
+        newton_tol: Option<f64>,
     ) -> PyResult<Bound<'py, PyArray1<f64>>> {
         let x = x.0;
-        let o = SimArgs { rtol, atol, method, max_steps }.options().map_err(py_err)?;
+        let o = SimArgs { rtol, atol, method, max_steps, newton_tol }.options().map_err(py_err)?;
         let p = &self.problem;
         let e = py
             .detach(|| {
@@ -462,7 +465,7 @@ impl PyProblem {
     /// The residuals and the objective terms at x: a dict with `residuals`, `data_cost` (½ Σ r² of the
     /// measurements), `prior_cost` (of the prior rows), `cost` (their sum), `nll` (the PEtab negative
     /// log-likelihood / posterior) and `data_by_observable` (½ Σ r² per observable id).
-    #[pyo3(signature = (x, *, rtol=None, atol=None, method=None, max_steps=None))]
+    #[pyo3(signature = (x, *, rtol=None, atol=None, method=None, max_steps=None, newton_tol=None))]
     fn evaluate<'py>(
         &self,
         py: Python<'py>,
@@ -471,9 +474,10 @@ impl PyProblem {
         atol: Option<f64>,
         method: Option<String>,
         max_steps: Option<usize>,
+        newton_tol: Option<f64>,
     ) -> PyResult<Bound<'py, PyDict>> {
         let x = x.0;
-        let o = SimArgs { rtol, atol, method, max_steps }.options().map_err(py_err)?;
+        let o = SimArgs { rtol, atol, method, max_steps, newton_tol }.options().map_err(py_err)?;
         let p = &self.problem;
         let e = py
             .detach(|| {
@@ -497,7 +501,7 @@ impl PyProblem {
 
     /// The Jacobian of the residuals at x, `(n_residuals, n_x)` row-major, from forward sensitivities (Runge-Kutta
     /// methods and `bdf`; `lsoda` and `radau` have none and raise).
-    #[pyo3(signature = (x, *, rtol=None, atol=None, method=None, max_steps=None))]
+    #[pyo3(signature = (x, *, rtol=None, atol=None, method=None, max_steps=None, newton_tol=None))]
     fn jacobian<'py>(
         &self,
         py: Python<'py>,
@@ -506,13 +510,14 @@ impl PyProblem {
         atol: Option<f64>,
         method: Option<String>,
         max_steps: Option<usize>,
+        newton_tol: Option<f64>,
     ) -> PyResult<Bound<'py, PyArray2<f64>>> {
-        Ok(self.residuals_and_jacobian(py, x, rtol, atol, method, max_steps)?.1)
+        Ok(self.residuals_and_jacobian(py, x, rtol, atol, method, max_steps, newton_tol)?.1)
     }
 
     /// `(residuals, jacobian)` at x from one forward-sensitivity run (the residuals are `residuals(x)`'s, bit for
     /// bit).
-    #[pyo3(signature = (x, *, rtol=None, atol=None, method=None, max_steps=None))]
+    #[pyo3(signature = (x, *, rtol=None, atol=None, method=None, max_steps=None, newton_tol=None))]
     fn residuals_and_jacobian<'py>(
         &self,
         py: Python<'py>,
@@ -521,9 +526,10 @@ impl PyProblem {
         atol: Option<f64>,
         method: Option<String>,
         max_steps: Option<usize>,
+        newton_tol: Option<f64>,
     ) -> PyResult<ResidualsJacobian<'py>> {
         let x = x.0;
-        let o = SimArgs { rtol, atol, method, max_steps }.options().map_err(py_err)?;
+        let o = SimArgs { rtol, atol, method, max_steps, newton_tol }.options().map_err(py_err)?;
         let p = &self.problem;
         let (e, j) = py
             .detach(|| {
@@ -541,7 +547,7 @@ impl PyProblem {
     /// observable ids; default the states. `times`: sorted, not before t0; default each experiment's own times.
     /// `experiments`: indices; default all.
     #[pyo3(signature = (x=None, *, selections=None, times=None, experiments=None, rtol=None, atol=None, method=None,
-                        max_steps=None))]
+                        max_steps=None, newton_tol=None))]
     #[allow(clippy::too_many_arguments)]
     fn simulate<'py>(
         &self,
@@ -554,12 +560,13 @@ impl PyProblem {
         atol: Option<f64>,
         method: Option<String>,
         max_steps: Option<usize>,
+        newton_tol: Option<f64>,
     ) -> PyResult<Bound<'py, PyList>> {
         let p = &self.problem;
         let x = x.map(|v| v.0).unwrap_or_else(|| p.x_nominal());
         let sel = selections.unwrap_or_else(|| p.compiled.state_ids.clone());
         let times = times.map(|v| v.0);
-        let o = SimArgs { rtol, atol, method, max_steps }.options().map_err(py_err)?;
+        let o = SimArgs { rtol, atol, method, max_steps, newton_tol }.options().map_err(py_err)?;
         let trajs = py
             .detach(|| api::simulate(p, &x, &sel, times.as_deref(), experiments.as_deref(), &o))
             .map_err(py_err)?;
@@ -587,8 +594,8 @@ impl PyProblem {
     /// `jacobian_evals`, `failed_simulations`, `seconds`), `optima` (the distinct optima: `rank`, `cost`,
     /// `cost_gap`, `representative`, `starts`, `spread`, `same_cost_as`), `unconverged_starts`, `options`, `threads`
     /// and `wall_seconds`.
-    #[pyo3(signature = (starts, *, threads=1, optimizer=None, ptrf_structure=None, ftol=None, xtol=None, gtol=None,
-                        max_nfev=None, max_iter=None, rtol=None, atol=None, method=None, max_steps=None))]
+    #[pyo3(signature = (starts, *, threads=1, optimizer=None, ptrf_structure=None, ptrf_secant=None, ftol=None, xtol=None, gtol=None,
+                        max_nfev=None, max_iter=None, rtol=None, atol=None, method=None, max_steps=None, newton_tol=None))]
     #[allow(clippy::too_many_arguments)]
     fn fit<'py>(
         &self,
@@ -597,6 +604,7 @@ impl PyProblem {
         threads: usize,
         optimizer: Option<String>,
         ptrf_structure: Option<String>,
+        ptrf_secant: Option<usize>,
         ftol: Option<f64>,
         xtol: Option<f64>,
         gtol: Option<f64>,
@@ -606,10 +614,11 @@ impl PyProblem {
         atol: Option<f64>,
         method: Option<String>,
         max_steps: Option<usize>,
+        newton_tol: Option<f64>,
     ) -> PyResult<Bound<'py, PyDict>> {
         let starts = starts.0;
         let args = FitArgs {
-            optimizer, ptrf_structure, ftol, xtol, gtol, max_nfev, max_iter, sim: SimArgs { rtol, atol, method, max_steps },
+            optimizer, ptrf_structure, ptrf_secant, ftol, xtol, gtol, max_nfev, max_iter, sim: SimArgs { rtol, atol, method, max_steps, newton_tol },
         };
         let o = args.options().map_err(py_err)?;
         let p = &self.problem;
@@ -644,8 +653,8 @@ impl PyProblem {
 
     /// One fit from x0 with the parameters `held` (indices into x) kept at their x0 values (a profile refit); the
     /// options as in `fit`. Returns the per-start dict of `fit` (`start` 0); `x` and `x0` are full vectors.
-    #[pyo3(signature = (x0, *, held=Vec::new(), optimizer=None, ptrf_structure=None, ftol=None, xtol=None, gtol=None,
-                        max_nfev=None, max_iter=None, rtol=None, atol=None, method=None, max_steps=None))]
+    #[pyo3(signature = (x0, *, held=Vec::new(), optimizer=None, ptrf_structure=None, ptrf_secant=None, ftol=None, xtol=None, gtol=None,
+                        max_nfev=None, max_iter=None, rtol=None, atol=None, method=None, max_steps=None, newton_tol=None))]
     #[allow(clippy::too_many_arguments)]
     fn fit_start<'py>(
         &self,
@@ -654,6 +663,7 @@ impl PyProblem {
         held: Vec<usize>,
         optimizer: Option<String>,
         ptrf_structure: Option<String>,
+        ptrf_secant: Option<usize>,
         ftol: Option<f64>,
         xtol: Option<f64>,
         gtol: Option<f64>,
@@ -663,10 +673,11 @@ impl PyProblem {
         atol: Option<f64>,
         method: Option<String>,
         max_steps: Option<usize>,
+        newton_tol: Option<f64>,
     ) -> PyResult<Bound<'py, PyDict>> {
         let x0 = x0.0;
         let args = FitArgs {
-            optimizer, ptrf_structure, ftol, xtol, gtol, max_nfev, max_iter, sim: SimArgs { rtol, atol, method, max_steps },
+            optimizer, ptrf_structure, ptrf_secant, ftol, xtol, gtol, max_nfev, max_iter, sim: SimArgs { rtol, atol, method, max_steps, newton_tol },
         };
         let o = args.options().map_err(py_err)?;
         let p = &self.problem;
@@ -679,7 +690,7 @@ impl PyProblem {
     /// (n x rank, `covariance = factor @ factor.T`), `sd`, `undetermined`, `negative_curvature`, `n_negative`,
     /// `at_bound`, `free`, `free_eigenvalues`, `free_rank`, `free_negative`, `free_undetermined`,
     /// `free_determined`.
-    #[pyo3(signature = (x, *, rank_tolerance=DEFAULT_RANK_TOLERANCE, rtol=None, atol=None, method=None, max_steps=None))]
+    #[pyo3(signature = (x, *, rank_tolerance=DEFAULT_RANK_TOLERANCE, rtol=None, atol=None, method=None, max_steps=None, newton_tol=None))]
     #[allow(clippy::too_many_arguments)]
     fn laplace<'py>(
         &self,
@@ -690,9 +701,10 @@ impl PyProblem {
         atol: Option<f64>,
         method: Option<String>,
         max_steps: Option<usize>,
+        newton_tol: Option<f64>,
     ) -> PyResult<Bound<'py, PyDict>> {
         let x = x.0;
-        let o = SimArgs { rtol, atol, method, max_steps }.options().map_err(py_err)?;
+        let o = SimArgs { rtol, atol, method, max_steps, newton_tol }.options().map_err(py_err)?;
         let p = &self.problem;
         let l = py.detach(|| laplace(p, &x, &o, rank_tolerance)).map_err(py_err)?;
         let n = p.n_x();
@@ -729,7 +741,7 @@ impl PyProblem {
     /// precision the caller built, e.g. from a Fisher information given; symmetrised as the core's), its sd the
     /// square roots of its diagonal; the core's own curvature then refuses nothing.
     #[pyo3(signature = (x, *, opid="core", sid="laplace", rank_tolerance=DEFAULT_RANK_TOLERANCE, covariance=None,
-                        rtol=None, atol=None, method=None, max_steps=None))]
+                        rtol=None, atol=None, method=None, max_steps=None, newton_tol=None))]
     #[allow(clippy::too_many_arguments)]
     fn posterior_json<'py>(
         &self,
@@ -743,9 +755,10 @@ impl PyProblem {
         atol: Option<f64>,
         method: Option<String>,
         max_steps: Option<usize>,
+        newton_tol: Option<f64>,
     ) -> PyResult<Bound<'py, PyAny>> {
         let x = x.0;
-        let o = SimArgs { rtol, atol, method, max_steps }.options().map_err(py_err)?;
+        let o = SimArgs { rtol, atol, method, max_steps, newton_tol }.options().map_err(py_err)?;
         let p = &self.problem;
         let n = p.n_x();
         let given = match covariance {

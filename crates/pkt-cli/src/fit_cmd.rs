@@ -74,8 +74,8 @@ fn options(args: &[String]) -> SimOptions {
         rtol: f("--rtol", 1e-8),
         atol: f("--atol", 1e-8),
         method: arg(args, "--method").map(|m| Method::from_name(m).expect("method")).unwrap_or(Method::KenCarp5), // fit default (owner, 2026-12-24)
-        // the implicit stages' Newton test on the scaled correction (an experiment option; the default stays)
-        newton_tol: f("--newton-tol", SimOptions::default().newton_tol),
+        // the implicit stages' Newton test on the scaled correction: the fit default (3e-2, owner 2026-12-27)
+        newton_tol: f("--newton-tol", pktcore::fit::FitOptions::default().sim.newton_tol),
         ..Default::default()
     }
 }
@@ -143,8 +143,8 @@ pub fn main(args: Vec<String>) {
                 ptrf_structure: arg(&args, "--ptrf-structure")
                     .map(|v| pktcore::fit::PtrfStructure::from_name(v).expect("--ptrf-structure: auto | dense | forced"))
                     .unwrap_or_default(),
-                // pkt-trf's secant-update experiment (0: off, the default)
-                ptrf_secant: f("--ptrf-secant", 0.0) as usize,
+                // pkt-trf's secant updates (the fit default k = 2, owner 2026-12-27; 0: off)
+                ptrf_secant: f("--ptrf-secant", FitOptions::default().ptrf_secant as f64) as usize,
                 ..Default::default()
             };
             let threads = f("--threads", 4.0) as usize;

@@ -24,6 +24,8 @@ pub struct SimArgs {
     pub method: Option<String>,
     /// step attempts before a run fails
     pub max_steps: Option<usize>,
+    /// the implicit stages' Newton tolerance (`SimOptions::newton_tol`)
+    pub newton_tol: Option<f64>,
 }
 
 /// The names [`Method::from_name`] reads, as [`Method::name`] gives them.
@@ -55,6 +57,12 @@ impl SimArgs {
         if let Some(n) = self.max_steps {
             o.max_steps = n;
         }
+        if let Some(v) = self.newton_tol {
+            if v.is_nan() || v <= 0.0 {
+                return Err(CoreError::Input(format!("newton_tol must be > 0, got {v}")));
+            }
+            o.newton_tol = v;
+        }
         Ok(o)
     }
 }
@@ -67,6 +75,8 @@ pub struct FitArgs {
     pub optimizer: Option<String>,
     /// `auto`, `dense` or `forced` ([`PtrfStructure::from_name`]; `ptrf` only)
     pub ptrf_structure: Option<String>,
+    /// secant updates in a row between exact Jacobians (`ptrf` only; 0: none)
+    pub ptrf_secant: Option<usize>,
     /// relative cost-change tolerance
     pub ftol: Option<f64>,
     /// relative step tolerance
@@ -102,6 +112,9 @@ impl FitArgs {
                 }
                 *slot = v;
             }
+        }
+        if let Some(n) = self.ptrf_secant {
+            o.ptrf_secant = n;
         }
         if let Some(n) = self.max_nfev {
             o.max_nfev = n;

@@ -153,6 +153,8 @@ struct Seen {
     rejected_on_update: usize,
     refreshed_without_trial: usize,
     ends_on_update: bool,
+    /// the Jacobian in use for the last trial was an update
+    last_trial_on_update: bool,
 }
 
 /// Walks a log and asserts the rule of `Options::secant`: after a trial that fails, or does not lower the cost,
@@ -178,6 +180,7 @@ fn check(log: &[Ev]) -> Seen {
                         s.failed_on_update += 1;
                     }
                 }
+                s.last_trial_on_update = updated;
                 iter_since_trial = false;
             }
             Ev::Jac { x } => {
@@ -275,4 +278,24 @@ fn a_gtol_stop_is_on_an_exact_jacobian() {
         }
     }
     assert!(covered > 0, "no gtol check fell on an updated Jacobian");
+}
+
+#[test]
+fn an_ftol_or_xtol_stop_is_decided_on_an_exact_jacobian() {
+    // the fit's tolerances (pkt-fit: 1e-8) and tight ones; ftol / xtol the binding tests
+    let mut covered = 0;
+    for tol in [1e-8, 1e-10, 1e-12] {
+        for k in [1, 2, 4, 8] {
+            let o = Options { ftol: tol, xtol: tol, gtol: 1e-15, ..Options::default() };
+            let (s, log) = logged_run(k, None, o);
+            assert!(s.status.success(), "secant {k}, tol {tol:e}: {:?}", s.status);
+            if matches!(s.status, Status::Ftol | Status::Xtol | Status::FtolXtol) {
+                let seen = check(&log);
+                assert!(!seen.last_trial_on_update, "secant {k}, tol {tol:e}: {:?} decided on an updated Jacobian", s.status);
+                covered += seen.refreshed_without_trial;
+            }
+        }
+    }
+    // a stop test met on an update, then decided on an exact Jacobian, happened
+    assert!(covered > 0, "no ftol / xtol test fell on an updated Jacobian");
 }

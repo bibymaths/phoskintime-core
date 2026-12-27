@@ -339,7 +339,7 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
 
     loop {
         if refresh {
-            // an exact Jacobian at x (after a rejected trial on an updated one, or before a gtol stop)
+            // an exact Jacobian at x (after a failed or rejected trial on an updated one, or before a stop)
             refresh = false;
             secant_run = 0;
             let ok = prob.jacobian(&x, &mut j);
@@ -433,8 +433,13 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
             let (delta_new, ratio) =
                 update_tr_radius(delta, actual_reduction, predicted_reduction, step_h_norm, step_h_norm > 0.95 * delta);
             if let Some(s) = check_termination(actual_reduction, cost, step_norm, norm(&x), ratio, o.ftol, o.xtol) {
-                stop = Some(Stop::Scipy(s));
-                break;
+                if secant_run == 0 {
+                    stop = Some(Stop::Scipy(s));
+                    break;
+                }
+                // ftol / xtol met by a step of an updated Jacobian: not a stop; the step is taken as any other, then
+                // an exact Jacobian at the point (x_new if accepted), whose next step decides
+                refresh = true;
             }
             alpha *= delta / delta_new;
             delta = delta_new;
@@ -449,7 +454,11 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
             break;
         }
         if actual_reduction > 0.0 {
-            let update = o.secant > 0 && secant_run < o.secant && last_ratio >= 0.25;
+            // `refresh`: an exact Jacobian at the new point, at the loop's top. No update once a step's reduction is
+            // within 100x of ftol's threshold: the next steps may end the run, and near the cost's noise an updated
+            // model's steps move x by noise (they are taken on the exact one)
+            let near_ftol = actual_reduction < 100.0 * o.ftol * cost;
+            let update = !refresh && !near_ftol && o.secant > 0 && secant_run < o.secant && last_ratio >= 0.25;
             if update {
                 // the step and the residual change, before x and f become the new point
                 for i in 0..n {
@@ -467,7 +476,7 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
             if update {
                 secant_run += 1;
                 secant_total += 1;
-            } else {
+            } else if !refresh {
                 secant_run = 0;
                 let ok = prob.jacobian(&x, &mut j);
                 njev += 1;
@@ -480,7 +489,9 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
                     *p |= v != 0.0;
                 }
             }
-            compute_grad(&j, &f, n, &mut g);
+            if !refresh {
+                compute_grad(&j, &f, n, &mut g);
+            }
         }
         iteration += 1;
         if callback(&Iterate { iteration, nfev, njev, x: &x, cost }) {

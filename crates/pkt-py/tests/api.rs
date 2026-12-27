@@ -54,12 +54,22 @@ fn defaults_are_the_fit_defaults() {
     assert_eq!((o.optimizer, o.ptrf_structure, o.ftol, o.xtol, o.gtol), (d.optimizer, d.ptrf_structure, d.ftol, d.xtol, d.gtol));
     assert_eq!((o.max_nfev, o.max_iter, &o.sim), (d.max_nfev, d.max_iter, &d.sim));
     assert_eq!(o.optimizer.name(), "ptrf");
-    let s = SimArgs { rtol: Some(1e-6), atol: Some(1e-9), method: Some("Tsit5".into()), max_steps: Some(10) }.options().unwrap();
-    assert_eq!((s.rtol, s.atol, s.method.name(), s.max_steps), (1e-6, 1e-9, "tsit5", 10));
-    let f = FitArgs { optimizer: Some("trf".into()), ptrf_structure: Some("dense".into()), ftol: Some(0.0), ..Default::default() }
+    // the fit defaults of 2026-12-27 (ACCEPTANCE.md): secant updates k = 2, Newton tolerance 3e-2
+    assert_eq!((o.ptrf_secant, o.sim.newton_tol), (2, 3e-2));
+    let s = SimArgs { rtol: Some(1e-6), atol: Some(1e-9), method: Some("Tsit5".into()), max_steps: Some(10), newton_tol: Some(1e-3) }
         .options()
         .unwrap();
-    assert_eq!((f.optimizer.name(), f.ptrf_structure.name(), f.ftol), ("trf", "dense", 0.0));
+    assert_eq!((s.rtol, s.atol, s.method.name(), s.max_steps, s.newton_tol), (1e-6, 1e-9, "tsit5", 10, 1e-3));
+    let f = FitArgs {
+        optimizer: Some("trf".into()),
+        ptrf_structure: Some("dense".into()),
+        ptrf_secant: Some(0),
+        ftol: Some(0.0),
+        ..Default::default()
+    }
+    .options()
+    .unwrap();
+    assert_eq!((f.optimizer.name(), f.ptrf_structure.name(), f.ptrf_secant, f.ftol), ("trf", "dense", 0, 0.0));
 }
 
 #[test]
@@ -69,6 +79,8 @@ fn unknown_names_and_bad_tolerances_are_input_errors() {
         other => panic!("{other:?}"),
     };
     input(SimArgs { method: Some("rk99".into()), ..Default::default() }.options().unwrap_err(), "rk99");
+    input(SimArgs { newton_tol: Some(0.0), ..Default::default() }.options().unwrap_err(), "newton_tol");
+    input(SimArgs { newton_tol: Some(f64::NAN), ..Default::default() }.options().unwrap_err(), "newton_tol");
     input(FitArgs { optimizer: Some("newton".into()), ..Default::default() }.options().unwrap_err(), "newton");
     input(FitArgs { ptrf_structure: Some("sparse".into()), ..Default::default() }.options().unwrap_err(), "sparse");
     input(FitArgs { gtol: Some(-1.0), ..Default::default() }.options().unwrap_err(), "gtol");
