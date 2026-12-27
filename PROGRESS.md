@@ -710,7 +710,9 @@ Driver `runs/gates_38c7890.sh` (ignored); results under `runs/g23/38c7890_*`, `r
   12.82 s the PEtab import (Python, libsbml) is 0.59 s (4.6%).
 - Measured, not done (below 2% on tf): the broadcast stage's `eval_at` runs the whole value tape, of which tf's
   stage reads 786 of 1008 instructions (k1s10 138 of 368, k1 203 of 748): a pruned tape would save about 1% on tf,
-  more on the k1 problems (not measured).
+  more on the k1 problems. Measured after (patch `runs/exp/stageeval/stage_eval_tape.patch`, pkt-sim 86 tests
+  with and without the JIT): 20-start fits pinned, forced-alignment builds, 5 interleaved rounds: tf 12.25 ->
+  12.12 s (−1.1%), k1 20.40 -> 20.02 s (−1.9%). Below 2% on both: not kept.
 - Docs: `RUSTDOCFLAGS="-W missing_docs" cargo doc --workspace --no-deps` gives 0 warnings (the 15 BDF record fields
   documented). CI's Python job already installs the test extra (jsonschema) and scipy; the jsonschema failure seen
   before was the scratch venv only.
