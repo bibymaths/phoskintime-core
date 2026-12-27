@@ -1,0 +1,754 @@
+{
+ "gate": "B1 model object",
+ "command": [
+  "taskset -c 22,70,38,86 python -I gates/b1_model.py --g1 <runs/g1_12_def> --bin <pktcore-run> --parts e_sim --jobs 4",
+  "taskset -c 22,70,38,86 python -I gates/b1_model.py --g1 <runs/g1_12_def> --bin <pktcore-run> --parts e_sbml n",
+  "taskset -c 6 python -I gates/b1_model.py --g1 <runs/g1_12_def> --bin <pktcore-run> --parts batch"
+ ],
+ "tolerance": {
+  "g1_rule": {
+   "rel_of_max": 1e-06,
+   "abs": 1e-10
+  },
+  "jacobian_column_rel": 1e-05
+ },
+ "reference": {
+  "engine": "libroadrunner",
+  "rtol": 1e-12,
+  "atol": 1e-12
+ },
+ "core_binary_sha256": "e6c0d92bbf4d795fb64f47f9e57b73ebce849b18932f3abe2e8013587cab0fd2",
+ "core_module_version": "0.1.0",
+ "jit": true,
+ "e_sim": {
+  "mechanisms": {
+   "acetylation_mm": {
+    "cases": 101,
+    "same": 101,
+    "differ": []
+   },
+   "activator_repressor": {
+    "cases": 101,
+    "same": 101,
+    "differ": []
+   },
+   "activator_repressor_n2": {
+    "cases": 101,
+    "same": 101,
+    "differ": []
+   },
+   "combinatorial": {
+    "cases": 101,
+    "same": 101,
+    "differ": []
+   },
+   "constant_mrna": {
+    "cases": 101,
+    "same": 101,
+    "differ": []
+   },
+   "dirichlet_tf_weights": {
+    "cases": 101,
+    "same": 101,
+    "differ": []
+   },
+   "dirichlet_weights": {
+    "cases": 101,
+    "same": 101,
+    "differ": []
+   },
+   "distributive": {
+    "cases": 101,
+    "same": 101,
+    "differ": []
+   },
+   "drive_without_gain": {
+    "cases": 101,
+    "same": 101,
+    "differ": []
+   },
+   "drug_inhibitor": {
+    "cases": 101,
+    "same": 101,
+    "differ": []
+   },
+   "fitted_mrna_start": {
+    "cases": 101,
+    "same": 101,
+    "differ": []
+   },
+   "kinase_complex": {
+    "cases": 101,
+    "same": 101,
+    "differ": []
+   },
+   "ligand_receptor": {
+    "cases": 101,
+    "same": 101,
+    "differ": []
+   },
+   "methylation_chain": {
+    "cases": 101,
+    "same": 101,
+    "differ": []
+   },
+   "no_mrna_layer": {
+    "cases": 101,
+    "same": 101,
+    "differ": []
+   },
+   "nuclear_transport": {
+    "cases": 101,
+    "same": 101,
+    "differ": []
+   },
+   "observation_noise": {
+    "cases": 101,
+    "same": 101,
+    "differ": []
+   },
+   "observation_scale": {
+    "cases": 101,
+    "same": 101,
+    "differ": []
+   },
+   "primed_site": {
+    "cases": 101,
+    "same": 101,
+    "differ": []
+   },
+   "saturating_drive": {
+    "cases": 101,
+    "same": 101,
+    "differ": []
+   },
+   "saturation": {
+    "cases": 101,
+    "same": 101,
+    "differ": []
+   },
+   "sequential": {
+    "cases": 101,
+    "same": 101,
+    "differ": []
+   },
+   "site_weighted_activity": {
+    "cases": 101,
+    "same": 101,
+    "differ": []
+   },
+   "site_weighted_activity_fit_beta": {
+    "cases": 101,
+    "same": 101,
+    "differ": []
+   },
+   "two_site_groups": {
+    "cases": 101,
+    "same": 101,
+    "differ": []
+   }
+  },
+  "cases": 2525,
+  "same": 2525,
+  "core": {
+   "isa": "avx2 (f64x4)",
+   "jit": true,
+   "method": "sdirk4",
+   "lanes": 4,
+   "rtol": 1e-08,
+   "atol": 1e-10,
+   "core_version": "0.1.0"
+  },
+  "status": "pass"
+ },
+ "status": "not run",
+ "e_sbml": {
+  "status": "not run"
+ },
+ "n": {
+  "status": "not run"
+ },
+ "batch": {
+  "mechanisms": {
+   "acetylation_mm": {
+    "cases": 101,
+    "same": 101,
+    "lanes": 4,
+    "seconds": {
+     "pktcore_run": {
+      "median": 6.705431245034561,
+      "min": 6.705431245034561,
+      "max": 6.705431245034561
+     },
+     "from_json_and_batch": {
+      "median": 6.856300093932077,
+      "min": 6.856300093932077,
+      "max": 6.856300093932077
+     },
+     "batch_only": {
+      "median": 6.792404469102621,
+      "min": 6.792404469102621,
+      "max": 6.792404469102621
+     }
+    }
+   },
+   "activator_repressor": {
+    "cases": 101,
+    "same": 101,
+    "lanes": 4,
+    "seconds": {
+     "pktcore_run": {
+      "median": 5.84783687395975,
+      "min": 5.84783687395975,
+      "max": 5.84783687395975
+     },
+     "from_json_and_batch": {
+      "median": 6.085625547915697,
+      "min": 6.085625547915697,
+      "max": 6.085625547915697
+     },
+     "batch_only": {
+      "median": 6.018224769970402,
+      "min": 6.018224769970402,
+      "max": 6.018224769970402
+     }
+    }
+   },
+   "activator_repressor_n2": {
+    "cases": 101,
+    "same": 101,
+    "lanes": 4,
+    "seconds": {
+     "pktcore_run": {
+      "median": 5.966380470898002,
+      "min": 5.966380470898002,
+      "max": 5.966380470898002
+     },
+     "from_json_and_batch": {
+      "median": 6.176191146951169,
+      "min": 6.176191146951169,
+      "max": 6.176191146951169
+     },
+     "batch_only": {
+      "median": 6.112992272945121,
+      "min": 6.112992272945121,
+      "max": 6.112992272945121
+     }
+    }
+   },
+   "combinatorial": {
+    "cases": 101,
+    "same": 101,
+    "lanes": 4,
+    "seconds": {
+     "pktcore_run": {
+      "median": 20.34739539702423,
+      "min": 20.34739539702423,
+      "max": 20.34739539702423
+     },
+     "from_json_and_batch": {
+      "median": 20.546761576086283,
+      "min": 20.546761576086283,
+      "max": 20.546761576086283
+     },
+     "batch_only": {
+      "median": 20.418503175023943,
+      "min": 20.418503175023943,
+      "max": 20.418503175023943
+     }
+    }
+   },
+   "constant_mrna": {
+    "cases": 101,
+    "same": 101,
+    "lanes": 4,
+    "seconds": {
+     "pktcore_run": {
+      "median": 6.076647718204185,
+      "min": 6.076647718204185,
+      "max": 6.076647718204185
+     },
+     "from_json_and_batch": {
+      "median": 6.2200634139589965,
+      "min": 6.2200634139589965,
+      "max": 6.2200634139589965
+     },
+     "batch_only": {
+      "median": 6.163281508022919,
+      "min": 6.163281508022919,
+      "max": 6.163281508022919
+     }
+    }
+   },
+   "dirichlet_tf_weights": {
+    "cases": 101,
+    "same": 101,
+    "lanes": 4,
+    "seconds": {
+     "pktcore_run": {
+      "median": 2.580236017005518,
+      "min": 2.580236017005518,
+      "max": 2.580236017005518
+     },
+     "from_json_and_batch": {
+      "median": 2.3814382078126073,
+      "min": 2.3814382078126073,
+      "max": 2.3814382078126073
+     },
+     "batch_only": {
+      "median": 2.302575994981453,
+      "min": 2.302575994981453,
+      "max": 2.302575994981453
+     }
+    }
+   },
+   "dirichlet_weights": {
+    "cases": 101,
+    "same": 101,
+    "lanes": 4,
+    "seconds": {
+     "pktcore_run": {
+      "median": 6.782479753019288,
+      "min": 6.782479753019288,
+      "max": 6.782479753019288
+     },
+     "from_json_and_batch": {
+      "median": 6.913474672008306,
+      "min": 6.913474672008306,
+      "max": 6.913474672008306
+     },
+     "batch_only": {
+      "median": 6.843856926076114,
+      "min": 6.843856926076114,
+      "max": 6.843856926076114
+     }
+    }
+   },
+   "distributive": {
+    "cases": 101,
+    "same": 101,
+    "lanes": 4,
+    "seconds": {
+     "pktcore_run": {
+      "median": 6.891827012877911,
+      "min": 6.891827012877911,
+      "max": 6.891827012877911
+     },
+     "from_json_and_batch": {
+      "median": 6.9701745950151235,
+      "min": 6.9701745950151235,
+      "max": 6.9701745950151235
+     },
+     "batch_only": {
+      "median": 6.908537416020408,
+      "min": 6.908537416020408,
+      "max": 6.908537416020408
+     }
+    }
+   },
+   "drive_without_gain": {
+    "cases": 101,
+    "same": 101,
+    "lanes": 4,
+    "seconds": {
+     "pktcore_run": {
+      "median": 6.498666004044935,
+      "min": 6.498666004044935,
+      "max": 6.498666004044935
+     },
+     "from_json_and_batch": {
+      "median": 6.618266904959455,
+      "min": 6.618266904959455,
+      "max": 6.618266904959455
+     },
+     "batch_only": {
+      "median": 6.55767210200429,
+      "min": 6.55767210200429,
+      "max": 6.55767210200429
+     }
+    }
+   },
+   "drug_inhibitor": {
+    "cases": 101,
+    "same": 101,
+    "lanes": 4,
+    "seconds": {
+     "pktcore_run": {
+      "median": 7.434779358096421,
+      "min": 7.434779358096421,
+      "max": 7.434779358096421
+     },
+     "from_json_and_batch": {
+      "median": 7.522761154919863,
+      "min": 7.522761154919863,
+      "max": 7.522761154919863
+     },
+     "batch_only": {
+      "median": 7.459320588968694,
+      "min": 7.459320588968694,
+      "max": 7.459320588968694
+     }
+    }
+   },
+   "fitted_mrna_start": {
+    "cases": 101,
+    "same": 101,
+    "lanes": 4,
+    "seconds": {
+     "pktcore_run": {
+      "median": 7.1652197279036045,
+      "min": 7.1652197279036045,
+      "max": 7.1652197279036045
+     },
+     "from_json_and_batch": {
+      "median": 7.31095539405942,
+      "min": 7.31095539405942,
+      "max": 7.31095539405942
+     },
+     "batch_only": {
+      "median": 7.252127940068021,
+      "min": 7.252127940068021,
+      "max": 7.252127940068021
+     }
+    }
+   },
+   "kinase_complex": {
+    "cases": 101,
+    "same": 101,
+    "lanes": 4,
+    "seconds": {
+     "pktcore_run": {
+      "median": 18.824046995025128,
+      "min": 18.824046995025128,
+      "max": 18.824046995025128
+     },
+     "from_json_and_batch": {
+      "median": 18.692296714987606,
+      "min": 18.692296714987606,
+      "max": 18.692296714987606
+     },
+     "batch_only": {
+      "median": 18.58185333921574,
+      "min": 18.58185333921574,
+      "max": 18.58185333921574
+     }
+    }
+   },
+   "ligand_receptor": {
+    "cases": 101,
+    "same": 101,
+    "lanes": 4,
+    "seconds": {
+     "pktcore_run": {
+      "median": 6.937866254942492,
+      "min": 6.937866254942492,
+      "max": 6.937866254942492
+     },
+     "from_json_and_batch": {
+      "median": 7.04809672315605,
+      "min": 7.04809672315605,
+      "max": 7.04809672315605
+     },
+     "batch_only": {
+      "median": 6.986498597078025,
+      "min": 6.986498597078025,
+      "max": 6.986498597078025
+     }
+    }
+   },
+   "methylation_chain": {
+    "cases": 101,
+    "same": 101,
+    "lanes": 4,
+    "seconds": {
+     "pktcore_run": {
+      "median": 1091.5748470600229,
+      "min": 1091.5748470600229,
+      "max": 1091.5748470600229
+     },
+     "from_json_and_batch": {
+      "median": 1102.3712347820401,
+      "min": 1102.3712347820401,
+      "max": 1102.3712347820401
+     },
+     "batch_only": {
+      "median": 1099.8357644709758,
+      "min": 1099.8357644709758,
+      "max": 1099.8357644709758
+     }
+    }
+   },
+   "no_mrna_layer": {
+    "cases": 101,
+    "same": 101,
+    "lanes": 4,
+    "seconds": {
+     "pktcore_run": {
+      "median": 6.827892494853586,
+      "min": 6.827892494853586,
+      "max": 6.827892494853586
+     },
+     "from_json_and_batch": {
+      "median": 6.953714509028941,
+      "min": 6.953714509028941,
+      "max": 6.953714509028941
+     },
+     "batch_only": {
+      "median": 6.8887810269370675,
+      "min": 6.8887810269370675,
+      "max": 6.8887810269370675
+     }
+    }
+   },
+   "nuclear_transport": {
+    "cases": 101,
+    "same": 101,
+    "lanes": 4,
+    "seconds": {
+     "pktcore_run": {
+      "median": 10.281511957058683,
+      "min": 10.281511957058683,
+      "max": 10.281511957058683
+     },
+     "from_json_and_batch": {
+      "median": 10.425822081975639,
+      "min": 10.425822081975639,
+      "max": 10.425822081975639
+     },
+     "batch_only": {
+      "median": 10.346896931994706,
+      "min": 10.346896931994706,
+      "max": 10.346896931994706
+     }
+    }
+   },
+   "observation_noise": {
+    "cases": 101,
+    "same": 101,
+    "lanes": 4,
+    "seconds": {
+     "pktcore_run": {
+      "median": 6.847632884979248,
+      "min": 6.847632884979248,
+      "max": 6.847632884979248
+     },
+     "from_json_and_batch": {
+      "median": 6.972589944023639,
+      "min": 6.972589944023639,
+      "max": 6.972589944023639
+     },
+     "batch_only": {
+      "median": 6.911966438172385,
+      "min": 6.911966438172385,
+      "max": 6.911966438172385
+     }
+    }
+   },
+   "observation_scale": {
+    "cases": 101,
+    "same": 101,
+    "lanes": 4,
+    "seconds": {
+     "pktcore_run": {
+      "median": 6.689529521856457,
+      "min": 6.689529521856457,
+      "max": 6.689529521856457
+     },
+     "from_json_and_batch": {
+      "median": 6.838058823021129,
+      "min": 6.838058823021129,
+      "max": 6.838058823021129
+     },
+     "batch_only": {
+      "median": 6.777632114011794,
+      "min": 6.777632114011794,
+      "max": 6.777632114011794
+     }
+    }
+   },
+   "primed_site": {
+    "cases": 101,
+    "same": 101,
+    "lanes": 4,
+    "seconds": {
+     "pktcore_run": {
+      "median": 20.10554889892228,
+      "min": 20.10554889892228,
+      "max": 20.10554889892228
+     },
+     "from_json_and_batch": {
+      "median": 20.256190644111484,
+      "min": 20.256190644111484,
+      "max": 20.256190644111484
+     },
+     "batch_only": {
+      "median": 20.129148012027144,
+      "min": 20.129148012027144,
+      "max": 20.129148012027144
+     }
+    }
+   },
+   "saturating_drive": {
+    "cases": 101,
+    "same": 101,
+    "lanes": 4,
+    "seconds": {
+     "pktcore_run": {
+      "median": 5.65046801394783,
+      "min": 5.65046801394783,
+      "max": 5.65046801394783
+     },
+     "from_json_and_batch": {
+      "median": 5.759224781068042,
+      "min": 5.759224781068042,
+      "max": 5.759224781068042
+     },
+     "batch_only": {
+      "median": 5.686429053079337,
+      "min": 5.686429053079337,
+      "max": 5.686429053079337
+     }
+    }
+   },
+   "saturation": {
+    "cases": 101,
+    "same": 101,
+    "lanes": 4,
+    "seconds": {
+     "pktcore_run": {
+      "median": 6.250312900869176,
+      "min": 6.250312900869176,
+      "max": 6.250312900869176
+     },
+     "from_json_and_batch": {
+      "median": 6.449106912128627,
+      "min": 6.449106912128627,
+      "max": 6.449106912128627
+     },
+     "batch_only": {
+      "median": 6.384421312017366,
+      "min": 6.384421312017366,
+      "max": 6.384421312017366
+     }
+    }
+   },
+   "sequential": {
+    "cases": 101,
+    "same": 101,
+    "lanes": 4,
+    "seconds": {
+     "pktcore_run": {
+      "median": 6.495619055815041,
+      "min": 6.495619055815041,
+      "max": 6.495619055815041
+     },
+     "from_json_and_batch": {
+      "median": 6.384564360138029,
+      "min": 6.384564360138029,
+      "max": 6.384564360138029
+     },
+     "batch_only": {
+      "median": 6.324024057947099,
+      "min": 6.324024057947099,
+      "max": 6.324024057947099
+     }
+    }
+   },
+   "site_weighted_activity": {
+    "cases": 101,
+    "same": 101,
+    "lanes": 4,
+    "seconds": {
+     "pktcore_run": {
+      "median": 24.70759176509455,
+      "min": 24.70759176509455,
+      "max": 24.70759176509455
+     },
+     "from_json_and_batch": {
+      "median": 25.217490198789164,
+      "min": 25.217490198789164,
+      "max": 25.217490198789164
+     },
+     "batch_only": {
+      "median": 25.14112755190581,
+      "min": 25.14112755190581,
+      "max": 25.14112755190581
+     }
+    }
+   },
+   "site_weighted_activity_fit_beta": {
+    "cases": 101,
+    "same": 101,
+    "lanes": 4,
+    "seconds": {
+     "pktcore_run": {
+      "median": 26.87013965891674,
+      "min": 26.87013965891674,
+      "max": 26.87013965891674
+     },
+     "from_json_and_batch": {
+      "median": 27.61643440509215,
+      "min": 27.61643440509215,
+      "max": 27.61643440509215
+     },
+     "batch_only": {
+      "median": 27.539893095148727,
+      "min": 27.539893095148727,
+      "max": 27.539893095148727
+     }
+    }
+   },
+   "two_site_groups": {
+    "cases": 101,
+    "same": 101,
+    "lanes": 4,
+    "seconds": {
+     "pktcore_run": {
+      "median": 6.923085874179378,
+      "min": 6.923085874179378,
+      "max": 6.923085874179378
+     },
+     "from_json_and_batch": {
+      "median": 6.899998516775668,
+      "min": 6.899998516775668,
+      "max": 6.899998516775668
+     },
+     "batch_only": {
+      "median": 6.839525199960917,
+      "min": 6.839525199960917,
+      "max": 6.839525199960917
+     }
+    }
+   }
+  },
+  "cases": 2525,
+  "same": 2525,
+  "repeats": 1,
+  "threads": 1,
+  "affinity_cpus": 1,
+  "total_seconds": {
+   "pktcore_run": {
+    "median": 1327.2829929145519,
+    "min": 1327.2829929145519,
+    "max": 1327.2829929145519
+   },
+   "from_json_and_batch": {
+    "median": 1341.4868361039553,
+    "min": 1341.4868361039553,
+    "max": 1341.4868361039553
+   },
+   "batch_only": {
+    "median": 1337.203458363656,
+    "min": 1337.203458363656,
+    "max": 1337.203458363656
+   }
+  },
+  "cpu": "AMD EPYC 7451 24-Core Processor",
+  "load_average": [
+   10.6298828125,
+   11.23095703125,
+   14.37109375
+  ],
+  "status": "pass"
+ }
+}
