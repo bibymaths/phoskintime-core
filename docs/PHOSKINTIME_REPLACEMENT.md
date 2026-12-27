@@ -65,6 +65,12 @@ the engine key is `fit_engine = "sbmlsim"` in `configs/config.toml`.
   judged against a tighter independent reference (as G1 uses libroadrunner at 1e-12), not against the old path's
   error. Speed and memory are measured, never assumed; hot paths are vectorised (SIMD/AVX2, wasm simd128). The
   model's meaning (equations, objective, likelihood, priors, bounds, orders) changes only by an owner decision.
+- **Tunable and standalone (owner, 2026-12-27).** Every method, tolerance and strategy is an option with a default,
+  never hard-wired; an old behaviour that is replaced stays selectable where it is still useful (for example
+  `StepControl::{PerLane, Shared}`). The core is usable without PhosKinTime: the generic crates (model, kernels,
+  solver, sensitivities, fit, SBML/PEtab) take no PhosKinTime names or files, and PhosKinTime-specific parts moved in
+  by Part 3 (model generation, data loading, reports, app) live in their own crates on top, which the generic crates
+  never depend on.
 - Comparisons with a reference: values 1e-6 relative (owner), solver 1e-10, Jacobian and sensitivities 1e-5,
   Laplace covariance 1e-4, MCMC means within 2 Monte-Carlo standard errors (`ACCEPTANCE.md`); file schemas exact
   (keys, columns, dtypes, order). A new check is written into `ACCEPTANCE.md` and fails before code is written.
