@@ -327,3 +327,11 @@ obsB_a|e_high|1|1.9||
     let num: f64 = g1.iter().zip(&g2).map(|(a, b)| (a - b).powi(2)).sum::<f64>().sqrt();
     assert!(num <= 1e-5 * g1.iter().map(|a| a * a).sum::<f64>().sqrt(), "{g2:?} != {g1:?}");
 }
+
+#[test]
+fn an_unmeasured_observable_with_placeholders_is_left_out() {
+    let d = changed("unmeasured", "observables.tsv", "obsA|A", "obsC|p * A|sd|normal|p|\nobsA|A");
+    let doc = document(&d);
+    let obs = dumps(doc.get("model").and_then(|m| m.get("observables")).expect("observables"));
+    assert!(!obs.contains("obsC") && obs.contains("obsA"), "{obs}");
+}

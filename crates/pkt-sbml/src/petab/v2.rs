@@ -7,7 +7,8 @@
 //!   experiment is one condition of the document (named by its experiment id); equal ones are simulated once;
 //! - placeholders, by their declared names and order, become the v1 route's placeholder terms; an observable
 //!   whose measurements give values one observable cannot hold (varying parameter names, or several values within
-//!   one experiment) is split into one per set of values, `{id}__1`, `{id}__2`, ...;
+//!   one experiment) is split into one per set of values, `{id}__1`, `{id}__2`, ...; one with placeholders and no
+//!   measurement (no term in the objective) is left out;
 //! - `log(x, b)` is the logarithm to base `b`;
 //! - noise: `normal` (on y) and `log-normal` (on ln y);
 //! - priors: `normal` on the parameter (its truncation to the bounds only changes the objective by a constant,
@@ -555,6 +556,12 @@ pub(super) fn from_petab_v2(petab_dir: &str, spec: &Y) -> Result<J, Error> {
         .iter()
         .map(|(id, e)| (if id.is_empty() { NO_EXPERIMENT } else { id }.to_string(), e.sim.clone()))
         .collect();
+    // an observable with placeholders that nothing measures has no values for them and no term in the objective
+    observables.retain(|o| {
+        let id = o.get("id").and_then(|v| v.as_str());
+        let holds = syms(o.get("math").expect("math")).union(&syms(o.get("noise").expect("noise"))).any(|s| super::placeholder(s).is_some());
+        !holds || slots.iter().any(|r| get(r, "observableId") == id)
+    });
     let split = split_observables(&mut observables, &mut slots, &obs_ids, &model_ids, &param_ids);
     for (row, m) in split.into_iter().zip(&mut meas_values) {
         if let Some(id) = row {

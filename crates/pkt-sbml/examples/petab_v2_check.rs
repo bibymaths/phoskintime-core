@@ -4,7 +4,8 @@
 //!
 //!     cargo run --release -p pkt-sbml --example petab_v2_check -- <v1 directory> <v2 directory>
 //!
-//! One line: PASS / FAIL with the deviations, or REFUSED / ERROR with the reason.
+//! One line: PASS / FAIL with the deviations, or REFUSED / ERROR with the reason. With one directory: its negative
+//! log-likelihood.
 
 use pkt_problem::problem::{Problem, Scale};
 use pkt_sbml::json::dumps;
@@ -15,9 +16,13 @@ fn load(dir: &str) -> Result<Problem, String> {
     Problem::from_json(&dumps(&doc)).map_err(|e| format!("load: {e}"))
 }
 
+fn options() -> SimOptions {
+    SimOptions { rtol: 1e-10, atol: 1e-10, method: pkt_sim::rk::Method::KenCarp5, ..SimOptions::default() }
+}
+
 /// nll and the gradient of the least-squares cost at the nominal parameters, on the problem's own scales.
 fn eval(p: &Problem) -> Result<(f64, Vec<f64>), String> {
-    let o = SimOptions { rtol: 1e-10, atol: 1e-10, method: pkt_sim::rk::Method::KenCarp5, ..SimOptions::default() };
+    let o = options();
     let (e, j) = p.jacobian_auto(&p.x_nominal(), &o).map_err(|e| format!("evaluate: {e}"))?;
     let n = p.n_x();
     Ok((e.nll, (0..n).map(|k| e.residuals.iter().enumerate().map(|(i, r)| j[i * n + k] * r).sum()).collect()))
@@ -69,7 +74,15 @@ fn run(d1: &str, d2: &str) -> Result<String, String> {
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
-    let [_, d1, d2] = a.as_slice() else { panic!("usage: petab_v2_check <v1 directory> <v2 directory>") };
+    if let [_, d] = a.as_slice() {
+        // one directory: its objective at the nominal parameters
+        match load(d).and_then(|p| p.evaluate(&p.x_nominal(), &options()).map_err(|e| format!("evaluate: {e}"))) {
+            Ok(e) => println!("nll={:.12e}", e.nll),
+            Err(e) => println!("REFUSED_OR_ERROR {e}"),
+        }
+        return;
+    }
+    let [_, d1, d2] = a.as_slice() else { panic!("usage: petab_v2_check <v1 directory> [<v2 directory>]") };
     match run(d1, d2) {
         Ok(line) => println!("{line}"),
         Err(e) => println!("REFUSED_OR_ERROR {e}"),
