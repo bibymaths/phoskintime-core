@@ -53,6 +53,10 @@ FD_AGREE, FD_HALVINGS = 1e-7, 20
 STEADY_TOL = 1e-12
 POLISH_FROM = 1e-6
 LIMIT_SECONDS = 7200.0
+# the gradient's point (ACCEPTANCE.md R-PB, owner decisions after the harness review)
+GRADIENT_SEED = 20261227
+GRADIENT_SHIFT = 0.3
+AMICI_TOLERANCES = (1e-12, 1e-10)
 
 
 class RefError(Exception):
@@ -65,6 +69,10 @@ class RefTimeout(Exception):
 
 class HarnessLimit(Exception):
     """Something the problem has that this harness does not implement."""
+
+
+class CoreFailed(Exception):
+    """The core failed where the harness asked it for more than the first evaluation."""
 
 
 class HarnessDefect(Exception):
@@ -136,6 +144,7 @@ def load_v1(d):
         spec.params[pid] = dict(
             scale=text_or_none(r.get("parameterScale")) or "lin",
             nominal=float(r["nominalValue"]),
+            lower=float(r["lowerBound"]), upper=float(r["upperBound"]),
             estimate=int(r.get("estimate", 1)) == 1,
             prior=prior,
         )
@@ -193,6 +202,7 @@ def load_v2(d):
             prior = (kind, a, b)
         spec.params[r["parameterId"]] = dict(
             scale="lin", nominal=float(r["nominalValue"]),
+            lower=float(r["lowerBound"]), upper=float(r["upperBound"]),
             estimate=str(r["estimate"]).strip().lower() in ("true", "1", "1.0"), prior=prior)
     conds = {}
     for _, r in table("condition_files").iterrows():
@@ -495,6 +505,11 @@ class Reference:
             # v2 names the log-normal and log-Laplace distributions; v1 gives the observable a transformation
             fn = llh_v2 if o["distribution"].startswith("log-") else llh_v1
             total -= fn(r["y"], h, o["scale"], o["distribution"], s)
+        total += sum(self.prior_terms(theta))
+        return float(total)
+
+    def prior_terms(self, theta):
+        """Each objective prior's negative log density, which the library's likelihood does not hold."""
         values = self.values(theta)
         for pid, p in self.spec.params.items():
             if p["prior"] is None:
@@ -502,12 +517,28 @@ class Reference:
             kind, a, b = p["prior"]
             v = to_scale(values[pid], p["scale"]) if kind.startswith("parameterScale") else values[pid]
             if kind in ("normal", "parameterScaleNormal"):
-                total -= stats.norm.logpdf(v, a, b)
+                yield -stats.norm.logpdf(v, a, b)
             elif kind in ("uniform", "parameterScaleUniform"):
-                total += math.log(b - a)
+                yield math.log(b - a)
             else:
                 raise HarnessLimit("an objective prior of another kind than normal or uniform")
-        return float(total)
+
+    def prior_gradient(self, theta, ids):
+        """d(prior terms of `nll_of`)/dtheta: AMICI's likelihood gradient does not hold them."""
+        values = self.values(theta)
+        g = np.zeros(len(ids))
+        for j, pid in enumerate(ids):
+            p = self.spec.params[pid]
+            if p["prior"] is None or not p["prior"][0].lower().endswith("normal"):
+                continue
+            kind, a, b = p["prior"]
+            v = values[pid]
+            if kind.startswith("parameterScale"):
+                g[j] = (to_scale(v, p["scale"]) - a) / b**2
+            else:
+                dv = 1.0 if p["scale"] == "lin" else v if p["scale"] == "log" else v * math.log(10.0)
+                g[j] = (v - a) / b**2 * dv
+        return g
 
     def nll(self, theta):
         sim, sigma = self.run(theta)
@@ -551,6 +582,95 @@ class Reference:
             return -float(petab1.calculate_llh(mdf, sdf, odf, pdf))
         except Exception:  # noise formulas of states: the function does not take them
             return None
+
+
+def seeded_point(spec, est):
+    """Each estimated parameter shifted by a uniform draw in [-0.3, 0.3] on its scale, clipped to its bounds; the
+    draws in the parameter table's order."""
+    draws = np.random.default_rng(GRADIENT_SEED).uniform(-GRADIENT_SHIFT, GRADIENT_SHIFT, len(est))
+    out = {}
+    for pid, u in zip(est, draws):
+        p = spec.params[pid]
+        lo = -math.inf if p["scale"] != "lin" and p["lower"] <= 0 else to_scale(p["lower"], p["scale"])
+        hi = to_scale(p["upper"], p["scale"])
+        out[pid] = float(min(max(to_scale(p["nominal"], p["scale"]) + u, lo), hi))
+    return out
+
+
+def amici_gradients(amici_python, models, directory, work, points):
+    """AMICI's likelihood gradient on the parameter scales at each of `points` and both tolerances, from a
+    subprocess of AMICI's own environment: point name -> tolerance -> (llh, {id: d llh / d theta})."""
+    req, out = work / "amici_request.json", work / "amici_result.json"
+    out.unlink(missing_ok=True)
+    req.write_text(json.dumps(dict(problem=str(directory / "problem.yaml"), models=str(models),
+                                   tolerances=list(AMICI_TOLERANCES), points=points, out=str(out))))
+    r = subprocess.run([str(amici_python), "-I", str(ROOT / "gates" / "petab_benchmarks_amici.py"), str(req)],
+                       capture_output=True, text=True, timeout=LIMIT_SECONDS)
+    (work / "amici.log").write_text(r.stdout + r.stderr)
+    if r.returncode != 0 or not out.exists():
+        lines = r.stderr.strip().splitlines()
+        raise RefError("AMICI failed: " + (lines[-1] if lines else f"exit {r.returncode}"))
+    got = json.loads(out.read_text())
+    return {name: {float(tol): (v["llh"], v["sllh"]) for tol, v in per.items()} for name, per in got.items()}
+
+
+def distance(g, ref):
+    """G2's Jacobian rule on the gradient as one column: the difference as a fraction of its bound."""
+    frac = float(np.linalg.norm(g - ref) / (GRAD_REL * max(np.linalg.norm(ref), GRAD_FLOOR)))
+    return frac if math.isfinite(frac) else math.inf
+
+
+def gradient_checks(rec, ref, spec, est, core_nominal, core_at, amici_at):
+    """The gradient check at the seeded point against AMICI, the finite-difference guard, and the nominal
+    gradient for information. `core_at(theta)` -> (nll, {id: gradient}); `amici_at(points)` as
+    `amici_gradients`."""
+    nominal = {p: to_scale(spec.params[p]["nominal"], spec.params[p]["scale"]) for p in est}
+    seeded = seeded_point(spec, est)
+    core_nll, core_g = core_at(seeded)
+    got = amici_at(dict(nominal=nominal, seeded=seeded))
+
+    def reference(name, theta, tol):
+        llh, sllh = got[name][tol]
+        missing = [p for p in est if sllh.get(p) is None]
+        if missing:
+            raise RefError(f"AMICI gives no sensitivity for {len(missing)} of {len(est)} estimated parameters")
+        return -np.array([sllh[p] for p in est], dtype=float) + ref.prior_gradient(theta, est)
+
+    info = rec["gradient_nominal"] = dict(note="information only")
+    try:
+        g = reference("nominal", nominal, AMICI_TOLERANCES[0])
+        info["core_vs_amici"] = distance(np.array([core_nominal[p] for p in est]), g)
+        info["amici_norm"] = float(np.linalg.norm(g))
+    except (RefError, KeyError) as e:
+        info["note"] = f"information only; not available ({type(e).__name__})"
+
+    tight, loose = (reference("seeded", seeded, t) for t in AMICI_TOLERANCES)
+    agree = distance(loose, tight)
+    g = np.array([core_g.get(p, math.nan) for p in est], dtype=float)
+    if not np.all(np.isfinite(g)):
+        entry = failed_check("core returned NaN")
+    else:
+        entry = check_of(distance(g, tight))
+    entry.update(amici_tolerances_agreement=agree, norm=float(np.linalg.norm(tight)))
+    if not agree <= 1.0:
+        entry.update(passed=False, note=f"reference gradient not converged: AMICI at 1e-10 against 1e-12 is "
+                                        f"{agree:.3g} of the bound")
+    llh = got["seeded"][AMICI_TOLERANCES[0]][0]
+    try:
+        own = ref.nll(seeded)
+        lik = own - float(sum(ref.prior_terms(seeded)))
+        entry["amici_llh_vs_reference"] = abs(-llh - lik) / max(abs(lik), 1e-300)
+        entry["core_nll_vs_reference_at_point"] = abs(core_nll - own) / max(abs(own), 1e-300)
+        fd, fdi = ref.gradient(seeded, est)
+    except Exception as e:  # the difference does not exist here: no guard
+        entry["guard"] = dict(exists=False, reason=type(e).__name__)
+    else:
+        entry["guard"] = dict(exists=fdi["converged"], smallest_change=fdi["smallest_change"],
+                              halvings=fdi["halvings"], difference_vs_amici=distance(fd, tight))
+        if fdi["converged"] and not distance(fd, tight) <= 1.0:
+            rec["inconsistent"] = ("reference inconsistent: the converged central difference and AMICI differ by "
+                                   f"{distance(fd, tight):.3g} of the bound at the seeded point")
+    rec["checks"]["gradient"] = entry
 
 
 # --------------------------------------------------------------------------------------------------------- the core
@@ -660,7 +780,7 @@ def rows_mismatch(sims, spec):
     return None
 
 
-def one(pid, version, d, work, core, limit):
+def one(pid, version, d, work, core, limit, amici):
     """One problem and version: its record, not yet decided, and the core's (nll, gradient) for v1 == v2."""
     rec = dict(id=pid, version=version, outcome=None, reason=None, blocker=None, checks={}, core_seconds=None,
                reference_seconds=None)
@@ -748,24 +868,31 @@ def one(pid, version, d, work, core, limit):
         return rec, core_values
 
     # the gradient: a failure here keeps the checks made above
-    order = grad["ids"]
-    g = np.array([core_values[1][i] for i in order])
-    if sorted(order) != sorted(est):
+    def core_at(theta):
+        named = work / "x_seeded.json"
+        named.write_text(json.dumps(theta))
+        r, _ = run_core(core, ["eval", str(pj), "--rtol", str(CORE_TOL), "--atol", str(CORE_TOL),
+                               "--x-named", str(named), "--gradient"])
+        (work / "core_eval_seeded.txt").write_text(r.stdout + r.stderr)
+        if r.returncode != 0:
+            raise CoreFailed("core fails at the seeded point: " + clean(panic_message(r.stderr)[1], d, ids))
+        ev, gr = [json.loads(x) for x in r.stdout.splitlines() if x.startswith("{")][:2]
+        return nan_of(ev["nll"]), {i: nan_of(v) for i, v in zip(gr["ids"], gr["gradient"])}
+
+    def amici_at(points):
+        return amici_gradients(amici[0], amici[1] / f"{pid}_{version}", d, work, points)
+
+    if sorted(grad["ids"]) != sorted(est):
         rec["checks"]["gradient"] = failed_check("estimated parameter sets differ")
-    elif not np.all(np.isfinite(g)):
-        rec["checks"]["gradient"] = failed_check("core returned NaN")
     else:
         try:
-            fd, info = ref.gradient(theta, order)
+            gradient_checks(rec, ref, spec, est, core_values[1], core_at, amici_at)
+        except HarnessDefect:
+            raise
+        except CoreFailed as e:
+            rec["checks"]["gradient"] = failed_check(str(e))
         except Exception as e:
-            rec["checks"]["gradient"] = failed_check("reference gradient failed: " + why(e), fd_converged=False)
-        else:
-            frac = float(np.linalg.norm(g - fd) / (GRAD_REL * max(np.linalg.norm(fd), GRAD_FLOOR)))
-            entry = check_of(frac if math.isfinite(frac) else math.inf, fd_converged=info["converged"],
-                             fd_halvings=info["halvings"], fd_smallest_change=info["smallest_change"],
-                             held_scale_rows=grad["held_scale_rows"])
-            entry["passed"] = entry["passed"] and info["converged"]
-            rec["checks"]["gradient"] = entry
+            rec["checks"]["gradient"] = failed_check("reference gradient failed: " + why(e))
     return rec, core_values
 
 
@@ -779,14 +906,15 @@ def decide(rec):
     required check present and passed; otherwise `not tested`, with the reason that stopped it."""
     required = {"simulations", "nll", "gradient"}
     blocker = rec.pop("blocker")
+    inconsistent = rec.pop("inconsistent", None)
     worst = lambda kc: math.inf if kc[1]["worst_fraction"] is None else kc[1]["worst_fraction"]
     failed = [(k, c) for k, c in rec["checks"].items() if not c["passed"]]
-    if failed:
+    if inconsistent:  # the owner's guard: no verdict on the core from a reference that disagrees with itself
+        rec["outcome"], rec["reason"] = "not tested", inconsistent
+    elif failed:
         parts = []
         for k, c in sorted(failed, key=worst, reverse=True):
             text = f"{NAMES[k]}: {c.get('note') or format(c['worst_fraction'], '.3g') + ' of the bound'}"
-            if k == "gradient" and c.get("fd_converged") is False and not c.get("note"):
-                text += " (reference difference not converged)"
             parts.append(text)
         rec["outcome"], rec["reason"] = "differs", "; ".join(parts + ([blocker] if blocker else []))
     elif required <= set(rec["checks"]):
@@ -864,6 +992,8 @@ def document(result):
         f"- Collection: `PEtab-dev/petab-benchmark-problems` at `{result['collection_commit']}`.",
         f"- Reference: libroadrunner {result['reference']['libroadrunner']} at rtol = atol = 1e-12, petab "
         f"{result['reference']['petab']} formulas and likelihood.",
+        f"- Reference gradient: AMICI forward sensitivities at rtol = atol = 1e-12 (and 1e-10), at the nominal "
+        f"parameters shifted by uniform draws in [-0.3, 0.3] on each scale, seed {result['reference']['gradient_seed']}.",
         f"- Core: commit `{result['core_commit']}`, rtol = atol = 1e-10, at the nominal parameters.",
         "- Rules and outcomes: ACCEPTANCE.md, R-PB. Result file: `gates/results/petab_benchmarks.json`.",
         "- Harness review (R-PB): the first run was made before it and is not cited; these results are a rerun "
@@ -932,6 +1062,46 @@ def self_check():
     assert agreement("p", None, None)["reason"] == "neither version ran"
     assert agreement("p", (1.0, {"k": 1.0}), (1.0, {"log10_k": 1.0}))["status"] == "passed"
     assert agreement("p", (1.0, {"k": 1.0}), (2.0, {"k": 1.0}))["status"] == "failed"
+
+    rec = dict(checks=dict(three), blocker=None, inconsistent="reference inconsistent: q")
+    decide(rec)
+    assert (rec["outcome"], rec["reason"]) == ("not tested", "reference inconsistent: q")
+
+    # the gradient checks on an invented nll = sum((theta - 1)^2) / 2 with a fake AMICI: equal, a tolerance pair that
+    # disagrees, and a finite difference that disagrees with it
+    spec = Spec()
+    spec.params = {i: dict(scale="lin", nominal=0.9, lower=0.0, upper=1.0, estimate=True, prior=None) for i in "ab"}
+    point = seeded_point(spec, ["a", "b"])
+    assert point == seeded_point(spec, ["a", "b"]) and all(0.6 <= v <= 1.0 for v in point.values())
+
+    class Fake:
+        def prior_gradient(self, theta, ids):
+            return np.zeros(len(ids))
+
+        def prior_terms(self, theta):
+            return []
+
+        def nll(self, theta):
+            return sum((v - 1.0) ** 2 for v in theta.values()) / 2
+
+        def gradient(self, theta, ids):
+            return np.array([theta[i] - 1.0 for i in ids]), dict(converged=True, halvings=1, smallest_change=0.0)
+
+    def fake_amici(scale, loose=1.0):
+        def at(points):
+            return {n: {t: (0.0, {i: -(v - 1.0) * scale * (loose if t == AMICI_TOLERANCES[1] else 1.0)
+                                  for i, v in th.items()}) for t in AMICI_TOLERANCES} for n, th in points.items()}
+
+        return at
+
+    def core_at(theta):
+        return Fake().nll(theta), {i: v - 1.0 for i, v in theta.items()}
+
+    for amici, passed, guard in ((fake_amici(1.0), True, False), (fake_amici(1.0, 1.001), False, False),
+                                 (fake_amici(1.001), False, True)):
+        rec = dict(checks={})
+        gradient_checks(rec, Fake(), spec, ["a", "b"], {"a": -0.1, "b": -0.1}, core_at, amici)
+        assert rec["checks"]["gradient"]["passed"] is passed and ("inconsistent" in rec) is guard
 
     d, ids = Path("/nowhere"), set()
     for code, err, want in ((2, "pktcore-fit: unsupported by x", None), (101, "thread 'main' panicked at a:1:\nboom",
@@ -1016,10 +1186,16 @@ def main():
     ap.add_argument("--doc", type=Path, default=ROOT / "docs" / "PETAB_BENCHMARKS.md")
     ap.add_argument("--work", type=Path, default=ROOT / "runs" / "petab_benchmarks")
     ap.add_argument("--limit", type=float, default=LIMIT_SECONDS, help="seconds of reference per problem")
+    ap.add_argument("--amici-python", type=Path, default=os.environ.get("PKT_AMICI_PYTHON"),
+                    help="the Python of AMICI's environment (the reference gradient)")
+    ap.add_argument("--amici-models", type=Path, help="where AMICI compiles its models (default: under --work)")
     a = ap.parse_args()
     if a.self_check:
         self_check()
         return
+    if not a.amici_python or not Path(a.amici_python).exists():
+        sys.exit("give --amici-python (or PKT_AMICI_PYTHON): the reference gradient is AMICI's")
+    amici = (a.amici_python, (a.amici_models or a.work / "amici_models").resolve())
     base = os.environ.get("PKT_PETAB_BENCHMARKS")
     if not base:
         sys.exit("set PKT_PETAB_BENCHMARKS to the collection's checkout")
@@ -1037,7 +1213,7 @@ def main():
             d = p / version
             if not d.is_dir():
                 continue
-            rec, values = one(p.name, version, d, a.work / f"{p.name}_{version}", a.core, a.limit)
+            rec, values = one(p.name, version, d, a.work / f"{p.name}_{version}", a.core, a.limit, amici)
             got[version] = (rec, values)
             records.append(rec)
         for rec, _ in got.values():
@@ -1051,7 +1227,8 @@ def main():
     result = dict(
         gate="R-PB", collection_commit=head_of(base)[:12], core_commit=core_commit,
         reference=dict(libroadrunner=roadrunner.__version__, petab=__import__("petab").__version__,
-                       rtol=REF_TOL, atol=REF_TOL),
+                       rtol=REF_TOL, atol=REF_TOL, amici_tolerances=list(AMICI_TOLERANCES),
+                       gradient_seed=GRADIENT_SEED, gradient_shift=GRADIENT_SHIFT),
         core=dict(rtol=CORE_TOL, atol=CORE_TOL), counts=counts, problems=records,
         v1_v2=pairs)
 
