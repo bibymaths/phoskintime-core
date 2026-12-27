@@ -53,6 +53,7 @@ use web_time::Instant;
 
 pub use pkt_trf::Structure as PtrfStructure;
 pub use pkt_trf::TrSolver as PtrfTrSolver;
+pub use pkt_trf::{Loss, LossKind};
 
 /// The optimizer of a fit (see the module docs).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -114,6 +115,25 @@ pub struct FitOptions {
     /// factorisation of [`FitOptions::ptrf_structure`]) or `lsmr` (SciPy's iterative subproblem, for large problems;
     /// owner 2026-12-27: an option, the dense solve stays the default)
     pub ptrf_tr_solver: PtrfTrSolver,
+    /// `ptrf` only: a robust loss (SciPy's `loss`; `None`, the default: `linear`). It applies to the residuals of the
+    /// measurements (the data rows), as sbmlsim's loss does; the scale rows of an estimated noise and the prior rows
+    /// keep the linear loss. [`StartResult::cost`] and [`StartResult::data_cost`] are then the loss's;
+    /// [`StartResult::nll`] stays the problem's likelihood. Needs `ptrf_secant` 0.
+    pub loss: Option<LossKind>,
+    /// SciPy's `f_scale`: the residual at which [`FitOptions::loss`] departs from the square (default 1; not read
+    /// without a loss)
+    pub f_scale: f64,
+}
+
+impl FitOptions {
+    /// The loss on the data rows of `p`, and whether the options can use it: an error names why not.
+    fn data_loss(&self, p: &Problem) -> Result<Option<Loss>, String> {
+        let Some(kind) = self.loss else { return Ok(None) };
+        if self.optimizer != Optimizer::Ptrf {
+            return Err(format!("loss {} needs optimizer ptrf, not {}", kind.name(), self.optimizer.name()));
+        }
+        Ok(Some(Loss { kind, f_scale: self.f_scale, rows: Some(p.n_measurements()) }))
+    }
 }
 
 impl Default for FitOptions {
@@ -126,7 +146,7 @@ impl Default for FitOptions {
             optimizer: Optimizer::Ptrf,
             sim: SimOptions { method: pkt_sim::rk::Method::KenCarp5, ..SimOptions::default() },
             ftol: 1e-8, xtol: 1e-8, gtol: 1e-8, max_nfev: 0, max_iter: 100_000, ptrf_structure: PtrfStructure::Auto, ptrf_secant: 0,
-            ptrf_tr_solver: PtrfTrSolver::Exact }
+            ptrf_tr_solver: PtrfTrSolver::Exact, loss: None, f_scale: 1.0 }
     }
 }
 
@@ -404,6 +424,17 @@ fn trace_nonfinite(x: &[f64], r: &[f64], j: &[f64], n: usize) {
     }
 }
 
+/// (cost, data cost) of an evaluation: `½ Σ r²`, or with a loss its cost on the data rows (the leading ones).
+fn costs(e: &pkt_problem::problem::Eval, loss: Option<Loss>) -> (f64, f64) {
+    match loss {
+        None => (e.cost(), e.data_cost),
+        Some(l) => {
+            let data = Loss { rows: None, ..l }.cost(&e.residuals[..l.rows.unwrap_or(e.residuals.len())]);
+            (data + e.prior_cost + e.scale_cost, data)
+        }
+    }
+}
+
 /// The status of a start from the optimizer's and the evaluation of its final point: a point that cannot be
 /// evaluated, or whose cost is not finite, is `failed` whatever the optimizer reported (the reason added to the
 /// termination); otherwise the optimizer's status and termination as they are.
@@ -438,10 +469,14 @@ pub fn fit_start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions) -
     }
     if !held.is_empty() && (0..p.n_x()).all(|i| held.contains(&i)) {
         // nothing to optimize: the point itself
+        let loss = match o.data_loss(p) {
+            Ok(l) => l,
+            Err(why) => return refuse(why),
+        };
         let ev = p.evaluate(x0, &o.sim);
         return match ev {
             Ok(e) => StartResult {
-                x0: x0.to_vec(), x: x0.to_vec(), cost: e.cost(), data_cost: e.data_cost, prior_cost: e.prior_cost,
+                x0: x0.to_vec(), x: x0.to_vec(), cost: costs(&e, loss).0, data_cost: costs(&e, loss).1, prior_cost: e.prior_cost,
                 nll: e.nll, termination: "every parameter held".into(), status: "converged", converged: true,
                 iterations: 0, residual_evals: 1, jacobian_evals: 0, failed_simulations: 0,
                 seconds: t.elapsed().as_secs_f64(),
@@ -449,6 +484,10 @@ pub fn fit_start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions) -
             Err(e) => refuse(format!("{e}")),
         };
     }
+    let loss = match o.data_loss(p) {
+        Ok(l) => l,
+        Err(why) => return refuse(why),
+    };
     let (lo_all, hi_all) = p.bounds();
     let hold = if held.is_empty() {
         None
@@ -468,7 +507,7 @@ pub fn fit_start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions) -
     let x0: &[f64] = &z0;
     let problem = || Constrained::new(fit(), ConstraintSet::new().with_bounds(BoxBounds::new(Some(lo.clone()), Some(hi.clone()))));
     if o.optimizer == Optimizer::Ptrf {
-        return fit_ptrf(p, x0_full, x0, &lo, &hi, &hold, o, max_nfev, &failed, PtrfFit(fit()), t);
+        return fit_ptrf(p, x0_full, x0, &lo, &hi, &hold, o, loss, max_nfev, &failed, PtrfFit(fit()), t);
     }
     // (x, termination, iterations, evaluations, gradient/Jacobian evaluations) or an error
     // (x, termination, iterations, evaluations, gradient/Jacobian evaluations, TRF stopped on a step that changes
@@ -622,6 +661,7 @@ fn fit_ptrf(
     hi: &[f64],
     hold: &Option<(Vec<usize>, Vec<f64>)>,
     o: &FitOptions,
+    loss: Option<Loss>,
     max_nfev: u64,
     failed: &std::cell::Cell<u64>,
     mut prob: PtrfFit<'_>,
@@ -637,6 +677,7 @@ fn fit_ptrf(
         structure: o.ptrf_structure,
         secant: o.ptrf_secant,
         tr_solver: o.ptrf_tr_solver.clone(),
+        loss,
     };
     let res = pkt_trf::least_squares(&mut prob, z0, lo, hi, &opts);
     let secs = t.elapsed().as_secs_f64();
@@ -684,8 +725,8 @@ fn fit_ptrf(
             let ev = ev.ok();
             StartResult {
                 x0: x0_full.to_vec(),
-                cost: ev.as_ref().map(|e| e.cost()).unwrap_or(f64::NAN),
-                data_cost: ev.as_ref().map(|e| e.data_cost).unwrap_or(f64::NAN),
+                cost: ev.as_ref().map(|e| costs(e, loss).0).unwrap_or(f64::NAN),
+                data_cost: ev.as_ref().map(|e| costs(e, loss).1).unwrap_or(f64::NAN),
                 prior_cost: ev.as_ref().map(|e| e.prior_cost).unwrap_or(f64::NAN),
                 nll: ev.as_ref().map(|e| e.nll).unwrap_or(f64::NAN),
                 x,

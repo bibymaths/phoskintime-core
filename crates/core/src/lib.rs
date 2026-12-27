@@ -50,6 +50,7 @@ pub use pkt_model::model;
 pub use pkt_fit::optima;
 pub use pkt_sim::multistep;
 pub use pkt_fit::profile;
+pub use pkt_fit::starts;
 pub use pkt_problem::problem;
 pub use pkt_sim::rk;
 pub use pkt_sim::scan;
