@@ -11,7 +11,7 @@
 //! (`*_run_<k>.json`, by parameter id): the same starts as the reference. Output (stdout): per start x0, x, cost
 //! terms, termination, evaluations, seconds.
 //!
-//! `pktcore-fit jaccheck <problem.json> [x options] [--fd-rtol f --fd-atol f]`: the Jacobian (at --rtol/--atol)
+//! `pktcore-fit jaccheck <problem.json> [x options] [--fd-rtol f --fd-atol f --fd-newton-tol f]`: the Jacobian (at --rtol/--atol)
 //! against converged central differences of the residuals (ACCEPTANCE.md G2): per column, h halved from
 //! h0 = 1e-3 max(|x_j|, 1e-3) until two successive columns agree to 1e-7 relative (2-norm), at most 20 halvings;
 //! then ||J_j - J_fd,j||_2 <= 1e-5 max(||J_fd,j||_2, 1e-12). Output: per column the error, the step, convergence.
@@ -143,7 +143,7 @@ pub fn main(args: Vec<String>) {
                 ptrf_structure: arg(&args, "--ptrf-structure")
                     .map(|v| pktcore::fit::PtrfStructure::from_name(v).expect("--ptrf-structure: auto | dense | forced"))
                     .unwrap_or_default(),
-                // pkt-trf's secant updates (the fit default k = 2, owner 2026-12-27; 0: off)
+                // pkt-trf's secant updates (off by default, owner 2026-12-27; 0: off)
                 ptrf_secant: f("--ptrf-secant", FitOptions::default().ptrf_secant as f64) as usize,
                 ..Default::default()
             };
@@ -261,7 +261,13 @@ pub fn main(args: Vec<String>) {
             let n = p.n_x();
             let m = e.residuals.len();
             let f = |k: &str, d: f64| arg(&args, k).map(|s| s.parse().unwrap()).unwrap_or(d);
-            let fdo = SimOptions { rtol: f("--fd-rtol", 1e-12), atol: f("--fd-atol", 1e-14), ..o.clone() };
+            // the reference's Newton tolerance: SimOptions' (1e-3), not the fit default (3e-2 since 2026-12-27)
+            let fdo = SimOptions {
+                rtol: f("--fd-rtol", 1e-12),
+                atol: f("--fd-atol", 1e-14),
+                newton_tol: f("--fd-newton-tol", SimOptions::default().newton_tol),
+                ..o.clone()
+            };
             let norm = |v: &[f64]| v.iter().map(|a| a * a).sum::<f64>().sqrt();
             let mut cols = vec![];
             let mut all_pass = true;
@@ -332,7 +338,7 @@ pub fn main(args: Vec<String>) {
             println!(
                 "{}",
                 json!({"pass": all_pass, "worst_rel": worst, "columns": cols, "n_x": n, "n_residuals": m,
-                       "jacobian_seconds": secs, "rtol": o.rtol, "atol": o.atol, "fd_rtol": fdo.rtol,
+                       "jacobian_seconds": secs, "rtol": o.rtol, "atol": o.atol, "fd_rtol": fdo.rtol, "newton_tol": o.newton_tol, "fd_newton_tol": fdo.newton_tol,
                        "fd_atol": fdo.atol, "method": o.method.name()})
             );
         }

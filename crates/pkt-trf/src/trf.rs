@@ -454,11 +454,8 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
             break;
         }
         if actual_reduction > 0.0 {
-            // `refresh`: an exact Jacobian at the new point, at the loop's top. No update once a step's reduction is
-            // within 100x of ftol's threshold: the next steps may end the run, and near the cost's noise an updated
-            // model's steps move x by noise (they are taken on the exact one)
-            let near_ftol = actual_reduction < 100.0 * o.ftol * cost;
-            let update = !refresh && !near_ftol && o.secant > 0 && secant_run < o.secant && last_ratio >= 0.25;
+            // `refresh`: an exact Jacobian at the new point, at the loop's top
+            let update = !refresh && o.secant > 0 && secant_run < o.secant && last_ratio >= 0.25;
             if update {
                 // the step and the residual change, before x and f become the new point
                 for i in 0..n {

@@ -85,8 +85,8 @@ pub struct Options {
     pub x_scale: Option<Vec<f64>>,
     /// factorisation of the trust-region model (not in SciPy; default [`Structure::Auto`])
     pub structure: Structure,
-    /// Secant updates (not in SciPy; default 0, off here; pkt-fit's fits use 2): with bounds, after an accepted step
-    /// whose gain ratio is at least 0.25 and whose cost reduction is at least `100 ftol cost`, up to this many Jacobians in a row are Schubert's sparse secant update of
+    /// Secant updates (not in SciPy; default 0, off here; off in pkt-fit's fits by default): with bounds, after an accepted step
+    /// whose gain ratio is at least 0.25, up to this many Jacobians in a row are Schubert's sparse secant update of
     /// the last one (per row, on the nonzero pattern of the exact Jacobians so far:
     /// `J_i += (df_i - J_i s) s_i / (s_i . s_i)`) instead of an evaluation; an exact Jacobian follows a rejected or failed trial on an updated one, and every stop test
     /// (`gtol`, `ftol`, `xtol`) is decided on an exact one: met on an updated Jacobian, it takes an exact one at the

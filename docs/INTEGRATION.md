@@ -71,7 +71,7 @@ PhosKinTime change would do. The call sites come from reading PhosKinTime v0.7.4
     problem's single condition (the core's rule), so the backend's rows of a failed experiment (1e3, Jacobian 0)
     are only that experiment's (tested: one condition, measurements without it, some pre-equilibrated in it).
   - Every call takes `rtol`, `atol`, `method`, `max_steps` and `newton_tol`. The defaults are the fit's (KenCarp5,
-    1e-8 / 1e-10, Newton tolerance 3e-2, optimizer `ptrf` with 2 secant updates in a row; owner 2026-12-27). `json` is the document as loaded.
+    1e-8 / 1e-10, Newton tolerance 3e-2, optimizer `ptrf`; secant updates off, `ptrf_secant=k` turns them on; owner 2026-12-27). `json` is the document as loaded.
   - Arrays must hold real numbers: complex, string and object arrays raise `TypeError` (NumPy's cast would drop the
     imaginary part with a warning only), and so do masked arrays, also inside lists and tuples (`numpy.asarray` would
     drop the mask and read the data under it). Output times that are not finite raise `InputError`.

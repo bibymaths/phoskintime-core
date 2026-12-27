@@ -241,3 +241,16 @@ earlier measurement stays on record.
     rounds per set: 20/20 converged on all 9 sets with both k; median over the sets of the fit wall time 11.13 s
     (k = 2) vs 11.58 s (k = 1), −3.9%, outside the 2% tie band (per set k = 2 is faster on the 5 larger sets and
     the saturation family, slower by 5-7% on k1s10's other three families).
+  - k rechosen (2026-12-27, still before the gate reruns): **k = 1**. After the choice above, a unit test (pkt-fit's
+    stationarity check, |J^T r| < 1e-6, unchanged) failed on k = 2; the fix (`5cf89c1`: every stop test decided on
+    an exact Jacobian; no update after a step whose reduction is within 100 ftol cost) changes the k = 1 and k = 2
+    paths, so the choice was rerun by the same protocol on binary `5cf89c1`: 20/20 converged on all 9 sets with both
+    k; median over the sets 12.16 s (k = 1) vs 12.96 s (k = 2), k = 2 6.6% slower (the median set is tf for both;
+    k = 2 is faster on the 5 larger sets). Result files: `runs/exp/kchoice2/` (ignored).
+  - **Owner decision (2026-12-27), replacing the k choice above:** the fit default is **secant updates off**
+    (`ptrf_secant = 0`) with Newton tolerance **3e-2**; secant updates stay selectable (`--ptrf-secant k`,
+    `ptrf_secant=k`). Reason: with them on, pkt-fit's unit test `ptrf_fit_recovers_the_trf_optimum`
+    (|J^T r| < 1e-6, unchanged) is not met: |g| 3.5e-6 (k = 1, ftol stop decided on an exact step), 3.5e-6 with
+    gtol deciding (ftol = xtol = 1e-15), 3.1e-6 at sim rtol 1e-12, 2.1e-6 with both, every cost within ~1e-14 of the
+    exact runs'; the exact runs reach 8e-8. The 100 ftol rule of `5cf89c1` is removed (it changed one path, it was
+    no rule of the method). The gate reruns are on this default: Newton 3e-2, secant off.

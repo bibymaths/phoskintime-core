@@ -54,8 +54,8 @@ fn defaults_are_the_fit_defaults() {
     assert_eq!((o.optimizer, o.ptrf_structure, o.ftol, o.xtol, o.gtol), (d.optimizer, d.ptrf_structure, d.ftol, d.xtol, d.gtol));
     assert_eq!((o.max_nfev, o.max_iter, &o.sim), (d.max_nfev, d.max_iter, &d.sim));
     assert_eq!(o.optimizer.name(), "ptrf");
-    // the fit defaults of 2026-12-27 (ACCEPTANCE.md): secant updates k = 2, Newton tolerance 3e-2
-    assert_eq!((o.ptrf_secant, o.sim.newton_tol), (2, 3e-2));
+    // the fit defaults of 2026-12-27 (ACCEPTANCE.md): Newton tolerance 3e-2, secant updates off
+    assert_eq!((o.ptrf_secant, o.sim.newton_tol), (0, 3e-2));
     let s = SimArgs { rtol: Some(1e-6), atol: Some(1e-9), method: Some("Tsit5".into()), max_steps: Some(10), newton_tol: Some(1e-3) }
         .options()
         .unwrap();

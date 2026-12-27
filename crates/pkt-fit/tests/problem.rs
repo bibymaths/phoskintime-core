@@ -188,8 +188,7 @@ fn ptrf_fit_recovers_the_trf_optimum() {
     // pkt-trf (`--optimizer ptrf`) on the problem of `trf_fit_recovers`: converged, the same optimum as basin's TRF
     // from both starts, a stationary point, held parameters respected
     let (p, _) = problem();
-    // basin's TRF, named (the fit default became pkt-trf on 2026-12-25); pkt-trf with its fit defaults (secant
-    // updates included) and with none
+    // basin's TRF, named (the fit default became pkt-trf on 2026-12-25)
     let base = FitOptions {
         optimizer: pkt_fit::fit::Optimizer::Trf,
         sim: SimOptions { rtol: 1e-10, atol: 1e-12, ..Default::default() },
@@ -198,13 +197,12 @@ fn ptrf_fit_recovers_the_trf_optimum() {
         gtol: 1e-10,
         ..Default::default()
     };
+    // pkt-trf as the fit default (secant updates off: with them on, this stationarity bound is not met, |g| 2e-6 to
+    // 3.5e-6 at the same cost; owner decision 2026-12-27, ACCEPTANCE.md)
+    assert_eq!(FitOptions::default().ptrf_secant, 0);
+    let o = FitOptions { optimizer: pkt_fit::fit::Optimizer::Ptrf, ..base.clone() };
     assert_eq!(pkt_fit::fit::Optimizer::from_name("ptrf"), Some(pkt_fit::fit::Optimizer::Ptrf));
-    assert_eq!(FitOptions::default().ptrf_secant, 2);
-    for (secant, x0) in [0, FitOptions::default().ptrf_secant]
-        .into_iter()
-        .flat_map(|k| [(k, [(3.0f64).ln(), 2.0]), (k, [(0.01f64).ln(), 0.05])])
-    {
-        let o = FitOptions { optimizer: pkt_fit::fit::Optimizer::Ptrf, ptrf_secant: secant, ..base.clone() };
+    for x0 in [[(3.0f64).ln(), 2.0], [(0.01f64).ln(), 0.05]] {
         let r = fit_start(&p, &x0, &o);
         let rb = fit_start(&p, &x0, &base);
         eprintln!(
@@ -221,7 +219,6 @@ fn ptrf_fit_recovers_the_trf_optimum() {
             assert!(g.abs() < 1e-6, "gradient {k}: {g:e}");
         }
     }
-    let o = FitOptions { optimizer: pkt_fit::fit::Optimizer::Ptrf, ptrf_secant: FitOptions::default().ptrf_secant, ..base };
     let h = pkt_fit::fit::fit_start_held(&p, &[(3.0f64).ln(), 2.0], &[1], &o);
     assert!(h.converged, "{}", h.termination);
     assert_eq!(h.x[1], 2.0, "held parameter moved");
