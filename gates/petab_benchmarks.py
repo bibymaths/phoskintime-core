@@ -13,11 +13,18 @@ Core side: `pktcore-fit import`, then `pktcore-fit eval --rtol 1e-10 --atol 1e-1
 Reference side: one libroadrunner model per simulation condition (rtol = atol = 1e-12, CVODE, stiff), the SBML
 edited with libsbml to carry the parameter values and the condition's overrides (their initial assignments
 removed); pre-equilibration to a steady state at the reference's precision (`Reference.steady`), the state
-carried over except where the condition sets it;
+carried over except where the condition sets it (in PEtab v2 what the pre-equilibration sets, species apart, is
+still set during the simulation);
 observables and noise from the formulas parsed by the petab library; the likelihood by the library's
 `calculate_single_llh`, row by row (at the nominal parameters also checked against `calculate_llh` where that
-function can evaluate the noise formulas). Objective priors, which the library's likelihood does not hold, are
-added with scipy's densities.
+function can evaluate the noise formulas).
+
+The reference gradient is AMICI's (`petab_benchmarks_amici.py`), at a seeded point. It is used only where AMICI
+runs, gives every sensitivity, agrees with itself at 1e-12 and 1e-10, agrees with libroadrunner's likelihood there
+(1e-6) and, where the central difference converges, with that difference; otherwise the gradient check is
+`not tested`, and the simulation and likelihood checks still decide. Objective priors are not judged yet: a problem
+with a prior on an estimated parameter is `not tested`. A core that crashes, times out or writes unreadable output
+is a difference.
 """
 
 import argparse
@@ -27,6 +34,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -77,6 +85,13 @@ class CoreFailed(Exception):
     """The core failed where the harness asked it for more than the first evaluation."""
 
 
+class CoreBroke(CoreFailed):
+    """The core timed out or wrote what cannot be read."""
+
+    def __init__(self, what):
+        super().__init__(f"core crashed/timed out: {what}")
+
+
 class HarnessDefect(Exception):
     """The harness disagrees with itself: the run stops, no problem is marked."""
 
@@ -119,6 +134,7 @@ class Spec:
         self.observables = {}
         self.rows = []
         self.sbml = None
+        self.v2 = False
         self.table_llh = None  # v1: (measurement_df, observable_df, parameter_df) for calculate_llh
 
 
@@ -187,10 +203,13 @@ def load_v1(d):
 
 def load_v2(d):
     spec = Spec()
+    spec.v2 = True
     y = yaml_of(d)
     if len(y["model_files"]) != 1:
         raise HarnessLimit("a v2 problem with several models")
     spec.sbml = d / next(iter(y["model_files"].values()))["location"]
+    model = libsbml.readSBMLFromFile(str(spec.sbml)).getModel()
+    species = set() if model is None else {x.getId() for x in model.getListOfSpecies()}
 
     def table(key):
         frames = [pd.read_csv(d / f, sep="\t", dtype=str) for f in y.get(key, [])]
@@ -200,8 +219,8 @@ def load_v2(d):
         kind = text_or_none(r.get("priorDistribution"))
         prior = None
         if kind:
-            a, b = (float(v) for v in str(r["priorParameters"]).split(";"))
-            prior = (kind, a, b)
+            pars = tokens(r.get("priorParameters"))
+            prior = (kind, *pars) if len(pars) == 2 else (kind, None, None)
         spec.params[r["parameterId"]] = dict(
             scale="lin", nominal=float(r["nominalValue"]),
             lower=float(r["lowerBound"]), upper=float(r["upperBound"]),
@@ -238,9 +257,12 @@ def load_v2(d):
                     merged.setdefault(t, {}).update(conds.get(cid, {}) if cid else {})
                 if -math.inf in merged:
                     pre = merged.pop(-math.inf)
-                if list(merged) != [0.0]:
+                times = sorted(merged)
+                # later periods that change nothing are no periods
+                if not times or times[0] != 0.0 or any(merged[t] for t in times[1:]):
                     raise HarnessLimit("a v2 experiment with periods other than one at time 0")
-                main = merged[0.0]
+                # changes persist: what the pre-equilibration sets is still set (a species keeps its steady state)
+                main = {**{k: v for k, v in (pre or {}).items() if k not in species}, **merged[0.0]}
             spec.experiments[eid] = (pre, main)
         spec.rows.append(dict(
             observable=r["observableId"], key=eid, condition=eid, preequilibration=None, time=float(r["time"]),
@@ -451,7 +473,7 @@ class Reference:
             rr.reset()
             if state is not None:
                 for i, v in state.items():
-                    if i not in over:
+                    if i not in over or (isinstance(over[i], float) and math.isnan(over[i])):
                         rr.setValue(i, v)
             self.steady(rr)
             table[math.inf] = np.array([rr.getValue(s) if s != "time" else math.inf for s in sel])
@@ -511,10 +533,11 @@ class Reference:
         return float(total)
 
     def prior_terms(self, theta):
-        """Each objective prior's negative log density, which the library's likelihood does not hold."""
+        """Each estimated parameter's objective prior as a negative log density, which the library's likelihood
+        does not hold. Priors are not judged yet: `one` stops before a problem that has one."""
         values = self.values(theta)
         for pid, p in self.spec.params.items():
-            if p["prior"] is None:
+            if p["prior"] is None or not p["estimate"]:
                 continue
             kind, a, b = p["prior"]
             v = to_scale(values[pid], p["scale"]) if kind.startswith("parameterScale") else values[pid]
@@ -526,7 +549,8 @@ class Reference:
                 raise HarnessLimit("an objective prior of another kind than normal or uniform")
 
     def prior_gradient(self, theta, ids):
-        """d(prior terms of `nll_of`)/dtheta: AMICI's likelihood gradient does not hold them."""
+        """d(prior terms of `nll_of`)/dtheta: AMICI's likelihood gradient does not hold them. Priors are not
+        judged yet."""
         values = self.values(theta)
         g = np.zeros(len(ids))
         for j, pid in enumerate(ids):
@@ -606,12 +630,18 @@ def amici_gradients(amici_python, models, directory, work, points):
     out.unlink(missing_ok=True)
     req.write_text(json.dumps(dict(problem=str(directory / "problem.yaml"), models=str(models),
                                    tolerances=list(AMICI_TOLERANCES), points=points, out=str(out))))
-    r = subprocess.run([str(amici_python), "-I", str(ROOT / "gates" / "petab_benchmarks_amici.py"), str(req)],
-                       capture_output=True, text=True, timeout=LIMIT_SECONDS)
-    (work / "amici.log").write_text(r.stdout + r.stderr)
-    if r.returncode != 0 or not out.exists():
+    try:
+        r = subprocess.run([str(amici_python), "-I", str(ROOT / "gates" / "petab_benchmarks_amici.py"), str(req)],
+                           capture_output=True, text=True, timeout=LIMIT_SECONDS)
+        (work / "amici.log").write_text(r.stdout + r.stderr)
         lines = r.stderr.strip().splitlines()
-        raise RefError("AMICI failed: " + (lines[-1] if lines else f"exit {r.returncode}"))
+        why = lines[-1] if lines else f"exit {r.returncode}"
+    except subprocess.TimeoutExpired:
+        why = "did not finish in 2 h"
+    # the file is written after the seeded point and again after the nominal one, so what happens at the nominal
+    # point costs only the information entry
+    if not out.exists():
+        raise RefError("AMICI failed: " + why)
     got = json.loads(out.read_text())
     AMICI_VERSIONS.add(got["version"])
     return {name: {float(tol): (v["llh"], v["sllh"]) for tol, v in per.items()}
@@ -626,54 +656,65 @@ def distance(g, ref):
 
 def gradient_checks(rec, ref, spec, est, core_nominal, core_at, amici_at):
     """The gradient check at the seeded point against AMICI, the finite-difference guard, and the nominal
-    gradient for information. `core_at(theta)` -> (nll, {id: gradient}); `amici_at(points)` as
-    `amici_gradients`."""
+    gradient for information. `core_at(theta)` -> (nll, {id: gradient}[, held scale rows]); `amici_at(points)` as
+    `amici_gradients`. Raises where the reference cannot give a gradient to compare with: the check is then
+    `not tested`, never a difference."""
     nominal = {p: to_scale(spec.params[p]["nominal"], spec.params[p]["scale"]) for p in est}
     seeded = seeded_point(spec, est)
-    core_nll, core_g = core_at(seeded)
+    core_nll, core_g, *held = core_at(seeded)
+    held = held[0] if held else 0
+    g = np.array([core_g.get(p, math.nan) for p in est], dtype=float)
+    if not np.all(np.isfinite(g)):
+        rec["checks"]["gradient"] = failed_check("core returned NaN")
+        return
     got = amici_at(dict(nominal=nominal, seeded=seeded))
 
     def reference(name, theta, tol):
         llh, sllh = got[name][tol]
-        missing = [p for p in est if sllh.get(p) is None]
+        missing = [p for p in est if sllh.get(p) is None or not math.isfinite(sllh[p])]
         if missing:
             raise RefError(f"AMICI gives no sensitivity for {len(missing)} of {len(est)} estimated parameters")
         return -np.array([sllh[p] for p in est], dtype=float) + ref.prior_gradient(theta, est)
 
     info = rec["gradient_nominal"] = dict(note="information only")
     try:
-        g = reference("nominal", nominal, AMICI_TOLERANCES[0])
-        info["core_vs_amici"] = distance(np.array([core_nominal[p] for p in est]), g)
-        info["amici_norm"] = float(np.linalg.norm(g))
+        at_nominal = reference("nominal", nominal, AMICI_TOLERANCES[0])
+        info["core_vs_amici"] = distance(np.array([core_nominal[p] for p in est]), at_nominal)
+        info["amici_norm"] = float(np.linalg.norm(at_nominal))
     except (RefError, KeyError) as e:
         info["note"] = f"information only; not available ({type(e).__name__})"
 
     tight, loose = (reference("seeded", seeded, t) for t in AMICI_TOLERANCES)
     agree = distance(loose, tight)
-    g = np.array([core_g.get(p, math.nan) for p in est], dtype=float)
-    if not np.all(np.isfinite(g)):
-        entry = failed_check("core returned NaN")
-    else:
-        entry = check_of(distance(g, tight))
-    entry.update(amici_tolerances_agreement=agree, norm=float(np.linalg.norm(tight)))
+    record = rec["gradient_reference"] = dict(amici_tolerances_agreement=agree, norm=float(np.linalg.norm(tight)))
     if not agree <= 1.0:
-        entry.update(passed=False, note=f"reference gradient not converged: AMICI at 1e-10 against 1e-12 is "
-                                        f"{agree:.3g} of the bound")
-    llh = got["seeded"][AMICI_TOLERANCES[0]][0]
+        raise RefError(f"reference gradient not converged: AMICI at 1e-10 against 1e-12 is {agree:.3g} of the bound")
+    # the same problem on both reference sides: their likelihoods at the point
+    own = ref.nll(seeded)
+    lik = own - float(sum(ref.prior_terms(seeded)))
+    same = abs(-got["seeded"][AMICI_TOLERANCES[0]][0] - lik) / max(abs(lik), 1e-300)
+    record["amici_llh_vs_reference"] = same
+    record["core_nll_vs_reference_at_point"] = abs(core_nll - own) / max(abs(own), 1e-300)
+    if not same <= NLL_REL:
+        rec["gradient_untested"] = ("reference inconsistent: AMICI's and libroadrunner's log-likelihood at the "
+                                    f"seeded point differ by {same:.3g} relative")
+        return
     try:
-        own = ref.nll(seeded)
-        lik = own - float(sum(ref.prior_terms(seeded)))
-        entry["amici_llh_vs_reference"] = abs(-llh - lik) / max(abs(lik), 1e-300)
-        entry["core_nll_vs_reference_at_point"] = abs(core_nll - own) / max(abs(own), 1e-300)
         fd, fdi = ref.gradient(seeded, est)
     except Exception as e:  # the difference does not exist here: no guard
-        entry["guard"] = dict(exists=False, reason=type(e).__name__)
+        record["guard"] = dict(exists=False, reason=type(e).__name__)
     else:
-        entry["guard"] = dict(exists=fdi["converged"], smallest_change=fdi["smallest_change"],
-                              halvings=fdi["halvings"], difference_vs_amici=distance(fd, tight))
+        record["guard"] = dict(exists=fdi["converged"], smallest_change=fdi["smallest_change"],
+                               halvings=fdi["halvings"], difference_vs_amici=distance(fd, tight))
         if fdi["converged"] and not distance(fd, tight) <= 1.0:
-            rec["inconsistent"] = ("reference inconsistent: the converged central difference and AMICI differ by "
-                                   f"{distance(fd, tight):.3g} of the bound at the seeded point")
+            rec["gradient_untested"] = ("reference inconsistent: the converged central difference and AMICI differ "
+                                        f"by {distance(fd, tight):.3g} of the bound at the seeded point")
+            return
+    entry = check_of(distance(g, tight))
+    if held:
+        entry["held_scale_rows"] = held
+        if not entry["passed"]:
+            entry["note"] = f"{entry['worst_fraction']:.3g} of the bound; {held} scale rows held at 0"
     rec["checks"]["gradient"] = entry
 
 
@@ -681,9 +722,27 @@ def gradient_checks(rec, ref, spec, est, core_nominal, core_at, amici_at):
 
 
 def run_core(core, args):
-    t = time.perf_counter()
-    r = subprocess.run([str(core), *args], capture_output=True, text=True, timeout=LIMIT_SECONDS)
-    return r, time.perf_counter() - t
+    try:
+        return subprocess.run([str(core), *args], capture_output=True, text=True, timeout=LIMIT_SECONDS)
+    except subprocess.TimeoutExpired:
+        raise CoreBroke(f"{args[0]} did not finish in 2 h") from None
+
+
+def read_json(path, what):
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        raise CoreBroke(f"no readable {what}") from None
+
+
+def eval_lines(stdout):
+    """`eval --gradient`'s two lines: (the evaluation, the gradient)."""
+    try:
+        ev, gr = [json.loads(x) for x in stdout.splitlines() if x.startswith("{")][:2]
+        ev["nll"], gr["ids"], gr["gradient"], gr["gradient_seconds"], gr["held_scale_rows"]
+    except (ValueError, KeyError, TypeError):
+        raise CoreBroke("unreadable eval output") from None
+    return ev, gr
 
 
 def identifiers(d):
@@ -767,20 +826,43 @@ def eval_failure(rec, stderr, d, ids):
         rec["checks"]["core"] = failed_check("core crashed: " + clean(msg, d, ids))
 
 
-def rows_mismatch(sims, spec):
-    """What differs between the core's measurement rows and the reference's, or None."""
+def rows_mismatch(sims, spec, conditions):
+    """What differs between the core's measurement rows and the reference's, or None. `conditions`: id -> constants
+    of the core's problem. v1 compares condition ids; v2, where the core merges equal experiments under one id,
+    what the experiment's periods set."""
     if len(sims) != len(spec.rows):
         return "count"
     # one condition that sets nothing and no pre-equilibration: the core's problem has no conditions
     trivial = len(spec.experiments) == 1 and all(pre is None and not over for pre, over in spec.experiments.values())
+    targets = {t for pre, over in spec.experiments.values() for t in (*(pre or {}), *over)}
+    names = {row["observable"] for row in spec.rows}
+
+    def same(cid, want):
+        have = {} if cid is None else conditions.get(cid)
+        if have is None:
+            return False
+        have = {t: v for t, v in have.items() if t in targets}
+        return have.keys() == want.keys() and all(
+            isinstance(v, float) and math.isclose(have[t], v, rel_tol=1e-15) for t, v in want.items())
+
     for c, row in zip(sims, spec.rows):
-        if c["observable"] != row["observable"]:
+        got = c["observable"]
+        # v2: an observable whose placeholders take several sets of values is split into `{id}__1`, ...
+        split = spec.v2 and got not in names and re.fullmatch(re.escape(row["observable"]) + r"__\d+", got)
+        if got != row["observable"] and not split:
             return "observable"
         if not (c["time"] == row["time"] or (c["time"] is None and math.isinf(row["time"]))):
             return "time"
-        got = (c["condition"], c["preequilibration"])
-        if got != (row["condition"], row["preequilibration"]) and not (trivial and got == (None, None)):
-            return "condition"
+        if spec.v2:
+            pre, over = spec.experiments[row["key"]]
+            if (c["preequilibration"] is None) != (pre is None):
+                return "condition"
+            if not (same(c["condition"], over) and same(c["preequilibration"], pre or {})):
+                return "condition"
+        else:
+            ids = (c["condition"], c["preequilibration"])
+            if ids != (row["condition"], row["preequilibration"]) and not (trivial and ids == (None, None)):
+                return "condition"
     return None
 
 
@@ -793,40 +875,43 @@ def one(pid, version, d, work, core, limit, amici):
     ids = identifiers(d)
     pj = work / "problem.json"
     pj.unlink(missing_ok=True)
+    tol = ["--rtol", str(CORE_TOL), "--atol", str(CORE_TOL)]
     try:
-        r, _ = run_core(core, ["import", str(d), str(pj)])
-    except subprocess.TimeoutExpired:
-        rec["checks"]["core"] = failed_check("core import did not finish in 2 h")
+        r = run_core(core, ["import", str(d), str(pj)])
+        if r.returncode != 0:
+            import_failure(rec, r.returncode, r.stderr, d, ids)
+            return rec, None
+        try:
+            conditions = {c["id"]: c["constants"] for c in read_json(pj, "problem").get("conditions", [])}
+        except (KeyError, TypeError, AttributeError):
+            raise CoreBroke("unreadable problem") from None
+        simf = work / "simulations.json"
+        simf.unlink(missing_ok=True)
+        r = run_core(core, ["eval", str(pj), *tol, "--simulations", str(simf), "--gradient"])
+        (work / "core_eval.txt").write_text(r.stdout + r.stderr)
+        if r.returncode != 0:
+            eval_failure(rec, r.stderr, d, ids)
+            return rec, None
+        ev, grad = eval_lines(r.stdout)
+        sims = read_json(simf, "simulations")
+        keys = {"observable", "condition", "preequilibration", "time", "simulation"}
+        if not (isinstance(sims, list) and all(isinstance(c, dict) and keys <= c.keys() for c in sims)):
+            raise CoreBroke("unreadable simulations")
+    except CoreBroke as e:
+        rec["checks"]["core"] = failed_check(str(e))
         return rec, None
-    if r.returncode != 0:
-        import_failure(rec, r.returncode, r.stderr, d, ids)
-        return rec, None
-    simf = work / "simulations.json"
-    simf.unlink(missing_ok=True)
-    try:
-        r, _ = run_core(core, ["eval", str(pj), "--rtol", str(CORE_TOL), "--atol", str(CORE_TOL),
-                               "--simulations", str(simf), "--gradient"])
-    except subprocess.TimeoutExpired:
-        rec["checks"]["core"] = failed_check("core evaluation did not finish in 2 h")
-        return rec, None
-    (work / "core_eval.txt").write_text(r.stdout + r.stderr)
-    if r.returncode != 0:
-        eval_failure(rec, r.stderr, d, ids)
-        return rec, None
-    out = [json.loads(x) for x in r.stdout.splitlines() if x.startswith("{")]
-    ev, grad = out[0], out[1]
-    sims = json.loads(simf.read_text())
     rec["core_seconds"] = grad["gradient_seconds"]
+
     def core_at(theta):
         named = work / "x_seeded.json"
         named.write_text(json.dumps(theta))
-        r, _ = run_core(core, ["eval", str(pj), "--rtol", str(CORE_TOL), "--atol", str(CORE_TOL),
-                               "--x-named", str(named), "--gradient"])
+        r = run_core(core, ["eval", str(pj), *tol, "--x-named", str(named), "--gradient"])
         (work / "core_eval_seeded.txt").write_text(r.stdout + r.stderr)
         if r.returncode != 0:
             raise CoreFailed("core fails at the seeded point: " + clean(panic_message(r.stderr)[1], d, ids))
-        ev, gr = [json.loads(x) for x in r.stdout.splitlines() if x.startswith("{")][:2]
-        return nan_of(ev["nll"]), {i: nan_of(v) for i, v in zip(gr["ids"], gr["gradient"])}
+        ev, gr = eval_lines(r.stdout)
+        return (nan_of(ev["nll"]), {i: nan_of(v) for i, v in zip(gr["ids"], gr["gradient"])},
+                gr["held_scale_rows"])
 
     kept = dict(nll=nan_of(ev["nll"]), gradient={i: nan_of(v) for i, v in zip(grad["ids"], grad["gradient"])},
                 at=core_at, params=None, spec=None, priors=False)
@@ -841,8 +926,9 @@ def one(pid, version, d, work, core, limit, amici):
     ref = None
     try:
         spec = (load_v1 if version == "v1" else load_v2)(d)
-        kept.update(params=spec.params, spec=spec, priors=any(q["prior"] is not None for q in spec.params.values()))
-        differ = rows_mismatch(sims, spec)
+        kept.update(params=spec.params, spec=spec,
+                    priors=any(q["prior"] is not None and q["estimate"] for q in spec.params.values()))
+        differ = rows_mismatch(sims, spec, conditions)
         if differ:
             rec["checks"]["rows"] = failed_check(f"core and reference measurement rows differ: {differ}")
             return rec, kept
@@ -872,7 +958,7 @@ def one(pid, version, d, work, core, limit, amici):
 
         nll = ref.nll_of(theta, sim, sigma)
         table = ref.library_table_nll(sim)
-        if table is not None and all(q["prior"] is None for q in spec.params.values()):
+        if table is not None:
             if not abs(table - nll) <= 1e-9 * abs(nll):
                 raise HarnessDefect(f"{pid} {version}: the row sum differs from the library's calculate_llh")
             rec["library_table_llh_agrees"] = True
@@ -898,16 +984,18 @@ def one(pid, version, d, work, core, limit, amici):
             gradient_checks(rec, ref, spec, est, kept["gradient"], core_at, amici_at)
         except HarnessDefect:
             raise
+        except CoreBroke as e:
+            rec["checks"]["core"] = failed_check(str(e))
         except CoreFailed as e:
             rec["checks"]["gradient"] = failed_check(str(e))
-        except Exception as e:
-            rec["checks"]["gradient"] = failed_check("reference gradient failed: " + why(e))
+        except Exception as e:  # the reference cannot give it: not tested, never a difference
+            rec["gradient_untested"] = why(e)
     return rec, kept
 
 
 NAMES = dict(simulations="simulated observables", nll="negative log-likelihood", gradient="gradient",
              v1_v2_nll="v1/v2 negative log-likelihood", v1_v2_gradient="v1/v2 gradient",
-             rows="measurement rows", core="core")
+             rows="measurement rows", core="core", v1_v2="v1/v2 agreement")
 
 
 def decide(rec):
@@ -915,22 +1003,30 @@ def decide(rec):
     required check present and passed; otherwise `not tested`, with the reason that stopped it."""
     required = {"simulations", "nll", "gradient"}
     blocker = rec.pop("blocker")
-    inconsistent = rec.pop("inconsistent", None)
+    untested = rec.pop("gradient_untested", None)
     worst = lambda kc: math.inf if kc[1]["worst_fraction"] is None else kc[1]["worst_fraction"]
     failed = [(k, c) for k, c in rec["checks"].items() if not c["passed"]]
-    if inconsistent:  # the owner's guard: no verdict on the core from a reference that disagrees with itself
-        rec["outcome"], rec["reason"] = "not tested", inconsistent
-    elif failed:
+    if failed:
         parts = []
         for k, c in sorted(failed, key=worst, reverse=True):
             text = f"{NAMES[k]}: {c.get('note') or format(c['worst_fraction'], '.3g') + ' of the bound'}"
             parts.append(text)
+        parts += [f"gradient not tested: {untested}"] if untested else []
         rec["outcome"], rec["reason"] = "differs", "; ".join(parts + ([blocker] if blocker else []))
     elif required <= set(rec["checks"]):
         k, c = max(rec["checks"].items(), key=worst)
         rec["outcome"], rec["reason"] = "verified", f"worst {NAMES[k]}: {c['worst_fraction']:.3g} of the bound"
     else:
-        rec["outcome"], rec["reason"] = "not tested", blocker
+        rec["outcome"], rec["reason"] = "not tested", blocker or f"gradient not tested: {untested}"
+
+
+def conclude(records, pair):
+    """A problem's outcomes, from its versions' records and its v1/v2 record (None: only one version): a failed
+    agreement makes every version `differs`; one that was not run blocks nothing."""
+    for rec in records:
+        if pair is not None and pair["status"] == "failed":
+            rec["checks"]["v1_v2"] = failed_check(pair["reason"])
+        decide(rec)
 
 
 def dlinear(theta, scale):
@@ -1043,6 +1139,10 @@ NOTES = {
 }
 
 
+def assert_no_leak(text):
+    assert not any(x in text for x in ("/home", "/tmp", "ln_")), "a path or a parameter name in an output"
+
+
 def document(result):
     recs = result["problems"]
     by_id = {}
@@ -1054,6 +1154,7 @@ def document(result):
     lines = [
         "# PEtab benchmark collection (ACCEPTANCE.md R-PB)",
         "",
+        *([] if result.get("complete", True) else ["**Partial: the run has not finished.**", ""]),
         f"- Collection: `PEtab-dev/petab-benchmark-problems` at `{result['collection_commit']}`.",
         f"- Reference: libroadrunner {result['reference']['libroadrunner']} at rtol = atol = 1e-12, petab "
         f"{result['reference']['petab']} formulas and likelihood.",
@@ -1149,9 +1250,25 @@ def self_check():
                lambda t: dict(a=(math.log10(t["a"]) + 2.0) / (t["a"] * math.log(10.0)) if t["a"] else 1.0, b=t["b"]))
     assert agreement("p", v1, lin)["status"] == "passed"
 
-    rec = dict(checks=dict(three), blocker=None, inconsistent="reference inconsistent: q")
+    # a gradient that cannot be compared: the other checks still decide
+    two = dict(simulations=ok, nll=ok)
+    rec = dict(checks=dict(two), blocker=None, gradient_untested="reference inconsistent: q")
     decide(rec)
-    assert (rec["outcome"], rec["reason"]) == ("not tested", "reference inconsistent: q")
+    assert (rec["outcome"], rec["reason"]) == ("not tested", "gradient not tested: reference inconsistent: q")
+    rec = dict(checks=dict(two, nll=check_of(2.0)), blocker=None, gradient_untested="reference inconsistent: q")
+    decide(rec)
+    assert rec["outcome"] == "differs" and "gradient not tested" in rec["reason"]
+    # a failed v1/v2 agreement is both versions' difference; one not run blocks nothing
+    for status, outcome in (("failed", "differs"), ("not run", "verified"), ("passed", "verified")):
+        recs = [dict(checks=dict(three), blocker=None) for _ in range(2)]
+        conclude(recs, dict(status=status, reason="r"))
+        assert [r["outcome"] for r in recs] == [outcome] * 2, (status, recs)
+    for leak in ("/home/x", "/tmp/x", "ln_k"):
+        try:
+            assert_no_leak(leak)
+        except AssertionError:
+            continue
+        raise RuntimeError("a leak passes: " + leak)
 
     # the gradient checks on an invented nll = sum((theta - 1)^2) / 2 with a fake AMICI: equal, a tolerance pair that
     # disagrees, and a finite difference that disagrees with it
@@ -1161,6 +1278,8 @@ def self_check():
     assert point == seeded_point(spec, ["a", "b"]) and all(0.6 <= v <= 1.0 for v in point.values())
 
     class Fake:
+        shift = 0.0  # what libroadrunner's likelihood differs by from AMICI's
+
         def prior_gradient(self, theta, ids):
             return np.zeros(len(ids))
 
@@ -1168,26 +1287,105 @@ def self_check():
             return []
 
         def nll(self, theta):
-            return sum((v - 1.0) ** 2 for v in theta.values()) / 2
+            return sum((v - 1.0) ** 2 for v in theta.values()) / 2 + self.shift
 
         def gradient(self, theta, ids):
             return np.array([theta[i] - 1.0 for i in ids]), dict(converged=True, halvings=1, smallest_change=0.0)
 
-    def fake_amici(scale, loose=1.0):
+    class Shifted(Fake):
+        shift = 1e-3
+
+    def fake_amici(scale=1.0, loose=1.0, none=False):
         def at(points):
-            return {n: {t: (0.0, {i: -(v - 1.0) * scale * (loose if t == AMICI_TOLERANCES[1] else 1.0)
-                                  for i, v in th.items()}) for t in AMICI_TOLERANCES} for n, th in points.items()}
+            return {n: {t: (-Fake().nll(th), {i: None if none else
+                                              -(v - 1.0) * scale * (loose if t == AMICI_TOLERANCES[1] else 1.0)
+                                              for i, v in th.items()}) for t in AMICI_TOLERANCES}
+                    for n, th in points.items()}
 
         return at
 
     def core_at(theta):
-        return Fake().nll(theta), {i: v - 1.0 for i, v in theta.items()}
+        return Fake().nll(theta), {i: v - 1.0 for i, v in theta.items()}, 0
 
-    for amici, passed, guard in ((fake_amici(1.0), True, False), (fake_amici(1.0, 1.001), False, False),
-                                 (fake_amici(1.001), False, True)):
+    def checked(ref, amici, core=core_at):
         rec = dict(checks={})
-        gradient_checks(rec, Fake(), spec, ["a", "b"], {"a": -0.1, "b": -0.1}, core_at, amici)
-        assert rec["checks"]["gradient"]["passed"] is passed and ("inconsistent" in rec) is guard
+        gradient_checks(rec, ref, spec, ["a", "b"], {"a": -0.1, "b": -0.1}, core, amici)
+        return rec
+
+    assert checked(Fake(), fake_amici())["checks"]["gradient"]["passed"]
+    # AMICI against itself, or with no sensitivity: the reference cannot run it
+    for amici in (fake_amici(loose=1.001), fake_amici(none=True)):
+        try:
+            checked(Fake(), amici)
+        except RefError:
+            continue
+        raise RuntimeError("an unusable reference gradient is compared with")
+    # a finite difference, or a likelihood, that disagrees with AMICI: no gradient verdict
+    for ref, amici in ((Fake(), fake_amici(scale=1.001)), (Shifted(), fake_amici())):
+        rec = checked(ref, amici)
+        assert "gradient" not in rec["checks"] and rec["gradient_untested"].startswith("reference inconsistent"), rec
+    # a core gradient that differs, with scale rows held: the difference names them
+    off = lambda t: (Fake().nll(t), {i: 2 * (v - 1.0) for i, v in t.items()}, 3)
+    entry = checked(Fake(), fake_amici(), off)["checks"]["gradient"]
+    assert not entry["passed"] and "3 scale rows held" in entry["note"], entry
+    assert checked(Fake(), fake_amici(), lambda t: (0.0, {}, 0))["checks"]["gradient"]["note"] == "core returned NaN"
+    # AMICI's subprocess: the seeded point's values are read although the nominal one failed
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        stub = tmp / "stub"
+        for body, seeded_only in (('echo boom >&2; exit 1', False),
+                                  ('echo \'{"version":"stub","points":{"seeded":{"1e-12":{"llh":0,"sllh":{}}}}}\' '
+                                   '> "$(dirname "$3")/amici_result.json"; exit 1', True)):
+            stub.write_text("#!/bin/sh\n" + body + "\n")
+            stub.chmod(0o755)
+            try:
+                got = amici_gradients(stub, tmp, tmp, tmp, {})
+            except RefError:
+                assert not seeded_only
+            else:
+                assert seeded_only and list(got) == ["seeded"], got
+        AMICI_VERSIONS.discard("stub")
+        # the core's unreadable output and timeouts are its own
+        for bad in ("", '{"nll": 1}', "{x"):
+            try:
+                eval_lines(bad)
+            except CoreBroke as e:
+                assert str(e).startswith("core crashed/timed out")
+                continue
+            raise RuntimeError("unreadable eval output passes")
+        stub.write_text('#!/bin/sh\nif [ "$1" = import ]; then echo nonsense > "$3"; fi\n')
+        rec, kept_ = one("p", "v1", tmp, tmp / "w", stub, 1.0, None)
+        assert kept_ is None and rec["checks"]["core"]["note"].startswith("core crashed/timed out"), rec
+        global LIMIT_SECONDS
+        limit, LIMIT_SECONDS = LIMIT_SECONDS, 0.2
+        stub.write_text("#!/bin/sh\nexec sleep 2\n")
+        rec, _ = one("p", "v1", tmp, tmp / "w", stub, 1.0, None)
+        LIMIT_SECONDS = limit
+        assert "did not finish" in rec["checks"]["core"]["note"], rec
+        # v2 rows: the pre-equilibration's changes persist, a species apart; later empty periods are none
+        files = dict(model_files={"m": {"location": "m.xml"}}, parameter_files=["p.tsv"], condition_files=["c.tsv"],
+                     experiment_files=["e.tsv"], observable_files=["o.tsv"], measurement_files=["y.tsv"])
+        (tmp / "problem.yaml").write_text(json.dumps(files))
+        (tmp / "m.xml").write_text('<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1">'
+                                   '<model><listOfSpecies><species id="A"/></listOfSpecies></model></sbml>')
+        for name, rows in dict(
+                p=["parameterId nominalValue lowerBound upperBound estimate priorDistribution priorParameters",
+                   "k 1 0 2 true uniform -"],
+                c=["conditionId targetId targetValue", "pre u 1", "pre A 5", "sim v 2"],
+                e=["experimentId time conditionId", "x -inf pre", "x 0 sim", "x 4 -"],
+                o=["observableId observableFormula noiseFormula", "o A 1"],
+                y=["observableId experimentId time measurement", "o x 1 1"]).items():
+            (tmp / f"{name}.tsv").write_text(
+                "".join("\t".join("" if f == "-" else f for f in r.split(" ")) + "\n" for r in rows))
+        v2 = load_v2(tmp)
+        assert v2.experiments["x"] == ({"u": 1.0, "A": 5.0}, {"u": 1.0, "v": 2.0}), v2.experiments
+    conditions = {"first": {"u": 1.0, "v": 2.0, "observableParameter1_o": 3.0},
+                  "preequilibration:first": {"u": 1.0, "A": 5.0}}
+    c = dict(observable="o__2", time=1.0, condition="first", preequilibration="preequilibration:first")
+    assert rows_mismatch([c], v2, conditions) is None
+    assert rows_mismatch([{**c, "condition": "preequilibration:first"}], v2, conditions) == "condition"
+    assert rows_mismatch([{**c, "preequilibration": None}], v2, conditions) == "condition"
+    assert rows_mismatch([{**c, "observable": "q"}], v2, conditions) == "observable"
 
     d, ids = Path("/nowhere"), set()
     for code, err, want in ((2, "pktcore-fit: unsupported by x", None), (101, "thread 'main' panicked at a:1:\nboom",
@@ -1205,10 +1403,10 @@ def self_check():
     spec.experiments = {(None, "a"): (None, {"u": 1.0}), ("p", "a"): ({}, {"u": 1.0})}
     spec.rows = [dict(observable="o", time=1.0, condition="a", preequilibration="p")]
     core_row = dict(observable="o", time=1.0, condition="a", preequilibration="p")
-    assert rows_mismatch([core_row], spec) is None
-    assert rows_mismatch([], spec) == "count"
+    assert rows_mismatch([core_row], spec, {}) is None
+    assert rows_mismatch([], spec, {}) == "count"
     for key, v in (("observable", "q"), ("time", 2.0), ("condition", "b"), ("preequilibration", None)):
-        assert rows_mismatch([{**core_row, key: v}], spec) == ("condition" if key == "preequilibration" else key)
+        assert rows_mismatch([{**core_row, key: v}], spec, {}) == ("condition" if key == "preequilibration" else key)
 
 
     # A <-> B (k1 = 1000, k2 = 0.001 k1: stiff, A + B conserved), C' = 3 - C / 2 by a rate rule, from t = 0
@@ -1244,20 +1442,29 @@ def self_check():
     assert ref.steady_residual <= STEADY_TOL
     # pre-equilibration at u = 1 (A' = u - 2 A: A = 1/2), then u = 4: A(t) = 2 - 3/2 exp(-2 t), and t = inf
     spec = Spec()
-    spec.experiments = {("p", "s"): ({"u": 1.0}, {"u": 4.0})}
+    spec.experiments = {("p", "s"): ({"u": 1.0, "C": 7.0}, {"u": 4.0, "C": math.nan})}
     ref = Reference.__new__(Reference)
     ref.spec, ref.doc = spec, libsbml.readSBMLFromString(
         '<?xml version="1.0"?><sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1">'
         '<model><listOfCompartments><compartment id="c" size="1" constant="true"/></listOfCompartments>'
-        f'<listOfSpecies>{species("A", 0)}</listOfSpecies>'
+        f'<listOfSpecies>{species("A", 0)}{species("C", 0)}</listOfSpecies>'
         '<listOfParameters><parameter id="u" value="0" constant="true"/></listOfParameters>'
         '<listOfRules><rateRule variable="A"><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><minus/>'
-        '<ci>u</ci><apply><times/><cn>2</cn><ci>A</ci></apply></apply></math></rateRule></listOfRules>'
+        '<ci>u</ci><apply><times/><cn>2</cn><ci>A</ci></apply></apply></math></rateRule>'
+        '<rateRule variable="C"><math xmlns="http://www.w3.org/1998/Math/MathML"><cn>0</cn></math></rateRule>'
+        '</listOfRules>'
         '</model></sbml>')
-    ref.species, ref.parameters, ref.compartments = {"A": ref.doc.getModel().getSpecies("A")}, {"u"}, {"c"}
-    ref.need, ref.sim_seconds, ref.steady_residual = ["A"], 0.0, None
-    got = ref.experiment(("p", "s"), {}, [0.0, 1.0, math.inf])["A"]
+    ref.species = {i: ref.doc.getModel().getSpecies(i) for i in "AC"}
+    ref.parameters, ref.compartments = {"u"}, {"c"}
+    ref.need, ref.sim_seconds, ref.steady_residual = ["A", "C"], 0.0, None
+    both = ref.experiment(("p", "s"), {}, [0.0, 1.0, math.inf])
+    assert np.allclose(both["C"], 7.0), both
+    got = both["A"]
     assert np.allclose(got, [0.5, 2 - 1.5 * math.exp(-2.0), 2.0], rtol=1e-9, atol=1e-12), got
+    ref.spec = Spec()
+    ref.spec.params = {i: dict(scale="lin", nominal=1.0, estimate=e, prior=("uniform", 0.0, 4.0))
+                       for i, e in (("e", True), ("f", False))}
+    assert list(ref.prior_terms({"e": 1.0})) == [math.log(4.0)]
     print("self-check ok")
 
 
@@ -1291,30 +1498,6 @@ def main():
     if a.only:
         dirs = [p for p in dirs if p.name in a.only.split(",")]
     records, pairs = [], []
-    for p in dirs:
-        got = {}
-        for version in ("v1", "v2"):
-            d = p / version
-            if not d.is_dir():
-                continue
-            rec, values = one(p.name, version, d, a.work / f"{p.name}_{version}", a.core, a.limit, amici)
-            got[version] = (rec, values)
-            records.append(rec)
-        for rec, _ in got.values():
-            decide(rec)
-            print(f"{rec['id']} {rec['version']}: {rec['outcome']}: {rec['reason']}", flush=True)
-        if "v2" in got:
-            pair = agreement(p.name, got["v1"][1], got["v2"][1])
-            pairs.append(pair)
-            print(f"{p.name} v1/v2: {pair['status']}: {pair['reason']}", flush=True)
-    counts = {k: sum(r["outcome"] == k for r in records) for k in ("verified", "differs", "not tested")}
-    result = dict(
-        gate="R-PB", collection_commit=head_of(base)[:12], core_commit=core_commit,
-        reference=dict(libroadrunner=roadrunner.__version__, petab=__import__("petab").__version__,
-                       rtol=REF_TOL, atol=REF_TOL, amici=sorted(AMICI_VERSIONS), amici_tolerances=list(AMICI_TOLERANCES),
-                       gradient_seed=GRADIENT_SEED, gradient_shift=GRADIENT_SHIFT),
-        core=dict(rtol=CORE_TOL, atol=CORE_TOL), counts=counts, problems=records,
-        v1_v2=pairs)
 
     def finite(v):
         if isinstance(v, dict):
@@ -1325,14 +1508,41 @@ def main():
             return str(v)
         return v
 
-    text = json.dumps(finite(result), indent=1) + "\n"
-    doc = document(result)
-    for t in (text, doc):
-        assert "/home" not in t and "ln_" not in t, "a path or a parameter name in an output"
-    a.out.parent.mkdir(parents=True, exist_ok=True)
-    a.doc.parent.mkdir(parents=True, exist_ok=True)
-    a.out.write_text(text)
-    a.doc.write_text(doc)
+    def write(complete):
+        counts = {k: sum(r["outcome"] == k for r in records) for k in ("verified", "differs", "not tested")}
+        result = dict(
+            gate="R-PB", complete=complete, collection_commit=head_of(base)[:12], core_commit=core_commit,
+            reference=dict(libroadrunner=roadrunner.__version__, petab=__import__("petab").__version__,
+                           rtol=REF_TOL, atol=REF_TOL, amici=sorted(AMICI_VERSIONS),
+                           amici_tolerances=list(AMICI_TOLERANCES), gradient_seed=GRADIENT_SEED,
+                           gradient_shift=GRADIENT_SHIFT),
+            core=dict(rtol=CORE_TOL, atol=CORE_TOL), counts=counts, problems=records, v1_v2=pairs)
+        text = json.dumps(finite(result), indent=1) + "\n"
+        doc = document(result)
+        for t in (text, doc):
+            assert_no_leak(t)
+        for path, t in ((a.out, text), (a.doc, doc)):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            part = path.with_name(path.name + ".part")
+            part.write_text(t)
+            part.replace(path)
+        return counts
+
+    for n, p in enumerate(dirs):
+        got = {}
+        for version in ("v1", "v2"):
+            d = p / version
+            if d.is_dir():
+                got[version] = one(p.name, version, d, a.work / f"{p.name}_{version}", a.core, a.limit, amici)
+        pair = agreement(p.name, got["v1"][1], got["v2"][1]) if "v2" in got else None
+        conclude([rec for rec, _ in got.values()], pair)
+        for rec, _ in got.values():
+            records.append(rec)
+            print(f"{rec['id']} {rec['version']}: {rec['outcome']}: {rec['reason']}", flush=True)
+        if pair is not None:
+            pairs.append(pair)
+            print(f"{p.name} v1/v2: {pair['status']}: {pair['reason']}", flush=True)
+        counts = write(n + 1 == len(dirs))
     print(counts)
 
 
