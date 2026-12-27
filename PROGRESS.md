@@ -992,3 +992,8 @@ Every draw classified by script (`gates/g1_steady_diag.py` on the branch; output
   (`158e770`, `db05aff`). `Model.simulate_batch` brought into B1 (`779c986`). Random streams: the core's own (`9766177`).
 - Workspace test runs `cargo test --workspace` broke twice from two cargo processes sharing `target-floor` (my
   mistake) and stale objects on the NFS home; now run in a fresh local target under the scratchpad.
+- **G1 steady_state_all with the rounding floor** (`9a30169`, ended): **fail**, 24 of 25 mechanisms pass; the one
+  failure is site_weighted_activity draw021, core-side: the outer loop (initial assignments re-evaluated from the
+  rest state) did not settle in 50 solves (last change 2.6e-8 > 1e-8): a linearly converging fixed point, not a
+  wrong state. Candidate fix (better maths, acceptance unchanged): accelerate that outer iteration (Anderson /
+  Newton on the combined fixed point) — to be fixed in ACCEPTANCE before code. `gates/results/g1_random_steady_floor.json`.
