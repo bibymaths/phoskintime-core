@@ -114,10 +114,11 @@ impl Default for FitOptions {
     fn default() -> Self {
         // owner decisions: KenCarp5 (2026-12-24, fit benchmark on k1s10, bench/fit_matrix.sh), pkt-trf
         // (2026-12-25, faster than basin's TRF; its G3 7 of 8), and (2026-12-27, ACCEPTANCE.md) the implicit stages'
-        // Newton tolerance 3e-2 (SimOptions::default() keeps 1e-3); secant updates off (an option)
+        // Newton tolerance SimOptions' 1e-3 (3e-2 an option: G3 failed on one set with it) and secant updates off
+        // (an option)
         FitOptions {
             optimizer: Optimizer::Ptrf,
-            sim: SimOptions { method: pkt_sim::rk::Method::KenCarp5, newton_tol: 3e-2, ..SimOptions::default() },
+            sim: SimOptions { method: pkt_sim::rk::Method::KenCarp5, ..SimOptions::default() },
             ftol: 1e-8, xtol: 1e-8, gtol: 1e-8, max_nfev: 0, max_iter: 100_000, ptrf_structure: PtrfStructure::Auto, ptrf_secant: 0 }
     }
 }

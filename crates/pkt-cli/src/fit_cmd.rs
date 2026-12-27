@@ -74,7 +74,7 @@ fn options(args: &[String]) -> SimOptions {
         rtol: f("--rtol", 1e-8),
         atol: f("--atol", 1e-8),
         method: arg(args, "--method").map(|m| Method::from_name(m).expect("method")).unwrap_or(Method::KenCarp5), // fit default (owner, 2026-12-24)
-        // the implicit stages' Newton test on the scaled correction: the fit default (3e-2, owner 2026-12-27)
+        // the implicit stages' Newton test on the scaled correction: the fit default (1e-3; --newton-tol 3e-2 an option)
         newton_tol: f("--newton-tol", pktcore::fit::FitOptions::default().sim.newton_tol),
         ..Default::default()
     }
@@ -261,7 +261,7 @@ pub fn main(args: Vec<String>) {
             let n = p.n_x();
             let m = e.residuals.len();
             let f = |k: &str, d: f64| arg(&args, k).map(|s| s.parse().unwrap()).unwrap_or(d);
-            // the reference's Newton tolerance: SimOptions' (1e-3), not the fit default (3e-2 since 2026-12-27)
+            // the reference's Newton tolerance: SimOptions' (1e-3), whatever --newton-tol the core is evaluated at
             let fdo = SimOptions {
                 rtol: f("--fd-rtol", 1e-12),
                 atol: f("--fd-atol", 1e-14),

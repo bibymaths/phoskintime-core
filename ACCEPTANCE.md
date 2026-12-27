@@ -261,3 +261,8 @@ earlier measurement stays on record.
     `simulate`, `laplace`, `posterior_json`, and `pktpy_dump`; so G2's objective and Jacobian checks evaluate the
     core at 3e-2 (with their fixed rtol / atol). The G2 Jacobian's FD reference keeps 1e-3 (`--fd-newton-tol`).
     `pktcore-run` and the library's `SimOptions::default()` keep 1e-3.
+  - **Owner decision (2026-12-27), after the gate reruns on `38c7890`:** the fit default Newton tolerance goes back
+    to **1e-3** (`SimOptions::default()`); 3e-2 stays selectable (`--newton-tol`, `newton_tol=`). On 3e-2, G3 failed
+    on k1_combinatorial (rate 0.30 vs 0.35: one start in the second optimum) and a Python backend test failed (one
+    row 1.1e-7 vs atol 1e-7); G2, G4 (4.30×) and G5 threads passed (PROGRESS.md). Fit defaults now: KenCarp5,
+    pkt-trf, Newton 1e-3, secant updates off. The gates are rerun on this default.
