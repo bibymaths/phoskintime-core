@@ -375,3 +375,13 @@ measurement of them. Tolerances of G1-G5 are unchanged; items reuse them.
     conformance cases and the G1 default-start draws; the two wasm builds agree bit for bit with each other where the
     native portable build does (G5's builds rule).
   - Timing is reported as measured, never assumed.
+- 2026-12-27, R-X1, **owner decisions** after the first X1 run (`gates/results/x1_sbml_writer.json`, kept as the
+  earlier result; written before the rerun):
+  - No model annotation: the writer writes only what SBML holds. The five fields SBML has no place for (`source`,
+    `observables`, `state_order`, `steady_state`, breakpoints the math does not imply) are not written; the writer
+    returns the list of fields it left out for each model (none is dropped silently). E round trip: the model read
+    back is identical in every other field; in those five it equals what the reader derives from the written file
+    (`source` its own hash, no observables, the implied breakpoints, no `state_order`, no `steady_state`).
+  - Trajectories of SBML Test Suite cases are compared on the variables the case's settings file lists
+    (`variables:`), as the suite itself judges them; gate exports and fixtures stay compared on every id both files
+    share. The bound is unchanged (G1 rule).
