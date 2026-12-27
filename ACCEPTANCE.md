@@ -404,3 +404,13 @@ measurement of them. Tolerances of G1-G5 are unchanged; items reuse them.
     same θ equal to sbmlsim's (reference environment) within 1e-6 relative on the G2 data sets. `linear` unchanged
     bit for bit (`golden_bits`, a fit's output).
   - Start designs other than the current `START` sampling wait for the owner's random-stream decision.
+- 2026-12-27, **owner decision**: random streams are the core's own (not sbmlsim's ported). Start designs
+  `LOGUNIFORM`, `UNIFORM`, `LOGUNIFORM_LHS` (default), `UNIFORM_LHS`, `START` (B5), fixed before code:
+  - E: same seed gives the same bits on every platform and thread count; every point within the bounds; LHS designs
+    put exactly one point in each of the n equal strata of every dimension (log or linear scale as named); `START`
+    gives the parameters' start values exactly as today.
+  - S: per dimension, the design's marginal is uniform on its scale (Kolmogorov-Smirnov at α = 0.01 over 100 seeds,
+    the number of rejections within its binomial 99% interval); sbmlsim's designs pass the same test, as the check
+    of the test itself.
+  - Fit outcomes from the core's designs are compared statistically (G3's convergence-rate rule), never point by
+    point with sbmlsim's starts.
