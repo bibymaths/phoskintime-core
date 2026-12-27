@@ -638,3 +638,12 @@ problem's nominal parameters.
   - N: unchanged: the A2 parity check (G1's rule against native) passes at 4 and 8 lanes.
   - Speed: wasm simd128 against wasm portable at 4 lanes on the G1 default-start jobs, on a quiet host, pinned,
     3 alternating rounds, median; kept only if at least 2 % faster (perf-target rule), else recorded and dropped.
+- 2026-12-28, rest_settle, **owner decision** after the first run (replaces the clause "the new methods reach a
+  state within `1e-4 tol + 1e-12 |y|` of the fixed-point state", which failed on 12 of 287 invented models where
+  the fixed point was the less accurate one; that run is recorded as fail under the old clause): each method is
+  judged against an independent reference rest state — the closed form where the invented model has one, else the
+  combined system `f(y; c(y)) = 0` solved in extended precision (double-double Newton polished to its rounding
+  floor). Pass for a method on a model: within `1e-4 tol + 1e-12 |y|` of the reference, or at least as close to
+  it as `fixed_point` is where `fixed_point` settles. Reported per method: count within, worst, and the models where
+  it is farther than `fixed_point`. `fixed_point` stays bit for bit. One method is chosen after the G1 rerun with
+  each (owner: one method in the long run), with its cost on the largest G1/G4 models measured first.
