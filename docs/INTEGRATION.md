@@ -289,7 +289,15 @@ reviewer's three and three more, at rtol 1e-12, atol 1e-14).
     largest log density on a grid of the bounds plus 1 (measured: 1.118034 and 1.414214 = `sqrt(z² + 1)` for
     `normal(0.4, 0.2)` at z = 0.5 and 1; 1.0 for a uniform prior inside it; 1e3 where the density is 0). The core
     has one row per measurement in document order, then one per normal prior, `(v - μ) / sd`. Constant rows do not
-    move an optimum while σ is not estimated.
+    move an optimum while σ is not estimated. Where the noise varies with x (2026-12-27: a noise formula that
+    reads an estimated parameter, a state, a discrete variable or a constant an initial assignment or event sets,
+    e.g. PhosKinTime's `exp(ln_sigma_<m>)` under `noise_sigma = "estimated"`), the core adds sbmlsim's form of these
+    rows for those measurements only, `sqrt(max(2 t + c, 0))` with `t = ln σ + ½ ln 2π` plus the transformation's
+    term and `c = 100` (`+ max(0, -2 ln y)` under log / log10, sbmlsim's `likelihood_offsets`), after the data rows
+    in measurement order and before the prior rows (`Eval::scale_cost`, `Problem::n_scale_rows`): the core's
+    least-squares cost is then the PEtab `nll` plus a constant, so its fits minimise the reference's objective.
+    The Laplace approximation (`pkt-fit` `laplace`) and this backend's sbmlsim surface refuse such a problem by
+    name (their row arithmetic is that of the data and prior rows).
   - Cost constants (`posterior`). The probe's likelihood cost was the PEtab sum `Σ ½ r² + ln σ + ½ ln 2π`, which is
     the core's data `nll`. The posterior costs differ by a constant: sbmlsim's minus the backend's is the sum over
     the estimated parameters of
