@@ -692,3 +692,18 @@ Driver `runs/gates_38c7890.sh` (ignored); results under `runs/g23/38c7890_*`, `r
 - So the rate 6/20 vs 7/20 is which optimum a path lands in (core and reference disagree on 7 starts either way),
   not a pkt-trf defect. No fix proposed: copying basin's solve would leave SciPy's algorithm. The verdict stands.
 - Diagnostics on the branch (not merged): `PKT_TRF_TRACE` iteration trace, `bench/diag/g3_start13_*.py`.
+
+## 2026-12-27 speed: profile on `c8781a3` and the stage seed image (kept)
+
+- callgrind, one tf start (`runs/prof/tf2/`): 3,071M Ir (3,195M before W3); the sensitivity sweep 52%, the forward
+  runs 25%, setup 17% (about 1% of a 20-start process); cachegrind D1 miss rate 13.6% (14.2% before). In the sweep:
+  per (stage, direction) seeding `seed_tan_stage` 120M and the restore of the constant assignments' tangents 37M;
+  `unreached_blocks` recomputed per Jacobian 31M; `eval_at` per stage 155M (shared by the directions).
+- Kept: the per-direction stage seeding as a precomputed image (`stage_seed_image`: the registers to zero and the
+  full registers to copy, built once per sweep and after events), in place of the per-lane seed writes through two
+  index tables and the separate restore. tf 20 starts pinned (CPU 13), forced-alignment builds, 5 interleaved
+  rounds: median 12.60 -> 12.21 s (−3.1%; every new round below every base round); output identical on tf, k1s10,
+  k1 and k1 combinatorial (every start); pkt-sim 86 tests pass. Files `runs/exp/seedimg/`.
+- Not done, by the stop rule of 2026-12-26 (two register-layout misses in a row): the compact register layout of
+  the 8-lane tangent tapes that the plan listed.
+- G4 in the G4 import step: 0.60 s of the core's 13.1 s (4.6%), Python + libsbml.

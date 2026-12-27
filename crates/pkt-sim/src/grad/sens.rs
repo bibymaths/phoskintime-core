@@ -488,6 +488,74 @@ impl Compiled {
         }
     }
 
+    /// What `seed_tan_stage` and the restore of `stage_const_tan` write for one direction of a Runge-Kutta stage,
+    /// as the registers to zero and the full registers to copy: the seeded registers a stage reads before it writes
+    /// them (`stage_tan_zero`) with their seeds applied in `seed_only`'s order to zeros, then the constant
+    /// assignments' tangents (`const_tan`, last as in the caller). A seeded register outside `stage_tan_zero` is
+    /// not read by the stage before it is written (or at all), so it is left out. The values do not depend on the
+    /// stage: built once per sweep and after each event (which changes `sd`).
+    fn stage_seed_image<const W: usize>(
+        &self,
+        dir: &Seeds<W>,
+        sd: &[[f64; W]],
+        const_tan: &[[f64; W]],
+    ) -> (Vec<u32>, Vec<(u32, [f64; W])>) {
+        let z = &self.stage_tan_zero;
+        let mut img: Vec<(u32, [f64; W])> = Vec::new();
+        let put = |img: &mut Vec<(u32, [f64; W])>, r: u32, q: Option<usize>, v: [f64; W]| {
+            if z.binary_search(&r).is_err() {
+                return;
+            }
+            let k = match img.iter().position(|e| e.0 == r) {
+                Some(k) => k,
+                None => {
+                    img.push((r, [0.0; W]));
+                    img.len() - 1
+                }
+            };
+            match q {
+                Some(q) => img[k].1[q] = v[0],
+                None => img[k].1 = v,
+            }
+        };
+        for (q, d) in dir.iter().enumerate() {
+            for &d in d {
+                put(&mut img, self.tan[self.const_regs[d] as usize], Some(q), [1.0; W]);
+            }
+        }
+        for (j, &reg) in self.discrete_regs.iter().enumerate() {
+            put(&mut img, self.tan[reg as usize], None, sd[j]);
+        }
+        let nd = self.discrete_regs.len();
+        for (k, &reg) in self.ia_const_regs.iter().enumerate() {
+            put(&mut img, self.tan[reg as usize], None, sd[nd + k]);
+        }
+        let zero: Vec<u32> = z.iter().copied().filter(|r| !img.iter().any(|e| e.0 == *r)).collect();
+        for (&r, v) in self.stage_const_tan.iter().zip(const_tan) {
+            match img.iter().position(|e| e.0 == r) {
+                Some(k) => img[k].1 = *v,
+                None => img.push((r, *v)),
+            }
+        }
+        (zero, img)
+    }
+
+    /// A Runge-Kutta stage's seeding of one direction from its `stage_seed_image`: the same register values as
+    /// `seed_tan_stage` then the restore of `stage_const_tan`, where the stage reads them.
+    fn seed_stage_image<const W: usize>(&self, w: &mut Work<W>, (zero, img): &(Vec<u32>, Vec<(u32, [f64; W])>)) {
+        if POISON_STAGE.load(std::sync::atomic::Ordering::Relaxed) {
+            for &a in self.tan_regs.iter().chain(&self.stage_tan_not_copied) {
+                w.r[a as usize] = [f64::NAN; W];
+            }
+        }
+        for &a in zero {
+            w.r[a as usize] = [0.0; W];
+        }
+        for (r, v) in img {
+            w.r[*r as usize] = *v;
+        }
+    }
+
     /// Fire the events `due` at t (registers: the states before them, see `eval_at`): the targets' tangents become
     /// the values' tangents (states: `s`, discrete variables: `sd`), then the discrete targets get their values.
     #[allow(clippy::too_many_arguments)]
@@ -1630,6 +1698,9 @@ impl Compiled {
         }
         // the end state on all lanes when the forward run was on one (bcast) and an event is due
         let mut y_end_b: Vec<[f64; W]> = Vec::new();
+        // per direction, the stage seeding (`stage_seed_image`), rebuilt after events
+        let mut seed_img: Vec<(Vec<u32>, Vec<(u32, [f64; W])>)> =
+            (0..np).map(|d| self.stage_seed_image(&dirs[d], &sd[d], &const_tan[d])).collect();
         for k in 0..n {
             let (t, h) = steps[k];
             // the forward run's stages and end state (before events), on one lane or on all
@@ -1712,10 +1783,7 @@ impl Compiled {
                         }
                         dr[i] = v;
                     }
-                    self.seed_tan_stage(&mut w, &dirs[d], &sd[d]);
-                    for (&r, v) in self.stage_const_tan.iter().zip(&const_tan[d]) {
-                        w.r[r as usize] = *v;
-                    }
+                    self.seed_stage_image(&mut w, &seed_img[d]);
                     lanes::run::<W>(&self.time_var_jvp, &mut w.r);
                     // this stage's and direction's dk, and whether the stage gives the new S (both per stage)
                     let new_s = last_is_new && st + 1 == tab.s;
@@ -1809,6 +1877,11 @@ impl Compiled {
                 &y_end_b
             };
             self.fire_tan(&mut w, tk, y_end, &due, &mut s, &mut sd, dirs)?;
+            if !due.is_empty() {
+                for d in 0..np {
+                    seed_img[d] = self.stage_seed_image(&dirs[d], &sd[d], &const_tan[d]);
+                }
+            }
             if bcast && !due.is_empty() {
                 for &reg in &self.discrete_regs {
                     w1.r[reg as usize] = [w.r[reg as usize][0]];
