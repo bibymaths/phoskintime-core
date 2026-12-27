@@ -73,10 +73,16 @@ fn objective_terms_by_hand() {
         data += 0.5 * ri * ri;
         nll += 0.5 * ri * ri + s.ln() + 0.5 * ln2pi + logy;
     }
-    let r1 = (x[0] - -0.2) / 2.0;
+    // the priors as petab 0.11 defines them (pkt_problem::prior): k1's parameterScaleNormal of a log parameter is
+    // the density of k1 itself, ½((θ - μ)/σ)² + θ (its Jacobian) = ½((θ - (μ - σ²))/σ)² + μ - σ²/2, truncated to
+    // the bounds (ln Z); k2's normal truncated to [0.01, 5]
+    let phi = |z: f64| 0.5 * libm::erfc(-z / std::f64::consts::SQRT_2);
+    let r1 = (x[0] - (-0.2 - 4.0)) / 2.0;
     let r2 = (x[1] - 0.25) / 1.0;
     let prior = 0.5 * (r1 * r1 + r2 * r2);
-    nll += prior + (2.0f64).ln() + 0.5 * ln2pi + (1.0f64).ln() + 0.5 * ln2pi;
+    let z1 = (phi(((1e2f64).ln() - -0.2) / 2.0) - phi(((1e-3f64).ln() - -0.2) / 2.0)).ln();
+    let z2 = (phi((5.0 - 0.25) / 1.0) - phi((0.01 - 0.25) / 1.0)).ln();
+    nll += prior + (2.0f64).ln() + 0.5 * ln2pi + z1 + (-0.2 - 2.0) + (1.0f64).ln() + 0.5 * ln2pi + z2;
     assert!((e.data_cost - data).abs() <= 1e-12 * data, "{} {}", e.data_cost, data);
     assert!((e.prior_cost - prior).abs() <= 1e-15, "{} {}", e.prior_cost, prior);
     assert!((e.nll - nll).abs() <= 1e-12 * nll.abs(), "{} {}", e.nll, nll);

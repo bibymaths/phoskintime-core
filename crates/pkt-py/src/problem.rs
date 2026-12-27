@@ -246,7 +246,8 @@ impl PyProblem {
         self.problem.n_x()
     }
 
-    /// Number of residuals: one per measurement, then the scale rows, then one per normal prior.
+    /// Number of residuals: one per measurement, then the scale rows, then the prior rows (one per prior of an
+    /// estimated parameter that has one, `pkt_problem::prior`; the correlated block's, one per estimated member).
     #[getter]
     fn n_residuals(&self) -> usize {
         self.problem.n_residuals()

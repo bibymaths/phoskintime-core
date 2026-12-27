@@ -5,7 +5,8 @@ parameters, value and gradient.
 
 For every PEtab v1 type (normal, laplace, logNormal, logLaplace, uniform, parameterScaleNormal, parameterScaleLaplace,
 parameterScaleUniform, the last also without parameters), every parameter scale (lin, log, log10) and four kinds of
-bounds (both finite, lower bound -inf on the scale, upper bound +inf, both infinite), a one-parameter problem without
+bounds (both finite, lower bound -inf on the scale, upper bound "+inf", both "infinite": ±1e300, as the problem document
+is JSON without infinities, and lower 0 on a log scale), a one-parameter problem without
 measurements is built; the core's ``nll`` at x is the prior's negative log density alone, and its gradient is
 ``Jᵀ r`` of the prior rows. The reference is ``Prior.from_par_dict(row, type_="objective").neglogprior(x,
 x_scaled=True)`` (the library's density of the linear value, truncated to the bounds); its gradient a converged
@@ -42,9 +43,12 @@ CD_TOL = 1e-13
 TYPES = ["normal", "laplace", "logNormal", "logLaplace", "uniform", "parameterScaleNormal", "parameterScaleLaplace",
          "parameterScaleUniform", "parameterScaleUniform()"]
 SCALES = ["lin", "log", "log10"]
-#: linear bounds per scale: (finite, lower open, upper open, both open); a log scale's open lower bound is 0
-BOUNDS = {"lin": [(0.05, 6.0), (-math.inf, 6.0), (0.05, math.inf), (-math.inf, math.inf)],
-          "log": [(0.01, 50.0), (0.0, 50.0), (0.01, math.inf), (0.0, math.inf)]}
+#: linear bounds per scale: (finite, lower open, upper open, both open); a log scale's open lower bound is 0 (-inf
+#: on the scale); an infinite bound is ±1e300 for both sides (the problem document is JSON, which has no infinity;
+#: the truncation's mass beyond it is 0 in floating point)
+BIG = 1e300
+BOUNDS = {"lin": [(0.05, 6.0), (-BIG, 6.0), (0.05, BIG), (-BIG, BIG)],
+          "log": [(0.01, 50.0), (0.0, 50.0), (0.01, BIG), (0.0, BIG)]}
 BOUNDS["log10"] = BOUNDS["log"]
 #: test points (linear values) inside every bound above, then one beyond the finite upper bound
 POINTS = {"lin": [0.2, 0.7, 1.1, 2.5, 4.4], "log": [0.05, 0.4, 1.3, 4.0, 20.0]}
@@ -65,14 +69,16 @@ def parameters(kind: str, s: str) -> str | None:
     if kind == "parameterScaleUniform()":
         return None
     own = {"lin": None, "log": "ln", "log10": "log10"}[s]
-    if kind in ("normal", "laplace"):
+    if kind == "normal":
         return "1.3;0.8"
+    if kind == "laplace":  # its kink off the test points
+        return "1.25;0.8"
     if kind in ("logNormal", "logLaplace"):
         return "0.2;0.9"
     if kind == "uniform":
         return "0.5;3.7"
     if own is None:
-        return {"parameterScaleNormal": "1.3;0.8", "parameterScaleLaplace": "1.3;0.8", "parameterScaleUniform": "0.5;3.7"}[kind]
+        return {"parameterScaleNormal": "1.3;0.8", "parameterScaleLaplace": "1.25;0.8", "parameterScaleUniform": "0.5;3.7"}[kind]
     if own == "ln":
         return {"parameterScaleNormal": "0.2;0.9", "parameterScaleLaplace": "0.2;0.9", "parameterScaleUniform": "-1.0;2.0"}[kind]
     return {"parameterScaleNormal": "0.1;0.5", "parameterScaleLaplace": "0.1;0.3", "parameterScaleUniform": "-0.5;1.2"}[kind]
@@ -172,7 +178,9 @@ def main(argv: list[str]) -> int:
                         print(f"refusal mismatch {kind} {s} [{lb}, {ub}]: ref {ref_err!r} core {core_err!r}")
                     continue
                 pts = [scale(v, s) for v in POINTS[s]]
-                if math.isfinite(ub):
+                # beyond the finite upper bound; not for a uniform prior whose lower end is -1e300: the library's
+                # interval width U - L rounds to 1e300 there and puts U + 1 inside (its rounding, not a density)
+                if ub < BIG and not ("niform" in kind and lb == -BIG):
                     pts.append(scale(BEYOND[s], s))
                 sing = singular_points(ref, kind, s, lb, ub)
                 for t in pts:
@@ -199,7 +207,10 @@ def main(argv: list[str]) -> int:
                         counts["gradients_not_tested"] += 1
                         continue
                     g_ref, g_err = ridders(lambda v: float(ref.neglogprior(v, x_scaled=True)), t, 0.25 * dist)
-                    if not g_err <= CD_TOL * abs(g_ref):
+                    # not converged, or the library's density underflowing at a difference point (its -ln pdf is
+                    # +inf beyond |z| ~ 38.6, where the core's log-space value stays finite)
+                    if not (math.isfinite(g_ref) and g_err <= CD_TOL * abs(g_ref)):
+                        print(f"not tested {kind} {s} [{lb}, {ub}] at {t}: {g_ref!r} +- {g_err!r}")
                         counts["gradients_not_tested"] += 1
                         continue
                     r, j = core.residuals_and_jacobian([t])

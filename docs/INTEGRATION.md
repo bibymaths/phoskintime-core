@@ -293,7 +293,9 @@ reviewer's three and three more, at rtol 1e-12, atol 1e-14).
     σ = 0.1); then its prior rows, which have a form of their own: `sqrt(c - 2 ln p(θ))`, with `c` twice the
     largest log density on a grid of the bounds plus 1 (measured: 1.118034 and 1.414214 = `sqrt(z² + 1)` for
     `normal(0.4, 0.2)` at z = 0.5 and 1; 1.0 for a uniform prior inside it; 1e3 where the density is 0). The core
-    has one row per measurement in document order, then one per normal prior, `(v - μ) / sd`. Constant rows do not
+    has one row per measurement in document order, then one per prior of an estimated parameter that has one
+    (`crates/pkt-problem/src/prior.rs`: `(u - μ') / σ` for the normal family, an offset row for the others).
+    Constant rows do not
     move an optimum while σ is not estimated. Where the noise varies with x (2026-12-27: a noise formula that
     reads an estimated parameter, a state, a discrete variable or a constant an initial assignment or event sets,
     e.g. PhosKinTime's `exp(ln_sigma_<m>)` under `noise_sigma = "estimated"`), the core adds sbmlsim's form of these
@@ -304,28 +306,24 @@ reviewer's three and three more, at rtol 1e-12, atol 1e-14).
     The Laplace approximation (`pkt-fit` `laplace`) and this backend's sbmlsim surface refuse such a problem by
     name (their row arithmetic is that of the data and prior rows).
   - Cost constants (`posterior`). The probe's likelihood cost was the PEtab sum `Σ ½ r² + ln σ + ½ ln 2π`, which is
-    the core's data `nll`. The posterior costs differ by a constant: sbmlsim's minus the backend's is the sum over
-    the estimated parameters of
-    - `ln Z` for a `normal` prior (PEtab v2 truncates it at the bounds: `Z = Φ((ub - μ)/σ) - Φ((lb - μ)/σ)`);
-    - `ln s + m - d²/2 + ln Z` for a converted log-scale `parameterScaleNormal` prior (below; s = 1 searched on ln,
-      ln 10 on log10; `Z = Φ((ln ub - m)/d) - Φ((ln lb - m)/d)`);
-    - `ln(ub - lb)` for a parameter without a prior, when another has one (petab1to2 gives it a uniform prior on its
-      bounds);
-    - `ln(ub - lb) - ln(b - a)` for a `uniform` prior on [a, b] containing the bounds (v2 truncates it at the bounds;
-      0 at the bounds, PhosKinTime's export; measured with [-1, 10] on [0, 5]). A uniform prior narrower than the
-      bounds is refused (below).
-    The constant on the probes (sbmlsim's cost minus the backend's, from these terms; the prior parts then agreed to
-    1.9e-13 relative): -0.290967554752 (PhosKinTime's pattern, one `log` parameter with `parameterScaleNormal`(-1,
-    0.5) on [1e-3, 100], searched on `log10`), -0.193039554159 (a `log10` parameter), -1.125 (the first searched on
-    `log`), 0.147878323860 and -1.520186566636 (three parameters, two log-normal and one without a prior, on `log10`
-    and on `log`), 0.069258 (below).
-    The first probe's posterior cost was 0.069258 above the core's data `nll` plus its normal prior term: `ln 2`
-    (a parameter on [-1, 1] without a prior) plus `ln Z = -0.623889`. With these constants the prior part of the
-    cost (posterior minus likelihood) agreed with sbmlsim's to 1.9e-13 relative in all five probes the core loads.
-    The whole cost agreed to 1.9e-10 relative, which is the integrators' difference: on the one-state probe both
-    engines' data residuals are within 4e-10 of the exact solution at rtol 1e-12. The constants do not move an
-    optimum. The MAPs agreed to 2.2e-8 (one parameter, `minimize_scalar`) and 2.6e-7 (three parameters,
-    Nelder-Mead on each cost).
+    the core's data `nll`. Since 2026-12-28 (ACCEPTANCE.md "Priors, one method") the core's priors are PEtab v1's as
+    petab 0.11 implements them: densities of the linear value, a normal (Laplace) prior truncated at the bounds with
+    its `ln Z`, a uniform prior clipped to them. Those are sbmlsim's (PEtab v2's) terms, so the posterior costs
+    agree without a constant, but for `ln(ub - lb)` per estimated parameter without a prior when another has one
+    (petab1to2 gives it a uniform prior on its bounds; the core gives it none). The tests compare the backend's cost
+    with sbmlsim's measured costs directly (`python/tests/test_backend.py`). Before, the core's priors had no `ln Z`,
+    the log-scale `parameterScaleNormal` was a density on the scale and the uniform's constant was `ln(b - a)`, and
+    sbmlsim's cost minus the backend's was, per estimated parameter, `ln Z` (normal), `ln s + m - d²/2 + ln Z`
+    (converted log-scale `parameterScaleNormal`), `ln(ub - lb)` (no prior) and `ln(ub - lb) - ln(b - a)` (uniform
+    containing the bounds). On the probes these constants made the prior part of the cost (posterior minus
+    likelihood) agree with sbmlsim's to 1.9e-13 relative in all five probes the core loads (-0.290967554752 for
+    PhosKinTime's pattern, one `log` parameter with `parameterScaleNormal`(-1, 0.5) on [1e-3, 100] searched on
+    `log10`; -0.193039554159 a `log10` parameter; -1.125 the first searched on `log`; 0.147878323860 and
+    -1.520186566636 three parameters, two log-normal and one without a prior, on `log10` and `log`; 0.069258 the
+    first probe: `ln 2` for a parameter on [-1, 1] without a prior plus `ln Z = -0.623889`). The whole cost agreed to
+    1.9e-10 relative, which is the integrators' difference: on the one-state probe both engines' data residuals are
+    within 4e-10 of the exact solution at rtol 1e-12. The MAPs agreed to 2.2e-8 (one parameter, `minimize_scalar`)
+    and 2.6e-7 (three parameters, Nelder-Mead on each cost).
   - sbmlsim's `optimizer_jacobian` of the measurement rows differed from the exact derivative by 1e-3 relative on
     the one-state probe (central differences of its own residuals by up to 6e-8; the core's sensitivities by 4e-10). A
     SciPy fit that passes `jac=problem.optimizer_jacobian` therefore stops at slightly different points with the
@@ -347,9 +345,10 @@ reviewer's three and three more, at rtol 1e-12, atol 1e-14).
   - `normal` and `uniform` are unchanged; `parameterScaleNormal` / `parameterScaleUniform` of a `lin` parameter
     become `normal` / `uniform`.
   - `parameterScaleNormal` (μ, σ) of a `log` / `log10` parameter is the log-normal density of θ in v2: ln θ ~ N(m, d),
-    with m, d = μ, σ (times ln 10 for `log10`), and its Jacobian 1/θ. On the scale searched, v = ln θ / s, its
-    negative logarithm is exactly the core's `parameterScaleNormal` with mean `(m - d²)/s` and sd `d/s`, plus the
-    constant above. This is PhosKinTime's export with `log_parameters=False` (`log` parameters with
+    with m, d = μ, σ (times ln 10 for `log10`), and its Jacobian 1/θ: the core's `logNormal`(m, d), on whatever
+    scale is searched. That is also the density petab 0.11 gives the v1 prior (a density of the linear value), so
+    `scales="document"` and `"sbmlsim"` have the same cost there; they differ in the scale searched. This is
+    PhosKinTime's export with `log_parameters=False` (`log` parameters with
     `parameterScaleNormal` priors), which `load_petab` now loads under sbmlsim's default `LOG10`. PhosKinTime's
     `log_parameters=True` export (`ln_*` parameters, `lin`, `normal` priors) needs no conversion.
   - Refused under `posterior` (not under `likelihood`, as sbmlsim, which builds them there), in sbmlsim's words
@@ -368,9 +367,9 @@ reviewer's three and three more, at rtol 1e-12, atol 1e-14).
     (8.295 σ below) are refused, normal(-0.829; 0.1) and normal(4.3; 0.1) on [0, 1] are not. Fixed
     parameters are not checked (sbmlsim fits none), nor the members of a `prior_correlation` (not measured).
   - Refused in both modes, naming the parameter: a `uniform` prior (or a `parameterScaleUniform` one, against the
-    bounds on its scale, exactly) of an estimated parameter whose interval does not contain the bounds. The core's
-    uniform prior is the constant `ln(b - a)` everywhere inside the bounds; PEtab and sbmlsim have no density outside
-    [a, b] (measured: uniform(0.3, 0.9) on [0, 5] at θ = 0.2 gives sbmlsim's cost 500021.44, prior row 1e3, and no
+    bounds on its scale, exactly) of an estimated parameter whose interval does not contain the bounds. The core,
+    PEtab and sbmlsim have no density outside [a, b]; the core's nll is infinite there, while sbmlsim's cost is finite
+    (measured: uniform(0.3, 0.9) on [0, 5] at θ = 0.2 gives sbmlsim's cost 500021.44, prior row 1e3, and no
     failure). PhosKinTime's exports put the interval at the bounds, which loads.
   - One case of a `uniform` prior short of the bounds loads: by at most 1e-12 relative (rounding: PhosKinTime writes
     the bounds of its flat priors as exp(ln lo), exp(ln hi), a few ulps off), where sbmlsim's density is 0 at no
@@ -380,7 +379,9 @@ reviewer's three and three more, at rtol 1e-12, atol 1e-14).
     500143.37; uniform(0.3, 30) searched on `log`: 500211.85). The backend gives sbmlsim's values there: a row after
     the core's per such parameter, sbmlsim's value inside, `sqrt(1 + 2 max(ln L, 0))` with L the length of [a, b]
     within the bounds (its Jacobian 0), and 1e3 at the bound, with sbmlsim's difference quotient as its Jacobian,
-    `±(1e3 - row) / δ`, δ = 1e-3 max(1, |x|); and `cost_least_square` the core's plus `5e5 - row² / 2`. The
+    `±(1e3 - row) / δ`, δ = 1e-3 max(1, |x|); and `cost_least_square` the core's plus `5e5 - row² / 2`, the core's
+    problem having the interval widened to the bounds (its density 0 at the bound otherwise) and the cost the
+    difference `ln L - ln(ub - lb)` added back. The
     Jacobian of the row is sbmlsim's difference quotient everywhere (measured bit for bit, the sign of a zero
     included): in each column k the forward step δ_k, backward `(r(x - δ_k e_k) - r(x)) / -δ_k` when `x_k + δ_k` is
     above the upper bound; so it is `(1e3 - row) / δ` also where the forward step lands exactly on the bound
@@ -398,16 +399,18 @@ reviewer's three and three more, at rtol 1e-12, atol 1e-14).
     (`optimizer=None` is the core's default, `ptrf`);
     a result exactly at the bound raises in any case. `fit_start` with a parameter held exactly at such a bound (the
     core's fit keeps a held parameter at its start) raises `UnsupportedError`; `evaluate` reports the core's cost
-    (the constant prior).
-  - Refused, naming the parameter and the prior, where the core's priors cannot give the density: a
-    `parameterScaleUniform` prior of a log-scale parameter (log-uniform in v2: its negative logarithm is linear in v);
-    a `parameterScaleLaplace` or other prior the core has not (named as such);
+    (of the interval widened to the bounds).
+  - Refused, naming the parameter and the prior, where the backend does not convert the prior: a
+    `parameterScaleUniform` prior of a log-scale parameter (log-uniform in v2, which no PEtab v1 type of a parameter
+    searched on another scale gives); a `parameterScaleLaplace` prior or another type (not measured against sbmlsim);
     a log-scale `parameterScaleNormal` prior where sbmlsim searches the parameter on `lin` (a lower bound that is
-    not positive, or `parameter_scale` `LINEAR`); and one in a `prior_correlation` (the core would correlate the
-    shifted scores, not the log-normal's; not checked against sbmlsim). `scales="document"` reads all of them as
+    not positive, or `parameter_scale` `LINEAR`); and one in a `prior_correlation` (sbmlsim's correlation of a
+    log-normal member was not measured). `scales="document"` reads all of them as
     PEtab v1 does.
-  - Fixed parameters keep their scale and prior (a constant of the objective). The Rust side's priors are unchanged:
-    the conversion is in the problem document the backend compiles.
+  - Fixed parameters keep their scale and prior (a fixed parameter's prior is not part of the core's objective). The
+    conversion is in the problem document the backend compiles.
+  - Under `likelihood` the backend compiles the problem without its priors, as sbmlsim's likelihood reads none (the
+    core refuses a normal prior with no mass inside the bounds, which sbmlsim's likelihood builds).
 
 ### What PhosKinTime would change (a PhosKinTime change, not made here)
 
@@ -665,5 +668,7 @@ For the core to take them over, either:
 - `tests/golden/prior_groups`: 85 of 308 residual SHA-256 values are not reproduced bit for bit in the reference
   environment (the θ bytes are the golden's); the numeric prior values are. Not investigated.
 - A `parameterScaleNormal` prior on a log-scale parameter is PhosKinTime's density on ln θ (no Jacobian); sbmlsim
-  reads it as log-normal in the linear value, whose cost has an extra `Σ ln θ`. The core follows PhosKinTime. The
-  `log_parameters` export (priors normal on ℓ = ln θ) has no such difference.
+  reads it as log-normal in the linear value, whose cost has an extra `Σ ln θ`. Since 2026-12-28 the core follows
+  petab 0.11 (ACCEPTANCE.md "Priors, one method": the density of the linear value, as sbmlsim), and truncates normal
+  priors at the bounds (`ln Z`), which PhosKinTime's objective does not. The `log_parameters` export (priors normal
+  on ℓ = ln θ, `lin`) has only the `ln Z` difference, a constant of the objective.
