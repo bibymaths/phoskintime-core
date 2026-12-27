@@ -1,0 +1,147 @@
+"""``petab_import.from_petab`` on an invented PEtab v1 problem (nothing from data/): a noise formula of estimated
+parameters is kept, and the placeholders of the observable and noise formulas become core terms (one value: in the
+formula; values per condition: a constant of the model that each condition sets); what those forms do not cover is
+refused by name. Needs python-libsbml and PyYAML (the exporter side), not the compiled module."""
+from __future__ import annotations
+
+import csv
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("libsbml")
+pytest.importorskip("yaml")
+
+from phoskintime_core.petab_import import from_petab  # noqa: E402
+from phoskintime_core.sbml_import import Unsupported  # noqa: E402
+
+SBML = """<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1">
+  <model id="decay">
+    <listOfCompartments><compartment id="cell" size="1" constant="true"/></listOfCompartments>
+    <listOfSpecies>
+      <species id="A" compartment="cell" initialConcentration="2" hasOnlySubstanceUnits="false"
+               boundaryCondition="false" constant="false"/>
+    </listOfSpecies>
+    <listOfParameters>
+      <parameter id="k" value="0.5" constant="true"/>
+      <parameter id="u" value="0" constant="true"/>
+    </listOfParameters>
+    <listOfReactions>
+      <reaction id="r" reversible="false" fast="false">
+        <listOfReactants><speciesReference species="A" stoichiometry="1" constant="true"/></listOfReactants>
+        <kineticLaw><math xmlns="http://www.w3.org/1998/Math/MathML">
+          <apply><times/><ci>k</ci><ci>A</ci></apply></math></kineticLaw>
+      </reaction>
+    </listOfReactions>
+  </model>
+</sbml>
+"""
+
+OBSERVABLES = [
+    # placeholders: the scale per condition, the noise per condition
+    {"observableId": "oa", "observableFormula": "observableParameter1_oa * A", "observableTransformation": "lin",
+     "noiseFormula": "noiseParameter1_oa", "noiseDistribution": "normal"},
+    # a noise of an estimated parameter (ln σ)
+    {"observableId": "ob", "observableFormula": "A", "observableTransformation": "log",
+     "noiseFormula": "exp(ln_s)", "noiseDistribution": "normal"},
+    # one noise placeholder, the same parameter in every row
+    {"observableId": "oc", "observableFormula": "A", "observableTransformation": "lin",
+     "noiseFormula": "noiseParameter1_oc + 0.1", "noiseDistribution": "normal"},
+]
+
+PARAMETERS = [
+    {"parameterId": "k", "parameterScale": "log", "lowerBound": 0.01, "upperBound": 10, "nominalValue": 0.5,
+     "estimate": 1},
+    {"parameterId": "ln_s", "parameterScale": "lin", "lowerBound": -5, "upperBound": 1, "nominalValue": -2,
+     "estimate": 1, "objectivePriorType": "normal", "objectivePriorParameters": "-2;1"},
+    {"parameterId": "s_c", "parameterScale": "log", "lowerBound": 0.01, "upperBound": 1, "nominalValue": 0.2,
+     "estimate": 1},
+]
+
+
+def measurements(oa_obs=("2", "3"), oa_noise=("0.5", "0.7"), oc_noise="s_c") -> list[dict]:
+    rows = []
+    for c, op, nz in (("c1", oa_obs[0], oa_noise[0]), ("c2", oa_obs[1], oa_noise[1])):
+        for t in (1.0, 2.0):
+            rows.append({"observableId": "oa", "simulationConditionId": c, "time": t, "measurement": 1.0 + t,
+                         "observableParameters": op, "noiseParameters": nz})
+            rows.append({"observableId": "ob", "simulationConditionId": c, "time": t, "measurement": 0.5 * t,
+                         "observableParameters": "", "noiseParameters": ""})
+            rows.append({"observableId": "oc", "simulationConditionId": c, "time": t, "measurement": 0.3 * t,
+                         "observableParameters": "", "noiseParameters": oc_noise})
+    return rows
+
+
+def write(folder: Path, meas: list[dict], observables=OBSERVABLES) -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "model.xml").write_text(SBML)
+
+    def table(name, rows):
+        cols = list(dict.fromkeys(k for r in rows for k in r))
+        with open(folder / name, "w", newline="") as fh:
+            w = csv.DictWriter(fh, cols, delimiter="\t")
+            w.writeheader()
+            w.writerows(rows)
+
+    table("observables.tsv", observables)
+    table("parameters.tsv", PARAMETERS)
+    table("measurements.tsv", meas)
+    table("conditions.tsv", [{"conditionId": "c1", "u": 0.0}, {"conditionId": "c2", "u": 1.0}])
+    (folder / "problem.yaml").write_text(
+        "format_version: 1\nparameter_file: parameters.tsv\nproblems:\n- condition_files: [conditions.tsv]\n"
+        "  measurement_files: [measurements.tsv]\n  observable_files: [observables.tsv]\n  sbml_files: [model.xml]\n")
+    return folder
+
+
+def test_placeholders_and_estimated_noise(tmp_path):
+    doc = from_petab(write(tmp_path / "p", measurements()))
+    obs = {o["id"]: o for o in doc["model"]["observables"]}
+    # values per condition: constants of the model, set by each condition
+    assert obs["oa"]["math"] == ["*", "observableParameter1_oa", "A"]
+    assert obs["oa"]["noise"] == "noiseParameter1_oa"
+    consts = {c["id"]: c["value"] for c in doc["model"]["constants"]}
+    assert consts["observableParameter1_oa"] == 2.0 and consts["noiseParameter1_oa"] == 0.5
+    conds = {c["id"]: c["constants"] for c in doc["conditions"]}
+    assert conds["c1"] == {"u": 0.0, "observableParameter1_oa": 2.0, "noiseParameter1_oa": 0.5}
+    assert conds["c2"] == {"u": 1.0, "observableParameter1_oa": 3.0, "noiseParameter1_oa": 0.7}
+    # the noise of an estimated parameter, as written
+    assert obs["ob"]["noise"] == ["exp", "ln_s"]
+    # one value in every row (a parameter): put in the formula, no constant
+    assert obs["oc"]["noise"] == ["+", "s_c", 0.1]
+    assert "noiseParameter1_oc" not in consts
+    assert [m["condition"] for m in doc["measurements"][:3]] == ["c1"] * 3
+
+
+def test_one_number_in_every_row_goes_into_the_formula(tmp_path):
+    doc = from_petab(write(tmp_path / "p", measurements(oa_obs=("2", "2"), oa_noise=("0.5", "0.5"))))
+    obs = {o["id"]: o for o in doc["model"]["observables"]}
+    assert obs["oa"]["math"] == ["*", 2.0, "A"]
+    assert obs["oa"]["noise"] == 0.5
+    assert not any(c["id"].endswith("Parameter1_oa") for c in doc["model"]["constants"])
+
+
+@pytest.mark.parametrize("change, feature", [
+    # values that differ within one condition
+    (lambda rows: rows[0].update(noiseParameters="0.9"), "differ between measurements of one condition"),
+    # too many values for the placeholders
+    (lambda rows: rows[0].update(observableParameters="2;3"), "observableParameters for 1 placeholders"),
+    # a value that is neither a number nor a parameter
+    (lambda rows: rows[2].update(noiseParameters="nope"), "neither a number nor a parameter"),
+    # parameters that differ between rows
+    (lambda rows: rows[2].update(noiseParameters="k"), "name parameters"),
+    # a value that is not finite
+    (lambda rows: rows[0].update(noiseParameters="inf"), "not finite"),
+])
+def test_refused_by_name(tmp_path, change, feature):
+    rows = measurements()
+    change(rows)
+    with pytest.raises(Unsupported, match=feature):
+        from_petab(write(tmp_path / "p", rows))
+
+
+def test_placeholder_of_another_observable_is_refused(tmp_path):
+    observables = [dict(o) for o in OBSERVABLES]
+    observables[2]["noiseFormula"] = "noiseParameter1_oa"
+    with pytest.raises(Unsupported, match="of another observable"):
+        from_petab(write(tmp_path / "p", measurements(), observables))

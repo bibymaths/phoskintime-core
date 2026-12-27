@@ -107,8 +107,16 @@ fn equilibrated_eigen(precision: &[f64], dsc: &[f64], n: usize, idx: &[usize]) -
 /// The Laplace approximation at `x` (W = 16 directions per forward-sensitivity sweep). `o` is the simulation of the
 /// Jacobian: a Runge-Kutta method or BDF (the fit's, e.g. KenCarp5; `SimOptions::default()` is SDIRK4 at 1e-8 /
 /// 1e-10).
-/// Errors: x outside its bounds or not finite, a failed simulation, a non-finite residual or Jacobian entry.
+/// Errors: x outside its bounds or not finite, a failed simulation, a non-finite residual or Jacobian entry; a
+/// problem whose noise varies with x (scale rows, [`Problem::n_scale_rows`]) is refused by name: the Gauss-Newton
+/// matrix of its rows is not the Fisher information of a noise that depends on x.
 pub fn laplace(p: &Problem, x: &[f64], o: &SimOptions, rank_tolerance: f64) -> Result<Laplace, CoreError> {
+    if p.n_scale_rows() > 0 {
+        return Err(CoreError::unsupported(
+            "the Laplace approximation of a problem whose noise depends on the estimated parameters or the states",
+            "laplace",
+        ));
+    }
     let n = p.n_x();
     if x.len() != n {
         return Err(CoreError::Input(format!("{} values given, the problem estimates {n}", x.len())));

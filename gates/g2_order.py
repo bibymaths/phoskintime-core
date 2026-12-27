@@ -102,7 +102,8 @@ fn main() {
             match p.evaluate(&x, &o) {
                 Err(e) => json!({"error": e.to_string()}),
                 Ok(e) => json!({"residuals": e.residuals, "data_cost": e.data_cost, "prior_cost": e.prior_cost,
-                                "nll": e.nll, "data_by_observable": e.data_by_obs,
+                                "nll": e.nll, "data_by_observable": e.data_by_obs, "sigma": e.sigma,
+                                "scale_cost": e.scale_cost, "n_scale_rows": p.n_scale_rows(),
                                 "log_det_l": p.correlated.as_ref().map_or(0.0, |c| c.log_det_l)}),
             }
         }

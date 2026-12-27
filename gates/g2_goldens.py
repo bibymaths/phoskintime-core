@@ -353,7 +353,7 @@ class Point:
         per_cond: dict[str, dict] = {}
         if len(e["residuals"]) < len(meas):
             raise RuntimeError("the core returned fewer residuals than measurements")
-        for m, r in zip(meas, map(num, e["residuals"])):
+        for k, (m, r) in enumerate(zip(meas, map(num, e["residuals"]))):
             mod = MODALITY[m["observable"].split("_")[1]]
             half = 0.5 * r * r
             count[mod] = count.get(mod, 0) + 1
@@ -361,7 +361,10 @@ class Point:
             cond[mod] = cond.get(mod, 0.0) + half
             if noise_nll:
                 noise = obs[m["observable"]]["noise"]
-                s = noise if isinstance(noise, (int, float)) else sigma_of[noise]
+                # a number or a parameter: the importer's value; a formula (a noise that varies with θ): the
+                # core's σ of the row
+                s = (noise if isinstance(noise, (int, float)) else sigma_of[noise] if isinstance(noise, str)
+                     else num(e["sigma"][k]))
                 sig[mod] = s
                 half += math.log(s * math.sqrt(2.0 * math.pi))
                 rss[mod] = rss.get(mod, 0.0) + (r * s) ** 2
@@ -377,6 +380,7 @@ class Point:
             else:
                 uniform += math.log(second - first)
         normal += e["log_det_l"]  # correlated priors (crates/pkt-problem: nll adds ln det L)
+        noise_prior = self.noise_prior(e)
         prior = num(e["prior_cost"]) + (normal if prior_nll else 0.0)
         if noise_nll:
             data = num(e["nll"]) - num(e["prior_cost"]) - normal - uniform - self.ref["constant_offset"]
@@ -385,10 +389,33 @@ class Point:
         out = {"objective": data + prior, "data_term": data, "prior_term": prior, "breakdown": dict(by_mod),
                "per_condition": per_cond}
         out["breakdown"]["prior"] = prior
+        if noise_prior is not None:
+            out["breakdown"]["noise_prior"] = noise_prior
         if noise_nll:
             for mod in count:
                 out["breakdown"].update({f"rss_{mod}": rss[mod], f"sigma_{mod}": sig[mod], f"n_{mod}": count[mod]})
         return out
+
+
+    def noise_prior(self, e: dict) -> float | None:
+        """PhosKinTime's ``noise_prior`` (``fit.noise.NoiseModel.neg_log_prior``, normalised whatever the prior's
+        mode) from the core's prior rows of the parameters the noise formulas read: Σ ½ r² + ln(sd √(2π)). The
+        core's prior rows follow the data and scale rows, one per normal prior in table order (without a correlated
+        block; with one, or without such a parameter, None: the value is missing, not a pass)."""
+        from phoskintime_core.sbml_import import symbols
+
+        read = set().union(*(symbols(o["noise"]) for o in self.doc["model"]["observables"]))
+        normal = [p for p in self.doc["parameters"]
+                  if (p.get("prior") or {}).get("type") in ("normal", "parameterScaleNormal")]
+        mine = [k for k, p in enumerate(normal) if p["id"] in read]
+        if not mine or self.doc.get("prior_correlation"):
+            return None
+        first = len(self.doc["measurements"]) + int(e["n_scale_rows"])
+        rows = [num(r) for r in e["residuals"][first:]]
+        if len(rows) != len(normal):
+            raise RuntimeError("the core's prior rows are not one per normal prior")
+        return sum(0.5 * rows[k] ** 2 + math.log(normal[k]["prior"]["parameters"][1] * math.sqrt(2.0 * math.pi))
+                   for k in mine)
 
 
 def add_terms(stats: Stats, got: dict, ref: dict | None, stored: dict,

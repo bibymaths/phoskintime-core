@@ -319,10 +319,17 @@ impl PyProblem {
         self.problem.n_x()
     }
 
-    /// Number of residuals: one per measurement, then one per normal prior.
+    /// Number of residuals: one per measurement, then the scale rows, then one per normal prior.
     #[getter]
     fn n_residuals(&self) -> usize {
         self.problem.n_residuals()
+    }
+
+    /// Number of scale rows: one per measurement of an observable whose noise varies with x (after the data
+    /// rows; `crates/pkt-problem`).
+    #[getter]
+    fn n_scale_rows(&self) -> usize {
+        self.problem.n_scale_rows()
     }
 
     /// Number of measurements (the data rows, first among the residuals).
@@ -488,6 +495,7 @@ impl PyProblem {
         let d = PyDict::new(py);
         d.set_item("data_cost", e.data_cost)?;
         d.set_item("prior_cost", e.prior_cost)?;
+        d.set_item("scale_cost", e.scale_cost)?;
         d.set_item("cost", e.cost())?;
         d.set_item("nll", e.nll)?;
         let by = PyDict::new(py);
