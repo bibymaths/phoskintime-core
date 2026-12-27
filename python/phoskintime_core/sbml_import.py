@@ -349,6 +349,13 @@ def from_sbml(sbml: str | Path, *, extras: dict | None = None) -> dict:
         else:
             constants[pid] = val
 
+    # A compartment whose size an initial assignment sets (an assignment or rate rule and events are refused): the
+    # size attribute is not its size, which is the compartment's symbol from the start on. Conversions between
+    # amounts and concentrations of its species are written with that symbol.
+    ia_symbols = {m.getInitialAssignment(i).getSymbol() for i in range(m.getNumInitialAssignments())}
+    from_size: list[dict] = []   # initial assignments for species initial values that need the compartment
+    per_size: dict[str, str] = {}   # concentration species of such a compartment -> the compartment
+
     species_scale: dict[str, float] = {}   # 1 / compartment size of a concentration species' rates, else 1
     for i in range(m.getNumSpecies()):
         s = m.getSpecies(i)
@@ -358,17 +365,39 @@ def from_sbml(sbml: str | Path, *, extras: dict | None = None) -> dict:
         comp = s.getCompartment()
         size = sizes.get(comp, float("nan"))
         amount_only = bool(s.getHasOnlySubstanceUnits())
+        live = comp in sizes and comp in ia_symbols
+        converted = None   # the initial value as an expression of the compartment's symbol
         if s.isSetInitialAmount():
             amount = float(s.getInitialAmount())
-            init = amount if amount_only else amount / size
+            if amount_only:
+                init = amount
+            elif live:
+                init = float("nan")
+                converted = ["/", amount, comp] if amount == amount else None
+            else:
+                init = amount / size
         elif s.isSetInitialConcentration():
             conc = float(s.getInitialConcentration())
-            init = conc * size if amount_only else conc
+            if not amount_only:
+                init = conc
+            elif live:
+                init = float("nan")
+                converted = ["*", conc, comp] if conc == conc else None
+            else:
+                init = conc * size
         else:
             init = float("nan")
-        species_scale[sid_] = 1.0 if amount_only else 1.0 / size
-        if not amount_only and not (size == size):
-            raise Unsupported("concentration species in a compartment without size", sid_)
+        if converted is not None and sid_ not in ia_symbols and sid_ not in rules_assign:
+            from_size.append({"target": sid_, "math": converted})
+        if amount_only:
+            species_scale[sid_] = 1.0
+        elif live:
+            species_scale[sid_] = 1.0
+            per_size[sid_] = comp
+        else:
+            species_scale[sid_] = 1.0 / size
+            if not (size == size):
+                raise Unsupported("concentration species in a compartment without size", sid_)
         if sid_ in rules_assign:
             continue
         if sid_ in rules_rate:
@@ -382,6 +411,7 @@ def from_sbml(sbml: str | Path, *, extras: dict | None = None) -> dict:
             states.append({"id": sid_, "initial": init, "kind": "species"})
 
     state_ids = {s["id"] for s in states}
+    reaction_ids = {m.getReaction(i).getId() for i in range(m.getNumReactions())}
     reactions = []
     for i in range(m.getNumReactions()):
         r = m.getReaction(i)
@@ -412,6 +442,7 @@ def from_sbml(sbml: str | Path, *, extras: dict | None = None) -> dict:
                 sp = sr.getSpecies()
                 stoich[sp] = stoich.get(sp, 0.0) + sign * st
         terms = []
+        divided: dict[str, list] = {}   # compartment -> the terms whose rate is divided by it
         for sp, st in stoich.items():
             if st == 0.0:
                 continue
@@ -422,8 +453,15 @@ def from_sbml(sbml: str | Path, *, extras: dict | None = None) -> dict:
                 continue
             if sp in rules_rate or sp in rules_assign:
                 raise Unsupported("species changed by a reaction and a rule", sp)
-            terms.append([sp, st * species_scale[sp]])
+            (divided.setdefault(per_size[sp], []) if sp in per_size else terms).append([sp, st * species_scale[sp]])
         reactions.append({"id": rid, "rate": rate, "stoichiometry": terms})
+        for comp, moved in divided.items():
+            new = f"{rid}__per_{comp}"
+            while new in reaction_ids or new in constants or new in discrete or new in state_ids \
+                    or new in rules_assign:
+                new += "_"
+            reaction_ids.add(new)
+            reactions.append({"id": new, "rate": ["/", rate, comp], "stoichiometry": moved})
 
     for tgt, e in rules_assign.items():
         assignments[tgt] = e
@@ -433,9 +471,8 @@ def from_sbml(sbml: str | Path, *, extras: dict | None = None) -> dict:
         ia = m.getInitialAssignment(i)
         tgt = ia.getSymbol()
         e = expr(ia.getMath(), f"initial assignment {tgt}")
-        if tgt in sizes and tgt in constants:
-            pass
         initial_assignments.append({"target": tgt, "math": e})
+    initial_assignments.extend(from_size)
 
     for ev in events:
         for a in ev["assignments"]:

@@ -84,7 +84,7 @@ impl Out {
 fn fixture_documents() -> Vec<(String, PathBuf, String)> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
     let mut out = vec![];
-    for name in ["model_a.xml", "model_b.xml"] {
+    for name in ["model_a.xml", "model_b.xml", "model_c.xml"] {
         let p = dir.join(name);
         out.push((name.trim_end_matches(".xml").to_string(), p.clone(), std::fs::read_to_string(&p).expect(name)));
     }

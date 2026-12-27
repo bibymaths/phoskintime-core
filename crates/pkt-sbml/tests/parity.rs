@@ -13,7 +13,7 @@ fn fixture(name: &str) -> String {
 
 #[test]
 fn models_are_the_exporters_bytes() {
-    for m in ["model_a", "model_b"] {
+    for m in ["model_a", "model_b", "model_c"] {
         let got = dumps(&from_sbml_file(&Path::new("tests/fixtures").join(format!("{m}.xml"))).expect(m));
         assert_eq!(got, fixture(&format!("{m}.expected.json")), "{m}");
     }
