@@ -997,3 +997,19 @@ Every draw classified by script (`gates/g1_steady_diag.py` on the branch; output
   rest state) did not settle in 50 solves (last change 2.6e-8 > 1e-8): a linearly converging fixed point, not a
   wrong state. Candidate fix (better maths, acceptance unchanged): accelerate that outer iteration (Anderson /
   Newton on the combined fixed point) — to be fixed in ACCEPTANCE before code. `gates/results/g1_random_steady_floor.json`.
+- **Merged** A2 `pkt-wasm` (`c997c88`: parity pass, 32 conformance cases + 25 mechanisms, worst 0.256 of the
+  bound; simd128 = scalar bit for bit; wasm ≠ native in the last bits from the platform `pow` in step control),
+  B6 `Problem.profile` (`5759dd3`: bits = Rust walk for any thread count; SciPy refits within 1e-6 only at rtol
+  1e-11, 3.3e-6 at the defaults — recorded as such), PEtab v2 import (`e20e3dd`: v1 output unchanged on 9877 inputs;
+  the collection's two v2 problems are SBML L2, refused until the L2 reader).
+- **R-PB harness reviewed** (after its first run, which is not cited): defects 1-3, 5-7 sent back for fixing;
+  roadrunner's forward sensitivities unreliable; the gradient at the nominal point is a cancellation residue.
+  Owner decisions (`8c3c50a`): AMICI reference gradient (test-only `.ref-env-amici`, being built), gradient at a
+  seeded shifted point, priors as the PEtab specification (one method; the objective may change).
+- **Owner decisions** also: libm for every transcendental outside the tapes (`576b824`, after B1/B5 merge); B5 loss
+  check against sbmlsim on least-squares costs with σ = 1 (`30d584a`, `55431ae`; 36/36 pass, 45 not run, SciPy
+  comparison fail 169/176 recorded); Chen_MSB2009: upstream issue #175 is about its measurement table, our 0.3 %
+  trajectory difference from its `simulations.tsv` is settled by R-PB once L2 imports.
+- **Cleanup** (owner: periodic): 14 finished worktrees, 8 merged branches, 4 old target dirs and scratch builds
+  removed (~19 GB); their `runs/` kept under `runs/archive/<branch>/`.
+- Started: SBML Level 2 reader (+ `Infinity` bounds in `Problem::from_json`), `rest_settle` (anderson, newton).
