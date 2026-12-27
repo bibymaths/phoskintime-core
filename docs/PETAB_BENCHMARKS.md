@@ -2,9 +2,9 @@
 
 - Collection: `PEtab-dev/petab-benchmark-problems` at `49900951a559`.
 - Reference: libroadrunner 2.12.0 at rtol = atol = 1e-12, petab 0.11.0 formulas and likelihood.
-- Core: commit `bda0f50`, rtol = atol = 1e-10, at the nominal parameters.
+- Core: commit `1795988`, rtol = atol = 1e-10, at the nominal parameters.
 - Rules and outcomes: ACCEPTANCE.md, R-PB. Result file: `gates/results/petab_benchmarks.json`.
-- Harness review: R-PB asks for it before the first run; these results were made before that review.
+- Harness review (R-PB): the first run was made before it and is not cited; these results are a rerun with the review's findings fixed.
 - Commands:
 
       cargo build --release -p pkt-cli --bin pktcore-fit
@@ -42,7 +42,7 @@ Core time: one objective-and-gradient evaluation. Reference time: its simulation
 | Okuonghae_ChaosSolitonsFractals2020 | not tested | - | core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3) | - | - |
 | Oliveira_NatCommun2021 | not tested | - | core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3) | - | - |
 | Perelson_Science1996 | not tested | - | core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3) | - | - |
-| Rahman_MBS2016 | verified | - | worst gradient: 0.267 of the bound | 0.00214 s | 0.00145 s |
+| Rahman_MBS2016 | verified | - | worst gradient: 0.267 of the bound | 0.00212 s | 0.00146 s |
 | Raia_CancerResearch2011 | not tested | - | core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3) | - | - |
 | Raimundez_PCB2020 | not tested | - | core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3) | - | - |
 | SalazarCavazos_MBoC2020 | not tested | - | core import refuses: unsupported by phoskintime-core-model/1: noiseParameter1_&lt;id>: values that differ between measurements of one condition (not yet) (&lt;id>) | - | - |
@@ -52,3 +52,7 @@ Core time: one objective-and-gradient evaluation. Reference time: its simulation
 | Weber_BMC2015 | not tested | - | core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3) | - | - |
 | Zhao_QuantBiol2020 | not tested | - | core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3) | - | - |
 | Zheng_PNAS2012 | not tested | - | core import refuses: unsupported by phoskintime-core-model/1: a document that is not SBML Level 3 core (the native import reads Level 3) | - | - |
+
+## Notes
+
+- `Chen_MSB2009`: an open upstream issue reports errors in its measurement table (https://github.com/PEtab-dev/petab-benchmark-problems/issues/175). That is separate from any simulation difference.
