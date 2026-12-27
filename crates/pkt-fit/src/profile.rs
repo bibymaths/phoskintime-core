@@ -212,6 +212,24 @@ struct Walker {
     n_points: usize,
 }
 
+/// Callbacks of a walk ([`profile_with`]); they change no result bit.
+pub trait ProfileHook: Sync {
+    /// Asked before every refit (on the thread which would run it) and once more after the last round: true ends
+    /// the walk, which then returns no result.
+    fn cancelled(&self) -> bool {
+        false
+    }
+
+    /// `done` of the `total` profiled parameters have both sides stopped. Called on the calling thread, `done`
+    /// strictly increasing up to `total`; false ends the walk like [`ProfileHook::cancelled`].
+    fn parameters_done(&self, _done: usize, _total: usize) -> bool {
+        true
+    }
+}
+
+/// No callbacks.
+impl ProfileHook for () {}
+
 /// Profiles of the parameters `indices` (into x) from `x_ref`, whose cost is `cost_ref`.
 #[allow(clippy::too_many_arguments)]
 pub fn profile(
@@ -224,6 +242,23 @@ pub fn profile(
     abort_below: Option<f64>,
     s: &ProfileSettings,
 ) -> Result<ProfileResult, CoreError> {
+    let r = profile_with(p, x_ref, indices, cost_ref, threshold, factor, abort_below, s, &())?;
+    Ok(r.expect("a walk without callbacks is not cancelled"))
+}
+
+/// [`profile`] with callbacks: None when `hook` ended the walk.
+#[allow(clippy::too_many_arguments)]
+pub fn profile_with(
+    p: &Problem,
+    x_ref: &[f64],
+    indices: &[usize],
+    cost_ref: f64,
+    threshold: f64,
+    factor: f64,
+    abort_below: Option<f64>,
+    s: &ProfileSettings,
+    hook: &dyn ProfileHook,
+) -> Result<Option<ProfileResult>, CoreError> {
     let n = p.n_x();
     if x_ref.len() != n || indices.iter().any(|&i| i >= n) {
         return Err(CoreError::Input("x_ref or an index does not match the problem".into()));
@@ -287,6 +322,19 @@ pub fn profile(
         }
     }
     let max_rise = s.max_cost_fraction * threshold;
+    // report the parameters without a walking side, when their number has grown
+    let mut reported = 0;
+    let mut report = |sides: &[Walker]| {
+        let done = indices.iter().filter(|&&i| sides.iter().all(|w| w.index != i)).count();
+        if done == reported {
+            return true;
+        }
+        reported = done;
+        hook.parameters_done(done, indices.len())
+    };
+    if !report(&sides) {
+        return Ok(None);
+    }
     while !sides.is_empty() {
         // the round's refits
         let mut tasks: Vec<Task> = vec![];
@@ -311,7 +359,7 @@ pub fn profile(
                 }
             }
         }
-        let results = run_refits(p, &tasks, &s.fit, s.threads);
+        let Some(results) = run_refits(p, &tasks, &s.fit, s.threads, hook) else { return Ok(None) };
         out.n_refits += tasks.len();
         let mut still = vec![];
         let mut per: Vec<Vec<(usize, &StartResult)>> = vec![vec![]; sides.len()];
@@ -399,10 +447,13 @@ pub fn profile(
             for w in &sides {
                 out.stopped.push((w.index, w.side, Stop::StoppedElsewhere));
             }
-            break;
+            sides.clear();
+        }
+        if !report(&sides) {
+            return Ok(None);
         }
     }
-    Ok(out)
+    Ok((!hook.cancelled()).then_some(out))
 }
 
 /// One refit of a round: the walker (`side`, an index into the round's sides), the held coordinate and value,
@@ -414,9 +465,10 @@ struct Task {
     start: Vec<f64>,
 }
 
-/// The refits of a round, in task order, on `threads` threads (each refit on one thread).
-fn run_refits(p: &Problem, tasks: &[Task], o: &FitOptions, threads: usize) -> Vec<StartResult> {
-    let one = |t: &Task| fit_start_held(p, &t.start, &[t.index], o);
+/// The refits of a round, in task order, on `threads` threads (each refit on one thread); None when `hook` ended
+/// the walk, which it is asked before every refit.
+fn run_refits(p: &Problem, tasks: &[Task], o: &FitOptions, threads: usize, hook: &dyn ProfileHook) -> Option<Vec<StartResult>> {
+    let one = |t: &Task| (!hook.cancelled()).then(|| fit_start_held(p, &t.start, &[t.index], o));
     #[cfg(target_arch = "wasm32")]
     {
         let _ = threads;
@@ -437,12 +489,13 @@ fn run_refits(p: &Problem, tasks: &[Task], o: &FitOptions, threads: usize) -> Ve
                     if k >= tasks.len() {
                         break;
                     }
-                    let r = one(&tasks[k]);
+                    let Some(r) = one(&tasks[k]) else { break };
                     done.lock().unwrap()[k] = Some(r);
                 });
             }
         });
-        done.into_inner().unwrap().into_iter().map(|r| r.expect("every refit ran")).collect()
+        // a refit is missing only when the walk was ended
+        done.into_inner().unwrap().into_iter().collect()
     }
 }
 
