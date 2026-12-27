@@ -254,3 +254,10 @@ earlier measurement stays on record.
     gtol deciding (ftol = xtol = 1e-15), 3.1e-6 at sim rtol 1e-12, 2.1e-6 with both, every cost within ~1e-14 of the
     exact runs'; the exact runs reach 8e-8. The 100 ftol rule of `5cf89c1` is removed (it changed one path, it was
     no rule of the method). The gate reruns are on this default: Newton 3e-2, secant off.
+  - Which paths the Newton tolerance 3e-2 reaches (2026-12-27, a clarification of "simulation defaults are
+    unchanged" above, which means `SimOptions::default()`, 1e-3): every entry point that takes the fit's simulation
+    settings, by the earlier design that an evaluation and a fit with the same arguments simulate alike —
+    `pktcore-fit fit | eval | jaccheck | timing`, the Python bindings' `fit`, `evaluate`, `residuals`, `jacobian`,
+    `simulate`, `laplace`, `posterior_json`, and `pktpy_dump`; so G2's objective and Jacobian checks evaluate the
+    core at 3e-2 (with their fixed rtol / atol). The G2 Jacobian's FD reference keeps 1e-3 (`--fd-newton-tol`).
+    `pktcore-run` and the library's `SimOptions::default()` keep 1e-3.

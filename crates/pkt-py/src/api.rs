@@ -12,8 +12,8 @@ use pktcore::rk::Method;
 use pktcore::{CoreError, SimOptions};
 
 /// Simulation settings of an evaluation; `None` keeps the fit default (`FitOptions::default().sim`: KenCarp5,
-/// rtol 1e-8, atol 1e-10, the other [`SimOptions`] defaults), so that an evaluation and a fit with the same
-/// arguments simulate alike.
+/// rtol 1e-8, atol 1e-10, Newton tolerance 3e-2, the other [`SimOptions`] defaults), so that an evaluation and a fit
+/// with the same arguments simulate alike.
 #[derive(Debug, Clone, Default)]
 pub struct SimArgs {
     /// relative tolerance

@@ -381,6 +381,11 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
             g_h[i] = d[i] * g[i];
         }
         if let Err(e) = fac.factor(&j, &d, Some(&diag_h), &f) {
+            if secant_run > 0 {
+                // an updated Jacobian that does not factor: an exact one at x
+                refresh = true;
+                continue;
+            }
             stop = Some(Stop::Factor(e));
             break;
         }
@@ -394,7 +399,12 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
             alpha = match solve_tr(n, m, &mut fac, &mut refactor, delta, alpha, &mut w, &mut kinds) {
                 Ok(a) => a,
                 Err(e) => {
-                    stop = Some(Stop::Factor(e));
+                    // on an updated Jacobian: an exact one at x, not a stop
+                    if secant_run > 0 {
+                        refresh = true;
+                    } else {
+                        stop = Some(Stop::Factor(e));
+                    }
                     break;
                 }
             };
@@ -404,7 +414,11 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
             let (kind, predicted_reduction) = match select_step(&x, &fac, &g_h, &d, delta, lb, ub, theta, &mut w) {
                 Ok(r) => r,
                 Err(e) => {
-                    stop = Some(Stop::Intersect(e));
+                    if secant_run > 0 {
+                        refresh = true;
+                    } else {
+                        stop = Some(Stop::Intersect(e));
+                    }
                     break;
                 }
             };
@@ -465,6 +479,10 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
                     df_buf[i] = f_new[i] - f[i];
                 }
                 schubert_update(&mut j, &pattern, &s_buf, &df_buf, n);
+                if !all_finite(&j) {
+                    // an update that overflowed (a tiny step on a row's pattern): an exact Jacobian at the new point
+                    refresh = true;
+                }
             }
             std::mem::swap(&mut x, &mut x_new);
             std::mem::swap(&mut f, &mut f_new);

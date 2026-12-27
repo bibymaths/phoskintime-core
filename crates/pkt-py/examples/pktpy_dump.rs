@@ -30,6 +30,8 @@ fn main() {
         rtol: f("--rtol", 1e-8),
         atol: f("--atol", 1e-8),
         method: arg(&args, "--method").map(|m| Method::from_name(m).expect("method")).unwrap_or(Method::KenCarp5),
+        // the fit default, as `pktcore eval` and the bindings take it (3e-2 since 2026-12-27)
+        newton_tol: f("--newton-tol", pktcore::fit::FitOptions::default().sim.newton_tol),
         ..Default::default()
     };
     let e = p.evaluate(&x, &o).expect("evaluate");

@@ -88,7 +88,8 @@ pub struct Options {
     /// Secant updates (not in SciPy; default 0, off here; off in pkt-fit's fits by default): with bounds, after an accepted step
     /// whose gain ratio is at least 0.25, up to this many Jacobians in a row are Schubert's sparse secant update of
     /// the last one (per row, on the nonzero pattern of the exact Jacobians so far:
-    /// `J_i += (df_i - J_i s) s_i / (s_i . s_i)`) instead of an evaluation; an exact Jacobian follows a rejected or failed trial on an updated one, and every stop test
+    /// `J_i += (df_i - J_i s) s_i / (s_i . s_i)`) instead of an evaluation; an exact Jacobian follows a rejected or failed trial on an updated one, an update that is not finite,
+    /// does not factor or gives no step, and every stop test
     /// (`gtol`, `ftol`, `xtol`) is decided on an exact one: met on an updated Jacobian, it takes an exact one at the
     /// point (after the step, for `ftol` / `xtol`) and goes on.
     pub secant: usize,
