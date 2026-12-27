@@ -187,6 +187,9 @@ impl Compiled {
                     w.r[blk.sreg[i] as usize] = y;
                 }
                 lanes::run::<W>(&blk.inner_val, &mut w.r);
+                // the lanes that integrate in this iteration (their first stage formed above with their shift); a
+                // lane that switches to integration below starts it in the next iteration, from its accepted point
+                let integrating = integ;
                 let mut restore = [false; W];
                 for q in 0..W {
                     if done[q] || integ[q] {
@@ -263,17 +266,17 @@ impl Compiled {
                 }
                 // the integrating lanes: the second stage of ROS2, (I/(γh) - J) x = f(y + h k1) - 2 k1, k2 = x/(γh);
                 // y + h (3 k1 + k2) / 2, its local error h (k1 + k2) / 2 against `INT_RTOL` |y| + tol
-                if (0..W).any(|q| integ[q] && !done[q]) {
+                if (0..W).any(|q| integrating[q] && !done[q]) {
                     for i in 0..n {
                         for q in 0..W {
-                            w.rhs[i][q] = if integ[q] { w.r[blk.freg[i] as usize][q] - 2.0 * k1[i][q] } else { 0.0 };
+                            w.rhs[i][q] = if integrating[q] { w.r[blk.freg[i] as usize][q] - 2.0 * k1[i][q] } else { 0.0 };
                         }
                     }
                     match border.as_mut() {
                         Some(b) => self.bordered_solve(w, bi, b),
                         None => self.solve_shifted(w, bi),
                     }
-                    let stepping: [bool; W] = std::array::from_fn(|q| integ[q] && !done[q]);
+                    let stepping: [bool; W] = std::array::from_fn(|q| integrating[q] && !done[q]);
                     for q in (0..W).filter(|&q| stepping[q]) {
                         let (mut err, mut finite, mut negative) = (0.0f64, ok[q], false);
                         for i in 0..n {
