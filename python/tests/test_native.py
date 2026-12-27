@@ -30,7 +30,7 @@ def test_module_surface():
     assert d == {"optimizer": "ptrf", "ptrf_structure": "auto", "ftol": 1e-8, "xtol": 1e-8, "gtol": 1e-8,
                  "max_nfev": 0, "max_iter": 100000, "method": "kencarp5", "rtol": 1e-8, "atol": 1e-10,
                  "max_steps": 2000000, "ptrf_secant": 0, "ptrf_tr_solver": "exact",
-                 "newton_tol": 1e-3}
+                 "newton_tol": 1e-3, "loss": "linear", "loss_scale": 1.0}
     assert "kencarp5" in _core.method_names() and "sdirk4" in _core.method_names()
     assert _core.optimizer_names() == ["trf", "ptrf", "blm", "lbfgsb", "tnc"]
     assert _core.__version__ == "0.1.0"
