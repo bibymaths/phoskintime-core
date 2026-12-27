@@ -317,3 +317,24 @@ earlier measurement stays on record.
     accepted through the floor is reported (`rounding_floor` in the output).
   - G1 steady_state_all is then rerun in full on the binary with the floor; the run on `7774832` (without it) is
     recorded as it is and superseded.
+- 2026-12-27, G5 batch composition, **owner decision** (option 1 of the analysis of `gates/results/g5_robustness.json`;
+  written before the code and before any measurement of it; no tolerance changed):
+  - Finding: lanes of a batch shared one step size (the worst lane's), so a set's integration error depended on its
+    companions; 18 of 15150 sets per build differed from the set alone by up to 1.70 of G1's bound (G1's
+    reference: those sets fail alone, 1.01-1.73, and pass in every batch, worst 0.952).
+  - Change: per-lane step control for a batch of independent sets (W > 1, no step recording): each lane has its
+    own time, step size, error test, step-size history, stop list (the common output, breakpoint and change times
+    plus its own event times), Newton convergence (a converged lane is not iterated further) and factor cache
+    (made, kept and aged per lane). Lanes wait for each other only at the common stops. BDF, Radau, LSODA and the
+    legacy SDIRK4 path run each lane of such a batch alone (one lane at a time). Unchanged: one-lane runs (every
+    fit's forward run), and runs that record their steps (the forward run of sensitivities and adjoints, whose
+    tangent and adjoint sweeps replay one step sequence; with W > 1 they keep the shared step control).
+  - Target, checked by tests before any gate: every lane of a batch is bit for bit the same set run alone (one
+    lane), for every one-step method, widths 2 to 32, lane orders, with breakpoints, events, timed changes, steady
+    starts and failing lanes; one-lane results bit for bit unchanged (`golden_bits` at W = 1, a fit's output).
+  - Kept if, in addition: the wall time of the batched simulation of G1's default-start jobs (25 mechanisms ×
+    101 sets, 4 lanes, `pktcore-run`, one pinned CPU, 3 runs interleaved with the shared-control binary) is at most
+    2% above the shared control's median, or it is faster. If slower by more, it is reported to the owner, not
+    kept or dropped silently.
+  - Then rerun: G1 (conformance, default start, steady_state_all: batched results change) and G5 (every part), on
+    the new binary; their earlier result files stay as recorded and are superseded.
