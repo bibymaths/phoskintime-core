@@ -556,3 +556,22 @@ problem's nominal parameters.
     optimum, it is reported for information only. Guard: where the converged central difference exists at the
     seeded point, it agrees with AMICI under the same rule, else the problem is `not tested` (reference
     inconsistent).
+- 2026-12-27, **owner request**: SBML **every level and version** in `pkt-sbml`, reader and writer: Level 1 versions
+  1-2, Level 2 versions 1-5, Level 3 versions 1-2 (core), each by the official specification document of that level
+  and version (sbml.org); extends the Level 2 reader bullet above and X1 (whose Level 3 results stay). Fixed before
+  code:
+  - Reader, every level/version: as the Level 2 reader bullet — Level 3 output byte-identical before and after (E);
+    every Test Suite 3.5.0 file of that level/version the reader takes against libroadrunner at G1's rule on the
+    case's listed variables (N); for one case read at several levels/versions, the core models equal (canonical) or
+    each difference listed with its cause; anything else refused with a named feature, counts by level/version.
+  - Writer, every level/version (`pkt_sbml::write` with a target level/version; the default stays Level 3 version 2
+    as X1, bit for bit): a model the target cannot express (e.g. events, initial assignments, function definitions
+    or delays in Level 1; initial assignments, constraints in Level 2 version 1) is refused with a named feature —
+    never a lossy or approximate file. For every Test Suite case read and every fixture: (E) the written file
+    validates with libSBML at its level/version with 0 errors (consistency checks on, as X1); (E) reading it back
+    gives the same core model (canonical); (N) libroadrunner on the written file against the core at G1's rule on
+    the listed variables; counts written/refused by level/version and feature.
+  - Level 1 spellings (`specie`, `specieReference`, infix formulas, its predefined rate-law names) by its
+    specification; MathML ↔ infix through one parser tested on every Level 1 Test Suite formula.
+  - Checks in `gates/` scripts with the reference environment (`.ref-env-074`, libSBML 5.22, libroadrunner 2.12);
+    result files carry ids, counts and fractions only.
