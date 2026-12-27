@@ -607,3 +607,13 @@ problem's nominal parameters.
   - Speed: validation time (all categories, units on) of an invented large model (≥ 400 states, ≥ 900 reactions)
     and of every G4 model, core against libSBML, measured, reported (PhosKinTime records 650.9 s for libSBML's
     units category on a 206-gene model).
+- 2026-12-28, **owner decision** (amends the X3 bullet above): the FBC (v1 ↔ v2, COBRA ↔ FBC), render and layout
+  converters are in scope too (PhosKinTime will use them through the core). They act on the SBML document, not on
+  the simulation model, so the core keeps those packages' content in its document model (read, carried through,
+  written). Checks, written before code: on every document of the X3 set that carries the package (plus the
+  libSBML test files for fbc, layout and render, read in place, and invented documents): the core's output and
+  libSBML's at the same options are equal as canonical XML (attribute order, whitespace and namespace prefixes
+  normalised) or each difference listed with its cause; both validate with 0 errors including the package's own
+  rules (the validator covers the fbc, layout and render rules of their specifications for these documents);
+  conversion there and back gives the input again where libSBML's does. The "not run" line for these converters is
+  replaced by this.
