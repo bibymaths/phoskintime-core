@@ -1,5 +1,33 @@
 # PROGRESS
 
+## G2: noise that varies with x, PEtab placeholders (2026-12-27, branch `g2-estimated-noise`, not merged)
+
+- The 5 cases G2 order / goldens refused are loaded. Reference: PhosKinTime v0.7.4 exports `noise_sigma =
+  "estimated"` as `noiseFormula exp(ln_sigma_<m>)` with `ln_sigma_<m>` estimated, normal prior
+  (`exchange/petab.py` `noise_columns`, `_to_log_parameters`); its objective is Σ [ln σ + ½ ln 2π + r²/2] + the σ
+  prior (`fit/noise.py`, `fit/objective_np.py` `prior_terms`); it fits through sbmlsim's least squares, whose
+  likelihood rows are a data row and a scale row `sqrt(max(2 t + c, 0))` per measurement, `c = 100` (+ `max(0, -2 ln
+  m)` for log; sbmlsim `fit/petab_v2/likelihood.py`). Multi-condition exports put per-condition fold-change scales /
+  σ in `observableParameter<k>_<id>` / `noiseParameter<k>_<id>` (`exchange/petab_conditions.py`).
+- Core (`crates/pkt-problem`): σ was already evaluated per row from the noise formula (nll and the data rows'
+  Jacobian took it); now a noise that reads an estimated parameter, a state, a discrete variable or an
+  initial-assignment / event target (through assignments) gives its measurements sbmlsim's scale rows, after the
+  data rows and before the priors (`Problem::n_scale_rows`, `Eval::scale_cost`, `Eval::sigma`): least-squares cost
+  = nll + a constant, so fits minimise the reference's objective. Problems without such noise: no scale rows, same
+  residuals. `pkt-fit` `laplace` and the Python backend's sbmlsim surface refuse such problems by name.
+- Importer: the refusals are gone; placeholders with one value in every row go into the formula, values per
+  simulation condition become model constants set by the conditions; other forms refused by name.
+- Gate scripts: the probe reports `sigma`, `scale_cost`, `n_scale_rows`; `g2_goldens.py` takes σ of a noise formula
+  from the core and computes `breakdown.noise_prior` from the core's prior rows.
+- Measured (`runs/g2n/`, commit `0d09e1a`): G2 order **pass** 48/48 (was 43 + 5 refused); G2 goldens 77 pass, 2
+  fail (the known sequential `rhs.json` Jacobian entry, 5.9e-6), 0 refused, 36 outside scope (was 72 / 2 / 5).
+  The 4 likelihood-estimated goldens worst 1.0e-9, `two_conditions` 2.3e-10. `pktcore jaccheck` on two of the
+  estimated golden problems (254 rows: 115 data, 115 scale, 24 prior): pass, worst 6.8e-7.
+- Tests: `crates/pkt-fit/tests/estimated_noise.rs` (6: rows by hand, cost − nll constant, every row vs central
+  differences at KenCarp5 / SDIRK4 / BDF, ptrf and TRF fits at a stationary point of nll, Laplace refused, fixed
+  noise without rows; 3 mutations each killed), `python/tests/test_petab_import.py` (8), a backend test. Python
+  suite 105 passed (ref env + the module built with `--features extension-module`), pkt-py 6 passed.
+
 ## W3: wide JIT value cache (2026-12-27, branch `w3-jit-regs`, not merged)
 
 `jit_wide.rs` keeps values in ymm4-15 between tape instructions (next-use replacement, per group of 4 lanes;
