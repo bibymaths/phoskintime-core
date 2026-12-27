@@ -14,4 +14,5 @@
 //! Uses `pkt-model`, `pkt-kernels` and `pkt-sim` (compilation, simulation, sensitivities). Used by `pkt-fit` and the
 //! facade `phoskintime-core` (library `pktcore`), which re-exports the module. No cargo features.
 
+pub mod prior;
 pub mod problem;
