@@ -13,7 +13,7 @@
  "summary": {
   "documents": {
    "fail": 399,
-   "not run": 15690
+   "not run": 15698
   },
   "per_set": {
    "suite": {
@@ -28,23 +28,23 @@
     "not run": 42
    },
    "fixture": {
-    "not run": 50
+    "not run": 58
    }
   },
   "rules": {
-   "not implemented": 256,
-   "implemented, differing": 10,
-   "implemented, agreeing": 42
+   "not implemented": 247,
+   "implemented, agreeing": 51,
+   "implemented, differing": 10
   },
   "positions": {
-   "line_agree": 156195,
-   "column_agree": 160368,
+   "line_agree": 156442,
+   "column_agree": 160615,
    "line_differ": 5033,
    "column_differ": 860
   },
   "not_run_reasons": {
-   "rules of the level/version not implemented": 12982,
-   "libSBML reports a rule not implemented": 2373,
+   "rules of the level/version not implemented": 13207,
+   "libSBML reports a rule not implemented": 2156,
    "SBML package (core rules only)": 333,
    "libSBML failed on the document": 2
   }
@@ -1798,8 +1798,18 @@
    "documents_differing": []
   },
   "10301": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l1v1",
+    "l1v2",
+    "l2v1",
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5",
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l1v1",
     "l1v2",
@@ -1811,14 +1821,24 @@
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 27,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 28,
+   "core_count": 28,
+   "documents_agreeing": 28,
    "documents_differing": []
   },
   "10302": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l1v1",
+    "l1v2",
+    "l2v1",
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5",
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l1v1",
     "l1v2",
@@ -1830,14 +1850,24 @@
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 9,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 10,
+   "core_count": 10,
+   "documents_agreeing": 10,
    "documents_differing": []
   },
   "10303": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l1v1",
+    "l1v2",
+    "l2v1",
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5",
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l1v1",
     "l1v2",
@@ -1849,14 +1879,24 @@
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 9,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 10,
+   "core_count": 10,
+   "documents_agreeing": 10,
    "documents_differing": []
   },
   "10304": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l1v1",
+    "l1v2",
+    "l2v1",
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5",
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l1v1",
     "l1v2",
@@ -1868,14 +1908,22 @@
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 11,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 12,
+   "core_count": 12,
+   "documents_agreeing": 11,
    "documents_differing": []
   },
   "10305": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l2v1",
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5",
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l2v1",
     "l2v2",
@@ -1885,14 +1933,22 @@
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 7,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 8,
+   "core_count": 8,
+   "documents_agreeing": 8,
    "documents_differing": []
   },
   "10306": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l2v1",
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5",
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l2v1",
     "l2v2",
@@ -1902,14 +1958,22 @@
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 7,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 8,
+   "core_count": 8,
+   "documents_agreeing": 8,
    "documents_differing": []
   },
   "10307": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l2v1",
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5",
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l2v1",
     "l2v2",
@@ -1919,9 +1983,9 @@
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 82,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 83,
+   "core_count": 83,
+   "documents_agreeing": 83,
    "documents_differing": []
   },
   "10308": {
@@ -1993,16 +2057,20 @@
    "documents_differing": []
   },
   "10313": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l2v5",
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l2v5",
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 61,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 62,
+   "core_count": 62,
+   "documents_agreeing": 56,
    "documents_differing": []
   },
   "10401": {
@@ -3954,9 +4022,9 @@
     "l2v5",
     "l3v2"
    ],
-   "libsbml_count": 15,
-   "core_count": 15,
-   "documents_agreeing": 14,
+   "libsbml_count": 16,
+   "core_count": 16,
+   "documents_agreeing": 15,
    "documents_differing": []
   },
   "20510": {
@@ -4163,9 +4231,9 @@
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 25,
-   "core_count": 25,
-   "documents_agreeing": 22,
+   "libsbml_count": 26,
+   "core_count": 26,
+   "documents_agreeing": 23,
    "documents_differing": []
   },
   "20609": {
@@ -4314,11 +4382,17 @@
     "l3v2"
    ],
    "reported_in": [
+    "l1v1",
+    "l1v2",
+    "l2v1",
+    "l2v2",
+    "l2v3",
+    "l2v4",
     "l3v2"
    ],
-   "libsbml_count": 2,
-   "core_count": 2,
-   "documents_agreeing": 1,
+   "libsbml_count": 13,
+   "core_count": 13,
+   "documents_agreeing": 10,
    "documents_differing": []
   },
   "20702": {
@@ -5761,8 +5835,16 @@
    "documents_differing": []
   },
   "99303": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l1v1",
+    "l1v2",
+    "l2v1",
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5"
+   ],
    "reported_in": [
     "l1v1",
     "l1v2",
@@ -5771,9 +5853,9 @@
     "l2v3",
     "l2v4"
    ],
-   "libsbml_count": 19,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 13,
+   "core_count": 13,
+   "documents_agreeing": 11,
    "documents_differing": []
   },
   "99304": {

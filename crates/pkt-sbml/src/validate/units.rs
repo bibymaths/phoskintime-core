@@ -61,12 +61,20 @@ fn valid_kind(name: &str, level: u32, version: u32) -> Option<K> {
     Some(u)
 }
 
-/// libSBML's `Unit::isUnitKind` (the case-sensitive form `Unit::isUnitKind` uses `UnitKind_forName`, as here).
-fn is_unit_kind(name: &str, level: u32, version: u32) -> bool {
-    valid_kind(name, level, version).is_some()
+/// libSBML's `Unit::isUnitKind`: a unit kind's name (looked up without case) except, by exact spelling, `meter`
+/// and `liter` from Level 2 on, `Celsius` from Level 2 Version 2 on (and in Level 3) and `avogadro` in Level 2.
+pub(super) fn is_unit_kind(name: &str, level: u32, version: u32) -> bool {
+    let excluded: &[&str] = match (level, version) {
+        (1, _) => &[],
+        (2, 1) => &["meter", "liter", "avogadro"],
+        (2, _) => &["meter", "liter", "Celsius", "avogadro"],
+        _ => &["meter", "liter", "Celsius"],
+    };
+    !excluded.contains(&name) && kind(name).is_some()
 }
 
-fn builtin(name: &str, level: u32) -> bool {
+/// libSBML's `Unit::isBuiltIn`.
+pub(super) fn builtin(name: &str, level: u32) -> bool {
     match level {
         1 => matches!(name, "substance" | "volume" | "time"),
         2 => matches!(name, "substance" | "volume" | "area" | "length" | "time"),
