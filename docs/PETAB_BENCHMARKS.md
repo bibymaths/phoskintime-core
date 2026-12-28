@@ -4,7 +4,7 @@
 - Reference: libroadrunner 2.12.0 at rtol = atol = 1e-12, petab 0.11.0 formulas and likelihood.
 - Reference gradient: AMICI 1.3.0 forward sensitivities at rtol = atol = 1e-12 (and 1e-10), at the nominal parameters shifted by uniform draws in [-0.3, 0.3] on each scale, seed 20261227.
 - Simulation reference routed to AMICI (ACCEPTANCE.md R-PB, owner decision 2026-12-28) for a case that meets a confirmed libroadrunner 2.12 defect's stated condition, decided on the model: sys-bio/roadrunner#1498 (an event trigger with an equality (eq); fixed by merged PR sys-bio/roadrunner#1503 (2026-12-10, after 2.12.0); AMICI's open AMICI-dev/AMICI#3800 in the same area: not tested); sys-bio/roadrunner#1499 (ceiling or floor in a kinetic law or rate rule, with the assignment rules and function definitions it uses; fixed by merged PR sys-bio/roadrunner#1503 (2026-12-10, after 2.12.0)). Routed cases: none.
-- Core: commit `a4fc1bc`, rtol = atol = 1e-10, at the nominal parameters.
+- Core: commit `ad033e2`, rtol = atol = 1e-10, at the nominal parameters.
 - Rules and outcomes: ACCEPTANCE.md, R-PB. Result file: `gates/results/petab_benchmarks.json`.
 - Harness review (R-PB): the first run was made before it and is not cited; these results are a rerun with the review's findings fixed.
 - Commands:
@@ -13,7 +13,7 @@
       PKT_PETAB_BENCHMARKS=<collection checkout> <ref-env>/bin/python -I gates/petab_benchmarks.py \
           --core <target>/release/pktcore-fit --amici-python <AMICI env>/bin/python
 
-Count (problem and version): **8 verified, 3 differs, 26 not tested** of 37.
+Count (problem and version): **10 verified, 1 differs, 26 not tested** of 37.
 
 Core time: one objective-and-gradient evaluation. Reference time: its simulations of all conditions once.
 
@@ -25,13 +25,13 @@ Core time: one objective-and-gradient evaluation. Reference time: its simulation
 | Beer_MolBioSystems2014 | not tested | - | - | core import refuses: unsupported by phoskintime-core-model/1: MathML element &lt;name> (reaction &lt;id>) | - | - |
 | Bertozzi_PNAS2020 | not tested | - | - | core import refuses: unsupported by phoskintime-core-model/1: condition &lt;name>: &lt;id> = &lt;name> names a parameter (not yet) | - | - |
 | Blasi_CellSystems2016 | not tested | - | - | core import refuses: unsupported by phoskintime-core-model/1: placeholders without values (no &lt;id>): [&lt;name>] (&lt;id>) | - | - |
-| Boehm_JProteomeRes2014 | verified | verified | passed | worst simulated observables: 0.00152 of the bound | v1: 0.00303 s; v2: 0.00306 s | v1: 0.0021 s; v2: 0.00229 s |
-| Borghans_BiophysChem1997 | differs | - | - | simulated observables: 1.95 of the bound | 0.0686 s | 0.0175 s |
+| Boehm_JProteomeRes2014 | verified | verified | passed | worst simulated observables: 0.00152 of the bound | v1: 0.0021 s; v2: 0.00214 s | v1: 0.00222 s; v2: 0.00163 s |
+| Borghans_BiophysChem1997 | differs | - | - | simulated observables: 1.95 of the bound | 0.0428 s | 0.0113 s |
 | Brannmark_JBC2010 | not tested | - | - | core import refuses: unsupported by phoskintime-core-model/1: observableParameter1_&lt;id>: values that differ between measurements and name parameters (not yet) (&lt;id>) | - | - |
 | Bruno_JExpBot2016 | not tested | - | - | core import refuses: unsupported by phoskintime-core-model/1: condition &lt;name>: &lt;id> = &lt;name> names a parameter (not yet) | - | - |
 | Chen_MSB2009 | not tested | - | - | core import refuses: unsupported by phoskintime-core-model/1: noiseParameter1_&lt;id>: values that differ between measurements of one condition (not yet) (&lt;id>) | - | - |
 | Crauste_CellSystems2017 | not tested | - | - | core import refuses: unsupported by phoskintime-core-model/1: noiseParameter1_&lt;id>: values that differ between measurements of one condition (not yet) (&lt;id>) | - | - |
-| Elowitz_Nature2000 | verified | - | - | worst simulated observables: 0.019 of the bound | 0.0566 s | 0.00686 s |
+| Elowitz_Nature2000 | verified | - | - | worst simulated observables: 0.019 of the bound | 0.0368 s | 0.00517 s |
 | Fiedler_BMCSystBiol2016 | not tested | - | - | core import refuses: unsupported by phoskintime-core-model/1: condition &lt;name> sets &lt;name>, which is not a constant of the model | - | - |
 | Froehlich_CellSystems2018 | not tested | - | - | core import refuses: unsupported by phoskintime-core-model/1: observableParameter1_&lt;id>: values that differ between measurements and name parameters (not yet) (&lt;id>) | - | - |
 | Fujita_SciSignal2010 | not tested | - | - | core import refuses: unsupported by phoskintime-core-model/1: noiseParameter1_&lt;id>: values that differ between measurements of one condition (not yet) (&lt;id>) | - | - |
@@ -41,19 +41,19 @@ Core time: one objective-and-gradient evaluation. Reference time: its simulation
 | Laske_PLOSComputBiol2019 | not tested | - | - | core import refuses: unsupported by phoskintime-core-model/1: condition &lt;name> sets the initial value of species &lt;name> (not yet) | - | - |
 | Liu_IFACPapersOnLine2025 | not tested | - | - | core refuses the problem: unsupported: event trigger other than a comparison of time with a constant expression | - | - |
 | Lucarelli_CellSystems2018 | not tested | - | - | core import refuses: unsupported by phoskintime-core-model/1: condition &lt;name>: &lt;id> = &lt;name> names a parameter (not yet) | - | - |
-| Okuonghae_ChaosSolitonsFractals2020 | verified | - | - | worst negative log-likelihood: 0.00216 of the bound | 0.00166 s | 0.000956 s |
+| Okuonghae_ChaosSolitonsFractals2020 | verified | - | - | worst negative log-likelihood: 0.00216 of the bound | 0.00127 s | 0.00067 s |
 | Oliveira_NatCommun2021 | not tested | - | - | core import refuses: could not convert string to float: &lt;name> | - | - |
-| Perelson_Science1996 | verified | - | - | worst simulated observables: 0.00133 of the bound | 0.0011 s | 0.000896 s |
-| Rahman_MBS2016 | verified | - | - | worst simulated observables: 0.00163 of the bound | 0.00212 s | 0.00136 s |
+| Perelson_Science1996 | verified | - | - | worst simulated observables: 0.00133 of the bound | 0.000785 s | 0.000599 s |
+| Rahman_MBS2016 | verified | - | - | worst simulated observables: 0.00163 of the bound | 0.00161 s | 0.000923 s |
 | Raia_CancerResearch2011 | not tested | - | - | core import refuses: unsupported by phoskintime-core-model/1: condition &lt;name> sets &lt;name>, which is not a constant of the model | - | - |
-| Raimundez_PCB2020 | differs | - | - | core: core fails to simulate: evaluate: SolveFailed { lane: Some(0), reason: &lt;name>, time: 0.0 } | - | - |
+| Raimundez_PCB2020 | verified | - | - | worst simulated observables: 0.00686 of the bound | 6.55 s | 2.36 s |
 | SalazarCavazos_MBoC2020 | not tested | - | - | core import refuses: unsupported by phoskintime-core-model/1: noiseParameter1_&lt;id>: values that differ between measurements of one condition (not yet) (&lt;id>) | - | - |
-| Schwen_PONE2014 | not tested | differs | not run (the other version did not run (v1)) | v1: core import refuses: unsupported by phoskintime-core-model/1: observableParameter1_&lt;id>: values that differ between measurements and name parameters (not yet) (&lt;id>); v2: negative log-likelihood: 3.76e+04 of the bound | v1: -; v2: 0.0589 s | v1: -; v2: 0.0293 s |
+| Schwen_PONE2014 | not tested | verified | not run (the other version did not run (v1)) | v1: core import refuses: unsupported by phoskintime-core-model/1: observableParameter1_&lt;id>: values that differ between measurements and name parameters (not yet) (&lt;id>); v2: worst simulated observables: 0.0021 of the bound | v1: -; v2: 0.0702 s | v1: -; v2: 0.0215 s |
 | Smith_BMCSystBiol2013 | not tested | - | - | core import refuses: unsupported by phoskintime-core-model/1: condition &lt;name> sets &lt;name>, which is not a constant of the model | - | - |
-| Sneyd_PNAS2002 | verified | - | - | worst simulated observables: 0.0316 of the bound | 0.0135 s | 0.0106 s |
+| Sneyd_PNAS2002 | verified | - | - | worst simulated observables: 0.0316 of the bound | 0.0138 s | 0.00799 s |
 | Weber_BMC2015 | not tested | - | - | core import refuses: unsupported by phoskintime-core-model/1: condition &lt;name> sets &lt;name>, which is not a constant of the model | - | - |
 | Zhao_QuantBiol2020 | not tested | - | - | core import refuses: unsupported by phoskintime-core-model/1: noiseParameter1_&lt;id>: values that differ between measurements and name parameters (not yet) (&lt;id>) | - | - |
-| Zheng_PNAS2012 | verified | - | - | worst simulated observables: 0.204 of the bound | 0.00686 s | 0.0135 s |
+| Zheng_PNAS2012 | verified | - | - | worst simulated observables: 0.204 of the bound | 0.00647 s | 0.0094 s |
 
 ## Notes
 
