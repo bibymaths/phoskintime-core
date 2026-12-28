@@ -165,11 +165,17 @@ fn nll_grad(p: &Problem) -> (f64, Vec<f64>) {
 #[test]
 fn v2_is_the_same_problem_as_v1() {
     let (d1, d2) = (v1("same_v1"), dir("same_v2", &v2_files()));
-    let (n1, g1) = nll_grad(&load(&d1));
+    let (n1, mut g1) = nll_grad(&load(&d1));
     let (n2, g2) = nll_grad(&load(&d2));
-    assert!((n2 - n1).abs() <= 1e-6 * n1.abs(), "nll {n2} != {n1}");
+    // v1's parameterScaleNormal of the log10 parameter k1 is a density of k1 (petab 0.11, pkt_problem::prior): it has
+    // the change-of-variables term ln(k1 ln 10) = ln 10 · log10 k1 + ln ln 10 beyond v2's normal of the coordinate
+    // log10_k1 (both truncated to the same bounds), and its gradient in log10 k1 is ln 10 more
+    let ln10 = std::f64::consts::LN_10;
+    let jacobian_term = (0.7f64).ln() + ln10.ln();
+    assert!((n2 - (n1 - jacobian_term)).abs() <= 1e-6 * n1.abs(), "nll {n2} != {n1} - {jacobian_term}");
+    g1[0] -= ln10;
     // log10 k1 is the same coordinate in both; sd is log10 in v1 and linear in v2
-    let chain = [1.0, 1.0, 0.2 * std::f64::consts::LN_10];
+    let chain = [1.0, 1.0, 0.2 * ln10];
     let mapped: Vec<f64> = g2.iter().zip(chain).map(|(g, c)| g * c).collect();
     let num: f64 = mapped.iter().zip(&g1).map(|(a, b)| (a - b).powi(2)).sum::<f64>().sqrt();
     let den: f64 = g1.iter().map(|b| b * b).sum::<f64>().sqrt();
