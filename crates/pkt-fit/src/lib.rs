@@ -12,7 +12,7 @@
 //!   ([`density::log_density`]);
 //! - [`starts`]: start designs of a multistart (log-uniform, uniform, Latin hypercubes);
 //! - [`bands`]: bands of a fitted model's curves, from Laplace draws or the delta method;
-//! - [`gsa`]: Sobol and Morris designs and their index estimators.
+//! - [`gsa`]: Sobol, Morris and FAST designs and their index estimators, Latin hypercube and random designs.
 //!
 //! # In the workspace
 //!
