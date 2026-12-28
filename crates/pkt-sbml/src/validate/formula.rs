@@ -266,6 +266,17 @@ impl P {
     }
 }
 
+/// The names among a formula's tokens (`FormulaTokenizer`'s `TT_NAME`; `NaN` and `Inf` are numbers).
+pub fn names(formula: &str) -> Vec<String> {
+    lex(formula)
+        .into_iter()
+        .filter_map(|t| match t {
+            Tok::Name(n) => Some(n),
+            _ => None,
+        })
+        .collect()
+}
+
 /// The tree of a Level 1 formula (`None` if libSBML cannot parse it); every node at `pos`, the formula's element.
 pub fn parse(formula: &str, pos: (u32, u32)) -> Option<Node2> {
     let mut p = P { t: lex(formula), i: 0, pos };
