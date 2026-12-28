@@ -77,9 +77,14 @@ def load_jobs(draws: Path, conformance: Path) -> list[dict]:
     return jobs
 
 
-def request_of(job: dict, lanes: int) -> dict:
+MODES = ("default", "per_lane")  # default: the core's step control (shared), left out of the request
+
+
+def request_of(job: dict, lanes: int, mode: str) -> dict:
     r = {k: v for k, v in job["job"].items() if k != "model"}
-    r.update(lanes=lanes, step_control="per_lane")
+    r.update(lanes=lanes)
+    if mode == "per_lane":
+        r["step_control"] = "per_lane"
     return r
 
 
@@ -99,7 +104,7 @@ NO_REST = json.dumps({
 
 
 def scan_cases(jobs: list[dict]) -> list[dict]:
-    """Scans over the invented model (with a failing sample) and four G1 conformance models."""
+    """Scans over the invented model (with a failing sample) and four G1 mechanisms (their default-start model)."""
     rng = np.random.default_rng(SEED)
     out = []
     n = 37
@@ -111,7 +116,7 @@ def scan_cases(jobs: list[dict]) -> list[dict]:
                 "changes": [[0.75, {"a": 2.0}]],
                 "sample_changes": [[[1.5, {"b": 0.3}]] if i % 3 == 0 else None for i in range(n)]})
     for name in G1_SCAN_MODELS:
-        job = next(j for j in jobs if j["set"] == "conformance" and j["name"].split("_", 1)[1] == name)
+        job = next(j for j in jobs if j["set"] == "draws" and j["name"] == name)
         text = Path(job["model"]).read_text()
         doc = json.loads(text)
         case = job["job"]["cases"][0]
@@ -132,30 +137,31 @@ def scan_cases(jobs: list[dict]) -> list[dict]:
 
 
 def scan_variants(c: dict):
-    base = {k: c[k] for k in ("names", "times", "selections", "constants")}
-    base.update(reductions=REDUCTIONS, pooled=POOLED, quantiles=QS, step_control="per_lane")
+    """``default/*``: no step_control (the core's default, shared); the others per_lane."""
+    default = {k: c[k] for k in ("names", "times", "selections", "constants")}
+    default.update(reductions=REDUCTIONS, pooled=POOLED, quantiles=QS)
+    base = {**default, "step_control": "per_lane"}
     for lanes in LANES:
-        yield f"common/{lanes}", {**base, "changes": c["changes"], "lanes": lanes}
-        yield f"per_sample_changes/{lanes}", {**base, "sample_changes": c["sample_changes"], "lanes": lanes}
-    yield "shared/4", {**base, "changes": c["changes"], "lanes": 4, "step_control": "shared"}
+        for prefix, b in (("", base), ("default/", default)):
+            yield f"{prefix}common/{lanes}", {**b, "changes": c["changes"], "lanes": lanes}
+            yield f"{prefix}per_sample_changes/{lanes}", {**b, "sample_changes": c["sample_changes"], "lanes": lanes}
     yield "keep_no_trajectories/4", {**base, "changes": c["changes"], "lanes": 4, "keep": c["selections"][-1:],
                                      "keep_trajectories": False}
 
 
 def steady_cases(jobs: list[dict]) -> list[dict]:
-    """Rest states: the invented model, one without a rest state, and one job per G1 mechanism (default and perturbed
-    constants, a guess, a tight pseudo-time limit). Guesses are filled from the native default result."""
+    """Rest states: the invented model, one without a rest state, and the default-start model of every G1
+    mechanism (default and
+    perturbed constants, a guess, a tight pseudo-time limit). Guesses are filled from the native default result."""
     rng = np.random.default_rng(SEED + 1)
     out = [{"name": "invented/default", "model": INVENTED, "request": {}},
            {"name": "invented/perturbed", "model": INVENTED, "request": {"constants": {"a": 3.0, "k": 2.0}}},
            {"name": "no_rest_state", "model": NO_REST, "request": {"max_time": 100.0}},
            {"name": "invented/max_time", "model": INVENTED, "request": {"max_time": 1e-3, "tol": 1e-12}}]
-    seen = set()
     for job in jobs:
-        mech = job["name"].split("_", 1)[1] if job["set"] == "conformance" else job["name"]
-        if job["set"] != "conformance" or mech in seen:
+        if job["set"] != "draws":
             continue
-        seen.add(mech)
+        mech = job["name"]
         text = Path(job["model"]).read_text()
         doc = json.loads(text)
         given = job["job"]["cases"][0].get("constants", {})
@@ -195,6 +201,27 @@ def _ref_case(arg):
     return canon(v), None
 
 
+def _ref_shared(arg):
+    """One job at the default (shared) step control, batched as the engine does: cases with the same times, change
+    times and ids, and selections, in their order, ``lanes`` at a time."""
+    path, cases, lanes = arg
+    m = _model(path)
+    groups: dict = {}
+    for c in cases:
+        key = (tuple(c["times"]), tuple((t, tuple(sorted(d))) for t, d in c.get("changes", [])), tuple(c["selections"]))
+        groups.setdefault(key, []).append(c)
+    out = {}
+    for g in groups.values():
+        # simulate_batch takes one change list: the values must be common to the group
+        assert all(c.get("changes", []) == g[0].get("changes", []) for c in g)
+        values, errors = m.simulate_batch(g[0]["times"], [c.get("constants", {}) for c in g],
+                                          changes=[(t, d) for t, d in g[0].get("changes", [])],
+                                          selections=g[0]["selections"], lanes=lanes, threads=1)
+        for c, v, e in zip(g, values, errors):
+            out[c["name"]] = (None, str(e)[:200]) if e is not None else (canon(v), None)
+    return out
+
+
 def _native_scan(m, text_name: str, req: dict, samples, threads=1) -> dict:
     kw = {k: req[k] for k in ("selections", "keep", "lanes", "reductions", "pooled", "keep_trajectories",
                               "step_control") if k in req}
@@ -221,7 +248,7 @@ def _native_steady(case: dict, done: dict) -> dict:
         guess = None if y is None else [v * 1.05 + 1e-3 for v in y]
     r = m.steady_state(0.0, guess, constants=req.get("constants"), tol=req.get("tol", 1e-8),
                        max_time=req.get("max_time"))
-    return {"guess": guess, "ids": m.state_ids(), "y_raw": None if r["y"] is None else list(map(float, r["y"])),
+    return {"guess": guess, "ids": list(m.state_ids), "y_raw": None if r["y"] is None else list(map(float, r["y"])),
             "y": None if r["y"] is None else canon(r["y"]), "accepted": r["accepted"], "status": r["status"],
             "max_abs_rate": canon([r["max_abs_rate"]]), "steps": r["steps"]}
 
@@ -233,6 +260,13 @@ def reference(args) -> None:
         flat = [((j["set"], j["name"], c["name"]), (j["model"], c)) for j in jobs for c in j["job"]["cases"]]
         for (key, _), res in zip(flat, pool.map(_ref_case, [a for _, a in flat], chunksize=1)):
             out["simulate"][key] = res
+        out["shared"] = {}
+        work = [(j, lanes) for j in jobs for lanes in LANES]
+        work.sort(key=lambda t: -len(t[0]["job"]["cases"]) * Path(t[0]["model"]).stat().st_size)
+        args_ = [(j["model"], j["job"]["cases"], lanes) for j, lanes in work]
+        for (j, lanes), res in zip(work, pool.map(_ref_shared, args_, chunksize=1)):
+            for name, r in res.items():
+                out["shared"][(j["set"], j["name"], name, lanes)] = r
     for c in scan_cases(jobs):
         m = _model(c["model"])
         for vname, req in scan_variants(c):
@@ -327,14 +361,15 @@ def steady_equal(got: dict, ref: dict) -> list[str]:
     return bad
 
 
-def sim_compare(got: dict, job: dict, ref: dict, ns: int) -> dict:
+def sim_compare(got: dict, job: dict, ref, lanes: int, mode: str) -> dict:
     """Bit equality per case, and G1's rule (A2's N) against native default."""
     res = {"cases": 0, "bits_differ": 0, "failed_differs": 0, "worst_of_bound": 0.0, "over": 0}
     by_name = {c["name"]: c for c in got["results"]}
     for c in job["job"]["cases"]:
         res["cases"] += 1
         g = by_name.get(c["name"])
-        native, err = ref[(job["set"], job["name"], c["name"])]
+        key = (job["set"], job["name"], c["name"])
+        native, _ = ref["simulate"][key] if mode == "per_lane" else ref["shared"][(*key, lanes)]
         if g is None or g["ok"] != (native is not None):
             res["failed_differs"] += 1
             continue
@@ -361,32 +396,34 @@ def sim_compare(got: dict, job: dict, ref: dict, ns: int) -> dict:
 def part_simulate(site, jobs, ref, args, record):
     drivers = (("node", BUILDS, ("conformance", "draws")), ("chromium", BUILDS, ("conformance", "draws")),
                ("firefox", BUILDS, ("conformance",)))
-    tasks = [(kind, b, lanes, j) for kind, builds, sets in drivers for b in builds for lanes in LANES
-             for j in jobs if j["set"] in sets]
+    tasks = [(kind, b, lanes, j, mode) for kind, builds, sets in drivers for b in builds for lanes in LANES
+             for j in jobs if j["set"] in sets for mode in MODES]
     # the slowest jobs first
     tasks.sort(key=lambda t: -len(t[3]["job"]["cases"]) * Path(t[3]["model"]).stat().st_size)
     pools: dict = {}
 
     def run(task):
-        kind, build, lanes, job = task
+        kind, build, lanes, job, mode = task
         q = pools.setdefault(kind, queue.SimpleQueue())
         try:
             d = q.get_nowait()
         except queue.Empty:
             d = Driver(site, kind, node=args.node)
         spec = {"op": "simulate", "build": build, "workers": 0 if kind == "node" else 1,
-                "model": Path(job["model"]).read_text(), "request": request_of(job, lanes)}
+                "model": Path(job["model"]).read_text(), "request": request_of(job, lanes, mode)}
         try:
             got = d(spec)
         except RuntimeError as e:
             d.close()
-            return {"driver": kind, "build": build, "lanes": lanes, "set": job["set"], "name": job["name"],
+            return {"driver": kind, "build": build, "lanes": lanes, "step_control": mode, "set": job["set"],
+                    "name": job["name"],
                     "error": str(e)[:1500]}
         q.put(d)
-        r = sim_compare(got, job, ref["simulate"], len(job["job"]["cases"][0]["selections"]))
-        row = {"driver": kind, "build": build, "lanes": lanes, "set": job["set"], "name": job["name"],
+        r = sim_compare(got, job, ref, lanes, mode)
+        row = {"driver": kind, "build": build, "lanes": lanes, "step_control": mode, "set": job["set"],
+               "name": job["name"],
                "isa": got["isa"], **r}
-        print("simulate", kind, build, lanes, job["set"], job["name"], r, flush=True)
+        print("simulate", kind, build, lanes, mode, job["set"], job["name"], r, flush=True)
         return row
 
     with ThreadPoolExecutor(args.procs) as ex:
@@ -437,13 +474,12 @@ def part_workers(site, jobs, ref, record, args):
         with Driver(site, kind, node=args.node) as d:
             for c in cases:
                 variants = dict(scan_variants(c))
-                for vname in ("common/4", "per_sample_changes/4", "shared/4"):
+                for vname in ("common/4", "per_sample_changes/4", "default/common/4", "default/per_sample_changes/4"):
                     req = {**variants[vname], "samples": c["samples"]}
                     native = ref["scan"][(c["model_name"], vname)]
                     for build in BUILDS:
                         for workers in (0, 1, 2, 4, 8):
-                            chunks = (None,) if vname == "shared/4" else (None, 4, 12, 40)
-                            for chunk in chunks:
+                            for chunk in (None, 4, 12, 40):
                                 options = {} if chunk is None else {"chunk": chunk}
                                 got = d({"op": "scan", "build": build, "workers": workers, "model": c["model"],
                                          "request": req, "options": options})
@@ -574,9 +610,10 @@ def part_speed(site, jobs, record, args):
     base = np.array(c["samples"][0])
     samples = (base * np.exp(rng.uniform(-0.2, 0.2, size=(n, base.size)))).tolist()
     req = {k: c[k] for k in ("names", "times", "selections", "constants")}
-    req.update(lanes=4, step_control="per_lane", keep_trajectories=True)
+    req.update(lanes=4, keep_trajectories=True)
     m = _model(c["model"])
-    speed = {"model": c["model_name"], "samples": n, "lanes": 4, "rounds": 3, "median_ms": {}}
+    speed = {"model": c["model_name"], "samples": n, "lanes": 4, "step_control": "default (shared)", "rounds": 3,
+             "median_ms": {}}
     for t in (1, 2, 4, 8):
         times = []
         for _ in range(3):
@@ -645,7 +682,8 @@ def main() -> int:
             print("reference", label, round(time.perf_counter() - t0), "s", flush=True)
         refs[label] = pickle.loads(path.read_bytes())
     d, p = refs["default"], refs["portable"]
-    equal = all(d["simulate"][k][0] == p["simulate"][k][0] for k in d["simulate"]) and d["scan"] == p["scan"] and all(
+    equal = all(d[part][k][0] == p[part][k][0] for part in ("simulate", "shared") for k in d[part]) and \
+        d["scan"] == p["scan"] and all(
         {k: v for k, v in d["steady"][n].items() if k != "y_raw"} ==
         {k: v for k, v in p["steady"][n].items() if k != "y_raw"} for n in d["steady"])
     ref = p  # E1 is against native portable; N against native default (below, equal when default == portable)
@@ -654,7 +692,7 @@ def main() -> int:
     record = json.loads(saved.read_text()) if args.only and saved.exists() else {}
     site = make_site(args.work, args.pkg.resolve())
     record["reference"] = {"default_equals_portable": equal,
-                           "simulate_cases": len(d["simulate"]),
+                           "simulate_cases": len(d["simulate"]), "shared_case_lanes": len(d["shared"]),
                            "simulate_failed": sum(v[0] is None for v in d["simulate"].values())}
     parts = {"simulate": lambda: part_simulate(site, jobs, ref, args, record),
              "scan_steady": lambda: part_scan_steady(site, jobs, ref, record, args),

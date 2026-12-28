@@ -848,6 +848,11 @@ problem's nominal parameters.
   common and per-sample timed changes, a failing sample, every reduction and pooled value, and quantiles; steady states
   at default and perturbed constants, with a guess, and a case that is not accepted. Lanes 2, 4 and 8. No data in git.
 
+  Step control (added before any measurement, after the shared default returned): trajectories and scans are checked
+  both at the core's default (`shared`, not named in the request; the native reference batches the same sets together,
+  `Model.simulate_batch` and `Model.scan` at the same lanes) and with `step_control="per_lane"`. E2 and E3 at shared
+  step control keep the lane count fixed.
+
   Checks:
 
   - **E1 wasm = native, per sample**: trajectories, reductions, pooled values, quantiles, the failed set and, for
