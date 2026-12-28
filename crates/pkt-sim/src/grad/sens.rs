@@ -868,6 +868,7 @@ impl Compiled {
         sd: &mut [Vec<[f64; W]>],
         dirs: &[Seeds<W>],
         settle: Option<f64>,
+        start: Option<&[[f64; W]]>,
     ) -> Result<(), CoreError> {
         self.eval_at(w, t_hold, y);
         // per block and lane: the reduced matrix Zᵀ J Z, factored
@@ -898,7 +899,20 @@ impl Compiled {
                     }
                 }
                 let mut piv = vec![[0.0f64; 1]; r];
-                if !pkt_linalg::linalg::lu_factor_lanes::<1>(r, &mut m, &mut piv)[0] {
+                let mut good = pkt_linalg::linalg::lu_factor_lanes::<1>(r, &mut m, &mut piv)[0];
+                // a pre-equilibration's neutral state (`steady.rs`), neutral too with the differentiated constants
+                // free and no tangent on the states it starts at 0: its rate's tangent is 0, its own stays ẏ0
+                if !good && n == 1 {
+                    if let Some(y0) = start {
+                        let free: Vec<u32> = dirs.iter().flat_map(|d| d[q].iter().map(|&c| self.const_regs[c])).collect();
+                        let zero = |i: usize| y0[i][q] == 0.0 && s.iter().all(|d| d[i][q] == 0.0);
+                        if self.neutral_state(w, q, blk.states[0], zero, &free) {
+                            m = vec![[1.0]];
+                            good = pkt_linalg::linalg::lu_factor_lanes::<1>(1, &mut m, &mut piv)[0];
+                        }
+                    }
+                }
+                if !good {
                     return Err(CoreError::SolveFailed {
                         lane: Some(q),
                         reason: format!("steady-state sensitivities: singular reduced Jacobian in block {bi}"),
@@ -1769,7 +1783,16 @@ impl Compiled {
                     lanes::run::<1>(&self.const_tape, &mut w1.r);
                 }
             }
-            self.steady_tan(&mut w, t_hold, &y_rest, &mut s, &mut sd, dirs, settle)?;
+            // a pre-equilibration's initial states (the guess of its rest state)
+            let guess = match &o.preequilibration {
+                Some(pre) => {
+                    let mut g = self.take_work::<W>();
+                    self.start(&mut g, Some(&self.pre_consts(&c, pre)), o.t0)?;
+                    Some(g.y.clone())
+                }
+                None => None,
+            };
+            self.steady_tan(&mut w, t_hold, &y_rest, &mut s, &mut sd, dirs, settle, guess.as_deref())?;
             if let Some(pre) = &o.preequilibration {
                 // the run's constants back; the tangents of the constants are the seeds (unchanged)
                 for &(i, _) in &pre.constants {
