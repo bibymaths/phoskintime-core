@@ -6,7 +6,7 @@ which run in pytest).
 Points per data set: the reference's best start (``optimization/sbmlsim_runs``, ``metadata.json``
 ``best_start_id``) and ``n - 1`` points around it, ``x + 0.3 N(0, 1)`` per component (seed 0), clipped into the
 bounds, and two points outside the bounds; ``n = 29`` (not a multiple of any lane width). Each is evaluated alone
-(``evaluate``: ``-nll``, -inf where it raises ``SolveFailedError``), then ``log_density`` for lanes 1, 2, 4, 8 and
+(``evaluate``: ``-nll``, -inf where it raises ``SolveFailedError``), then ``log_density`` for lanes 0 (automatic), 1, 2, 4, 8 and
 threads 1, 4, 12 at the fit's default simulation (KenCarp5, rtol 1e-8, atol 1e-10, per-lane step control). A
 point outside the bounds must be -inf. Timing (indicative, the machine shared): the seconds of each call.
 
@@ -35,7 +35,7 @@ from phoskintime_core import _core  # noqa: E402
 G3 = ["k1s10", "k1s10_combinatorial", "k1s10_sequential", "k1s10_saturation", "tgfb_net_small_k1",
       "tgfb_net_small_k1_combinatorial", "tgfb_net_small_k1_sequential", "tgfb_net_small_k1_saturation",
       "tgfb_net_small_tf"]
-LANES = (1, 2, 4, 8)
+LANES = (0, 1, 2, 4, 8)  # 0: the automatic choice
 THREADS = (1, 4, 12)
 
 
