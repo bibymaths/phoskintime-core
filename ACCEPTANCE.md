@@ -805,6 +805,19 @@ problem's nominal parameters.
   - Borghans stays **differs**: the default KenCarp5 at rtol 1e-10 is 1.95 of the bound from the reference (the
     core's own integration error; it converges with tolerance, 0.025 at 1e-12, and the other core methods pass at
     1e-10). No rule change.
+- 2026-12-28, X3 `fbc to cobra`, **owner decision** (amends the two bullets above on this converter): the converter's
+  departures from libSBML are accepted as intended, because they keep what libSBML loses or writes invalidly. The
+  gate counts them as `known departure`, by name; anything else that differs stays `differing`, and a converted
+  output that adds a libSBML error to its source's is never a known departure:
+  - `fbc version 2 bounds kept`: libSBML writes LOWER_BOUND INF and UPPER_BOUND without a value where fbc version 1
+    flux bounds do not set them; the core writes the bounds, -INF and INF where there are none.
+  - `fbc version 3 content converted (integer charges)`: libSBML disables only fbc versions 1 and 2 and leaves a
+    version 3 model's fbc content in the Level 2 document; the core converts it, charges as integers. (There is no
+    libSBML conversion to compare the content with: the check is that the core's output has no fbc namespace and
+    adds no libSBML error.)
+  - `FLUX_VALUE without units, species notes added to`: libSBML declares FLUX_VALUE dimensionless (every Level 2 law
+    then breaks 10541) and writes over a species' notes.
+  - `comp or layout refused by name`: libSBML writes the Level 3 comp or layout elements into the Level 2 document.
 - 2026-12-28, B4, **owner decision**: the design rows of checks N2, E3 and N6 come from the first 5 state selections
   whose value at t = 0 in the start set is positive (where the fold change to t = 0 is defined); tolerances
   unchanged. The run with the rows as first written is kept and recorded as superseded.

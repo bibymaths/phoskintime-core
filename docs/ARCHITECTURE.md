@@ -48,7 +48,8 @@ names, without libsbml. Rules (`ACCEPTANCE.md`, X3):
 
 - An output with errors its source did not have is refused; content that cannot be kept is refused by name.
 - One exception, `convert fbc to cobra`: what COBRA (SBML Level 2 Version 1) cannot hold is dropped as libSBML
-  drops it, and `Converted::dropped` lists it.
+  drops it, and `Converted::dropped` lists it. Its accepted departures from libSBML are listed by name in
+  `ACCEPTANCE.md` (X3).
 - `flatten comp` follows libSBML's flattening (submodel prefixes, ports, deletions, replacements and conversion
   factors, time and extent factors, external model definitions under `basePath`). Not done: `leavePorts`;
   content of packages whose identifier references are not renamed, inside a submodel, is refused.
