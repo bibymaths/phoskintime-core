@@ -10,6 +10,9 @@ for every protein and, with `sites`, x0 := X for every site (1060 states, 106 or
 read them by 1e-3 (the fixed point settles at once); `strong`: a site's loss goes as (X / x0)^4 and the protein's as
 (total / Ptotal0)^4 (the fixed point contracts slowly).
 
+`newton` is the one method left; the comparison with `fixed_point` (`--methods fixed_point newton`) needs a
+`pktcore-run` from before the removal (commit c2ce98c has both).
+
     python3 -I bench/rest_settle_large.py OUT [--bin pktcore-run --cpu 35 --reps 5 --lanes 1]
 """
 from __future__ import annotations
