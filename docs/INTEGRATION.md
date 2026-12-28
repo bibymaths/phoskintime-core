@@ -178,14 +178,16 @@ PhosKinTime change would do. The call sites come from reading PhosKinTime v0.7.4
       c ± h_j e_j parameter by parameter, the others at their moved centres. x is sbmlsim-core's of the parameter
       set's values, the `libm` crate's `log` / `log10` (`libm_to_scale`; at 0.0006004452354609654 one ulp from the
       platform's ln, which moves the stencil: measured), and so are the bounds the centre is moved inside: libm's x
-      of the bounds in the model's units, not the core's bounds on x (the platform's `math.log` / `log10`). The two
-      differ by an ulp at 4.7 % of ln and 1.6 % of log10 bound values (443 sampled), both ways; measured at 92
-      points within 2.5 h of 11 such bounds (ln and log10, both edges, libm's x outside the platform's bound and
-      inside it, PhosKinTime's ℓ = ln θ on `lin` searched on log10 among them), every outcome and message the
-      backend's. The core is evaluated at the platform's x, which lies within its bounds wherever the values lie
-      within theirs (with libm's x a parameter set on such a bound was outside the core's box, an `InputError`), and
-      that x is the posterior mean and `FisherResult.x`, as sbmlsim reports them (its mean is `to_scale` of the
-      values with Python's `math`; measured, bit for bit). The stencil decides only sbmlsim's refusals: the
+      of the bounds in the model's units, as the core's bounds on x are (libm's too). The platform's `math.log` /
+      `log10` differ from libm's by an ulp at 4.7 % of ln and 1.6 % of log10 bound values (443 sampled), both ways;
+      measured at 92 points within 2.5 h of 11 such bounds (ln and log10, both edges, libm's x outside the platform's
+      bound and inside it, PhosKinTime's ℓ = ln θ on `lin` searched on log10 among them), every outcome and message
+      the backend's. The posterior mean and `FisherResult.x` are the platform's x, as sbmlsim reports them (its mean
+      is `to_scale` of the values with Python's `math`; measured, bit for bit); the core is evaluated at that x
+      clipped into its bounds wherever the values lie within theirs (outside them it raises `InputError`). With
+      `scales="sbmlsim"` sbmlsim's other rules on a bound are the platform's as well: the uniform priors' points of
+      density 0, their difference quotient's direction and the bound checks of `problems` use the platform's x of the
+      bounds clipped into the core's box, and the platform's `exp` / `10 ** x`. The stencil decides only sbmlsim's refusals: the
       backend's prior Hessian is the core's exact one at x, so within h of a bound, where sbmlsim's quotients are
       taken around the moved centre, a standard deviation can differ from sbmlsim's (measured: 2e-5 to 2e-4 relative
       for normal(0.0835; 0.0835) of a log10 parameter on [0.0118, 0.590], within h of the upper bound; beyond h they
