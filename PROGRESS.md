@@ -1,5 +1,23 @@
 # PROGRESS
 
+## 2026-12-28 (later): gate results on develop
+
+- **Merges since `466f50f`** (develop `cb32d23`): B3 batched scan (`586b375`); B4 code (`83d74e5`, gate not run);
+  X3 converters (`58b73c0`, rerun `1227bbf`); SBML levels gaps (`38bb187`); renameSIds fix (`075e8f9`, with the
+  rerun in `95e3f2a`); upstream SBML corrections checked against libSBML 5.22 (`20ec4ba`); R-PB rerun (`3a2b9cc`).
+- **Gate rows** (GATES.md, each with its result file): B3 e, g5 and cancel pass; B3 n fail (one sample, stacked).
+  B4 not run (no result file on develop). X3 converters not run as a whole (unclassified differences; fbc to cobra
+  stacked). SBML writer at all levels fail (79 model-target pairs refused for unit errors, stacked); X1 pass on the
+  rerun with the validating writer. SBML reader L1 not run as a whole (13 libSBML test cases whose reference run
+  failed), L2 and L3 pass on the files read; the reader N comparison uses libroadrunner (question stacked). R-PB:
+  10 verified, 1 differs (Borghans, owner: stays), 26 not tested of 37.
+- **Test totals on develop**: 631 passed, 0 failed (root workspace, run on `38bb187`; develop has moved since).
+- **Build speed (sccache)**: warm rebuild after wiping the target 578 s vs 730 s cold; all 118 compiles hit the
+  cache. The `test-fast` profile is bit-identical but not faster; not adopted.
+- **Open decisions**: 6 stacked for the owner and 1 provisional, all in DECISIONS_PENDING.md (B4 design-row rule,
+  writer unit-error refusals, fbc to cobra departures, B3 n reference tolerance, reader N engine, G1 default start
+  on per-lane step control; provisional: `hypot` through libm).
+
 ## 2026-12-28 merges on develop (develop `6c35804`)
 
 - Checks: develop `904d8b2` passed 325 Rust and 167 Python tests. CI workflow disabled by the owner until release.
