@@ -2,7 +2,8 @@
  "gate": "B1 model object",
  "command": [
   "taskset -c 22,70,38,86 python -I gates/b1_model.py --g1 <runs/g1_12_def> --bin <pktcore-run> --parts e_sim --jobs 4",
-  "taskset -c 22,70,38,86 python -I gates/b1_model.py --g1 <runs/g1_12_def> --bin <pktcore-run> --parts e_sbml n",
+  "taskset -c 22,70,38,86 python -I gates/b1_model.py --g1 <runs/g1_12_def> --bin <pktcore-run> --parts e_sbml",
+  "taskset -c 22,70,38,86 python -I gates/b1_model.py --g1 <runs/g1_12_def> --bin <pktcore-run> --parts n",
   "taskset -c 6 python -I gates/b1_model.py --g1 <runs/g1_12_def> --bin <pktcore-run> --parts batch"
  ],
  "tolerance": {
@@ -161,12 +162,1187 @@
   },
   "status": "pass"
  },
- "status": "not run",
+ "status": "pass",
  "e_sbml": {
-  "status": "not run"
+  "exports": 2525,
+  "same_as_python_import": 2525,
+  "same_as_export": 2525,
+  "exporter_only_keys": [
+   "phoskintime_version",
+   "exporter",
+   "mechanism"
+  ],
+  "exports_with_knots_beyond_the_math": 0,
+  "mechanisms": {
+   "acetylation_mm": {
+    "exports": 101,
+    "same_as_python_import": 101,
+    "same_as_export": 101
+   },
+   "activator_repressor": {
+    "exports": 101,
+    "same_as_python_import": 101,
+    "same_as_export": 101
+   },
+   "activator_repressor_n2": {
+    "exports": 101,
+    "same_as_python_import": 101,
+    "same_as_export": 101
+   },
+   "combinatorial": {
+    "exports": 101,
+    "same_as_python_import": 101,
+    "same_as_export": 101
+   },
+   "constant_mrna": {
+    "exports": 101,
+    "same_as_python_import": 101,
+    "same_as_export": 101
+   },
+   "dirichlet_tf_weights": {
+    "exports": 101,
+    "same_as_python_import": 101,
+    "same_as_export": 101
+   },
+   "dirichlet_weights": {
+    "exports": 101,
+    "same_as_python_import": 101,
+    "same_as_export": 101
+   },
+   "distributive": {
+    "exports": 101,
+    "same_as_python_import": 101,
+    "same_as_export": 101
+   },
+   "drive_without_gain": {
+    "exports": 101,
+    "same_as_python_import": 101,
+    "same_as_export": 101
+   },
+   "drug_inhibitor": {
+    "exports": 101,
+    "same_as_python_import": 101,
+    "same_as_export": 101
+   },
+   "fitted_mrna_start": {
+    "exports": 101,
+    "same_as_python_import": 101,
+    "same_as_export": 101
+   },
+   "kinase_complex": {
+    "exports": 101,
+    "same_as_python_import": 101,
+    "same_as_export": 101
+   },
+   "ligand_receptor": {
+    "exports": 101,
+    "same_as_python_import": 101,
+    "same_as_export": 101
+   },
+   "methylation_chain": {
+    "exports": 101,
+    "same_as_python_import": 101,
+    "same_as_export": 101
+   },
+   "no_mrna_layer": {
+    "exports": 101,
+    "same_as_python_import": 101,
+    "same_as_export": 101
+   },
+   "nuclear_transport": {
+    "exports": 101,
+    "same_as_python_import": 101,
+    "same_as_export": 101
+   },
+   "observation_noise": {
+    "exports": 101,
+    "same_as_python_import": 101,
+    "same_as_export": 101
+   },
+   "observation_scale": {
+    "exports": 101,
+    "same_as_python_import": 101,
+    "same_as_export": 101
+   },
+   "primed_site": {
+    "exports": 101,
+    "same_as_python_import": 101,
+    "same_as_export": 101
+   },
+   "saturating_drive": {
+    "exports": 101,
+    "same_as_python_import": 101,
+    "same_as_export": 101
+   },
+   "saturation": {
+    "exports": 101,
+    "same_as_python_import": 101,
+    "same_as_export": 101
+   },
+   "sequential": {
+    "exports": 101,
+    "same_as_python_import": 101,
+    "same_as_export": 101
+   },
+   "site_weighted_activity": {
+    "exports": 101,
+    "same_as_python_import": 101,
+    "same_as_export": 101
+   },
+   "site_weighted_activity_fit_beta": {
+    "exports": 101,
+    "same_as_python_import": 101,
+    "same_as_export": 101
+   },
+   "two_site_groups": {
+    "exports": 101,
+    "same_as_python_import": 101,
+    "same_as_export": 101
+   }
+  },
+  "differ": [],
+  "status": "pass"
  },
  "n": {
-  "status": "not run"
+  "groups": {
+   "conformance distributive": {
+    "cases": 8,
+    "rhs": {
+     "compared": 56,
+     "failed": 0,
+     "worst_of_bound": 2.3513618471599957e-10,
+     "worst_at": "conformance distributive timecourse X_EGFR_T_693"
+    },
+    "values": {
+     "compared": 256,
+     "failed": 0,
+     "worst_of_bound": 1.4802480245660565e-10,
+     "worst_at": "conformance distributive timecourse K_MAPK1"
+    },
+    "initial_state": {
+     "compared": 56,
+     "failed": 0,
+     "worst_of_bound": 0.0,
+     "worst_at": null
+    },
+    "y0_simulate": {
+     "compared": 176,
+     "failed": 0,
+     "worst_of_bound": 0.0034476201647539086,
+     "worst_at": "conformance distributive knockdown_dose_EGFR[0.5] X_EGFR_T_693"
+    },
+    "jacobian": {
+     "compared": 168,
+     "failed": 0,
+     "worst_of_bound": 1.1174285287110082e-09,
+     "worst_at": "conformance distributive knockdown_dose_EGFR[0.5] t=240.0 column P_EGFR"
+    }
+   },
+   "conformance sequential": {
+    "cases": 8,
+    "rhs": {
+     "compared": 56,
+     "failed": 0,
+     "worst_of_bound": 9.962043256336105e-10,
+     "worst_at": "conformance sequential knockdown_dose_EGFR[1] X_EGFR_T_693"
+    },
+    "values": {
+     "compared": 256,
+     "failed": 0,
+     "worst_of_bound": 1.4802480245660565e-10,
+     "worst_at": "conformance sequential timecourse K_MAPK1"
+    },
+    "initial_state": {
+     "compared": 56,
+     "failed": 0,
+     "worst_of_bound": 0.0,
+     "worst_at": null
+    },
+    "y0_simulate": {
+     "compared": 176,
+     "failed": 0,
+     "worst_of_bound": 0.002642653604614774,
+     "worst_at": "conformance sequential pulse_EGFR P_EGFR"
+    },
+    "jacobian": {
+     "compared": 168,
+     "failed": 0,
+     "worst_of_bound": 1.3205443823839233e-09,
+     "worst_at": "conformance sequential washout_EGFR t=240.0 column X_MAPK1_T_185"
+    }
+   },
+   "conformance combinatorial": {
+    "cases": 8,
+    "rhs": {
+     "compared": 64,
+     "failed": 0,
+     "worst_of_bound": 1.4989603857380722e-10,
+     "worst_at": "conformance combinatorial knockdown_dose_EGFR[1] M_EGFR_0"
+    },
+    "values": {
+     "compared": 296,
+     "failed": 0,
+     "worst_of_bound": 1.4802480245660565e-10,
+     "worst_at": "conformance combinatorial timecourse K_MAPK1"
+    },
+    "initial_state": {
+     "compared": 64,
+     "failed": 0,
+     "worst_of_bound": 0.0,
+     "worst_at": null
+    },
+    "y0_simulate": {
+     "compared": 184,
+     "failed": 0,
+     "worst_of_bound": 0.003243370051014678,
+     "worst_at": "conformance combinatorial knockdown_dose_EGFR[0.5] M_EGFR_1"
+    },
+    "jacobian": {
+     "compared": 192,
+     "failed": 0,
+     "worst_of_bound": 1.0718636890929604e-09,
+     "worst_at": "conformance combinatorial no_MAPK1_to_EGFR_T693 t=8.0 column M_MAPK1_1"
+    }
+   },
+   "conformance saturation": {
+    "cases": 8,
+    "rhs": {
+     "compared": 56,
+     "failed": 0,
+     "worst_of_bound": 1.0548264910866008e-10,
+     "worst_at": "conformance saturation timecourse P_EGFR"
+    },
+    "values": {
+     "compared": 256,
+     "failed": 0,
+     "worst_of_bound": 1.4802480245660565e-10,
+     "worst_at": "conformance saturation timecourse K_MAPK1"
+    },
+    "initial_state": {
+     "compared": 56,
+     "failed": 0,
+     "worst_of_bound": 0.0,
+     "worst_at": null
+    },
+    "y0_simulate": {
+     "compared": 176,
+     "failed": 0,
+     "worst_of_bound": 0.0019731859782028916,
+     "worst_at": "conformance saturation timecourse P_MAPK1"
+    },
+    "jacobian": {
+     "compared": 168,
+     "failed": 0,
+     "worst_of_bound": 0.008974001165599437,
+     "worst_at": "conformance saturation washout_EGFR t=240.0 column P_EGFR"
+    }
+   },
+   "acetylation_mm": {
+    "cases": 1,
+    "rhs": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 2.220446049250313e-06,
+     "worst_at": "acetylation_mm R_P008"
+    },
+    "values": {
+     "compared": 152,
+     "failed": 0,
+     "worst_of_bound": 6.664319058396847e-09,
+     "worst_at": "acetylation_mm rx_acetylation_P002_S_1"
+    },
+    "initial_state": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 1.7763479576604622e-10,
+     "worst_at": "acetylation_mm R_P008"
+    },
+    "y0_simulate": {
+     "compared": 94,
+     "failed": 0,
+     "worst_of_bound": 0.005334292969598011,
+     "worst_at": "acetylation_mm P_P001"
+    },
+    "jacobian": {
+     "compared": 111,
+     "failed": 0,
+     "worst_of_bound": 0.008088357804295215,
+     "worst_at": "acetylation_mm t=4.0 column X_P005_S_6"
+    }
+   },
+   "activator_repressor": {
+    "cases": 1,
+    "rhs": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 1.6508660012103636e-07,
+     "worst_at": "activator_repressor X_P005_S_6"
+    },
+    "values": {
+     "compared": 168,
+     "failed": 0,
+     "worst_of_bound": 6.585013443773283e-09,
+     "worst_at": "activator_repressor Kt_P001"
+    },
+    "initial_state": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 0.0,
+     "worst_at": null
+    },
+    "y0_simulate": {
+     "compared": 110,
+     "failed": 0,
+     "worst_of_bound": 0.0037249455905185693,
+     "worst_at": "activator_repressor P_P001"
+    },
+    "jacobian": {
+     "compared": 111,
+     "failed": 0,
+     "worst_of_bound": 8.396229118473124e-10,
+     "worst_at": "activator_repressor t=0.0 column R_P001"
+    }
+   },
+   "activator_repressor_n2": {
+    "cases": 1,
+    "rhs": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 1.712009186448298e-07,
+     "worst_at": "activator_repressor_n2 X_P005_S_6"
+    },
+    "values": {
+     "compared": 168,
+     "failed": 0,
+     "worst_of_bound": 6.585013443773283e-09,
+     "worst_at": "activator_repressor_n2 Kt_P001"
+    },
+    "initial_state": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 0.0,
+     "worst_at": null
+    },
+    "y0_simulate": {
+     "compared": 110,
+     "failed": 0,
+     "worst_of_bound": 0.0037249297235765564,
+     "worst_at": "activator_repressor_n2 P_P001"
+    },
+    "jacobian": {
+     "compared": 111,
+     "failed": 0,
+     "worst_of_bound": 9.324006629454653e-10,
+     "worst_at": "activator_repressor_n2 t=960.0 column X_P005_S_16"
+    }
+   },
+   "combinatorial": {
+    "cases": 1,
+    "rhs": {
+     "compared": 82,
+     "failed": 0,
+     "worst_of_bound": 2.220446049250313e-06,
+     "worst_at": "combinatorial R_P008"
+    },
+    "values": {
+     "compared": 425,
+     "failed": 0,
+     "worst_of_bound": 6.585013443773283e-09,
+     "worst_at": "combinatorial Kt_P001"
+    },
+    "initial_state": {
+     "compared": 82,
+     "failed": 0,
+     "worst_of_bound": 1.7763479576604622e-10,
+     "worst_at": "combinatorial R_P008"
+    },
+    "y0_simulate": {
+     "compared": 139,
+     "failed": 0,
+     "worst_of_bound": 0.005512918120309159,
+     "worst_at": "combinatorial M_P001_15"
+    },
+    "jacobian": {
+     "compared": 246,
+     "failed": 0,
+     "worst_of_bound": 0.00131430015911801,
+     "worst_at": "combinatorial t=0.0 column M_P008_0"
+    }
+   },
+   "constant_mrna": {
+    "cases": 1,
+    "rhs": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 1.7120091864462142e-07,
+     "worst_at": "constant_mrna X_P005_S_6"
+    },
+    "values": {
+     "compared": 136,
+     "failed": 0,
+     "worst_of_bound": 6.684771030981413e-09,
+     "worst_at": "constant_mrna rx_phosphorylation_P002_S_1"
+    },
+    "initial_state": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 0.0,
+     "worst_at": null
+    },
+    "y0_simulate": {
+     "compared": 94,
+     "failed": 0,
+     "worst_of_bound": 0.0037249544573391053,
+     "worst_at": "constant_mrna P_P001"
+    },
+    "jacobian": {
+     "compared": 111,
+     "failed": 0,
+     "worst_of_bound": 8.437694987151117e-10,
+     "worst_at": "constant_mrna t=0.0 column R_P001"
+    }
+   },
+   "dirichlet_tf_weights": {
+    "cases": 1,
+    "rhs": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 6.135395259270537e-08,
+     "worst_at": "dirichlet_tf_weights X_P002_S_1"
+    },
+    "values": {
+     "compared": 172,
+     "failed": 0,
+     "worst_of_bound": 4.953694731831873e-09,
+     "worst_at": "dirichlet_tf_weights rx_phosphorylation_P002_S_1"
+    },
+    "initial_state": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 1.332262855608141e-10,
+     "worst_at": "dirichlet_tf_weights R_P003"
+    },
+    "y0_simulate": {
+     "compared": 114,
+     "failed": 0,
+     "worst_of_bound": 0.007731661289801764,
+     "worst_at": "dirichlet_tf_weights P_P006"
+    },
+    "jacobian": {
+     "compared": 111,
+     "failed": 0,
+     "worst_of_bound": 0.0005305277838521608,
+     "worst_at": "dirichlet_tf_weights t=0.0 column P_P008"
+    }
+   },
+   "dirichlet_weights": {
+    "cases": 1,
+    "rhs": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 2.220446049250313e-06,
+     "worst_at": "dirichlet_weights R_P008"
+    },
+    "values": {
+     "compared": 176,
+     "failed": 0,
+     "worst_of_bound": 6.681290873674013e-09,
+     "worst_at": "dirichlet_weights rx_phosphorylation_P002_S_1"
+    },
+    "initial_state": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 1.7763479576604622e-10,
+     "worst_at": "dirichlet_weights R_P008"
+    },
+    "y0_simulate": {
+     "compared": 118,
+     "failed": 0,
+     "worst_of_bound": 0.0034694267955919064,
+     "worst_at": "dirichlet_weights P_P001"
+    },
+    "jacobian": {
+     "compared": 111,
+     "failed": 0,
+     "worst_of_bound": 0.0013143001591180037,
+     "worst_at": "dirichlet_weights t=0.0 column P_P008"
+    }
+   },
+   "distributive": {
+    "cases": 1,
+    "rhs": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 2.220446049250313e-06,
+     "worst_at": "distributive R_P008"
+    },
+    "values": {
+     "compared": 152,
+     "failed": 0,
+     "worst_of_bound": 6.681290873674015e-09,
+     "worst_at": "distributive rx_phosphorylation_P002_S_1"
+    },
+    "initial_state": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 1.7763479576604622e-10,
+     "worst_at": "distributive R_P008"
+    },
+    "y0_simulate": {
+     "compared": 94,
+     "failed": 0,
+     "worst_of_bound": 0.0034691987828662295,
+     "worst_at": "distributive P_P001"
+    },
+    "jacobian": {
+     "compared": 111,
+     "failed": 0,
+     "worst_of_bound": 0.00131430015911801,
+     "worst_at": "distributive t=0.0 column P_P008"
+    }
+   },
+   "drive_without_gain": {
+    "cases": 1,
+    "rhs": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 2.220446049250313e-06,
+     "worst_at": "drive_without_gain R_P008"
+    },
+    "values": {
+     "compared": 152,
+     "failed": 0,
+     "worst_of_bound": 4.204587935604271e-09,
+     "worst_at": "drive_without_gain rx_phosphorylation_P001_S_6"
+    },
+    "initial_state": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 1.7763479576604622e-10,
+     "worst_at": "drive_without_gain R_P008"
+    },
+    "y0_simulate": {
+     "compared": 94,
+     "failed": 0,
+     "worst_of_bound": 0.003969244390634381,
+     "worst_at": "drive_without_gain P_P005"
+    },
+    "jacobian": {
+     "compared": 111,
+     "failed": 0,
+     "worst_of_bound": 0.0006033776946643152,
+     "worst_at": "drive_without_gain t=0.0 column P_P008"
+    }
+   },
+   "drug_inhibitor": {
+    "cases": 1,
+    "rhs": {
+     "compared": 38,
+     "failed": 0,
+     "worst_of_bound": 2.220446049250313e-06,
+     "worst_at": "drug_inhibitor R_P008"
+    },
+    "values": {
+     "compared": 161,
+     "failed": 0,
+     "worst_of_bound": 6.4826776876111976e-09,
+     "worst_at": "drug_inhibitor Kt_P001"
+    },
+    "initial_state": {
+     "compared": 38,
+     "failed": 0,
+     "worst_of_bound": 1.7763479576604622e-10,
+     "worst_at": "drug_inhibitor R_P008"
+    },
+    "y0_simulate": {
+     "compared": 95,
+     "failed": 0,
+     "worst_of_bound": 0.003397151062777155,
+     "worst_at": "drug_inhibitor X_P004_S_6"
+    },
+    "jacobian": {
+     "compared": 114,
+     "failed": 0,
+     "worst_of_bound": 0.0717683783405671,
+     "worst_at": "drug_inhibitor t=960.0 column sp_I"
+    }
+   },
+   "fitted_mrna_start": {
+    "cases": 1,
+    "rhs": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 4.7538851333618555e-07,
+     "worst_at": "fitted_mrna_start P_P001"
+    },
+    "values": {
+     "compared": 152,
+     "failed": 0,
+     "worst_of_bound": 6.585013443773283e-09,
+     "worst_at": "fitted_mrna_start Kt_P001"
+    },
+    "initial_state": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 0.0,
+     "worst_at": null
+    },
+    "y0_simulate": {
+     "compared": 94,
+     "failed": 0,
+     "worst_of_bound": 0.0045074602838898435,
+     "worst_at": "fitted_mrna_start P_P001"
+    },
+    "jacobian": {
+     "compared": 111,
+     "failed": 0,
+     "worst_of_bound": 0.00131430015911801,
+     "worst_at": "fitted_mrna_start t=0.0 column P_P008"
+    }
+   },
+   "kinase_complex": {
+    "cases": 1,
+    "rhs": {
+     "compared": 72,
+     "failed": 0,
+     "worst_of_bound": 2.220446049250313e-06,
+     "worst_at": "kinase_complex R_P008"
+    },
+    "values": {
+     "compared": 230,
+     "failed": 0,
+     "worst_of_bound": 6.585013443773283e-09,
+     "worst_at": "kinase_complex Kt_P001"
+    },
+    "initial_state": {
+     "compared": 72,
+     "failed": 0,
+     "worst_of_bound": 1.7763479576604622e-10,
+     "worst_at": "kinase_complex R_P008"
+    },
+    "y0_simulate": {
+     "compared": 129,
+     "failed": 0,
+     "worst_of_bound": 0.0011427487116941297,
+     "worst_at": "kinase_complex P_P002"
+    },
+    "jacobian": {
+     "compared": 216,
+     "failed": 0,
+     "worst_of_bound": 0.0005806636408417006,
+     "worst_at": "kinase_complex t=0.0 column P_P008"
+    }
+   },
+   "ligand_receptor": {
+    "cases": 1,
+    "rhs": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 2.220446049250313e-06,
+     "worst_at": "ligand_receptor R_P008"
+    },
+    "values": {
+     "compared": 153,
+     "failed": 0,
+     "worst_of_bound": 6.681290873674015e-09,
+     "worst_at": "ligand_receptor rx_phosphorylation_P002_S_1"
+    },
+    "initial_state": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 1.7763479576604622e-10,
+     "worst_at": "ligand_receptor R_P008"
+    },
+    "y0_simulate": {
+     "compared": 95,
+     "failed": 0,
+     "worst_of_bound": 0.0034691987828662295,
+     "worst_at": "ligand_receptor P_P001"
+    },
+    "jacobian": {
+     "compared": 111,
+     "failed": 0,
+     "worst_of_bound": 0.00131430015911801,
+     "worst_at": "ligand_receptor t=0.0 column P_P008"
+    }
+   },
+   "methylation_chain": {
+    "cases": 1,
+    "rhs": {
+     "compared": 1060,
+     "failed": 0,
+     "worst_of_bound": 2.220446049250313e-06,
+     "worst_at": "methylation_chain R_P008"
+    },
+    "values": {
+     "compared": 7343,
+     "failed": 0,
+     "worst_of_bound": 6.585013443773283e-09,
+     "worst_at": "methylation_chain Kt_P001"
+    },
+    "initial_state": {
+     "compared": 1060,
+     "failed": 0,
+     "worst_of_bound": 1.7763479576604622e-10,
+     "worst_at": "methylation_chain R_P008"
+    },
+    "y0_simulate": {
+     "compared": 1117,
+     "failed": 0,
+     "worst_of_bound": 0.007201032043821105,
+     "worst_at": "methylation_chain F_P001_85"
+    },
+    "jacobian": {
+     "compared": 3180,
+     "failed": 0,
+     "worst_of_bound": 0.00131430015911801,
+     "worst_at": "methylation_chain t=0.0 column F_P008_0"
+    }
+   },
+   "no_mrna_layer": {
+    "cases": 1,
+    "rhs": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 2.220446049250313e-06,
+     "worst_at": "no_mrna_layer R_P008"
+    },
+    "values": {
+     "compared": 152,
+     "failed": 0,
+     "worst_of_bound": 6.681290873674015e-09,
+     "worst_at": "no_mrna_layer rx_phosphorylation_P002_S_1"
+    },
+    "initial_state": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 1.7763479576604622e-10,
+     "worst_at": "no_mrna_layer R_P008"
+    },
+    "y0_simulate": {
+     "compared": 94,
+     "failed": 0,
+     "worst_of_bound": 0.0034691987828662295,
+     "worst_at": "no_mrna_layer P_P001"
+    },
+    "jacobian": {
+     "compared": 111,
+     "failed": 0,
+     "worst_of_bound": 0.00131430015911801,
+     "worst_at": "no_mrna_layer t=0.0 column P_P008"
+    }
+   },
+   "nuclear_transport": {
+    "cases": 1,
+    "rhs": {
+     "compared": 66,
+     "failed": 0,
+     "worst_of_bound": 2.220446049250313e-06,
+     "worst_at": "nuclear_transport R_P008"
+    },
+    "values": {
+     "compared": 231,
+     "failed": 0,
+     "worst_of_bound": 6.585013443773283e-09,
+     "worst_at": "nuclear_transport Kt_P001"
+    },
+    "initial_state": {
+     "compared": 66,
+     "failed": 0,
+     "worst_of_bound": 1.7763479576604622e-10,
+     "worst_at": "nuclear_transport R_P008"
+    },
+    "y0_simulate": {
+     "compared": 123,
+     "failed": 0,
+     "worst_of_bound": 0.004783647642084102,
+     "worst_at": "nuclear_transport P_P001"
+    },
+    "jacobian": {
+     "compared": 198,
+     "failed": 0,
+     "worst_of_bound": 0.0012475063529552148,
+     "worst_at": "nuclear_transport t=0.0 column P_P008"
+    }
+   },
+   "observation_noise": {
+    "cases": 1,
+    "rhs": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 2.220446049250313e-06,
+     "worst_at": "observation_noise R_P008"
+    },
+    "values": {
+     "compared": 152,
+     "failed": 0,
+     "worst_of_bound": 6.681290873674015e-09,
+     "worst_at": "observation_noise rx_phosphorylation_P002_S_1"
+    },
+    "initial_state": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 1.7763479576604622e-10,
+     "worst_at": "observation_noise R_P008"
+    },
+    "y0_simulate": {
+     "compared": 94,
+     "failed": 0,
+     "worst_of_bound": 0.0034691987828662295,
+     "worst_at": "observation_noise P_P001"
+    },
+    "jacobian": {
+     "compared": 111,
+     "failed": 0,
+     "worst_of_bound": 0.00131430015911801,
+     "worst_at": "observation_noise t=0.0 column P_P008"
+    }
+   },
+   "observation_scale": {
+    "cases": 1,
+    "rhs": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 2.220446049250313e-06,
+     "worst_at": "observation_scale R_P008"
+    },
+    "values": {
+     "compared": 152,
+     "failed": 0,
+     "worst_of_bound": 6.681290873674015e-09,
+     "worst_at": "observation_scale rx_phosphorylation_P002_S_1"
+    },
+    "initial_state": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 1.7763479576604622e-10,
+     "worst_at": "observation_scale R_P008"
+    },
+    "y0_simulate": {
+     "compared": 94,
+     "failed": 0,
+     "worst_of_bound": 0.0034691987828662295,
+     "worst_at": "observation_scale P_P001"
+    },
+    "jacobian": {
+     "compared": 111,
+     "failed": 0,
+     "worst_of_bound": 0.00131430015911801,
+     "worst_at": "observation_scale t=0.0 column P_P008"
+    }
+   },
+   "primed_site": {
+    "cases": 1,
+    "rhs": {
+     "compared": 82,
+     "failed": 0,
+     "worst_of_bound": 2.220446049250313e-06,
+     "worst_at": "primed_site R_P008"
+    },
+    "values": {
+     "compared": 425,
+     "failed": 0,
+     "worst_of_bound": 6.585013443773283e-09,
+     "worst_at": "primed_site Kt_P001"
+    },
+    "initial_state": {
+     "compared": 82,
+     "failed": 0,
+     "worst_of_bound": 1.7763479576604622e-10,
+     "worst_at": "primed_site R_P008"
+    },
+    "y0_simulate": {
+     "compared": 139,
+     "failed": 0,
+     "worst_of_bound": 0.005512918120309159,
+     "worst_at": "primed_site F_P001_15"
+    },
+    "jacobian": {
+     "compared": 246,
+     "failed": 0,
+     "worst_of_bound": 0.00131430015911801,
+     "worst_at": "primed_site t=0.0 column F_P008_0"
+    }
+   },
+   "saturating_drive": {
+    "cases": 1,
+    "rhs": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 2.220446049250313e-06,
+     "worst_at": "saturating_drive R_P008"
+    },
+    "values": {
+     "compared": 152,
+     "failed": 0,
+     "worst_of_bound": 6.657581713653779e-09,
+     "worst_at": "saturating_drive rx_phosphorylation_P002_S_1"
+    },
+    "initial_state": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 1.7763479576604622e-10,
+     "worst_at": "saturating_drive R_P008"
+    },
+    "y0_simulate": {
+     "compared": 94,
+     "failed": 0,
+     "worst_of_bound": 0.004204276449500671,
+     "worst_at": "saturating_drive P_P001"
+    },
+    "jacobian": {
+     "compared": 111,
+     "failed": 0,
+     "worst_of_bound": 0.00131570416436548,
+     "worst_at": "saturating_drive t=0.0 column P_P008"
+    }
+   },
+   "saturation": {
+    "cases": 1,
+    "rhs": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 2.220446049250313e-06,
+     "worst_at": "saturation R_P008"
+    },
+    "values": {
+     "compared": 152,
+     "failed": 0,
+     "worst_of_bound": 6.585013443773283e-09,
+     "worst_at": "saturation Kt_P001"
+    },
+    "initial_state": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 1.7763479576604622e-10,
+     "worst_at": "saturation R_P008"
+    },
+    "y0_simulate": {
+     "compared": 94,
+     "failed": 0,
+     "worst_of_bound": 0.0027553482611057793,
+     "worst_at": "saturation X_P001_S_6"
+    },
+    "jacobian": {
+     "compared": 111,
+     "failed": 0,
+     "worst_of_bound": 0.01806288053313368,
+     "worst_at": "saturation t=960.0 column P_P001"
+    }
+   },
+   "sequential": {
+    "cases": 1,
+    "rhs": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 2.220446049250313e-06,
+     "worst_at": "sequential R_P008"
+    },
+    "values": {
+     "compared": 152,
+     "failed": 0,
+     "worst_of_bound": 6.585013443773283e-09,
+     "worst_at": "sequential Kt_P001"
+    },
+    "initial_state": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 1.7763479576604622e-10,
+     "worst_at": "sequential R_P008"
+    },
+    "y0_simulate": {
+     "compared": 94,
+     "failed": 0,
+     "worst_of_bound": 0.004211949679695619,
+     "worst_at": "sequential X_P006_S_26"
+    },
+    "jacobian": {
+     "compared": 111,
+     "failed": 0,
+     "worst_of_bound": 0.00131430015911801,
+     "worst_at": "sequential t=0.0 column P_P008"
+    }
+   },
+   "site_weighted_activity": {
+    "cases": 1,
+    "rhs": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 2.220446049250313e-06,
+     "worst_at": "site_weighted_activity R_P008"
+    },
+    "values": {
+     "compared": 154,
+     "failed": 0,
+     "worst_of_bound": 4.764027886862226e-09,
+     "worst_at": "site_weighted_activity rx_phosphorylation_P002_S_1"
+    },
+    "initial_state": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 1.7763479576604622e-10,
+     "worst_at": "site_weighted_activity R_P008"
+    },
+    "y0_simulate": {
+     "compared": 96,
+     "failed": 0,
+     "worst_of_bound": 0.006444173355595424,
+     "worst_at": "site_weighted_activity P_P001"
+    },
+    "jacobian": {
+     "compared": 111,
+     "failed": 0,
+     "worst_of_bound": 0.00131430015911801,
+     "worst_at": "site_weighted_activity t=0.0 column P_P008"
+    }
+   },
+   "site_weighted_activity_fit_beta": {
+    "cases": 1,
+    "rhs": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 2.220446049250313e-06,
+     "worst_at": "site_weighted_activity_fit_beta R_P008"
+    },
+    "values": {
+     "compared": 154,
+     "failed": 0,
+     "worst_of_bound": 4.764027886862226e-09,
+     "worst_at": "site_weighted_activity_fit_beta rx_phosphorylation_P002_S_1"
+    },
+    "initial_state": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 1.7763479576604622e-10,
+     "worst_at": "site_weighted_activity_fit_beta R_P008"
+    },
+    "y0_simulate": {
+     "compared": 96,
+     "failed": 0,
+     "worst_of_bound": 0.006444182683521885,
+     "worst_at": "site_weighted_activity_fit_beta P_P001"
+    },
+    "jacobian": {
+     "compared": 111,
+     "failed": 0,
+     "worst_of_bound": 0.00131430015911801,
+     "worst_at": "site_weighted_activity_fit_beta t=0.0 column P_P008"
+    }
+   },
+   "two_site_groups": {
+    "cases": 1,
+    "rhs": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 2.220446049250313e-06,
+     "worst_at": "two_site_groups R_P008"
+    },
+    "values": {
+     "compared": 152,
+     "failed": 0,
+     "worst_of_bound": 6.585013443773283e-09,
+     "worst_at": "two_site_groups Kt_P001"
+    },
+    "initial_state": {
+     "compared": 37,
+     "failed": 0,
+     "worst_of_bound": 1.7763479576604622e-10,
+     "worst_at": "two_site_groups R_P008"
+    },
+    "y0_simulate": {
+     "compared": 94,
+     "failed": 0,
+     "worst_of_bound": 0.004251490205377075,
+     "worst_at": "two_site_groups F_P003_1"
+    },
+    "jacobian": {
+     "compared": 111,
+     "failed": 0,
+     "worst_of_bound": 0.00131430015911801,
+     "worst_at": "two_site_groups t=0.0 column F_P008_0"
+    }
+   }
+  },
+  "errors": [],
+  "total": {
+   "rhs": {
+    "compared": 2335,
+    "failed": 0,
+    "worst_of_bound": 2.220446049250313e-06,
+    "worst_at": "acetylation_mm R_P008"
+   },
+   "values": {
+    "compared": 12832,
+    "failed": 0,
+    "worst_of_bound": 6.684771030981413e-09,
+    "worst_at": "constant_mrna rx_phosphorylation_P002_S_1"
+   },
+   "initial_state": {
+    "compared": 2335,
+    "failed": 0,
+    "worst_of_bound": 1.7763479576604622e-10,
+    "worst_at": "acetylation_mm R_P008"
+   },
+   "y0_simulate": {
+    "compared": 4321,
+    "failed": 0,
+    "worst_of_bound": 0.007731661289801764,
+    "worst_at": "dirichlet_tf_weights P_P006"
+   },
+   "jacobian": {
+    "compared": 7005,
+    "failed": 0,
+    "worst_of_bound": 0.0717683783405671,
+    "worst_at": "drug_inhibitor t=960.0 column sp_I"
+   }
+  },
+  "self_check": {
+   "reference_vs_analytic": {
+    "compared": 2,
+    "failed": 0,
+    "worst_of_bound": 4.972873964466846e-10,
+    "worst_at": "roadrunner, converted column B"
+   },
+   "core_vs_analytic": {
+    "compared": 2,
+    "failed": 0,
+    "worst_of_bound": 0.0,
+    "worst_at": null
+   },
+   "unconverted_columns_that_differ": 2,
+   "rhs": {
+    "compared": 2,
+    "failed": 0,
+    "worst_of_bound": 0.0,
+    "worst_at": null
+   },
+   "values": {
+    "compared": 2,
+    "failed": 0,
+    "worst_of_bound": 0.0,
+    "worst_at": null
+   },
+   "initial_state": {
+    "compared": 2,
+    "failed": 0,
+    "worst_of_bound": 0.0,
+    "worst_at": null
+   },
+   "y0_simulate": {
+    "compared": 2,
+    "failed": 0,
+    "worst_of_bound": 0.0004998439505045667,
+    "worst_at": "self-check B"
+   },
+   "jacobian": {
+    "compared": 6,
+    "failed": 0,
+    "worst_of_bound": 3.965082230804146e-10,
+    "worst_at": "self-check t=4.0 column A"
+   },
+   "status": "pass"
+  },
+  "status": "pass"
  },
  "batch": {
   "mechanisms": {
