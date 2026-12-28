@@ -39,6 +39,11 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
     against a **more accurate independent reference** (Richardson-extrapolated FD and/or tighter-tolerance FD
     solves); rule and tolerances unchanged.
 
+16. (16:30) B4 N2: columns cancelling at rho_tx = 1 are certified by an **independent high-precision forward-mode
+    derivative** (mpmath/sympy), not FD; rule and tolerance unchanged.
+17. (16:30) B4 N6: **at deficient rank a matching rank passes** (the core's -inf log_det is correct); log_det is
+    compared only at full rank (clause change, owner).
+
 ## Provisional
 
 - 2026-12-28 `libm` (merge `8dffbd0`): `hypot` was also routed through `libm` and banned by the lint test,
@@ -50,6 +55,9 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
 
 - 2026-12-28 B4 FD step (worker commit 1ff19a2): the ln-theta FD step started at 1e-6 for theta near 1; fixed in the
   FD protocol, tolerances unchanged, written into ACCEPTANCE before the full run (smoke fails 9 to 7 per case).
+
+- 2026-12-28 B4 N6 reference (worker commit df9f15a): the roadrunner reference kept stale initial assignments;
+  fixed in the reference protocol, tolerances unchanged.
 
 ## Stacked
 
