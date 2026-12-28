@@ -13,7 +13,10 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
 
 ## Provisional
 
-(none yet)
+- 2026-12-28 `libm` (merge `8dffbd0`): `hypot` was also routed through `libm` and banned by the lint test,
+  though not on the ACCEPTANCE list (it is not exactly rounded, so its bits differ by platform; same intent as the
+  bullet). `crates/pkt-sbml/src/mathml.rs` keeps std `powf` for number parsing (pkt-sbml is outside the bullet's
+  crate list).
 
 ## Stacked
 
