@@ -85,7 +85,8 @@ def test_every_sample_is_simulate_alone(model, lanes, method):
     assert all(w[0] is not None for s, w in enumerate(want) if s != 6)
     for threads in (1, 3):
         r = model.scan(smp, NAMES, TIMES, constants=base, changes=COMMON, sample_changes=sc, selections=SELECT,
-                       lanes=lanes, threads=threads, method=method, reductions=["mean", "integral"])
+                       lanes=lanes, threads=threads, method=method, reductions=["mean", "integral"],
+                       step_control="per_lane")
         assert r["values"].shape == (len(smp), len(TIMES), len(SELECT))
         assert r["selections"] == SELECT and r["keep"] == SELECT
         assert hexes(r["times"]) == hexes(TIMES)
