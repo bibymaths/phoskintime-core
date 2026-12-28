@@ -8,6 +8,16 @@
 # located point, start_with_eigen = true), which gates/bif_compare.py takes as the reference location where it
 # exists. Whether the branch's parameter turns at the point: BifurcationKit 0.5.6 labels folds :bp (design section
 # 7.3 saw it in one dimension; the catalytic oscillator shows it in three), and a :bp that turns is a fold. The settings are BifurcationKit's tightest: tol 1e-14, bisection to 1e-16, 60 steps.
+#
+# Codimension-2 refinement, fixed from BifurcationKit 0.5.6's source before the run that uses it, never tuned to the
+# comparison (ACCEPTANCE.md, owner decision of 2026-12-28):
+#   - detect_codim2_bifurcation = 2: the codimension-2 events are located by bisection, at the tightest event
+#     settings (tol_param_bisection_event = 1e-16, dsmin_bisection = 1e-16, 60 steps, 30 inversions).
+#   - PALC(tangent = Bordered()) on the two-parameter curves: the cusp's test function is the second parameter's
+#     component of the continuation tangent (codim2/MinAugFold.jl, test_bt_cusp), so the tangent's accuracy sets the
+#     cusp's; Bordered() solves for it from the Jacobian, the default Secant() differences the last two points.
+#   - Bogdanov-Takens points are Newton-refined by BifurcationKit's minimally augmented BT problem (newton_bt,
+#     start_with_eigen = true). 0.5.6 has no Newton problem for cusp or Bautin points: bisection is all it offers.
 # The cases must match CASES in gates/bif_compare.py (same equations, starts and ranges).
 using BifurcationKit, LinearAlgebra, Printf
 const BK = BifurcationKit
@@ -84,15 +94,28 @@ function codim1(name, F, u0, par, lens, pname, pmin, pmax; dir = 1)
     (case = name, kind = "equilibria", parameter = pname, points = pts, steps = length(br))
 end
 
+function refine_bt(br, i, pname, p2name)
+    br.specialpoint[i].type == :bt || return nothing
+    try
+        sol = BK.newton_bt(br, i; options = newton_tight, start_with_eigen = true)
+        BK.converged(sol) || return nothing
+        bt = sol.u
+        return (parameter = getproperty(bt.params, Symbol(pname)), second = getproperty(bt.params, Symbol(p2name)), state = collect(bt.x0))
+    catch e
+        return (error = sprint(showerror, e),)
+    end
+end
+
 function codim2(name, F, u0, par, lens, lens2, pname, p2name, pmin, pmax, curve; dir = 1, max_steps = 2000)
     prob = BifurcationProblem(F, polish(F, u0, par), par, lens)
     br = continuation(prob, PALC(), opts(pmin, pmax; ds = dir * 0.005, detect_bifurcation = 3); normC = norminf)
     want = curve == :fold ? (:fold, :bp) : (:hopf,)
     i = findfirst(sp -> sp.type in want, br.specialpoint)
     i === nothing && return (case = name, kind = "curve", error = "no seed")
-    o2 = ContinuationPar(opts(-1e3, 1e3); ds = 0.005, dsmax = 0.02, max_steps = max_steps, detect_bifurcation = 1, n_inversion = 30)
+    o2 = ContinuationPar(opts(-1e3, 1e3); ds = 0.005, dsmax = 0.02, max_steps = max_steps, detect_bifurcation = 1, n_inversion = 30,
+        tol_param_bisection_event = 1e-16)
     brc = try
-        continuation(br, i, lens2, o2; start_with_eigen = true, detect_codim2_bifurcation = 2, update_minaug_every_step = 1,
+        continuation(br, i, lens2, o2; alg = PALC(tangent = Bordered()), start_with_eigen = true, detect_codim2_bifurcation = 2, update_minaug_every_step = 1,
             bothside = true, normC = norminf, bdlinsolver = MatrixBLS())
     catch e
         println(rpad(name, 12), "error: ", sprint(showerror, e)[1:min(end, 200)])
@@ -100,10 +123,10 @@ function codim2(name, F, u0, par, lens, lens2, pname, p2name, pmin, pmax, curve;
     end
     seed = (parameter = br.specialpoint[i].param, second = getproperty(par, Symbol(p2name)))
     pts = []
-    for sp in brc.specialpoint
+    for (j, sp) in enumerate(brc.specialpoint)
         ps = sp.printsol
         push!(pts, (type = String(sp.type), parameter = getproperty(ps, Symbol(pname)), second = getproperty(ps, Symbol(p2name)),
-            state = collect(sp.x isa AbstractVector ? sp.x : sp.x.u), step = sp.step))
+            state = collect(sp.x isa AbstractVector ? sp.x : sp.x.u), step = sp.step, refined = refine_bt(brc, j, pname, p2name)))
     end
     println(rpad(name, 12), join(["$(p.type)@($(round(p.parameter, sigdigits = 10)), $(round(p.second, sigdigits = 10)))" for p in pts], "  "))
     (case = name, kind = "curve", curve = String(curve), parameter = pname, second = p2name, seed = seed, points = pts, steps = length(brc))

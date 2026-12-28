@@ -13,8 +13,11 @@ Rules for reading BifurcationKit's output, fixed before any comparison was made 
   R2  a :bp where the branch's parameter turns is a fold (BifurcationKit 0.5.6 labels folds :bp).
   R3  codimension-2 points within 1e-8 of the curve's seed are discarded (the spurious cusp at the start point).
   R4  pkt-bif's NS0 (a bialternate zero that is not a Hopf) has no BifurcationKit label and is listed, not compared.
-  R5  the reference location is BifurcationKit's own Newton refinement (newton_fold / newton_hopf) where it
-      converged, else its bisection location.
+  R5  the reference location is BifurcationKit's own Newton refinement (newton_fold / newton_hopf, and newton_bt on
+      the two-parameter curves) where it converged, else its bisection location.
+  R6  where an exact or published value exists (EXACT: the cusp at (0,0); the catalytic cusp point as MatCont
+      publishes it) both BifurcationKit and pkt-bif are judged against it at 1e-6 instead of against each other,
+      and both distances are listed (owner decision of 2026-12-28).
 A case whose reference run errors is "not run" (with the error); the gate passes only if every case runs and passes.
 """
 
@@ -112,6 +115,15 @@ KNOWN = {
 }
 
 
+# R6. cusp: the closed form of u' = l1 + l2 u - u^3. cat_fold: the cusp point of the catalytic oscillator as printed
+# in the MatCont manual (August 2019, "Example: a catalytic oscillator"; six decimals, so its rounding is at most 5e-7).
+EXACT = {("cusp", "CP"): [0.0, 0.0], ("cat_fold", "CP"): [1.006408, 0.355991]}
+
+
+def dist(loc, ref):
+    return max(abs(a - b) / max(abs(b), 1.0) for a, b in zip(loc, ref))
+
+
 def to_known(name, pts):
     out = []
     for p in pts:
@@ -169,9 +181,10 @@ def ref_points(case):
             continue
         loc = [p["parameter"]] + ([p["second"]] if case["kind"] == "curve" else [])
         r = p.get("refined")
-        if r and "parameter" in r and not math.isnan(r["parameter"]):  # R5
-            loc = [r["parameter"]]
-        pts.append({"kind": KIND.get(t, t), "loc": loc, "refined": bool(r and "parameter" in r)})
+        ok = bool(r and r.get("parameter") is not None and ("second" not in r or r["second"] is not None))
+        if ok:  # R5
+            loc = [r["parameter"]] + ([r["second"]] if case["kind"] == "curve" else [])
+        pts.append({"kind": KIND.get(t, t), "loc": loc, "refined": ok})
     return pts, listed
 
 
@@ -202,17 +215,33 @@ def compare(name, ref_case, core_out):
             for j, c in enumerate(cp):
                 if c["kind"] != k or j in used:
                     continue
-                e = max(abs(a - b) / max(abs(b), 1.0) for a, b in zip(c["loc"], r["loc"]))
+                e = dist(c["loc"], r["loc"])
                 if best is None or e < best[0]:
                     best = (e, j)
             if best is None:
                 pairs.append({"kind": k, "reference": r["loc"], "core": None, "fraction": None})
                 continue
             used.add(best[1])
-            worst = max(worst, best[0] / TOL)
-            pairs.append({"kind": k, "reference": r["loc"], "reference_refined": r["refined"], "core": cp[best[1]]["loc"], "fraction": best[0] / TOL})
+            pair = {"kind": k, "reference": r["loc"], "reference_refined": r["refined"], "core": cp[best[1]]["loc"], "fraction": best[0] / TOL}
+            exact = EXACT.get((name, k))
+            if exact:  # R6
+                d_ref, d_core = dist(r["loc"], exact), dist(cp[best[1]]["loc"], exact)
+                pair.update({"judged_against": exact, "reference_distance": d_ref, "core_distance": d_core,
+                             "fraction": max(d_ref, d_core) / TOL})
+            worst = max(worst, pair["fraction"])
+            pairs.append(pair)
     ok = rc == cc and all(p["fraction"] is not None and p["fraction"] <= 1.0 for p in pairs)
-    return {"case": name, "result": "pass" if ok else "fail", "reference_counts": rc, "core_counts": cc,
+    why = []
+    if rc != cc:
+        why.append(f"numbers of special points differ: BifurcationKit {rc}, pkt-bif {cc}")
+    for p in pairs:
+        if "judged_against" in p and p["fraction"] > 1.0:
+            why.append(f"{p['kind']}: distance to the exact/published value BifurcationKit {p['reference_distance']:.3e}, pkt-bif {p['core_distance']:.3e}")
+        elif p["fraction"] is None:
+            why.append(f"{p['kind']}: pkt-bif has no point to pair with BifurcationKit's")
+        elif p["fraction"] > 1.0:
+            why.append(f"{p['kind']}: located points differ by {p['fraction'] * TOL:.3e}")
+    return {"case": name, "result": "pass" if ok else "fail", "why": "; ".join(why), "reference_counts": rc, "core_counts": cc,
             "worst_fraction": worst, "pairs": pairs, "listed_reference": rl, "listed_core": cl,
             "independent": {"reference": to_known(name, rp), "core": to_known(name, cp)}}
 
