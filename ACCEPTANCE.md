@@ -749,3 +749,9 @@ problem's nominal parameters.
   expat's position); 1008 only where expat raises it. External entities are never fetched. Checks: fixtures with
   entities nested 1, 3, 5 levels (10, 1000, 100000 characters) read with libSBML's verdicts, and a 10^7-character
   expansion reports the breach as libSBML does, with time and memory bounded (measured).
+- 2026-12-28, bifurcation, **owner decision** on the BifurcationKit codimension-2 points (trial run: cusp and
+  cat_fold differ by 322× and 1550× the 1e-6 bound, cat_hopf stops in BifurcationKit): BifurcationKit is rerun with
+  its own codimension-2 refinement switched on (settings fixed in `gates/bif_reference.jl` before the rerun, never
+  tuned to the comparison). Where an exact or published value exists (the cusp at (0,0) exactly; MatCont's
+  catalytic cusp point), both tools are judged against it at 1e-6 and the result lists both distances. What still
+  differs stays **fail** with its cause; a BifurcationKit stop stays **not run**. The tolerance is unchanged.
