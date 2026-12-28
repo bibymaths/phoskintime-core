@@ -301,6 +301,14 @@ pub fn laplace_with(p: &Problem, x: &[f64], o: &SimOptions, opts: &LaplaceOption
             }
         }
     }
+    // exactly symmetric: (C + C')/2, the two triangles differ by the rounding of the sum above
+    for a in 0..n {
+        for b in 0..a {
+            let v = 0.5 * (covariance[a * n + b] + covariance[b * n + a]);
+            covariance[a * n + b] = v;
+            covariance[b * n + a] = v;
+        }
+    }
     let weight = |a: usize, sel: &dyn Fn(usize) -> bool| (0..n).filter(|&c| sel(c)).map(|c| u[(a, c)] * u[(a, c)]).sum::<f64>();
     let undetermined: Vec<bool> = (0..n).map(|a| weight(a, &|c| !keep[c] && !negative[c]) > WEIGHT_TOL).collect();
     let negative_curvature: Vec<bool> = (0..n).map(|a| weight(a, &|c| negative[c]) > WEIGHT_TOL).collect();
