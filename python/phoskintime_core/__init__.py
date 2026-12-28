@@ -21,7 +21,10 @@ def native_available() -> bool:
 
 
 def __getattr__(name: str):
-    if name in ("Cancelled", "Model"):
+    # B4: ``delta_band`` (method B, the delta method) and ``percentile_band`` (method A, an ensemble's percentiles),
+    # PhosKinTime's ``sim/bands.py`` reductions in the core; ``Model.sensitivities`` / ``Model.design_rows`` and
+    # ``Problem.laplace_draws`` are methods of the compiled classes
+    if name in ("Cancelled", "Model", "delta_band", "percentile_band"):
         from . import _core  # noqa: PLC0415
 
         return getattr(_core, name)
