@@ -2,7 +2,7 @@
  "gate": "R-PB",
  "complete": true,
  "collection_commit": "49900951a559",
- "core_commit": "a4fc1bc",
+ "core_commit": "ad033e2",
  "reference": {
   "libroadrunner": "2.12.0",
   "petab": "0.11.0",
@@ -23,19 +23,19 @@
   "atol": 1e-10
  },
  "counts": {
-  "verified": 8,
-  "differs": 3,
+  "verified": 10,
+  "differs": 1,
   "not tested": 26
  },
  "counts_by_version": {
   "v1": {
-   "verified": 7,
-   "differs": 2,
+   "verified": 8,
+   "differs": 1,
    "not tested": 26
   },
   "v2": {
-   "verified": 1,
-   "differs": 1,
+   "verified": 2,
+   "differs": 0,
    "not tested": 0
   }
  },
@@ -117,21 +117,21 @@
    "checks": {
     "simulations": {
      "passed": true,
-     "worst_fraction": 0.0015219089673741378,
+     "worst_fraction": 0.0015219090057810424,
      "rows": 48,
      "groups": 3
     },
     "nll": {
      "passed": true,
-     "worst_fraction": 8.273822084803552e-05
+     "worst_fraction": 8.274027708437229e-05
     },
     "gradient": {
      "passed": true,
-     "worst_fraction": 0.00015740909594436203
+     "worst_fraction": 0.0001574091921844503
     }
    },
-   "core_seconds": 0.003033052,
-   "reference_seconds": 0.0021015929523855448,
+   "core_seconds": 0.00210194,
+   "reference_seconds": 0.0022171318996697664,
    "simulation_reference": {
     "reference": "libroadrunner",
     "defects": []
@@ -139,14 +139,14 @@
    "library_table_llh_agrees": true,
    "gradient_nominal": {
     "note": "information only",
-    "core_vs_amici": 4.527855462136788,
+    "core_vs_amici": 4.52786210286692,
     "amici_norm": 0.0688025741349101
    },
    "gradient_reference": {
     "amici_tolerances_agreement": 9.625707653671332e-05,
     "norm": 2028.3894822683606,
     "amici_llh_vs_reference": 1.8421202636667023e-12,
-    "core_nll_vs_reference_at_point": 1.6936534339827926e-09,
+    "core_nll_vs_reference_at_point": 1.6936530818619355e-09,
     "guard": {
      "exists": true,
      "smallest_change": 3.59856547175092e-08,
@@ -163,35 +163,35 @@
    "checks": {
     "simulations": {
      "passed": true,
-     "worst_fraction": 0.001521881314402816,
+     "worst_fraction": 0.0015218795476852046,
      "rows": 48,
      "groups": 3
     },
     "nll": {
      "passed": true,
-     "worst_fraction": 8.273863209530265e-05
+     "worst_fraction": 8.273534211716382e-05
     },
     "gradient": {
      "passed": true,
-     "worst_fraction": 0.00015618056246636926
+     "worst_fraction": 0.00015618057848577508
     }
    },
-   "core_seconds": 0.003059381,
-   "reference_seconds": 0.0022857869043946266,
+   "core_seconds": 0.002141736,
+   "reference_seconds": 0.0016310480423271656,
    "simulation_reference": {
     "reference": "libroadrunner",
     "defects": []
    },
    "gradient_nominal": {
     "note": "information only",
-    "core_vs_amici": 4.4758974374255365,
+    "core_vs_amici": 4.475898136936114,
     "amici_norm": 0.06880256870782395
    },
    "gradient_reference": {
     "amici_tolerances_agreement": 5.983851712054062e-05,
     "norm": 2028.389482275346,
     "amici_llh_vs_reference": 2.2917962041877127e-11,
-    "core_nll_vs_reference_at_point": 1.7036714484434122e-09,
+    "core_nll_vs_reference_at_point": 1.7036686314765557e-09,
     "guard": {
      "exists": true,
      "smallest_change": 6.170498218264764e-08,
@@ -208,21 +208,21 @@
    "checks": {
     "simulations": {
      "passed": false,
-     "worst_fraction": 1.9508827910250421,
+     "worst_fraction": 1.9508822712554996,
      "rows": 111,
      "groups": 1
     },
     "nll": {
      "passed": true,
-     "worst_fraction": 0.01446448787876282
+     "worst_fraction": 0.014464557974805232
     },
     "gradient": {
      "passed": true,
-     "worst_fraction": 0.0006444775602124978
+     "worst_fraction": 0.0006444774303524157
     }
    },
-   "core_seconds": 0.06858576,
-   "reference_seconds": 0.017455013003200293,
+   "core_seconds": 0.042838131,
+   "reference_seconds": 0.011291933013126254,
    "simulation_reference": {
     "reference": "libroadrunner",
     "defects": []
@@ -230,14 +230,14 @@
    "library_table_llh_agrees": true,
    "gradient_nominal": {
     "note": "information only",
-    "core_vs_amici": 47.10219256642897,
+    "core_vs_amici": 47.102182437047425,
     "amici_norm": 177.92857451073698
    },
    "gradient_reference": {
     "amici_tolerances_agreement": 5.640357699625492e-05,
     "norm": 2177.90378456034,
     "amici_llh_vs_reference": 9.268960580969621e-12,
-    "core_nll_vs_reference_at_point": 7.916953631078016e-10,
+    "core_nll_vs_reference_at_point": 7.917003460013521e-10,
     "guard": {
      "exists": true,
      "smallest_change": 6.130495088526945e-08,
@@ -290,21 +290,21 @@
    "checks": {
     "simulations": {
      "passed": true,
-     "worst_fraction": 0.019049269472306656,
+     "worst_fraction": 0.019045829042898036,
      "rows": 58,
      "groups": 1
     },
     "nll": {
      "passed": true,
-     "worst_fraction": 0.0006295006517152558
+     "worst_fraction": 0.0006257355012106138
     },
     "gradient": {
      "passed": true,
-     "worst_fraction": 0.0013288588806697383
+     "worst_fraction": 0.0013288569915260004
     }
    },
-   "core_seconds": 0.056595317,
-   "reference_seconds": 0.0068613081239163876,
+   "core_seconds": 0.036789041,
+   "reference_seconds": 0.005167130846530199,
    "simulation_reference": {
     "reference": "libroadrunner",
     "defects": []
@@ -312,14 +312,14 @@
    "library_table_llh_agrees": true,
    "gradient_nominal": {
     "note": "information only",
-    "core_vs_amici": 3.961346725477807,
+    "core_vs_amici": 3.960793098453787,
     "amici_norm": 2.83495456513916
    },
    "gradient_reference": {
     "amici_tolerances_agreement": 9.16830614107944e-05,
     "norm": 19105.8284051534,
     "amici_llh_vs_reference": 3.5674948917968336e-11,
-    "core_nll_vs_reference_at_point": 1.213488000409951e-08,
+    "core_nll_vs_reference_at_point": 1.2134859217321105e-08,
     "guard": {
      "exists": false,
      "smallest_change": 6.086216571233618e-07,
@@ -417,21 +417,21 @@
    "checks": {
     "simulations": {
      "passed": true,
-     "worst_fraction": 0.0006769546452038629,
+     "worst_fraction": 0.0006769580086957153,
      "rows": 92,
      "groups": 2
     },
     "nll": {
      "passed": true,
-     "worst_fraction": 0.002162560587818444
+     "worst_fraction": 0.0021625687531368846
     },
     "gradient": {
      "passed": true,
-     "worst_fraction": 0.0007109200596623525
+     "worst_fraction": 0.0007109201772506195
     }
    },
-   "core_seconds": 0.001664507,
-   "reference_seconds": 0.0009556540753692389,
+   "core_seconds": 0.00127353,
+   "reference_seconds": 0.0006702239625155926,
    "simulation_reference": {
     "reference": "libroadrunner",
     "defects": []
@@ -439,14 +439,14 @@
    "library_table_llh_agrees": true,
    "gradient_nominal": {
     "note": "information only",
-    "core_vs_amici": 0.00010838555562185751,
+    "core_vs_amici": 0.00010838647210957649,
     "amici_norm": 21617656.426450495
    },
    "gradient_reference": {
     "amici_tolerances_agreement": 0.0001141892837815293,
     "norm": 11335729112.494375,
     "amici_llh_vs_reference": 1.6347026004940398e-10,
-    "core_nll_vs_reference_at_point": 4.9813927444843964e-09,
+    "core_nll_vs_reference_at_point": 4.9813908714383946e-09,
     "guard": {
      "exists": false,
      "smallest_change": 1.4023483640803994e-07,
@@ -482,11 +482,11 @@
     },
     "gradient": {
      "passed": true,
-     "worst_fraction": 8.741189002060229e-16
+     "worst_fraction": 8.741197092990371e-16
     }
    },
-   "core_seconds": 0.001097279,
-   "reference_seconds": 0.0008957618847489357,
+   "core_seconds": 0.000784873,
+   "reference_seconds": 0.0005992429796606302,
    "simulation_reference": {
     "reference": "libroadrunner",
     "defects": []
@@ -494,7 +494,7 @@
    "library_table_llh_agrees": true,
    "gradient_nominal": {
     "note": "information only",
-    "core_vs_amici": 1.928654935367544e-11,
+    "core_vs_amici": 1.9286549353675447e-11,
     "amici_norm": 36.84136148783988
    },
    "gradient_reference": {
@@ -524,15 +524,15 @@
     },
     "nll": {
      "passed": true,
-     "worst_fraction": 3.879796609232085e-06
+     "worst_fraction": 3.879964558524723e-06
     },
     "gradient": {
      "passed": true,
-     "worst_fraction": 0.00013273365906845807
+     "worst_fraction": 0.0001327327430891665
     }
    },
-   "core_seconds": 0.002123664,
-   "reference_seconds": 0.0013633749913424253,
+   "core_seconds": 0.001610678,
+   "reference_seconds": 0.0009234321769326925,
    "simulation_reference": {
     "reference": "libroadrunner",
     "defects": []
@@ -540,14 +540,14 @@
    "library_table_llh_agrees": true,
    "gradient_nominal": {
     "note": "information only",
-    "core_vs_amici": 0.2542979788655693,
+    "core_vs_amici": 0.2543002172961572,
     "amici_norm": 1.4762543642896342
    },
    "gradient_reference": {
     "amici_tolerances_agreement": 2.2281195082963112e-05,
     "norm": 7410.060722632755,
     "amici_llh_vs_reference": 3.93527311876661e-12,
-    "core_nll_vs_reference_at_point": 4.196354819864906e-09,
+    "core_nll_vs_reference_at_point": 4.1963718099889225e-09,
     "guard": {
      "exists": true,
      "smallest_change": 2.994351728243911e-08,
@@ -568,17 +568,47 @@
   {
    "id": "Raimundez_PCB2020",
    "version": "v1",
-   "outcome": "differs",
-   "reason": "core: core fails to simulate: evaluate: SolveFailed { lane: Some(0), reason: <name>, time: 0.0 }",
+   "outcome": "verified",
+   "reason": "worst simulated observables: 0.00686 of the bound",
    "checks": {
-    "core": {
-     "passed": false,
-     "worst_fraction": null,
-     "note": "core fails to simulate: evaluate: SolveFailed { lane: Some(0), reason: <name>, time: 0.0 }"
+    "simulations": {
+     "passed": true,
+     "worst_fraction": 0.0068599771363364315,
+     "rows": 627,
+     "groups": 415
+    },
+    "nll": {
+     "passed": true,
+     "worst_fraction": 0.00041247447222962793
+    },
+    "gradient": {
+     "passed": true,
+     "worst_fraction": 1.5321049184988498e-05
     }
    },
-   "core_seconds": null,
-   "reference_seconds": null
+   "core_seconds": 6.546349907,
+   "reference_seconds": 2.3557321154512465,
+   "simulation_reference": {
+    "reference": "libroadrunner",
+    "defects": []
+   },
+   "reference_steady_residual": 1.7763568394002505e-15,
+   "library_table_llh_agrees": true,
+   "gradient_nominal": {
+    "note": "information only",
+    "core_vs_amici": 0.01549507742769932,
+    "amici_norm": 459.9225558748047
+   },
+   "gradient_reference": {
+    "amici_tolerances_agreement": 0.0005590841133063199,
+    "norm": 106151.83011281797,
+    "amici_llh_vs_reference": 1.2604456012295656e-11,
+    "core_nll_vs_reference_at_point": 3.029453705240057e-11,
+    "guard": {
+     "exists": false,
+     "reason": "RefError"
+    }
+   }
   },
   {
    "id": "SalazarCavazos_MBoC2020",
@@ -601,40 +631,40 @@
   {
    "id": "Schwen_PONE2014",
    "version": "v2",
-   "outcome": "differs",
-   "reason": "negative log-likelihood: 3.76e+04 of the bound",
+   "outcome": "verified",
+   "reason": "worst simulated observables: 0.0021 of the bound",
    "checks": {
     "simulations": {
      "passed": true,
-     "worst_fraction": 0.0021030711195621377,
+     "worst_fraction": 0.0021030748279153313,
      "rows": 286,
      "groups": 22
     },
     "nll": {
-     "passed": false,
-     "worst_fraction": 37646.37396289797
+     "passed": true,
+     "worst_fraction": 7.163667415522684e-05
     },
     "gradient": {
      "passed": true,
-     "worst_fraction": 2.8894556839646744e-05
+     "worst_fraction": 2.8895168606640758e-05
     }
    },
-   "core_seconds": 0.058864132,
-   "reference_seconds": 0.029260793467983603,
+   "core_seconds": 0.070164623,
+   "reference_seconds": 0.021451157983392477,
    "simulation_reference": {
     "reference": "libroadrunner",
     "defects": []
    },
    "gradient_nominal": {
     "note": "information only",
-    "core_vs_amici": 0.00013949385065248945,
+    "core_vs_amici": 0.0001394955679197322,
     "amici_norm": 466.7047780861209
    },
    "gradient_reference": {
     "amici_tolerances_agreement": 1.0427778019407106e-05,
     "norm": 3907.5949068852237,
     "amici_llh_vs_reference": 2.9772152898249557e-12,
-    "core_nll_vs_reference_at_point": 0.022259833035079057,
+    "core_nll_vs_reference_at_point": 5.292223557395454e-11,
     "guard": {
      "exists": false,
      "reason": "RefError"
@@ -658,21 +688,21 @@
    "checks": {
     "simulations": {
      "passed": true,
-     "worst_fraction": 0.03156042142197765,
+     "worst_fraction": 0.0315604202024895,
      "rows": 135,
      "groups": 9
     },
     "nll": {
      "passed": true,
-     "worst_fraction": 0.0017716814399857382
+     "worst_fraction": 0.0017716874835315079
     },
     "gradient": {
      "passed": true,
-     "worst_fraction": 0.0032493857441780218
+     "worst_fraction": 0.0032493861360814173
     }
    },
-   "core_seconds": 0.01354792,
-   "reference_seconds": 0.010612971149384975,
+   "core_seconds": 0.013842949,
+   "reference_seconds": 0.007992848986759782,
    "simulation_reference": {
     "reference": "libroadrunner",
     "defects": []
@@ -680,14 +710,14 @@
    "library_table_llh_agrees": true,
    "gradient_nominal": {
     "note": "information only",
-    "core_vs_amici": 4.753900968745588,
+    "core_vs_amici": 4.753906110236939,
     "amici_norm": 1.7482703380943938
    },
    "gradient_reference": {
     "amici_tolerances_agreement": 5.923579248161587e-05,
     "norm": 1102.790861828269,
     "amici_llh_vs_reference": 5.54401961779239e-12,
-    "core_nll_vs_reference_at_point": 2.6921601066890605e-09,
+    "core_nll_vs_reference_at_point": 2.6922107220658605e-09,
     "guard": {
      "exists": false,
      "smallest_change": 1.8082459450145855e-06,
@@ -722,21 +752,21 @@
    "checks": {
     "simulations": {
      "passed": true,
-     "worst_fraction": 0.20371959806156703,
+     "worst_fraction": 0.2037196238074129,
      "rows": 60,
      "groups": 15
     },
     "nll": {
      "passed": true,
-     "worst_fraction": 0.0019620692901922885
+     "worst_fraction": 0.0019620676563706346
     },
     "gradient": {
      "passed": true,
-     "worst_fraction": 0.0006712372741729838
+     "worst_fraction": 0.0006712137078968216
     }
    },
-   "core_seconds": 0.006856639,
-   "reference_seconds": 0.013466718140989542,
+   "core_seconds": 0.006469144,
+   "reference_seconds": 0.009401859948411584,
    "simulation_reference": {
     "reference": "libroadrunner",
     "defects": []
@@ -745,14 +775,14 @@
    "library_table_llh_agrees": true,
    "gradient_nominal": {
     "note": "information only",
-    "core_vs_amici": 148.30970829802922,
+    "core_vs_amici": 148.30792220361107,
     "amici_norm": 0.1052793372987718
    },
    "gradient_reference": {
     "amici_tolerances_agreement": 0.00022713901248922876,
     "norm": 14922.51939989312,
     "amici_llh_vs_reference": 7.116987821621956e-12,
-    "core_nll_vs_reference_at_point": 5.945885666120914e-09,
+    "core_nll_vs_reference_at_point": 5.945996568088117e-09,
     "guard": {
      "exists": true,
      "smallest_change": 3.955984780120734e-08,
@@ -766,20 +796,20 @@
   {
    "id": "Boehm_JProteomeRes2014",
    "status": "passed",
-   "reason": "v1/v2 negative log-likelihood: 3.08e-09 of the bound; v1/v2 gradient: 1.14e-09 of the bound",
+   "reason": "v1/v2 negative log-likelihood: 2.26e-09 of the bound; v1/v2 gradient: 2.55e-11 of the bound",
    "checks": {
     "v1_v2_nll": {
      "passed": true,
-     "worst_fraction": 3.0843545048992578e-09
+     "worst_fraction": 2.261859970259451e-09
     },
     "v1_v2_gradient": {
      "passed": true,
-     "worst_fraction": 1.1386688127665904e-09
+     "worst_fraction": 2.554330329956804e-11
     }
    },
    "gradient_nominal": {
     "note": "information only",
-    "v2_vs_v1": 2.725135235488722e-06
+    "v2_vs_v1": 8.21792912537751e-06
    }
   },
   {
