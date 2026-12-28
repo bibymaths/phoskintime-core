@@ -283,8 +283,11 @@ def part_n3_n5(case: Case) -> tuple[dict, dict]:
         n3[kind] = rec
 
         y_ref, y_core = case.outputs(ref), case.outputs(core)
-        keep = usable(y_ref) & np.isfinite(y_core).all(axis=0)
-        out = {"elements": int(keep.sum()), "not_compared": int((~keep).sum())}
+        compared = usable(y_ref) & np.isfinite(y_core).all(axis=0)
+        noise = within_g1_bound(ref, y_ref)
+        keep = compared & ~noise
+        out = {"elements": int(keep.sum()), "not_compared": int((~keep).sum()),
+               "excluded_within_g1_bound": [output_label(int(e)) for e in np.flatnonzero(compared & noise)]}
         if keep.any():
             y_ref, y_core = y_ref[:, keep], y_core[:, keep]
             x, d = case.designs[kind], case.d
@@ -304,6 +307,19 @@ def part_n3_n5(case: Case) -> tuple[dict, dict]:
     worst = [v["worst_fraction"] for v in n5.values() if "worst_fraction" in v]
     n5["pass"] = bool(worst) and max(worst) <= 1.0
     return n3, n5
+
+
+def within_g1_bound(ref: np.ndarray, y_ref: np.ndarray) -> np.ndarray:
+    """Outputs whose spread over the design is within G1's bound of their whole trajectory (ACCEPTANCE.md B8, owner
+    2026-12-28): ``ptp <= 1e-6 max|ref trajectory| + 1e-10``. ``ref``: ``(points, times, states)``; the first two
+    elements of ``y_ref`` are norms (their own scope), the others each state's last value."""
+    finite = np.nan_to_num(y_ref)
+    scale = np.concatenate([np.abs(finite[:, :2]).max(axis=0), np.abs(np.nan_to_num(ref)).max(axis=(0, 1))])
+    return np.ptp(finite, axis=0) <= REL * scale + 1e-10
+
+
+def output_label(e: int) -> str:
+    return ("l2", "l2_fold_change")[e] if e < 2 else f"last_value_of_state_{e - 2}"
 
 
 def reference_metric(phoskintime: Path):
@@ -337,13 +353,37 @@ def part_n4(case: Case, ref) -> dict:
     return {"worst_fraction": float(worst), "pass": worst <= 1.0}
 
 
+def rejudge_n5(g1: Path, out_path: Path, names: list[str]) -> int:
+    rec = json.loads(out_path.read_text())
+    before = rec.setdefault("n5_before_rule_change", {"verdict": rec["verdicts"]["n5"], "mechanisms": {}})
+    for name in names:
+        _, n5 = part_n3_n5(Case(Job(g1 / name / "job.json")))
+        before["mechanisms"].setdefault(name, rec["parts"]["n5"][name])
+        rec["parts"]["n5"][name] = n5
+        found = [r["pass"] for r in rec["parts"]["n5"].values() if "not_run" not in r]
+        rec["verdicts"]["n5"] = "pass" if found and all(found) else "fail"
+        rec["n5_rule"] = {"changed": "owner 2026-12-28 (ACCEPTANCE.md B8)",
+                          "rejudged": sorted(before["mechanisms"]),
+                          "command": "python -I gates/b8_gsa.py --g1 <g1 default start> --rejudge-n5 <mechanisms>"}
+        out_path.write_text(json.dumps(rec, indent=1) + "\n")
+        print(f"n5   {name:32} {'pass' if n5['pass'] else 'FAIL'} excluded "
+              f"{ {k: len(v['excluded_within_g1_bound']) for k, v in n5.items() if k != 'pass'} }", flush=True)
+    print(rec["verdicts"])
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--g1", required=True, help="G1 default-start work folder (read only)")
     ap.add_argument("--phoskintime", default=None, help="PhosKinTime v0.7.4 checkout (read only; part n4)")
     ap.add_argument("--out", default=str(ROOT / "gates" / "results" / "b8_gsa.json"))
     ap.add_argument("--only", nargs="*", default=None, help="only these mechanisms")
+    ap.add_argument("--rejudge-n5", nargs="*", default=None,
+                    help="solve N5 again for these mechanisms of the result in --out (values are not stored there) "
+                         "and replace their N5 entries; the earlier ones are kept under n5_before_rule_change")
     a = ap.parse_args()
+    if a.rejudge_n5 is not None:
+        return rejudge_n5(Path(a.g1), Path(a.out), a.rejudge_n5)
     paths = sorted(Path(a.g1).glob("*/job.json"))
     if a.only:
         paths = [p for p in paths if p.parent.name in a.only]

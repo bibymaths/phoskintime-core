@@ -943,3 +943,11 @@ PhosKinTime's steady state.
 
 The eigenvalue tolerance is the Jacobian rule's 1e-5: PhosKinTime's Jacobian is a central difference of step 1e-6,
 so 1e-6 would test its differencing error.
+
+- 2026-12-28, B8 N5, **owner 2026-12-28, rule change** (made after the first run had shown a fail; relayed by the
+  coordinator, written before re-judging): an output whose spread (max - min) of the reference's value over the design
+  is within G1's agreement bound, `1e-6 max|ref of that output over its whole trajectory, all design points| + 1e-10`,
+  is not compared (its indices are noise; for the two norm outputs the output itself is that maximum's scope), and is
+  listed in the result file. The earlier exclusion (varies by less than 1e-6 relative) stays; no bound changes. Shown
+  by: drug_inhibitor, one last-time value decayed to 4.6e-9 of its peak, whose spread 1.4e-11 equals the
+  core-reference difference (Sobol S1 -0.26 vs 0.71), N3 passing on the same points. The first verdict stays on record.
