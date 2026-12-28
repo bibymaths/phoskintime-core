@@ -113,13 +113,19 @@ fn scale_rows_by_hand() {
     let z = (-2.5 - -3.0) / 2.0;
     let prior = 0.5 * z * z;
     assert!((e.residuals[n + rows.len()] - z).abs() <= 1e-15);
-    nll += prior + (2.0f64).ln() + 0.5 * LN2PI;
+    nll += prior + (2.0f64).ln() + 0.5 * LN2PI + ln_z_ls();
     assert!((e.data_cost - data).abs() <= 1e-9 * data, "{} {}", e.data_cost, data);
     assert!((e.scale_cost - scale).abs() <= 1e-12 * scale, "{} {}", e.scale_cost, scale);
     assert!((e.prior_cost - prior).abs() <= 1e-15);
     assert!((e.nll - nll).abs() <= 1e-9 * nll.abs(), "{} {}", e.nll, nll);
     let sum: f64 = 0.5 * e.residuals.iter().map(|r| r * r).sum::<f64>();
     assert!((e.cost() - sum).abs() <= 1e-12 * sum, "{} {}", e.cost(), sum);
+}
+
+/// ln Z of ls's normal(-3, 2) prior truncated to its bounds [-8, 1] (`pkt_problem::prior`): Φ(2) - Φ(-2.5).
+fn ln_z_ls() -> f64 {
+    let phi = |z: f64| 0.5 * libm::erfc(-z / std::f64::consts::SQRT_2);
+    (phi((1.0 - -3.0) / 2.0) - phi((-8.0 - -3.0) / 2.0)).ln()
 }
 
 #[test]
@@ -137,7 +143,7 @@ fn least_squares_cost_is_nll_plus_a_constant() {
             _ => want += 0.5 * SCALE_ROW_OFFSET,
         }
     }
-    want -= (2.0f64).ln() + 0.5 * LN2PI; // the normal prior's normalising constant
+    want -= (2.0f64).ln() + 0.5 * LN2PI + ln_z_ls(); // the normal prior's normalising constant, truncated
     for x in [vec![(0.6f64).ln(), 0.4, -2.5, (0.2f64).ln()], vec![(1.4f64).ln(), 0.1, -4.0, (0.05f64).ln()]] {
         let e = p.evaluate(&x, &o).unwrap();
         let got = e.cost() - e.nll;

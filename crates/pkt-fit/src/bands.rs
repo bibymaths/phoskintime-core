@@ -352,13 +352,18 @@ pub fn posterior_json(p: &Problem, l: &Laplace, opid: &str, sid: &str) -> Result
 pub fn contraction(p: &Problem, l: &Laplace) -> Vec<Option<f64>> {
     let n = l.x.len();
     (0..n)
-        .map(|k| match p.params[p.est[k]].prior {
-            Some(pkt_problem::problem::Prior::Normal { sd, on_scale, .. })
-                if l.sd[k].is_finite() && (on_scale || p.params[p.est[k]].scale == pkt_problem::problem::Scale::Lin) =>
-            {
-                Some(1.0 - l.covariance[k * n + k] / (sd * sd))
+        .map(|k| {
+            let q = &p.params[p.est[k]];
+            match q.prior {
+                Some(pr)
+                    if pr.family == pkt_problem::problem::Family::Normal
+                        && pr.var == pkt_problem::problem::Variable::of_scale(q.scale)
+                        && l.sd[k].is_finite() =>
+                {
+                    Some(1.0 - l.covariance[k * n + k] / (pr.scale * pr.scale))
+                }
+                _ => None,
             }
-            _ => None,
         })
         .collect()
 }

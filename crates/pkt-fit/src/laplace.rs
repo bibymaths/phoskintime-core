@@ -163,18 +163,12 @@ pub fn laplace(p: &Problem, x: &[f64], o: &SimOptions, rank_tolerance: f64) -> R
     for (a, v) in gp.iter().enumerate() {
         precision[a] += v;
     }
-    // r r'' of the prior rows (Problem::prior_rows: r = Σ w z_i, each z_i a function of its own x_k): the
-    // diagonal w z_i'' r; nonzero for a prior on the linear value of a ln / log10 parameter
-    let rows = p.prior_rows();
-    debug_assert_eq!(nm + rows.len(), nr);
-    for (j, pr) in rows.iter().enumerate() {
-        let r = ev.residuals[nm + j];
-        for &(i, w) in &pr.terms {
-            if let Some(k) = p.column_of(i) {
-                let (_, _, d2) = p.prior_score(i, x).unwrap();
-                precision[k * n + k] += r * w * d2;
-            }
-        }
+    // Σ r ∇²r of the prior rows (diagonal: each row's terms are functions of one x_k each), which with their
+    // Jᵀ J above makes the prior part of the precision its exact Hessian (Problem::prior_curvature): nonzero for a
+    // prior whose variable is not linear in x_k, and for the offset rows of Laplace and log-uniform priors
+    debug_assert_eq!(nm + p.prior_rows().len(), nr);
+    for (k, v) in p.prior_curvature(x, &ev.residuals[nm..]).into_iter().enumerate() {
+        precision[k * n + k] += v;
     }
     // symmetric eigendecomposition of the equilibrated precision D P D, D = diag(|P_jj|)^-1/2 (1 where P_jj = 0):
     // the cutoff and the eigenvector weights do not depend on the parameters' units; D P D has the same inertia as

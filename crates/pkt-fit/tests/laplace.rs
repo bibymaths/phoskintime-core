@@ -1,13 +1,14 @@
 //! Fisher information and the Laplace approximation (`pkt_fit::laplace`) on an invented problem:
 //! - the prior Hessian against second differences of the prior cost, for every prior kind (normal on the linear
-//!   value of lin / ln / log10 parameters, normal on the scaled value, uniform, a fixed parameter's prior listed
-//!   before the estimated ones);
+//!   value of lin / ln / log10 parameters, normal on the scaled value, uniform, a fixed parameter's prior, which
+//!   does not count, listed before the estimated ones);
 //! - the precision against the exact Hessian of the cost where the data residuals are zero (there the two are
 //!   equal), entry by entry, tight enough that Fisher alone fails;
 //! - the covariance as the inverse at full rank, and the same relative sd in any parameter units;
 //! - undetermined parameters (no data and no prior; a product of two parameters at very different units),
 //!   negative curvature, bounds, and the refusals (non-finite residual, x outside its bounds);
-//! - correlated priors: the cost against ½ z' R⁻¹ z, the nll's ln det L, the Jacobian and the prior Hessian against
+//! - correlated priors: the cost against ½ z' R⁻¹ z (the fixed member conditioned on, at its prior's mean here, and
+//!   the change-of-variables shift of w's prior), the nll's ln det L, the Jacobian and the prior Hessian against
 //!   differences, zero correlation, and the refused correlations.
 use pkt_fit::laplace::{laplace, DEFAULT_RANK_TOLERANCE};
 use pkt_problem::problem::Problem;
@@ -310,7 +311,11 @@ fn correlated_priors_closed_form_jacobian_hessian_refusals() {
     let (y, ln_det_r) = solve(&r, &z);
     let quad: f64 = z.iter().zip(&y).map(|(a, b)| a * b).sum();
     let k2 = 0.5 * (0.4f64 - 0.25).powi(2);
-    let want = 0.5 * quad + k2;
+    // w's parameterScaleNormal of a ln parameter is the density of w itself (pkt_problem::prior): its Jacobian
+    // term θ_w = mu + sd z_w moves the rows by h = L_EEᵀ g, g = sd e_w, so ½ |w + h|² = ½ z' R⁻¹ z + gᵀ z + ½ gᵀ S g
+    // with S the conditional correlation given s0 (z_s0 = 0, so the conditional's quadratic form is R's); S_ww = 1
+    // (w is not correlated with s0)
+    let want = 0.5 * quad + 0.5 * z[3] + 0.5 * 0.25 + k2;
     eprintln!("correlated prior cost {} vs closed form {want}", e.prior_cost);
     assert!((e.prior_cost - want).abs() < 1e-14 * want, "{} {want}", e.prior_cost);
     assert_eq!(e.data_cost, ei.data_cost);
@@ -328,7 +333,7 @@ fn correlated_priors_closed_form_jacobian_hessian_refusals() {
         a[k] += h;
         b[k] -= h;
         let (ra, rb) = (p.evaluate(&a, &opts()).unwrap().residuals, p.evaluate(&b, &opts()).unwrap().residuals);
-        for i in m - 5..m {
+        for i in m - 4..m {
             let fd = (ra[i] - rb[i]) / (2.0 * h);
             worst = worst.max((jac[i * n + k] - fd).abs() / fd.abs().max(1.0));
         }
@@ -385,7 +390,8 @@ fn correlated_sets_interleaved_and_a_large_pool() {
     }
     (r[0][2], r[2][0], r[1][3], r[3][1]) = (0.5, 0.5, -0.4, -0.4);
     let (y, _) = solve(&r, &z);
-    let want = 0.5 * z.iter().zip(&y).map(|(a, b)| a * b).sum::<f64>() + 0.5 * (0.4f64 - 0.25).powi(2);
+    // + the shift of w's rows (see the test above; R_ww = 1)
+    let want = 0.5 * z.iter().zip(&y).map(|(a, b)| a * b).sum::<f64>() + 0.5 * z[3] + 0.5 * 0.25 + 0.5 * (0.4f64 - 0.25).powi(2);
     let got = p.evaluate(&x, &opts()).unwrap().prior_cost;
     assert!((got - want).abs() < 1e-14 * want, "{got} {want}");
     // a pool of 400 lin parameters, every pair at rho = 0.3: loads quickly; the cost is the closed form of the
