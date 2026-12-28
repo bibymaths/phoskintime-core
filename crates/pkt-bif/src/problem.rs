@@ -74,6 +74,14 @@ pub trait BifurcationProblem {
         false
     }
 
+    /// pkt-bif: the exact second derivative in directions over the state and every parameter,
+    /// `D²F(u, λ)[(x, xl), (y, yl)]` (`xl`, `yl` of length p), returning true; false (the default) when the
+    /// problem has none. Branch switching's branching equation differentiates in the parameter too.
+    #[allow(clippy::too_many_arguments)]
+    fn second_derivative_with_parameters(&self, _u: &[f64], _lambda: &[f64], _x: &[f64], _xl: &[f64], _y: &[f64], _yl: &[f64], _out: &mut [f64]) -> bool {
+        false
+    }
+
     fn state_name(&self, i: usize) -> String {
         format!("u{i}")
     }
@@ -116,6 +124,9 @@ impl<T: BifurcationProblem + ?Sized> BifurcationProblem for &T {
     fn third_derivative(&self, u: &[f64], lambda: &[f64], x: &[f64], y: &[f64], z: &[f64], out: &mut [f64]) -> bool {
         (**self).third_derivative(u, lambda, x, y, z, out)
     }
+    fn second_derivative_with_parameters(&self, u: &[f64], lambda: &[f64], x: &[f64], xl: &[f64], y: &[f64], yl: &[f64], out: &mut [f64]) -> bool {
+        (**self).second_derivative_with_parameters(u, lambda, x, xl, y, yl, out)
+    }
     fn state_name(&self, i: usize) -> String {
         (**self).state_name(i)
     }
@@ -154,6 +165,9 @@ impl<T: BifurcationProblem + ?Sized> BifurcationProblem for Box<T> {
     }
     fn third_derivative(&self, u: &[f64], lambda: &[f64], x: &[f64], y: &[f64], z: &[f64], out: &mut [f64]) -> bool {
         (**self).third_derivative(u, lambda, x, y, z, out)
+    }
+    fn second_derivative_with_parameters(&self, u: &[f64], lambda: &[f64], x: &[f64], xl: &[f64], y: &[f64], yl: &[f64], out: &mut [f64]) -> bool {
+        (**self).second_derivative_with_parameters(u, lambda, x, xl, y, yl, out)
     }
     fn state_name(&self, i: usize) -> String {
         (**self).state_name(i)

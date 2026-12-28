@@ -14,7 +14,9 @@
 //! — a homogeneous quadratic in one ratio, whose two roots are the two
 //! branches. D²G differentiates the whole unknown vector x = (u, λ), parameter
 //! included, so the stencil of [`crate::derivatives`] is applied to the defining
-//! system's own residual.
+//! system's own residual. pkt-bif: where the defining system has an exact second
+//! derivative ([`DefiningSystem::second_derivative`]; the core's models do) it is
+//! used instead (option [`BranchSwitcher::exact`], default true).
 //!
 //! **The first step off the branch** (§6.5): too small and the corrector falls
 //! back onto the original branch, too large and it may find an unrelated
@@ -50,6 +52,9 @@ pub struct BranchSwitcher<'a> {
     system: &'a dyn DefiningSystem,
     newton: NewtonSolver,
     pub relative_step: f64,
+    /// pkt-bif: use the defining system's exact second derivative where it has one
+    /// ([`DefiningSystem::second_derivative`]; default true). False: upstream's stencil always.
+    pub exact: bool,
     /// A corrected point whose displacement is more parallel than this
     /// (sine of the angle) to the incoming tangent has fallen back onto the
     /// original branch.
@@ -73,13 +78,19 @@ impl<'a> BranchSwitcher<'a> {
             use_line_search: options.use_line_search,
             ..NewtonOptions::default()
         });
-        Self { system, newton, relative_step: DEFAULT_RELATIVE_STEP, min_separation: 0.05 }
+        Self { system, newton, relative_step: DEFAULT_RELATIVE_STEP, exact: true, min_separation: 0.05 }
     }
 
     /// `D²G(p, q)` by polarisation, with the raw-contraction convention of
     /// [`crate::derivatives`].
     fn bg(&self, x: &[f64], p: &[f64], q: &[f64]) -> Vec<f64> {
         let m = self.system.system_dim() - 1;
+        if self.exact {
+            let mut out = vec![0.0; m];
+            if self.system.second_derivative(x, p, q, &mut out) {
+                return out;
+            }
+        }
         let g = |y: &[f64], r: &mut [f64]| self.system.residual(y, r);
         let sum: Vec<f64> = p.iter().zip(q).map(|(a, b)| a + b).collect();
         let diff: Vec<f64> = p.iter().zip(q).map(|(a, b)| a - b).collect();

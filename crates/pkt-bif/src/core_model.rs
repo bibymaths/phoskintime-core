@@ -788,6 +788,25 @@ impl BifurcationProblem for CoreModel {
         true
     }
 
+    fn second_derivative_with_parameters(&self, u: &[f64], lambda: &[f64], x: &[f64], xl: &[f64], y: &[f64], yl: &[f64], out: &mut [f64]) -> bool {
+        if self.options.derivatives != Derivatives::Exact {
+            return false;
+        }
+        let combine = |v: &[f64], vl: &[f64]| {
+            let (mut dy, mut dp) = self.state_dir(v);
+            for (k, &c) in vl.iter().enumerate() {
+                if c != 0.0 {
+                    let (ky, kp) = self.param_dir(k);
+                    dy.iter_mut().zip(&ky).for_each(|(a, b)| *a += c * b);
+                    dp.iter_mut().zip(&kp).for_each(|(a, b)| *a += c * b);
+                }
+            }
+            (dy, dp)
+        };
+        self.eval_level(u, lambda, 2, &[combine(x, xl), combine(y, yl)], out);
+        true
+    }
+
     fn state_name(&self, i: usize) -> String {
         self.compiled.state_ids[self.keep[i]].clone()
     }

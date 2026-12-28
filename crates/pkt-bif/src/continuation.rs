@@ -181,6 +181,12 @@ pub trait DefiningSystem {
     fn block_shape(&self) -> Option<BlockShape> {
         None
     }
+
+    /// pkt-bif: the exact second derivative of the defining system, `D²G(x)[p, q]` (length N − 1), returning
+    /// true; false (the default) when the system has none, and branch switching falls back to upstream's stencil.
+    fn second_derivative(&self, _x: &[f64], _p: &[f64], _q: &[f64], _out: &mut [f64]) -> bool {
+        false
+    }
 }
 
 impl<T: DefiningSystem + ?Sized> DefiningSystem for &T {
@@ -222,6 +228,9 @@ impl<T: DefiningSystem + ?Sized> DefiningSystem for &T {
     }
     fn branch_point_tangent_rule(&self) -> bool {
         (**self).branch_point_tangent_rule()
+    }
+    fn second_derivative(&self, x: &[f64], p: &[f64], q: &[f64], out: &mut [f64]) -> bool {
+        (**self).second_derivative(x, p, q, out)
     }
 }
 
@@ -267,6 +276,9 @@ impl<T: DefiningSystem + ?Sized> DefiningSystem for std::rc::Rc<T> {
     }
     fn branch_point_tangent_rule(&self) -> bool {
         (**self).branch_point_tangent_rule()
+    }
+    fn second_derivative(&self, x: &[f64], p: &[f64], q: &[f64], out: &mut [f64]) -> bool {
+        (**self).second_derivative(x, p, q, out)
     }
 }
 

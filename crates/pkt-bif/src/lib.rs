@@ -18,9 +18,10 @@
 //! `faer::set_global_parallelism`, the parallelism is passed to faer's routines ([`linalg::PAR`]); the problem trait
 //! gains `exact_derivatives`, `second_derivative` and `third_derivative` (defaults: upstream's finite differences,
 //! unchanged), used by [`derivatives::FdDirectional`] (option `exact`, default true) and by the fold and Hopf curve
-//! gradients in [`codim2`]; the Antimony reader is not vendored; serde_json without `preserve_order` (the
-//! `bifurcata/1` JSON's object keys come out sorted). Branch switching's algebraic branching equation still
-//! differentiates its defining system by upstream's stencil (`branch_switch::relative_step`).
+//! gradients in [`codim2`], and (through `DefiningSystem::second_derivative` and
+//! `second_derivative_with_parameters`) by branch switching's branching equation (option
+//! `branch_switch::BranchSwitcher::exact`, default true); the Antimony reader is not vendored; serde_json without
+//! `preserve_order` (the `bifurcata/1` JSON's object keys come out sorted).
 //!
 //! The upstream crate documentation follows.
 //!

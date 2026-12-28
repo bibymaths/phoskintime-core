@@ -119,6 +119,16 @@ impl<P: BifurcationProblem> DefiningSystem for EquilibriumCurve<P> {
         self.n + 1
     }
 
+    /// pkt-bif: `D²G` from the problem's exact second derivative over state and parameters, where it has one.
+    fn second_derivative(&self, x: &[f64], p: &[f64], q: &[f64], out: &mut [f64]) -> bool {
+        let n = self.n;
+        let np = self.lambda.len();
+        let (mut pl, mut ql) = (vec![0.0; np], vec![0.0; np]);
+        pl[self.active] = p[n];
+        ql[self.active] = q[n];
+        self.problem.second_derivative_with_parameters(&x[..n], &self.lambda_at(x), &p[..n], &pl, &q[..n], &ql, out)
+    }
+
     fn active_parameter_index(&self) -> usize {
         // Within x, the active parameter is the last component.
         self.n
