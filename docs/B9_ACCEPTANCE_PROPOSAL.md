@@ -1,6 +1,6 @@
 # B9 browser engine: proposed acceptance checks (for ACCEPTANCE.md)
 
-Status: **proposal**, written 2026-12-28 before any B9 code and before any B9 measurement. Only the coordinator moves
+Status: **approved by the owner and moved into `ACCEPTANCE.md` (B9, 2026-12-28)**; kept as written. Was: **proposal**, written 2026-12-28 before any B9 code and before any B9 measurement. Only the coordinator moves
 it into `ACCEPTANCE.md`, after the owner approves; until then nothing here is a gate. No tolerance of G1-G5 or of the
 A2 text is changed. Spec: `docs/PHOSKINTIME_REPLACEMENT.md` "#### B9.". APIs under test: `crates/pkt-wasm`
 (`simulate`, `scan`, `quantiles`, `steadyState`) and the JavaScript host `web/host` (`createRuntime`, `instantiate`,

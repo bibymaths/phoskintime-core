@@ -823,3 +823,46 @@ problem's nominal parameters.
 - 2026-12-28, B4, **owner decision**: the design rows of checks N2, E3 and N6 come from the first 5 state selections
   whose value at t = 0 in the start set is positive (where the fold change to t = 0 is defined); tolerances
   unchanged. The run with the rows as first written is kept and recorded as superseded.
+- 2026-12-28, **B9 browser engine** (owner 2026-12-28: the proposal of `docs/B9_ACCEPTANCE_PROPOSAL.md` and all its
+  extras), written before any B9 code of this increment and before any B9 measurement. No tolerance of G1-G5 or of
+  the A2 text changes. APIs under test: `crates/pkt-wasm` (`simulate`, `scan`, `quantiles`, `steadyState`) and the
+  JavaScript host `web/host` (`createRuntime`, `instantiate`, `simulate`, `scan`, `steadyState`, `cancel`).
+  Script `gates/b9_browser.py`, result `gates/results/b9_browser.json`.
+
+  Reference:
+
+  The native core built from the same commit, through the Python bindings (`Model.simulate`, `Model.scan`,
+  `Model.steady_state`), so that the reference does not pass through pkt-wasm's own request layer. Native runs both the
+  default (SIMD) and `PKTCORE_PORTABLE=1` builds. Node (version recorded) runs the wasm builds `simd128` and `scalar`.
+
+  Cases: the G1 conformance jobs and the G1 default-start draws (as A2), plus scans over invented and G1 models with
+  common and per-sample timed changes, a failing sample, every reduction and pooled value, and quantiles; steady states
+  at default and perturbed constants, with a guess, and a case that is not accepted. Lanes 2, 4 and 8. No data in git.
+
+  Checks:
+
+  - **E1 wasm = native, per sample**: trajectories, reductions, pooled values, quantiles, the failed set and, for
+    steady states, `y`, `accepted`, `status`, `max_abs_rate`, `steps`: **bit for bit** against native portable, for both
+    wasm builds (the rule of the 2026-12-27 libm decision, extended to the B9 calls). Failure *messages* are compared as
+    "failed or not", not as text. NaN equals NaN.
+  - **E2 workers**: `web/host` with 1, 2, 4 and 8 workers, and the in-thread fallback, gives the same bits, per-lane
+    step control. Shared step control is compared at a fixed lane count only.
+  - **E3 chunking**: a scan's bits do not depend on the chunk size (multiples of the lane count).
+  - **E4 cancel and progress**: `progress(done, total)` has strictly increasing `done` ending at `total`; a cancel (from
+    `progress`, from an `AbortSignal`, and `cancel()` while a chunk runs) rejects with `AbortError`, delivers no result,
+    and the next call on the same runtime gives the bits of an uncancelled one.
+  - **E5 isolation**: the static server sends COOP `same-origin`, COEP `require-corp`, CORP `same-origin`; in a
+    headless browser `crossOriginIsolated` is true, the pool runs, the OPFS store returns the bytes written, and a
+    server without the headers takes the in-thread fallback with the same bits. Run in a real Chromium (Firefox
+    as well where its build is available) under a test-only Playwright driver (approved 2026-12-28).
+  - **N** (A2, unchanged): against native default builds, G1's rule.
+  - **Speed**: wall time of one scan (size fixed in the gate script) against native, per worker count: reported as
+    measured, no threshold.
+  - **E6 extras** (approved with the proposal): Playwright is a development dependency only, never in the wheel or
+    the bundle; `coi-serviceworker` (MIT, vendored with its header) gives `crossOriginIsolated` true in the headless
+    browser on a server without the headers; the Python wheel holds `web/` (host, server, service worker) and the Node
+    runner, checked in the installed files.
+  - **E7 fit in the browser**: the core's fit (default solver and `ptrf`, the native defaults) through `pkt-wasm`
+    and the JavaScript host, with progress and cancel: on one small G3 data set (never in git) the fitted
+    parameters, costs, statuses and iteration and evaluation counts of every start are bit for bit those of the
+    native portable build. A difference is reported with its cause; it is not a pass.
