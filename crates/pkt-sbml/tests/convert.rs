@@ -791,3 +791,27 @@ fn a_second_list_of_flux_bounds_is_read_too() {
     let v2 = ok(&text, "convert fbc v1 to fbc v2", r#"{"convert fbc v1 to fbc v2": "true"}"#);
     assert!(v2.contains("fb_R1_lessEqual") && v2.contains("fb_R2_lessEqual"), "{v2}");
 }
+
+/// `equal` after `greaterEqual` sets both sides: the upper bound is not lost behind the lower one already there.
+#[test]
+fn an_equal_flux_bound_after_a_lower_one_sets_both_sides() {
+    let text = format!(
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" xmlns:fbc="{FBC1}" level="3" version="1" fbc:required="false">
+  <model>
+    <listOfCompartments><compartment id="c" constant="true" size="1"/></listOfCompartments>
+    <listOfSpecies><species id="A" compartment="c" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/></listOfSpecies>
+    <listOfReactions>
+      <reaction id="R1" reversible="false" fast="false"><listOfReactants><speciesReference species="A" constant="true" stoichiometry="1"/></listOfReactants></reaction>
+    </listOfReactions>
+    <fbc:listOfFluxBounds>
+      <fbc:fluxBound fbc:reaction="R1" fbc:operation="greaterEqual" fbc:value="10"/>
+      <fbc:fluxBound fbc:reaction="R1" fbc:operation="equal" fbc:value="7"/>
+    </fbc:listOfFluxBounds>
+  </model>
+</sbml>"#
+    );
+    let cobra = ok(&text, "convert fbc to cobra", r#"{"convert fbc to cobra": "true"}"#);
+    for bound in [r#"id="LOWER_BOUND" value="7""#, r#"id="UPPER_BOUND" value="7""#] {
+        assert!(cobra.contains(bound), "{bound}\n{cobra}");
+    }
+}
