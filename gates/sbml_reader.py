@@ -1,17 +1,25 @@
-"""ACCEPTANCE R, "SBML Level 2 reader" and, with ``--level 1``, the Level 1 reader of "every level and version".
+"""ACCEPTANCE R, "SBML Level 2 reader" and, with ``--level 1`` or ``--level 3``, the Level 1 and Level 3 reader of
+"every level and version".
 
     .ref-env-074/bin/python -I gates/sbml_reader.py --suite <SBML Test Suite 3.5.0>/semantic --work <folder> \
-        --e-baseline <hashes of the reader before Level 2> [--level 1|2] [--benchmarks <petab-benchmark-problems>]
+        --e-baseline <hashes of the reader before Level 2> [--level 1|2|3] [--benchmarks <petab-benchmark-problems>] \
+        [--libsbml-tests <libSBML source tree>]
 
 Below, "L2" is the level given.
 
 - E: the reader's output hash (``examples/reader_hash``) on every Level 3 input (Test Suite, fixtures, the benchmark
   problems' Level 3 models and their PEtab directories) equals that of ``--e-baseline``, a file the same command
   wrote at the commit before Level 2 with ``--e-only`` (``<work>/e.hashes``);
+- N (Level 1): the Test Suite has no Level 1 Version 1 file, so these are compared too, counted apart: the Level 1
+  Version 1 document the writer makes of each Test Suite case the reader takes (``examples/levels_dump``, from its
+  highest level and version read; this project's writer, so not an independent input) and, with
+  ``--libsbml-tests``, the Level 1 Version 1 files of libSBML's own tests (read in place; no settings file, so every
+  id both files share is compared);
 - N: every Test Suite L2 file the reader takes: its core model, written by ``pkt_sbml::write``, against the L2 file
   itself, both in libroadrunner, by the rule and on the listed variables of ``x1_sbml_writer.py``;
-- the core models of a case's L2 and L3 files are equal where both are read (all but ``source``; canonical: lists
-  ordered by id); differences are listed;
+- the core models of every two of a case's files (every level and version, one of them of this level) are equal
+  where both are read (all but ``source``; canonical: lists ordered by id); differences are listed; the generated
+  Level 1 Version 1 documents are such files;
 - a difference between the two is given its cause (``cause``): number literals that differ beyond 12 digits, an
   operator nested in one file and not in the other, or a construct the lower level lacks;
 - refusals of L2 files counted by feature and version; with ``--benchmarks``, what ``pktcore-fit import`` does with each v1
@@ -154,6 +162,95 @@ def simulate_job(job: tuple[str, str]) -> dict:
     return rec
 
 
+def refusal(r: dict) -> str:
+    return r.get("feature") or "invalid: " + re.sub(r"'[^']*'|\b(reaction|rule|assignment|event) \S+", "_", r["invalid"])
+
+
+def dump_files(files: list[str], dump: Path) -> list[dict]:
+    """``examples/l2_dump`` on ``files``: a record per file, with ``read``."""
+    dump.mkdir(parents=True, exist_ok=True)
+    (dump / "files.list").write_text("".join(f + "\n" for f in files))
+    cargo("run", "--release", "-q", "-p", "pkt-sbml", "--example", "l2_dump", "--", str(dump / "files.list"), str(dump))
+    records = [json.loads(x) for x in (dump / "manifest.jsonl").read_text().splitlines()]
+    for r in records:
+        r["read"] = not ("feature" in r or "invalid" in r)
+        r["dump"] = dump
+    return records
+
+
+def generated_l1v1(cases: dict[str, dict[str, dict]], work: Path) -> list[str]:
+    """The writer's Level 1 Version 1 document of each case, from its highest level and version read, named as a
+    Test Suite file (with the case's settings beside it)."""
+    order = [(c, max(v for v, r in vs.items() if r["read"])) for c, vs in sorted(cases.items())
+             if any(r["read"] for r in vs.values())]
+    out, target = work / "l1v1-write", work / "l1v1"
+    out.mkdir(parents=True, exist_ok=True)
+    target.mkdir(parents=True, exist_ok=True)
+    (out / "w.list").write_text("".join(cases[c][v]["file"] + "\n" for c, v in order))
+    cargo("run", "--release", "-q", "-p", "pkt-sbml", "--example", "levels_dump", "--", str(out / "w.list"), str(out))
+    files = []
+    for r in [json.loads(x) for x in (out / "manifest.jsonl").read_text().splitlines()]:
+        if r.get("l1v1") is not True:
+            continue
+        case, source = order[r["n"]][0], Path(r["file"])
+        file = target / f"{case}-sbml-l1v1.xml"
+        file.write_text((out / f"{r['n']}.l1v1.xml").read_text())
+        (target / f"{case}-settings.txt").write_text(source.with_name(f"{case}-settings.txt").read_text())
+        files.append(str(file))
+    return files
+
+
+def l1v1_files(tree: str) -> list[str]:
+    out = []
+    for f in sorted(glob.glob(f"{tree}/src/**/*.xml", recursive=True)):
+        tag = re.search(r"<sbml\b[^>]*>", Path(f).read_text(errors="replace")[:6000])
+        if tag and all(re.search(rf"\b{k}\s*=\s*[\"']1[\"']", tag[0]) for k in ("level", "version")):
+            out.append(f)
+    return out
+
+
+def compare_read(records: list[dict], jobs: int) -> tuple[dict, list[tuple[dict, dict]]]:
+    """N on every record read: the counts, and each compared record with its result."""
+    todo = [r for r in records if r["read"] and "write_error" not in r]
+    with ThreadPoolExecutor(jobs) as pool:
+        results = list(pool.map(simulate_job, [(str(r["dump"] / f"{r['n']}.written.xml"), r["file"]) for r in todo]))
+    summary = {"files": len(records), "read": sum(r["read"] for r in records),
+               "not_writable": sum("write_error" in r for r in records), "compared": len(todo),
+               "results": dict(collections.Counter(x["n"] for x in results)),
+               "worst_fraction_of_limit": max((x.get("n_worst", 0.0) for x in results), default=0.0)}
+    return summary, list(zip(todo, results))
+
+
+def across_versions(cases: dict[str, dict[str, dict]], low: str) -> tuple[dict, list[dict]]:
+    """Every two read files of a case, one of them of level ``low``: counts per pair of versions, and per case the
+    differences (their cause, the parts, the pairs with them)."""
+    pairs: dict[str, collections.Counter] = collections.defaultdict(collections.Counter)
+    differs: dict[tuple, list[str]] = collections.defaultdict(list)
+    for case, vs in sorted(cases.items()):
+        read = {v: json.loads((r["dump"] / f"{r['n']}.core.json").read_text()) for v, r in sorted(vs.items()) if r["read"]}
+        for a, b in itertools.combinations(sorted(read), 2):
+            if not (a.startswith(low) or b.startswith(low)):
+                continue
+            x, y = read[a], read[b]
+            count = pairs[f"{a}~{b}"]
+            if {k: v for k, v in x.items() if k != "source"} == {k: v for k, v in y.items() if k != "source"}:
+                count["identical"] += 1
+            elif canonical(x) == canonical(y):
+                count["equal_up_to_order"] += 1
+            else:
+                count["differ"] += 1
+                x, y = canonical(x), canonical(y)
+                parts = tuple(sorted(k for k in x.keys() | y.keys() if x.get(k) != y.get(k)))
+                differs[case, cause(x, y, a), parts].append(f"{a}~{b}")
+    total = sum(pairs.values(), collections.Counter())
+    listed = [{"case": c, "cause": w, "parts": list(p), "pairs": v} for (c, w, p), v in sorted(differs.items())]
+    by_cause = collections.Counter()
+    for x in listed:
+        by_cause[x["cause"]] += len(x["pairs"])
+    return ({"pairs_compared": sum(total.values()), **total, "differ_by_cause": dict(by_cause.most_common()),
+             "by_pair": {k: dict(v) for k, v in sorted(pairs.items())}}, listed)
+
+
 def reason_class(line: str) -> str:
     """An importer's refusal without the ids it names."""
     line = re.sub(r'"[^"]*"|\([^()]*\)', "_", line.removeprefix("pktcore-fit: "))
@@ -181,7 +278,8 @@ def main(argv=None) -> int:
     ap.add_argument("--e-baseline")
     ap.add_argument("--e-only", action="store_true")
     ap.add_argument("--jobs", type=int, default=6)
-    ap.add_argument("--level", choices=("1", "2"), default="2")
+    ap.add_argument("--level", choices=("1", "2", "3"), default="2")
+    ap.add_argument("--libsbml-tests")
     ap.add_argument("--out")
     args = ap.parse_args(argv)
     low = f"l{args.level}"
@@ -199,73 +297,62 @@ def main(argv=None) -> int:
     e = {"inputs": len(hashes), "baseline_inputs": len(before), "identical": before == hashes,
          "refused_before_and_after": sum(h.startswith("ERR[") for h in hashes), "changed": changed[:20]}
 
-    files = sorted(glob.glob(f"{args.suite}/*/*-sbml-l[{args.level}3]v*.xml"))
-    (work / "n.list").write_text("\n".join(files) + "\n")
-    dump = work / "dump"
-    cargo("run", "--release", "-q", "-p", "pkt-sbml", "--example", "l2_dump", "--", str(work / "n.list"), str(dump))
-    records = [json.loads(x) for x in (dump / "manifest.jsonl").read_text().splitlines()]
+    files = sorted(glob.glob(f"{args.suite}/*/*-sbml-l*.xml"))
     cases: dict[str, dict[str, dict]] = collections.defaultdict(dict)
-    for r in records:
-        case, version = re.match(r"(.*)-sbml-(l\dv\d)\.xml", Path(r["file"]).name).groups()
-        r["read"] = not ("feature" in r or "invalid" in r)
-        cases[case][version] = r
 
-    l2 = [(c, v, r) for c, vs in sorted(cases.items()) for v, r in sorted(vs.items()) if v.startswith(low)]
+    def add(records):
+        for r in records:
+            case, version = re.match(r"(.*)-sbml-(l\dv\d)\.xml", Path(r["file"]).name).groups()
+            cases[case][version] = r
 
-    def refusal(r):
-        return r.get("feature") or "invalid: " + re.sub(r"'[^']*'|\b(reaction|rule|assignment|event) \S+", "_", r["invalid"])
+    def named(r):
+        return Path(r["file"]).name.removesuffix(".xml").replace("-sbml-", " ")
 
-    features = collections.Counter(refusal(r) for _, _, r in l2 if not r["read"])
-    by_version = {v: {"files": sum(x == v for _, x, _ in l2), "read": sum(x == v and r["read"] for _, x, r in l2),
+    add(dump_files(files, work / "dump"))
+    here = [(c, v, r) for c, vs in sorted(cases.items()) for v, r in sorted(vs.items()) if v.startswith(low)]
+
+    features = collections.Counter(refusal(r) for _, _, r in here if not r["read"])
+    by_version = {v: {"files": sum(x == v for _, x, _ in here), "read": sum(x == v and r["read"] for _, x, r in here),
                       "refused_by_feature": dict(collections.Counter(
-                          refusal(r) for _, x, r in l2 if x == v and not r["read"]).most_common())}
-                  for v in sorted({v for _, v, _ in l2})}
-    l2_cases = sorted({c for c, _, _ in l2})
-    read_cases = sorted({c for c, _, r in l2 if r["read"]})
+                          refusal(r) for _, x, r in here if x == v and not r["read"]).most_common())}
+                  for v in sorted({v for _, v, _ in here})}
+    here_cases = sorted({c for c, _, _ in here})
+    read_cases = sorted({c for c, _, r in here if r["read"]})
 
-    jobs = [(c, v, r) for c, v, r in l2 if r["read"] and "write_error" not in r]
-    with ThreadPoolExecutor(args.jobs) as pool:
-        results = list(pool.map(simulate_job, [(str(dump / f"{r['n']}.written.xml"), r["file"]) for _, _, r in jobs]))
-    n_count = collections.Counter(x["n"] for x in results)
-    worst = max((x.get("n_worst", 0.0), f"{c} {v}") for (c, v, _), x in zip(jobs, results))
-    not_passed = [{"case": c, "version": v, "n": x["n"]}
-                  for (c, v, _), x in zip(jobs, results) if x["n"] != "pass"]
+    n_summary, compared = compare_read([r for _, _, r in here], args.jobs)
+    results = [x for _, x in compared]
+    worst = max(((x.get("n_worst", 0.0), named(r)) for r, x in compared), default=(0.0, ""))
+    not_passed = [{"file": named(r), "n": x["n"]} for r, x in compared if x["n"] != "pass"]
+    not_writable = [named(r) for _, _, r in here if "write_error" in r]
 
-    core = lambda r: json.loads((dump / f"{r['n']}.core.json").read_text())  # noqa: E731
-    same = collections.Counter()
-    differs, one_level_only = [], []
-    for c, vs in sorted(cases.items()):
-        three = [r for v, r in sorted(vs.items(), reverse=True) if v.startswith("l3")]
-        for v, r in sorted(vs.items()):
-            if not v.startswith(low) or not three:
-                continue
-            l3r = next((x for x in three if x["read"]), None)
-            if r["read"] and l3r:
-                a, b = core(r), core(l3r)
-                if {k: x for k, x in a.items() if k != "source"} == {k: x for k, x in b.items() if k != "source"}:
-                    same["identical"] += 1
-                elif canonical(a) == canonical(b):
-                    same["equal_up_to_order"] += 1
-                else:
-                    same["differ"] += 1
-                    a, b = canonical(a), canonical(b)
-                    differs.append({"case": c, "version": v, "cause": cause(a, b, v),
-                                    "parts": sorted(k for k in a.keys() | b.keys() if a.get(k) != b.get(k))})
-            elif r["read"] or l3r:
-                side = f"{low}_only" if r["read"] else "l3_only"
-                same[side] += 1
-                one_level_only.append({"case": c, "version": v, "read": side,
-                                       "other_refused": refusal(three[0] if r["read"] else r)})
+    extra = {}
+    if low == "l1":
+        generated = dump_files(generated_l1v1(cases, work), work / "l1v1-dump")
+        add(generated)
+        inputs = [("l1v1_written_by_this_writer", generated, named)]
+        if args.libsbml_tests:
+            tree = args.libsbml_tests
+            inputs.append(("l1v1_of_libsbml_tests", dump_files(l1v1_files(tree), work / "libsbml-dump"),
+                           lambda r: Path(r["file"]).name))
+        for name, records, ident in inputs:
+            counts, pairs = compare_read(records, args.jobs)
+            refused = collections.Counter(refusal(r) for r in records if not r["read"])
+            extra[name] = {**counts, "refused_by_feature": dict(refused.most_common())}
+            results += [x for _, x in pairs]
+            not_passed += [{"file": ident(r), "n": x["n"]} for r, x in pairs if x["n"] != "pass"]
+            not_writable += [ident(r) for r in records if "write_error" in r]
+
+    across, differs = across_versions(cases, low)
 
     summary = {
         "E": e,
-        "level": int(args.level), "files": len(l2), "cases": len(l2_cases),
-        "files_read": sum(r["read"] for _, _, r in l2), "cases_read": len(read_cases),
-        "files_not_writable": [f"{c} {v}" for c, v, r in l2 if "write_error" in r],
+        "level": int(args.level), "files": len(here), "cases": len(here_cases),
+        "files_read": sum(r["read"] for _, _, r in here), "cases_read": len(read_cases),
+        "files_not_writable": not_writable,
         "refused_files_by_feature": dict(features.most_common()), "by_version": by_version,
-        "N": {"compared": len(jobs), "results": dict(n_count), "worst_fraction_of_limit": worst[0], "worst_at": worst[1]},
-        "against_L3": {**same, "differ_by_cause": dict(collections.Counter(x["cause"] for x in differs)), "one_level_only_refusals": dict(collections.Counter(
-            f"{x['read']}: {x['other_refused']}" for x in one_level_only).most_common())},
+        "N": {**n_summary, "worst_at": worst[1]},
+        **extra,
+        "across_versions": across,
     }
     if args.benchmarks:
         b = benchmarks_import(args.benchmarks, work, Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")))
@@ -274,8 +361,8 @@ def main(argv=None) -> int:
             "l2_problems": sum(x["sbml_level"] == "2" for x in b.values()),
             "l2_imported": sum(x["imported"] for x in b.values() if x["sbml_level"] == "2"), "by_problem": b}
     Path(args.out).write_text(json.dumps(
-        {"command": f"gates/sbml_reader.py --level {args.level}", "rule": {"rtol": 1e-6, "atol": 1e-10}, "summary": summary,
-         "n_not_passed": not_passed, "differ_from_l3": differs, "one_level_only": one_level_only}, indent=1) + "\n")
+        {"command": f"gates/sbml_reader.py --level {args.level}" + (" --libsbml-tests <libSBML>" if args.libsbml_tests else ""), "rule": {"rtol": 1e-6, "atol": 1e-10}, "summary": summary,
+         "n_not_passed": not_passed, "differ_across_versions": differs}, indent=1) + "\n")
     brief = {k: v for k, v in summary.items() if k != "benchmarks_v1"}
     print(json.dumps(brief, indent=1))
     ok = e["identical"] and not any(x["n"] == "fail" for x in results) and not summary["files_not_writable"]
