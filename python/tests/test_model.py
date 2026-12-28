@@ -268,7 +268,14 @@ def test_from_sbml_extras():
     with pytest.raises(_core.InvalidError):
         Model.from_sbml("<sbml")
     with pytest.raises(_core.UnsupportedError):
-        Model.from_sbml('<sbml xmlns="http://www.sbml.org/sbml/level2" level="2" version="4"><model/></sbml>')
+        # a valid Level 2 Version 4 document with a feature the core refuses by name (an algebraic rule)
+        Model.from_sbml(
+            '<sbml xmlns="http://www.sbml.org/sbml/level2/version4" level="2" version="4"><model>'
+            '<listOfParameters><parameter id="a" value="1" constant="false"/></listOfParameters>'
+            '<listOfRules><algebraicRule><math xmlns="http://www.w3.org/1998/Math/MathML">'
+            '<apply><minus/><ci>a</ci><cn>1</cn></apply></math></algebraicRule></listOfRules>'
+            '</model></sbml>'
+        )
 
 
 def test_step_control(cli, tmp_path):

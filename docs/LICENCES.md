@@ -217,6 +217,17 @@ models, upstream's docs and CI. Changes for the core are marked `pkt-bif:` in th
 documentation (`src/lib.rs`). Its dependencies are faer 0.24 and serde_json, both listed above (upstream's
 serde_json `preserve_order` feature is not enabled, so indexmap is not added by it).
 
+## Reports: `pkt-report`
+
+The renderers add `unicode-normalization` 0.1 ((MIT OR Apache-2.0) AND Unicode-3.0), with `tinyvec` (Zlib OR
+Apache-2.0 OR MIT) and `tinyvec_macros` (MIT OR Apache-2.0 OR Zlib), and use `unicode-ident` (listed above).
+
+No Typst compiler and no fonts are bundled: the Typst crates compile in data under GPL-2.0-or-later (Slovak
+hyphenation patterns), MPL and LPPL (other patterns) and CC BY-SA 3.0 (citation styles) which no feature removes
+(owner decision 2026-12-28). `compile_pdf` runs a Typst the user installed (the `typst` Python package, Apache-2.0,
+or a `typst` executable); it is not a dependency of the package. `gates/r1_report.py` scans the built wheel for the
+texts of those licences.
+
 ## Adapted from sbmlsim / sbmlsim-core
 
 sbmlsim 0.84.0 declares `MIT AND CC-BY-SA-3.0` (the code is MIT; CC-BY-SA covers a bundled citation style).
@@ -230,6 +241,8 @@ phoskintime-core could choose otherwise.
 
 | phoskintime-core | what | origin (project, version, module:function, licence) | kind | contract or free |
 |---|---|---|---|---|
+| `crates/pkt-report` `latex.rs`, `typst_source.rs`, `render.rs` | the LaTeX and Typst text of a report, the escape tables, the label errors; byte for byte | sbmlsim 0.84.0 `report/render.py` (MIT) | behaviour matched (read from source; the symbol tables and templates reproduced) | contract (R1) |
+| `python/phoskintime_core/report` | the document model's classes, fields and checks, the renderers' names | sbmlsim 0.84.0 `report/document.py`, `report/render.py` (MIT) | behaviour matched (interface, read from source); message text copied verbatim | contract (R1) |
 | `crates/pkt-problem/src/problem.rs` `terms` | correlated priors: whitened rows `L⁻¹ z` after the independent rows | sbmlsim 0.84.0 `fit/priors.py:JointPrior`, `_Correlated.whitened` (MIT); Gaussian copula, a textbook method | behaviour matched | contract (G2, pooled `fixed_tau` export) |
 | `crates/pkt-problem/src/problem.rs` `correlation` | refusals of a correlation (normal priors, \|ρ\| < 1, positive definite) | sbmlsim 0.84.0 `fit/priors.py:_correlated_term` (MIT) | behaviour matched | free |
 | `python/phoskintime_core/petab_import.py` | `prior_correlation` pairs `[a, b, ρ]` of `prior_correlation.json` | written by PhosKinTime for sbmlsim 0.84.0 `prior_correlation` (MIT) | behaviour matched (data format) | contract |

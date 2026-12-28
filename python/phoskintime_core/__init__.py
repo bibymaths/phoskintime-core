@@ -25,7 +25,7 @@ def __getattr__(name: str):
         from . import _core  # noqa: PLC0415
 
         return getattr(_core, name)
-    if name in ("backend", "_core"):
+    if name in ("backend", "report", "_core"):
         import importlib  # noqa: PLC0415
 
         return importlib.import_module(f"{__name__}.{name}")

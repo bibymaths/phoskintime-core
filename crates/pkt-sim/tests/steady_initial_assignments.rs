@@ -172,13 +172,27 @@ fn sensitivities_of_the_settled_rest_state() {
 
 #[test]
 fn a_rest_state_that_does_not_settle_is_refused() {
-    // p = 200: the iteration contracts by 200/201 per solve; from A = 20 toward kin/k = 1.5 it is still far after 50
-    let c = ia_rest_p(20.0, 200.0);
+    // x0 := A, A' = x0 + 1 - A: every solve rests at A = x0 + 1, one above the last, so no rest state is that of its
+    // own initial assignments (and the combined system's matrix is singular)
+    let c = Compiled::from_json(
+        r#"{"format":"phoskintime-core-model/1","id":"ian","source":{"sbml_sha256":"0"},
+        "constants":[{"id":"x0","value":0.0}],"discrete":[],"states":[{"id":"A","initial":20.0}],"assignments":[],
+        "initial_assignments":[{"target":"x0","math":"A"}],
+        "reactions":[{"id":"r","rate":["-",["+","x0",1.0],"A"],"stoichiometry":[["A",1]]}],
+        "rate_rules":[],"events":[],"observables":[],"breakpoints":[],
+        "steady_state":{"t_hold":0.0,"tol":1e-8}}"#,
+    )
+    .unwrap();
     let a = c.reg_of("A").unwrap();
     let e = c.simulate::<1>(None, &TIMES, &[a], &opts(Method::KenCarp5)).unwrap_err();
     assert!(format!("{e:?}").contains("did not settle in 50 solves"), "{e:?}");
-    // p = 1 settles
-    assert!(ia_rest_p(20.0, 1.0).simulate::<1>(None, &TIMES, &[a], &opts(Method::KenCarp5)).is_ok());
+    // a contraction of 200/201 per solve, far from settled after 50 plain solves: rests at kin / k
+    for p in [1.0, 200.0] {
+        let c = ia_rest_p(20.0, p);
+        let a = c.reg_of("A").unwrap();
+        let r = c.simulate::<1>(None, &TIMES, &[a], &opts(Method::KenCarp5)).unwrap();
+        assert!(r.values.iter().all(|v| (v[0][0] - 1.5).abs() <= 1e-9), "p {p}: {:?}", r.values);
+    }
 }
 
 // ---- review cases (706ceaf): stiff blocks, t0 events, acceptance, discrete targets, decaying tangents ----
