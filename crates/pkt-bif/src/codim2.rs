@@ -202,6 +202,14 @@ impl<P: BifurcationProblem> BorderedFunctional<P> {
         self.evaluate(u, lambda)?;
         let mut a = Matrix::zeros(self.n, self.n);
         let mut gl = vec![0.0; lambda.len()];
+        // pkt-bif: dA/dlambda_m exact where the problem's is.
+        if self.problem.exact_derivatives() {
+            for m in 0..lambda.len() {
+                self.problem.jacobian_parameter_derivative(u, lambda, m, &mut a);
+                gl[m] = -dot(&self.psi, &a.mul_vec(&self.phi));
+            }
+            return Ok(gl);
+        }
         let mut l = lambda.to_vec();
         for m in 0..lambda.len() {
             let h = step_for(lambda[m], self.relative_step);
@@ -838,9 +846,27 @@ impl<P: BifurcationProblem> BialternateFunctional<P> {
         -dot(&self.psi, &bialternate(&da).mul_vec(&self.phi))
     }
 
+    /// pkt-bif: -psi^T (dM/dx) phi from an exact dA/dx.
+    fn contracted_exact(&self, da: &Matrix) -> f64 {
+        -dot(&self.psi, &bialternate(da).mul_vec(&self.phi))
+    }
+
     /// dh/du by the identity.
     pub fn gradient_u(&mut self, u: &[f64], lambda: &[f64]) -> Result<Vec<f64>, SolveStatus> {
         self.evaluate(u, lambda)?;
+        // pkt-bif: dA/du_j = D(F_u)[e_j] exact where the problem's is.
+        if self.problem.exact_derivatives() {
+            let mut da = Matrix::zeros(self.n, self.n);
+            let mut e = vec![0.0; self.n];
+            let mut hu = vec![0.0; self.n];
+            for j in 0..self.n {
+                e[j] = 1.0;
+                self.problem.jacobian_directional_derivative(u, lambda, &e, &mut da);
+                e[j] = 0.0;
+                hu[j] = self.contracted_exact(&da);
+            }
+            return Ok(hu);
+        }
         let (mut ap, mut am) = (Matrix::zeros(self.n, self.n), Matrix::zeros(self.n, self.n));
         let mut x = u.to_vec();
         let mut hu = vec![0.0; self.n];
@@ -859,6 +885,16 @@ impl<P: BifurcationProblem> BialternateFunctional<P> {
     /// dh/dlambda by the identity.
     pub fn gradient_lambda(&mut self, u: &[f64], lambda: &[f64]) -> Result<Vec<f64>, SolveStatus> {
         self.evaluate(u, lambda)?;
+        // pkt-bif: dA/dlambda_k exact where the problem's is.
+        if self.problem.exact_derivatives() {
+            let mut da = Matrix::zeros(self.n, self.n);
+            let mut hl = vec![0.0; lambda.len()];
+            for k in 0..lambda.len() {
+                self.problem.jacobian_parameter_derivative(u, lambda, k, &mut da);
+                hl[k] = self.contracted_exact(&da);
+            }
+            return Ok(hl);
+        }
         let (mut ap, mut am) = (Matrix::zeros(self.n, self.n), Matrix::zeros(self.n, self.n));
         let mut l = lambda.to_vec();
         let mut hl = vec![0.0; lambda.len()];

@@ -50,6 +50,30 @@ pub trait BifurcationProblem {
         fd_jacobian_parameter_derivative(self, u, lambda, k, out);
     }
 
+    /// pkt-bif: true when the overrides of
+    /// [`parameter_derivative`](BifurcationProblem::parameter_derivative),
+    /// [`jacobian_directional_derivative`](BifurcationProblem::jacobian_directional_derivative) and
+    /// [`jacobian_parameter_derivative`](BifurcationProblem::jacobian_parameter_derivative) are exact (the core's
+    /// models: nested tangents of their tapes). The defining systems of the fold and Hopf curves then take
+    /// `dJ/du` and `dJ/dλ` from them instead of central differences of the Jacobian. Default false: the upstream
+    /// finite-difference paths, unchanged.
+    fn exact_derivatives(&self) -> bool {
+        false
+    }
+
+    /// pkt-bif: the exact second derivative `B(x, y) = D²F(u)[x, y]` into `out` (length n), returning true; false
+    /// (the default) when the problem has none, and the callers ([`crate::derivatives::FdDirectional`]) fall back
+    /// to upstream's five-point stencil.
+    fn second_derivative(&self, _u: &[f64], _lambda: &[f64], _x: &[f64], _y: &[f64], _out: &mut [f64]) -> bool {
+        false
+    }
+
+    /// pkt-bif: the exact third derivative `C(x, y, z) = D³F(u)[x, y, z]`, as
+    /// [`second_derivative`](BifurcationProblem::second_derivative).
+    fn third_derivative(&self, _u: &[f64], _lambda: &[f64], _x: &[f64], _y: &[f64], _z: &[f64], _out: &mut [f64]) -> bool {
+        false
+    }
+
     fn state_name(&self, i: usize) -> String {
         format!("u{i}")
     }
@@ -83,6 +107,15 @@ impl<T: BifurcationProblem + ?Sized> BifurcationProblem for &T {
     fn jacobian_parameter_derivative(&self, u: &[f64], lambda: &[f64], k: usize, out: &mut Matrix) {
         (**self).jacobian_parameter_derivative(u, lambda, k, out)
     }
+    fn exact_derivatives(&self) -> bool {
+        (**self).exact_derivatives()
+    }
+    fn second_derivative(&self, u: &[f64], lambda: &[f64], x: &[f64], y: &[f64], out: &mut [f64]) -> bool {
+        (**self).second_derivative(u, lambda, x, y, out)
+    }
+    fn third_derivative(&self, u: &[f64], lambda: &[f64], x: &[f64], y: &[f64], z: &[f64], out: &mut [f64]) -> bool {
+        (**self).third_derivative(u, lambda, x, y, z, out)
+    }
     fn state_name(&self, i: usize) -> String {
         (**self).state_name(i)
     }
@@ -112,6 +145,15 @@ impl<T: BifurcationProblem + ?Sized> BifurcationProblem for Box<T> {
     }
     fn jacobian_parameter_derivative(&self, u: &[f64], lambda: &[f64], k: usize, out: &mut Matrix) {
         (**self).jacobian_parameter_derivative(u, lambda, k, out)
+    }
+    fn exact_derivatives(&self) -> bool {
+        (**self).exact_derivatives()
+    }
+    fn second_derivative(&self, u: &[f64], lambda: &[f64], x: &[f64], y: &[f64], out: &mut [f64]) -> bool {
+        (**self).second_derivative(u, lambda, x, y, out)
+    }
+    fn third_derivative(&self, u: &[f64], lambda: &[f64], x: &[f64], y: &[f64], z: &[f64], out: &mut [f64]) -> bool {
+        (**self).third_derivative(u, lambda, x, y, z, out)
     }
     fn state_name(&self, i: usize) -> String {
         (**self).state_name(i)

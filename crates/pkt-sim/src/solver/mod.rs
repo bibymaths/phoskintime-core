@@ -350,6 +350,22 @@ impl LanePlans {
     }
 }
 
+/// The instructions of a one-lane evaluation ([`Compiled::eval_instructions`]).
+#[derive(Debug, Clone)]
+pub struct EvalInstructions<'a> {
+    /// the initial values and initial assignments (they write states, constants and discrete variables)
+    pub init: &'a [Ins],
+    /// the constant assignments
+    pub consts: &'a [Ins],
+    /// the time-varying assignments, then every block's rates and post assignments in block order
+    pub eval: &'a [Ins],
+    /// per state (state order), the register of its rate
+    pub rate_regs: Vec<u32>,
+    /// the discrete variables' registers and model values, in `discrete_ids` order
+    pub discrete_regs: &'a [u32],
+    pub discrete_default: &'a [f64],
+}
+
 /// A compiled model: registers, instruction tapes and blocks in topological order.
 #[derive(Debug, Clone)]
 pub struct Compiled {

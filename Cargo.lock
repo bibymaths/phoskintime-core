@@ -869,6 +869,7 @@ dependencies = [
  "pkt-kernels",
  "pkt-linalg",
  "pkt-model",
+ "pkt-sbml",
  "pkt-sim",
  "serde_json",
 ]

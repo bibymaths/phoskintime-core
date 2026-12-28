@@ -3,7 +3,8 @@
 //! Bifurcation analysis of ODE models for phoskintime-core (design: `docs/BIFURCATION_DESIGN.md`; checks:
 //! `ACCEPTANCE.md`, bifurcation bullets of 2026-12-28).
 //!
-//! **Derived code.** The modules below, except [`field`], are vendored from bifurcata-rs
+//! **Derived code.** The modules below, except [`core_model`] (and the pkt-bif modules listed after the upstream
+//! documentation), are vendored from bifurcata-rs
 //! (<https://github.com/sys-bio/bifurcata-rs>, commit `b30aa09`, MIT licence, notice in `LICENSE-bifurcata`), with
 //! its module layout kept; changes for the core are listed in `docs/LICENCES.md` and marked `pkt-bif:` in the source.
 //! bifurcata-rs is not on crates.io (git only), so it cannot be a dependency. The upstream crate documentation follows.
@@ -36,11 +37,11 @@ pub mod collocation;
 pub mod complex;
 pub mod condensation;
 pub mod continuation;
+pub mod core_model;
 pub mod cycle_codim2;
 pub mod derivatives;
 pub mod diagram;
 pub mod equilibrium;
-pub mod field;
 pub mod linalg;
 pub mod matrix;
 pub mod models;

@@ -55,6 +55,10 @@ pub struct FdDirectional<'a, P: BifurcationProblem + ?Sized> {
     /// The stencil's relative step. A model whose rate laws are themselves
     /// numerically differentiated may want it larger.
     pub relative_step: f64,
+    /// pkt-bif: use the problem's exact second and third derivatives where it
+    /// provides them ([`BifurcationProblem::second_derivative`]); default true.
+    /// False: upstream's finite differences always.
+    pub exact: bool,
 }
 
 /// The five-point stencil along a direction, applied to any vector function:
@@ -100,34 +104,70 @@ fn im(v: &[Complex]) -> Vec<f64> {
 
 impl<'a, P: BifurcationProblem + ?Sized> FdDirectional<'a, P> {
     pub fn new(problem: &'a P) -> Self {
-        Self { problem, relative_step: DEFAULT_RELATIVE_STEP }
+        Self { problem, relative_step: DEFAULT_RELATIVE_STEP, exact: true }
+    }
+
+    /// pkt-bif: the problem's exact `B(x, y)`, if it has one and `exact` is on.
+    fn exact_b(&self, u: &[f64], lambda: &[f64], x: &[f64], y: &[f64]) -> Option<Vec<f64>> {
+        if !self.exact {
+            return None;
+        }
+        let mut out = vec![0.0; self.problem.state_dim()];
+        self.problem.second_derivative(u, lambda, x, y, &mut out).then_some(out)
+    }
+
+    /// pkt-bif: the problem's exact `C(x, y, z)`, if it has one and `exact` is on.
+    fn exact_c(&self, u: &[f64], lambda: &[f64], x: &[f64], y: &[f64], z: &[f64]) -> Option<Vec<f64>> {
+        if !self.exact {
+            return None;
+        }
+        let mut out = vec![0.0; self.problem.state_dim()];
+        self.problem.third_derivative(u, lambda, x, y, z, &mut out).then_some(out)
     }
 
     /// `(D2(q), D3(q))` from one set of five residuals. Multilinear in q:
-    /// passing 2q scales them by 4 and 8.
+    /// passing 2q scales them by 4 and 8. pkt-bif: exact where the problem
+    /// provides both derivatives (and `exact` is on).
     pub fn d2_d3(&self, u: &[f64], lambda: &[f64], q: &[f64]) -> (Vec<f64>, Vec<f64>) {
+        if let (Some(b), Some(c)) = (self.exact_b(u, lambda, q, q), self.exact_c(u, lambda, q, q, q)) {
+            return (b, c);
+        }
         let n = self.problem.state_dim();
         stencil(&|x, r| self.problem.residual(x, lambda, r), n, u, q, self.relative_step)
     }
 
     pub fn d2(&self, u: &[f64], lambda: &[f64], q: &[f64]) -> Vec<f64> {
+        if let Some(b) = self.exact_b(u, lambda, q, q) {
+            return b;
+        }
         self.d2_d3(u, lambda, q).0
     }
 
     pub fn d3(&self, u: &[f64], lambda: &[f64], q: &[f64]) -> Vec<f64> {
+        if let Some(c) = self.exact_c(u, lambda, q, q, q) {
+            return c;
+        }
         self.d2_d3(u, lambda, q).1
     }
 
     /// `B(x, y)` by polarisation. With x = y = q the bracket is
-    /// D2(2q) − D2(0) = 4 D2(q), so B(q,q) = D2(q).
+    /// D2(2q) − D2(0) = 4 D2(q), so B(q,q) = D2(q). pkt-bif: the problem's
+    /// exact form where it has one.
     pub fn b(&self, u: &[f64], lambda: &[f64], x: &[f64], y: &[f64]) -> Vec<f64> {
+        if let Some(b) = self.exact_b(u, lambda, x, y) {
+            return b;
+        }
         let (plus, minus) = (self.d2(u, lambda, &add(x, y)), self.d2(u, lambda, &sub(x, y)));
         plus.iter().zip(&minus).map(|(p, m)| 0.25 * (p - m)).collect()
     }
 
     /// `C(x, y, z)` by polarisation. With x = y = z = q the bracket is
-    /// D3(3q) − 2 D3(q) + D3(−q) = 24 D3(q), so C(q,q,q) = D3(q).
+    /// D3(3q) − 2 D3(q) + D3(−q) = 24 D3(q), so C(q,q,q) = D3(q). pkt-bif: the
+    /// problem's exact form where it has one.
     pub fn c(&self, u: &[f64], lambda: &[f64], x: &[f64], y: &[f64], z: &[f64]) -> Vec<f64> {
+        if let Some(c) = self.exact_c(u, lambda, x, y, z) {
+            return c;
+        }
         let xy = add(x, y);
         let x_y = sub(x, y);
         let f1 = self.d3(u, lambda, &add(&xy, z));
