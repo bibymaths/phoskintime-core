@@ -45,6 +45,7 @@
 //! with their codimension-2 points, cusp and Bogdanov-Takens normal forms, and
 //! switching between the curves ([`codim2`], [`run::CurveRun`]; M4).
 
+pub mod api;
 pub mod bialternate;
 pub mod bordered;
 pub mod branch_switch;

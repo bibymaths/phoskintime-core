@@ -205,11 +205,13 @@ pub struct EventOptions {
     pub tol: f64,
     /// Newton iterations of the crossing location (default 50).
     pub max_iter: usize,
+    /// Switch branches at branch points in each regime (bifurcata's `run_switching`; default false).
+    pub switching: bool,
 }
 
 impl Default for EventOptions {
     fn default() -> Self {
-        EventOptions { follow: true, max_regimes: 8, tol: 1e-13, max_iter: 50 }
+        EventOptions { follow: true, max_regimes: 8, tol: 1e-13, max_iter: 50, switching: false }
     }
 }
 
@@ -318,7 +320,7 @@ pub fn continue_with_events(model: &CoreModel, layer: &EventLayer, lambda0: &[f6
             direction,
             options: options.clone(),
         };
-        let result = er.run().map_err(|e| format!("continuation in regime {regime:?}: {}", e.detail))?;
+        let result = if ev.switching { er.run_switching() } else { er.run() }.map_err(|e| format!("continuation in regime {regime:?}: {}", e.detail))?;
         let bi = run.branches.len();
         let mut found = Vec::new();
         for branch in &result.branches {

@@ -879,6 +879,7 @@ name = "pkt-cli"
 version = "0.1.0"
 dependencies = [
  "phoskintime-core",
+ "pkt-bif",
  "pkt-sbml",
  "serde_json",
 ]

@@ -72,6 +72,7 @@
 use pyo3::prelude::*;
 
 pub mod api;
+mod bif;
 mod common;
 mod fit;
 mod gsa;
@@ -99,5 +100,6 @@ fn core_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     profile::register(m)?;
     laplace::register(m)?;
     gsa::register(m)?;
+    bif::register(m)?;
     Ok(())
 }
