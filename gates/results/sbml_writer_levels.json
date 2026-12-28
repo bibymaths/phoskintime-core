@@ -1,0 +1,247 @@
+{
+ "command": "gates/sbml_writer_levels.py",
+ "rule": {
+  "rtol": 1e-06,
+  "atol": 1e-10
+ },
+ "summary": {
+  "l1v1": {
+   "models": 820,
+   "written": 419,
+   "with_libsbml_errors": 0,
+   "N": {
+    "pass_core": 419
+   },
+   "worst_fraction_of_limit": {
+    "pass_core": [
+     0.00010410948344166337,
+     "00225"
+    ]
+   },
+   "refused_by_feature": {
+    "events in SBML Level 1 Version 1": 125,
+    "initial assignments in SBML Level 1 Version 1": 105,
+    "a model without compartment, species and reaction in SBML Level 1 Version 1": 66,
+    "a reaction that changes no species in SBML Level 1 Version 1": 46,
+    "the model time in a Level 1 formula": 29,
+    "'piecewise' in a Level 1 formula": 18,
+    "an initial concentration that no initialAmount gives exactly in SBML Level 1 Version 1": 5,
+    "a nested or one-argument '*' in a Level 1 formula": 3,
+    "variables changed only by events in SBML Level 1 Version 1": 3,
+    "'max' in a Level 1 formula": 1
+   }
+  },
+  "l1v2": {
+   "models": 820,
+   "written": 460,
+   "with_libsbml_errors": 0,
+   "N": {
+    "pass_core": 460
+   },
+   "worst_fraction_of_limit": {
+    "pass_core": [
+     0.00010410948344166337,
+     "00225"
+    ]
+   },
+   "refused_by_feature": {
+    "events in SBML Level 1 Version 2": 125,
+    "initial assignments in SBML Level 1 Version 2": 105,
+    "a reaction that changes no species in SBML Level 1 Version 2": 46,
+    "the model time in a Level 1 formula": 33,
+    "a model without a compartment in SBML Level 1 Version 2": 21,
+    "'piecewise' in a Level 1 formula": 18,
+    "an initial concentration that no initialAmount gives exactly in SBML Level 1 Version 2": 5,
+    "a nested or one-argument '*' in a Level 1 formula": 3,
+    "variables changed only by events in SBML Level 1 Version 2": 3,
+    "'max' in a Level 1 formula": 1
+   }
+  },
+  "l2v1": {
+   "models": 820,
+   "written": 644,
+   "with_libsbml_errors": 0,
+   "N": {
+    "pass_core": 547,
+    "pass_source": 97
+   },
+   "worst_fraction_of_limit": {
+    "pass_core": [
+     0.00010410948344166337,
+     "01013"
+    ],
+    "pass_source": [
+     2.530000784193544e-06,
+     "00689"
+    ]
+   },
+   "refused_by_feature": {
+    "initial assignments in SBML Level 2 Version 1": 148,
+    "a reaction that changes no species in SBML Level 2 Version 1": 13,
+    "an event trigger that may fire at the start in SBML Level 2 Version 1": 10,
+    "MathML <max> (Level 3 Version 2)": 2,
+    "a non-persistent event trigger in SBML Level 2 Version 1": 1,
+    "an event without assignments in SBML Level 2 Version 1": 1,
+    "MathML <min> (Level 3 Version 2)": 1
+   }
+  },
+  "l2v2": {
+   "models": 820,
+   "written": 740,
+   "with_libsbml_errors": 0,
+   "N": {
+    "pass_core": 634,
+    "pass_source": 106
+   },
+   "worst_fraction_of_limit": {
+    "pass_core": [
+     0.00010410948344166337,
+     "01013"
+    ],
+    "pass_source": [
+     2.530000784193544e-06,
+     "00689"
+    ]
+   },
+   "refused_by_feature": {
+    "a reaction that changes no species in SBML Level 2 Version 2": 46,
+    "Boolean and numeric values mixed in SBML Level 2 Version 2": 15,
+    "an event trigger that may fire at the start in SBML Level 2 Version 2": 12,
+    "MathML <max> (Level 3 Version 2)": 3,
+    "MathML <min> (Level 3 Version 2)": 2,
+    "a non-persistent event trigger in SBML Level 2 Version 2": 1,
+    "an event without assignments in SBML Level 2 Version 2": 1
+   }
+  },
+  "l2v3": {
+   "models": 820,
+   "written": 740,
+   "with_libsbml_errors": 0,
+   "N": {
+    "pass_core": 634,
+    "pass_source": 106
+   },
+   "worst_fraction_of_limit": {
+    "pass_core": [
+     0.00010410948344166337,
+     "01013"
+    ],
+    "pass_source": [
+     2.530000784193544e-06,
+     "00689"
+    ]
+   },
+   "refused_by_feature": {
+    "a reaction that changes no species in SBML Level 2 Version 3": 46,
+    "Boolean and numeric values mixed in SBML Level 2 Version 3": 15,
+    "an event trigger that may fire at the start in SBML Level 2 Version 3": 12,
+    "MathML <max> (Level 3 Version 2)": 3,
+    "MathML <min> (Level 3 Version 2)": 2,
+    "a non-persistent event trigger in SBML Level 2 Version 3": 1,
+    "an event without assignments in SBML Level 2 Version 3": 1
+   }
+  },
+  "l2v4": {
+   "models": 820,
+   "written": 740,
+   "with_libsbml_errors": 0,
+   "N": {
+    "pass_core": 634,
+    "pass_source": 106
+   },
+   "worst_fraction_of_limit": {
+    "pass_core": [
+     0.00010410948344166337,
+     "01013"
+    ],
+    "pass_source": [
+     2.530000784193544e-06,
+     "00689"
+    ]
+   },
+   "refused_by_feature": {
+    "a reaction that changes no species in SBML Level 2 Version 4": 46,
+    "Boolean and numeric values mixed in SBML Level 2 Version 4": 15,
+    "an event trigger that may fire at the start in SBML Level 2 Version 4": 12,
+    "MathML <max> (Level 3 Version 2)": 3,
+    "MathML <min> (Level 3 Version 2)": 2,
+    "a non-persistent event trigger in SBML Level 2 Version 4": 1,
+    "an event without assignments in SBML Level 2 Version 4": 1
+   }
+  },
+  "l2v5": {
+   "models": 820,
+   "written": 740,
+   "with_libsbml_errors": 0,
+   "N": {
+    "pass_core": 634,
+    "pass_source": 106
+   },
+   "worst_fraction_of_limit": {
+    "pass_core": [
+     0.00010410948344166337,
+     "01013"
+    ],
+    "pass_source": [
+     2.530000784193544e-06,
+     "00689"
+    ]
+   },
+   "refused_by_feature": {
+    "a reaction that changes no species in SBML Level 2 Version 5": 46,
+    "Boolean and numeric values mixed in SBML Level 2 Version 5": 15,
+    "an event trigger that may fire at the start in SBML Level 2 Version 5": 12,
+    "MathML <max> (Level 3 Version 2)": 3,
+    "MathML <min> (Level 3 Version 2)": 2,
+    "a non-persistent event trigger in SBML Level 2 Version 5": 1,
+    "an event without assignments in SBML Level 2 Version 5": 1
+   }
+  },
+  "l3v1": {
+   "models": 820,
+   "written": 754,
+   "with_libsbml_errors": 0,
+   "N": {
+    "pass_core": 636,
+    "pass_source": 118
+   },
+   "worst_fraction_of_limit": {
+    "pass_core": [
+     0.00010410948344166337,
+     "01013"
+    ],
+    "pass_source": [
+     2.530000784193544e-06,
+     "00689"
+    ]
+   },
+   "refused_by_feature": {
+    "a reaction that changes no species in SBML Level 3 Version 1": 46,
+    "Boolean and numeric values mixed in SBML Level 3 Version 1": 15,
+    "MathML <max> (Level 3 Version 2)": 3,
+    "MathML <min> (Level 3 Version 2)": 2
+   }
+  },
+  "l3v2": {
+   "models": 820,
+   "written": 820,
+   "with_libsbml_errors": 0,
+   "N": {
+    "pass_core": 700,
+    "pass_source": 120
+   },
+   "worst_fraction_of_limit": {
+    "pass_core": [
+     0.00010410948344166337,
+     "01013"
+    ],
+    "pass_source": [
+     5.7526237542835114e-06,
+     "model_a.xml"
+    ]
+   },
+   "refused_by_feature": {}
+  }
+ },
+ "not_passed": []
+}

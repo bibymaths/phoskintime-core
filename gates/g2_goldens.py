@@ -16,8 +16,13 @@ evaluates them: ``pktcore-run`` (trajectories, observables) and the probe of ``g
 ``Problem::evaluate``, ``Compiled::rhs`` / ``state_jacobian``), sdirk4.
 
 PhosKinTime's likelihood-mode terms are compared through the offset PhosKinTime states for its own export
-(``phoskintime_reference.json`` ``constant_offset``) and the priors' normalising constants of the core's objective
-(``crates/pkt-problem``): data = nll - prior part - offset, prior = prior_cost + Σ ln(sd √2π).
+(``phoskintime_reference.json`` ``constant_offset``) and the priors' constants of the core's objective
+(``crates/pkt-problem/src/prior.rs``, PEtab v1 as petab 0.11 has it; :func:`prior_constants`): data = nll -
+prior_cost - Σ ln(sd √2π) - Σ ln Z - Σ ln(b' - a') - ln det L - offset, with the truncation masses Z of the normal
+priors and the uniform intervals clipped to the bounds, estimated parameters only. PhosKinTime's prior term is the
+core's after subtracting the computed constant of that definition (ACCEPTANCE.md "Priors, one method"): prior =
+prior_cost + Σ ln(sd √2π) + ln det L (likelihood mode), plus the terms of fixed parameters' priors, which the core no
+longer counts. ``main`` checks the constants on an invented problem first (:func:`self_check`).
 
 A golden (or a part of one) the core has no counterpart for is listed with the reason; it is not a pass. A value that
 fails at the gate tolerance stays a fail; the core at rtol 1e-12 / atol 1e-14 is recorded beside it as a diagnosis only.
@@ -223,6 +228,100 @@ def repro_terms(stats: Stats, ref: dict, stored: dict) -> None:
             compare(stats.repro, f"breakdown.{k}", as_float(ref["breakdown"][k]), as_float(v))
 
 
+_ROWLESS = ("uniform",)  # a prior without a residual row (crates/pkt-problem/src/prior.rs), besides pSU on lin
+
+
+def _upper_tail(z: float) -> float:
+    return 0.5 * math.erfc(z / math.sqrt(2.0))
+
+
+def ln_mass_normal(mu: float, sd: float, lo: float, hi: float) -> float:
+    """ln Z, the mass of normal(mu, sd) in [lo, hi], from the tail away from the mean (as the core computes it)."""
+    a, b = (lo - mu) / sd, (hi - mu) / sd
+    if a >= 0.0:
+        return math.log(_upper_tail(a) - _upper_tail(b))
+    if b <= 0.0:
+        return math.log(_upper_tail(-b) - _upper_tail(-a))
+    return math.log1p(-(_upper_tail(-a) + _upper_tail(b)))
+
+
+def prior_constants(doc: dict) -> dict:
+    """The θ-independent prior terms of the core's nll beyond ``prior_cost`` (crates/pkt-problem/src/prior.rs), for
+    the priors this gate meets (on the linear value: ``normal``, ``parameterScaleNormal`` / ``parameterScaleUniform``
+    of a ``lin`` parameter, ``uniform``); another prior raises (its change-of-variables term is not a constant of
+    this form), as does a correlated block with a fixed member (the core conditions on it).
+
+    ``norm``: Σ ln(sd √2π), ``ln_z``: Σ ln Z (the truncation to the bounds), ``uniform``: Σ ln(min(b, ub) - max(a,
+    lb)), over the estimated parameters; ``fixed_quad`` and ``fixed_norm``: Σ ½ ((v - mu) / sd)² and Σ ln(sd √2π) of
+    the fixed parameters' normal priors at their nominal values (not in the core's objective; PhosKinTime's)."""
+    out = dict.fromkeys(("norm", "ln_z", "uniform", "fixed_quad", "fixed_norm"), 0.0)
+    estimated = {p["id"]: bool(p.get("estimate")) for p in doc["parameters"]}
+    for pair in doc.get("prior_correlation") or []:
+        if not all(estimated.get(str(i), False) for i in pair[:2]):
+            raise RuntimeError("prior_constants: a correlated prior on a fixed parameter (the core conditions on it)")
+    for p in doc["parameters"]:
+        pr = p.get("prior")
+        if pr is None:
+            continue
+        kind, scale = pr["type"], p["scale"]
+        linear = kind in ("normal", "uniform") or (kind.startswith("parameterScale") and scale == "lin")
+        if not linear or kind.endswith(("Laplace", "laplace")):
+            raise RuntimeError(f"prior_constants: a {kind} prior on the {scale} scale is not handled here")
+        first, second = (float(v) for v in pr["parameters"])
+        lb, ub = float(p["lower"]), float(p["upper"])
+        if kind.endswith(("Normal", "normal")):
+            norm = math.log(second * math.sqrt(2.0 * math.pi))
+            if p.get("estimate"):
+                out["norm"] += norm
+                out["ln_z"] += ln_mass_normal(first, second, lb, ub)
+            else:
+                out["fixed_norm"] += norm
+                out["fixed_quad"] += 0.5 * ((float(p["nominal"]) - first) / second) ** 2
+        elif p.get("estimate"):
+            out["uniform"] += math.log(min(second, ub) - max(first, lb))
+    return out
+
+
+def self_check(exe: Path, work: Path) -> dict:
+    """:func:`prior_constants` against the core on an invented problem without measurements, where nll - prior_cost
+    is the constant alone: normal priors (one wider than its bounds, one truncated hard, a correlated pair), a
+    uniform interval clipped by the bounds, a fixed parameter's prior (not counted), at the nominal values and at
+    another x. Raises if they differ by more than 1e-12 relative."""
+    model = {"format": "phoskintime-core-model/1", "id": "check", "source": {"invented": "gates/g2_goldens.py"},
+             "constants": [{"id": c, "value": 1.0} for c in "abcde"], "discrete": [],
+             "states": [{"id": "X", "initial": 1.0}], "assignments": [], "initial_assignments": [],
+             "reactions": [{"id": "r", "rate": ["*", "a", "X"], "stoichiometry": [["X", -1]]}],
+             "rate_rules": [], "events": [], "observables": [], "breakpoints": []}
+
+    def par(pid, scale, lo, hi, nominal, est, kind, a, b):
+        return {"id": pid, "scale": scale, "lower": lo, "upper": hi, "nominal": nominal, "estimate": est,
+                "prior": {"type": kind, "parameters": [a, b]}, "init_prior": None}
+
+    doc = {"format": "phoskintime-core-problem/1", "source": {"invented": "gates/g2_goldens.py"}, "model": model,
+           "parameters": [par("a", "lin", 0.0, 2.0, 0.4, True, "normal", 0.3, 0.5),
+                          par("b", "log", 0.01, 10.0, 1.2, True, "normal", 1.5, 0.7),
+                          par("c", "lin", 0.5, 2.0, 1.0, True, "uniform", 0.2, 3.0),
+                          par("d", "lin", 0.0, 5.0, 1.3, False, "normal", 1.0, 0.2),
+                          par("e", "lin", 3.0, 4.0, 3.5, True, "parameterScaleNormal", 0.0, 1.0)],
+           "measurements": [], "t0": 0.0, "prior_correlation": [["a", "b", 0.3]]}
+    path = work / "self_check_problem.json"
+    path.write_text(json.dumps(doc))
+    xfile = work / "self_check_x.json"
+    xfile.write_text(json.dumps({"a": 1.1, "b": 0.3, "c": 1.7, "e": 3.9}))
+    want = prior_constants(doc)
+    worst = 0.0
+    for x in ("-", xfile):
+        e = go.probe(exe, "eval", path, x, 1e-10, 1e-10)
+        if "error" in e:
+            raise RuntimeError(f"self check: {e['error']}")
+        const = want["norm"] + want["ln_z"] + want["uniform"] + e["log_det_l"]
+        got = num(e["nll"]) - num(e["prior_cost"])
+        worst = max(worst, abs(got - const) / max(abs(const), 1e-300))
+    if not worst <= 1e-12:
+        raise RuntimeError(f"self check: nll - prior_cost differs from the computed constant by {worst:.3e} relative")
+    return {"invented_problem": "5 parameters, 2 evaluations", "worst_rel": worst, "tolerance": 1e-12}
+
+
 class Core:
     def __init__(self, work: Path, probe: Path):
         self.work, self.probe, self.n = work, probe, 0
@@ -369,21 +468,15 @@ class Point:
                 half += math.log(s * math.sqrt(2.0 * math.pi))
                 rss[mod] = rss.get(mod, 0.0) + (r * s) ** 2
             by_mod[mod] = by_mod.get(mod, 0.0) + half
-        normal = uniform = 0.0
-        for p in self.doc["parameters"]:
-            pr = p.get("prior")
-            if pr is None:
-                continue
-            first, second = pr["parameters"]
-            if pr["type"].endswith(("Normal", "normal")):
-                normal += math.log(second * math.sqrt(2.0 * math.pi))
-            else:
-                uniform += math.log(second - first)
-        normal += e["log_det_l"]  # correlated priors (crates/pkt-problem: nll adds ln det L)
+        c = prior_constants(self.doc)
+        normal = c["norm"] + e["log_det_l"]  # correlated priors (crates/pkt-problem: nll adds ln det L)
         noise_prior = self.noise_prior(e)
-        prior = num(e["prior_cost"]) + (normal if prior_nll else 0.0)
+        # PhosKinTime's prior term: the core's without the truncation constants Σ ln Z, with the fixed parameters'
+        # priors (ACCEPTANCE.md "Priors, one method": the comparison after subtracting the computed constant)
+        prior = num(e["prior_cost"]) + c["fixed_quad"] + ((normal + c["fixed_norm"]) if prior_nll else 0.0)
         if noise_nll:
-            data = num(e["nll"]) - num(e["prior_cost"]) - normal - uniform - self.ref["constant_offset"]
+            data = (num(e["nll"]) - num(e["prior_cost"]) - normal - c["ln_z"] - c["uniform"]
+                    - self.ref["constant_offset"])
         else:
             data = num(e["data_cost"])
         out = {"objective": data + prior, "data_term": data, "prior_term": prior, "breakdown": dict(by_mod),
@@ -400,22 +493,29 @@ class Point:
     def noise_prior(self, e: dict) -> float | None:
         """PhosKinTime's ``noise_prior`` (``fit.noise.NoiseModel.neg_log_prior``, normalised whatever the prior's
         mode) from the core's prior rows of the parameters the noise formulas read: Σ ½ r² + ln(sd √(2π)). The
-        core's prior rows follow the data and scale rows, one per normal prior in table order (without a correlated
-        block; with one, or without such a parameter, None: the value is missing, not a pass)."""
+        core's prior rows follow the data and scale rows, one per estimated parameter's prior that has one, in table
+        order (crates/pkt-problem/src/prior.rs; without a correlated block; with one, or without such a parameter,
+        None: the value is missing, not a pass); a fixed parameter's normal prior (no row) at its nominal value."""
         from phoskintime_core.sbml_import import symbols
 
         read = set().union(*(symbols(o["noise"]) for o in self.doc["model"]["observables"]))
-        normal = [p for p in self.doc["parameters"]
-                  if (p.get("prior") or {}).get("type") in ("normal", "parameterScaleNormal")]
-        mine = [k for k, p in enumerate(normal) if p["id"] in read]
-        if not mine or self.doc.get("prior_correlation"):
+        with_row = [p for p in self.doc["parameters"] if p.get("estimate") and p.get("prior")
+                    and p["prior"]["type"] not in _ROWLESS
+                    and not (p["prior"]["type"] == "parameterScaleUniform" and p["scale"] == "lin")]
+        normal = ("normal", "parameterScaleNormal")
+        mine = [k for k, p in enumerate(with_row) if p["id"] in read and p["prior"]["type"] in normal]
+        fixed = [p for p in self.doc["parameters"] if not p.get("estimate") and p["id"] in read
+                 and (p.get("prior") or {}).get("type") in normal]
+        if not (mine or fixed) or self.doc.get("prior_correlation"):
             return None
         first = len(self.doc["measurements"]) + int(e["n_scale_rows"])
         rows = [num(r) for r in e["residuals"][first:]]
-        if len(rows) != len(normal):
-            raise RuntimeError("the core's prior rows are not one per normal prior")
-        return sum(0.5 * rows[k] ** 2 + math.log(normal[k]["prior"]["parameters"][1] * math.sqrt(2.0 * math.pi))
-                   for k in mine)
+        if len(rows) != len(with_row):
+            raise RuntimeError("the core's prior rows are not one per estimated parameter's prior with a row")
+        sd = lambda p: float(p["prior"]["parameters"][1])  # noqa: E731
+        return (sum(0.5 * rows[k] ** 2 + math.log(sd(with_row[k]) * math.sqrt(2.0 * math.pi)) for k in mine)
+                + sum(0.5 * ((float(p["nominal"]) - float(p["prior"]["parameters"][0])) / sd(p)) ** 2
+                      + math.log(sd(p) * math.sqrt(2.0 * math.pi)) for p in fixed))
 
 
 def add_terms(stats: Stats, got: dict, ref: dict | None, stored: dict,
@@ -964,6 +1064,8 @@ def main() -> int:
     work = Path(a.work).resolve()
     work.mkdir(parents=True, exist_ok=True)
     exe = go.build_probe(work)
+    check = self_check(exe, work)  # the priors' constants against the core (raises on a difference)
+    print("prior constants self check:", check, flush=True)
     cases = [c for c in CASES if a.only is None or c in a.only]
 
     def run(case):
@@ -1004,6 +1106,7 @@ def main() -> int:
            "core_binary_sha256": hashlib.sha256((ROOT / "target" / "release" / "pktcore-run").read_bytes()).hexdigest(),
            "goldens_the_rerun_does_not_reproduce (worst rel vs the stored file, 1e-6)": not_reproduced,
            "n_goldens_compared_with_the_rerun": len(reproduced),
+           "prior_constants_self_check": check,
            "counts": counts, "refused_by_feature (items)": features, "items": items}
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(go.scrub(out, work), indent=1) + "\n")
