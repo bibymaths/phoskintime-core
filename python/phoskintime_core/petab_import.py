@@ -7,9 +7,12 @@ prior formula is the PEtab one, translated; a PEtab feature the core does not im
 (``Unsupported``), never approximated.
 
 What the core's objective is (``crates/pkt-problem/src/problem.rs``): residuals ``(t(y) - t(h)) / sigma`` per measurement
-(``t`` the observable transformation), and ``(v - mu) / sd`` per normal objective prior; cost ``½ Σ r²``; the PEtab
-negative log-likelihood (posterior) adds ``Σ ln(sigma √(2π))`` (and the transformation's Jacobian) and the priors'
-normalising constants. A noise formula that reads estimated parameters or states is kept as it is: the core gives
+(``t`` the observable transformation), and the rows of the objective priors of the estimated parameters (every PEtab
+v1 type, as the ``petab`` library defines its density: truncated to the bounds, a density of the linear value;
+``crates/pkt-problem/src/prior.rs``); cost ``½ Σ r²``; the PEtab negative log-likelihood (posterior) adds
+``Σ ln(sigma √(2π))`` (and the transformation's Jacobian) and the priors' normalising constants. The importer computes
+none of it: it writes each prior's type and parameters as given (an empty list for a ``parameterScaleUniform`` prior
+without parameters, which then takes the bounds on the parameter's scale). A noise formula that reads estimated parameters or states is kept as it is: the core gives
 its measurements scale rows, so that the least-squares cost is that negative log-likelihood plus a constant.
 
 Placeholders (``observableParameter<k>_<id>``, ``noiseParameter<k>_<id>`` and the measurement table's
@@ -32,7 +35,8 @@ from .sbml_import import Expr, Unsupported, _substitute, from_sbml, read_documen
 FORMAT = "phoskintime-core-problem/1"
 
 #: objective prior types implemented by the core (others are refused)
-PRIORS = {"normal", "parameterScaleNormal", "uniform", "parameterScaleUniform"}
+PRIORS = {"normal", "laplace", "logNormal", "logLaplace", "uniform", "parameterScaleNormal", "parameterScaleLaplace",
+          "parameterScaleUniform"}
 SCALES = {"lin", "log", "log10"}
 TRANSFORMS = {"lin", "log", "log10"}
 
@@ -228,7 +232,13 @@ def from_petab(petab_dir: str | Path) -> dict:
             t = r.get(col)
             if _empty(t):
                 continue
-            pars = [float(x) for x in str(r[col.replace("Type", "Parameters")]).split(";")]
+            pcol = col.replace("Type", "Parameters")
+            # no parameters: parameterScaleUniform takes the bounds on the scale (petab's ``Prior.from_par_dict``),
+            # written as an empty list; every other type needs its two numbers
+            if t == "parameterScaleUniform" and _empty(r.get(pcol)):
+                pars = []
+            else:
+                pars = [float(x) for x in str(r[pcol]).split(";")]
             if key == "prior" and t not in PRIORS:
                 raise Unsupported(f"objective prior {t!r}", pid)
             p[key] = {"type": t, "parameters": pars}

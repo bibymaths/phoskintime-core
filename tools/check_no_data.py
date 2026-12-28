@@ -27,6 +27,9 @@ DATA_EXT = {
     ".npy", ".pkl", ".pickle", ".rds", ".rdata", ".mat", ".sbml", ".db", ".sqlite",
 }
 ALLOWED_PATHS = {"Cargo.lock", "uv.lock"}
+# rule 3 exceptions (owner 2026-12-28): a published licence text that must ship verbatim with derived data; the
+# committed file may equal exactly this one file under data/ and is checked by every other rule
+IDENTICAL_ALLOWED = {"crates/pkt-sbml/data/sbo/LICENSE": "data/references/sbo/LICENSE"}
 MAX_BYTES = 2 * 1024 * 1024
 
 
@@ -82,7 +85,7 @@ def main(argv: list[str]) -> int:
         if size > 0 and size in by_size:
             h = sha(p)
             for d in by_size[size]:
-                if sha(d) == h:
+                if sha(d) == h and IDENTICAL_ALLOWED.get(rel) != d.relative_to(ROOT).as_posix():
                     bad.append(f"{rel}: identical to {d.relative_to(ROOT)}")
                     break
     for line in bad:

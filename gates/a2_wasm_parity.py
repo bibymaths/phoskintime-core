@@ -1,9 +1,11 @@
 """ACCEPTANCE.md R, A2 wasm engine, first increment: the two wasm builds (simd128, scalar) against the native core.
 
-Every job file (pktcore-run's format) runs at each of --lanes in four engines: native ``pktcore-run``, native with
-``PKTCORE_PORTABLE=1``, wasm simd128 and wasm scalar (Node, crates/pkt-wasm/node/run.mjs). Rule (G1's), per
+Every job file (pktcore-run's format) runs at each of --lanes in five engines: native ``pktcore-run``, native with
+``PKTCORE_PORTABLE=1``, wasm simd128, wasm simd128 with the portable tape kernels forced (``simd128p``, run.mjs
+``--portable``: the same build and width, the kernels' reference) and wasm scalar (Node, crates/pkt-wasm/node/run.mjs). Rule (G1's), per
 trajectory (one selection of one case): ``max_t |wasm - native| <= 1e-6 * max_t |native| + 1e-10``. Also reported:
-whether the builds agree bit for bit, and the measured times.
+whether the builds agree bit for bit, and the measured times. ``wasm_kernels_bits`` (ACCEPTANCE 2026-12-28, wasm
+simd128 kernels for 4 or more lanes): every job bit-equal between simd128 and simd128p and between simd128 and scalar.
 
 Jobs: the G1 default-start draws a G1 run left (``--draws runs/g1_12_def``: ``<mechanism>/job.json``) and the G1
 conformance cases (``--conformance DIR``, written by gates/a2_conformance_jobs.py). Python 3 standard library only.
@@ -25,9 +27,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = Path(os.environ.get("CARGO_TARGET_DIR") or ROOT / "target")
 TOL_REL, TOL_ABS = 1e-6, 1e-10
-ENGINES = ("native", "portable", "simd128", "scalar")
+ENGINES = ("native", "portable", "simd128", "simd128p", "scalar")
 # (what, a, b): bit-for-bit comparisons
 BIT_PAIRS = (("simd128_vs_scalar", "simd128", "scalar"), ("native_vs_portable", "native", "portable"),
+             ("simd128_vs_simd128p", "simd128", "simd128p"),
              ("simd128_vs_portable", "simd128", "portable"), ("scalar_vs_portable", "scalar", "portable"))
 
 
@@ -49,14 +52,17 @@ def run(engine: str, job: Path, lanes: int, work: Path, args) -> tuple[dict, dic
         jp.write_text(json.dumps(j))
         cmd = [str(TARGET / "release" / "pktcore-run"), str(jp)]
     else:
+        build = "simd128" if engine == "simd128p" else engine
         cmd = [args.node, str(ROOT / "crates" / "pkt-wasm" / "node" / "run.mjs"),
-               str(TARGET / "pkt-wasm" / f"pkg-{engine}"), str(job), "--lanes", str(lanes), "--out", str(out)]
+               str(TARGET / "pkt-wasm" / f"pkg-{build}"), str(job), "--lanes", str(lanes), "--out", str(out)]
+        if engine == "simd128p":
+            cmd.append("--portable")
     t0 = time.perf_counter()
     r = subprocess.run(cmd, capture_output=True, text=True, env=env)
     times["process_ms"] = 1e3 * (time.perf_counter() - t0)
     if r.returncode != 0:
         return {"run_error": r.stderr[-1500:]}, times
-    if engine in ("simd128", "scalar"):
+    if engine in ("simd128", "simd128p", "scalar"):
         times.update(json.loads(r.stderr.strip().splitlines()[-1]))
         return json.loads(out.read_text()), times
     return json.loads(r.stdout), times
@@ -117,7 +123,7 @@ def main() -> int:
     ap.add_argument("--draws", type=Path, help="a G1 work directory: <mechanism>/job.json")
     ap.add_argument("--only", nargs="*", help="mechanisms of --draws")
     ap.add_argument("--skip", nargs="*", default=[], help="mechanisms of --draws left out (recorded)")
-    ap.add_argument("--parallel", action="store_true", help="the four engines of a job run side by side")
+    ap.add_argument("--parallel", action="store_true", help="the engines of a job run side by side")
     ap.add_argument("--conformance", type=Path, help="directory of *.job.json")
     ap.add_argument("--lanes", default="2,4")
     ap.add_argument("--node", default="node")
@@ -183,13 +189,18 @@ def main() -> int:
                                   for n in lanes_list for e in ENGINES}
     record["total_wasm_simulate_ms"] = {
         f"{e} lanes {n}": round(sum(r["times_ms"][e].get("simulate_ms", 0.0) for r in rows if r["lanes"] == n), 1)
-        for n in lanes_list for e in ("simd128", "scalar")}
+        for n in lanes_list for e in ("simd128", "simd128p", "scalar")}
     # the two wasm builds must agree bit for bit where the portable native build agrees with the default one
     record["status"] = "pass" if all(r["ok"] and (r["bits"]["simd128_vs_scalar"] or not r["bits"]["native_vs_portable"])
                                      for r in rows) else "fail"
+    record["wasm_kernels_bits"] = {
+        "rule": "simd128 equals simd128p (portable kernels, same build and width) and scalar bit for bit, every job",
+        "lanes": lanes_list,
+        "status": "pass" if all(r["bits"]["simd128_vs_simd128p"] and r["bits"]["simd128_vs_scalar"] for r in rows)
+        else "fail"}
     args.out.write_text(json.dumps(record, indent=1))
     print("A2 wasm parity:", record["status"], "worst of bound", record["worst_of_bound"],
-          "bit-equal jobs", record["bits_equal_jobs"])
+          "bit-equal jobs", record["bits_equal_jobs"], "wasm kernels bits", record["wasm_kernels_bits"]["status"])
     return 0 if record["status"] == "pass" else 1
 
 

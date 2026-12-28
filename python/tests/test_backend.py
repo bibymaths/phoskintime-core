@@ -362,10 +362,10 @@ def test_sbmlsim_scales(decay_doc):
     # the document's scales are the default of load_core: the settings' parameter_scale applies to no parameter
     q = load_core(doc, from_petab_settings(parameter_scale=ParameterScaleType.LINEAR))[0]
     assert q.scales == ["log", "lin", "log10"]
-    # k1's parameterScaleNormal prior on ln: PEtab v2's log-normal density (test_sbmlsim_reads_log_scale_priors_...)
+    # k1's parameterScaleNormal prior on ln: PEtab v2's log-normal density, the core's logNormal
+    # (test_sbmlsim_reads_log_scale_priors_...)
     q = sbmlsim_scales(decay_doc)["parameters"][0]
-    assert q["scale"] == "log10" and q["prior"] == {"type": "parameterScaleNormal",
-                                                     "parameters": [(-0.2 - 4.0) / LN10, 2.0 / LN10]}
+    assert q["scale"] == "log10" and q["prior"] == {"type": "logNormal", "parameters": [-0.2, 2.0]}
 
 
 def test_measurement_rows_have_sbmlsims_sign(problem, decay_doc):
@@ -399,28 +399,26 @@ def _with_k1(decay_doc: dict, scale: str, mu: float, sd: float) -> dict:
 @pytest.mark.parametrize("setting", [ParameterScaleType.LOG10, ParameterScaleType.LOG])
 def test_sbmlsim_reads_log_scale_priors_as_petab_v2(decay_doc, v1_scale, mu, sd, setting):
     """A parameterScaleNormal prior of a log-scale parameter is, in PEtab v2 and sbmlsim (petab1to2), the log-normal
-    density of θ: ln θ ~ N(m, d) (m, d = μ, σ times ln 10 for log10) with its 1/θ. The core's prior after
-    sbmlsim_scales gives exactly that, plus the constant C = ln s + m - d²/2 (s: ln θ per unit of the scale
-    searched): nll + C = PEtab v1's nll + ln θ (+ ln ln 10 for a log10 prior), and the MAP is the log-normal's mode."""
+    density of θ: ln θ ~ N(m, d) (m, d = μ, σ times ln 10 for log10) with its 1/θ. The core's logNormal after
+    sbmlsim_scales gives exactly that, which is also PEtab v1's density as petab 0.11 has it (of the linear value):
+    the same nll on another scale, and the MAP is the log-normal's mode in both."""
     doc = _with_k1(decay_doc, v1_scale, mu, sd)
     f = LN10 if v1_scale == "log10" else 1.0
     m, d = mu * f, sd * f
     s = LN10 if setting is ParameterScaleType.LOG10 else 1.0
-    C = math.log(s) + m - d * d / 2
     settings = from_petab_settings(parameter_scale=setting)
     p, ref = load_core(doc, settings, scales="sbmlsim")[0], load_core(doc, settings)[0]
     assert p.scales[0] == ("log10" if s == LN10 else "log") and ref.scales[0] == v1_scale
     for theta in ([0.6, 0.4, 1.8], [0.05, 0.9, 3.0], [3.0, 0.2, 0.5]):
-        lhs = p.cost_least_square(p.to_scale(theta)) + C
-        rhs = ref.cost_least_square(ref.to_scale(theta)) + math.log(theta[0]) + (math.log(LN10) if f != 1.0 else 0.0)
+        lhs = p.cost_least_square(p.to_scale(theta))
+        rhs = ref.cost_least_square(ref.to_scale(theta))
         assert lhs == pytest.approx(rhs, rel=1e-12, abs=1e-12), theta
-    # the prior alone (k1 estimated, no measurements): its MAP is the log-normal's mode exp(m - d²); PEtab v1's
-    # density on the scale has its mode at exp(m)
+    # the prior alone (k1 estimated, no measurements): its MAP is the log-normal's mode exp(m - d²) in both modes
     only = json.loads(json.dumps(doc))
     only["measurements"] = []
     for q in only["parameters"][1:]:
         q["estimate"] = False
-    for scales, mode in (("sbmlsim", math.exp(m - d * d)), ("document", math.exp(m))):
+    for scales, mode in (("sbmlsim", math.exp(m - d * d)), ("document", math.exp(m - d * d))):
         fit = load_core(only, settings, scales=scales)[0].fit(None, ftol=1e-14, xtol=1e-14, gtol=1e-14)["starts"][0]
         assert fit["converged"] and fit["values"]["k1"] == pytest.approx(mode, rel=1e-10), scales
 
@@ -483,18 +481,17 @@ def write_petab_v1(d, prior: str = "parameterScaleNormal", pars: str = "-1.0;0.5
 def test_load_petab_takes_phoskintimes_log_parameters_with_their_priors(tmp_path):
     """PhosKinTime's export (log_parameters=False): a log-scale parameter with a parameterScaleNormal prior. The
     default load_petab (scales="sbmlsim", sbmlsim's default LOG10) searches it on log10 with the log-normal prior
-    of PEtab v2, as sbmlsim does: cost and MAP as sbmlsim's (apart from the constant C)."""
+    of PEtab v2, as sbmlsim does: cost and MAP as sbmlsim's, the cost that of PEtab v1 (petab 0.11's density of θ)."""
     write_petab_v1(tmp_path)
     p, s = backend.load_petab(tmp_path)
     assert p.scales == ["log10"] and s.parameter_scale == "log10"
     settings = from_petab_settings(relative_tolerance=1e-12, absolute_tolerance=1e-14)
     p = backend.load_petab(tmp_path, settings)[0]
-    ref = backend.load_petab(tmp_path, settings, scales="document")[0]  # PEtab v1: normal density of ln θ
+    ref = backend.load_petab(tmp_path, settings, scales="document")[0]  # PEtab v1: ln θ normal, a density of θ
     assert ref.scales == ["log"]
-    C = math.log(LN10) - 1.0 - 0.25 / 2
     for theta in (0.2, 0.5, 0.9):
-        assert p.cost_least_square(p.to_scale([theta])) + C == pytest.approx(
-            ref.cost_least_square(ref.to_scale([theta])) + math.log(theta), rel=1e-12)
+        assert p.cost_least_square(p.to_scale([theta])) == pytest.approx(
+            ref.cost_least_square(ref.to_scale([theta])), rel=1e-12)
     fit = p.fit(None, ftol=1e-14, xtol=1e-14, gtol=1e-14)["starts"][0]
     assert fit["converged"] and fit["values"]["k"] == pytest.approx(SBMLSIM_MAP_K, rel=1e-8)
     write_petab_v1(tmp_path / "u", "parameterScaleUniform", "-5;2")
@@ -668,25 +665,19 @@ def one_state_document(scale: str = "log", lower: float = 1e-3, upper: float = 1
             "parameters": params, "measurements": meas, "t0": 0.0}
 
 
-def _phi(z: float) -> float:
-    return 0.5 * math.erfc(-z / math.sqrt(2.0))
-
-
 TIGHT = from_petab_settings(relative_tolerance=1e-12, absolute_tolerance=1e-14)
 
 
 def test_cost_rows_and_bounds_as_sbmlsims_measured():
-    """The PhosKinTime pattern against sbmlsim's measured numbers: the data rows (sbmlsim's sign), the cost apart
-    from the documented constant C = ln ln 10 + m - d²/2 + ln Z, and x outside the bounds failing as sbmlsim's."""
+    """The PhosKinTime pattern against sbmlsim's measured numbers: the data rows (sbmlsim's sign), the cost (the
+    core's log-normal prior truncated at the bounds is sbmlsim's), and x outside the bounds failing as sbmlsim's."""
     p = load_core(one_state_document(), TIGHT, scales="sbmlsim")[0]
-    m, d = -1.0, 0.5
-    C = math.log(LN10) + m - d * d / 2 + math.log(_phi((math.log(100.0) - m) / d) - _phi((math.log(1e-3) - m) / d))
     for k, (cost, rows) in SBMLSIM_ONE_STATE.items():
         x = p.to_scale([k])
         r = p.residuals(x)
         assert not p._last_evaluation_failed and np.isfinite(p.optimizer_jacobian(x)).all(), k
         np.testing.assert_allclose(r[:3], rows, rtol=1e-8, atol=1e-9)
-        assert p.cost_least_square(x) + C == pytest.approx(cost, rel=1e-9), k
+        assert p.cost_least_square(x) == pytest.approx(cost, rel=1e-9), k
     for k, rows in SBMLSIM_OUTSIDE.items():
         x = p.to_scale([k])
         r, j = p.residuals(x), p.optimizer_jacobian(x)
@@ -712,10 +703,10 @@ def test_a_uniform_prior_must_contain_the_bounds():
             with pytest.raises(_core.UnsupportedError, match=rf"parameter 'k': a uniform prior on \[{a!r}, {b!r}\], "
                                                              r"which does not contain its bounds \[0.0, 5.0\]"):
                 load_core(unif(a, b), TIGHT, scales=scales)
-    # at the bounds (PhosKinTime's exports) and wider: taken; sbmlsim's cost minus the core's is ln(ub - lb) - ln(b - a)
-    for (a, b), C in (((0.0, 5.0), 0.0), ((-1.0, 10.0), math.log(5.0) - math.log(11.0))):
+    # at the bounds (PhosKinTime's exports) and wider: taken; the core's uniform is clipped to the bounds, as sbmlsim's
+    for a, b in ((0.0, 5.0), (-1.0, 10.0)):
         p = load_core(unif(a, b), TIGHT, scales="sbmlsim")[0]
-        assert p.cost_least_square(p.to_scale([0.5])) + C == pytest.approx(SBMLSIM_UNIFORM_AT_05, rel=1e-9)
+        assert p.cost_least_square(p.to_scale([0.5])) == pytest.approx(SBMLSIM_UNIFORM_AT_05, rel=1e-9)
     # parameterScaleUniform on the scale (document mode, PEtab v1): its interval against the bounds on that scale
     doc = one_state_document("log10", 0.1, 10.0, prior={"type": "parameterScaleUniform", "parameters": [-1.0, 1.0]})
     assert load_core(doc)[0].scales == ["log10"]
@@ -878,18 +869,16 @@ def flat_prior_document(a: float, b: float, scale: str = "log", **kw) -> dict:
 def test_uniform_prior_at_a_bound_is_sbmlsims():
     """sbmlsim reads the value as clip(from_scale(x), lower, upper) against [a, b]: at a bound a few ulps outside
     [a, b] its density is 0 (prior row 1e3, cost about 5e5 higher, no failure); the backend gives its values there
-    (a row after the core's), up to the documented constant ln L - ln(b - a)."""
+    (a row after the core's; the core's uniform is clipped to the bounds, as sbmlsim's)."""
     for (a, b, scale), ((xl, xu), points) in SBMLSIM_UNIFORM_EDGES.items():
         doc = flat_prior_document(a, b)
         p = load_core(doc, dataclasses.replace(TIGHT, parameter_scale=scale), scales="sbmlsim")[0]
         assert [hexes(v) for v in p.core.bounds] == [hexes([xl]), hexes([xu])]
-        lb, ub = doc["parameters"][0]["lower"], doc["parameters"][0]["upper"]
-        C = math.log(min(b, ub) - max(a, lb)) - math.log(b - a)
         for x, (row, jac, cost, data) in points.items():
             r, j = p.residuals([x]), p.optimizer_jacobian([x])
             assert not p._last_evaluation_failed, (a, b, x)
             np.testing.assert_allclose(r[:3], data, rtol=1e-8)
-            assert p.cost_least_square([x]) + C == pytest.approx(cost, rel=1e-9), (a, b, x)
+            assert p.cost_least_square([x]) == pytest.approx(cost, rel=1e-9), (a, b, x)
             if (a, b) == (0.001, 100.0):
                 assert len(r) == 3 and j.shape == (3, 1)  # sbmlsim's density is positive on the whole box
                 continue
@@ -1674,6 +1663,18 @@ SBMLSIM_REFUSED_PRIORS = [
     ("log", 1e-20, 10.0, "parameterScaleNormal", -46.5, 1.0, True),
 ]
 
+def _mass_underflows(scale: str, lo: float, hi: float, kind: str, mu: float, sd: float) -> bool:
+    """Whether a normal prior's mass between the bounds (of its variable: θ, or the scale for parameterScaleNormal)
+    is 0 in double precision, from the tail away from the mean (crates/pkt-problem/src/prior.rs refuses it)."""
+    if kind == "parameterScaleNormal" and scale != "lin":
+        f = math.log if scale == "log" else math.log10
+        lo, hi = f(lo), f(hi)
+    q = lambda z: 0.5 * math.erfc(z / math.sqrt(2.0))  # noqa: E731, the upper tail
+    a, b = (lo - mu) / sd, (hi - mu) / sd
+    mass = q(a) - q(b) if a >= 0.0 else q(-b) - q(-a) if b <= 0.0 else 1.0 - q(-a) - q(b)
+    return mass == 0.0
+
+
 _REFUSED = ("'{}': sbmlsim-core does not fit the problem: The document fitproblem/1 has the prior '{}' of '{}', which "
             "the engine does not evaluate.")
 
@@ -1689,9 +1690,14 @@ def test_sbmlsims_refusal_to_build_a_prior_is_reproduced():
             with pytest.raises(backend.PriorRefusedError) as e:
                 load_core(doc, TIGHT, opid="PetabExperiment", scales="sbmlsim")
             assert str(e.value) == _REFUSED.format("PetabExperiment", name, "k") and isinstance(e.value, ValueError)
-            # sbmlsim builds it for the likelihood, and the document's own scales are the core's priors
+            # sbmlsim builds it for the likelihood (the backend's problem has no priors there); the document's own
+            # scales are the core's priors, truncated at the bounds: refused where the mass there underflows
             load_core(doc, dataclasses.replace(TIGHT, objective=ObjectiveType.LIKELIHOOD), scales="sbmlsim")
-            load_core(doc, TIGHT)
+            if _mass_underflows(scale, lo, hi, kind, mu, sd):
+                with pytest.raises(_core.InvalidError, match="no mass inside the bounds"):
+                    load_core(doc, TIGHT)
+            else:
+                load_core(doc, TIGHT)
         else:
             load_core(doc, TIGHT, scales="sbmlsim")
     # two refused priors: the first in table order; a fixed parameter's prior is not built (measured)

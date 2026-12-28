@@ -1,0 +1,7469 @@
+{
+ "gate": "ACCEPTANCE R: A2 wasm engine, first increment",
+ "command": "python3 gates/a2_wasm_parity.py --draws <G1 work dir> --conformance <jobs dir>",
+ "tolerance": {
+  "rel_of_max": 1e-06,
+  "abs": 1e-10,
+  "rule": "max_t |wasm - native| <= rel_of_max * max_t |native| + abs"
+ },
+ "node": "v26.2.0",
+ "git_head": "82b35bc981369083c01a8cc0b16579c0469c66ba",
+ "loadavg_at_start": [
+  0.3486328125,
+  0.81640625,
+  0.94873046875
+ ],
+ "native_binary_sha256": "fe3917522ff7ff7db51859d30f0b0eeac54db9af8975a01f048097c5c98e99dd",
+ "wasm": {
+  "simd128": {
+   "sha256": "4d8f9a92b715eae0f4b06dcd0c50be8bc6f2c72e96cb546d4a87615d172b3eb1",
+   "bytes": 3693153
+  },
+  "scalar": {
+   "sha256": "ceff2f04162dcceb0885111a90441498b4e47c0e7c18809cf5c282b50b4d81a8",
+   "bytes": 3773493
+  }
+ },
+ "jobs": [
+  {
+   "set": "conformance",
+   "name": "00_distributive",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.5238505603597038e-08,
+     "worst": "distributive/timecourse selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.5238505603597038e-08,
+     "worst": "distributive/timecourse selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 29.6539010014385
+    },
+    "portable": {
+     "process_ms": 22.945226170122623
+    },
+    "simd128": {
+     "process_ms": 171.86268279328942,
+     "load_ms": 15.700026999999999,
+     "compile_ms": 27.052471999999995,
+     "simulate_ms": 27.165366000000006
+    },
+    "simd128p": {
+     "process_ms": 169.34039001353085,
+     "load_ms": 15.904758999999991,
+     "compile_ms": 30.353852000000003,
+     "simulate_ms": 18.305914
+    },
+    "scalar": {
+     "process_ms": 130.74836297892034,
+     "load_ms": 15.237546000000002,
+     "compile_ms": 26.508392999999998,
+     "simulate_ms": 22.187036000000006
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "00_distributive",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.5238505603597038e-08,
+     "worst": "distributive/timecourse selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.5238505603597038e-08,
+     "worst": "distributive/timecourse selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 19.4769948720932
+    },
+    "portable": {
+     "process_ms": 24.003363912925124
+    },
+    "simd128": {
+     "process_ms": 166.46363795734942,
+     "load_ms": 16.052783999999996,
+     "compile_ms": 28.388549999999995,
+     "simulate_ms": 27.11301900000001
+    },
+    "simd128p": {
+     "process_ms": 214.72126012668014,
+     "load_ms": 21.942778999999994,
+     "compile_ms": 30.167879,
+     "simulate_ms": 26.678476000000003
+    },
+    "scalar": {
+     "process_ms": 155.85661120712757,
+     "load_ms": 14.844948000000002,
+     "compile_ms": 26.053868,
+     "simulate_ms": 28.700199999999995
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "01_distributive",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 4.6909874018326584e-08,
+     "worst": "distributive/knockout_MAPK1 selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 4.6909874018326584e-08,
+     "worst": "distributive/knockout_MAPK1 selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 28.336818097159266
+    },
+    "portable": {
+     "process_ms": 16.991541953757405
+    },
+    "simd128": {
+     "process_ms": 160.05854005925357,
+     "load_ms": 23.809872000000006,
+     "compile_ms": 27.69676299999999,
+     "simulate_ms": 20.698524000000006
+    },
+    "simd128p": {
+     "process_ms": 163.74968993477523,
+     "load_ms": 22.092197000000006,
+     "compile_ms": 30.843682,
+     "simulate_ms": 18.565909999999988
+    },
+    "scalar": {
+     "process_ms": 167.3446069471538,
+     "load_ms": 19.599081999999996,
+     "compile_ms": 27.504621,
+     "simulate_ms": 21.686191000000008
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "01_distributive",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 4.6909874018326584e-08,
+     "worst": "distributive/knockout_MAPK1 selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 4.6909874018326584e-08,
+     "worst": "distributive/knockout_MAPK1 selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 20.18276392482221
+    },
+    "portable": {
+     "process_ms": 23.003755137324333
+    },
+    "simd128": {
+     "process_ms": 157.5575799215585,
+     "load_ms": 19.477933999999998,
+     "compile_ms": 26.892626999999997,
+     "simulate_ms": 25.434041000000008
+    },
+    "simd128p": {
+     "process_ms": 174.37415197491646,
+     "load_ms": 20.221911000000006,
+     "compile_ms": 26.702983999999994,
+     "simulate_ms": 26.482704
+    },
+    "scalar": {
+     "process_ms": 179.99849002808332,
+     "load_ms": 15.446231000000004,
+     "compile_ms": 25.9747,
+     "simulate_ms": 27.919740000000004
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "02_distributive",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.639889667426456e-08,
+     "worst": "distributive/washout_EGFR selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.639889667426456e-08,
+     "worst": "distributive/washout_EGFR selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 29.657638864591718
+    },
+    "portable": {
+     "process_ms": 18.84242007508874
+    },
+    "simd128": {
+     "process_ms": 167.87379584275186,
+     "load_ms": 18.575680999999996,
+     "compile_ms": 26.743927999999997,
+     "simulate_ms": 26.955994000000004
+    },
+    "simd128p": {
+     "process_ms": 157.4248180259019,
+     "load_ms": 20.58436499999999,
+     "compile_ms": 26.695436,
+     "simulate_ms": 25.574065000000004
+    },
+    "scalar": {
+     "process_ms": 156.04111598804593,
+     "load_ms": 22.044563000000004,
+     "compile_ms": 26.11754599999999,
+     "simulate_ms": 23.131333000000012
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "02_distributive",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.639889667426456e-08,
+     "worst": "distributive/washout_EGFR selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.639889667426456e-08,
+     "worst": "distributive/washout_EGFR selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 26.892207097262144
+    },
+    "portable": {
+     "process_ms": 24.226064095273614
+    },
+    "simd128": {
+     "process_ms": 161.71698179095984,
+     "load_ms": 21.571227999999998,
+     "compile_ms": 27.183040999999996,
+     "simulate_ms": 36.71992
+    },
+    "simd128p": {
+     "process_ms": 170.455512823537,
+     "load_ms": 16.628792000000004,
+     "compile_ms": 27.625806999999995,
+     "simulate_ms": 38.167514999999995
+    },
+    "scalar": {
+     "process_ms": 159.2659850139171,
+     "load_ms": 13.690895000000005,
+     "compile_ms": 29.600368000000003,
+     "simulate_ms": 32.14232399999999
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "03_distributive",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.394143856941582e-08,
+     "worst": "distributive/no_MAPK1_to_EGFR_T693 selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.394143856941582e-08,
+     "worst": "distributive/no_MAPK1_to_EGFR_T693 selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 28.19808991625905
+    },
+    "portable": {
+     "process_ms": 19.95985908433795
+    },
+    "simd128": {
+     "process_ms": 162.38850518129766,
+     "load_ms": 19.435869000000004,
+     "compile_ms": 27.070838999999992,
+     "simulate_ms": 21.451700000000002
+    },
+    "simd128p": {
+     "process_ms": 156.84037818573415,
+     "load_ms": 19.294628000000003,
+     "compile_ms": 26.89791299999999,
+     "simulate_ms": 20.804247000000004
+    },
+    "scalar": {
+     "process_ms": 163.29235397279263,
+     "load_ms": 14.758269000000006,
+     "compile_ms": 25.962177999999994,
+     "simulate_ms": 21.412255000000002
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "03_distributive",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.394143856941582e-08,
+     "worst": "distributive/no_MAPK1_to_EGFR_T693 selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.394143856941582e-08,
+     "worst": "distributive/no_MAPK1_to_EGFR_T693 selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 19.375886069610715
+    },
+    "portable": {
+     "process_ms": 24.37668084166944
+    },
+    "simd128": {
+     "process_ms": 157.3424709495157,
+     "load_ms": 17.185804999999995,
+     "compile_ms": 27.062998000000007,
+     "simulate_ms": 22.97886899999999
+    },
+    "simd128p": {
+     "process_ms": 159.54278712160885,
+     "load_ms": 13.815075,
+     "compile_ms": 27.706853000000002,
+     "simulate_ms": 26.008634999999998
+    },
+    "scalar": {
+     "process_ms": 203.06364120915532,
+     "load_ms": 17.775573,
+     "compile_ms": 26.043620000000004,
+     "simulate_ms": 28.250190000000003
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "04_distributive",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.523850562594803e-08,
+     "worst": "distributive/pulse_EGFR selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.523850562594803e-08,
+     "worst": "distributive/pulse_EGFR selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 25.021702982485294
+    },
+    "portable": {
+     "process_ms": 25.412667077034712
+    },
+    "simd128": {
+     "process_ms": 168.2896250858903,
+     "load_ms": 19.548485,
+     "compile_ms": 27.558779,
+     "simulate_ms": 26.628612000000004
+    },
+    "simd128p": {
+     "process_ms": 169.47951703332365,
+     "load_ms": 18.783821000000003,
+     "compile_ms": 32.544444,
+     "simulate_ms": 24.72662100000001
+    },
+    "scalar": {
+     "process_ms": 185.2564411237836,
+     "load_ms": 17.568757000000005,
+     "compile_ms": 26.559324000000004,
+     "simulate_ms": 26.412910999999994
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "04_distributive",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.523850562594803e-08,
+     "worst": "distributive/pulse_EGFR selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.523850562594803e-08,
+     "worst": "distributive/pulse_EGFR selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 27.984532993286848
+    },
+    "portable": {
+     "process_ms": 30.450506135821342
+    },
+    "simd128": {
+     "process_ms": 168.8574547879398,
+     "load_ms": 18.362789,
+     "compile_ms": 27.541678000000005,
+     "simulate_ms": 43.831599
+    },
+    "simd128p": {
+     "process_ms": 158.77810306847095,
+     "load_ms": 18.277135,
+     "compile_ms": 26.784681999999997,
+     "simulate_ms": 28.44431200000001
+    },
+    "scalar": {
+     "process_ms": 194.71553387120366,
+     "load_ms": 15.365561,
+     "compile_ms": 29.532464000000004,
+     "simulate_ms": 32.846703000000005
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "05_distributive",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.5238505603597038e-08,
+     "worst": "distributive/knockdown_dose_EGFR[0] selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.5238505603597038e-08,
+     "worst": "distributive/knockdown_dose_EGFR[0] selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 28.26262218877673
+    },
+    "portable": {
+     "process_ms": 20.57438180781901
+    },
+    "simd128": {
+     "process_ms": 155.05979699082673,
+     "load_ms": 19.824497,
+     "compile_ms": 27.728536,
+     "simulate_ms": 22.588111999999995
+    },
+    "simd128p": {
+     "process_ms": 166.76311707124114,
+     "load_ms": 15.747529,
+     "compile_ms": 26.741107,
+     "simulate_ms": 21.769817000000003
+    },
+    "scalar": {
+     "process_ms": 167.66680008731782,
+     "load_ms": 18.832291000000005,
+     "compile_ms": 25.924962,
+     "simulate_ms": 28.234022999999993
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "05_distributive",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.5238505603597038e-08,
+     "worst": "distributive/knockdown_dose_EGFR[0] selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.5238505603597038e-08,
+     "worst": "distributive/knockdown_dose_EGFR[0] selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 25.891550118103623
+    },
+    "portable": {
+     "process_ms": 18.888479098677635
+    },
+    "simd128": {
+     "process_ms": 197.8677420411259,
+     "load_ms": 20.317187000000004,
+     "compile_ms": 27.211957999999996,
+     "simulate_ms": 39.38286099999999
+    },
+    "simd128p": {
+     "process_ms": 197.70058104768395,
+     "load_ms": 21.194488000000007,
+     "compile_ms": 29.835481,
+     "simulate_ms": 24.288819999999987
+    },
+    "scalar": {
+     "process_ms": 175.3344291355461,
+     "load_ms": 16.555446999999994,
+     "compile_ms": 30.631516000000005,
+     "simulate_ms": 25.954504999999997
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "06_distributive",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.5699852173999474e-08,
+     "worst": "distributive/knockdown_dose_EGFR[0.5] selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.5699852173999474e-08,
+     "worst": "distributive/knockdown_dose_EGFR[0.5] selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 21.936887176707387
+    },
+    "portable": {
+     "process_ms": 15.536630060523748
+    },
+    "simd128": {
+     "process_ms": 143.87784502469003,
+     "load_ms": 15.752981999999996,
+     "compile_ms": 27.253868999999995,
+     "simulate_ms": 19.471269000000007
+    },
+    "simd128p": {
+     "process_ms": 176.8523349892348,
+     "load_ms": 17.013999,
+     "compile_ms": 29.706046999999998,
+     "simulate_ms": 18.420636000000002
+    },
+    "scalar": {
+     "process_ms": 154.23806104809046,
+     "load_ms": 14.438680999999995,
+     "compile_ms": 26.336517000000008,
+     "simulate_ms": 22.343644999999995
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "06_distributive",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.5699852173999474e-08,
+     "worst": "distributive/knockdown_dose_EGFR[0.5] selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.5699852173999474e-08,
+     "worst": "distributive/knockdown_dose_EGFR[0.5] selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 24.762036046013236
+    },
+    "portable": {
+     "process_ms": 24.885471211746335
+    },
+    "simd128": {
+     "process_ms": 163.03649102337658,
+     "load_ms": 19.620869,
+     "compile_ms": 27.076018000000005,
+     "simulate_ms": 30.56705699999999
+    },
+    "simd128p": {
+     "process_ms": 185.2012670133263,
+     "load_ms": 18.902102,
+     "compile_ms": 29.896513000000006,
+     "simulate_ms": 26.849582999999996
+    },
+    "scalar": {
+     "process_ms": 194.81419306248426,
+     "load_ms": 15.089925999999998,
+     "compile_ms": 26.035392,
+     "simulate_ms": 30.771849000000003
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "07_distributive",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.452545224902191e-08,
+     "worst": "distributive/knockdown_dose_EGFR[1] selection 8"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.452545224902191e-08,
+     "worst": "distributive/knockdown_dose_EGFR[1] selection 8"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 22.675073938444257
+    },
+    "portable": {
+     "process_ms": 16.303366981446743
+    },
+    "simd128": {
+     "process_ms": 163.3725930005312,
+     "load_ms": 19.729905000000002,
+     "compile_ms": 26.66735,
+     "simulate_ms": 19.181759
+    },
+    "simd128p": {
+     "process_ms": 175.00182916410267,
+     "load_ms": 14.955354,
+     "compile_ms": 26.825058000000006,
+     "simulate_ms": 22.395461999999995
+    },
+    "scalar": {
+     "process_ms": 170.54255586117506,
+     "load_ms": 18.848483999999992,
+     "compile_ms": 26.46396200000001,
+     "simulate_ms": 22.413815
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "07_distributive",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.452545224902191e-08,
+     "worst": "distributive/knockdown_dose_EGFR[1] selection 8"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.452545224902191e-08,
+     "worst": "distributive/knockdown_dose_EGFR[1] selection 8"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 25.747817009687424
+    },
+    "portable": {
+     "process_ms": 34.148345002904534
+    },
+    "simd128": {
+     "process_ms": 159.14306603372097,
+     "load_ms": 15.146250000000002,
+     "compile_ms": 27.287057999999995,
+     "simulate_ms": 26.92835000000001
+    },
+    "simd128p": {
+     "process_ms": 184.53022791072726,
+     "load_ms": 15.241542000000003,
+     "compile_ms": 29.978557000000002,
+     "simulate_ms": 24.45796999999999
+    },
+    "scalar": {
+     "process_ms": 179.6176058705896,
+     "load_ms": 13.218562999999996,
+     "compile_ms": 29.084362000000006,
+     "simulate_ms": 27.621602999999993
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "08_sequential",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.6860497274504565e-08,
+     "worst": "sequential/timecourse selection 5"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.6860497274504565e-08,
+     "worst": "sequential/timecourse selection 5"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 28.584384825080633
+    },
+    "portable": {
+     "process_ms": 20.980059169232845
+    },
+    "simd128": {
+     "process_ms": 178.356627933681,
+     "load_ms": 16.028987,
+     "compile_ms": 26.938575,
+     "simulate_ms": 22.500691000000003
+    },
+    "simd128p": {
+     "process_ms": 176.4759491197765,
+     "load_ms": 16.105187,
+     "compile_ms": 26.762166,
+     "simulate_ms": 21.022082999999995
+    },
+    "scalar": {
+     "process_ms": 163.88528211973608,
+     "load_ms": 16.997226000000005,
+     "compile_ms": 25.791844999999995,
+     "simulate_ms": 21.009192999999996
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "08_sequential",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.6860497274504565e-08,
+     "worst": "sequential/timecourse selection 5"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.6860497274504565e-08,
+     "worst": "sequential/timecourse selection 5"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 24.95209197513759
+    },
+    "portable": {
+     "process_ms": 23.970937123522162
+    },
+    "simd128": {
+     "process_ms": 165.15012318268418,
+     "load_ms": 15.692924999999995,
+     "compile_ms": 28.502447000000004,
+     "simulate_ms": 27.261763000000002
+    },
+    "simd128p": {
+     "process_ms": 191.266001900658,
+     "load_ms": 14.757331999999998,
+     "compile_ms": 29.702996999999996,
+     "simulate_ms": 24.426671
+    },
+    "scalar": {
+     "process_ms": 174.00631797499955,
+     "load_ms": 14.589293999999995,
+     "compile_ms": 26.136444000000004,
+     "simulate_ms": 27.320149
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "09_sequential",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 6.733836752430073e-08,
+     "worst": "sequential/knockout_MAPK1 selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 6.733836752430073e-08,
+     "worst": "sequential/knockout_MAPK1 selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 28.938697883859277
+    },
+    "portable": {
+     "process_ms": 5175.117155071348
+    },
+    "simd128": {
+     "process_ms": 175.78822490759194,
+     "load_ms": 19.028733999999993,
+     "compile_ms": 30.211681000000013,
+     "simulate_ms": 18.12893799999999
+    },
+    "simd128p": {
+     "process_ms": 179.57950080744922,
+     "load_ms": 15.92096500000001,
+     "compile_ms": 26.691131999999996,
+     "simulate_ms": 20.81818899999999
+    },
+    "scalar": {
+     "process_ms": 172.5211141165346,
+     "load_ms": 13.789035999999996,
+     "compile_ms": 25.963797,
+     "simulate_ms": 21.151216000000005
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "09_sequential",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 6.733836752430073e-08,
+     "worst": "sequential/knockout_MAPK1 selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 6.733836752430073e-08,
+     "worst": "sequential/knockout_MAPK1 selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 26.207175105810165
+    },
+    "portable": {
+     "process_ms": 23.943023988977075
+    },
+    "simd128": {
+     "process_ms": 178.27197699807584,
+     "load_ms": 19.350131999999995,
+     "compile_ms": 27.06750600000001,
+     "simulate_ms": 38.636499
+    },
+    "simd128p": {
+     "process_ms": 162.48209006153047,
+     "load_ms": 14.489039000000005,
+     "compile_ms": 26.796827999999998,
+     "simulate_ms": 24.232443000000004
+    },
+    "scalar": {
+     "process_ms": 161.44977207295597,
+     "load_ms": 20.004607,
+     "compile_ms": 26.367067999999996,
+     "simulate_ms": 38.572981999999996
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "10_sequential",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.403719961788593e-08,
+     "worst": "sequential/washout_EGFR selection 5"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.403719961788593e-08,
+     "worst": "sequential/washout_EGFR selection 5"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 30.846573179587722
+    },
+    "portable": {
+     "process_ms": 24.487198097631335
+    },
+    "simd128": {
+     "process_ms": 160.868737148121,
+     "load_ms": 18.986143,
+     "compile_ms": 27.489535999999994,
+     "simulate_ms": 23.950360000000003
+    },
+    "simd128p": {
+     "process_ms": 162.2140498366207,
+     "load_ms": 16.436625,
+     "compile_ms": 29.933510999999996,
+     "simulate_ms": 22.21011700000001
+    },
+    "scalar": {
+     "process_ms": 149.89988412708044,
+     "load_ms": 15.279457999999998,
+     "compile_ms": 26.170896,
+     "simulate_ms": 26.144329999999997
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "10_sequential",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.403719961788593e-08,
+     "worst": "sequential/washout_EGFR selection 5"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.403719961788593e-08,
+     "worst": "sequential/washout_EGFR selection 5"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 21.44364803098142
+    },
+    "portable": {
+     "process_ms": 23.55942386202514
+    },
+    "simd128": {
+     "process_ms": 207.26537005975842,
+     "load_ms": 17.637455999999993,
+     "compile_ms": 27.161099000000007,
+     "simulate_ms": 33.380745000000005
+    },
+    "simd128p": {
+     "process_ms": 5406.413873890415,
+     "load_ms": 5191.7457779999995,
+     "compile_ms": 44.764154999999846,
+     "simulate_ms": 53.77218100000027
+    },
+    "scalar": {
+     "process_ms": 143.02044897340238,
+     "load_ms": 13.415499999999994,
+     "compile_ms": 29.232515,
+     "simulate_ms": 32.074071
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "11_sequential",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.470376247865996e-08,
+     "worst": "sequential/no_MAPK1_to_EGFR_T693 selection 5"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.470376247865996e-08,
+     "worst": "sequential/no_MAPK1_to_EGFR_T693 selection 5"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 20.835124189034104
+    },
+    "portable": {
+     "process_ms": 15.825435053557158
+    },
+    "simd128": {
+     "process_ms": 170.8303780760616,
+     "load_ms": 15.596780000000003,
+     "compile_ms": 26.905567999999995,
+     "simulate_ms": 17.588591000000008
+    },
+    "simd128p": {
+     "process_ms": 152.14140503667295,
+     "load_ms": 22.056296000000003,
+     "compile_ms": 26.794444,
+     "simulate_ms": 20.713071999999997
+    },
+    "scalar": {
+     "process_ms": 170.70483812130988,
+     "load_ms": 16.504368999999997,
+     "compile_ms": 26.018406999999996,
+     "simulate_ms": 22.79860500000001
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "11_sequential",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.470376247865996e-08,
+     "worst": "sequential/no_MAPK1_to_EGFR_T693 selection 5"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.470376247865996e-08,
+     "worst": "sequential/no_MAPK1_to_EGFR_T693 selection 5"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 25.27853404171765
+    },
+    "portable": {
+     "process_ms": 23.952612886205316
+    },
+    "simd128": {
+     "process_ms": 191.5613419841975,
+     "load_ms": 16.845319999999994,
+     "compile_ms": 30.320662999999996,
+     "simulate_ms": 23.101048000000006
+    },
+    "simd128p": {
+     "process_ms": 203.504211967811,
+     "load_ms": 18.060831999999998,
+     "compile_ms": 26.71692800000001,
+     "simulate_ms": 26.37513299999999
+    },
+    "scalar": {
+     "process_ms": 175.5220100749284,
+     "load_ms": 15.846595999999998,
+     "compile_ms": 26.097598000000005,
+     "simulate_ms": 29.89461899999999
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "12_sequential",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.510182966393131e-08,
+     "worst": "sequential/pulse_EGFR selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.510182966393131e-08,
+     "worst": "sequential/pulse_EGFR selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 33.002405893057585
+    },
+    "portable": {
+     "process_ms": 25.060286978259683
+    },
+    "simd128": {
+     "process_ms": 180.14273908920586,
+     "load_ms": 14.311833,
+     "compile_ms": 30.608846,
+     "simulate_ms": 23.339842000000004
+    },
+    "simd128p": {
+     "process_ms": 166.45537200383842,
+     "load_ms": 17.368515000000002,
+     "compile_ms": 30.296619,
+     "simulate_ms": 22.089178000000004
+    },
+    "scalar": {
+     "process_ms": 176.7578909639269,
+     "load_ms": 17.301823,
+     "compile_ms": 26.34271600000001,
+     "simulate_ms": 25.353261000000003
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "12_sequential",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.510182966393131e-08,
+     "worst": "sequential/pulse_EGFR selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.510182966393131e-08,
+     "worst": "sequential/pulse_EGFR selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 22.27264689281583
+    },
+    "portable": {
+     "process_ms": 24.585661944001913
+    },
+    "simd128": {
+     "process_ms": 163.46871410496533,
+     "load_ms": 17.772679999999994,
+     "compile_ms": 27.399428,
+     "simulate_ms": 32.396838
+    },
+    "simd128p": {
+     "process_ms": 194.1673750989139,
+     "load_ms": 17.902099999999997,
+     "compile_ms": 27.485422,
+     "simulate_ms": 29.52142400000001
+    },
+    "scalar": {
+     "process_ms": 155.98447108641267,
+     "load_ms": 20.202014000000005,
+     "compile_ms": 27.59374799999999,
+     "simulate_ms": 39.12963500000001
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "13_sequential",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.6860497274504565e-08,
+     "worst": "sequential/knockdown_dose_EGFR[0] selection 5"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.6860497274504565e-08,
+     "worst": "sequential/knockdown_dose_EGFR[0] selection 5"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 27.935415972024202
+    },
+    "portable": {
+     "process_ms": 15.970850829035044
+    },
+    "simd128": {
+     "process_ms": 152.15762495063245,
+     "load_ms": 18.903813999999997,
+     "compile_ms": 26.766213999999998,
+     "simulate_ms": 21.811459
+    },
+    "simd128p": {
+     "process_ms": 170.0950339436531,
+     "load_ms": 16.764549000000002,
+     "compile_ms": 29.841611999999998,
+     "simulate_ms": 21.716618999999994
+    },
+    "scalar": {
+     "process_ms": 170.60842411592603,
+     "load_ms": 13.843378000000001,
+     "compile_ms": 26.693269,
+     "simulate_ms": 22.400654000000003
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "13_sequential",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.6860497274504565e-08,
+     "worst": "sequential/knockdown_dose_EGFR[0] selection 5"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.6860497274504565e-08,
+     "worst": "sequential/knockdown_dose_EGFR[0] selection 5"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 20.13268182054162
+    },
+    "portable": {
+     "process_ms": 19.57774395123124
+    },
+    "simd128": {
+     "process_ms": 208.2238271832466,
+     "load_ms": 16.136975999999997,
+     "compile_ms": 26.76147900000001,
+     "simulate_ms": 26.726041999999993
+    },
+    "simd128p": {
+     "process_ms": 177.21258592791855,
+     "load_ms": 14.329790000000003,
+     "compile_ms": 30.092243999999994,
+     "simulate_ms": 24.22934400000001
+    },
+    "scalar": {
+     "process_ms": 200.69116703234613,
+     "load_ms": 14.619968,
+     "compile_ms": 26.111557000000005,
+     "simulate_ms": 29.248941000000002
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "14_sequential",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 1.68851083456806e-08,
+     "worst": "sequential/knockdown_dose_EGFR[0.5] selection 2"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 1.68851083456806e-08,
+     "worst": "sequential/knockdown_dose_EGFR[0.5] selection 2"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 28.61624793149531
+    },
+    "portable": {
+     "process_ms": 20.16708510927856
+    },
+    "simd128": {
+     "process_ms": 160.29586386866868,
+     "load_ms": 15.927799,
+     "compile_ms": 27.660206000000002,
+     "simulate_ms": 19.93361499999999
+    },
+    "simd128p": {
+     "process_ms": 167.6242290996015,
+     "load_ms": 17.321246000000002,
+     "compile_ms": 26.719140999999993,
+     "simulate_ms": 21.89596300000001
+    },
+    "scalar": {
+     "process_ms": 157.1406819857657,
+     "load_ms": 20.100676999999997,
+     "compile_ms": 26.16926000000001,
+     "simulate_ms": 19.459312999999995
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "14_sequential",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 1.68851083456806e-08,
+     "worst": "sequential/knockdown_dose_EGFR[0.5] selection 2"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 1.68851083456806e-08,
+     "worst": "sequential/knockdown_dose_EGFR[0.5] selection 2"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 25.521733099594712
+    },
+    "portable": {
+     "process_ms": 19.42102611064911
+    },
+    "simd128": {
+     "process_ms": 197.35523592680693,
+     "load_ms": 16.361261999999996,
+     "compile_ms": 27.055145000000003,
+     "simulate_ms": 28.882751
+    },
+    "simd128p": {
+     "process_ms": 147.4272960331291,
+     "load_ms": 15.525786000000004,
+     "compile_ms": 26.604637000000004,
+     "simulate_ms": 26.733628999999993
+    },
+    "scalar": {
+     "process_ms": 177.97697102651,
+     "load_ms": 15.761042000000003,
+     "compile_ms": 26.111662999999993,
+     "simulate_ms": 29.241132000000007
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "15_sequential",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.73195907563944e-08,
+     "worst": "sequential/knockdown_dose_EGFR[1] selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.73195907563944e-08,
+     "worst": "sequential/knockdown_dose_EGFR[1] selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 30.52536305040121
+    },
+    "portable": {
+     "process_ms": 22.269095992669463
+    },
+    "simd128": {
+     "process_ms": 165.95443687401712,
+     "load_ms": 19.024412000000005,
+     "compile_ms": 30.293044999999992,
+     "simulate_ms": 19.79444000000001
+    },
+    "simd128p": {
+     "process_ms": 155.25556891225278,
+     "load_ms": 17.305171999999992,
+     "compile_ms": 26.413868000000008,
+     "simulate_ms": 21.740038
+    },
+    "scalar": {
+     "process_ms": 151.6546201892197,
+     "load_ms": 15.580098000000007,
+     "compile_ms": 29.99266999999999,
+     "simulate_ms": 20.002451000000008
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "15_sequential",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.73195907563944e-08,
+     "worst": "sequential/knockdown_dose_EGFR[1] selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.73195907563944e-08,
+     "worst": "sequential/knockdown_dose_EGFR[1] selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 25.496151065453887
+    },
+    "portable": {
+     "process_ms": 26.895962888374925
+    },
+    "simd128": {
+     "process_ms": 154.51809880323708,
+     "load_ms": 17.079787999999994,
+     "compile_ms": 27.471676000000002,
+     "simulate_ms": 35.57021400000001
+    },
+    "simd128p": {
+     "process_ms": 151.66721306741238,
+     "load_ms": 16.914488999999996,
+     "compile_ms": 26.673519999999996,
+     "simulate_ms": 33.107229000000004
+    },
+    "scalar": {
+     "process_ms": 165.37824599072337,
+     "load_ms": 15.862184,
+     "compile_ms": 26.313716,
+     "simulate_ms": 29.679552
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "16_combinatorial",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 10,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.5259119623991957e-08,
+     "worst": "combinatorial/timecourse selection 9"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 10,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.5259119623991957e-08,
+     "worst": "combinatorial/timecourse selection 9"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 30.726023018360138
+    },
+    "portable": {
+     "process_ms": 17.84161408431828
+    },
+    "simd128": {
+     "process_ms": 169.34377583675086,
+     "load_ms": 15.259340000000002,
+     "compile_ms": 27.585612999999995,
+     "simulate_ms": 24.305361000000005
+    },
+    "simd128p": {
+     "process_ms": 181.5038570202887,
+     "load_ms": 18.389789999999998,
+     "compile_ms": 27.644283,
+     "simulate_ms": 19.767899
+    },
+    "scalar": {
+     "process_ms": 168.3268139604479,
+     "load_ms": 16.357412000000004,
+     "compile_ms": 26.742246999999992,
+     "simulate_ms": 24.072293000000002
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "16_combinatorial",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 10,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.5259119623991957e-08,
+     "worst": "combinatorial/timecourse selection 9"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 10,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.5259119623991957e-08,
+     "worst": "combinatorial/timecourse selection 9"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 27.260566130280495
+    },
+    "portable": {
+     "process_ms": 22.793852956965566
+    },
+    "simd128": {
+     "process_ms": 155.09959682822227,
+     "load_ms": 14.739349000000004,
+     "compile_ms": 31.536128000000005,
+     "simulate_ms": 26.005539999999996
+    },
+    "simd128p": {
+     "process_ms": 162.69497200846672,
+     "load_ms": 18.284318,
+     "compile_ms": 27.490691999999996,
+     "simulate_ms": 33.72457
+    },
+    "scalar": {
+     "process_ms": 167.17109084129333,
+     "load_ms": 15.002846999999996,
+     "compile_ms": 30.007575000000003,
+     "simulate_ms": 28.373015999999993
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "17_combinatorial",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 10,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 6.544684033346487e-08,
+     "worst": "combinatorial/knockout_MAPK1 selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 10,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 6.544684033346487e-08,
+     "worst": "combinatorial/knockout_MAPK1 selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 24.378840113058686
+    },
+    "portable": {
+     "process_ms": 23.22759199887514
+    },
+    "simd128": {
+     "process_ms": 156.47415700368583,
+     "load_ms": 18.664103000000004,
+     "compile_ms": 27.85727,
+     "simulate_ms": 23.597005999999993
+    },
+    "simd128p": {
+     "process_ms": 156.41662408597767,
+     "load_ms": 18.484048,
+     "compile_ms": 27.401260000000008,
+     "simulate_ms": 23.245464
+    },
+    "scalar": {
+     "process_ms": 142.1427980531007,
+     "load_ms": 15.950162999999996,
+     "compile_ms": 27.763441,
+     "simulate_ms": 23.950226999999998
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "17_combinatorial",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 10,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 6.544684033346487e-08,
+     "worst": "combinatorial/knockout_MAPK1 selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 10,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 6.544684033346487e-08,
+     "worst": "combinatorial/knockout_MAPK1 selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 22.883602185174823
+    },
+    "portable": {
+     "process_ms": 25.682655163109303
+    },
+    "simd128": {
+     "process_ms": 166.9796269852668,
+     "load_ms": 15.162540999999997,
+     "compile_ms": 30.973288999999994,
+     "simulate_ms": 26.072626
+    },
+    "simd128p": {
+     "process_ms": 167.74071706458926,
+     "load_ms": 12.724589000000002,
+     "compile_ms": 30.616129,
+     "simulate_ms": 26.330804999999998
+    },
+    "scalar": {
+     "process_ms": 162.0613350532949,
+     "load_ms": 17.270943000000003,
+     "compile_ms": 26.688926999999993,
+     "simulate_ms": 35.60670000000002
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "18_combinatorial",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 10,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.2772674617921838e-08,
+     "worst": "combinatorial/washout_EGFR selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 10,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.2772674617921838e-08,
+     "worst": "combinatorial/washout_EGFR selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 34.39580509439111
+    },
+    "portable": {
+     "process_ms": 21.700631827116013
+    },
+    "simd128": {
+     "process_ms": 170.3921698499471,
+     "load_ms": 15.094369999999998,
+     "compile_ms": 30.372991,
+     "simulate_ms": 27.391686000000007
+    },
+    "simd128p": {
+     "process_ms": 165.7741260714829,
+     "load_ms": 15.274325000000005,
+     "compile_ms": 27.283146000000002,
+     "simulate_ms": 27.84505399999999
+    },
+    "scalar": {
+     "process_ms": 181.7566950339824,
+     "load_ms": 20.415922000000002,
+     "compile_ms": 29.715193000000006,
+     "simulate_ms": 24.5818
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "18_combinatorial",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 10,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.2772674617921838e-08,
+     "worst": "combinatorial/washout_EGFR selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 10,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.2772674617921838e-08,
+     "worst": "combinatorial/washout_EGFR selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 29.79382104240358
+    },
+    "portable": {
+     "process_ms": 33.86769210919738
+    },
+    "simd128": {
+     "process_ms": 173.6263339407742,
+     "load_ms": 13.991117000000003,
+     "compile_ms": 27.867104999999995,
+     "simulate_ms": 37.401302
+    },
+    "simd128p": {
+     "process_ms": 5477.952683111653,
+     "load_ms": 24.097082000000228,
+     "compile_ms": 45.73639099999946,
+     "simulate_ms": 44.24363100000028
+    },
+    "scalar": {
+     "process_ms": 190.2452630456537,
+     "load_ms": 15.968680999999997,
+     "compile_ms": 26.642055999999997,
+     "simulate_ms": 38.81780000000002
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "19_combinatorial",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 10,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.939112424161831e-08,
+     "worst": "combinatorial/no_MAPK1_to_EGFR_T693 selection 5"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 10,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.939112424161831e-08,
+     "worst": "combinatorial/no_MAPK1_to_EGFR_T693 selection 5"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 36.29205888137221
+    },
+    "portable": {
+     "process_ms": 23.831818951293826
+    },
+    "simd128": {
+     "process_ms": 170.82553799264133,
+     "load_ms": 18.244609000000004,
+     "compile_ms": 28.07861799999999,
+     "simulate_ms": 24.50961600000001
+    },
+    "simd128p": {
+     "process_ms": 206.52221306227148,
+     "load_ms": 16.053741000000002,
+     "compile_ms": 27.568395999999993,
+     "simulate_ms": 23.57907200000001
+    },
+    "scalar": {
+     "process_ms": 170.87610810995102,
+     "load_ms": 15.092236000000007,
+     "compile_ms": 29.941507,
+     "simulate_ms": 20.50907699999999
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "19_combinatorial",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 10,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.939112424161831e-08,
+     "worst": "combinatorial/no_MAPK1_to_EGFR_T693 selection 5"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 10,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.939112424161831e-08,
+     "worst": "combinatorial/no_MAPK1_to_EGFR_T693 selection 5"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 28.88736082240939
+    },
+    "portable": {
+     "process_ms": 22.48071995563805
+    },
+    "simd128": {
+     "process_ms": 182.35611799173057,
+     "load_ms": 18.512772000000005,
+     "compile_ms": 31.066564999999997,
+     "simulate_ms": 25.177427999999992
+    },
+    "simd128p": {
+     "process_ms": 182.95413884334266,
+     "load_ms": 19.45648899999999,
+     "compile_ms": 29.294232000000008,
+     "simulate_ms": 30.530076000000008
+    },
+    "scalar": {
+     "process_ms": 168.1752479635179,
+     "load_ms": 15.444361,
+     "compile_ms": 29.776675999999995,
+     "simulate_ms": 28.464354
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "20_combinatorial",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 10,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.2791516809202634e-08,
+     "worst": "combinatorial/pulse_EGFR selection 2"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 10,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.2791516809202634e-08,
+     "worst": "combinatorial/pulse_EGFR selection 2"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 35.805620020255446
+    },
+    "portable": {
+     "process_ms": 22.67260500229895
+    },
+    "simd128": {
+     "process_ms": 163.396914023906,
+     "load_ms": 16.961743999999996,
+     "compile_ms": 31.424022000000008,
+     "simulate_ms": 26.00515399999999
+    },
+    "simd128p": {
+     "process_ms": 156.29287483170629,
+     "load_ms": 15.448639,
+     "compile_ms": 30.757667000000005,
+     "simulate_ms": 24.478171000000003
+    },
+    "scalar": {
+     "process_ms": 171.2336780037731,
+     "load_ms": 15.610941999999994,
+     "compile_ms": 27.535848,
+     "simulate_ms": 28.559852000000006
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "20_combinatorial",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 10,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.2791516809202634e-08,
+     "worst": "combinatorial/pulse_EGFR selection 2"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 10,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.2791516809202634e-08,
+     "worst": "combinatorial/pulse_EGFR selection 2"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 30.63097083941102
+    },
+    "portable": {
+     "process_ms": 33.21197512559593
+    },
+    "simd128": {
+     "process_ms": 176.20273306965828,
+     "load_ms": 15.348351000000001,
+     "compile_ms": 28.182408000000002,
+     "simulate_ms": 33.757784
+    },
+    "simd128p": {
+     "process_ms": 171.81507288478315,
+     "load_ms": 18.966623999999996,
+     "compile_ms": 27.524437000000006,
+     "simulate_ms": 39.59620199999999
+    },
+    "scalar": {
+     "process_ms": 176.88648914918303,
+     "load_ms": 13.741133999999995,
+     "compile_ms": 27.243254000000007,
+     "simulate_ms": 39.389500999999996
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "21_combinatorial",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 10,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.5259119623991957e-08,
+     "worst": "combinatorial/knockdown_dose_EGFR[0] selection 9"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 10,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.5259119623991957e-08,
+     "worst": "combinatorial/knockdown_dose_EGFR[0] selection 9"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 31.808277824893594
+    },
+    "portable": {
+     "process_ms": 23.33672810345888
+    },
+    "simd128": {
+     "process_ms": 150.76737408526242,
+     "load_ms": 12.735911000000002,
+     "compile_ms": 27.510745000000007,
+     "simulate_ms": 20.938013999999995
+    },
+    "simd128p": {
+     "process_ms": 183.53368481621146,
+     "load_ms": 15.435327000000008,
+     "compile_ms": 27.644909999999996,
+     "simulate_ms": 23.26433
+    },
+    "scalar": {
+     "process_ms": 182.55179794505239,
+     "load_ms": 14.237612999999996,
+     "compile_ms": 29.935764000000006,
+     "simulate_ms": 21.334885999999997
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "21_combinatorial",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 10,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.5259119623991957e-08,
+     "worst": "combinatorial/knockdown_dose_EGFR[0] selection 9"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 10,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.5259119623991957e-08,
+     "worst": "combinatorial/knockdown_dose_EGFR[0] selection 9"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 30.709350015968084
+    },
+    "portable": {
+     "process_ms": 31.435169046744704
+    },
+    "simd128": {
+     "process_ms": 170.243059983477,
+     "load_ms": 17.285460999999998,
+     "compile_ms": 27.851861999999997,
+     "simulate_ms": 32.29381000000001
+    },
+    "simd128p": {
+     "process_ms": 173.50670602172613,
+     "load_ms": 17.744924999999995,
+     "compile_ms": 27.160293000000003,
+     "simulate_ms": 34.967145
+    },
+    "scalar": {
+     "process_ms": 169.83788600191474,
+     "load_ms": 14.454121999999998,
+     "compile_ms": 26.520675000000004,
+     "simulate_ms": 32.768046
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "22_combinatorial",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 10,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.991117248822628e-08,
+     "worst": "combinatorial/knockdown_dose_EGFR[0.5] selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 10,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.991117248822628e-08,
+     "worst": "combinatorial/knockdown_dose_EGFR[0.5] selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 26.50861209258437
+    },
+    "portable": {
+     "process_ms": 18.615547101944685
+    },
+    "simd128": {
+     "process_ms": 160.22008704021573,
+     "load_ms": 15.297096999999994,
+     "compile_ms": 27.907813000000004,
+     "simulate_ms": 21.561963000000006
+    },
+    "simd128p": {
+     "process_ms": 152.15740888379514,
+     "load_ms": 19.859735,
+     "compile_ms": 30.292771000000002,
+     "simulate_ms": 20.158961000000005
+    },
+    "scalar": {
+     "process_ms": 145.40576306171715,
+     "load_ms": 13.790004000000003,
+     "compile_ms": 30.706466,
+     "simulate_ms": 20.766749000000004
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "22_combinatorial",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 10,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.991117248822628e-08,
+     "worst": "combinatorial/knockdown_dose_EGFR[0.5] selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 10,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.991117248822628e-08,
+     "worst": "combinatorial/knockdown_dose_EGFR[0.5] selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 35.064572002738714
+    },
+    "portable": {
+     "process_ms": 27.62837801128626
+    },
+    "simd128": {
+     "process_ms": 159.2184209730476,
+     "load_ms": 19.16530999999999,
+     "compile_ms": 28.110478,
+     "simulate_ms": 39.480773
+    },
+    "simd128p": {
+     "process_ms": 190.43473294004798,
+     "load_ms": 18.423477,
+     "compile_ms": 27.403628999999995,
+     "simulate_ms": 42.06669599999999
+    },
+    "scalar": {
+     "process_ms": 198.85671301744878,
+     "load_ms": 16.596330999999992,
+     "compile_ms": 30.07023600000001,
+     "simulate_ms": 29.957776999999993
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "23_combinatorial",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 10,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.210283917006041e-08,
+     "worst": "combinatorial/knockdown_dose_EGFR[1] selection 1"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 10,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.210283917006041e-08,
+     "worst": "combinatorial/knockdown_dose_EGFR[1] selection 1"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 34.767464036121964
+    },
+    "portable": {
+     "process_ms": 25.18457197584212
+    },
+    "simd128": {
+     "process_ms": 172.19975986517966,
+     "load_ms": 15.918229999999994,
+     "compile_ms": 27.796375000000012,
+     "simulate_ms": 26.526967999999997
+    },
+    "simd128p": {
+     "process_ms": 153.3336399588734,
+     "load_ms": 16.179041999999995,
+     "compile_ms": 27.581466,
+     "simulate_ms": 20.967126000000007
+    },
+    "scalar": {
+     "process_ms": 152.36548287793994,
+     "load_ms": 16.697536,
+     "compile_ms": 26.794148000000007,
+     "simulate_ms": 25.143034
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "23_combinatorial",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 10,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.210283917006041e-08,
+     "worst": "combinatorial/knockdown_dose_EGFR[1] selection 1"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 10,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.210283917006041e-08,
+     "worst": "combinatorial/knockdown_dose_EGFR[1] selection 1"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 22.41727104410529
+    },
+    "portable": {
+     "process_ms": 27.842973126098514
+    },
+    "simd128": {
+     "process_ms": 155.83956590853631,
+     "load_ms": 16.010747000000002,
+     "compile_ms": 30.869821999999992,
+     "simulate_ms": 27.303159000000008
+    },
+    "simd128p": {
+     "process_ms": 181.83348700404167,
+     "load_ms": 20.162509,
+     "compile_ms": 28.812110000000004,
+     "simulate_ms": 34.168014
+    },
+    "scalar": {
+     "process_ms": 197.39788700826466,
+     "load_ms": 15.621341999999999,
+     "compile_ms": 26.829352000000007,
+     "simulate_ms": 34.33057799999999
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "24_saturation",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.0895412072792276e-08,
+     "worst": "saturation/timecourse selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.0895412072792276e-08,
+     "worst": "saturation/timecourse selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 32.28752501308918
+    },
+    "portable": {
+     "process_ms": 18.526874016970396
+    },
+    "simd128": {
+     "process_ms": 155.25796893052757,
+     "load_ms": 19.880021999999997,
+     "compile_ms": 27.725485000000006,
+     "simulate_ms": 25.119529
+    },
+    "simd128p": {
+     "process_ms": 158.68545812554657,
+     "load_ms": 17.97712200000001,
+     "compile_ms": 27.205673999999988,
+     "simulate_ms": 30.02809400000001
+    },
+    "scalar": {
+     "process_ms": 172.6921161171049,
+     "load_ms": 15.17942399999999,
+     "compile_ms": 26.28764000000001,
+     "simulate_ms": 24.26776799999999
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "24_saturation",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.0895412072792276e-08,
+     "worst": "saturation/timecourse selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.0895412072792276e-08,
+     "worst": "saturation/timecourse selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 28.04258489049971
+    },
+    "portable": {
+     "process_ms": 29.093782883137465
+    },
+    "simd128": {
+     "process_ms": 165.23667518049479,
+     "load_ms": 16.883457,
+     "compile_ms": 30.598399999999998,
+     "simulate_ms": 40.13175500000001
+    },
+    "simd128p": {
+     "process_ms": 185.8749210368842,
+     "load_ms": 17.685773999999995,
+     "compile_ms": 30.525292999999998,
+     "simulate_ms": 27.516548999999998
+    },
+    "scalar": {
+     "process_ms": 194.16327984072268,
+     "load_ms": 14.002046999999997,
+     "compile_ms": 26.373283,
+     "simulate_ms": 33.114457
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "25_saturation",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.572476962840075e-08,
+     "worst": "saturation/knockout_MAPK1 selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.572476962840075e-08,
+     "worst": "saturation/knockout_MAPK1 selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 35.47695092856884
+    },
+    "portable": {
+     "process_ms": 24.2243530228734
+    },
+    "simd128": {
+     "process_ms": 158.65355706773698,
+     "load_ms": 17.446340999999997,
+     "compile_ms": 27.581878000000003,
+     "simulate_ms": 24.313969
+    },
+    "simd128p": {
+     "process_ms": 185.22779899649322,
+     "load_ms": 18.679524999999998,
+     "compile_ms": 31.303606000000002,
+     "simulate_ms": 19.488634000000005
+    },
+    "scalar": {
+     "process_ms": 164.14593695662916,
+     "load_ms": 19.444325,
+     "compile_ms": 26.311341999999996,
+     "simulate_ms": 20.73942500000001
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "25_saturation",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.572476962840075e-08,
+     "worst": "saturation/knockout_MAPK1 selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.572476962840075e-08,
+     "worst": "saturation/knockout_MAPK1 selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 26.99136082082987
+    },
+    "portable": {
+     "process_ms": 22.052390966564417
+    },
+    "simd128": {
+     "process_ms": 150.52143204957247,
+     "load_ms": 16.225489000000003,
+     "compile_ms": 30.779593,
+     "simulate_ms": 26.710684999999998
+    },
+    "simd128p": {
+     "process_ms": 184.58241899497807,
+     "load_ms": 18.67264,
+     "compile_ms": 27.453630000000004,
+     "simulate_ms": 41.694959
+    },
+    "scalar": {
+     "process_ms": 186.2110998481512,
+     "load_ms": 15.803598000000008,
+     "compile_ms": 36.161552,
+     "simulate_ms": 28.910436000000004
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "26_saturation",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.858300287555826e-08,
+     "worst": "saturation/washout_EGFR selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.858300287555826e-08,
+     "worst": "saturation/washout_EGFR selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 29.066260904073715
+    },
+    "portable": {
+     "process_ms": 20.771372132003307
+    },
+    "simd128": {
+     "process_ms": 159.57496501505375,
+     "load_ms": 19.302472999999992,
+     "compile_ms": 27.225109000000003,
+     "simulate_ms": 25.771487000000008
+    },
+    "simd128p": {
+     "process_ms": 162.46730205602944,
+     "load_ms": 21.072656000000002,
+     "compile_ms": 27.112430000000003,
+     "simulate_ms": 26.969208999999992
+    },
+    "scalar": {
+     "process_ms": 143.1489901151508,
+     "load_ms": 17.557305,
+     "compile_ms": 26.353454,
+     "simulate_ms": 25.236649
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "26_saturation",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.858300287555826e-08,
+     "worst": "saturation/washout_EGFR selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.858300287555826e-08,
+     "worst": "saturation/washout_EGFR selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 22.681490983814
+    },
+    "portable": {
+     "process_ms": 26.384555036202073
+    },
+    "simd128": {
+     "process_ms": 167.7312960382551,
+     "load_ms": 15.777451,
+     "compile_ms": 27.466198000000006,
+     "simulate_ms": 33.43354099999999
+    },
+    "simd128p": {
+     "process_ms": 171.0900729522109,
+     "load_ms": 21.714170000000003,
+     "compile_ms": 26.876537,
+     "simulate_ms": 45.08293599999999
+    },
+    "scalar": {
+     "process_ms": 199.1508521605283,
+     "load_ms": 18.11611,
+     "compile_ms": 29.588082,
+     "simulate_ms": 35.216744000000006
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "27_saturation",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.2911497523397886e-08,
+     "worst": "saturation/no_MAPK1_to_EGFR_T693 selection 5"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.2911497523397886e-08,
+     "worst": "saturation/no_MAPK1_to_EGFR_T693 selection 5"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 32.56925311870873
+    },
+    "portable": {
+     "process_ms": 23.15329504199326
+    },
+    "simd128": {
+     "process_ms": 179.63650706224144,
+     "load_ms": 16.400093000000005,
+     "compile_ms": 27.460736999999995,
+     "simulate_ms": 27.56258799999999
+    },
+    "simd128p": {
+     "process_ms": 177.3903858847916,
+     "load_ms": 17.218061999999996,
+     "compile_ms": 26.923037000000008,
+     "simulate_ms": 23.106500999999994
+    },
+    "scalar": {
+     "process_ms": 172.33892809599638,
+     "load_ms": 15.560915000000001,
+     "compile_ms": 26.615285999999998,
+     "simulate_ms": 23.053505
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "27_saturation",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.2911497523397886e-08,
+     "worst": "saturation/no_MAPK1_to_EGFR_T693 selection 5"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.2911497523397886e-08,
+     "worst": "saturation/no_MAPK1_to_EGFR_T693 selection 5"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 22.689437959343195
+    },
+    "portable": {
+     "process_ms": 36.79820988327265
+    },
+    "simd128": {
+     "process_ms": 150.28976392932236,
+     "load_ms": 16.299205,
+     "compile_ms": 27.614537,
+     "simulate_ms": 30.054933000000005
+    },
+    "simd128p": {
+     "process_ms": 173.49283397197723,
+     "load_ms": 18.113911,
+     "compile_ms": 33.714816,
+     "simulate_ms": 27.308583000000013
+    },
+    "scalar": {
+     "process_ms": 180.76451704837382,
+     "load_ms": 14.276125999999998,
+     "compile_ms": 26.366264,
+     "simulate_ms": 31.801558
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "28_saturation",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.0895412064801295e-08,
+     "worst": "saturation/pulse_EGFR selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.0895412064801295e-08,
+     "worst": "saturation/pulse_EGFR selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 26.071547996252775
+    },
+    "portable": {
+     "process_ms": 20.385473035275936
+    },
+    "simd128": {
+     "process_ms": 165.54789803922176,
+     "load_ms": 18.436499000000005,
+     "compile_ms": 34.927775999999994,
+     "simulate_ms": 26.32247799999999
+    },
+    "simd128p": {
+     "process_ms": 154.67686601914465,
+     "load_ms": 13.574223000000003,
+     "compile_ms": 30.591815000000004,
+     "simulate_ms": 22.367053
+    },
+    "scalar": {
+     "process_ms": 172.93580691330135,
+     "load_ms": 16.913817,
+     "compile_ms": 29.800672000000006,
+     "simulate_ms": 22.664542999999995
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "28_saturation",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.0895412064801295e-08,
+     "worst": "saturation/pulse_EGFR selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.0895412064801295e-08,
+     "worst": "saturation/pulse_EGFR selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 28.602718841284513
+    },
+    "portable": {
+     "process_ms": 31.614711973816156
+    },
+    "simd128": {
+     "process_ms": 170.7748589105904,
+     "load_ms": 19.168861,
+     "compile_ms": 27.501776000000007,
+     "simulate_ms": 27.358329999999995
+    },
+    "simd128p": {
+     "process_ms": 177.63220495544374,
+     "load_ms": 16.777389000000007,
+     "compile_ms": 30.781132,
+     "simulate_ms": 30.266307999999995
+    },
+    "scalar": {
+     "process_ms": 169.8245198931545,
+     "load_ms": 15.923552,
+     "compile_ms": 30.285934999999995,
+     "simulate_ms": 35.894531
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "29_saturation",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.0895412072792276e-08,
+     "worst": "saturation/knockdown_dose_EGFR[0] selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.0895412072792276e-08,
+     "worst": "saturation/knockdown_dose_EGFR[0] selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 31.481311889365315
+    },
+    "portable": {
+     "process_ms": 18.26350693590939
+    },
+    "simd128": {
+     "process_ms": 140.4903749935329,
+     "load_ms": 16.528861,
+     "compile_ms": 27.917791,
+     "simulate_ms": 25.377189
+    },
+    "simd128p": {
+     "process_ms": 173.7393899820745,
+     "load_ms": 15.451222999999999,
+     "compile_ms": 27.534977999999995,
+     "simulate_ms": 24.36457200000001
+    },
+    "scalar": {
+     "process_ms": 168.50543301552534,
+     "load_ms": 16.132005999999997,
+     "compile_ms": 29.727469,
+     "simulate_ms": 22.162847
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "29_saturation",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.0895412072792276e-08,
+     "worst": "saturation/knockdown_dose_EGFR[0] selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.0895412072792276e-08,
+     "worst": "saturation/knockdown_dose_EGFR[0] selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 27.70554507151246
+    },
+    "portable": {
+     "process_ms": 28.541044099256396
+    },
+    "simd128": {
+     "process_ms": 158.5910450667143,
+     "load_ms": 14.097560999999999,
+     "compile_ms": 28.095838000000008,
+     "simulate_ms": 29.011068999999992
+    },
+    "simd128p": {
+     "process_ms": 167.9707879666239,
+     "load_ms": 14.696302000000003,
+     "compile_ms": 26.982249999999993,
+     "simulate_ms": 35.401425
+    },
+    "scalar": {
+     "process_ms": 197.3917509894818,
+     "load_ms": 15.619004999999994,
+     "compile_ms": 26.353586000000007,
+     "simulate_ms": 33.154415
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "30_saturation",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 5.701479810030136e-08,
+     "worst": "saturation/knockdown_dose_EGFR[0.5] selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 5.701479810030136e-08,
+     "worst": "saturation/knockdown_dose_EGFR[0.5] selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 31.532403780147433
+    },
+    "portable": {
+     "process_ms": 17.364371102303267
+    },
+    "simd128": {
+     "process_ms": 149.94127699173987,
+     "load_ms": 16.814526000000008,
+     "compile_ms": 27.181517,
+     "simulate_ms": 23.59801499999999
+    },
+    "simd128p": {
+     "process_ms": 153.28116691671312,
+     "load_ms": 13.823749999999997,
+     "compile_ms": 27.18749900000001,
+     "simulate_ms": 23.23744699999999
+    },
+    "scalar": {
+     "process_ms": 177.69731092266738,
+     "load_ms": 13.892532000000003,
+     "compile_ms": 26.587510999999992,
+     "simulate_ms": 21.049018000000004
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "30_saturation",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 5.701479810030136e-08,
+     "worst": "saturation/knockdown_dose_EGFR[0.5] selection 0"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 5.701479810030136e-08,
+     "worst": "saturation/knockdown_dose_EGFR[0.5] selection 0"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 30.06094112060964
+    },
+    "portable": {
+     "process_ms": 29.638326028361917
+    },
+    "simd128": {
+     "process_ms": 183.9627360459417,
+     "load_ms": 15.897078,
+     "compile_ms": 27.891365,
+     "simulate_ms": 29.349502
+    },
+    "simd128p": {
+     "process_ms": 189.22279798425734,
+     "load_ms": 15.006275999999993,
+     "compile_ms": 30.07739000000001,
+     "simulate_ms": 26.3044
+    },
+    "scalar": {
+     "process_ms": 182.31641687452793,
+     "load_ms": 14.769950999999999,
+     "compile_ms": 29.523571000000004,
+     "simulate_ms": 29.034252999999993
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "31_saturation",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.8238099633342704e-08,
+     "worst": "saturation/knockdown_dose_EGFR[1] selection 1"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.8238099633342704e-08,
+     "worst": "saturation/knockdown_dose_EGFR[1] selection 1"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 27.92678400874138
+    },
+    "portable": {
+     "process_ms": 26.749939192086458
+    },
+    "simd128": {
+     "process_ms": 169.34638703241944,
+     "load_ms": 23.446096999999995,
+     "compile_ms": 29.544844000000012,
+     "simulate_ms": 29.49796699999999
+    },
+    "simd128p": {
+     "process_ms": 188.82657401263714,
+     "load_ms": 20.470884000000005,
+     "compile_ms": 26.710263999999995,
+     "simulate_ms": 26.082125000000005
+    },
+    "scalar": {
+     "process_ms": 167.96022094786167,
+     "load_ms": 17.813773000000005,
+     "compile_ms": 26.071687999999995,
+     "simulate_ms": 26.368350000000007
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "conformance",
+   "name": "31_saturation",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.8238099633342704e-08,
+     "worst": "saturation/knockdown_dose_EGFR[1] selection 1"
+    },
+    "scalar": {
+     "cases": 1,
+     "trajectories": 9,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.8238099633342704e-08,
+     "worst": "saturation/knockdown_dose_EGFR[1] selection 1"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 23.423524107784033
+    },
+    "portable": {
+     "process_ms": 33.142172964289784
+    },
+    "simd128": {
+     "process_ms": 183.0253480002284,
+     "load_ms": 18.312356,
+     "compile_ms": 27.202881999999995,
+     "simulate_ms": 34.41306
+    },
+    "simd128p": {
+     "process_ms": 152.10809791460633,
+     "load_ms": 20.771474000000005,
+     "compile_ms": 26.837172999999993,
+     "simulate_ms": 33.26997300000001
+    },
+    "scalar": {
+     "process_ms": 196.66811195202172,
+     "load_ms": 14.033262,
+     "compile_ms": 29.583006000000005,
+     "simulate_ms": 35.310469
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "acetylation_mm",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 0.00020306208191321195,
+     "worst": "draw063 selection 29"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 0.00020306208191321195,
+     "worst": "draw063 selection 29"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 9821.386990137398
+    },
+    "portable": {
+     "process_ms": 10033.523072022945
+    },
+    "simd128": {
+     "process_ms": 11187.202402157709,
+     "load_ms": 26.905942999999994,
+     "compile_ms": 46.815572,
+     "simulate_ms": 11017.479582
+    },
+    "simd128p": {
+     "process_ms": 11983.02106698975,
+     "load_ms": 24.29456799999999,
+     "compile_ms": 47.71692700000001,
+     "simulate_ms": 11814.148347
+    },
+    "scalar": {
+     "process_ms": 12459.908282151446,
+     "load_ms": 28.985344999999995,
+     "compile_ms": 45.822575,
+     "simulate_ms": 12258.729853
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "acetylation_mm",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 0.00020306208191321195,
+     "worst": "draw063 selection 29"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 0.00020306208191321195,
+     "worst": "draw063 selection 29"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 3116.549174999818
+    },
+    "portable": {
+     "process_ms": 7919.878532877192
+    },
+    "simd128": {
+     "process_ms": 8346.286529907957,
+     "load_ms": 23.679097,
+     "compile_ms": 48.264095,
+     "simulate_ms": 8166.4306289999995
+    },
+    "simd128p": {
+     "process_ms": 8641.081428853795,
+     "load_ms": 24.335981000000004,
+     "compile_ms": 46.07678200000001,
+     "simulate_ms": 8439.469412
+    },
+    "scalar": {
+     "process_ms": 9663.46542793326,
+     "load_ms": 27.066005000000004,
+     "compile_ms": 46.158028,
+     "simulate_ms": 9484.194628000001
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "activator_repressor",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 11110,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 1.5172143064655836e-06,
+     "worst": "draw039 selection 8"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 11110,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 1.5172143064655836e-06,
+     "worst": "draw039 selection 8"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 8670.407260069624
+    },
+    "portable": {
+     "process_ms": 8783.56943000108
+    },
+    "simd128": {
+     "process_ms": 10347.911242162809,
+     "load_ms": 25.274067000000002,
+     "compile_ms": 53.572226,
+     "simulate_ms": 10175.646859999999
+    },
+    "simd128p": {
+     "process_ms": 10443.36261996068,
+     "load_ms": 40.490261000000004,
+     "compile_ms": 64.41649600000001,
+     "simulate_ms": 10210.160236
+    },
+    "scalar": {
+     "process_ms": 10813.626489136368,
+     "load_ms": 25.024774999999998,
+     "compile_ms": 69.204772,
+     "simulate_ms": 10610.711441000001
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "activator_repressor",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 11110,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 1.5172143064655836e-06,
+     "worst": "draw039 selection 8"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 11110,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 1.5172143064655836e-06,
+     "worst": "draw039 selection 8"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 2811.2240568734705
+    },
+    "portable": {
+     "process_ms": 6840.468931943178
+    },
+    "simd128": {
+     "process_ms": 7609.291600994766,
+     "load_ms": 32.630773999999995,
+     "compile_ms": 65.072696,
+     "simulate_ms": 7364.296076
+    },
+    "simd128p": {
+     "process_ms": 7727.522108936682,
+     "load_ms": 27.246406000000007,
+     "compile_ms": 93.016761,
+     "simulate_ms": 7363.334131
+    },
+    "scalar": {
+     "process_ms": 8533.369309036061,
+     "load_ms": 46.307136,
+     "compile_ms": 67.83970500000001,
+     "simulate_ms": 8324.223833
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "activator_repressor_n2",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 11110,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.1259791082217148e-06,
+     "worst": "draw078 selection 16"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 11110,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.1259791082217148e-06,
+     "worst": "draw078 selection 16"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 8640.86603699252
+    },
+    "portable": {
+     "process_ms": 8802.53310711123
+    },
+    "simd128": {
+     "process_ms": 10549.267075955868,
+     "load_ms": 26.925562,
+     "compile_ms": 49.015844,
+     "simulate_ms": 10323.176932
+    },
+    "simd128p": {
+     "process_ms": 10441.438789013773,
+     "load_ms": 27.703486000000005,
+     "compile_ms": 49.506832,
+     "simulate_ms": 10274.25864
+    },
+    "scalar": {
+     "process_ms": 11018.94315588288,
+     "load_ms": 29.606908999999995,
+     "compile_ms": 51.36102000000001,
+     "simulate_ms": 10810.210736
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "activator_repressor_n2",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 11110,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.1259791082217148e-06,
+     "worst": "draw078 selection 16"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 11110,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.1259791082217148e-06,
+     "worst": "draw078 selection 16"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 2812.9203971475363
+    },
+    "portable": {
+     "process_ms": 6857.249374035746
+    },
+    "simd128": {
+     "process_ms": 7535.644065123051,
+     "load_ms": 31.299884000000006,
+     "compile_ms": 58.882756,
+     "simulate_ms": 7322.611176
+    },
+    "simd128p": {
+     "process_ms": 7652.112991083413,
+     "load_ms": 31.874837999999997,
+     "compile_ms": 68.784701,
+     "simulate_ms": 7341.99269
+    },
+    "scalar": {
+     "process_ms": 8432.755643036216,
+     "load_ms": 36.619378000000005,
+     "compile_ms": 46.26945400000001,
+     "simulate_ms": 8239.709582000001
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "combinatorial",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 14039,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 4.878277083509274e-07,
+     "worst": "draw073 selection 75"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 14039,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 4.878277083509274e-07,
+     "worst": "draw073 selection 75"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 28816.723932977766
+    },
+    "portable": {
+     "process_ms": 30457.253655185923
+    },
+    "simd128": {
+     "process_ms": 35117.78947501443,
+     "load_ms": 31.210182999999994,
+     "compile_ms": 74.151996,
+     "simulate_ms": 34895.266028
+    },
+    "simd128p": {
+     "process_ms": 34399.17246391997,
+     "load_ms": 45.415443,
+     "compile_ms": 72.883439,
+     "simulate_ms": 34148.807228000005
+    },
+    "scalar": {
+     "process_ms": 37665.931910974905,
+     "load_ms": 46.668032,
+     "compile_ms": 76.615684,
+     "simulate_ms": 37429.275084
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "combinatorial",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 14039,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 4.878277083509274e-07,
+     "worst": "draw073 selection 75"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 14039,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 4.878277083509274e-07,
+     "worst": "draw073 selection 75"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 10117.027731845155
+    },
+    "portable": {
+     "process_ms": 23110.192727064714
+    },
+    "simd128": {
+     "process_ms": 26056.911483872682,
+     "load_ms": 40.218191999999995,
+     "compile_ms": 91.78235800000002,
+     "simulate_ms": 25770.197148
+    },
+    "simd128p": {
+     "process_ms": 24664.877098053694,
+     "load_ms": 45.746218999999996,
+     "compile_ms": 71.59935399999999,
+     "simulate_ms": 24409.022264
+    },
+    "scalar": {
+     "process_ms": 29553.364638006315,
+     "load_ms": 28.006019999999992,
+     "compile_ms": 94.647148,
+     "simulate_ms": 29293.705732000002
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "constant_mrna",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.0032901056614065e-06,
+     "worst": "draw002 selection 20"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.0032901056614065e-06,
+     "worst": "draw002 selection 20"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 8901.482284069061
+    },
+    "portable": {
+     "process_ms": 9517.950949957594
+    },
+    "simd128": {
+     "process_ms": 10577.237879857421,
+     "load_ms": 25.505023,
+     "compile_ms": 79.034711,
+     "simulate_ms": 10372.017652
+    },
+    "simd128p": {
+     "process_ms": 10809.3288380187,
+     "load_ms": 31.587412999999998,
+     "compile_ms": 46.097268,
+     "simulate_ms": 10596.583019
+    },
+    "scalar": {
+     "process_ms": 11641.3007711526,
+     "load_ms": 35.773793,
+     "compile_ms": 74.986703,
+     "simulate_ms": 11432.319964999999
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "constant_mrna",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.0032901056614065e-06,
+     "worst": "draw002 selection 20"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.0032901056614065e-06,
+     "worst": "draw002 selection 20"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 2777.454776922241
+    },
+    "portable": {
+     "process_ms": 7246.438144007698
+    },
+    "simd128": {
+     "process_ms": 7658.515196060762,
+     "load_ms": 29.504915000000004,
+     "compile_ms": 45.318754999999996,
+     "simulate_ms": 7452.313451999999
+    },
+    "simd128p": {
+     "process_ms": 7912.03200398013,
+     "load_ms": 25.427735999999996,
+     "compile_ms": 58.790845000000004,
+     "simulate_ms": 7710.24158
+    },
+    "scalar": {
+     "process_ms": 8977.158967172727,
+     "load_ms": 30.495253000000005,
+     "compile_ms": 59.144497,
+     "simulate_ms": 8752.80629
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "dirichlet_tf_weights",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 11514,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.5698273889904225e-07,
+     "worst": "draw075 selection 6"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 11514,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.5698273889904225e-07,
+     "worst": "draw075 selection 6"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 3326.9284549169242
+    },
+    "portable": {
+     "process_ms": 3506.696477998048
+    },
+    "simd128": {
+     "process_ms": 4115.158840082586,
+     "load_ms": 31.562960000000004,
+     "compile_ms": 64.978756,
+     "simulate_ms": 3904.4890729999997
+    },
+    "simd128p": {
+     "process_ms": 4298.68338117376,
+     "load_ms": 39.691817,
+     "compile_ms": 75.81376900000001,
+     "simulate_ms": 4050.414174
+    },
+    "scalar": {
+     "process_ms": 4561.441604048014,
+     "load_ms": 43.964217,
+     "compile_ms": 91.382223,
+     "simulate_ms": 4309.765404
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "dirichlet_tf_weights",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 11514,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.5698273889904225e-07,
+     "worst": "draw075 selection 6"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 11514,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.5698273889904225e-07,
+     "worst": "draw075 selection 6"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 1241.3083110004663
+    },
+    "portable": {
+     "process_ms": 2873.789783101529
+    },
+    "simd128": {
+     "process_ms": 3216.2765639368445,
+     "load_ms": 33.866174,
+     "compile_ms": 53.56264499999999,
+     "simulate_ms": 2970.838156
+    },
+    "simd128p": {
+     "process_ms": 3414.438071195036,
+     "load_ms": 32.83215,
+     "compile_ms": 53.215424,
+     "simulate_ms": 3113.701309
+    },
+    "scalar": {
+     "process_ms": 3765.2515198569745,
+     "load_ms": 42.52416199999999,
+     "compile_ms": 53.494547,
+     "simulate_ms": 3513.7884209999997
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "dirichlet_weights",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 11918,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 5.658069711036045e-07,
+     "worst": "draw008 selection 36"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 11918,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 5.658069711036045e-07,
+     "worst": "draw008 selection 36"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 9429.242491954938
+    },
+    "portable": {
+     "process_ms": 9734.54709094949
+    },
+    "simd128": {
+     "process_ms": 10956.024209037423,
+     "load_ms": 26.789668,
+     "compile_ms": 71.21532900000001,
+     "simulate_ms": 10753.026803
+    },
+    "simd128p": {
+     "process_ms": 11501.469108974561,
+     "load_ms": 40.019220000000004,
+     "compile_ms": 87.970931,
+     "simulate_ms": 11254.273392
+    },
+    "scalar": {
+     "process_ms": 12217.611190862954,
+     "load_ms": 36.803827999999996,
+     "compile_ms": 80.24807600000001,
+     "simulate_ms": 11951.213628
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "dirichlet_weights",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 11918,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 5.658069711036045e-07,
+     "worst": "draw008 selection 36"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 11918,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 5.658069711036045e-07,
+     "worst": "draw008 selection 36"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 3255.248792935163
+    },
+    "portable": {
+     "process_ms": 7797.9249998461455
+    },
+    "simd128": {
+     "process_ms": 8284.111868124455,
+     "load_ms": 29.061688000000004,
+     "compile_ms": 69.48649799999998,
+     "simulate_ms": 8082.236733000001
+    },
+    "simd128p": {
+     "process_ms": 8675.047549884766,
+     "load_ms": 32.808294,
+     "compile_ms": 69.44029600000002,
+     "simulate_ms": 8418.773707999999
+    },
+    "scalar": {
+     "process_ms": 9658.726730151102,
+     "load_ms": 31.949353999999992,
+     "compile_ms": 87.346389,
+     "simulate_ms": 9419.151423000001
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "distributive",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 4.476361379903056e-06,
+     "worst": "draw031 selection 8"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 4.476361379903056e-06,
+     "worst": "draw031 selection 8"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 9618.505069054663
+    },
+    "portable": {
+     "process_ms": 10402.853379026055
+    },
+    "simd128": {
+     "process_ms": 11131.574376951903,
+     "load_ms": 27.361662999999993,
+     "compile_ms": 46.960549000000015,
+     "simulate_ms": 10945.334728
+    },
+    "simd128p": {
+     "process_ms": 11766.667218878865,
+     "load_ms": 29.894800999999994,
+     "compile_ms": 45.550315,
+     "simulate_ms": 11592.347706999999
+    },
+    "scalar": {
+     "process_ms": 11952.030639862642,
+     "load_ms": 24.913838000000005,
+     "compile_ms": 50.02288899999999,
+     "simulate_ms": 11781.488540999999
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "distributive",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 4.476361379903056e-06,
+     "worst": "draw031 selection 8"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 4.476361379903056e-06,
+     "worst": "draw031 selection 8"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 3291.256000055
+    },
+    "portable": {
+     "process_ms": 7765.7383780460805
+    },
+    "simd128": {
+     "process_ms": 8224.029245087877,
+     "load_ms": 31.247457999999995,
+     "compile_ms": 64.97784700000001,
+     "simulate_ms": 8028.462369
+    },
+    "simd128p": {
+     "process_ms": 8605.316872010008,
+     "load_ms": 30.702613,
+     "compile_ms": 75.94249699999999,
+     "simulate_ms": 8367.074448
+    },
+    "scalar": {
+     "process_ms": 9562.43167608045,
+     "load_ms": 32.98390299999999,
+     "compile_ms": 91.407015,
+     "simulate_ms": 9337.405758
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "drive_without_gain",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.6821448563901913e-07,
+     "worst": "draw026 selection 30"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.6821448563901913e-07,
+     "worst": "draw026 selection 30"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 8987.033371115103
+    },
+    "portable": {
+     "process_ms": 9260.78217686154
+    },
+    "simd128": {
+     "process_ms": 10730.514087947085,
+     "load_ms": 30.643956000000003,
+     "compile_ms": 67.08526799999999,
+     "simulate_ms": 10536.412291
+    },
+    "simd128p": {
+     "process_ms": 11038.544937968254,
+     "load_ms": 31.805345000000003,
+     "compile_ms": 65.710405,
+     "simulate_ms": 10796.30833
+    },
+    "scalar": {
+     "process_ms": 10829.016451956704,
+     "load_ms": 34.857671999999994,
+     "compile_ms": 57.570223,
+     "simulate_ms": 10624.564101
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "drive_without_gain",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.6821448563901913e-07,
+     "worst": "draw026 selection 30"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.6821448563901913e-07,
+     "worst": "draw026 selection 30"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 3110.6304440181702
+    },
+    "portable": {
+     "process_ms": 7238.776226062328
+    },
+    "simd128": {
+     "process_ms": 7630.9306509792805,
+     "load_ms": 27.762946999999997,
+     "compile_ms": 59.30746400000001,
+     "simulate_ms": 7443.579809
+    },
+    "simd128p": {
+     "process_ms": 8051.698992028832,
+     "load_ms": 34.205342,
+     "compile_ms": 55.747721,
+     "simulate_ms": 7838.55581
+    },
+    "scalar": {
+     "process_ms": 8883.784922072664,
+     "load_ms": 32.60106,
+     "compile_ms": 73.32494300000002,
+     "simulate_ms": 8678.309258
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "drug_inhibitor",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 9595,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 0.002973903766909195,
+     "worst": "draw047 selection 32"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 9595,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 0.002973903766909195,
+     "worst": "draw047 selection 32"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 10231.24240594916
+    },
+    "portable": {
+     "process_ms": 11230.880816001445
+    },
+    "simd128": {
+     "process_ms": 12007.297954987735,
+     "load_ms": 30.899392,
+     "compile_ms": 63.22386300000001,
+     "simulate_ms": 11803.868984
+    },
+    "simd128p": {
+     "process_ms": 12378.731183009222,
+     "load_ms": 38.427077,
+     "compile_ms": 52.18303999999999,
+     "simulate_ms": 12177.061335
+    },
+    "scalar": {
+     "process_ms": 12942.948363022879,
+     "load_ms": 29.41065799999999,
+     "compile_ms": 51.798607000000004,
+     "simulate_ms": 12757.099000999999
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "drug_inhibitor",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 9595,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 0.002973903766909195,
+     "worst": "draw047 selection 32"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 9595,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 0.002973903766909195,
+     "worst": "draw047 selection 32"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 3609.6401740796864
+    },
+    "portable": {
+     "process_ms": 8505.285214167088
+    },
+    "simd128": {
+     "process_ms": 9022.197212092578,
+     "load_ms": 30.280583,
+     "compile_ms": 53.93941699999999,
+     "simulate_ms": 8842.348763
+    },
+    "simd128p": {
+     "process_ms": 9254.405512008816,
+     "load_ms": 35.289792999999996,
+     "compile_ms": 63.99630100000002,
+     "simulate_ms": 9023.094451
+    },
+    "scalar": {
+     "process_ms": 10321.183532010764,
+     "load_ms": 42.072163,
+     "compile_ms": 73.583509,
+     "simulate_ms": 10111.413439
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "fitted_mrna_start",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.7324422665040918e-05,
+     "worst": "draw025 selection 28"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.7324422665040918e-05,
+     "worst": "draw025 selection 28"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 10034.150531049818
+    },
+    "portable": {
+     "process_ms": 10874.75583399646
+    },
+    "simd128": {
+     "process_ms": 11915.485079865903,
+     "load_ms": 33.52422599999999,
+     "compile_ms": 59.743475000000004,
+     "simulate_ms": 11699.502145
+    },
+    "simd128p": {
+     "process_ms": 12422.654371941462,
+     "load_ms": 28.116605999999997,
+     "compile_ms": 61.195721000000006,
+     "simulate_ms": 12225.637971
+    },
+    "scalar": {
+     "process_ms": 12558.197824982926,
+     "load_ms": 33.657844,
+     "compile_ms": 67.32821,
+     "simulate_ms": 12248.665831999999
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "fitted_mrna_start",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.7324422665040918e-05,
+     "worst": "draw025 selection 28"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 2.7324422665040918e-05,
+     "worst": "draw025 selection 28"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 3327.2603270597756
+    },
+    "portable": {
+     "process_ms": 8274.510622024536
+    },
+    "simd128": {
+     "process_ms": 8777.456344105303,
+     "load_ms": 28.946247000000007,
+     "compile_ms": 59.646457,
+     "simulate_ms": 8585.317177
+    },
+    "simd128p": {
+     "process_ms": 9106.719159986824,
+     "load_ms": 34.060407000000005,
+     "compile_ms": 53.099872000000005,
+     "simulate_ms": 8892.771149
+    },
+    "scalar": {
+     "process_ms": 10177.134717814624,
+     "load_ms": 35.873248000000004,
+     "compile_ms": 56.55273700000001,
+     "simulate_ms": 9941.847657
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "kinase_complex",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 13029,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 0.25619767193425713,
+     "worst": "draw094 selection 42"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 13029,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 0.25619767193425713,
+     "worst": "draw094 selection 42"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 23680.96081004478
+    },
+    "portable": {
+     "process_ms": 30917.46801813133
+    },
+    "simd128": {
+     "process_ms": 28012.54010782577,
+     "load_ms": 35.61211,
+     "compile_ms": 188.82291399999997,
+     "simulate_ms": 27661.093352
+    },
+    "simd128p": {
+     "process_ms": 29312.53246497363,
+     "load_ms": 39.392354999999995,
+     "compile_ms": 157.74123300000002,
+     "simulate_ms": 28997.133373
+    },
+    "scalar": {
+     "process_ms": 29662.354128900915,
+     "load_ms": 37.493269,
+     "compile_ms": 157.985064,
+     "simulate_ms": 29328.625757
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "kinase_complex",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 13029,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 0.25619767193425713,
+     "worst": "draw094 selection 42"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 13029,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 0.25619767193425713,
+     "worst": "draw094 selection 42"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 13445.779161993414
+    },
+    "portable": {
+     "process_ms": 35594.24778702669
+    },
+    "simd128": {
+     "process_ms": 26097.93888195418,
+     "load_ms": 35.46227,
+     "compile_ms": 150.381981,
+     "simulate_ms": 25795.462941
+    },
+    "simd128p": {
+     "process_ms": 26838.217474985868,
+     "load_ms": 30.339439999999996,
+     "compile_ms": 145.002469,
+     "simulate_ms": 26527.019446
+    },
+    "scalar": {
+     "process_ms": 28616.175143048167,
+     "load_ms": 26.824605,
+     "compile_ms": 133.911159,
+     "simulate_ms": 28338.636053
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "ligand_receptor",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 9595,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 4.476361379903056e-06,
+     "worst": "draw031 selection 8"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 9595,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 4.476361379903056e-06,
+     "worst": "draw031 selection 8"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 9667.847541160882
+    },
+    "portable": {
+     "process_ms": 9935.591770103201
+    },
+    "simd128": {
+     "process_ms": 11606.202060123906,
+     "load_ms": 32.661658,
+     "compile_ms": 65.707925,
+     "simulate_ms": 11395.492578
+    },
+    "simd128p": {
+     "process_ms": 11987.397246062756,
+     "load_ms": 35.651631,
+     "compile_ms": 65.08977,
+     "simulate_ms": 11792.303061999999
+    },
+    "scalar": {
+     "process_ms": 12586.966718081385,
+     "load_ms": 30.648598999999997,
+     "compile_ms": 76.374425,
+     "simulate_ms": 12372.162997
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "ligand_receptor",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 9595,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 4.476361379903056e-06,
+     "worst": "draw031 selection 8"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 9595,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 4.476361379903056e-06,
+     "worst": "draw031 selection 8"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 3250.3279261291027
+    },
+    "portable": {
+     "process_ms": 7811.264193151146
+    },
+    "simd128": {
+     "process_ms": 8335.118236020207,
+     "load_ms": 27.891172999999995,
+     "compile_ms": 46.352361000000016,
+     "simulate_ms": 8137.794978999999
+    },
+    "simd128p": {
+     "process_ms": 8625.93765789643,
+     "load_ms": 37.605234,
+     "compile_ms": 59.04083,
+     "simulate_ms": 8405.690331999998
+    },
+    "scalar": {
+     "process_ms": 9609.75495306775,
+     "load_ms": 27.24642800000001,
+     "compile_ms": 46.08997699999999,
+     "simulate_ms": 9426.297206
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "no_mrna_layer",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 4.476361379903056e-06,
+     "worst": "draw031 selection 8"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 4.476361379903056e-06,
+     "worst": "draw031 selection 8"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 9532.74762397632
+    },
+    "portable": {
+     "process_ms": 10092.663097195327
+    },
+    "simd128": {
+     "process_ms": 11282.605464104563,
+     "load_ms": 25.482223000000005,
+     "compile_ms": 53.857350999999994,
+     "simulate_ms": 11096.780911999998
+    },
+    "simd128p": {
+     "process_ms": 11631.837649038061,
+     "load_ms": 27.846032000000008,
+     "compile_ms": 49.44095199999998,
+     "simulate_ms": 11429.125856999999
+    },
+    "scalar": {
+     "process_ms": 12409.208195051178,
+     "load_ms": 30.619643000000003,
+     "compile_ms": 44.96246099999999,
+     "simulate_ms": 12206.030615
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "no_mrna_layer",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 4.476361379903056e-06,
+     "worst": "draw031 selection 8"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 4.476361379903056e-06,
+     "worst": "draw031 selection 8"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 3192.655897932127
+    },
+    "portable": {
+     "process_ms": 7754.214992048219
+    },
+    "simd128": {
+     "process_ms": 8266.245686914772,
+     "load_ms": 29.527583000000007,
+     "compile_ms": 58.107566000000006,
+     "simulate_ms": 8077.527206000001
+    },
+    "simd128p": {
+     "process_ms": 8554.7245380003,
+     "load_ms": 43.772628999999995,
+     "compile_ms": 66.283235,
+     "simulate_ms": 8313.21599
+    },
+    "scalar": {
+     "process_ms": 9605.643400922418,
+     "load_ms": 42.80519700000001,
+     "compile_ms": 44.986031,
+     "simulate_ms": 9389.859195
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "nuclear_transport",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 12423,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 1.9179838739660408e-05,
+     "worst": "draw033 selection 8"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 12423,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 1.9179838739660408e-05,
+     "worst": "draw033 selection 8"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 13789.862441830337
+    },
+    "portable": {
+     "process_ms": 14593.387862900272
+    },
+    "simd128": {
+     "process_ms": 16557.971065863967,
+     "load_ms": 30.983388000000005,
+     "compile_ms": 63.20115200000001,
+     "simulate_ms": 16347.031925
+    },
+    "simd128p": {
+     "process_ms": 16841.96183900349,
+     "load_ms": 31.19525399999999,
+     "compile_ms": 69.230529,
+     "simulate_ms": 16604.205901
+    },
+    "scalar": {
+     "process_ms": 17441.93918304518,
+     "load_ms": 28.763983999999994,
+     "compile_ms": 60.136678,
+     "simulate_ms": 17236.219804
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "nuclear_transport",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 12423,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 1.9179838739660408e-05,
+     "worst": "draw033 selection 8"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 12423,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 1.9179838739660408e-05,
+     "worst": "draw033 selection 8"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 5018.59315787442
+    },
+    "portable": {
+     "process_ms": 11197.405484039336
+    },
+    "simd128": {
+     "process_ms": 12697.619290091097,
+     "load_ms": 31.011149000000003,
+     "compile_ms": 84.14127500000001,
+     "simulate_ms": 12440.422127
+    },
+    "simd128p": {
+     "process_ms": 12466.398759977892,
+     "load_ms": 38.595442999999996,
+     "compile_ms": 81.642776,
+     "simulate_ms": 12216.847003
+    },
+    "scalar": {
+     "process_ms": 14442.157349083573,
+     "load_ms": 43.441002999999995,
+     "compile_ms": 78.72761300000002,
+     "simulate_ms": 14217.124044
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "observation_noise",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 6.795022250360382e-06,
+     "worst": "draw047 selection 32"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 6.795022250360382e-06,
+     "worst": "draw047 selection 32"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 9577.232346171513
+    },
+    "portable": {
+     "process_ms": 10050.914945080876
+    },
+    "simd128": {
+     "process_ms": 11215.78429103829,
+     "load_ms": 35.168442999999996,
+     "compile_ms": 57.178563,
+     "simulate_ms": 11010.280601999999
+    },
+    "simd128p": {
+     "process_ms": 11380.228508030996,
+     "load_ms": 37.776525,
+     "compile_ms": 50.000477000000004,
+     "simulate_ms": 11163.27926
+    },
+    "scalar": {
+     "process_ms": 11815.359809901565,
+     "load_ms": 28.572508000000006,
+     "compile_ms": 63.78625100000001,
+     "simulate_ms": 11620.738573
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "observation_noise",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 6.795022250360382e-06,
+     "worst": "draw047 selection 32"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 6.795022250360382e-06,
+     "worst": "draw047 selection 32"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 3215.807600878179
+    },
+    "portable": {
+     "process_ms": 7799.260319909081
+    },
+    "simd128": {
+     "process_ms": 8286.693016067147,
+     "load_ms": 33.406273,
+     "compile_ms": 67.92274600000002,
+     "simulate_ms": 8078.918414
+    },
+    "simd128p": {
+     "process_ms": 8590.393273858353,
+     "load_ms": 32.7342,
+     "compile_ms": 53.027506,
+     "simulate_ms": 8385.427236
+    },
+    "scalar": {
+     "process_ms": 9561.66484602727,
+     "load_ms": 28.361791999999994,
+     "compile_ms": 45.37930800000001,
+     "simulate_ms": 9372.868408
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "observation_scale",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 5.248893008250283e-05,
+     "worst": "draw036 selection 20"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 5.248893008250283e-05,
+     "worst": "draw036 selection 20"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 9276.54759096913
+    },
+    "portable": {
+     "process_ms": 10213.29058217816
+    },
+    "simd128": {
+     "process_ms": 11203.858663095161,
+     "load_ms": 36.767129000000004,
+     "compile_ms": 48.52206899999999,
+     "simulate_ms": 10979.755275
+    },
+    "simd128p": {
+     "process_ms": 10978.78513415344,
+     "load_ms": 26.008859,
+     "compile_ms": 61.127499000000014,
+     "simulate_ms": 10783.793967
+    },
+    "scalar": {
+     "process_ms": 11839.236125117168,
+     "load_ms": 38.822879,
+     "compile_ms": 47.92004899999999,
+     "simulate_ms": 11637.562940999998
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "observation_scale",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 5.248893008250283e-05,
+     "worst": "draw036 selection 20"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 5.248893008250283e-05,
+     "worst": "draw036 selection 20"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 3218.559047905728
+    },
+    "portable": {
+     "process_ms": 7656.558279879391
+    },
+    "simd128": {
+     "process_ms": 8182.052196934819,
+     "load_ms": 34.03899100000001,
+     "compile_ms": 75.51611399999999,
+     "simulate_ms": 7961.037858
+    },
+    "simd128p": {
+     "process_ms": 8445.612689014524,
+     "load_ms": 28.94571,
+     "compile_ms": 66.301826,
+     "simulate_ms": 8240.203367
+    },
+    "scalar": {
+     "process_ms": 9520.29949403368,
+     "load_ms": 41.308795999999994,
+     "compile_ms": 66.52894,
+     "simulate_ms": 9300.305754
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "primed_site",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 14039,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 4.5860892611871926e-07,
+     "worst": "draw043 selection 107"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 14039,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 4.5860892611871926e-07,
+     "worst": "draw043 selection 107"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 28855.74840195477
+    },
+    "portable": {
+     "process_ms": 28156.05944301933
+    },
+    "simd128": {
+     "process_ms": 35125.926515087485,
+     "load_ms": 30.042215,
+     "compile_ms": 101.16628800000001,
+     "simulate_ms": 34861.494188000004
+    },
+    "simd128p": {
+     "process_ms": 34089.11019307561,
+     "load_ms": 34.77534,
+     "compile_ms": 105.232178,
+     "simulate_ms": 33813.512241
+    },
+    "scalar": {
+     "process_ms": 37191.31556805223,
+     "load_ms": 31.812032000000002,
+     "compile_ms": 109.449646,
+     "simulate_ms": 36947.91553300001
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "primed_site",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 14039,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 4.5860892611871926e-07,
+     "worst": "draw043 selection 107"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 14039,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 4.5860892611871926e-07,
+     "worst": "draw043 selection 107"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 9962.562676984817
+    },
+    "portable": {
+     "process_ms": 22982.28326602839
+    },
+    "simd128": {
+     "process_ms": 25784.79861910455,
+     "load_ms": 35.365126999999994,
+     "compile_ms": 114.36248300000001,
+     "simulate_ms": 25522.696782000003
+    },
+    "simd128p": {
+     "process_ms": 24654.07717996277,
+     "load_ms": 36.234114,
+     "compile_ms": 117.82437100000001,
+     "simulate_ms": 24385.204015000003
+    },
+    "scalar": {
+     "process_ms": 29216.220451984555,
+     "load_ms": 27.030518,
+     "compile_ms": 105.875003,
+     "simulate_ms": 28972.845293
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "saturating_drive",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.945105530367229e-07,
+     "worst": "draw080 selection 8"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.945105530367229e-07,
+     "worst": "draw080 selection 8"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 8736.36416113004
+    },
+    "portable": {
+     "process_ms": 8612.172241089866
+    },
+    "simd128": {
+     "process_ms": 10043.834279058501,
+     "load_ms": 31.390469999999993,
+     "compile_ms": 67.712139,
+     "simulate_ms": 9850.06113
+    },
+    "simd128p": {
+     "process_ms": 10165.176747133955,
+     "load_ms": 28.316699,
+     "compile_ms": 64.902914,
+     "simulate_ms": 9951.660282
+    },
+    "scalar": {
+     "process_ms": 10697.276903083548,
+     "load_ms": 29.668482999999995,
+     "compile_ms": 56.84272700000001,
+     "simulate_ms": 10460.309228
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "saturating_drive",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.945105530367229e-07,
+     "worst": "draw080 selection 8"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 3.945105530367229e-07,
+     "worst": "draw080 selection 8"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 2838.7727860827
+    },
+    "portable": {
+     "process_ms": 7253.347891150042
+    },
+    "simd128": {
+     "process_ms": 7719.625998055562,
+     "load_ms": 30.572001999999998,
+     "compile_ms": 82.66216400000002,
+     "simulate_ms": 7487.9087
+    },
+    "simd128p": {
+     "process_ms": 7866.999814053997,
+     "load_ms": 29.121440999999997,
+     "compile_ms": 69.570465,
+     "simulate_ms": 7639.46086
+    },
+    "scalar": {
+     "process_ms": 8786.448681959882,
+     "load_ms": 31.638242999999996,
+     "compile_ms": 56.057501,
+     "simulate_ms": 8577.412534
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "saturation",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 4.2850453515837763e-07,
+     "worst": "draw080 selection 9"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 4.2850453515837763e-07,
+     "worst": "draw080 selection 9"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 9099.437907105312
+    },
+    "portable": {
+     "process_ms": 9472.944892011583
+    },
+    "simd128": {
+     "process_ms": 10909.933840855956,
+     "load_ms": 29.808481999999998,
+     "compile_ms": 55.310154999999995,
+     "simulate_ms": 10725.7074
+    },
+    "simd128p": {
+     "process_ms": 11209.436194971204,
+     "load_ms": 32.325686000000005,
+     "compile_ms": 71.277413,
+     "simulate_ms": 10960.795131
+    },
+    "scalar": {
+     "process_ms": 11724.552665138617,
+     "load_ms": 29.820674999999994,
+     "compile_ms": 64.27804600000002,
+     "simulate_ms": 11535.561077999999
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "saturation",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 4.2850453515837763e-07,
+     "worst": "draw080 selection 9"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 4.2850453515837763e-07,
+     "worst": "draw080 selection 9"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 2994.604839012027
+    },
+    "portable": {
+     "process_ms": 7430.107000982389
+    },
+    "simd128": {
+     "process_ms": 8002.196857938543,
+     "load_ms": 28.476358000000005,
+     "compile_ms": 72.33923999999999,
+     "simulate_ms": 7788.284208
+    },
+    "simd128p": {
+     "process_ms": 8165.494487853721,
+     "load_ms": 42.631365,
+     "compile_ms": 68.90854999999999,
+     "simulate_ms": 7908.666564
+    },
+    "scalar": {
+     "process_ms": 9057.69426212646,
+     "load_ms": 25.818799999999996,
+     "compile_ms": 63.28316099999999,
+     "simulate_ms": 8865.705143000001
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "sequential",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 5.30287969294327e-07,
+     "worst": "draw054 selection 30"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 5.30287969294327e-07,
+     "worst": "draw054 selection 30"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 9011.360361007974
+    },
+    "portable": {
+     "process_ms": 9280.945849837735
+    },
+    "simd128": {
+     "process_ms": 10400.563701055944,
+     "load_ms": 30.436759000000002,
+     "compile_ms": 62.708882,
+     "simulate_ms": 10216.848941999999
+    },
+    "simd128p": {
+     "process_ms": 10550.630321959034,
+     "load_ms": 34.077201,
+     "compile_ms": 56.32584800000001,
+     "simulate_ms": 10334.187745
+    },
+    "scalar": {
+     "process_ms": 11155.029424931854,
+     "load_ms": 32.71721300000001,
+     "compile_ms": 63.66031299999999,
+     "simulate_ms": 10933.920268000002
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "sequential",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 5.30287969294327e-07,
+     "worst": "draw054 selection 30"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 5.30287969294327e-07,
+     "worst": "draw054 selection 30"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 3120.493410155177
+    },
+    "portable": {
+     "process_ms": 7374.240485951304
+    },
+    "simd128": {
+     "process_ms": 7813.24478215538,
+     "load_ms": 30.662531,
+     "compile_ms": 58.53620099999999,
+     "simulate_ms": 7616.370964
+    },
+    "simd128p": {
+     "process_ms": 8103.14360097982,
+     "load_ms": 28.323880000000003,
+     "compile_ms": 53.552993999999984,
+     "simulate_ms": 7878.833829
+    },
+    "scalar": {
+     "process_ms": 9023.83960201405,
+     "load_ms": 33.660902,
+     "compile_ms": 45.506705,
+     "simulate_ms": 8847.689059999999
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "site_weighted_activity",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 9696,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 0.004146985295157658,
+     "worst": "draw006 selection 20"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 9696,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 0.004146985295157658,
+     "worst": "draw006 selection 20"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 36472.98758616671
+    },
+    "portable": {
+     "process_ms": 38594.12977704778
+    },
+    "simd128": {
+     "process_ms": 43621.8904980924,
+     "load_ms": 38.53821599999999,
+     "compile_ms": 93.298209,
+     "simulate_ms": 43347.413489
+    },
+    "simd128p": {
+     "process_ms": 45698.60649597831,
+     "load_ms": 27.783127999999998,
+     "compile_ms": 97.80246199999999,
+     "simulate_ms": 45463.406831
+    },
+    "scalar": {
+     "process_ms": 48145.92608390376,
+     "load_ms": 44.581809,
+     "compile_ms": 90.22453300000001,
+     "simulate_ms": 47895.326317
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "site_weighted_activity",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 9696,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 0.004146985295157658,
+     "worst": "draw006 selection 20"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 9696,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 0.004146985295157658,
+     "worst": "draw006 selection 20"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 12296.937908045948
+    },
+    "portable": {
+     "process_ms": 38527.72443694994
+    },
+    "simd128": {
+     "process_ms": 39266.375140985474,
+     "load_ms": 28.781824,
+     "compile_ms": 67.957335,
+     "simulate_ms": 39075.656563000004
+    },
+    "simd128p": {
+     "process_ms": 41492.84763913602,
+     "load_ms": 42.317598,
+     "compile_ms": 85.63328000000001,
+     "simulate_ms": 41236.708601
+    },
+    "scalar": {
+     "process_ms": 47033.08631083928,
+     "load_ms": 38.635242999999996,
+     "compile_ms": 104.44474600000001,
+     "simulate_ms": 46779.261917
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "site_weighted_activity_fit_beta",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 9696,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 0.002786171115649159,
+     "worst": "draw051 selection 15"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 9696,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 0.002786171115649159,
+     "worst": "draw051 selection 15"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 39792.69570694305
+    },
+    "portable": {
+     "process_ms": 41900.69849905558
+    },
+    "simd128": {
+     "process_ms": 46881.373095093295,
+     "load_ms": 29.883238,
+     "compile_ms": 73.91523500000001,
+     "simulate_ms": 46676.751745
+    },
+    "simd128p": {
+     "process_ms": 49128.27336299233,
+     "load_ms": 35.51931499999999,
+     "compile_ms": 99.57288000000001,
+     "simulate_ms": 48839.332878
+    },
+    "scalar": {
+     "process_ms": 51057.282513938844,
+     "load_ms": 33.095942,
+     "compile_ms": 79.60049099999999,
+     "simulate_ms": 50850.382327
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "site_weighted_activity_fit_beta",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 9696,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 0.002786171115649159,
+     "worst": "draw051 selection 15"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 9696,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 0.002786171115649159,
+     "worst": "draw051 selection 15"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 13024.578280979767
+    },
+    "portable": {
+     "process_ms": 42547.12848900817
+    },
+    "simd128": {
+     "process_ms": 43059.418875025585,
+     "load_ms": 33.40726900000001,
+     "compile_ms": 86.080283,
+     "simulate_ms": 42831.12512
+    },
+    "simd128p": {
+     "process_ms": 45448.77238292247,
+     "load_ms": 32.793575000000004,
+     "compile_ms": 74.101325,
+     "simulate_ms": 45222.769564
+    },
+    "scalar": {
+     "process_ms": 51623.53302305564,
+     "load_ms": 33.048246,
+     "compile_ms": 93.612591,
+     "simulate_ms": 51395.880849
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "two_site_groups",
+   "lanes": 4,
+   "isa": {
+    "native": "avx2 (f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (2 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 4.76638269281732e-07,
+     "worst": "draw052 selection 70"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 4.76638269281732e-07,
+     "worst": "draw052 selection 70"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 9820.303461048752
+    },
+    "portable": {
+     "process_ms": 10117.259810911492
+    },
+    "simd128": {
+     "process_ms": 11327.553204027936,
+     "load_ms": 30.709379999999996,
+     "compile_ms": 84.89039400000001,
+     "simulate_ms": 11079.176559000001
+    },
+    "simd128p": {
+     "process_ms": 12217.148282099515,
+     "load_ms": 30.314285999999996,
+     "compile_ms": 66.225751,
+     "simulate_ms": 12014.896601999999
+    },
+    "scalar": {
+     "process_ms": 12596.438077976927,
+     "load_ms": 36.523708000000006,
+     "compile_ms": 75.007763,
+     "simulate_ms": 12388.262005
+    }
+   },
+   "ok": true
+  },
+  {
+   "set": "draws",
+   "name": "two_site_groups",
+   "lanes": 8,
+   "isa": {
+    "native": "avx2 (2 x f64x4)",
+    "portable": "portable",
+    "simd128": "simd128 (4 x f64x2)",
+    "simd128p": "portable",
+    "scalar": "portable"
+   },
+   "vs_native": {
+    "simd128": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 4.76638269281732e-07,
+     "worst": "draw052 selection 70"
+    },
+    "scalar": {
+     "cases": 101,
+     "trajectories": 9494,
+     "over": 0,
+     "status_differs": 0,
+     "failed_in_both": 0,
+     "worst_of_bound": 4.76638269281732e-07,
+     "worst": "draw052 selection 70"
+    }
+   },
+   "bits": {
+    "simd128_vs_scalar": true,
+    "native_vs_portable": true,
+    "simd128_vs_simd128p": true,
+    "simd128_vs_portable": false,
+    "scalar_vs_portable": false
+   },
+   "times_ms": {
+    "native": {
+     "process_ms": 3203.4652289003134
+    },
+    "portable": {
+     "process_ms": 8039.876154856756
+    },
+    "simd128": {
+     "process_ms": 8504.457817878574,
+     "load_ms": 23.864247,
+     "compile_ms": 46.204193000000004,
+     "simulate_ms": 8331.518766
+    },
+    "simd128p": {
+     "process_ms": 8823.124777060002,
+     "load_ms": 30.447391000000003,
+     "compile_ms": 50.39388099999999,
+     "simulate_ms": 8633.834130000001
+    },
+    "scalar": {
+     "process_ms": 9773.355572018772,
+     "load_ms": 29.712856000000002,
+     "compile_ms": 50.559432,
+     "simulate_ms": 9597.049619
+    }
+   },
+   "ok": true
+  }
+ ],
+ "job_counts": {
+  "conformance": 32,
+  "draws": 24
+ },
+ "skipped": [
+  "methylation_chain"
+ ],
+ "engines_side_by_side": true,
+ "worst_of_bound": {
+  "simd128": 0.25619767193425713,
+  "scalar": 0.25619767193425713
+ },
+ "bits_equal_jobs": {
+  "simd128_vs_scalar": "112/112",
+  "native_vs_portable": "112/112",
+  "simd128_vs_simd128p": "112/112",
+  "simd128_vs_portable": "0/112",
+  "scalar_vs_portable": "0/112"
+ },
+ "total_process_ms": {
+  "native lanes 4": 334736.2,
+  "portable lanes 4": 360365.2,
+  "simd128 lanes 4": 402054.7,
+  "simd128p lanes 4": 412049.3,
+  "scalar lanes 4": 432246.2,
+  "native lanes 8": 119073.1,
+  "portable lanes 8": 307250.0,
+  "simd128 lanes 8": 319844.9,
+  "simd128p lanes 8": 337971.3,
+  "scalar lanes 8": 369132.3
+ },
+ "total_wasm_simulate_ms": {
+  "simd128 lanes 4": 392427.7,
+  "simd128p lanes 4": 402009.4,
+  "scalar lanes 4": 422367.7,
+  "simd128 lanes 8": 310170.2,
+  "simd128p lanes 8": 316928.2,
+  "scalar lanes 8": 359197.0
+ },
+ "status": "pass",
+ "wasm_kernels_bits": {
+  "rule": "simd128 equals simd128p (portable kernels, same build and width) and scalar bit for bit, every job",
+  "lanes": [
+   4,
+   8
+  ],
+  "status": "pass"
+ }
+}

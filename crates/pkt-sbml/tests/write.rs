@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 use pkt_model::Model;
 use pkt_sbml::json::{dumps, parse, J};
-use pkt_sbml::write::{to_sbml, to_sbml_document, Written};
+use pkt_sbml::write::{to_sbml, to_sbml_document, to_sbml_level, Written, TARGETS};
 use pkt_sbml::{from_sbml, sha256_hex};
 
 /// The document as one string: what "identical" means here. Object keys sorted (a `Model` and the reader order them
@@ -354,4 +354,67 @@ fn exported_models_round_trip() {
         println!("FAIL {l}");
     }
     assert!(failures.is_empty(), "{} failures", failures.len());
+}
+
+/// Every level and version: what is written reads back as the model; what a target cannot say is named.
+#[test]
+fn every_level_and_version() {
+    for name in ["model_a", "model_b", "model_c"] {
+        let doc = from_sbml(&std::fs::read_to_string(format!("tests/fixtures/{name}.xml")).expect("fixture")).expect(name);
+        assert_eq!(to_sbml_level(&doc, 3, 2).map(|w| w.text).ok(), to_sbml_document(&doc).map(|w| w.text).ok());
+        for (level, version) in TARGETS {
+            match to_sbml_level(&doc, level, version) {
+                Ok(w) => assert!(w.text.contains(&format!("level=\"{level}\" version=\"{version}\""))),
+                Err(pkt_sbml::Error::Unsupported { .. }) => {}
+                Err(e) => panic!("{name} L{level}V{version}: {e}"),
+            }
+        }
+    }
+}
+
+/// A model every level holds, and one feature at a time.
+#[test]
+fn refused_by_the_target() {
+    let base = r#"<sbml xmlns="http://www.sbml.org/sbml/level1" level="1" version="2"><model name="m">
+<listOfCompartments><compartment name="c" volume="4"/></listOfCompartments>
+<listOfSpecies><species name="A" compartment="c" initialAmount="3"/><species name="B" compartment="c" initialAmount="0"/></listOfSpecies>
+<listOfParameters><parameter name="k" value="0.5"/><parameter name="x" value="0"/><parameter name="y" value="0"/></listOfParameters>
+<listOfRules><parameterRule name="y" formula="k + -(2) - -2"/><parameterRule name="x" formula="2 * y"/></listOfRules>
+<listOfReactions><reaction name="r"><listOfReactants><speciesReference species="A" stoichiometry="2" denominator="3"/></listOfReactants>
+<listOfProducts><speciesReference species="B"/></listOfProducts><kineticLaw formula="c * k * A^2 / (x + 1)"/></reaction></listOfReactions></model></sbml>"#;
+    let doc = from_sbml(base).expect("base");
+    for (level, version) in TARGETS {
+        let w = to_sbml_level(&doc, level, version).unwrap_or_else(|e| panic!("L{level}V{version}: {e}"));
+        from_sbml(&w.text).expect("read back");
+    }
+    let with = |key: &str, value: &str| {
+        let mut d = doc.clone();
+        d.set(key, parse(value).expect("JSON"));
+        d
+    };
+    let refused = |d: &J, level, version, want: &str| match to_sbml_level(d, level, version) {
+        Ok(w) => panic!("L{level}V{version} written: {}", w.text),
+        Err(e) => assert!(e.to_string().contains(want), "{want:?}: {e}"),
+    };
+    let ia = with("initial_assignments", r#"[{"target": "k", "math": 1.0}]"#);
+    refused(&ia, 2, 1, "initial assignments in SBML Level 2 Version 1");
+    refused(&ia, 1, 2, "initial assignments in SBML Level 1");
+    to_sbml_level(&ia, 2, 2).expect("Level 2 Version 2 has them");
+    let event = |persistent: bool| {
+        with("events", &format!(r#"[{{"id": "e", "trigger": ["geq", "time", 1.0], "persistent": {persistent}, "initial_value": true, "use_values_from_trigger_time": true, "assignments": [{{"target": "A", "math": 1.0}}]}}]"#))
+    };
+    refused(&event(true), 1, 2, "events in SBML Level 1");
+    refused(&event(false), 2, 4, "non-persistent");
+    to_sbml_level(&event(true), 2, 1).expect("Level 2 events");
+    to_sbml_level(&event(false), 3, 1).expect("Level 3 events");
+    let rate = |math: &str| with("reactions", &format!(r#"[{{"id": "r", "rate": {math}, "stoichiometry": [["B", 0.25]]}}]"#));
+    refused(&rate(r#"["piecewise", "A", "k", 0.0]"#), 2, 4, "Boolean and numeric");
+    refused(&rate(r#"["piecewise", "A", "k", 0.0]"#), 3, 1, "Boolean and numeric");
+    to_sbml_level(&rate(r#"["piecewise", "A", "k", 0.0]"#), 3, 2).expect("Level 3 Version 2 converts");
+    refused(&with("reactions", r#"[{"id": "r", "rate": "k", "stoichiometry": []}]"#), 1, 2, "changes no species");
+    refused(&rate(r#"["max", "A", "k"]"#), 2, 5, "MathML <max>");
+    refused(&rate(r#"["max", "A", "k"]"#), 3, 1, "MathML <max>");
+    refused(&rate(r#"["piecewise", 1.0, ["lt", "A", "k"], 0.0]"#), 1, 2, "'piecewise' in a Level 1 formula");
+    refused(&rate(r#"["*", "time", "k"]"#), 1, 2, "the model time");
+    to_sbml_level(&rate(r#"["*", "time", "k"]"#), 2, 1).expect("Level 2 has the time");
 }

@@ -2,11 +2,17 @@
 //! `python/phoskintime_core/petab_import.py`), and the objective on them.
 //!
 //! Residuals: `(T(y) - T(h)) / sigma` per measurement (`T` the observable transformation: lin, ln, log10; `h` the
-//! observable, `sigma` its noise formula at the measurement) and `(v - mu) / sd` per normal objective prior (`v` the
-//! parameter on the linear scale for `normal`, on its parameter scale for `parameterScaleNormal`). `cost = ½ Σ r²`;
-//! `nll` = the PEtab negative log-likelihood (posterior with priors): the data and prior rows' `½ Σ r²` plus
-//! `Σ ln(sigma √(2π))`, the transformation's `Σ ln y` (`ln(y ln 10)`), `Σ ln(sd √(2π))` of the normal priors and
-//! `Σ ln(b - a)` of the uniform ones.
+//! observable, `sigma` its noise formula at the measurement), then the rows of the objective priors of the estimated
+//! parameters ([`crate::prior`]: every PEtab v1 type as the `petab` 0.11 library defines its density — truncated to
+//! the bounds, a density of the linear value, a uniform interval clipped to the bounds; a square row
+//! `(u - μ') / σ` per normal prior, `(v - mu) / sd` for PhosKinTime's, an offset row per Laplace prior and per
+//! uniform prior of a log-scaled parameter). `cost = ½ Σ r²`; `nll` = the PEtab negative log-likelihood (posterior
+//! with priors): the data rows' `½ Σ r²` plus `Σ ln(sigma √(2π))` and the transformation's `Σ ln y`
+//! (`ln(y ln 10)`), plus each prior's negative log density (`½ r²` and its constant for a normal prior, the term
+//! itself and its constant for the others); `+∞` where a prior's density is 0 (outside the bounds or a uniform
+//! interval). So `cost = nll - const` and the gradient of the cost, `Jᵀ r`, is the gradient of `nll`; the
+//! Gauss-Newton matrix `Jᵀ J` and the prior's exact Hessian ([`Problem::prior_curvature`]) are in
+//! [`crate::prior`]'s docs.
 //!
 //! Noise that varies with x (its formula reads an estimated parameter, a state, a discrete variable or a constant
 //! that an initial assignment or an event sets, directly or through assignments): `Σ ln sigma` is then not a
@@ -21,15 +27,18 @@
 //! noise has none (and the same residuals as before, bit for bit).
 //!
 //! Correlated priors (`prior_correlation`: pairs `[a, b, ρ]`, PhosKinTime's pooling `fixed_tau` and sbmlsim's
-//! `prior_correlation`): the normal priors of the parameters named are one multivariate normal of their scores
-//! `z = (v - mu) / sd` with the correlation `R = L L'` (a Gaussian copula of the marginals). Their rows are the
-//! whitened scores `w = L⁻¹ z`, after the independent prior rows (sbmlsim's `JointPrior` order), so `½ Σ w² =
-//! ½ z' R⁻¹ z`; `nll` adds `Σ ln(sd √(2π)) + ln det L` of the members. Without a correlation the rows are those
+//! `prior_correlation`; not a PEtab feature): the normal priors of the parameters named are one multivariate normal
+//! of their scores `z = (u - mu) / sd` with the correlation `R = L L'` (a Gaussian copula of the marginals). Their
+//! rows are the whitened scores `w = L⁻¹ z`, after the independent prior rows (sbmlsim's `JointPrior` order), so
+//! `½ Σ w² = ½ z' R⁻¹ z`; `nll` adds `Σ (ln(sd √(2π)) + ln Z + c) + ln det L` of the members. As for the independent
+//! priors, only estimated members count: a fixed member is conditioned on (its value is given), so the estimated
+//! members' rows are their conditional prior's (see `correlation`); the change-of-variables term of a member whose
+//! variable is ln x or log10 x shifts each row by a constant. The truncation is each estimated member's marginal
+//! `ln Z`, exact at ρ = 0 and not the joint's mass in the box otherwise. Without a correlation the rows are those
 //! above. (The correlated rows match sbmlsim 0.84.0 (MIT) `sbmlsim/fit/priors.py` `JointPrior`,
 //! `_Correlated.whitened` and `_correlated_term`: reimplemented from their behaviour, not their code;
-//! `docs/LICENCES.md`.) This is the problem PhosKinTime exports for pooling `fixed_tau` (mu integrated out); PhosKinTime's own
-//! objective keeps mu and the truncation of the members' priors to their bounds, so the two agree only where the
-//! bounds are far from the priors (`docs/INTEGRATION.md`). A fixed member is accepted (its score is a constant).
+//! `docs/LICENCES.md`.) This is the problem PhosKinTime exports for pooling `fixed_tau` (mu integrated out);
+//! PhosKinTime's own objective keeps mu (`docs/INTEGRATION.md`).
 //!
 //! Conditions (PEtab's condition table): `conditions` give numeric values of model constants that are not in the
 //! parameter table; a measurement names its simulation `condition` and, optionally, its `preequilibration`
@@ -183,49 +192,49 @@ pub struct Experiment {
     pub times: Vec<f64>,
 }
 
-/// The correlated normal priors of a problem: the members (indices into `params`, table order), the rows of the
-/// inverse of the lower Cholesky factor of their correlation (one per member, its nonzero entries `(param,
-/// weight)` in table order: the correlation is factored per connected set of members, which in table order gives
-/// the same L, without fill-in between the sets) and ln det L.
+/// The correlated normal priors of a problem: the members (indices into `params`, table order, fixed ones
+/// included), the rows of the inverse of the lower Cholesky factor of their correlation for the estimated members
+/// (one per estimated member, its nonzero entries `(param, weight)`: the correlation is factored per connected set
+/// of members, each set ordered with its fixed members first, so that the estimated members' rows are the
+/// conditional prior given the fixed ones; without fixed members that is table order, as before) and the constant
+/// of their negative log density.
 #[derive(Debug, Clone)]
 pub struct Correlated {
-    /// Indices into [`Problem::params`] of the correlated parameters, ascending.
+    /// Indices into [`Problem::params`] of the correlated parameters, ascending (fixed ones included).
     pub members: Vec<usize>,
-    /// One whitened residual row per member, in member order.
+    /// One whitened residual row per estimated member, in member order.
     pub rows: Vec<PriorRow>,
-    /// ln det L = Σ ln L_ii
+    /// ln det of the estimated members' block of L (the conditional's), Σ ln L_ii in table order
     pub log_det_l: f64,
+    /// The θ-independent part of the block's negative log density beyond `½ Σ r²` of its rows (module docs):
+    /// the members' normalisers (`ln(σ√2π) + ln Z + c`), `ln det L` and the constant of the shift.
+    pub constant: f64,
 }
 
-/// One prior residual row: `r = Σ weight · z_i` over its terms, `z_i = (v_i - mu_i) / sd_i` the score of the
-/// normal prior of parameter `i` (see [`Problem::prior_score`]).
+/// The kind of a prior residual row (module docs of [`crate::prior`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RowKind {
+    /// `r = (u - μ') / σ` of the normal prior of its one parameter.
+    Square,
+    /// `r = sqrt(2 (t - t_min) + c)` of the Laplace or uniform prior of its one parameter.
+    Offset,
+    /// `r = Σ weight · z_i + offset`, `z_i = (u_i - mu_i) / sd_i` the score of the normal prior of parameter `i`
+    /// (see [`Problem::prior_score`]): a row of the correlated block.
+    Whitened,
+}
+
+/// One prior residual row.
 #[derive(Debug, Clone)]
 pub struct PriorRow {
-    /// (index into [`Problem::params`], weight) pairs.
+    /// (index into [`Problem::params`], weight) pairs: one `(i, 1.0)` for a square or offset row.
     pub terms: Vec<(usize, f64)>,
+    /// The constant added to a whitened row (the change-of-variables shift; 0 otherwise).
+    pub offset: f64,
+    /// How the row is computed.
+    pub kind: RowKind,
 }
 
-/// Objective prior of a parameter (PEtab `objectivePriorType`).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Prior {
-    /// normal on the linear value (`on_scale` false) or on the scaled value
-    Normal {
-        /// Mean.
-        mu: f64,
-        /// Standard deviation, > 0.
-        sd: f64,
-        /// False: the prior is on the linear value (PEtab `normal`); true: on the value on its parameter scale
-        /// (`parameterScaleNormal`).
-        on_scale: bool,
-    },
-    /// uniform on [a, b] (constant inside; the optimizer's bounds keep x inside)
-    Uniform {
-        /// Lower end of the interval, as given in the problem.
-        a: f64,
-        /// Upper end of the interval, as given in the problem.
-        b: f64,
-    },
-}
+pub use crate::prior::{Family, Prior, PriorType, Variable, PRIOR_ROW_OFFSET};
 
 /// One row of the parameter table.
 #[derive(Debug, Clone)]
@@ -242,7 +251,9 @@ pub struct Param {
     pub nominal: f64,
     /// True: it is a component of x. False: it stays at its nominal value.
     pub estimate: bool,
-    /// Objective prior, if any.
+    /// Objective prior, compiled with the parameter's scale and bounds ([`crate::prior`]); None without one, and
+    /// for a fixed parameter that is not a member of the correlated block (a prior counts only for an estimated
+    /// parameter).
     pub prior: Option<Prior>,
     /// index of the constant in the compiled model
     pub constant: usize,
@@ -284,9 +295,9 @@ pub struct Problem {
     pub correlated: Option<Correlated>,
     /// per parameter: its column in x (None when fixed)
     col: Vec<Option<usize>>,
-    /// per parameter: a member of the correlated block
-    member: Vec<bool>,
     prior_rows: Vec<PriorRow>,
+    /// the estimated parameters with an independent prior (not in the correlated block), table order
+    indep: Vec<usize>,
     /// the scale rows: (measurement index, offset c), in measurement order (see the module docs)
     scale_rows: Vec<(usize, f64)>,
 }
@@ -332,7 +343,7 @@ impl Problem {
     /// the format, names something that does not exist or asks for something the core does not implement; errors
     /// of compiling the model are passed on.
     pub fn from_json(text: &str) -> Result<Problem, CoreError> {
-        let p: ProblemJson = serde_json::from_str(text).map_err(|e| CoreError::Invalid(format!("problem JSON: {e}")))?;
+        let p: ProblemJson = crate::pyjson::from_str(text).map_err(|e| CoreError::Invalid(format!("problem JSON: {e}")))?;
         if p.format != FORMAT {
             return Err(CoreError::Invalid(format!("problem format '{}', expected '{FORMAT}'", p.format)));
         }
@@ -365,19 +376,18 @@ impl Problem {
                 .ok_or_else(|| CoreError::Invalid(format!("parameter '{}' is not a constant of the model", q.id)))?;
             let prior = match &q.prior {
                 None => None,
-                Some(pr) => Some(match (pr.kind.as_str(), pr.parameters.as_slice()) {
-                    ("normal", [mu, sd]) => Prior::Normal { mu: *mu, sd: *sd, on_scale: false },
-                    ("parameterScaleNormal", [mu, sd]) => Prior::Normal { mu: *mu, sd: *sd, on_scale: true },
-                    ("uniform", [a, b]) => Prior::Uniform { a: *a, b: *b },
-                    ("parameterScaleUniform", [a, b]) => Prior::Uniform { a: *a, b: *b },
-                    (k, _) => return Err(CoreError::unsupported("objective prior", k)),
-                }),
-            };
-            if let Some(Prior::Normal { sd, .. }) = prior {
-                if !(sd > 0.0) {
-                    return Err(CoreError::Invalid(format!("parameter '{}': prior sd must be > 0", q.id)));
+                Some(pr) => {
+                    let kind =
+                        PriorType::from_name(&pr.kind).ok_or_else(|| CoreError::unsupported("objective prior", &pr.kind))?;
+                    match Prior::compile(&q.id, kind, &pr.parameters, scale, q.lower, q.upper, sc(q.lower), sc(q.upper)) {
+                        Ok(c) => Some(c),
+                        Err(e) if q.estimate => return Err(e),
+                        // a fixed parameter's prior is not part of the objective (unless it is a member of the
+                        // correlated block, which then names it as having no normal prior)
+                        Err(_) => None,
+                    }
                 }
-            }
+            };
             params.push(Param {
                 id: q.id.clone(),
                 scale,
@@ -461,16 +471,31 @@ impl Problem {
                 (k, SCALE_ROW_OFFSET + extra)
             })
             .collect();
-        let mut prior_rows: Vec<PriorRow> = (0..params.len())
-            .filter(|&i| matches!(params[i].prior, Some(Prior::Normal { .. })) && !member[i])
-            .map(|i| PriorRow { terms: vec![(i, 1.0)] })
+        // priors only on estimated parameters (and the fixed members of the correlated block, whose values the
+        // estimated members' conditional prior reads)
+        for (i, q) in params.iter_mut().enumerate() {
+            if !q.estimate && !member[i] {
+                q.prior = None;
+            }
+        }
+        let indep: Vec<usize> = (0..params.len()).filter(|&i| params[i].estimate && params[i].prior.is_some() && !member[i]).collect();
+        let mut prior_rows: Vec<PriorRow> = indep
+            .iter()
+            .filter_map(|&i| {
+                let pr = params[i].prior.as_ref().expect("an independent prior");
+                pr.has_row().then(|| PriorRow {
+                    terms: vec![(i, 1.0)],
+                    offset: 0.0,
+                    kind: if pr.is_offset_row() { RowKind::Offset } else { RowKind::Square },
+                })
+            })
             .collect();
         if let Some(c) = &correlated {
             prior_rows.extend(c.rows.iter().cloned());
         }
         Ok(Problem {
             compiled, params, est, times, experiments, t0: p.t0, sel, transform, obs_ids, meas, base, reference: p.reference,
-            correlated, col, member, prior_rows, scale_rows,
+            correlated, col, prior_rows, indep, scale_rows,
         })
     }
 
@@ -484,14 +509,16 @@ impl Problem {
         self.scale_rows.iter().map(|&(k, _)| k)
     }
 
-    fn is_member(&self, i: usize) -> bool {
-        self.member[i]
-    }
-
-    /// The prior residual rows after the data rows, in their order: one per independent normal prior (table order,
-    /// fixed parameters included), then the correlated block.
+    /// The prior residual rows after the data rows and the scale rows, in their order: one per independent prior
+    /// with a row (normal, Laplace, uniform of a log-scaled parameter) of an estimated parameter, in table order,
+    /// then the correlated block's.
     pub fn prior_rows(&self) -> &[PriorRow] {
         &self.prior_rows
+    }
+
+    /// The index of the first prior row among the residuals (after the measurements and the scale rows).
+    pub fn first_prior_row(&self) -> usize {
+        self.meas.len() + self.scale_rows.len()
     }
 
     /// The column of parameter `i` in x (None when it is fixed).
@@ -499,23 +526,48 @@ impl Problem {
         self.col[i]
     }
 
-    /// The score `z = (v - mu) / sd` of parameter `i`'s normal prior at x and its first and second derivatives in
-    /// the parameter's scaled value (0 for a fixed parameter). None without a normal prior.
+    /// The score `z = (u - mu) / sd` of parameter `i`'s normal prior at x (u its variable, [`Variable`]) and its
+    /// first and second derivatives in the parameter's scaled value (0 for a fixed parameter). None without a
+    /// normal prior.
     pub fn prior_score(&self, i: usize, x: &[f64]) -> Option<(f64, f64, f64)> {
         let p = &self.params[i];
-        let Some(Prior::Normal { mu, sd, on_scale }) = p.prior else { return None };
-        let v = self.scaled(i, x);
-        let estimated = self.col[i].is_some();
-        if on_scale {
-            return Some(((v - mu) / sd, if estimated { 1.0 / sd } else { 0.0 }, 0.0));
+        let pr = p.prior.as_ref().filter(|pr| pr.family == Family::Normal)?;
+        let (u, du, d2u) = pr.var.at(p.scale, self.scaled(i, x));
+        let z = (u - pr.loc) / pr.scale;
+        Some(if self.col[i].is_some() { (z, du / pr.scale, d2u / pr.scale) } else { (z, 0.0, 0.0) })
+    }
+
+    /// The diagonal of `Σ_j r_j ∇² r_j` over the prior rows at x, one entry per component of x (each row's terms
+    /// are functions of one component each, so the matrix is diagonal): with `Jᵀ J` of the prior rows the exact
+    /// Hessian of their part of the objective (module docs of [`crate::prior`]). `prior_residuals`: the residuals
+    /// of the prior rows at x, from [`Problem::first_prior_row`] on.
+    pub fn prior_curvature(&self, x: &[f64], prior_residuals: &[f64]) -> Vec<f64> {
+        assert_eq!(prior_residuals.len(), self.prior_rows.len());
+        let mut out = vec![0.0; self.est.len()];
+        for (row, &r) in self.prior_rows.iter().zip(prior_residuals) {
+            match row.kind {
+                RowKind::Square | RowKind::Whitened => {
+                    for &(i, w) in &row.terms {
+                        if let Some(k) = self.col[i] {
+                            let (_, _, d2) = self.prior_score(i, x).expect("a normal prior");
+                            out[k] += r * w * d2;
+                        }
+                    }
+                }
+                RowKind::Offset => {
+                    let i = row.terms[0].0;
+                    let k = self.col[i].expect("an estimated parameter");
+                    let p = &self.params[i];
+                    let pr = p.prior.as_ref().expect("a prior");
+                    let (u, du, d2u) = pr.var.at(p.scale, x[k]);
+                    let (_, dt) = pr.term(u);
+                    let (_, dr) = pr.offset_row(u);
+                    // r r'' = t'' - r'², t'' = (dt/du) u'' (t is linear in u on each piece)
+                    out[k] += dt * d2u - (dr * du) * (dr * du);
+                }
+            }
         }
-        let (d1, d2) = match p.scale {
-            Scale::Lin => (1.0, 0.0),
-            Scale::Log => (v.exp(), v.exp()),
-            Scale::Log10 => (10f64.powf(v) * std::f64::consts::LN_10, 10f64.powf(v) * std::f64::consts::LN_10 * std::f64::consts::LN_10),
-        };
-        let z = (p.scale.unscale(v) - mu) / sd;
-        Some(if estimated { (z, d1 / sd, d2 / sd) } else { (z, 0.0, 0.0) })
+        out
     }
 
     /// Ids of the observables, in model order.
@@ -533,9 +585,9 @@ impl Problem {
         self.meas.len()
     }
 
-    /// Number of residuals: the measurements, the scale rows and one per normal prior.
+    /// Number of residuals: the measurements, the scale rows and the prior rows ([`Problem::prior_rows`]).
     pub fn n_residuals(&self) -> usize {
-        self.meas.len() + self.scale_rows.len() + self.params.iter().filter(|p| matches!(p.prior, Some(Prior::Normal { .. }))).count()
+        self.meas.len() + self.scale_rows.len() + self.prior_rows.len()
     }
 
     /// x at the nominal values (scaled)
@@ -594,44 +646,57 @@ impl Problem {
             r.push(s);
             scale += 0.5 * s * s;
         }
-        for i in self.prior_order() {
+        // the priors of the estimated parameters (crate::prior): a density 0 (outside the bounds or a uniform
+        // prior's interval) makes nll +∞; the rows stay as computed
+        let mut outside = false;
+        for &i in &self.indep {
             let p = &self.params[i];
+            let pr = p.prior.as_ref().expect("an independent prior");
             let v = self.scaled(i, x);
-            match p.prior {
-                Some(Prior::Normal { .. }) if self.is_member(i) => {}
-                Some(Prior::Normal { mu, sd, on_scale }) => {
-                    let val = if on_scale { v } else { p.scale.unscale(v) };
-                    let ri = (val - mu) / sd;
+            let (u, _, _) = pr.var.at(p.scale, v);
+            outside |= pr.outside(v, p.lower, p.upper, u);
+            if pr.family == Family::Normal {
+                let ri = (u - pr.row_mean()) / pr.scale;
+                r.push(ri);
+                prior += 0.5 * ri * ri;
+                nll += 0.5 * ri * ri + pr.square_constant();
+            } else {
+                if pr.has_row() {
+                    let (ri, _) = pr.offset_row(u);
                     r.push(ri);
                     prior += 0.5 * ri * ri;
-                    nll += 0.5 * ri * ri + sd.ln() + 0.5 * ln2pi;
                 }
-                Some(Prior::Uniform { a, b }) => nll += (b - a).ln(),
-                None => {}
+                nll += pr.term(u).0 + pr.norm;
             }
         }
         if let Some(c) = &self.correlated {
-            // w = L⁻¹ z, the sum over the row's entries in table order from 0 (as sbmlsim's
+            // w = L⁻¹ z (+ the shift), the sum over the row's entries in their order from 0 (as sbmlsim's
             // `_Correlated.whitened`, whose other terms are exact zeros)
             let mut z = vec![0.0; self.params.len()];
             for &i in &c.members {
-                z[i] = self.prior_score(i, x).unwrap().0;
+                z[i] = self.prior_score(i, x).expect("a normal prior").0;
+                let p = &self.params[i];
+                if self.col[i].is_some() {
+                    let v = self.scaled(i, x);
+                    outside |= v < p.lower || v > p.upper;
+                }
             }
             for row in &c.rows {
                 let mut w = 0.0;
                 for &(i, l) in &row.terms {
                     w += l * z[i];
                 }
+                if row.offset != 0.0 {
+                    w += row.offset;
+                }
                 r.push(w);
                 prior += 0.5 * w * w;
                 nll += 0.5 * w * w;
             }
-            for &i in &c.members {
-                if let Some(Prior::Normal { sd, .. }) = self.params[i].prior {
-                    nll += sd.ln() + 0.5 * ln2pi;
-                }
-            }
-            nll += c.log_det_l;
+            nll += c.constant;
+        }
+        if outside {
+            nll = f64::INFINITY;
         }
         Eval { residuals: r, data_cost: data, prior_cost: prior, scale_cost: scale, nll, data_by_obs: by_obs, sigma: sigmas }
     }
@@ -644,11 +709,6 @@ impl Problem {
         let v = 2.0 * t + c;
         // NaN stays NaN (a noise that is not a number must not read as a zero row); below 0: the row is 0
         if v < 0.0 { 0.0 } else { v.sqrt() }
-    }
-
-    /// parameters with a prior, in table order (estimated and fixed ones: a fixed one's prior is a constant term)
-    fn prior_order(&self) -> Vec<usize> {
-        (0..self.params.len()).filter(|&i| self.params[i].prior.is_some()).collect()
     }
 
     /// The model's constants of experiment `e` at x: `constants(x)` with its condition's values.
@@ -787,6 +847,17 @@ impl Problem {
         self.jacobian_auto_from(x, o, Vec::new())
     }
 
+    /// [`Problem::jacobian_auto`] and the derivatives of the mean and the noise of every measurement that has a
+    /// scale row ([`NoiseRows`]): the parts of the Fisher information of a noise that varies with x. The residuals
+    /// and the Jacobian are the same bits as [`Problem::jacobian_auto`]'s.
+    pub fn jacobian_noise_auto(&self, x: &[f64], o: &SimOptions) -> Result<(Eval, Vec<f64>, NoiseRows), CoreError> {
+        let (e, j, n) = match self.jacobian_width() {
+            8 => self.jacobian_parts::<8>(x, o, Vec::new(), true)?,
+            _ => self.jacobian_parts::<16>(x, o, Vec::new(), true)?,
+        };
+        Ok((e, j, n.expect("asked for")))
+    }
+
     /// Residuals and their Jacobian (row-major, n_residuals x n_x) at x: forward sensitivities with W directions
     /// on the lanes per sweep.
     pub fn jacobian<const W: usize>(&self, x: &[f64], o: &SimOptions) -> Result<(Eval, Vec<f64>), CoreError> {
@@ -801,6 +872,17 @@ impl Problem {
         o: &SimOptions,
         fwd: Vec<Forward1>,
     ) -> Result<(Eval, Vec<f64>), CoreError> {
+        self.jacobian_parts::<W>(x, o, fwd, false).map(|(e, j, _)| (e, j))
+    }
+
+    /// [`Problem::jacobian_from`], and with `noise` the [`NoiseRows`] of the scale-row measurements as well.
+    fn jacobian_parts<const W: usize>(
+        &self,
+        x: &[f64],
+        o: &SimOptions,
+        fwd: Vec<Forward1>,
+        noise: bool,
+    ) -> Result<(Eval, Vec<f64>, Option<NoiseRows>), CoreError> {
         let which: Vec<usize> = self.est.iter().map(|&i| self.params[i].constant).collect();
         let mut outs = Vec::with_capacity(self.experiments.len());
         let mut ds = Vec::with_capacity(self.experiments.len());
@@ -839,6 +921,23 @@ impl Problem {
             jac.extend(dh.iter().zip(ds).zip(&dlin).map(|((&dh, &ds), &dl)| (a * dh / sigma - ri * ds / sigma) * dl));
         }
         debug_assert_eq!(jac.len(), self.meas.len() * n);
+        // the mean and noise rows of the scale-row measurements: the two terms of their data rows above
+        let rows = noise.then(|| {
+            let k = self.scale_rows.len();
+            let mut nr = NoiseRows { measurements: Vec::with_capacity(k), mean: Vec::with_capacity(k * n), log_sigma: Vec::with_capacity(k * n) };
+            for &(k, _) in &self.scale_rows {
+                let m = &self.meas[k];
+                let (out, d) = (&outs[m.exp], &ds[m.exp]);
+                let h = out[m.time][m.obs];
+                let sigma = out[m.time][nobs + m.obs];
+                let (dh, dsig) = (d.row(m.time, m.obs), d.row(m.time, nobs + m.obs));
+                let a = -self.transform[m.obs].dapply(h);
+                nr.measurements.push(k);
+                nr.mean.extend(dh.iter().zip(&dlin).map(|(&dh, &dl)| a * dh / sigma * dl));
+                nr.log_sigma.extend(dsig.iter().zip(&dlin).map(|(&dv, &dl)| dv / sigma * dl));
+            }
+            nr
+        });
         // the scale rows: s = sqrt(2 t + c), ds = dt / s = dσ / (σ s); 0 where the row is held at 0
         for (j, &(k, _)) in self.scale_rows.iter().enumerate() {
             let m = &self.meas[k];
@@ -858,17 +957,39 @@ impl Problem {
         let first_prior = self.meas.len() + self.scale_rows.len();
         for (j, pr) in self.prior_rows().iter().enumerate() {
             let row = first_prior + j;
+            if pr.kind == RowKind::Offset {
+                // dr/dθ = (dt/du / r) du/dθ
+                let i = pr.terms[0].0;
+                let k = self.col[i].expect("an estimated parameter");
+                let p = &self.params[i];
+                let prior = p.prior.as_ref().expect("a prior");
+                let (u, du, _) = prior.var.at(p.scale, x[k]);
+                jac[row * n + k] += prior.offset_row(u).1 * du;
+                continue;
+            }
             for &(i, w) in &pr.terms {
                 if let Some(k) = self.col[i] {
-                    let p = &self.params[i];
-                    let Some(Prior::Normal { sd, on_scale, .. }) = p.prior else { unreachable!() };
-                    let d = if on_scale { 1.0 / sd } else { p.scale.dunscale(x[k]) / sd };
+                    let (_, d, _) = self.prior_score(i, x).expect("a normal prior");
                     jac[row * n + k] += if w == 1.0 { d } else { w * d };
                 }
             }
         }
-        Ok((ev, jac))
+        Ok((ev, jac, rows))
     }
+}
+
+/// The parts of the data rows of the measurements whose noise varies with x (those with a scale row), on x's
+/// scales: with `r = (T(y) - T(h)) / σ`, its derivative is `mean - r · log_sigma`, `mean = -T'(h) ∂h / σ` and
+/// `log_sigma = ∂σ / σ = ∂ ln σ`. The Fisher information of such a measurement (a normal of mean `T(h)` and
+/// standard deviation σ) is `meanᵀ mean + 2 log_sigmaᵀ log_sigma`.
+#[derive(Debug, Clone)]
+pub struct NoiseRows {
+    /// The measurements (indices into the measurements), in scale-row order.
+    pub measurements: Vec<usize>,
+    /// One row of `n_x` per measurement (row-major): `-T'(h) ∂h / σ`.
+    pub mean: Vec<f64>,
+    /// One row of `n_x` per measurement (row-major): `∂σ / σ`.
+    pub log_sigma: Vec<f64>,
 }
 
 /// The term of the transformation's Jacobian in a measurement's negative log density: 0 (lin), `ln y` (log),
@@ -915,6 +1036,18 @@ fn noise_varies(model: &Model, noise: Option<&pkt_model::expr::Expr>, estimated:
 // `sbmlsim/fit/priors.py:_correlated_term`, which also takes log-normal priors; reimplemented.
 /// The correlated block of `pairs` (None without pairs): every name a parameter with a normal prior, no pair of a
 /// name with itself or twice, |ρ| < 1, and the correlation positive definite.
+///
+/// Per connected set of members, ordered with its fixed members (F) first, then the estimated ones (E), each in
+/// table order: `R = L Lᵀ`, `w = L⁻¹ z`. The rows of E, `w_E = L_EE⁻¹ (z_E - R_EF R_FF⁻¹ z_F)`, are the whitened
+/// scores of the conditional prior of the estimated members given the fixed ones (the leading block of L is
+/// `chol(R_FF)`, the trailing one the Cholesky factor of the conditional correlation), so the fixed members' own
+/// rows (constants) are dropped and `ln det L_EE` is the conditional's. The change-of-variables term of the
+/// estimated members (`Σ_E k_i u_i`, `u_i = mu_i + sd_i z_i`, `z_E = L_EF w_F + L_EE w_E`) is linear in `w_E`:
+/// with `g_i = sd_i k_i` and `h = L_EEᵀ g`, `½ |w_E|² + hᵀ w_E = ½ |w_E + h|² - ½ |h|²`, so each row gains the
+/// offset `h_a` and the constant `Σ_E k_i mu_i + gᵀ L_EF w_F - ½ |h|²` goes to `constant` (h = 0 when every
+/// estimated member's prior is on its own scale variable with k = 0, as PhosKinTime's). The members' truncation:
+/// each estimated member's marginal `ln Z_i` (in its normaliser), which is exact at ρ = 0 (the independent priors)
+/// and not the mass of the joint normal in the box for ρ ≠ 0 (no closed form; `docs/INTEGRATION.md`).
 fn correlation(params: &[Param], pairs: &[(String, String, f64)]) -> Result<Option<Correlated>, CoreError> {
     use std::collections::{HashMap, HashSet};
     if pairs.is_empty() {
@@ -925,7 +1058,7 @@ fn correlation(params: &[Param], pairs: &[(String, String, f64)]) -> Result<Opti
         let i = *index
             .get(id)
             .ok_or_else(|| CoreError::Invalid(format!("prior_correlation: '{id}' is not a parameter")))?;
-        if !matches!(params[i].prior, Some(Prior::Normal { .. })) {
+        if !params[i].prior.as_ref().is_some_and(|p| p.family == Family::Normal) {
             return Err(CoreError::Invalid(format!(
                 "prior_correlation: '{id}' has no normal prior (a correlation takes normal priors, whose scores are \
                  the standardized values)"
@@ -968,15 +1101,26 @@ fn correlation(params: &[Param], pairs: &[(String, String, f64)]) -> Result<Opti
             parent[ra.max(rb)] = ra.min(rb);
         }
     }
-    let mut sets: HashMap<usize, Vec<usize>> = HashMap::new();
+    let mut by_root: HashMap<usize, Vec<usize>> = HashMap::new();
     for m in 0..members.len() {
         let root = find(&mut parent, m);
-        sets.entry(root).or_default().push(m); // ascending member order = table order
+        by_root.entry(root).or_default().push(m); // ascending member order = table order
     }
-    let mut row_of: Vec<PriorRow> = vec![PriorRow { terms: vec![] }; members.len()];
+    // the sets in the order of their first member (deterministic sums), each fixed members first
+    let mut sets: Vec<Vec<usize>> = by_root.into_values().collect();
+    sets.sort_by_key(|s| s[0]);
+    let estimated = |m: usize| params[members[m]].estimate;
+    let mut row_of: Vec<Option<PriorRow>> = vec![None; members.len()];
+    // per member (table order): ln L_ii and the constants of the estimated members
     let mut log_det_l = vec![0.0; members.len()];
-    for set in sets.values() {
+    let mut constant = vec![0.0; members.len()];
+    for set in &sets {
+        let set: Vec<usize> = set.iter().copied().filter(|&m| !estimated(m)).chain(set.iter().copied().filter(|&m| estimated(m))).collect();
         let k = set.len();
+        let nf = set.iter().filter(|&&m| !estimated(m)).count();
+        if nf == k {
+            continue; // no estimated member: nothing of the objective
+        }
         let local: HashMap<usize, usize> = set.iter().enumerate().map(|(l, &m)| (m, l)).collect();
         let mut r = vec![0.0; k * k];
         for a in 0..k {
@@ -1018,16 +1162,41 @@ fn correlation(params: &[Param], pairs: &[(String, String, f64)]) -> Result<Opti
                 linv[a * k + c] = s / l[a * k + a];
             }
         }
-        for a in 0..k {
-            log_det_l[set[a]] = l[a * k + a].ln();
-            row_of[set[a]] = PriorRow {
+        let prior = |a: usize| params[members[set[a]]].prior.as_ref().expect("a normal prior");
+        // g = sd k of the estimated members, h = L_EEᵀ g
+        let g: Vec<f64> = (0..k).map(|a| if a < nf { 0.0 } else { prior(a).scale * prior(a).var.k() }).collect();
+        let shifted = g.iter().any(|&v| v != 0.0);
+        let h: Vec<f64> = (0..k).map(|a| if a < nf { 0.0 } else { (a..k).map(|b| l[b * k + a] * g[b]).sum() }).collect();
+        for a in nf..k {
+            log_det_l[set[a]] = libm::log(l[a * k + a]);
+            let pr = prior(a);
+            constant[set[a]] = pr.norm + if pr.var.k() != 0.0 { pr.var.k() * pr.loc } else { 0.0 };
+            row_of[set[a]] = Some(PriorRow {
                 terms: (0..=a).filter(|&b| linv[a * k + b] != 0.0).map(|b| (members[set[b]], linv[a * k + b])).collect(),
-            };
+                offset: h[a],
+                kind: RowKind::Whitened,
+            });
+        }
+        if shifted {
+            // gᵀ L_EF w_F - ½ |h|², w_F = L_FF⁻¹ z_F at the fixed members' values
+            let zf: Vec<f64> = (0..nf)
+                .map(|a| {
+                    let q = &params[members[set[a]]];
+                    let pr = prior(a);
+                    (pr.var.at(q.scale, q.nominal).0 - pr.loc) / pr.scale
+                })
+                .collect();
+            let wf: Vec<f64> = (0..nf).map(|a| (0..=a).map(|b| linv[a * k + b] * zf[b]).sum()).collect();
+            let cross: f64 = (nf..k).map(|a| g[a] * (0..nf).map(|b| l[a * k + b] * wf[b]).sum::<f64>()).sum();
+            let hh: f64 = (nf..k).map(|a| h[a] * h[a]).sum();
+            constant[set[nf]] += cross - 0.5 * hh;
         }
     }
-    // Σ ln L_ii in table order
-    let log_det_l = log_det_l.iter().sum();
-    Ok(Some(Correlated { members, rows: row_of, log_det_l }))
+    // Σ in table order
+    let log_det_l: f64 = log_det_l.iter().sum();
+    let constant = constant.iter().sum::<f64>() + log_det_l;
+    let rows = row_of.into_iter().flatten().collect();
+    Ok(Some(Correlated { members, rows, log_det_l, constant }))
 }
 
 /// The experiments of a problem and each measurement's experiment: one per distinct (condition,

@@ -2,7 +2,12 @@
 //!
 //! `pktcore-fit eval <problem.json> [--x <json list> | --sbmlsim-run <run.json>] [--rtol f --atol f --method m]`:
 //! the objective terms at x (default: the nominal values; `--sbmlsim-run`: the fitted x of an sbmlsim run file,
-//! by parameter id). The run-file layout (`parameters[].pid`, `fits[0].x0` / `x`) is that of sbmlsim 0.84.0 (MIT)
+//! by parameter id). `--simulations <out.json>` also writes, per measurement in document order, the observable's
+//! simulated value and noise: `[{"observable", "condition", "preequilibration", "time", "simulation", "sigma"}]`.
+//! `--gradient` prints a further line `{"ids", "gradient", "nll", "held_scale_rows", "gradient_seconds"}`: the
+//! gradient of `nll` on the parameter scales, `Jᵀr` of the forward-sensitivity Jacobian (the least-squares cost is
+//! `nll` plus a constant; `held_scale_rows`: scale rows held at 0, whose `d ln sigma` is then missing), and the wall
+//! time of that one objective-and-gradient evaluation. The run-file layout (`parameters[].pid`, `fits[0].x0` / `x`) is that of sbmlsim 0.84.0 (MIT)
 //! fit results; it is read here, no code taken. Output (stdout): `{"x": [...], "data_cost", "prior_cost", "cost", "nll", "n_residuals"}`.
 //!
 //! `pktcore-fit fit <problem.json> --sbmlsim-runs <dir> [--threads n] [--ftol f --xtol f --gtol f --max-nfev n]
@@ -81,6 +86,54 @@ fn options(args: &[String]) -> SimOptions {
     }
 }
 
+/// Per measurement of the problem document `text`, in document order: the simulated observable and noise at x, the
+/// values [`Problem::evaluate`] scores.
+fn simulations(p: &Problem, text: &str, x: &[f64], o: &SimOptions) -> Result<Vec<Value>, String> {
+    let doc: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
+    let conds = doc["conditions"].as_array();
+    // a measurement without a condition takes the problem's only one
+    let only = conds.filter(|c| c.len() == 1).and_then(|c| c[0]["id"].as_str());
+    let res = p.simulate_x(x, o).map_err(|e| e.to_string())?;
+    let ids = p.observable_ids();
+    let mut out = vec![];
+    for m in doc["measurements"].as_array().ok_or("no measurements")? {
+        let obs = m["observable"].as_str().ok_or("a measurement without observable")?;
+        let k = ids.iter().position(|i| i == obs).ok_or("unknown observable")?;
+        let time = m["time"].as_f64().ok_or("a measurement without time")?;
+        let cond = m["condition"].as_str().or(only);
+        let pre = m["preequilibration"].as_str();
+        let e = p
+            .experiments
+            .iter()
+            .position(|e| e.condition.as_deref() == cond && e.preequilibration_condition.as_deref() == pre)
+            .ok_or("a measurement without experiment")?;
+        let t = p.experiments[e].times.iter().position(|&t| t == time).ok_or("a measurement time not simulated")?;
+        if let Some(err) = &res[e].lane_errors[0] {
+            return Err(err.clone());
+        }
+        let row = &res[e].values[t];
+        out.push(json!({"observable": obs, "condition": cond, "preequilibration": pre, "time": time,
+                        "simulation": row[k][0], "sigma": row[ids.len() + k][0]}));
+    }
+    Ok(out)
+}
+
+/// The gradient of `nll` in x: `Jᵀr` over every row of the forward-sensitivity Jacobian; also `nll` of that run and
+/// the number of scale rows held at 0 (module docs).
+fn gradient(p: &Problem, x: &[f64], o: &SimOptions) -> Result<(Vec<f64>, f64, usize), String> {
+    let (e, j) = p.jacobian_auto(x, o).map_err(|e| e.to_string())?;
+    let n = p.n_x();
+    let mut g = vec![0.0; n];
+    for (i, &r) in e.residuals.iter().enumerate() {
+        for (gk, &jk) in g.iter_mut().zip(&j[i * n..(i + 1) * n]) {
+            *gk += r * jk;
+        }
+    }
+    let first = p.n_measurements();
+    let held = e.residuals[first..first + p.n_scale_rows()].iter().filter(|&&s| s == 0.0).count();
+    Ok((g, e.nll, held))
+}
+
 fn fail(msg: &str) -> ! {
     eprintln!("pktcore-fit: {msg}");
     std::process::exit(2)
@@ -128,6 +181,17 @@ pub fn main(args: Vec<String>) {
                        "n_residuals": e.residuals.len(), "seconds": secs, "data_by_observable": by_obs, "rtol": o.rtol, "atol": o.atol,
                        "method": o.method.name(), "reference": p.reference})
             );
+            if let Some(out) = arg(&args, "--simulations") {
+                let sims = simulations(&p, &text, &x, &o).unwrap_or_else(|e| fail(&e));
+                std::fs::write(out, Value::Array(sims).to_string()).expect("write --simulations");
+            }
+            if args.iter().any(|a| a == "--gradient") {
+                let t = std::time::Instant::now();
+                let (g, nll, held) = gradient(&p, &x, &o).unwrap_or_else(|e| fail(&e));
+                let secs = t.elapsed().as_secs_f64();
+                let ids: Vec<&str> = p.est.iter().map(|&i| p.params[i].id.as_str()).collect();
+                println!("{}", json!({"ids": ids, "gradient": g, "nll": nll, "held_scale_rows": held, "gradient_seconds": secs}));
+            }
             if args.iter().any(|a| a == "--jacobian") {
                 // diagnosis: non-finite residuals / Jacobian entries (per column) and the largest |entry|
                 let (e2, j) = p.jacobian_auto(&x, &o).expect("jacobian");
@@ -375,5 +439,85 @@ pub fn main(args: Vec<String>) {
             );
         }
         _ => panic!("mode: eval | fit | timing | jaccheck"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// invented: A' = -k A, A(0) = u (a condition's value), observables A (lin, σ estimated) and A (log), one normal
+    /// prior on ln k
+    fn document() -> String {
+        let meas: Vec<Value> = [(0.5, "c1"), (1.0, "c2"), (2.0, "c1"), (3.0, "c2")]
+            .iter()
+            .flat_map(|&(t, c)| {
+                [
+                    json!({"observable": "a", "time": t, "value": 1.1, "condition": c}),
+                    json!({"observable": "b", "time": t, "value": 0.7, "condition": c}),
+                ]
+            })
+            .collect();
+        json!({"format": "phoskintime-core-problem/1", "source": {},
+            "model": {"format": "phoskintime-core-model/1", "id": "d", "source": {"sbml_sha256": "0"},
+                "constants": [{"id": "k", "value": 1.0}, {"id": "s", "value": 0.1}, {"id": "u", "value": 2.0}],
+                "discrete": [], "states": [{"id": "A", "initial": 0.0}], "assignments": [], "initial_assignments": [{"target": "A", "math": "u"}],
+                "reactions": [{"id": "r", "rate": ["*", "k", "A"], "stoichiometry": [["A", -1]]}],
+                "rate_rules": [], "events": [],
+                "observables": [
+                    {"id": "a", "math": "A", "transformation": "lin", "noise": "s", "distribution": "normal"},
+                    {"id": "b", "math": "A", "transformation": "log", "noise": 0.2, "distribution": "normal"}],
+                "breakpoints": []},
+            "parameters": [
+                {"id": "k", "scale": "log", "lower": 0.01, "upper": 10.0, "nominal": 0.5, "estimate": true,
+                 "prior": {"type": "parameterScaleNormal", "parameters": [0.0, 1.0]}, "init_prior": null},
+                {"id": "s", "scale": "log10", "lower": 0.001, "upper": 10.0, "nominal": 0.3, "estimate": true,
+                 "prior": null, "init_prior": null}],
+            "conditions": [{"id": "c1", "constants": {"u": 2.0}}, {"id": "c2", "constants": {"u": 1.0}}],
+            "measurements": meas, "t0": 0.0})
+        .to_string()
+    }
+
+    fn tight() -> SimOptions {
+        SimOptions { rtol: 1e-11, atol: 1e-13, method: Method::KenCarp5, ..Default::default() }
+    }
+
+    #[test]
+    fn simulations_are_the_closed_form_in_measurement_order() {
+        let text = document();
+        let p = Problem::from_json(&text).unwrap();
+        let x = p.x_nominal();
+        let s = simulations(&p, &text, &x, &tight()).unwrap();
+        assert_eq!(s.len(), 8);
+        for (i, m) in s.iter().enumerate() {
+            let (t, c) = [(0.5, "c1"), (1.0, "c2"), (2.0, "c1"), (3.0, "c2")][i / 2];
+            let u = if c == "c1" { 2.0 } else { 1.0 };
+            assert_eq!(m["condition"], c);
+            assert_eq!(m["time"].as_f64(), Some(t));
+            assert_eq!(m["observable"], ["a", "b"][i % 2]);
+            let want = u * (-0.5_f64 * t).exp();
+            assert!((m["simulation"].as_f64().unwrap() - want).abs() < 1e-8);
+            let sigma = [0.3, 0.2][i % 2];
+            assert!((m["sigma"].as_f64().unwrap() - sigma).abs() < 1e-12);
+        }
+    }
+
+    #[test]
+    fn gradient_is_that_of_nll() {
+        let p = Problem::from_json(&document()).unwrap();
+        let x = vec![(0.7f64).ln(), (0.4f64).log10()];
+        let (g, nll, held) = gradient(&p, &x, &tight()).unwrap();
+        assert_eq!(held, 0);
+        assert!((nll - p.evaluate(&x, &tight()).unwrap().nll).abs() < 1e-7 * nll.abs());
+        for k in 0..p.n_x() {
+            let h = 1e-5;
+            let at = |d: f64| {
+                let mut y = x.clone();
+                y[k] += d;
+                p.evaluate(&y, &tight()).unwrap().nll
+            };
+            let fd = (at(h) - at(-h)) / (2.0 * h);
+            assert!((g[k] - fd).abs() <= 1e-5 * fd.abs().max(1.0), "{k}: {} against {fd}", g[k]);
+        }
     }
 }

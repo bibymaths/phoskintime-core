@@ -8,8 +8,9 @@
 //! `residuals(x)`, `jacobian(x)`, `residuals_and_jacobian(x)` (forward sensitivities), `evaluate(x)` (residuals
 //! and the objective terms: data cost, prior cost, cost, nll), `simulate(x)` (trajectories per experiment),
 //! `fit(starts)` (multistart: optimizer `ptrf` by default, every [`pktcore::fit::FitOptions`] field),
-//! `fit_start(x0, held=...)` (one fit, some parameters held: a profile refit) and `laplace(x)` (Fisher information
-//! and the Laplace approximation). x is on the parameter scales of the problem (lin, ln, log10), as the optimizer
+//! `fit_start(x0, held=...)` (one fit, some parameters held: a profile refit), `laplace(x)` (Fisher information
+//! and the Laplace approximation) and `log_density(xs)` (the log posterior density of many points in lanes and
+//! threads, e.g. zeus's walkers). x is on the parameter scales of the problem (lin, ln, log10), as the optimizer
 //! sees it. Arrays come in as anything `numpy.asarray` takes (copied to f64) and go out as new NumPy arrays
 //! (row-major `(n_residuals, n_x)` for the Jacobian); the numbers are the core's, bit for bit.
 //!
@@ -28,6 +29,11 @@
 //! `jit_available()`, `set_jit(on)`; the environment variable `PKTCORE_JIT=0` (or `off`, `false`, `no`) before the
 //! first call switches it off.
 //!
+//! `Model` (a compiled `phoskintime-core-model/1` without a problem: `Model.from_json(text)`,
+//! `Model.from_sbml(text, state_order=..., breakpoints=...)`) with `simulate(times, constants=, changes=, y0=, ...)`,
+//! `simulate_batch` (many sets in lanes and threads), `rhs`, `values`, `state_jacobian` and `initial_state`. Its simulation defaults are the core's (`SimOptions`:
+//! SDIRK4, rtol 1e-8, atol 1e-10), not the fit's.
+//!
 //! # Errors
 //!
 //! A core error raises a subclass of `phoskintime_core._core.CoreError` with the core's message:
@@ -35,8 +41,8 @@
 //! (`SolveFailed`), `InputError` (`Input`, and the bindings' own argument checks: lengths, non-finite values,
 //! unknown names). A file that cannot be read raises `OSError` (`FileNotFoundError`, ...). A fit does not raise for a
 //! start that fails: its status is `failed` and its `termination` the reason, as in `pktcore fit`.
-//! `phoskintime_core.Cancelled` (not a `CoreError`) is what a long call with a `cancel` callable raises ([`Control`]);
-//! no call takes one yet.
+//! `phoskintime_core.Cancelled` (not a `CoreError`) is what a long call with a `cancel` callable raises ([`Control`]:
+//! `profile`, `log_density`).
 //!
 //! # The GIL and threads
 //!
@@ -60,8 +66,8 @@
 //!
 //! One module per area, each with a `register` which adds its names to the module: `common` (exceptions, array
 //! conversion, call control, module functions), `problem`, `fit`, `laplace` (the latter two add methods to
-//! `Problem`: PyO3's `multiple-pymethods`), and `model`, `scan`, `sens`, `profile`, `gsa` (nothing yet). `api`
-//! names the plain-Rust part of them.
+//! `Problem`: PyO3's `multiple-pymethods`), `model` (the `Model` class), and `scan`, `sens`, `profile`, `gsa`
+//! (nothing yet). `api` names the plain-Rust part of them.
 
 use pyo3::prelude::*;
 

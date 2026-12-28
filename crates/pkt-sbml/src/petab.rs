@@ -39,7 +39,17 @@ fn py_float_of(x: &J) -> Result<f64, Error> {
 
 /// The problem format's name.
 pub const PROBLEM_FORMAT: &str = "phoskintime-core-problem/1";
-const PRIORS: &[&str] = &["normal", "parameterScaleNormal", "uniform", "parameterScaleUniform"];
+/// The PEtab v1 objective prior types (all of them; pkt-problem's `prior` module).
+const PRIORS: &[&str] = &[
+    "normal",
+    "laplace",
+    "logNormal",
+    "logLaplace",
+    "uniform",
+    "parameterScaleNormal",
+    "parameterScaleLaplace",
+    "parameterScaleUniform",
+];
 const SCALES: &[&str] = &["lin", "log", "log10"];
 
 fn read(path: &Path) -> Result<Vec<u8>, Error> {
@@ -702,8 +712,13 @@ pub fn from_petab(petab_dir: &str) -> Result<J, Error> {
             }
             let t = t.expect("type");
             let pcol = col.replace("Type", "Parameters");
-            let pars: Vec<J> =
-                need(r, &pcol, "parameters")?.split(';').map(|x| py_float(x).map(J::Float)).collect::<Result<_, _>>()?;
+            // no parameters: parameterScaleUniform takes the bounds on the scale (petab's `Prior.from_par_dict`),
+            // written as an empty list; every other type needs its two numbers
+            let pars: Vec<J> = if t == "parameterScaleUniform" && empty(get(r, &pcol)) {
+                vec![]
+            } else {
+                need(r, &pcol, "parameters")?.split(';').map(|x| py_float(x).map(J::Float)).collect::<Result<_, _>>()?
+            };
             if key == "prior" && !PRIORS.contains(&t) {
                 return Err(unsupported(&format!("objective prior {t:?}"), pid));
             }
