@@ -148,7 +148,8 @@ def batch(g1: Path, core_run: Path, repeats: int) -> dict:
             t1 = time.perf_counter()
             model = Model.from_json(text)
             t2 = time.perf_counter()
-            values, errors = model.simulate_batch(times, sets, selections=sel, lanes=job["lanes"], threads=1)
+            values, errors = model.simulate_batch(times, sets, selections=sel, lanes=job["lanes"], threads=1,
+                                                  step_control="per_lane")
             t3 = time.perf_counter()
             t["pktcore_run"].append(t1 - t0)
             t["from_json_and_batch"].append(t3 - t1)

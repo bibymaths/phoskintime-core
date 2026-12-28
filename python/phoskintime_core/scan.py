@@ -4,8 +4,9 @@
 scenario values) on the lanes and threads of the core, with common and per-sample timed changes, reductions,
 pooled values, quantiles and kept selections; ``run_scenarios(jobs, ...)`` runs many single simulations (any
 models, times, selections and changes) on threads. Both take ``progress(done, total)`` and ``cancel()``; a cancel
-raises ``phoskintime_core.Cancelled`` and returns nothing. With ``step_control="per_lane"`` (the default) every
-sample and job is ``Model.simulate`` of it alone, bit for bit.
+raises ``phoskintime_core.Cancelled`` and returns nothing. With ``step_control="per_lane"`` every sample of a
+scan is ``Model.simulate`` of it alone, bit for bit (the default, ``"shared"``, gives a batch one step size); every
+``run_scenarios`` job is a single run.
 
 PhosKinTime's sbmlsim calls and what replaces them:
 

@@ -19,7 +19,7 @@ fn scan_chunks_and_lanes_give_the_same_bits() {
     let e = Engine::new(MODEL).unwrap();
     let samples: Vec<f64> = (0..11).flat_map(|i| [1.0 + i as f64, 0.5 + 0.1 * i as f64]).collect();
     let req = |lanes: usize| {
-        json!({"names": ["a", "k"], "times": [0.0, 0.5, 2.0], "selections": ["y"], "lanes": lanes,
+        json!({"names": ["a", "k"], "times": [0.0, 0.5, 2.0], "selections": ["y"], "lanes": lanes, "step_control": "per_lane",
                "changes": [[1.0, {"a": 0.0}]], "reductions": ["max", "integral"], "pooled": ["l2"]})
         .to_string()
     };

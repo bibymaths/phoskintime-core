@@ -9,10 +9,10 @@
 //! - A point is `-inf` where its density is 0 or not defined: a component not finite, a component outside its
 //!   bounds ([`DensityOptions::bounds`], on by default: the priors are truncated at the bounds), a simulation that
 //!   fails, or a value that is not finite. The other points of its batch are unaffected.
-//! - Bits: with per-lane step control ([`pkt_sim::solver::StepControl::PerLane`], the default of
+//! - Bits: with per-lane step control ([`pkt_sim::solver::StepControl::PerLane`], an option of
 //!   [`SimOptions`]) every lane of a batch is its point simulated alone, so each value has the bits of
 //!   [`Problem::evaluate`] of that point alone, for every lane width, thread count, batch composition and order
-//!   (`tests/density.rs`). With [`pkt_sim::solver::StepControl::Shared`] (an option) a value depends on the other
+//!   (`tests/density.rs`). With [`pkt_sim::solver::StepControl::Shared`] (the default) a value depends on the other
 //!   points of its batch (the batches are the points in order, `lanes` at a time, after the `-inf` points are taken
 //!   out, the last batch padded with copies of its last point; with `lanes = 0` see [`AUTO_LANES`], which then
 //!   depends on the thread count), but not on the thread count when `lanes` is given.

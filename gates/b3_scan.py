@@ -160,7 +160,7 @@ def part_e(job: Job) -> dict:
     for with_changes, configs, want in ((False, E_NO_CHANGES, plain), (True, E_WITH_CHANGES, merged)):
         for lanes, threads in configs:
             kw = dict(changes=common, sample_changes=own) if with_changes else {}
-            r = job.scan(lanes=lanes, threads=threads, **kw)
+            r = job.scan(lanes=lanes, threads=threads, step_control="per_lane", **kw)
             same, bad = same_as_alone(r, want)
             out["runs"].append({"sample_changes": with_changes, "lanes": lanes, "threads": threads, "same": same,
                                 "differ": bad[:10]})
@@ -185,7 +185,7 @@ def part_g5(job: Job) -> dict:
              ("shuffled", 8, shuffled)]
     out = {"per_lane": [], "shared": []}
     for label, lanes, order in comps:
-        r = job.scan(order=order, lanes=lanes, threads=8)
+        r = job.scan(order=order, lanes=lanes, threads=8, step_control="per_lane")
         same, bad = same_as_alone(r, want, order)
         out["per_lane"].append({"composition": label, "lanes": lanes, "same": same, "differ": bad[:10]})
         r = job.scan(order=order, lanes=lanes, threads=8, step_control="shared")
@@ -264,7 +264,7 @@ def part_n(job: Job) -> dict:
         else:
             cols = list(range(len(job.names)))
         r = job.model.scan(job.samples[:, cols], [job.names[i] for i in cols], job.times,
-                           selections=job.selections, lanes=4, threads=8, **tol, **kw)
+                           selections=job.selections, lanes=4, threads=8, step_control="per_lane", **tol, **kw)
         core = r["values"][:, :, [job.selections.index(s) for s in states]]
         passed = failed_one = failed_both = 0
         worst = 0.0
@@ -293,7 +293,7 @@ def part_n(job: Job) -> dict:
 def part_cancel(job: Job) -> dict:
     out = {"job": job.name, "checks": []}
     common, own = job.common(), job.own()
-    kw = dict(changes=common, sample_changes=own, lanes=4)
+    kw = dict(changes=common, sample_changes=own, lanes=4, step_control="per_lane")  # equals run_scenarios
 
     def check(label, ok):
         out["checks"].append({"check": label, "pass": bool(ok)})

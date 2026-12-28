@@ -437,10 +437,32 @@ def _refuse_uniform(pid: str, kind: str, a: float, b: float, lb: float, ub: floa
         f"[{lb!r}, {ub!r}]: {why}")
 
 
+# The core's x is libm's (``to_scale``, ``from_scale``, ``bounds``: the same bits on every platform); sbmlsim 0.84.0's
+# Python side takes them with the platform's math, one ulp away at some values, which decides what happens on a bound.
+def _platform_to_scale(values: Any, scales: list[str]) -> np.ndarray:
+    """Linear ``values`` to x with Python's ``math`` (``lin``, ``log`` = ln, ``log10``), as sbmlsim does."""
+    f = {"lin": float, "log": math.log, "log10": math.log10}
+    return np.array([f[s](float(v)) for v, s in zip(values, scales)], dtype=float)
+
+
+def _platform_from_scale(x: Any, scales: list[str]) -> np.ndarray:
+    """x to linear values with Python's ``math`` (``lin``, ``exp``, ``10 ** x``), as sbmlsim does."""
+    f = {"lin": float, "log": math.exp, "log10": lambda v: 10.0 ** v}
+    return np.array([f[s](float(v)) for v, s in zip(x, scales)], dtype=float)
+
+
+def _sbmlsim_box(core: Problem) -> tuple[np.ndarray, np.ndarray]:
+    """sbmlsim's box on x: the platform's x of the linear bounds, clipped into the core's (libm's) box, outside which
+    the core does not evaluate."""
+    scales = list(core.parameter_scales)
+    lo, hi = (np.asarray(v, dtype=float) for v in core.bounds)
+    return tuple(np.clip(_platform_to_scale(v, scales), lo, hi) for v in core.bounds_linear)
+
+
 # The row sqrt(c - 2 log p) is sbmlsim 0.84.0's (MIT) `fit/priors.py:JointPrior.residuals` (read from its Python
 # source); the values which the compiled sbmlsim-core 0.99.0 (MIT; no source read) evaluates (1e3 where the density is
 # 0, the value clipped into the bounds) are measured on invented problems; reimplemented.
-def _uniform_rows(document: Mapping, core: Problem) -> list[tuple[int, str, float, list[_UniformEdge]]]:
+def _uniform_rows(document: Mapping, core: Problem, sbmlsim: bool) -> list[tuple[int, str, float, list[_UniformEdge]]]:
     """The uniform priors of the estimated parameters as sbmlsim 0.84.0 evaluates them, and the refusals.
 
     The core's uniform prior (PEtab's, clipped to the bounds: ``ln(min(b, ub) - max(a, lb))`` inside [a, b]) and
@@ -459,12 +481,20 @@ def _uniform_rows(document: Mapping, core: Problem) -> list[tuple[int, str, floa
     ``tnc`` can (``lbfgsb`` and ``tnc`` project onto the bounds), and :meth:`CoreProblem.fit` refuses them while such
     a bound exists.
 
+    With ``sbmlsim`` (``scales="sbmlsim"``) the box and ``from_scale`` are sbmlsim's, the platform's
+    (:func:`_sbmlsim_box`, :func:`_platform_from_scale`).
+
     ``parameterScaleUniform`` of a log-scale parameter (``scales="document"``: PEtab v1's uniform on the scale) must
     contain the bounds on that scale exactly. Returns, per parameter with such bounds, (index in x, pid, its row's
     value inside, its edges)."""
     by_id = {q["id"]: q for q in document["parameters"]}
-    xlo, xhi = (np.asarray(v, dtype=float) for v in core.bounds)
+    xlo, xhi = _sbmlsim_box(core) if sbmlsim else (np.asarray(v, dtype=float) for v in core.bounds)
     llo, lhi = (np.asarray(v, dtype=float) for v in core.bounds_linear)
+    scales = list(core.parameter_scales)
+
+    def from_scale(xs):
+        return _platform_from_scale(xs, scales) if sbmlsim else core.from_scale(xs)
+
     out = []
     for j, pid in enumerate(core.parameter_ids):
         q = by_id[pid]
@@ -491,7 +521,7 @@ def _uniform_rows(document: Mapping, core: Problem) -> list[tuple[int, str, floa
         def zero(v: float) -> bool:  # sbmlsim's density 0 at x[j] = v, inside the bounds
             xs = core.x_nominal.copy()
             xs[j] = v
-            theta = min(max(float(core.from_scale(xs)[j]), lb), ub)
+            theta = min(max(float(from_scale(xs)[j]), lb), ub)
             return theta < a or theta > b
 
         edges = []
@@ -613,7 +643,7 @@ class CoreProblem:
             raise UnsupportedError("unsupported: noise that depends on the estimated parameters or the states (the "
                                    "core's scale rows; this backend's sbmlsim surface has the measurement and prior "
                                    "rows only)")
-        uniform = _uniform_rows(doc, core)
+        uniform = _uniform_rows(doc, core, self._scales == "sbmlsim")
         self._uniform_shift = 0.0
         if uniform:
             # The core's uniform prior has density 0 at such a bound (its nll infinite there), sbmlsim's row 1e3 and
@@ -771,6 +801,12 @@ class CoreProblem:
             return []
         return [e for _, _, _, edges in self._uniform for e in edges if xa[e.j] == e.x]
 
+    def _box(self) -> tuple[np.ndarray, np.ndarray]:
+        """The box of sbmlsim's rules on x: :func:`_sbmlsim_box` with ``scales="sbmlsim"``, else the core's."""
+        if self._scales == "sbmlsim":
+            return _sbmlsim_box(self.core)
+        return tuple(np.asarray(v, dtype=float) for v in self.core.bounds)
+
     def _with_uniform_rows(self, a: np.ndarray, x: Any, jacobian: bool) -> np.ndarray:
         """``a`` (the core's rows) and, under the posterior, a row per parameter of :func:`_uniform_rows`, as
         sbmlsim has it: its value inside [a, b], or 1e3 at the bound where its density is 0; its Jacobian is
@@ -786,7 +822,7 @@ class CoreProblem:
             extra = np.array([FAILED_RESIDUAL if pid in zero else inside for _, pid, inside, _ in self._uniform])
             return np.concatenate([a, extra])
         xa = np.asarray(_not_masked(x), dtype=float)
-        hi = np.asarray(self.core.bounds[1], dtype=float)
+        hi = self._box()[1]
         # a column whose step is backward: sbmlsim's 0.0 / -δ, -0.0, where the row does not change
         backward = xa + 1e-3 * np.maximum(1.0, np.abs(xa)) > hi
         extra = np.where(backward, -0.0, 0.0) * np.ones((len(self._uniform), 1))
@@ -1242,26 +1278,36 @@ class FisherResult:
 # from its Python source); x_libm is libm's x as the compiled sbmlsim-core 0.99.0 (MIT; no source read) takes it (it
 # links libm 0.2.16): measured on invented problems.
 def _point(problem: CoreProblem, settings: Any, ps: Any) -> tuple[np.ndarray, np.ndarray]:
-    """``(x, x_libm)`` of the parameter set ``ps``. x is the platform's (the core's ``to_scale``, Python's
-    ``math.log`` / ``log10``), which sbmlsim reports (its posterior mean) and at which the core is evaluated: within
-    the core's bounds on x wherever the values are within theirs. x_libm is sbmlsim-core's, libm's ``log`` /
+    """``(x, x_libm)`` of the parameter set ``ps``. With ``scales="sbmlsim"`` x is the platform's (Python's
+    ``math.log`` / ``log10``), which sbmlsim reports (its posterior mean), else the core's ``to_scale``; the core is
+    evaluated at :func:`_core_point` of it. x_libm is sbmlsim-core's, libm's ``log`` /
     ``log10`` (:func:`libm_to_scale`), one ulp from the platform's at some values (measured: 4.7 % of ln and 1.6 %
     of log10 bound values), from which sbmlsim takes its prior stencil (:func:`_laplace_prior_points`)."""
     _with_settings(problem, settings)
     values = problem._values_of(ps)
     core = problem.core
-    x = np.asarray(core.to_scale(values), dtype=float)
-    lo, hi = (np.asarray(v, dtype=float) for v in core.bounds)
-    llo, lhi = (np.asarray(v, dtype=float) for v in core.bounds_linear)
-    x = np.where((values >= llo) & (values <= lhi), np.clip(x, lo, hi), x)  # values outside raise in the core
+    if problem._scales == "sbmlsim":
+        x = _platform_to_scale(values, list(core.parameter_scales))
+    else:
+        x = np.asarray(core.to_scale(values), dtype=float)
     return x, np.asarray(libm_to_scale(values, list(core.parameter_scales)), dtype=float)
+
+
+def _core_point(problem: CoreProblem, ps: Any, x: np.ndarray) -> np.ndarray:
+    """The point the core is evaluated at for x of the parameter set ``ps``: clipped into the core's (libm's) bounds
+    on x wherever the values are within theirs (the platform's x can be an ulp outside); values outside raise in the
+    core."""
+    values = problem._values_of(ps)
+    lo, hi = (np.asarray(v, dtype=float) for v in problem.core.bounds)
+    llo, lhi = (np.asarray(v, dtype=float) for v in problem.core.bounds_linear)
+    return np.where((values >= llo) & (values <= lhi), np.clip(x, lo, hi), x)
 
 
 def _simulated(problem: CoreProblem, core: Any, ps: Any, x: np.ndarray) -> dict:
     """``core.laplace`` at x (the data's curvature and the prior's Hessian); a failed simulation raises sbmlsim's
     error in its words (:class:`SimulationFailedError`)."""
     try:
-        return core.laplace(x, **problem.settings.simulation())
+        return core.laplace(_core_point(problem, ps, x), **problem.settings.simulation())
     except SolveFailedError as e:
         # The message text is copied verbatim from the output of sbmlsim 0.84.0, made by the compiled sbmlsim-core
         # 0.99.0 (MIT; no source read) (measured on invented problems).
@@ -1338,7 +1384,7 @@ _Z95 = 1.959963984540054
 def _laplace_problems(problem: CoreProblem, x: np.ndarray, sd: np.ndarray) -> list[str]:
     """sbmlsim's problems of a Laplace posterior, in its words: a parameter within ``_AT_BOUND`` of the width of its
     bounds (on x's scale) of a bound, else one whose 95 % interval reaches past a bound."""
-    lo, hi = (np.asarray(v, dtype=float) for v in problem.core.bounds)
+    lo, hi = problem._box()
     out = []
     for k, pid in enumerate(problem.pids):
         if min(x[k] - lo[k], hi[k] - x[k]) <= _AT_BOUND * (hi[k] - lo[k]):
@@ -1533,9 +1579,9 @@ def posterior_laplace(problem: CoreProblem, settings: Any, ps: Any, *, fisher: A
     (values by pid, model units) of the objective, as sbmlsim's: ``posterior``, the precision ``J'J + H_prior``;
     ``likelihood``, ``J'J`` (the uniform priors of the bounds, no curvature; the problem's priors are left out). The
     curvature is the core's (exact sensitivities and prior Hessian; ``n_cores`` is not used). A ``step`` (sbmlsim's
-    central differences) raises ``UnsupportedError``. The mean and the point the core is evaluated at are the
-    platform's x of the values, as sbmlsim reports it; the prior's stencil is taken from libm's, as sbmlsim's
-    (:func:`_point`).
+    central differences) raises ``UnsupportedError``. The mean is the platform's x of the values, as sbmlsim
+    reports it (``scales="sbmlsim"``), the core is evaluated at it inside its bounds (:func:`_core_point`), and the
+    prior's stencil is taken from libm's, as sbmlsim's (:func:`_point`).
 
     sbmlsim's checks, in its order (measured): a given ``fisher``'s matrix (:func:`_check_fisher_matrix`,
     :class:`FisherMatrixError`), then the fisher itself (:func:`_check_fisher`, :class:`FisherMismatchError`); without
@@ -1585,7 +1631,7 @@ def posterior_laplace(problem: CoreProblem, settings: Any, ps: Any, *, fisher: A
     # the document is the given precision's (its inverse, symmetrised as the core's), not the core's own curvature,
     # which may be singular where the matrix given is not
     given_cov = None if fisher is None else np.linalg.inv(precision)
-    doc = core.posterior_json(x, opid=problem.opid, sid=_sid(ps), rank_tolerance=0.0, covariance=given_cov, **sim)
+    doc = core.posterior_json(_core_point(problem, ps, x), opid=problem.opid, sid=_sid(ps), rank_tolerance=0.0, covariance=given_cov, **sim)
     cov = np.asarray(doc["covariance"], dtype=float)
     sd = np.sqrt(np.diag(cov))
     doc["objective"] = problem.settings.objective

@@ -4,7 +4,7 @@
 //! without pre-equilibration (preeq_flag 1 in the rest phase, 0 in the run), a gate that is false (no event), a
 //! falling trigger, lanes with different gates, sensitivities, and the refusals.
 use pkt_sim::integrate::rk::Method;
-use pkt_sim::solver::{Compiled, PreEquilibration, SimOptions};
+use pkt_sim::solver::{Compiled, PreEquilibration, SimOptions, StepControl};
 
 fn model(trigger: &str) -> Compiled {
     Compiled::from_json(&format!(
@@ -246,6 +246,7 @@ fn a_lane_that_fails_preequilibration_is_not_refused_for_its_trigger() {
     let sel = [c.reg_of("A").unwrap(), c.reg_of("R").unwrap()];
     let o = SimOptions {
         preequilibration: Some(PreEquilibration { constants: vec![(u, 1.0), (flag, 1.0)], tol: 1e-12 }),
+        step_control: StepControl::PerLane,
         ..opts(Method::KenCarp5)
     };
     let times = [0.0, 0.5, 2.0];

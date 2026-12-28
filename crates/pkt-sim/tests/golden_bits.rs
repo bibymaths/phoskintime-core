@@ -6,9 +6,8 @@
 //! step count, or of the code paths' operation order fails here, where the lane-against-lane and JIT-against-
 //! interpreter tests cannot see it. The same hashes with and without the `jit` feature, with AVX2 and portable
 //! kernels (they give the same bits). `GOLDEN_PRINT=1` prints the hashes instead of comparing them. The simulations
-//! at 4 lanes (no step recording) are batches with per-lane step control since 2026-12-27 (owner decision,
-//! ACCEPTANCE.md; `solver/perlane.rs`, each lane the bits of its set alone, `lane_independence.rs`): their hashes
-//! were taken then; every one-lane, sensitivity and Jacobian hash is unchanged.
+//! at 4 lanes (no step recording) are batches run with per-lane step control, set explicitly (ACCEPTANCE.md;
+//! `solver/perlane.rs`, each lane the bits of its set alone, `lane_independence.rs`): their hashes were taken with it; every one-lane, sensitivity and Jacobian hash is unchanged.
 //!
 //! What it sees (checked by mutation, 2026-12-25): a one-bit change of every result of the broadcast solve of the
 //! 1- and 2-state blocks (the sensitivities' stage solves) or of their LU factors fails it; a one-bit change of the
@@ -19,7 +18,7 @@
 //! All hashes of this file were regenerated once when the platform's math functions were replaced by `libm`'s (owner
 //! decision 2026-12-27, platform-independent bits); the commits named here and below are where each set was first taken.
 use pkt_sim::integrate::rk::Method;
-use pkt_sim::solver::{Compiled, SimOptions};
+use pkt_sim::solver::{Compiled, SimOptions, StepControl};
 
 const MODEL: &str = r#"{"format":"phoskintime-core-model/1","id":"golden","source":{"sbml_sha256":"0"},
 "constants":[{"id":"kx","value":1.3},{"id":"dx","value":0.2},{"id":"ka","value":0.8},{"id":"vm","value":1.7},
@@ -64,7 +63,8 @@ fn times() -> Vec<f64> {
 }
 
 fn opts(method: Method) -> SimOptions {
-    SimOptions { rtol: 1e-8, atol: 1e-10, method, max_steps: 100_000, ..Default::default() }
+    // per-lane batches (the pinned hashes); `shared` below overrides it
+    SimOptions { rtol: 1e-8, atol: 1e-10, method, max_steps: 100_000, step_control: StepControl::PerLane, ..Default::default() }
 }
 
 /// Tight tolerances: Newton iterates to near the last bit, so its corrections reach the results.
@@ -292,13 +292,12 @@ const GOLDEN: [(&str, u64); 12] = [
     ("KenCarp5 jacobian W=16", 0xcb4758596945e132),
 ];
 
-/// `StepControl::Shared` (one step size for a batch, the behaviour before per-lane step control): every 4-lane run of
-/// the two tests above gives the bits pinned before per-lane step control (`e79f747`), so the option is the earlier
+/// `StepControl::Shared` (the default: one step size for a batch, the behaviour before per-lane step control): every 4-lane run of
+/// the two tests above gives the bits pinned before per-lane step control (`e79f747`), so the default is the earlier
 /// batch exactly.
 #[test]
 fn shared_step_control_keeps_the_earlier_batch_bits() {
     use pkt_sim::integrate::rk::Controller;
-    use pkt_sim::solver::StepControl;
     let c = Compiled::from_json(MODEL).unwrap();
     let cv: Vec<f64> = (0..c.const_ids.len()).map(|i| [1.3, 0.2, 0.8, 1.7, 0.4, 0.9, 0.15, 0.6, 2.1, 0.7, 1.1, 0.05][i]).collect();
     let sel: Vec<u32> = ["X", "A", "B", "P", "Q", "R"].iter().map(|id| c.reg_of(id).unwrap()).collect();
