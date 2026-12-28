@@ -73,6 +73,9 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
     core and bound unchanged. Prompted by two_site_groups (Morris 3.45x, FAST 2.9x the bound at 1e-10/1e-12; 0.028
     at atol 1e-14).
 
+25. (22:10) Python support moves to **requires-python >= 3.12** (one nanobind stable-ABI wheel per platform);
+    3.11 is dropped. Check PhosKinTime's own requirement before release.
+
 ## Provisional
 
 - 2026-12-28 `libm` (merge `8dffbd0`): `hypot` was also routed through `libm` and banned by the lint test,
