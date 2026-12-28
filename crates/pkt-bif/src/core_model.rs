@@ -421,12 +421,17 @@ impl CoreModel {
     /// Fill the register file for a point: literals, time, constants, discrete values, the full state (also as the
     /// states' default before the initial assignments run), directions zero.
     fn load(&self, r: &mut Vec<[f64; 1]>, y: &[f64], lambda: &[f64]) {
-        if r.len() != self.nregs {
-            *r = vec![[0.0; 1]; self.nregs];
+        self.load_layout(r, self.nregs, &self.literals, &self.u_in, &self.disc_in, y, lambda);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn load_layout(&self, r: &mut Vec<[f64; 1]>, nregs: usize, literals: &[(u32, f64)], u_in: &[u32], disc_in: &[u32], y: &[f64], lambda: &[f64]) {
+        if r.len() != nregs {
+            *r = vec![[0.0; 1]; nregs];
         } else {
             r.fill([0.0]);
         }
-        for &(reg, v) in &self.literals {
+        for &(reg, v) in literals {
             r[reg as usize] = [v];
         }
         r[0] = [self.options.t_hold];
@@ -438,16 +443,16 @@ impl CoreModel {
         let disc = self.discrete.borrow();
         for (k, &reg) in ev.discrete_regs.iter().enumerate() {
             r[reg as usize] = [disc[k]];
-            r[self.disc_in[k] as usize] = [disc[k]];
+            r[disc_in[k] as usize] = [disc[k]];
         }
         for (i, &reg) in self.compiled.state_regs.iter().enumerate() {
             r[reg as usize] = [self.y0[i]];
-            r[self.u_in[i] as usize] = [y[i]];
+            r[u_in[i] as usize] = [y[i]];
         }
     }
 
-    /// A direction over (full state, constants) of the problem's state direction `x` (reduced) or parameter `k`.
-    fn state_dir(&self, x: &[f64]) -> (Vec<f64>, Vec<f64>) {
+    /// The direction over (full state, constants) of the problem's state direction `x` (reduced): `(A x, 0)`.
+    pub fn state_dir(&self, x: &[f64]) -> (Vec<f64>, Vec<f64>) {
         let ns = self.full_dim();
         let nr = self.keep.len();
         let mut dy = vec![0.0; ns];
@@ -461,7 +466,9 @@ impl CoreModel {
         (dy, vec![0.0; self.compiled.const_ids.len()])
     }
 
-    fn param_dir(&self, k: usize) -> (Vec<f64>, Vec<f64>) {
+    /// The direction over (full state, constants) of the problem's parameter `k` (a constant's unit vector, or
+    /// a total's column of B).
+    pub fn param_dir(&self, k: usize) -> (Vec<f64>, Vec<f64>) {
         let ns = self.full_dim();
         let mut dy = vec![0.0; ns];
         let mut dp = vec![0.0; self.compiled.const_ids.len()];
@@ -513,27 +520,112 @@ impl CoreModel {
         self.rate[0].iter().map(|reg| reg.map_or(0.0, |g| r[g as usize][0])).collect()
     }
 
-    /// Evaluate named registers (states, assignments, constants, discrete variables) at a full state, for event
-    /// triggers and assignments compiled by [`crate::events`] (with `extra`, a tape over the same registers).
-    pub fn eval_extra(&self, y: &[f64], lambda: &[f64], extra: &Tape, regs_needed: usize, outs: &[u32]) -> Vec<f64> {
-        let mut r = self.work.borrow_mut();
-        self.load(&mut r, y, lambda);
-        if r.len() < regs_needed {
-            r.resize(regs_needed, [0.0]);
+    /// Compile expressions over the model's symbols (states, assignments, constants, discrete variables, time) into
+    /// tapes evaluated at a full state, with their exact first derivatives with respect to the full state and the
+    /// constants (one forward-mode tangent of the model's evaluation and the expressions). For event triggers and
+    /// assignments ([`crate::events`]). `at` names each expression in error messages.
+    pub fn compile_exprs(&self, exprs: &[(pkt_model::expr::Expr, String)]) -> Result<ExprTapes, String> {
+        let ns = self.full_dim();
+        let nc = self.compiled.const_ids.len();
+        let ev = self.compiled.eval_instructions();
+        let mut regs: Regs = self.compiled.regs.clone();
+        let mut bld = Builder::new(&mut regs);
+        bld.ins.extend_from_slice(ev.init);
+        bld.ins.extend_from_slice(ev.consts);
+        let u_in: Vec<u32> = (0..ns).map(|_| bld.regs.alloc()).collect();
+        let disc_in: Vec<u32> = (0..ev.discrete_regs.len()).map(|_| bld.regs.alloc()).collect();
+        for (i, &sr) in self.compiled.state_regs.iter().enumerate() {
+            bld.store(sr, u_in[i]);
         }
-        lanes::run::<1>(self.tapes[0].as_ref().unwrap(), &mut r);
-        lanes::run::<1>(extra, &mut r);
-        outs.iter().map(|&g| r[g as usize][0]).collect()
+        for (k, &dr) in ev.discrete_regs.iter().enumerate() {
+            bld.store(dr, disc_in[k]);
+        }
+        bld.ins.extend_from_slice(ev.eval);
+        let mut outs = Vec::with_capacity(exprs.len());
+        for (e, at) in exprs {
+            let r = bld.expr(e, at).map_err(|e| e.to_string())?;
+            // a copy into a fresh register, so a later instruction cannot overwrite the value
+            let keep = bld.regs.alloc();
+            bld.store(keep, r);
+            outs.push(keep);
+        }
+        let nval = bld.ins.len();
+        let dy: Vec<u32> = (0..ns).map(|_| bld.regs.alloc()).collect();
+        let dp: Vec<u32> = (0..nc).map(|_| bld.regs.alloc()).collect();
+        let mut seed: HashMap<u32, u32> = HashMap::new();
+        for i in 0..ns {
+            seed.insert(u_in[i], dy[i]);
+        }
+        for k in 0..nc {
+            seed.insert(self.compiled.const_regs[k], dp[k]);
+        }
+        let t = bld.tangent(0..nval, &seed);
+        let touts: Vec<Option<u32>> = outs.iter().map(|o| t.get(o).copied()).collect();
+        let ins: Vec<Ins> = std::mem::take(&mut bld.ins);
+        drop(bld);
+        Ok(ExprTapes {
+            value: Tape::new(ins[..nval].to_vec()),
+            tangent: Tape::new(ins),
+            outs,
+            touts,
+            dy,
+            dp,
+            u_in,
+            disc_in,
+            nregs: regs.n as usize,
+            literals: regs.literals.clone(),
+            work: RefCell::new(Vec::new()),
+        })
     }
 
-    /// The register layout after the derivative tapes (for builders of extra tapes over the same registers) and
-    /// the literals to write; see [`CoreModel::eval_extra`].
-    pub fn regs_for_extra(&self) -> Regs {
-        let mut regs = self.compiled.regs.clone();
-        while (regs.n as usize) < self.nregs {
-            regs.alloc();
+    /// The values of compiled expressions at a full state.
+    pub fn eval_exprs(&self, t: &ExprTapes, y: &[f64], lambda: &[f64]) -> Vec<f64> {
+        let mut r = t.work.borrow_mut();
+        self.load_layout(&mut r, t.nregs, &t.literals, &t.u_in, &t.disc_in, y, lambda);
+        lanes::run::<1>(&t.value, &mut r);
+        t.outs.iter().map(|&g| r[g as usize][0]).collect()
+    }
+
+    /// The directional derivatives of compiled expressions at a full state, in the direction (full state,
+    /// constants) `(dy, dp)`.
+    pub fn dir_exprs(&self, t: &ExprTapes, y: &[f64], lambda: &[f64], dy: &[f64], dp: &[f64]) -> Vec<f64> {
+        let mut r = t.work.borrow_mut();
+        self.load_layout(&mut r, t.nregs, &t.literals, &t.u_in, &t.disc_in, y, lambda);
+        for (i, &g) in t.dy.iter().enumerate() {
+            r[g as usize] = [dy[i]];
         }
-        regs
+        for (k, &g) in t.dp.iter().enumerate() {
+            r[g as usize] = [dp[k]];
+        }
+        lanes::run::<1>(&t.tangent, &mut r);
+        t.touts.iter().map(|g| g.map_or(0.0, |g| r[g as usize][0])).collect()
+    }
+}
+
+/// Expressions compiled over a model's registers ([`CoreModel::compile_exprs`]).
+pub struct ExprTapes {
+    value: Tape,
+    tangent: Tape,
+    outs: Vec<u32>,
+    touts: Vec<Option<u32>>,
+    dy: Vec<u32>,
+    dp: Vec<u32>,
+    u_in: Vec<u32>,
+    disc_in: Vec<u32>,
+    nregs: usize,
+    literals: Vec<(u32, f64)>,
+    work: RefCell<Vec<[f64; 1]>>,
+}
+
+impl ExprTapes {
+    /// Number of expressions.
+    pub fn len(&self) -> usize {
+        self.outs.len()
+    }
+
+    /// No expressions.
+    pub fn is_empty(&self) -> bool {
+        self.outs.is_empty()
     }
 }
 

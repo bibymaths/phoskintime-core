@@ -7,7 +7,22 @@
 //! documentation), are vendored from bifurcata-rs
 //! (<https://github.com/sys-bio/bifurcata-rs>, commit `b30aa09`, MIT licence, notice in `LICENSE-bifurcata`), with
 //! its module layout kept; changes for the core are listed in `docs/LICENCES.md` and marked `pkt-bif:` in the source.
-//! bifurcata-rs is not on crates.io (git only), so it cannot be a dependency. The upstream crate documentation follows.
+//! bifurcata-rs is not on crates.io (git only), so it cannot be a dependency.
+//!
+//! **pkt-bif's own modules** (BSD-3-Clause): [`core_model`] (models compiled by the core as bifurcata problems:
+//! exact nested-tangent derivatives, conservation reduction with totals as parameters, parameters by SBML id),
+//! [`events`] (equilibria per event regime, trigger crossings located and fired), [`hybrid`] (cycles through events
+//! as multi-segment collocation problems, Floquet multipliers with saltation matrices).
+//!
+//! **Changes to the vendored code** (each marked `pkt-bif:`): no process-wide
+//! `faer::set_global_parallelism`, the parallelism is passed to faer's routines ([`linalg::PAR`]); the problem trait
+//! gains `exact_derivatives`, `second_derivative` and `third_derivative` (defaults: upstream's finite differences,
+//! unchanged), used by [`derivatives::FdDirectional`] (option `exact`, default true) and by the fold and Hopf curve
+//! gradients in [`codim2`]; the Antimony reader is not vendored; serde_json without `preserve_order` (the
+//! `bifurcata/1` JSON's object keys come out sorted). Branch switching's algebraic branching equation still
+//! differentiates its defining system by upstream's stencil (`branch_switch::relative_step`).
+//!
+//! The upstream crate documentation follows.
 //!
 //! # bifurcata
 //!
@@ -42,6 +57,8 @@ pub mod cycle_codim2;
 pub mod derivatives;
 pub mod diagram;
 pub mod equilibrium;
+pub mod events;
+pub mod hybrid;
 pub mod linalg;
 pub mod matrix;
 pub mod models;
