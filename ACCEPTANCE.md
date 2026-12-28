@@ -805,3 +805,6 @@ problem's nominal parameters.
   - Borghans stays **differs**: the default KenCarp5 at rtol 1e-10 is 1.95 of the bound from the reference (the
     core's own integration error; it converges with tolerance, 0.025 at 1e-12, and the other core methods pass at
     1e-10). No rule change.
+- 2026-12-28, B4, **owner decision**: the design rows of checks N2, E3 and N6 come from the first 5 state selections
+  whose value at t = 0 in the start set is positive (where the fold change to t = 0 is defined); tolerances
+  unchanged. The run with the rows as first written is kept and recorded as superseded.
