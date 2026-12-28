@@ -1,0 +1,1557 @@
+{
+ "command": "gates/x3_converters.py",
+ "sets": [
+  "suite",
+  "fixtures",
+  "petab",
+  "libsbml-conversion",
+  "libsbml-packages"
+ ],
+ "documents": 11591,
+ "conversions": 379,
+ "rule": {
+  "rtol": 1e-06,
+  "atol": 1e-10
+ },
+ "summary": {
+  "convert fbc to cobra": {
+   "conversions": 379,
+   "documents": 379,
+   "verdicts": {
+    "known departure": 346,
+    "differing": 27,
+    "equal": 4,
+    "not run": 2
+   },
+   "equal_by": {
+    "canonical XML": 4
+   },
+   "differing_by_cause": {
+    "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)": 20,
+    "canonical XML differs": 3,
+    "the source breaks fbc rules; libSBML's reader drops what its package plugins cannot store, the core keeps the source's content": 3,
+    "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [1016, 10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)": 1
+   },
+   "known_departures_by_name": {
+    "fbc version 2 bounds kept": 210,
+    "fbc version 3 content converted (integer charges)": 60,
+    "FLUX_VALUE without units, species notes added to": 51,
+    "comp or layout refused by name": 25
+   },
+   "refused_both_same_class": 0,
+   "refused_both_by_class": {},
+   "not_run_by_cause": {
+    "libSBML failed (crash)": 2
+   },
+   "E_outputs_with_libsbml_errors": {
+    "core": 1,
+    "libsbml": 328,
+    "of": 331
+   },
+   "E_libsbml_error_ids_on_core_outputs": {
+    "21111": 1
+   },
+   "E_core_outputs_with_source_errors_libsbml_output_lacks": 0,
+   "E_core_outputs_with_errors_libsbml_output_lacks": 0,
+   "E_those_error_ids": {}
+  }
+ },
+ "differences": {
+  "convert fbc to cobra known departure": [
+   {
+    "doc": "suite:01186-l3v1",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "suite:01186-l3v2",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "suite:01187-l3v1",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "suite:01187-l3v2",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "suite:01188-l3v1",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "suite:01188-l3v2",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "suite:01189-l3v1",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "suite:01189-l3v2",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "suite:01190-l3v1",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "suite:01190-l3v2",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "suite:01191-l3v1",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "suite:01191-l3v2",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "suite:01192-l3v1",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "suite:01192-l3v2",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "suite:01193-l3v1",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "suite:01193-l3v2",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "suite:01194-l3v1",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "suite:01194-l3v2",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "suite:01195-l3v1",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "suite:01195-l3v2",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "suite:01196-l3v1",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "suite:01196-l3v2",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "suite:01606-l3v1",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01606-l3v2",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01607-l3v1",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01607-l3v2",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01608-l3v1",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01608-l3v2",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01609-l3v1",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01609-l3v2",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01610-l3v1",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01610-l3v2",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01611-l3v1",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01611-l3v2",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01612-l3v1",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01612-l3v2",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01613-l3v1",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01613-l3v2",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01614-l3v1",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01614-l3v2",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01615-l3v1",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01615-l3v2",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01616-l3v1",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01616-l3v2",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01617-l3v1",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01617-l3v2",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01618-l3v1",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01618-l3v2",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01619-l3v1",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01619-l3v2",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01620-l3v1",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01620-l3v2",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01621-l3v1",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01621-l3v2",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01622-l3v1",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01622-l3v2",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01623-l3v1",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01623-l3v2",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01624-l3v1",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01624-l3v2",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01625-l3v1",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "suite:01625-l3v2",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "suite:01628-l3v2",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "suite:01629-l3v2",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:extension/test/test-data/fbc_example1",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:extension/test/test-data/fbc_example1_defaultNS",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:extension/test/test-data/fbc_examplev3",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:extension/test/test-data/fbc_ga_example",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020101-fail-01-01",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020101-fail-01-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020101-fail-01-03",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020103-fail-01-01",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020103-fail-01-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020103-fail-01-03",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020103-pass-00-01",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020103-pass-00-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020103-pass-00-03",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020201-fail-01-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020201-fail-01-03",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020201-fail-01-04",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020201-fail-01-05",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020205-fail-01-01",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020205-fail-01-02",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020205-pass-00-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020205-pass-00-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020205-pass-00-03",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020206-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020206-fail-01-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020206-fail-01-03",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020206-fail-01-04",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020207-fail-01-01-2020208",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020207-fail-01-02-2020208",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020207-fail-01-03-2020208",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020208-fail-01-01",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020208-fail-01-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020208-fail-01-03",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020209-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020209-fail-01-02",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020210-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020210-fail-01-02",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020301-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020301-fail-01-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020301-fail-01-03",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020302-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020302-fail-01-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020303-fail-01-01",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020303-fail-01-02",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020303-fail-01-03",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020303-fail-01-04",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020303-fail-01-05",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020303-fail-01-06",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020303-fail-01-07",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020303-fail-01-08",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020303-fail-01-09",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020303-fail-01-10",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020303-fail-01-11",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020303-fail-01-12",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020303-fail-01-13",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020303-fail-01-14",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020303-fail-01-15",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020303-fail-01-16",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020303-fail-01-17",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020303-pass-00-01",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020303-pass-00-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020303-pass-00-03",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020304-fail-01-01",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020304-pass-00-01",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020401-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020403-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020403-fail-01-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020403-fail-01-03",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020403-fail-01-04",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020404-fail-01-01-20408",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020406-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020406-fail-01-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020407-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020408-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020409-fail-01-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020409-fail-01-03",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020409-fail-02-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020409-pass-00-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020501-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020501-fail-01-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020501-fail-01-03",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020503-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020503-fail-01-02-2020208",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020503-fail-01-03",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020503-fail-01-04",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020503-fail-01-05-2020208",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020503-fail-01-06",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020503-fail-01-07",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020505-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020505-fail-01-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020505-fail-01-03",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020505-fail-01-04",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020505-fail-01-05",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020506-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020506-fail-01-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020506-fail-01-03",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020506-fail-01-04",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020506-fail-01-05",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020509-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020509-fail-01-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020509-fail-01-03",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020509-fail-01-04",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020509-fail-01-05",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020601-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020601-fail-01-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020601-fail-01-03",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020603-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020603-fail-01-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020603-fail-01-03",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020603-fail-01-04",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020603-fail-01-05",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020603-fail-01-06",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020603-fail-01-07",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020605-fail-01-01-2020606",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020605-fail-01-02-2020606",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020605-fail-01-03-2020606",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020606-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020606-fail-01-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020606-fail-01-03",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020607-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020607-fail-01-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020607-fail-01-03",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020608-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020608-fail-01-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020608-fail-01-03",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020608-fail-01-04",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020701-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020701-fail-01-02",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020701-pass-00-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020701-pass-00-02",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020702-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020702-fail-01-02",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020703-fail-01-01-2020705",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020703-fail-01-02-2020705",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020704-fail-01-01-2020706",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020704-fail-01-02-2020706",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020705-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020705-fail-01-02",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020706-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020706-fail-01-02",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020707-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020707-fail-01-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020707-fail-01-03",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020707-fail-01-04",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020708-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020708-fail-01-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020708-fail-01-03",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020708-fail-01-04",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020708-pass-00-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020708-pass-00-02",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020709-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020709-fail-01-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020709-fail-01-03",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020709-fail-01-04",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020709-fail-01-05",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020710-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020710-fail-01-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020710-fail-01-03",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020710-fail-01-04",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020711-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020711-fail-01-02",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020711-pass-00-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020711-pass-00-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020711-pass-00-03",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020712-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020712-fail-01-02",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020712-pass-00-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020712-pass-00-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020712-pass-00-03",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020713-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020713-fail-01-02",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020713-pass-00-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020713-pass-00-02",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020714-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020714-fail-01-02",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020714-pass-00-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020714-pass-00-02",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020715-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020715-fail-01-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020715-fail-01-03",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020715-fail-01-04",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020715-fail-01-05",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020716-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020716-fail-01-02",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020801-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020801-fail-01-02",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020801-pass-00-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020801-pass-00-02",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020803-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020803-fail-01-02",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020803-pass-00-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020803-pass-00-02",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020804-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020804-fail-01-02",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020805-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020805-fail-01-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020805-fail-01-03",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020805-pass-00-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020805-pass-00-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020805-pass-00-03",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020901-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020901-fail-01-02",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020901-pass-00-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020901-pass-00-02",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020902-pass-00-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020903-fail-01-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020903-fail-01-03",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020904-fail-01-01-2020908",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020908-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021001-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021001-pass-00-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021002-pass-00-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021003-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021003-fail-01-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021101-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021102-pass-00-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021103-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021103-fail-01-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021201-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021201-pass-00-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021202-pass-00-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021203-fail-01-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021203-fail-02-03",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021203-pass-00-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021203-pass-00-02",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021205-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021207-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021306-pass-00-01",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/identifier-constraints/2010301-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/identifier-constraints/2010301-fail-01-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/identifier-constraints/2010301-fail-01-03",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/identifier-constraints/2010301-fail-01-04",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/identifier-constraints/2010301-fail-01-05",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/identifier-constraints/2010301-fail-01-06",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/identifier-constraints/2010301-fail-01-07",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/identifier-constraints/2010301-fail-01-08",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/identifier-constraints/2010301-fail-01-09",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/identifier-constraints/2010302-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/identifier-constraints/2010302-fail-01-02",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/identifier-constraints/2010302-fail-01-03",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/identifier-constraints/2010302-fail-01-04",
+    "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/aggregate_fbc",
+    "departure": "comp or layout refused by name"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/aggregate_fbc2",
+    "departure": "comp or layout refused by name"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/aggregate_fbc2_flat",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/aggregate_fbc_flat",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/fbc_deletion_1",
+    "departure": "comp or layout refused by name"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/fbc_deletion_1_flat",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/fbc_deletion_2",
+    "departure": "comp or layout refused by name"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/fbc_deletion_2_flat",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/fbc_deletion_3",
+    "departure": "comp or layout refused by name"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/fbc_deletion_3_flat",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/fbc_replacedBy_1",
+    "departure": "comp or layout refused by name"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/fbc_replacedBy_1_flat",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/fbc_replacedBy_2",
+    "departure": "comp or layout refused by name"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/fbc_replacedBy_2_flat",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/fbc_replacedBy_3",
+    "departure": "comp or layout refused by name"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/fbc_replacedBy_3_flat",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/fbc_replacement_1",
+    "departure": "comp or layout refused by name"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/fbc_replacement_1_flat",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/fbc_replacement_2",
+    "departure": "comp or layout refused by name"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/fbc_replacement_2_flat",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/fbc_replacement_3",
+    "departure": "comp or layout refused by name"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/fbc_replacement_3_flat",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/fbc_v2_1",
+    "departure": "comp or layout refused by name"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/fbc_v2_1_extmod",
+    "departure": "comp or layout refused by name"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/fbc_v2_1_flat",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/fbc_v2_1_flat_fbc_unknown",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/fbc_v2_2",
+    "departure": "comp or layout refused by name"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/fbc_v2_2_flat",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/test_external_flat_strip/external_with_fbc_layout",
+    "departure": "comp or layout refused by name"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/test_external_flat_strip/external_with_fbc_no_comp",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/test_external_flat_strip/fbc_in_external",
+    "departure": "comp or layout refused by name"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/test_external_flat_strip/fbc_in_external_flat",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/test_external_flat_strip/fbc_in_external_flat_fbc_added",
+    "departure": "FLUX_VALUE without units, species notes added to"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/test_external_flat_strip/fbc_in_external_no_comp",
+    "departure": "comp or layout refused by name"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/test_external_flat_strip/fbc_layout_in_external",
+    "departure": "comp or layout refused by name"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/test_external_flat_strip/fbc_layout_in_external_flat",
+    "departure": "comp or layout refused by name"
+   },
+   {
+    "doc": "libsbml-comp:validator/test/test-data/general-constraints/1021006-fail-01-02",
+    "departure": "comp or layout refused by name"
+   },
+   {
+    "doc": "libsbml-comp:validator/test/test-data/general-constraints/1021204-fail-01-01",
+    "departure": "comp or layout refused by name"
+   },
+   {
+    "doc": "libsbml-comp:validator/test/test-data/general-constraints/1021204-fail-01-02",
+    "departure": "comp or layout refused by name"
+   },
+   {
+    "doc": "libsbml-comp:validator/test/test-data/general-constraints/1021204-fail-01-03",
+    "departure": "comp or layout refused by name"
+   },
+   {
+    "doc": "libsbml-comp:validator/test/test-data/units-constraints/1010501-fail-01-12",
+    "departure": "comp or layout refused by name"
+   },
+   {
+    "doc": "libsbml-comp:validator/test/test-data/units-constraints/1010501-pass-00-10",
+    "departure": "comp or layout refused by name"
+   }
+  ],
+  "convert fbc to cobra": [
+   {
+    "doc": "suite:01630-l3v2",
+    "cause": "canonical XML differs"
+   },
+   {
+    "doc": "libsbml-fbc:extension/test/test-data/fbc_example2_v3",
+    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [1016, 10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020201-fail-01-01",
+    "cause": "the source breaks fbc rules; libSBML's reader drops what its package plugins cannot store, the core keeps the source's content"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020206-fail-01-05",
+    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020213-pass-00-01",
+    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020214-fail-01-01",
+    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020214-pass-00-01",
+    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020401-pass-00-01",
+    "cause": "canonical XML differs"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020903-fail-01-01",
+    "cause": "the source breaks fbc rules; libSBML's reader drops what its package plugins cannot store, the core keeps the source's content"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021203-fail-01-01",
+    "cause": "the source breaks fbc rules; libSBML's reader drops what its package plugins cannot store, the core keeps the source's content"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021301-pass-00-01",
+    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021302-pass-00-01",
+    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021303-fail-01-01",
+    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021303-fail-01-02",
+    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021303-pass-00-01",
+    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021305-fail-01-01",
+    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021305-pass-00-01",
+    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021305-pass-00-02",
+    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021306-fail-01-01",
+    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021401-pass-00-01",
+    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021403-fail-01-01",
+    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021403-fail-01-02",
+    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021405-fail-01-01",
+    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021406-fail-01-01",
+    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021408-pass-00-01",
+    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021409-fail-01-01",
+    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
+   },
+   {
+    "doc": "libsbml-comp:util/test/test-data/test_external_flat_strip/external_with_fbc",
+    "cause": "canonical XML differs"
+   }
+  ]
+ }
+}
