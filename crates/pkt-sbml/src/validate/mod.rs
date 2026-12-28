@@ -23,6 +23,7 @@ mod general;
 mod ident;
 #[allow(dead_code)]
 mod math;
+mod overdetermined;
 mod practice;
 mod read;
 mod sbo;
@@ -324,7 +325,7 @@ fn checks(mut parsed: read::Parsed, options: &Options) -> Vec<Issue> {
         }
     }
     if options.overdetermined {
-        general::overdetermined(&d, log);
+        overdetermined::check(&d, log);
         if stop(log) {
             return std::mem::take(&mut log.issues);
         }
@@ -361,7 +362,7 @@ pub fn packages(text: &str) -> Vec<String> {
 
 /// The rule ids this crate checks for a level/version (read-time rules included), sorted.
 pub fn implemented(level: u32, version: u32) -> Vec<u32> {
-    let mut v: Vec<u32> = [read::RULES, ident::RULES, general::RULES, sbo::RULES, math::RULES, units::RULES, practice::RULES]
+    let mut v: Vec<u32> = [read::RULES, ident::RULES, general::RULES, sbo::RULES, math::RULES, units::RULES, overdetermined::RULES, practice::RULES]
         .concat()
         .into_iter()
         .filter(|&id| rule_info(id, level, version).is_some())
