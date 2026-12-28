@@ -51,3 +51,10 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
   optimisation; the core matches by default and optimises only with candidates= (keep?); (3) a failed sample gives NaN,
   PhosKinTime aborts Morris: its call site should check failed and keep aborting (right?); (4) the gate caps each
   mechanism at its first 8 varying constants (enough?). Full gate not run until approved.
+- 2026-12-28 Python tests after libm (3 fail on develop): the sbmlsim-compatible backend (scales="sbmlsim") takes
+  bounds from the core's libm box, while sbmlsim uses platform math, so values can differ by one ulp at a bound.
+  test_backend.py:1208 (a forward step landing exactly on sbmlsim's bound now counts as past it), test_backend.py:1627
+  (asserts libm and core bounds differ, now equal by construction), test_native.py:214 (residual rebuilt with platform
+  math.log). Options: (a) the backend reproduces sbmlsim's platform-math box with Python math and clips into the core
+  box (fixes 1208 without changing it); 1627 and 214 restated to libm; or (b) accept the one-ulp difference and restate
+  all three. Tests stay failing until decided.

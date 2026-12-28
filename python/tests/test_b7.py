@@ -155,7 +155,9 @@ def test_laplace_of_noise_that_varies_against_the_independent_implementation(cas
     with pytest.raises(_core.InputError, match="noise must be"):
         p.laplace(x, noise="gauss_newton")
     doc_json = p.posterior_json(x, **TIGHT)  # the document's covariance: the core's, symmetrised
-    np.testing.assert_allclose(np.asarray(doc_json["covariance"]), lap["covariance"], rtol=1e-14, atol=0)
+    c = np.asarray(lap["covariance"])  # symmetric only to rounding: the document holds (c + cᵀ) / 2, bit for bit
+    np.testing.assert_array_equal(np.asarray(doc_json["covariance"]), 0.5 * (c + c.T))
+    np.testing.assert_allclose(c, c.T, rtol=1e-14, atol=0)  # the asymmetry stays bounded as before
 
 
 def test_noise_parameters_have_no_information_with_the_mean_parameters():
