@@ -11,9 +11,10 @@
 //!   measurement (no term in the objective) is left out;
 //! - `log(x, b)` is the logarithm to base `b`;
 //! - noise: `normal` (on y) and `log-normal` (on ln y);
-//! - priors: `normal` on the parameter (its truncation to the bounds only changes the objective by a constant,
-//!   which is left out); `uniform` is the parameter's bounds, cut to the interval given (no term in the
-//!   objective, whether the table says it or PEtab implies it).
+//! - priors (estimated parameters): `normal` on the parameter, truncated to the bounds; `uniform` cuts the bounds
+//!   to the interval given and is the prior on what remains (`-ln p = ln(b' - a')`). Where the table gives any
+//!   prior, every other estimated parameter has the uniform prior on its bounds (PEtab v2: they default to it);
+//!   where it gives none, there is no term (maximum likelihood).
 //!
 //! Anything else is refused by name: other noise or prior distributions, several simulation periods, conditions
 //! that set species, compartments, or values that are not numbers, several models, mapping-table aliases,
@@ -27,6 +28,11 @@ use crate::expr::{substitute, validate, walk, Functions};
 use crate::json::J;
 use crate::sbml::{from_sbml, universal_newlines};
 use crate::{sha256_hex, unsupported, Error};
+
+/// The problem document's uniform prior of the linear value on `[a, b]`.
+fn uniform(a: f64, b: f64) -> J {
+    J::obj(vec![("type", J::s("uniform")), ("parameters", J::Arr(vec![J::Float(a), J::Float(b)]))])
+}
 
 /// The files of list `key` of the problem file (absent: none).
 fn files(spec: &Y, key: &str) -> Result<Vec<String>, Error> {
@@ -362,8 +368,11 @@ pub(super) fn from_petab_v2(petab_dir: &str, spec: &Y) -> Result<J, Error> {
                 ("normal", &[mu, sd]) => {
                     prior = J::obj(vec![("type", J::s("normal")), ("parameters", J::Arr(vec![J::Float(mu), J::Float(sd)]))]);
                 }
-                ("uniform", &[]) => {}
-                ("uniform", &[a, b]) => (lower, upper) = (lower.max(a), upper.min(b)),
+                ("uniform", &[]) => prior = uniform(lower, upper),
+                ("uniform", &[a, b]) => {
+                    (lower, upper) = (lower.max(a), upper.min(b));
+                    prior = uniform(lower, upper);
+                }
                 ("normal" | "uniform", _) => {
                     return Err(Error::Invalid(format!("{pid}: priorParameters of a {kind} prior")));
                 }
@@ -402,6 +411,17 @@ pub(super) fn from_petab_v2(petab_dir: &str, spec: &Y) -> Result<J, Error> {
             ("prior", prior),
             ("init_prior", J::Null),
         ]));
+    }
+    let estimated = |p: &J| matches!(p.get("estimate"), Some(J::Bool(true)));
+    if params.iter().any(|p| estimated(p) && !matches!(p.get("prior"), Some(J::Null))) {
+        for p in params.iter_mut().filter(|p| estimated(p) && matches!(p.get("prior"), Some(J::Null))) {
+            let bound = |k: &str| match p.get(k) {
+                Some(J::Float(v)) => *v,
+                _ => unreachable!("written above"),
+            };
+            let prior = uniform(bound("lower"), bound("upper"));
+            p.set("prior", prior);
+        }
     }
     let nominal: HashMap<&str, &J> = params
         .iter()
