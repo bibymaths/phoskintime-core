@@ -18,17 +18,17 @@ type Point = (Option<Vec<[f64; 1]>>, Vec<[f64; 1]>);
 
 /// A compiled model and the order of the states its arrays use.
 #[derive(Debug)]
-struct Loaded {
-    compiled: Compiled,
+pub(crate) struct Loaded {
+    pub(crate) compiled: Compiled,
     /// the model document (the `json` property, pickling)
     source: String,
     /// per position of a state array here: the state's index in `compiled`
-    order: Vec<usize>,
+    pub(crate) order: Vec<usize>,
     /// constant id -> index
-    constants: HashMap<String, usize>,
+    pub(crate) constants: HashMap<String, usize>,
 }
 
-fn input(msg: String) -> CoreError {
+pub(crate) fn input(msg: String) -> CoreError {
     CoreError::Input(msg)
 }
 
@@ -85,12 +85,12 @@ impl Loaded {
         Loaded::new(dumps(&doc))
     }
 
-    fn state_ids(&self) -> Vec<String> {
+    pub(crate) fn state_ids(&self) -> Vec<String> {
         self.order.iter().map(|&i| self.compiled.state_ids[i].clone()).collect()
     }
 
     /// A state array in this object's order, as the core's (`what` names it in errors).
-    fn states_in(&self, y: &[f64], what: &str) -> Result<Vec<f64>, CoreError> {
+    pub(crate) fn states_in(&self, y: &[f64], what: &str) -> Result<Vec<f64>, CoreError> {
         let ns = self.compiled.n_states();
         if y.len() != ns {
             return Err(input(format!("{what} has {} values, the model has {ns} states", y.len())));
@@ -118,7 +118,7 @@ impl Loaded {
     }
 
     /// The constants of a call (None: the model's).
-    fn consts(&self, given: Option<&[(String, f64)]>) -> Result<Option<Vec<[f64; 1]>>, CoreError> {
+    pub(crate) fn consts(&self, given: Option<&[(String, f64)]>) -> Result<Option<Vec<[f64; 1]>>, CoreError> {
         let Some(given) = given else { return Ok(None) };
         let mut c: Vec<[f64; 1]> = self.compiled.const_default.iter().map(|&v| [v]).collect();
         for (name, v) in given {
@@ -129,7 +129,7 @@ impl Loaded {
     }
 
     /// The checked options, selection registers of a simulation (`simulate` and `simulate_batch`).
-    fn run_settings(&self, args: &SimArgs, t0: f64, step_control: StepControl, times: &[f64], sel: &[String])
+    pub(crate) fn run_settings(&self, args: &SimArgs, t0: f64, step_control: StepControl, times: &[f64], sel: &[String])
                     -> Result<(SimOptions, Vec<u32>), CoreError> {
         if let Some((i, v)) = times.iter().enumerate().find(|(_, v)| !v.is_finite()) {
             return Err(input(format!("output time times[{i}] = {v} is not finite")));
@@ -143,7 +143,7 @@ impl Loaded {
     }
 
     /// Timed changes as constant indices and values, sorted by index within a change.
-    fn changes(&self, changes: &[(f64, Vec<(String, f64)>)]) -> Result<Changes, CoreError> {
+    pub(crate) fn changes(&self, changes: &[(f64, Vec<(String, f64)>)]) -> Result<Changes, CoreError> {
         changes
             .iter()
             .map(|(t, list)| {
@@ -195,7 +195,24 @@ impl Loaded {
         Ok((self.consts(constants)?, y))
     }
 
-    fn registers(&self, names: &[String]) -> Result<Vec<u32>, CoreError> {
+    /// One set alone (one lane), as `simulate` runs it: the values (times x selections, row-major); a solve
+    /// failure without its lane.
+    pub(crate) fn run_one(&self, c: Option<&[[f64; 1]]>, changes: &Changes, y0: Option<&[f64]>, times: &[f64], reg: &[u32],
+                          o: &SimOptions) -> Result<Vec<f64>, CoreError> {
+        let ch: Vec<(f64, Vec<(usize, [f64; 1])>)> =
+            changes.iter().map(|(t, l)| (*t, l.iter().map(|&(i, v)| (i, [v])).collect())).collect();
+        let r = match y0 {
+            None => self.compiled.simulate_changes::<1>(c, &ch, times, reg, o),
+            Some(y) => {
+                let y = self.states_in(y, "y0")?;
+                self.compiled.simulate_from(c, &ch, &y, times, reg, o)
+            }
+        };
+        let r = r.map_err(without_lane)?;
+        Ok(r.values.iter().flat_map(|row| row.iter().map(|v| v[0])).collect())
+    }
+
+    pub(crate) fn registers(&self, names: &[String]) -> Result<Vec<u32>, CoreError> {
         names
             .iter()
             .map(|n| {
@@ -210,7 +227,7 @@ impl Loaded {
 }
 
 /// `(id, value)` pairs of a mapping.
-struct Values(Vec<(String, f64)>);
+pub(crate) struct Values(pub(crate) Vec<(String, f64)>);
 
 impl<'a, 'py> FromPyObject<'a, 'py> for Values {
     type Error = PyErr;
@@ -226,7 +243,7 @@ impl<'a, 'py> FromPyObject<'a, 'py> for Values {
 }
 
 /// One timed change: a pair `(time, {id: value})` (a tuple or a list).
-struct Change(f64, Values);
+pub(crate) struct Change(pub(crate) f64, pub(crate) Values);
 
 impl<'a, 'py> FromPyObject<'a, 'py> for Change {
     type Error = PyErr;
@@ -240,7 +257,7 @@ impl<'a, 'py> FromPyObject<'a, 'py> for Change {
     }
 }
 
-fn finite(v: f64, what: &str) -> Result<f64, CoreError> {
+pub(crate) fn finite(v: f64, what: &str) -> Result<f64, CoreError> {
     if v.is_finite() {
         Ok(v)
     } else {
@@ -248,7 +265,7 @@ fn finite(v: f64, what: &str) -> Result<f64, CoreError> {
     }
 }
 
-fn step_control_of(name: &str) -> PyResult<StepControl> {
+pub(crate) fn step_control_of(name: &str) -> PyResult<StepControl> {
     StepControl::from_name(name).ok_or_else(|| {
         let names: Vec<&str> = StepControl::ALL.iter().map(|s| s.name()).collect();
         PyValueError::new_err(format!("unknown step_control '{name}' (one of {})", names.join(", ")))
@@ -256,7 +273,7 @@ fn step_control_of(name: &str) -> PyResult<StepControl> {
 }
 
 /// A solve failure of one set, without its lane (a set's lane says nothing about it).
-fn without_lane(e: CoreError) -> CoreError {
+pub(crate) fn without_lane(e: CoreError) -> CoreError {
     match e {
         CoreError::SolveFailed { reason, time, .. } => CoreError::SolveFailed { lane: None, reason, time },
         e => e,
@@ -292,7 +309,7 @@ impl<'a, 'py> FromPyObject<'a, 'py> for ConstantSets {
 }
 
 /// Timed changes: `(time, [(constant index, value)])`.
-type Changes = Vec<(f64, Vec<(usize, f64)>)>;
+pub(crate) type Changes = Vec<(f64, Vec<(usize, f64)>)>;
 
 /// The checked inputs of `simulate_batch`: per set its constants and start states (core order), the rest common.
 struct Job<'a> {
@@ -406,7 +423,7 @@ fn run_sets(c: &Compiled, job: &Job, lanes: usize, threads: usize) -> Result<(Ve
 /// model's `state_order` when it has one, else its states as listed.
 #[pyclass(frozen, name = "Model", module = "phoskintime_core._core")]
 pub struct PyModel {
-    loaded: Loaded,
+    pub(crate) loaded: Loaded,
 }
 
 #[pymethods]
@@ -519,20 +536,7 @@ impl PyModel {
             .detach(|| {
                 let (o, reg) = m.run_settings(&args, t0, step_control, &times, &sel)?;
                 let c = m.consts(constants.as_deref())?;
-                let ch: Vec<(f64, Vec<(usize, [f64; 1])>)> = m
-                    .changes(&changes)?
-                    .into_iter()
-                    .map(|(t, l)| (t, l.into_iter().map(|(i, v)| (i, [v])).collect()))
-                    .collect();
-                let r = match &y0 {
-                    None => m.compiled.simulate_changes::<1>(c.as_deref(), &ch, &times, &reg, &o),
-                    Some(y) => {
-                        let y = m.states_in(y, "y0")?;
-                        m.compiled.simulate_from(c.as_deref(), &ch, &y, &times, &reg, &o)
-                    }
-                };
-                let r = r.map_err(without_lane)?;
-                Ok(r.values.iter().flat_map(|row| row.iter().map(|v| v[0])).collect::<Vec<f64>>())
+                m.run_one(c.as_deref(), &m.changes(&changes)?, y0.as_deref(), &times, &reg, &o)
             })
             .map_err(py_err)?;
         matrix(py, times.len(), sel.len(), values)
