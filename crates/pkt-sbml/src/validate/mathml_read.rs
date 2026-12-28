@@ -10,7 +10,7 @@ use super::schema::internal_sid;
 use super::Log;
 
 /// The rules this reader reports.
-pub const RULES: &[u32] = &[10202, 10203, 10204, 10205, 10206, 10207, 10220, 99219, 99220, 99221, 99222, 99223, 99224, 99225];
+pub const RULES: &[u32] = &[10201, 10202, 10203, 10204, 10205, 10206, 10207, 10220, 99219, 99220, 99221, 99222, 99223, 99224, 99225];
 
 type N<'a> = Node<'a, 'a>;
 

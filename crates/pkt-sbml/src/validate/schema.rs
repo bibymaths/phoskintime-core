@@ -20,7 +20,7 @@ pub const RULES: &[u32] = &[
     20623, 20706, 20804, 20805, 20907, 20908, 20909, 20910, 21002, 21007, 21008, 21009, 21102, 21103, 21104, 21105,
     21106, 21110, 21116, 21117, 21122, 21123, 21127, 21128, 21129, 21130, 21132, 21150, 21151, 21172, 21201, 21203,
     21205, 21209, 21210, 21213, 21214, 21221, 21222, 21223, 21224, 21225, 21226, 21227, 21230, 21231, 21232, 10404,
-    10805, 99101, 99104, 99107, 99108, 1002, 10101, 1013, 10401, 10402, 10403, 10801, 10804, 21003, 21006, 99406,
+    10805, 99101, 99104, 99107, 99108, 1002, 10101, 1013, 10401, 10402, 10403, 10801, 10804, 21003, 21006, 99406, 99401, 99402, 99403, 99404, 99407,
 ];
 
 const MATHML: &str = "http://www.w3.org/1998/Math/MathML";
@@ -861,6 +861,8 @@ impl<'a> Reader<'a, '_> {
                 annotation = true;
                 self.default_namespace(c, at, "annotation");
                 self.check_annotation(c, at);
+                let metaid = if l > 1 { n.attribute("metaid").unwrap_or("") } else { "" };
+                self.rdf(k, c, at, metaid);
                 continue;
             }
             // readNotes
@@ -1010,6 +1012,71 @@ impl<'a> Reader<'a, '_> {
                     self.add(10401, at, "An element in an <annotation> lacks a namespace declaration.");
                 }
                 self.add(10403, at, "An element in an <annotation> uses a restricted namespace.");
+            }
+        }
+    }
+
+    /// The RDF in an annotation as libSBML reads it (RDFAnnotationParser): a model history (on `<model>` and
+    /// species references in every level, on other components from Level 3), and CV terms. 99401-99403: the
+    /// `rdf:Description`'s `rdf:about` (missing, empty, not containing the metaid), logged at the Description each
+    /// time one is parsed; 99404: a history without its required parts; 99407: nested CV terms before L2V5.
+    fn rdf(&mut self, k: K, annotation: N<'a>, at: (u32, u32), metaid: &str) {
+        const RDF: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
+        let (l, v) = (self.l, self.v);
+        let child = |n: Option<N<'a>>, name: &str| n.and_then(|n| xml_children(n).into_iter().find(|c| c.is_element() && c.tag_name().name() == name));
+        if !xml_children(annotation).iter().any(|c| c.is_element() && c.tag_name().name() == "RDF") {
+            return;
+        }
+        let desc = child(child(Some(annotation), "RDF"), "Description");
+        let text0 = |n: Option<N<'a>>| n.and_then(|n| xml_children(n).first().copied()).filter(|c| c.is_text()).and_then(|c| c.text());
+        // the history's valid parts (libSBML's ModelHistory refuses invalid creators and dates)
+        let creators = child(child(desc, "creator"), "Bag").map_or(0, |b| xml_children(b).into_iter().filter(|c| valid_creator(*c)).count());
+        let created = text0(child(child(desc, "created"), "W3CDTF")).is_some_and(valid_date);
+        let modified = desc.map_or(0, |d| {
+            xml_children(d)
+                .into_iter()
+                .filter(|c| c.is_element() && c.tag_name().name() == "modified")
+                .filter(|m| text0(child(Some(*m), "W3CDTF")).is_some_and(valid_date))
+                .count()
+        });
+        let about_ok = |r: &mut Self| -> bool {
+            let pos = desc.map_or((0, 0), super::doc::pos);
+            let about = desc.and_then(|d| {
+                d.attributes().find(|a| a.name() == "about" && (a.namespace() == Some(RDF) || attr_prefix(d, a.name()) == "rdf")).map(|a| a.value())
+            });
+            match about {
+                None => r.add(99401, pos, ""),
+                Some("") => r.add(99402, pos, ""),
+                Some(a) if !a.contains(metaid) => r.add(99403, pos, ""),
+                Some(_) => return true,
+            }
+            false
+        };
+        let history_here = matches!(k, K::Model | K::SpeciesReference) || l > 2;
+        if history_here && (creators > 0 || created || modified > 0) && about_ok(self) {
+            let complete = if l < 3 { creators > 0 && created && modified > 0 } else { creators > 0 };
+            if !complete {
+                self.add(99404, at, "An invalid ModelHistory element has been stored.");
+            }
+        }
+        // CV terms: Description children prefixed bqbiol or bqmodel with a resource
+        let terms: Vec<(bool, bool)> = desc.map_or(vec![], |d| {
+            xml_children(d)
+                .into_iter()
+                .filter(|c| c.is_element() && matches!(qname_prefix(*c), "bqbiol" | "bqmodel"))
+                .map(|t| {
+                    let bag = xml_children(t).first().copied().filter(|b| b.is_element());
+                    let items = bag.map_or(vec![], xml_children);
+                    let resources = items.iter().any(|i| xml_children(*i).is_empty() && i.is_element() && i.attributes().any(|a| !a.value().is_empty()));
+                    let nested = items.iter().any(|i| !xml_children(*i).is_empty());
+                    (resources, nested)
+                })
+                .collect()
+        });
+        if terms.iter().any(|t| t.0) && about_ok(self) {
+            let nested_here = !matches!(k, K::Model | K::SpeciesReference);
+            if nested_here && terms.iter().any(|t| t.0 && t.1) && (l < 2 || (l == 2 && v < 5)) {
+                self.add(99407, at, "The nested annotation has been stored but not saved as a CVTerm.");
             }
         }
     }
@@ -1723,6 +1790,90 @@ impl<'a> Reader<'a, '_> {
 /// The children of an element as libSBML's `XMLNode` holds them: elements, and text that is not blank.
 fn xml_children<'a>(n: N<'a>) -> Vec<N<'a>> {
     n.children().filter(|c| c.is_element() || (c.is_text() && c.text().is_some_and(|t| !t.trim().is_empty()))).collect()
+}
+
+/// The prefix an attribute is written with on an element.
+fn attr_prefix<'a>(n: N<'a>, local: &str) -> &'a str {
+    let (atts, _) = start_tag(n);
+    atts.iter().find(|a| a.name == local).map_or("", |a| a.prefix)
+}
+
+/// libSBML's `ModelCreator(XMLNode)` then `hasRequiredAttributes`: an `<li>` whose vCard name (vCard 3 `N` with
+/// `Family` and `Given`, vCard 4 `hasName` with `family-name` and `given-name`, or `fn` with `text`) is not empty.
+fn valid_creator(li: N) -> bool {
+    if !li.is_element() || li.tag_name().name() != "li" {
+        return false;
+    }
+    let kids = xml_children(li);
+    let vcard4 = kids.first().is_some_and(|c| c.is_element() && c.tag_name().namespace() == Some("http://www.w3.org/2006/vcard/ns#"));
+    let name_el = if vcard4 { "hasName" } else { "N" };
+    fn nm<'b>(c: &N<'b>) -> &'b str {
+        if c.is_element() {
+            c.tag_name().name()
+        } else {
+            ""
+        }
+    }
+    let (mut npos, mut fnv) = (None, false);
+    for c in &kids {
+        if npos.is_none() && nm(c) == name_el {
+            npos = Some(*c);
+        } else if npos.is_none() && nm(c) == "fn" {
+            npos = Some(*c);
+            fnv = true;
+        }
+    }
+    let text_of = |n: Option<N>, k: &str| -> bool {
+        n.and_then(|n| xml_children(n).into_iter().find(|c| nm(c) == k))
+            .and_then(|c| xml_children(c).first().copied())
+            .is_some_and(|t| t.is_text() && t.text().is_some_and(|x| !x.is_empty()))
+    };
+    if fnv {
+        // the name is read only from a vCard 4 `fn`
+        return vcard4 && text_of(npos, "text");
+    }
+    let (fam, giv) = if vcard4 { ("family-name", "given-name") } else { ("Family", "Given") };
+    text_of(npos, fam) && text_of(npos, giv)
+}
+
+/// libSBML's `Date(string)` then `representsValidDate`: the date as its fields read (two characters each, by
+/// `strtol`) and written back.
+fn valid_date(s: &str) -> bool {
+    let b = s.as_bytes();
+    let field = |from: usize, len: usize| -> i64 {
+        let raw: Vec<u8> = (from..from + len).map(|i| b.get(i).copied().unwrap_or(0)).take_while(|c| *c != 0).collect();
+        let t = String::from_utf8_lossy(&raw);
+        let t = t.trim_start();
+        let (neg, d) = match t.as_bytes().first() {
+            Some(b'-') => (true, &t[1..]),
+            Some(b'+') => (false, &t[1..]),
+            _ => (false, t),
+        };
+        let n: i64 = d.bytes().take_while(u8::is_ascii_digit).fold(0, |a, c| a * 10 + (c - b'0') as i64);
+        if neg { -n } else { n }
+    };
+    if s.is_empty() {
+        return true; // 2000-01-01T00:00:00Z
+    }
+    let un = |x: i64| if x < 0 { x + (1i64 << 32) } else { x };
+    let (y, mo, d, h, mi, se) = (un(field(0, 4)), un(field(5, 2)), un(field(8, 2)), un(field(11, 2)), un(field(14, 2)), un(field(17, 2)));
+    let (sign, ho, mio) = match b.get(19) {
+        Some(b'+') => (1, un(field(20, 2)), un(field(23, 2))),
+        Some(b'-') => (0, un(field(20, 2)), un(field(23, 2))),
+        _ => (0, 0, 0),
+    };
+    // the written-back string has the expected form only for a 4-digit year and 2-digit fields
+    if !(1000..=9999).contains(&y) || [mo, d, h, mi, se, ho, mio].iter().any(|x| *x > 99) {
+        return false;
+    }
+    if mo > 12 || d > 31 || h > 23 || mi > 59 || se > 59 || (sign == 0 && ho > 12) || (sign == 1 && ho > 14) || mio > 59 {
+        return false;
+    }
+    match mo {
+        4 | 6 | 9 | 11 => d <= 30,
+        2 => d <= if y % 4 == 0 { 29 } else { 28 },
+        _ => true,
+    }
 }
 
 /// The prefix of an element's qualified name, as written.
