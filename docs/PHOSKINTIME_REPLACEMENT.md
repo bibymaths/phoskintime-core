@@ -43,9 +43,10 @@ the engine key is `fit_engine = "sbmlsim"` in `configs/config.toml`.
 
 ## Owner decisions needed before work starts
 
-1. **Repository boundary.** `CLAUDE.md` rule 1 forbids changing PhosKinTime from this repository, so every
-   PhosKinTime call-site change below is today a request in `docs/INTEGRATION.md`. Either allow a working branch in
-   PhosKinTime (who commits where), or the core delivers patches the owner applies.
+1. **Repository boundary.** Decided (owner 2026-12-27): PhosKinTime is changed only on its pushed working branch
+   `core-replacement` (from `4dca548`), kept in sync with this repository and agreed with the owner step by step; no
+   PR, no change to `main` and no tag until phoskintime-core is released (`CLAUDE.md` rule 1). Needs are recorded in
+   `docs/INTEGRATION.md`.
 2. **Scope documents.** `ARCHITECTURE.md` and `CLAUDE.md` describe the core as the block solver and optimizer and
    `phoskintime-core-model/1` as carrying no family names; moving the generic exchange, app, plot and report parts in
    needs an owner-approved edit of both.

@@ -697,3 +697,11 @@ problem's nominal parameters.
   comparison with sbmlsim's `posterior_laplace` stays recorded as fail, with its cause (its central-difference
   prior Hessian, 0.9-31 % off 1/sd²) and the diagnostic with the exact prior Hessian substituted (9/9 within the
   rule) beside it.
+- 2026-12-28, rest_settle reference rule and the one method, **owner decision** after the reference run (301
+  models): (a) the clause "no farther than fixed_point" counts only differences beyond rounding noise: a method
+  fails it when its distance to the reference exceeds fixed_point's by more than 0.01 of the bound
+  (1e-4 tol + 1e-12|y|); the bound against the reference is unchanged and decisive. (b) `newton` becomes the single
+  rest_settle method once its cost is measured on an invented large model with many initial-assignment targets
+  (at least as large as methylation_chain: ≥ 1000 states, ≥ 100 targets) against fixed_point, median of 5 on a
+  pinned CPU; if it is slower beyond the measurement's spread the owner decides. Then fixed_point and anderson are
+  removed and G1 is rerun on newton (pass/fail/not run as usual).
