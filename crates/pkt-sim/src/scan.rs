@@ -5,9 +5,15 @@
 //! constants. Samples are grouped into batches of `W` in their order; a last, partial batch is filled with copies
 //! of its first sample (a copy has the same error as its source, so the shared step control is that of the batch
 //! without it), and the copies' results are dropped. The grouping does not depend on the number of threads, so
-//! the result does not either. The lanes of a batch share the step control: a sample's values are those of its
-//! batch, bit for bit, and within the solver tolerance of the sample run alone (another `W` or sample order gives
-//! other batches).
+//! the result does not either. With per-lane step control (`SimOptions::step_control`, the default) every lane is
+//! bit for bit its sample run alone (one lane), whatever its batch; with shared control the lanes of a batch share
+//! one step size: a sample's values are those of its batch, bit for bit, and within the solver tolerance of the
+//! sample run alone (another `W` or sample order gives other batches).
+//!
+//! Timed changes: `changes` are common to every sample; [`Compiled::scan_with`] also takes changes per sample
+//! (their own times and values), merged with the common ones ([`merge_changes`]). Only samples whose merged
+//! changes have the same schedule (times, and the constants set at each) share a batch, so a lane stops only where
+//! its own run stops and stays its run alone.
 //!
 //! Failures: a sample whose solve fails is reported in `failed`, its values and reductions NaN. A failure that
 //! names its lane is handled by [`Compiled::simulate_changes`] (the lane is replaced by a good one and the batch
@@ -27,8 +33,9 @@
 //! Reductions are taken inside each batch, so without trajectories the memory is that of the reductions.
 //! [`ScanResult::quantiles`] gives bands over the samples that did not fail.
 //!
-//! Timed changes (`changes`) are the same for every sample: their times and values; per-sample values or schedules
-//! are not supported here.
+//! [`Compiled::scan_with`] takes a [`ScanHook`]: cancel before each batch and progress after it (no result when
+//! cancelled). `ScanOptions::keep` keeps the trajectories of some selections only (memory: samples × times × kept),
+//! `ScanOptions::quantiles` gives bands of them without keeping them.
 
 use crate::solver::{Compiled, SimOptions};
 use pkt_model::error::CoreError;
@@ -80,18 +87,25 @@ pub struct ScanOptions {
     pub reductions: Vec<Reduce>,
     /// pooled reductions over all selections and times, one result per sample
     pub pooled: Vec<Pool>,
+    /// positions in the selections whose trajectories are kept (None: every selection); reductions and pooled
+    /// values are over every selection (memory: samples × times × kept)
+    pub keep: Option<Vec<usize>>,
+    /// quantiles (in [0, 1]) of the kept trajectories over the samples that did not fail, into
+    /// [`ScanResult::bands`]; the trajectories are kept for them inside the call and dropped after unless
+    /// `keep_trajectories`
+    pub quantiles: Vec<f64>,
 }
 
 impl Default for ScanOptions {
     fn default() -> Self {
-        ScanOptions { sim: SimOptions::default(), threads: 1, keep_trajectories: true, reductions: vec![], pooled: vec![] }
+        ScanOptions { sim: SimOptions::default(), threads: 1, keep_trajectories: true, reductions: vec![], pooled: vec![], keep: None, quantiles: vec![] }
     }
 }
 
 /// Result of [`Compiled::scan`]; samples are in the order given.
 #[derive(Debug, Clone)]
 pub struct ScanResult {
-    /// `[sample][time][selection]` when kept
+    /// `[sample][time][kept selection]` when kept
     pub trajectories: Option<Vec<Vec<Vec<f64>>>>,
     /// `[reduction][sample][selection]`, in `ScanOptions::reductions` order
     pub reduced: Vec<Vec<Vec<f64>>>,
@@ -104,6 +118,8 @@ pub struct ScanResult {
     /// accepted steps of each batch's final solve (0 when no solve of the batch succeeded; the sum over its
     /// samples when they were solved alone)
     pub steps: Vec<usize>,
+    /// `[q][time][kept selection]` of `ScanOptions::quantiles` ([`ScanResult::quantiles`]); empty without them
+    pub bands: Vec<Vec<Vec<f64>>>,
 }
 
 impl ScanResult {
@@ -207,6 +223,58 @@ type Batch = Result<BatchOut, CoreError>;
 type LaneChange<const W: usize> = (f64, Vec<(usize, [f64; W])>);
 /// one lane's trajectory (`[time][selection]`) or why it failed
 type LaneOut = Result<Vec<Vec<f64>>, String>;
+/// timed changes of one run: `(time, [(constant index, value)])`, sorted by time
+pub type Changes = Vec<(f64, Vec<(usize, f64)>)>;
+
+/// Callbacks of [`Compiled::scan_with`]; they change no result bit.
+pub trait ScanHook: Sync {
+    /// Asked before every batch (on the thread which would run it): true ends the scan, which then returns no
+    /// result.
+    fn cancelled(&self) -> bool {
+        false
+    }
+
+    /// `done` of the `total` samples are solved. Called after each batch, from the thread that ran it, one call at
+    /// a time and `done` strictly increasing up to `total`; false ends the scan like [`ScanHook::cancelled`].
+    fn samples_done(&self, _done: usize, _total: usize) -> bool {
+        true
+    }
+}
+
+/// No callbacks.
+impl ScanHook for () {}
+
+/// The changes of one sample: the common ones merged with its own, by time; at a time both give, one change with
+/// the common values first and the sample's after them (a sample's value of a constant wins), sorted by constant
+/// index, each constant once.
+pub fn merge_changes(common: &[(f64, Vec<(usize, f64)>)], own: &[(f64, Vec<(usize, f64)>)]) -> Changes {
+    let mut times: Vec<f64> = common.iter().chain(own).map(|c| c.0).collect();
+    times.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    times.dedup_by(|a, b| a.to_bits() == b.to_bits() || a == b);
+    times
+        .into_iter()
+        .map(|t| {
+            let mut set: Vec<(usize, f64)> = Vec::new();
+            for &(i, v) in common.iter().chain(own).filter(|c| c.0 == t).flat_map(|c| &c.1) {
+                match set.iter_mut().find(|p| p.0 == i) {
+                    Some(p) => p.1 = v,
+                    None => set.push((i, v)),
+                }
+            }
+            set.sort_by_key(|p| p.0);
+            (t, set)
+        })
+        .collect()
+}
+
+/// a run's change times (bits) and the constants set at each
+type Schedule = Vec<(u64, Vec<usize>)>;
+
+/// The schedule of a run's changes: its times (bits) and the constants each one sets. Samples of one schedule can
+/// share a batch.
+fn schedule(ch: &Changes) -> Schedule {
+    ch.iter().map(|(t, l)| (t.to_bits(), l.iter().map(|p| p.0).collect())).collect()
+}
 
 impl Compiled {
     /// Simulate every sample (values of the constants `which`, on top of `base` or the model's constants) at the
@@ -222,6 +290,29 @@ impl Compiled {
         selections: &[u32],
         o: &ScanOptions,
     ) -> Result<ScanResult, CoreError> {
+        let r = self.scan_with::<W>(base, which, samples, changes, None, times, selections, o, &())?;
+        Ok(r.expect("a scan without callbacks is not cancelled"))
+    }
+
+    /// [`Compiled::scan`] with timed changes per sample and callbacks: `sample_changes[s]` (one list per sample,
+    /// sorted, after t0) are merged with the common `changes` ([`merge_changes`]). Samples whose merged changes have
+    /// the same schedule (times, and the constants set at each) are batched together, in sample order, the
+    /// schedules in the order of their first sample; without `sample_changes` this is one schedule, the batches of
+    /// [`Compiled::scan`]. `steps` is then per batch in that order. `hook` is asked before every batch and told
+    /// after it; None when it ended the scan (no result, nothing partial).
+    #[allow(clippy::too_many_arguments)]
+    pub fn scan_with<const W: usize>(
+        &self,
+        base: Option<&[f64]>,
+        which: &[usize],
+        samples: &[Vec<f64>],
+        changes: &[(f64, Vec<(usize, f64)>)],
+        sample_changes: Option<&[Changes]>,
+        times: &[f64],
+        selections: &[u32],
+        o: &ScanOptions,
+        hook: &dyn ScanHook,
+    ) -> Result<Option<ScanResult>, CoreError> {
         let base: Vec<f64> = match base {
             Some(b) if b.len() == self.const_regs.len() => b.to_vec(),
             Some(b) => return Err(CoreError::Input(format!("{} base constants, the model has {}", b.len(), self.const_regs.len()))),
@@ -242,6 +333,11 @@ impl Compiled {
         if let Some(&r) = selections.iter().find(|&&r| r as usize >= self.regs.n as usize) {
             return Err(CoreError::Input(format!("selection register {r} is outside the model")));
         }
+        if let Some(keep) = &o.keep {
+            if keep.iter().any(|&k| k >= selections.len()) {
+                return Err(CoreError::Input("a kept selection is outside the selections".into()));
+            }
+        }
         // the inputs a batch would refuse, once for the whole scan (also when there are no samples)
         if !(o.sim.rtol > 0.0 && o.sim.rtol.is_finite()) || !(o.sim.atol >= 0.0 && o.sim.atol.is_finite()) {
             return Err(CoreError::Input(format!("rtol must be > 0 and atol >= 0 (finite); got {}, {}", o.sim.rtol, o.sim.atol)));
@@ -249,20 +345,68 @@ impl Compiled {
         if times.windows(2).any(|p| p[1] < p[0]) || times[0] < o.sim.t0 {
             return Err(CoreError::Input("output times must be sorted and not before t0".into()));
         }
-        if changes.windows(2).any(|p| p[1].0 < p[0].0) || changes.iter().any(|c| c.0.is_nan() || c.0 <= o.sim.t0) {
-            return Err(CoreError::Input("timed changes must be sorted and after t0".into()));
-        }
-        if changes.iter().flat_map(|c| &c.1).any(|&(i, _)| i >= self.const_regs.len()) {
-            return Err(CoreError::Input("timed change of an unknown constant".into()));
-        }
-        let ch: Vec<LaneChange<W>> =
+        let check_changes = |ch: &[(f64, Vec<(usize, f64)>)], what: &str| -> Result<(), CoreError> {
+            if ch.windows(2).any(|p| p[1].0 < p[0].0) || ch.iter().any(|c| !c.0.is_finite() || c.0 <= o.sim.t0) {
+                return Err(CoreError::Input(format!("{what} must be sorted and after t0")));
+            }
+            if ch.iter().flat_map(|c| &c.1).any(|&(i, _)| i >= self.const_regs.len()) {
+                return Err(CoreError::Input(format!("{what}: change of an unknown constant")));
+            }
+            Ok(())
+        };
+        check_changes(changes, "timed changes")?;
+        // per sample its merged changes (None: the common ones), and the batches (sample indices, at most W each)
+        let merged: Option<Vec<Changes>> = match sample_changes {
+            None => None,
+            Some(sc) => {
+                if sc.len() != samples.len() {
+                    return Err(CoreError::Input(format!("{} sample change lists for {} samples", sc.len(), samples.len())));
+                }
+                for (k, own) in sc.iter().enumerate() {
+                    check_changes(own, &format!("timed changes of sample {k}"))?;
+                }
+                Some(sc.iter().map(|own| merge_changes(changes, own)).collect())
+            }
+        };
+        let batches: Vec<Vec<usize>> = match &merged {
+            None => (0..samples.len()).collect::<Vec<_>>().chunks(W).map(<[usize]>::to_vec).collect(),
+            Some(m) => {
+                let mut groups: Vec<(Schedule, Vec<usize>)> = Vec::new();
+                for (s, ch) in m.iter().enumerate() {
+                    let key = schedule(ch);
+                    match groups.iter_mut().find(|g| g.0 == key) {
+                        Some(g) => g.1.push(s),
+                        None => groups.push((key, vec![s])),
+                    }
+                }
+                groups.iter().flat_map(|g| g.1.chunks(W).map(<[usize]>::to_vec)).collect()
+            }
+        };
+        let common: Vec<LaneChange<W>> =
             changes.iter().map(|(t, l)| (*t, l.iter().map(|&(i, v)| (i, [v; W])).collect())).collect();
-        let nb = samples.len().div_ceil(W);
+        // the changes on the lanes holding samples `lanes` (all of one schedule)
+        let lane_changes = |lanes: &[usize; W]| -> Vec<LaneChange<W>> {
+            let Some(m) = &merged else { return common.clone() };
+            m[lanes[0]]
+                .iter()
+                .enumerate()
+                .map(|(k, (t, l))| {
+                    let vals = l
+                        .iter()
+                        .enumerate()
+                        .map(|(j, &(i, _))| (i, std::array::from_fn(|q| m[lanes[q]][k].1[j].1)))
+                        .collect();
+                    (*t, vals)
+                })
+                .collect()
+        };
+        let nb = batches.len();
         let ns = selections.len();
         let nan_traj = || vec![vec![f64::NAN; ns]; times.len()];
         // solve W lanes holding samples `lanes`: per lane its trajectory or its error; Err only for input errors
         let solve = |lanes: &[usize; W]| -> Result<(Vec<LaneOut>, usize), CoreError> {
             let c = lane_consts::<W>(&base, which, samples, lanes);
+            let ch = lane_changes(lanes);
             match self.simulate_changes::<W>(Some(&c), &ch, times, selections, &o.sim) {
                 Ok(r) => Ok((
                     (0..W)
@@ -280,13 +424,12 @@ impl Compiled {
                 Err(e) => Err(e),
             }
         };
+        let keep_traj = o.keep_trajectories || !o.quantiles.is_empty();
         let run = |b: usize| -> Batch {
-            let first = b * W;
-            let real = (samples.len() - first).min(W);
-            let mut lanes = [first; W];
-            for (q, l) in lanes.iter_mut().enumerate().take(real) {
-                *l = first + q;
-            }
+            let idx = &batches[b];
+            let real = idx.len();
+            // a lane past the batch's samples repeats its first sample
+            let lanes: [usize; W] = std::array::from_fn(|q| idx[if q < real { q } else { 0 }]);
             let (mut per, mut steps) = solve(&lanes)?;
             let lane_less = steps == 0 && per[..real].iter().all(|r| r.is_err());
             if lane_less && real > 0 {
@@ -294,8 +437,8 @@ impl Compiled {
                 // failing ones
                 let mut alone = Vec::with_capacity(real);
                 let mut alone_steps = 0;
-                for q in 0..real {
-                    let (r, st) = solve(&[first + q; W])?;
+                for &s in idx {
+                    let (r, st) = solve(&[s; W])?;
                     alone_steps += st;
                     alone.push(r.into_iter().next().unwrap());
                 }
@@ -303,7 +446,7 @@ impl Compiled {
                     let mut l2 = lanes;
                     for q in 0..W {
                         if q >= real || alone[q].is_err() {
-                            l2[q] = first + good;
+                            l2[q] = idx[good];
                         }
                     }
                     let (again, st) = solve(&l2)?;
@@ -339,65 +482,135 @@ impl Compiled {
                     out.pooled[k].push(if f.is_some() { f64::NAN } else { pool(pl, &t) });
                 }
                 out.failed.push(f);
-                if o.keep_trajectories {
-                    out.traj.push(t);
+                if keep_traj {
+                    out.traj.push(match &o.keep {
+                        None => t,
+                        Some(keep) => t.iter().map(|row| keep.iter().map(|&k| row[k]).collect()).collect(),
+                    });
                 }
             }
             Ok(out)
         };
-        let batches = run_batches(nb, o.threads, &run)?;
-        let mut res = ScanResult {
-            trajectories: o.keep_trajectories.then(Vec::new),
-            reduced: vec![Vec::with_capacity(samples.len()); o.reductions.len()],
-            pooled: vec![Vec::with_capacity(samples.len()); o.pooled.len()],
-            failed: Vec::with_capacity(samples.len()),
-            times: times.to_vec(),
-            steps: Vec::with_capacity(nb),
-        };
-        for b in batches {
-            for (k, r) in b.reduced.into_iter().enumerate() {
-                res.reduced[k].extend(r);
+        let sizes: Vec<usize> = batches.iter().map(Vec::len).collect();
+        let Some(done) = run_batches(nb, o.threads, samples.len(), &sizes, &run, hook) else { return Ok(None) };
+        // back in sample order
+        let n = samples.len();
+        let mut traj: Vec<Option<Vec<Vec<f64>>>> = (0..n).map(|_| None).collect();
+        let mut reduced: Vec<Vec<Vec<f64>>> = vec![vec![Vec::new(); n]; o.reductions.len()];
+        let mut pooled: Vec<Vec<f64>> = vec![vec![f64::NAN; n]; o.pooled.len()];
+        let mut failed: Vec<Option<String>> = vec![None; n];
+        let mut steps = Vec::with_capacity(nb);
+        for (b, r) in done.into_iter().enumerate() {
+            let mut bo = r?;
+            for (j, &s) in batches[b].iter().enumerate() {
+                for (k, red) in reduced.iter_mut().enumerate() {
+                    red[s] = std::mem::take(&mut bo.reduced[k][j]);
+                }
+                for (k, pl) in pooled.iter_mut().enumerate() {
+                    pl[s] = bo.pooled[k][j];
+                }
+                failed[s] = bo.failed[j].take();
+                if keep_traj {
+                    traj[s] = Some(std::mem::take(&mut bo.traj[j]));
+                }
             }
-            for (k, p) in b.pooled.into_iter().enumerate() {
-                res.pooled[k].extend(p);
-            }
-            res.failed.extend(b.failed);
-            res.steps.push(b.steps);
-            if let Some(all) = res.trajectories.as_mut() {
-                all.extend(b.traj);
+            steps.push(bo.steps);
+        }
+        let trajectories: Option<Vec<Vec<Vec<f64>>>> =
+            keep_traj.then(|| traj.into_iter().map(|t| t.expect("every sample ran")).collect());
+        let mut res = ScanResult { trajectories, reduced, pooled, failed, times: times.to_vec(), steps, bands: Vec::new() };
+        if !o.quantiles.is_empty() {
+            let nk = o.keep.as_ref().map_or(ns, Vec::len);
+            res.bands = res.quantiles(&o.quantiles, nk)?;
+            if !o.keep_trajectories {
+                res.trajectories = None;
             }
         }
-        Ok(res)
+        Ok(Some(res))
     }
 }
 
-/// Run batches 0..nb on `threads` threads, results in batch order; the first input error (in batch order) wins.
-fn run_batches(nb: usize, threads: usize, run: &(dyn Fn(usize) -> Batch + Sync)) -> Result<Vec<BatchOut>, CoreError> {
+/// Run batches 0..nb on `threads` threads, results in batch order; None when the hook ended the scan. After an
+/// input error later batches are not started (Err in their place); the first Err in batch order is the same for
+/// every thread count (every batch before it was started, and so finished).
+fn run_batches(
+    nb: usize,
+    threads: usize,
+    total: usize,
+    sizes: &[usize],
+    run: &(dyn Fn(usize) -> Batch + Sync),
+    hook: &dyn ScanHook,
+) -> Option<Vec<Batch>> {
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    use std::sync::Mutex;
+    let next = AtomicUsize::new(0);
+    let stop = AtomicBool::new(false);
+    let ended = AtomicBool::new(false);
+    let done = Mutex::new(0usize);
+    let slots: Mutex<Vec<Option<Batch>>> = Mutex::new((0..nb).map(|_| None).collect());
+    let work = || loop {
+        if stop.load(Ordering::SeqCst) {
+            break;
+        }
+        let b = next.fetch_add(1, Ordering::SeqCst);
+        if b >= nb {
+            break;
+        }
+        if hook.cancelled() {
+            ended.store(true, Ordering::SeqCst);
+            stop.store(true, Ordering::SeqCst);
+            break;
+        }
+        let r = run(b);
+        let failed = r.is_err();
+        slots.lock().unwrap()[b] = Some(r);
+        if failed {
+            stop.store(true, Ordering::SeqCst);
+            continue;
+        }
+        let mut d = done.lock().unwrap();
+        *d += sizes[b];
+        if !hook.samples_done(*d, total) {
+            ended.store(true, Ordering::SeqCst);
+            stop.store(true, Ordering::SeqCst);
+        }
+    };
     #[cfg(target_arch = "wasm32")]
     {
         let _ = threads;
-        (0..nb).map(run).collect()
+        work();
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        let threads = threads.max(1).min(nb.max(1));
-        if threads == 1 {
-            return (0..nb).map(run).collect();
+        let t = threads.max(1).min(nb.max(1));
+        if t == 1 {
+            work();
+        } else {
+            std::thread::scope(|s| {
+                for _ in 0..t {
+                    s.spawn(work);
+                }
+            });
         }
-        let next = std::sync::atomic::AtomicUsize::new(0);
-        let done: std::sync::Mutex<Vec<Option<Batch>>> = std::sync::Mutex::new((0..nb).map(|_| None).collect());
-        std::thread::scope(|sc| {
-            for _ in 0..threads {
-                sc.spawn(|| loop {
-                    let b = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    if b >= nb {
-                        break;
-                    }
-                    let r = run(b);
-                    done.lock().unwrap()[b] = Some(r);
-                });
-            }
-        });
-        done.into_inner().unwrap().into_iter().map(|r| r.expect("every batch ran")).collect()
     }
+    if ended.load(Ordering::SeqCst) {
+        return None;
+    }
+    let slots = slots.into_inner().unwrap();
+    // after an input error, the first Err in batch order; the batches after it may be missing
+    let mut out = Vec::with_capacity(nb);
+    for s in slots {
+        match s {
+            Some(Err(e)) => {
+                out.push(Err(e));
+                return Some(out);
+            }
+            Some(ok) => out.push(ok),
+            None => {
+                out.push(Err(CoreError::Input("internal: a batch did not run".into())));
+                return Some(out);
+            }
+        }
+    }
+    Some(out)
 }

@@ -1,0 +1,3830 @@
+{
+ "gate": "B3 batched simulation",
+ "proposal": "docs/B3_ACCEPTANCE_PROPOSAL.md",
+ "tolerance": {
+  "e_and_g5_per_lane": "bitwise",
+  "g5_shared_g1_rule": {
+   "rel_of_max": 1e-06,
+   "abs": 1e-10
+  },
+  "n_g1_rule": {
+   "rel_of_max": 1e-06,
+   "abs": 1e-12
+  }
+ },
+ "reference_n": {
+  "engine": "sbmlsim Scan (reference environment)",
+  "rtol": 1e-10,
+  "atol": 1e-12
+ },
+ "core_module_sha256": "68d23ca58f830f63d966bc8ce8a325a10cd468e2ca54f32d2728dd30a976e65e",
+ "jit": true,
+ "parts": {
+  "cancel": {
+   "cancel": {
+    "job": "acetylation_mm",
+    "checks": [
+     {
+      "check": "same bits with callbacks, threads 1",
+      "pass": true
+     },
+     {
+      "check": "progress increasing to the total, threads 1",
+      "pass": true
+     },
+     {
+      "check": "scan cancelled before batch 0, threads 1",
+      "pass": true
+     },
+     {
+      "check": "scan cancelled before batch 1, threads 1",
+      "pass": true
+     },
+     {
+      "check": "scan cancelled before batch 13, threads 1",
+      "pass": true
+     },
+     {
+      "check": "scan cancelled before batch 25, threads 1",
+      "pass": true
+     },
+     {
+      "check": "run_scenarios cancelled before job 0, threads 1",
+      "pass": true
+     },
+     {
+      "check": "run_scenarios cancelled before job 1, threads 1",
+      "pass": true
+     },
+     {
+      "check": "run_scenarios cancelled before job 50, threads 1",
+      "pass": true
+     },
+     {
+      "check": "run_scenarios cancelled before job 100, threads 1",
+      "pass": true
+     },
+     {
+      "check": "run_scenarios equals the scan, threads 1",
+      "pass": true
+     },
+     {
+      "check": "same bits with callbacks, threads 4",
+      "pass": true
+     },
+     {
+      "check": "progress increasing to the total, threads 4",
+      "pass": true
+     },
+     {
+      "check": "scan cancelled before batch 0, threads 4",
+      "pass": true
+     },
+     {
+      "check": "scan cancelled before batch 1, threads 4",
+      "pass": true
+     },
+     {
+      "check": "scan cancelled before batch 13, threads 4",
+      "pass": true
+     },
+     {
+      "check": "scan cancelled before batch 25, threads 4",
+      "pass": true
+     },
+     {
+      "check": "run_scenarios cancelled before job 0, threads 4",
+      "pass": true
+     },
+     {
+      "check": "run_scenarios cancelled before job 1, threads 4",
+      "pass": true
+     },
+     {
+      "check": "run_scenarios cancelled before job 50, threads 4",
+      "pass": true
+     },
+     {
+      "check": "run_scenarios cancelled before job 100, threads 4",
+      "pass": true
+     },
+     {
+      "check": "run_scenarios equals the scan, threads 4",
+      "pass": true
+     }
+    ],
+    "pass": true
+   }
+  },
+  "e": {
+   "acetylation_mm": {
+    "sets": 101,
+    "draw_columns": 64,
+    "runs": [
+     {
+      "sample_changes": false,
+      "lanes": 1,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 2,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 4,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 8,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 1,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 2,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 4,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 8,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "failed_alone": 0,
+    "pass": true
+   },
+   "activator_repressor": {
+    "sets": 101,
+    "draw_columns": 55,
+    "runs": [
+     {
+      "sample_changes": false,
+      "lanes": 1,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 2,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 4,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 8,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 1,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 2,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 4,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 8,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "failed_alone": 0,
+    "pass": true
+   },
+   "activator_repressor_n2": {
+    "sets": 101,
+    "draw_columns": 55,
+    "runs": [
+     {
+      "sample_changes": false,
+      "lanes": 1,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 2,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 4,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 8,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 1,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 2,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 4,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 8,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "failed_alone": 0,
+    "pass": true
+   },
+   "combinatorial": {
+    "sets": 101,
+    "draw_columns": 64,
+    "runs": [
+     {
+      "sample_changes": false,
+      "lanes": 1,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 2,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 4,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 8,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 1,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 2,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 4,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 8,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "failed_alone": 0,
+    "pass": true
+   },
+   "constant_mrna": {
+    "sets": 101,
+    "draw_columns": 56,
+    "runs": [
+     {
+      "sample_changes": false,
+      "lanes": 1,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 2,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 4,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 8,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 1,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 2,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 4,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 8,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "failed_alone": 0,
+    "pass": true
+   },
+   "dirichlet_tf_weights": {
+    "sets": 101,
+    "draw_columns": 84,
+    "runs": [
+     {
+      "sample_changes": false,
+      "lanes": 1,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 2,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 4,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 8,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 1,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 2,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 4,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 8,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "failed_alone": 0,
+    "pass": true
+   },
+   "dirichlet_weights": {
+    "sets": 101,
+    "draw_columns": 88,
+    "runs": [
+     {
+      "sample_changes": false,
+      "lanes": 1,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 2,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 4,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 8,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 1,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 2,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 4,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 8,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "failed_alone": 0,
+    "pass": true
+   },
+   "distributive": {
+    "sets": 101,
+    "draw_columns": 64,
+    "runs": [
+     {
+      "sample_changes": false,
+      "lanes": 1,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 2,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 4,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 8,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 1,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 2,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 4,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 8,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "failed_alone": 0,
+    "pass": true
+   },
+   "drive_without_gain": {
+    "sets": 101,
+    "draw_columns": 62,
+    "runs": [
+     {
+      "sample_changes": false,
+      "lanes": 1,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 2,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 4,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 8,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 1,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 2,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 4,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 8,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "failed_alone": 0,
+    "pass": true
+   },
+   "drug_inhibitor": {
+    "sets": 101,
+    "draw_columns": 67,
+    "runs": [
+     {
+      "sample_changes": false,
+      "lanes": 1,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 2,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 4,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 8,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 1,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 2,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 4,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 8,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "failed_alone": 0,
+    "pass": true
+   },
+   "fitted_mrna_start": {
+    "sets": 101,
+    "draw_columns": 72,
+    "runs": [
+     {
+      "sample_changes": false,
+      "lanes": 1,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 2,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 4,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 8,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 1,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 2,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 4,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 8,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "failed_alone": 0,
+    "pass": true
+   },
+   "kinase_complex": {
+    "sets": 101,
+    "draw_columns": 64,
+    "runs": [
+     {
+      "sample_changes": false,
+      "lanes": 1,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 2,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 4,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 8,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 1,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 2,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 4,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 8,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "failed_alone": 0,
+    "pass": true
+   },
+   "ligand_receptor": {
+    "sets": 101,
+    "draw_columns": 64,
+    "runs": [
+     {
+      "sample_changes": false,
+      "lanes": 1,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 2,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 4,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 8,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 1,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 2,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 4,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 8,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "failed_alone": 0,
+    "pass": true
+   },
+   "methylation_chain": {
+    "sets": 101,
+    "draw_columns": 64,
+    "runs": [
+     {
+      "sample_changes": false,
+      "lanes": 1,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 2,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 4,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 8,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 1,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 2,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 4,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 8,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "failed_alone": 0,
+    "pass": true
+   },
+   "no_mrna_layer": {
+    "sets": 101,
+    "draw_columns": 64,
+    "runs": [
+     {
+      "sample_changes": false,
+      "lanes": 1,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 2,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 4,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 8,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 1,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 2,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 4,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 8,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "failed_alone": 0,
+    "pass": true
+   },
+   "nuclear_transport": {
+    "sets": 101,
+    "draw_columns": 80,
+    "runs": [
+     {
+      "sample_changes": false,
+      "lanes": 1,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 2,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 4,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 8,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 1,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 2,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 4,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 8,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "failed_alone": 0,
+    "pass": true
+   },
+   "observation_noise": {
+    "sets": 101,
+    "draw_columns": 64,
+    "runs": [
+     {
+      "sample_changes": false,
+      "lanes": 1,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 2,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 4,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 8,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 1,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 2,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 4,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 8,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "failed_alone": 0,
+    "pass": true
+   },
+   "observation_scale": {
+    "sets": 101,
+    "draw_columns": 86,
+    "runs": [
+     {
+      "sample_changes": false,
+      "lanes": 1,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 2,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 4,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 8,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 1,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 2,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 4,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 8,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "failed_alone": 0,
+    "pass": true
+   },
+   "primed_site": {
+    "sets": 101,
+    "draw_columns": 64,
+    "runs": [
+     {
+      "sample_changes": false,
+      "lanes": 1,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 2,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 4,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 8,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 1,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 2,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 4,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 8,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "failed_alone": 0,
+    "pass": true
+   },
+   "saturating_drive": {
+    "sets": 101,
+    "draw_columns": 80,
+    "runs": [
+     {
+      "sample_changes": false,
+      "lanes": 1,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 2,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 4,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 8,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 1,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 2,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 4,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 8,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "failed_alone": 0,
+    "pass": true
+   },
+   "saturation": {
+    "sets": 101,
+    "draw_columns": 64,
+    "runs": [
+     {
+      "sample_changes": false,
+      "lanes": 1,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 2,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 4,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 8,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 1,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 2,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 4,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 8,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "failed_alone": 0,
+    "pass": true
+   },
+   "sequential": {
+    "sets": 101,
+    "draw_columns": 64,
+    "runs": [
+     {
+      "sample_changes": false,
+      "lanes": 1,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 2,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 4,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 8,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 1,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 2,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 4,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 8,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "failed_alone": 0,
+    "pass": true
+   },
+   "site_weighted_activity": {
+    "sets": 101,
+    "draw_columns": 64,
+    "runs": [
+     {
+      "sample_changes": false,
+      "lanes": 1,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 2,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 4,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 8,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 1,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 2,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 4,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 8,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "failed_alone": 0,
+    "pass": true
+   },
+   "site_weighted_activity_fit_beta": {
+    "sets": 101,
+    "draw_columns": 64,
+    "runs": [
+     {
+      "sample_changes": false,
+      "lanes": 1,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 2,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 4,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 8,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 1,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 2,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 4,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 8,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "failed_alone": 0,
+    "pass": true
+   },
+   "two_site_groups": {
+    "sets": 101,
+    "draw_columns": 64,
+    "runs": [
+     {
+      "sample_changes": false,
+      "lanes": 1,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 2,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 4,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": false,
+      "lanes": 8,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 1,
+      "threads": 8,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 2,
+      "threads": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 4,
+      "threads": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "sample_changes": true,
+      "lanes": 8,
+      "threads": 1,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "failed_alone": 0,
+    "pass": true
+   }
+  },
+  "n": {
+   "acetylation_mm": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.051894837476184286
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.02819042948487425
+    },
+    "pass": true
+   },
+   "activator_repressor": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.04746173311850893
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.008813975038003196
+    },
+    "pass": true
+   },
+   "activator_repressor_n2": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.035535634688615106
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.020984331036027305
+    },
+    "pass": true
+   },
+   "combinatorial": {
+    "sets": 101,
+    "states": 82,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.058839437685191856
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.1423341137355657
+    },
+    "pass": true
+   },
+   "constant_mrna": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.028780835023483366
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.02308272137778748
+    },
+    "pass": true
+   },
+   "dirichlet_tf_weights": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.0566264576838315
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.033223868261671376
+    },
+    "pass": true
+   },
+   "dirichlet_weights": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.04524646589922091
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.029716004724910886
+    },
+    "pass": true
+   },
+   "distributive": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.04315384554692447
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.033986396618074996
+    },
+    "pass": true
+   },
+   "drive_without_gain": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.029177798750800933
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.04013948012221611
+    },
+    "pass": true
+   },
+   "drug_inhibitor": {
+    "sets": 101,
+    "states": 38,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.04239787910665497
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.039175509190983934
+    },
+    "pass": true
+   },
+   "fitted_mrna_start": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.011699558673435357
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.018684901948799102
+    },
+    "pass": true
+   },
+   "kinase_complex": {
+    "sets": 101,
+    "states": 72,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.05346258462461228
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.05346258462461228
+    },
+    "pass": true
+   },
+   "ligand_receptor": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.04315384554692447
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.033986396618074996
+    },
+    "pass": true
+   },
+   "methylation_chain": {
+    "sets": 101,
+    "states": 1060,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.15323737358084363
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.2872809308359945
+    },
+    "pass": true
+   },
+   "no_mrna_layer": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.04315384554692447
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.033986396618074996
+    },
+    "pass": true
+   },
+   "nuclear_transport": {
+    "sets": 101,
+    "states": 66,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.0747234578388868
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.044301950050870974
+    },
+    "pass": true
+   },
+   "observation_noise": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.05765077595011967
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.028120227151830855
+    },
+    "pass": true
+   },
+   "observation_scale": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.03149580176783545
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.0229828454662702
+    },
+    "pass": true
+   },
+   "primed_site": {
+    "sets": 101,
+    "states": 82,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.04110059389918661
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.03179595157589076
+    },
+    "pass": true
+   },
+   "saturating_drive": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.056427700408155076
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.023578126707496278
+    },
+    "pass": true
+   },
+   "saturation": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.016469050712033084
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.022829798503440815
+    },
+    "pass": true
+   },
+   "sequential": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.27061333542564053
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.32166546101793825
+    },
+    "pass": true
+   },
+   "site_weighted_activity": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.013526502583875446
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.011237079647971044
+    },
+    "pass": true
+   },
+   "site_weighted_activity_fit_beta": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.01955267154885285
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.0190062445553317
+    },
+    "pass": true
+   },
+   "two_site_groups": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 100,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 1.222017089907276
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.7670648620274081
+    },
+    "pass": false
+   }
+  },
+  "g5": {
+   "acetylation_mm": {
+    "per_lane": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "shared": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.015332327542829687
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.01570001737879206
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.01863558664413262
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.015699020629729086
+     }
+    ],
+    "pass": true
+   },
+   "activator_repressor": {
+    "per_lane": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "shared": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.01264972557519371
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.017577590354858116
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.01226930811763539
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.012893032692838603
+     }
+    ],
+    "pass": true
+   },
+   "activator_repressor_n2": {
+    "per_lane": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "shared": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.011339958749246225
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.014482414775459052
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.014530208477179203
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.011196722908029725
+     }
+    ],
+    "pass": true
+   },
+   "combinatorial": {
+    "per_lane": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "shared": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.18937315345618536
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.3436814343229482
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.20187349021579934
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.19529478268931424
+     }
+    ],
+    "pass": true
+   },
+   "constant_mrna": {
+    "per_lane": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "shared": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.014365639540490383
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.010564407589329925
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.017027435270617536
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.009435535656056529
+     }
+    ],
+    "pass": true
+   },
+   "dirichlet_tf_weights": {
+    "per_lane": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "shared": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.026359750448919944
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.022270157944080732
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.039115425617568964
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.02333065091099815
+     }
+    ],
+    "pass": true
+   },
+   "dirichlet_weights": {
+    "per_lane": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "shared": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.016586664817191996
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.008379606176393628
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.008764552081385407
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.008645818193977244
+     }
+    ],
+    "pass": true
+   },
+   "distributive": {
+    "per_lane": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "shared": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.01035333014465307
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.010310783532131136
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.015163901305272691
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.010377117490071069
+     }
+    ],
+    "pass": true
+   },
+   "drive_without_gain": {
+    "per_lane": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "shared": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.011187832858343119
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.011200495546456584
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.01188968622465116
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.01071699049304382
+     }
+    ],
+    "pass": true
+   },
+   "drug_inhibitor": {
+    "per_lane": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "shared": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.00959076297653781
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.009229040999701118
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.009186751414453293
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.009140202017088716
+     }
+    ],
+    "pass": true
+   },
+   "fitted_mrna_start": {
+    "per_lane": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "shared": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.010222338032633158
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.010358057840843819
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.008634372529967595
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.009065080920337682
+     }
+    ],
+    "pass": true
+   },
+   "kinase_complex": {
+    "per_lane": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "shared": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 1,
+      "failed_one_side": 0,
+      "worst_fraction": 1.6327140160102454
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 2,
+      "failed_one_side": 0,
+      "worst_fraction": 1.6324946802225355
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "compared": 101,
+      "over_bound": 1,
+      "failed_one_side": 0,
+      "worst_fraction": 1.116302703541312
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "compared": 101,
+      "over_bound": 3,
+      "failed_one_side": 0,
+      "worst_fraction": 1.6991167286086002
+     }
+    ],
+    "pass": true
+   },
+   "ligand_receptor": {
+    "per_lane": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "shared": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.01035333014465307
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.010310783532131136
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.015163901305272691
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.010377117490071069
+     }
+    ],
+    "pass": true
+   },
+   "methylation_chain": {
+    "per_lane": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "shared": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.2858903487517282
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.2902216965379385
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.1743024757554573
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.29316856783309475
+     }
+    ],
+    "pass": true
+   },
+   "no_mrna_layer": {
+    "per_lane": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "shared": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.01035333014465307
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.010310783532131136
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.015163901305272691
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.010377117490071069
+     }
+    ],
+    "pass": true
+   },
+   "nuclear_transport": {
+    "per_lane": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "shared": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.06572399012139674
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.07600167906684115
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.08265506848456308
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.1043510900512881
+     }
+    ],
+    "pass": true
+   },
+   "observation_noise": {
+    "per_lane": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "shared": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.011983117295916241
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.011563588145382966
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.010202055435131944
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.010089034837687336
+     }
+    ],
+    "pass": true
+   },
+   "observation_scale": {
+    "per_lane": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "shared": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.008548665632879223
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.010623025097756329
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.009600498047144362
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.007824055643132287
+     }
+    ],
+    "pass": true
+   },
+   "primed_site": {
+    "per_lane": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "shared": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.05625008186350336
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.06091898465647371
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.050712303780458996
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.01809881476217059
+     }
+    ],
+    "pass": true
+   },
+   "saturating_drive": {
+    "per_lane": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "shared": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.016929742178393655
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.01153319622763289
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.02502911185412835
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.012437197398281549
+     }
+    ],
+    "pass": true
+   },
+   "saturation": {
+    "per_lane": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "shared": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.014520691622822749
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.011755645517724688
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.011916673276557245
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.011600748572753972
+     }
+    ],
+    "pass": true
+   },
+   "sequential": {
+    "per_lane": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "shared": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.11544942295407919
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.16098259189689354
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.17976395778721704
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.15310726430109628
+     }
+    ],
+    "pass": true
+   },
+   "site_weighted_activity": {
+    "per_lane": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "shared": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.01607445019570073
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.02092526140676029
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.013196397479201108
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.03170487044273249
+     }
+    ],
+    "pass": true
+   },
+   "site_weighted_activity_fit_beta": {
+    "per_lane": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "shared": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.010862720202551404
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.01085559771720475
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.010849388580490147
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "compared": 101,
+      "over_bound": 0,
+      "failed_one_side": 0,
+      "worst_fraction": 0.010855632439350851
+     }
+    ],
+    "pass": true
+   },
+   "two_site_groups": {
+    "per_lane": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "same": 101,
+      "differ": []
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "same": 101,
+      "differ": []
+     }
+    ],
+    "shared": [
+     {
+      "composition": "g1_order",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 1,
+      "failed_one_side": 0,
+      "worst_fraction": 1.0261317037756752
+     },
+     {
+      "composition": "reversed",
+      "lanes": 4,
+      "compared": 101,
+      "over_bound": 1,
+      "failed_one_side": 0,
+      "worst_fraction": 1.0357408409224576
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 2,
+      "compared": 101,
+      "over_bound": 1,
+      "failed_one_side": 0,
+      "worst_fraction": 1.0389283282178974
+     },
+     {
+      "composition": "shuffled",
+      "lanes": 8,
+      "compared": 101,
+      "over_bound": 1,
+      "failed_one_side": 0,
+      "worst_fraction": 1.0070388717906005
+     }
+    ],
+    "pass": true
+   }
+  }
+ },
+ "commands": {
+  "cancel": "python -I gates/b3_scan.py --g1 <g1 default start> --parts cancel --jobs 2",
+  "e": "python -I gates/b3_scan.py --g1 <g1 default start> --parts e --jobs 2",
+  "n_b3_n": "python -I gates/b3_scan.py --g1 <g1 default start> --parts n --jobs 3",
+  "g5_b3_g5": "python -I gates/b3_scan.py --g1 <g1 default start> --parts g5 --jobs 2"
+ },
+ "verdicts": {
+  "cancel": {
+   "result": "pass",
+   "mechanisms": 1,
+   "passed": 1,
+   "not_run": []
+  },
+  "e": {
+   "result": "pass",
+   "mechanisms": 25,
+   "passed": 25,
+   "not_run": []
+  },
+  "n": {
+   "result": "fail",
+   "mechanisms": 25,
+   "passed": 24,
+   "not_run": []
+  },
+  "g5": {
+   "result": "pass",
+   "mechanisms": 25,
+   "passed": 25,
+   "not_run": []
+  }
+ },
+ "superseded": "2026-12-28 one-model trial of part n (dirichlet_tf_weights, before the owner decision: the changed constant was also a draw column in (a)): fail, worst fraction 6.71e6; superseded by the protocol with the changed constant out of (a)'s draw columns. A first full run of part n (4 mechanisms done, 2 failing at worst 9.99e5) set the constants that are no draw column on both sides; sbmlsim's preinit value replaces a constant's initial assignment, the core's never does (activator_repressor, _n2: 16 such constants); stopped, superseded by the harness that sets none (the proposal: the others keep the model's values)",
+ "hosts": {
+  "b3_n.json": {
+   "core_module_sha256": "68d23ca58f830f63d966bc8ce8a325a10cd468e2ca54f32d2728dd30a976e65e"
+  },
+  "b3_g5.json": {
+   "core_module_sha256": "68d23ca58f830f63d966bc8ce8a325a10cd468e2ca54f32d2728dd30a976e65e"
+  }
+ },
+ "diagnostics": {
+  "n_two_site_groups_a": "diagnostic only, verdict unchanged: the one failing sample (1 of 101, fraction 1.222) is 1.233 with the core at rtol 1e-12 / atol 1e-14, and the core at 1e-10 differs from the core at 1e-12 by 0.011 of the bound at that sample (script runs/b3/diag_tsg.py, not committed): the gap is on the reference side at its 1e-10",
+  "hosts": "cancel and e local; n and g5 on erekose; one module (core_module_sha256) for every part, built from 52c85e7"
+ },
+ "commit_measured": {
+  "module": "52c85e7",
+  "script": {
+   "cancel": "52c85e7",
+   "e": "52c85e7",
+   "n": "0b503a2",
+   "g5": "0b503a2"
+  }
+ }
+}

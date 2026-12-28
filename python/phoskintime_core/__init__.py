@@ -28,7 +28,11 @@ def __getattr__(name: str):
         from . import _core  # noqa: PLC0415
 
         return getattr(_core, name)
-    if name in ("backend", "report", "_core"):
+    if name in ("run_scenarios", "merge_changes"):
+        from . import scan  # noqa: PLC0415
+
+        return getattr(scan, name)
+    if name in ("backend", "report", "scan", "_core"):
         import importlib  # noqa: PLC0415
 
         return importlib.import_module(f"{__name__}.{name}")

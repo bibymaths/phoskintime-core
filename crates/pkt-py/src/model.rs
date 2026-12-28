@@ -28,7 +28,7 @@ pub(crate) struct Loaded {
     pub(crate) constants: HashMap<String, usize>,
 }
 
-fn input(msg: String) -> CoreError {
+pub(crate) fn input(msg: String) -> CoreError {
     CoreError::Input(msg)
 }
 
@@ -195,6 +195,23 @@ impl Loaded {
         Ok((self.consts(constants)?, y))
     }
 
+    /// One set alone (one lane), as `simulate` runs it: the values (times x selections, row-major); a solve
+    /// failure without its lane.
+    pub(crate) fn run_one(&self, c: Option<&[[f64; 1]]>, changes: &Changes, y0: Option<&[f64]>, times: &[f64], reg: &[u32],
+                          o: &SimOptions) -> Result<Vec<f64>, CoreError> {
+        let ch: LaneChanges<1> =
+            changes.iter().map(|(t, l)| (*t, l.iter().map(|&(i, v)| (i, [v])).collect())).collect();
+        let r = match y0 {
+            None => self.compiled.simulate_changes::<1>(c, &ch, times, reg, o),
+            Some(y) => {
+                let y = self.states_in(y, "y0")?;
+                self.compiled.simulate_from(c, &ch, &y, times, reg, o)
+            }
+        };
+        let r = r.map_err(without_lane)?;
+        Ok(r.values.iter().flat_map(|row| row.iter().map(|v| v[0])).collect())
+    }
+
     pub(crate) fn registers(&self, names: &[String]) -> Result<Vec<u32>, CoreError> {
         names
             .iter()
@@ -248,7 +265,7 @@ pub(crate) fn finite(v: f64, what: &str) -> Result<f64, CoreError> {
     }
 }
 
-fn step_control_of(name: &str) -> PyResult<StepControl> {
+pub(crate) fn step_control_of(name: &str) -> PyResult<StepControl> {
     StepControl::from_name(name).ok_or_else(|| {
         let names: Vec<&str> = StepControl::ALL.iter().map(|s| s.name()).collect();
         PyValueError::new_err(format!("unknown step_control '{name}' (one of {})", names.join(", ")))
@@ -290,6 +307,9 @@ impl<'a, 'py> FromPyObject<'a, 'py> for ConstantSets {
         }
     }
 }
+
+/// Timed changes on `W` lanes: `(time, [(constant index, value per lane)])`.
+pub(crate) type LaneChanges<const W: usize> = Vec<(f64, Vec<(usize, [f64; W])>)>;
 
 /// Timed changes: `(time, [(constant index, value)])`.
 pub(crate) type Changes = Vec<(f64, Vec<(usize, f64)>)>;
@@ -519,20 +539,7 @@ impl PyModel {
             .detach(|| {
                 let (o, reg) = m.run_settings(&args, t0, step_control, &times, &sel)?;
                 let c = m.consts(constants.as_deref())?;
-                let ch: Vec<(f64, Vec<(usize, [f64; 1])>)> = m
-                    .changes(&changes)?
-                    .into_iter()
-                    .map(|(t, l)| (t, l.into_iter().map(|(i, v)| (i, [v])).collect()))
-                    .collect();
-                let r = match &y0 {
-                    None => m.compiled.simulate_changes::<1>(c.as_deref(), &ch, &times, &reg, &o),
-                    Some(y) => {
-                        let y = m.states_in(y, "y0")?;
-                        m.compiled.simulate_from(c.as_deref(), &ch, &y, &times, &reg, &o)
-                    }
-                };
-                let r = r.map_err(without_lane)?;
-                Ok(r.values.iter().flat_map(|row| row.iter().map(|v| v[0])).collect::<Vec<f64>>())
+                m.run_one(c.as_deref(), &m.changes(&changes)?, y0.as_deref(), &times, &reg, &o)
             })
             .map_err(py_err)?;
         matrix(py, times.len(), sel.len(), values)
