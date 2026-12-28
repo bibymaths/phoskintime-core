@@ -8,6 +8,10 @@
 //! The text is that of `sbmlsim.report` 0.84.0 byte for byte (its model, its `LaTeXRenderer` and `TypstRenderer`),
 //! so a report written here and one written there are the same files; `gates/r1_report.py` checks it. Equations
 //! carry their source in both languages and are copied, not translated.
+//!
+//! # In the workspace
+//!
+//! No workspace dependencies. Used by `pkt-py`, which exposes the renderers as `phoskintime_core.report`.
 
 mod document;
 mod latex;

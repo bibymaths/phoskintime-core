@@ -23,6 +23,12 @@
 //! `branch_switch::BranchSwitcher::exact`, default true); the Antimony reader is not vendored; serde_json without
 //! `preserve_order` (the `bifurcata/1` JSON's object keys come out sorted).
 //!
+//! # In the workspace
+//!
+//! Uses `pkt-model`, `pkt-linalg`, `pkt-kernels`, `pkt-sim` and `pkt-sbml`. Used by `pkt-cli` (the `bif` command) and
+//! `pkt-py` (its `bif` functions, which call the JSON API in [`api`]). The facade `phoskintime-core` does not
+//! re-export it.
+//!
 //! The upstream crate documentation follows.
 //!
 //! # bifurcata

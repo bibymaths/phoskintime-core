@@ -12,7 +12,7 @@
 //!
 //! # In the workspace
 //!
-//! Uses the facade `phoskintime-core` (library `pktcore`) and `serde_json`. No workspace crate uses it.
+//! Uses the facade `phoskintime-core` (library `pktcore`), `pkt-bif`, `pkt-sbml` and `serde_json`. No workspace crate uses it.
 //!
 //! # Cargo features
 //!

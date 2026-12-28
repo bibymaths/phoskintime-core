@@ -50,6 +50,14 @@
 //! default. It needs `n >= 2` (SciPy's 2-D subspace; SciPy fails on `n = 1`).
 //!
 //! The algorithm is SciPy's (BSD-3-Clause, notice in `LICENSE-SciPy`).
+//!
+//! Entry points: [`least_squares`] and [`least_squares_with_callback`] solve a [`Problem`] with [`Options`] and return
+//! a [`Solution`] (or an [`InputError`] for invalid input).
+//!
+//! # In the workspace
+//!
+//! Uses `faer` only. Used by `pkt-fit`, whose fits run this solver (`pkt_trf::Structure` and `pkt_trf::TrSolver` are
+//! re-exported there). The facade `phoskintime-core` does not re-export it.
 
 #![deny(missing_docs)]
 

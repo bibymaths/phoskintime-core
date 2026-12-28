@@ -12,7 +12,7 @@
 //! # In the workspace
 //!
 //! Uses no other workspace crate (only `serde` and `serde_json`). Used by `pkt-kernels`, `pkt-sim`, `pkt-problem`,
-//! `pkt-fit` and the facade `phoskintime-core` (library `pktcore`), which re-exports every module. No cargo
+//! `pkt-fit`, `pkt-sbml`, `pkt-bif` and the facade `phoskintime-core` (library `pktcore`), which re-exports every module. No cargo
 //! features.
 
 /// The crate-wide error type.

@@ -1,6 +1,21 @@
-//! Compiling a model into blocks, and integrating it: Runge-Kutta, Radau5, BDF and LSODA, events, steady states, forward sensitivities and adjoints.
+//! Compiling a model into state blocks, and integrating it.
 //!
-//! Part of phoskintime-core; the `phoskintime-core` crate (library `pktcore`) re-exports every module.
+//! - [`solver`]: [`solver::Compiled`], the model compiled once (its formulas as tapes from `pkt-kernels`, its states
+//!   split into blocks by [`structure`]); [`solver::Compiled::simulate`] runs it with [`solver::SimOptions`] and gives
+//!   a [`solver::SimResult`].
+//! - [`integrate`]: the time integrators, chosen by [`integrate::rk::Method`]: Runge-Kutta (explicit, diagonally
+//!   implicit, ESDIRK), Radau5, BDF and LSODA ([`integrate::lsoda`], [`integrate::multistep`]).
+//! - [`scan`]: batches of parameter samples; [`steady`]: rest states; [`grad`]: forward sensitivities
+//!   ([`grad::sens`]) and adjoints ([`grad::adjoint`]).
+//!
+//! # In the workspace
+//!
+//! Uses `pkt-model`, `pkt-linalg` and `pkt-kernels`, and `faer`. Used by `pkt-problem`, `pkt-fit`, `pkt-bif` and
+//! `pkt-wasm`, and by the facade `phoskintime-core` (library `pktcore`), which re-exports the modules.
+//!
+//! # Cargo features
+//!
+//! - `jit` (off by default): `pkt-kernels/jit`, native code for the one-lane tapes on x86-64.
 
 pub mod grad;
 pub mod integrate;
