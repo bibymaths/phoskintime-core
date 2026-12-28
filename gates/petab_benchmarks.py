@@ -22,9 +22,24 @@ function can evaluate the noise formulas).
 The reference gradient is AMICI's (`petab_benchmarks_amici.py`), at a seeded point. It is used only where AMICI
 runs, gives every sensitivity, agrees with itself at 1e-12 and 1e-10, agrees with libroadrunner's likelihood there
 (1e-6) and, where the central difference converges, with that difference; otherwise the gradient check is
-`not tested`, and the simulation and likelihood checks still decide. Objective priors are not judged yet: a problem
-with a prior on an estimated parameter is `not tested`. A core that crashes, times out or writes unreadable output
-is a difference.
+`not tested`, and the simulation and likelihood checks still decide. Objective priors are the `petab` library's
+(ACCEPTANCE.md, "Priors, one method"): v1 `Prior.from_par_dict(row, "objective").neglogprior(x, x_scaled=True)`, v2
+the parameter's `prior_dist` (the density of the linear value, truncated to the bounds); their derivative is
+exact (`prior_slope`). A core that crashes, times out or writes unreadable output is a difference.
+
+Simulation reference routed to AMICI (ACCEPTANCE.md, owner decisions after the upstream survey, 2026-12-28): a case
+that meets the stated conditions of a libroadrunner 2.12 defect of `RR_DEFECTS` (confirmed upstream: a merged fix
+or a maintainer reply; `docs/UPSTREAM_SBML_ISSUES.md`) is judged against AMICI's own simulation at rtol = atol =
+1e-12 (the rows, the library's likelihood on them, the central difference of AMICI's likelihood as the guard),
+recorded per case with the defect ids; `not tested` if AMICI cannot run it or has a known open defect in that area
+(cited). The conditions are decided on the model before any simulation. Not routed: sys-bio/roadrunner#1504,
+#1505, #1506, #1508 (open, no maintainer reply), #857 (its condition, a start time other than 0, never holds here).
+
+PEtab-class items of the survey checked here (verdict-relevant for the collection): the library's log-normal
+likelihood holds the 1/y term (petab-benchmark-problems#17; `self_check`), a prior the library evaluates as not
+finite inside the bounds makes the reference unable to judge it (libpetab-python#607), the committed simulation
+tables and reference likelihoods are never read (petab-benchmark-problems#278, #343, #344, #181; AMICI#3503), data
+and model faults of the collection are recorded as notes (`NOTES`).
 """
 
 import argparse
@@ -49,6 +64,9 @@ import petab.v1 as petab1
 from petab.v1.calculate import calculate_single_llh as llh_v1
 from petab.v2.calculate import calculate_single_llh as llh_v2
 from petab.v1.math import sympify_petab
+from petab.v1.priors import Prior
+from petab.v1.distributions import Laplace, Normal, Uniform
+from petab.v2.core import Parameter as ParameterV2
 from petab.versions import get_major_version
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -67,6 +85,17 @@ GRADIENT_SEED = 20261227
 GRADIENT_SHIFT = 0.3
 AMICI_TOLERANCES = (1e-12, 1e-10)
 AMICI_VERSIONS = set()  # as AMICI's environment reports it
+
+# libroadrunner 2.12.0 defects confirmed upstream whose cases take AMICI as the simulation reference: id, how it is
+# confirmed, the stated condition (decided on the SBML model before any run, `rr_defects`), AMICI's own open defect in
+# that area (then neither reference judges it: `not tested`)
+RR_DEFECTS = (
+    dict(id="sys-bio/roadrunner#1498", confirmed="fixed by merged PR sys-bio/roadrunner#1503 (2026-12-10, after 2.12.0)",
+         condition="an event trigger with an equality (eq)", amici="AMICI-dev/AMICI#3800"),
+    dict(id="sys-bio/roadrunner#1499", confirmed="fixed by merged PR sys-bio/roadrunner#1503 (2026-12-10, after 2.12.0)",
+         condition="ceiling or floor in a kinetic law or rate rule, with the assignment rules and function "
+                   "definitions it uses", amici=None),
+)
 
 
 class RefError(Exception):
@@ -156,15 +185,17 @@ def load_v1(d):
     mdf = petab1.get_measurement_df(str(d / prob["measurement_files"][0]))
     for pid, r in pdf.iterrows():
         prior = None
-        kind = text_or_none(r.get("objectivePriorType"))
-        if kind:
-            a, b = (float(v) for v in str(r["objectivePriorParameters"]).split(";"))
-            prior = (kind, a, b)
+        estimate = int(r.get("estimate", 1)) == 1
+        if text_or_none(r.get("objectivePriorType")) and estimate:
+            try:
+                prior = Prior.from_par_dict(r.to_dict(), type_="objective")
+            except ValueError as e:  # the library refuses it
+                prior = RefError(f"the petab library refuses a prior: {e}")
         spec.params[pid] = dict(
             scale=text_or_none(r.get("parameterScale")) or "lin",
             nominal=float(r["nominalValue"]),
             lower=float(r["lowerBound"]), upper=float(r["upperBound"]),
-            estimate=int(r.get("estimate", 1)) == 1,
+            estimate=estimate,
             prior=prior,
         )
     conds = {}
@@ -215,15 +246,16 @@ def load_v2(d):
         return pd.concat(frames) if frames else pd.DataFrame()
 
     for _, r in table("parameter_files").iterrows():
-        kind = text_or_none(r.get("priorDistribution"))
+        estimate = str(r["estimate"]).strip().lower() in ("true", "1", "1.0")
         prior = None
-        if kind:
-            pars = tokens(r.get("priorParameters"))
-            prior = (kind, *pars) if len(pars) == 2 else (kind, None, None)
+        if text_or_none(r.get("priorDistribution")) and estimate:
+            try:
+                prior = ParameterV2.model_validate(r.dropna().to_dict()).prior_dist
+            except (ValueError, IndexError) as e:  # IndexError: a uniform prior without its two numbers
+                prior = RefError(f"the petab library refuses a prior: {e}")
         spec.params[r["parameterId"]] = dict(
             scale="lin", nominal=float(r["nominalValue"]),
-            lower=float(r["lowerBound"]), upper=float(r["upperBound"]),
-            estimate=str(r["estimate"]).strip().lower() in ("true", "1", "1.0"), prior=prior)
+            lower=float(r["lowerBound"]), upper=float(r["upperBound"]), estimate=estimate, prior=prior)
     conds = {}
     for _, r in table("condition_files").iterrows():
         v = sympify_petab(r["targetValue"])
@@ -271,6 +303,43 @@ def load_v2(d):
 
 
 # ---------------------------------------------------------------------------------------------------- the reference
+
+
+def prior_distribution(prior):
+    """The library's distribution of a prior (v1 `Prior` or v2 distribution)."""
+    if isinstance(prior, RefError):
+        raise prior
+    return prior.distribution if isinstance(prior, Prior) else prior
+
+
+def prior_value(prior, theta, scale):
+    """The library's negative log prior at theta (on the parameter's scale): the density of the linear value."""
+    if isinstance(prior, RefError):
+        raise prior
+    if isinstance(prior, Prior):
+        return float(prior.neglogprior(theta, x_scaled=True))
+    return float(-np.log(prior.pdf(unscale(theta, scale))))
+
+
+def prior_slope(prior, theta, scale):
+    """d(negative log prior)/dtheta, exact: the density of x = unscale(theta) is the density of u = x, ln x or
+    log10 x (the distribution's log base) times |du/dx|, truncated (a constant factor inside the bounds)."""
+    dist = prior_distribution(prior)
+    x, dx = unscale(theta, scale), dlinear(theta, scale)
+    if dist.logbase is False:
+        u, du, dj = x, 1.0, 0.0
+    else:
+        lnb = math.log(dist.logbase)
+        u, du, dj = math.log(x) / lnb, 1.0 / (x * lnb), 1.0 / x  # -ln|du/dx| = ln x + ln ln b
+    if isinstance(dist, Normal):
+        g = (u - dist.loc) / dist.scale**2
+    elif isinstance(dist, Laplace):
+        g = math.copysign(1.0, u - dist.loc) / dist.scale if u != dist.loc else 0.0
+    elif isinstance(dist, Uniform):
+        g = 0.0
+    else:
+        raise HarnessLimit(f"a prior of the family {type(dist).__name__}")
+    return (g * du + dj) * dx
 
 
 def unscale(x, scale):
@@ -554,37 +623,28 @@ class Reference:
         return float(total)
 
     def prior_terms(self, theta):
-        """Each estimated parameter's objective prior as a negative log density, which the library's likelihood
-        does not hold. Priors are not judged yet: `one` stops before a problem that has one."""
-        values = self.values(theta)
+        """Each estimated parameter's objective prior as the library's negative log density, which its likelihood
+        does not hold. A prior of positive density everywhere (normal, Laplace) that the library evaluates as not
+        finite inside the bounds is the library's numerics (libpetab-python#607): the reference cannot judge it."""
         for pid, p in self.spec.params.items():
             if p["prior"] is None or not p["estimate"]:
                 continue
-            kind, a, b = p["prior"]
-            v = to_scale(values[pid], p["scale"]) if kind.startswith("parameterScale") else values[pid]
-            if kind in ("normal", "parameterScaleNormal"):
-                yield -stats.norm.logpdf(v, a, b)
-            elif kind in ("uniform", "parameterScaleUniform"):
-                yield math.log(b - a)
-            else:
-                raise HarnessLimit("an objective prior of another kind than normal or uniform")
+            t = theta[pid]
+            v = prior_value(p["prior"], t, p["scale"])
+            inside = to_scale(p["lower"], p["scale"]) <= t <= to_scale(p["upper"], p["scale"]) if (
+                p["scale"] == "lin" or p["lower"] > 0) else t <= to_scale(p["upper"], p["scale"])
+            if not math.isfinite(v) and inside and not isinstance(prior_distribution(p["prior"]), Uniform):
+                raise RefError("the petab library's prior is not finite inside the bounds (libpetab-python#607)")
+            yield v
 
     def prior_gradient(self, theta, ids):
-        """d(prior terms of `nll_of`)/dtheta: AMICI's likelihood gradient does not hold them. Priors are not
-        judged yet."""
-        values = self.values(theta)
+        """d(prior terms of `nll_of`)/dtheta (exact, `prior_slope`): AMICI's likelihood gradient does not hold
+        them."""
         g = np.zeros(len(ids))
         for j, pid in enumerate(ids):
             p = self.spec.params[pid]
-            if p["prior"] is None or not p["prior"][0].lower().endswith("normal"):
-                continue
-            kind, a, b = p["prior"]
-            v = values[pid]
-            if kind.startswith("parameterScale"):
-                g[j] = (to_scale(v, p["scale"]) - a) / b**2
-            else:
-                dv = 1.0 if p["scale"] == "lin" else v if p["scale"] == "log" else v * math.log(10.0)
-                g[j] = (v - a) / b**2 * dv
+            if p["prior"] is not None and p["estimate"]:
+                g[j] = prior_slope(p["prior"], theta[pid], p["scale"])
         return g
 
     def nll(self, theta):
@@ -644,13 +704,17 @@ def seeded_point(spec, est):
     return out
 
 
-def amici_gradients(amici_python, models, directory, work, points):
+def amici_gradients(amici_python, models, directory, work, points, routed=None):
     """AMICI's likelihood gradient on the parameter scales at each of `points` and both tolerances, from a
-    subprocess of AMICI's own environment: point name -> tolerance -> (llh, {id: d llh / d theta})."""
+    subprocess of AMICI's own environment: point name -> tolerance -> (llh, {id: d llh / d theta}). `routed`
+    (the estimated ids of a case whose simulation reference is AMICI): also its rows (point -> tolerance ->
+    (simulation, sigma)) and its central difference at the seeded point, returned as `(gradients, rows, fd)`."""
     req, out = work / "amici_request.json", work / "amici_result.json"
     out.unlink(missing_ok=True)
+    extra = {} if routed is None else dict(
+        rows=True, fd=dict(point="seeded", ids=list(routed), agree=FD_AGREE, halvings=FD_HALVINGS))
     req.write_text(json.dumps(dict(problem=str(directory / "problem.yaml"), models=str(models),
-                                   tolerances=list(AMICI_TOLERANCES), points=points, out=str(out))))
+                                   tolerances=list(AMICI_TOLERANCES), points=points, out=str(out), **extra)))
     try:
         r = subprocess.run([str(amici_python), "-I", str(ROOT / "gates" / "petab_benchmarks_amici.py"), str(req)],
                            capture_output=True, text=True, timeout=LIMIT_SECONDS)
@@ -665,8 +729,81 @@ def amici_gradients(amici_python, models, directory, work, points):
         raise RefError("AMICI failed: " + why)
     got = json.loads(out.read_text())
     AMICI_VERSIONS.add(got["version"])
-    return {name: {float(tol): (v["llh"], v["sllh"]) for tol, v in per.items()}
-            for name, per in got["points"].items()}
+    grads = {name: {float(tol): (v["llh"], v["sllh"]) for tol, v in per.items()}
+             for name, per in got["points"].items()}
+    if routed is None:
+        return grads
+    if "fd" not in got or set(got["points"]) != set(points):
+        raise RefError("AMICI failed: " + why)
+    rows = {name: {float(tol): (np.array(v["simulation"], dtype=float), np.array(v["sigma"], dtype=float))
+                   for tol, v in per.items()} for name, per in got["points"].items()}
+    return grads, rows, got["fd"]
+
+
+def rr_defects(doc):
+    """The entries of `RR_DEFECTS` whose stated condition the SBML document meets (decided on the model alone)."""
+    m = doc.getModel()
+    funcs = {f.getId(): f.getMath() for f in m.getListOfFunctionDefinitions()}
+    assigned = {r.getVariable(): r.getMath() for r in m.getListOfRules() if r.isAssignment()}
+
+    def walk(ast, seen, want):
+        if ast is None:
+            return False
+        if ast.getType() in want:
+            return True
+        name = ast.getName() if ast.isName() or ast.getType() == libsbml.AST_FUNCTION else None
+        for table in (assigned, funcs):
+            if name in table and name not in seen:
+                seen.add(name)
+                if walk(table[name], seen, want):
+                    return True
+        return any(walk(ast.getChild(i), seen, want) for i in range(ast.getNumChildren()))
+
+    eq = any(walk(e.getTrigger().getMath() if e.isSetTrigger() else None, set(), {libsbml.AST_RELATIONAL_EQ})
+             for e in m.getListOfEvents())
+    jumps = {libsbml.AST_FUNCTION_CEILING, libsbml.AST_FUNCTION_FLOOR}
+    rates = [r.getKineticLaw().getMath() for r in m.getListOfReactions() if r.isSetKineticLaw()]
+    rates += [r.getMath() for r in m.getListOfRules() if r.isRate()]
+    floor = any(walk(a, set(), jumps) for a in rates)
+    hit = {"sys-bio/roadrunner#1498": eq, "sys-bio/roadrunner#1499": floor}
+    return [d for d in RR_DEFECTS if hit[d["id"]]]
+
+
+class AmiciSimulation:
+    """The simulation reference of a routed case: AMICI's rows at 1e-12 with the library's likelihood and priors
+    (through `ref`, whose libroadrunner models are never built), and the central difference of AMICI's likelihood as
+    the guard."""
+
+    name = "AMICI"
+
+    def __init__(self, ref, rows, fd, est):
+        self.ref, self.rows, self.fd, self.est = ref, rows, fd, est
+        self.points = {}
+
+    def prior_terms(self, theta):
+        return self.ref.prior_terms(theta)
+
+    def prior_gradient(self, theta, ids):
+        return self.ref.prior_gradient(theta, ids)
+
+    def at(self, name):
+        sim, sigma = self.rows[name][AMICI_TOLERANCES[0]]
+        if not (np.all(np.isfinite(sim)) and np.all(np.isfinite(sigma))):
+            raise RefError("AMICI's simulation has values that are not finite")
+        return sim, sigma
+
+    def nll(self, theta):
+        name = next(n for n, t in self.points.items() if t == theta)
+        v = self.ref.nll_of(theta, *self.at(name))
+        if not math.isfinite(v):
+            raise RefError("the negative log-likelihood is not finite")
+        return v
+
+    def gradient(self, theta, ids):
+        assert theta == self.points["seeded"] and list(ids) == list(self.est)
+        g = np.array([self.fd["gradient"][p] for p in ids], dtype=float) + self.prior_gradient(theta, ids)
+        return g, dict(converged=self.fd["converged"], halvings=self.fd["halvings"],
+                       smallest_change=self.fd["smallest_change"])
 
 
 def distance(g, ref):
@@ -717,7 +854,8 @@ def gradient_checks(rec, ref, spec, est, core_nominal, core_at, amici_at):
     record["amici_llh_vs_reference"] = same
     record["core_nll_vs_reference_at_point"] = abs(core_nll - own) / max(abs(own), 1e-300)
     if not same <= NLL_REL:
-        rec["gradient_untested"] = ("reference inconsistent: AMICI's and libroadrunner's log-likelihood at the "
+        other = "the library's on AMICI's simulation" if getattr(ref, "name", None) == "AMICI" else "libroadrunner's"
+        rec["gradient_untested"] = (f"reference inconsistent: AMICI's and {other} log-likelihood at the "
                                     f"seeded point differ by {same:.3g} relative")
         return
     try:
@@ -953,15 +1091,33 @@ def one(pid, version, d, work, core, limit, amici):
         if differ:
             rec["checks"]["rows"] = failed_check(f"core and reference measurement rows differ: {differ}")
             return rec, kept
-        if kept["priors"]:  # until the harness has the core's new prior formulas
-            raise HarnessLimit("prior formulas pending")
         ref = Reference(spec, time.monotonic() + limit)
         est = [p for p, q in spec.params.items() if q["estimate"]]
         theta = {p: to_scale(spec.params[p]["nominal"], spec.params[p]["scale"]) for p in est}
-        sim, sigma = ref.run(theta)
-        rec["reference_seconds"] = ref.sim_seconds
-        if ref.steady_residual is not None:
-            rec["reference_steady_residual"] = ref.steady_residual
+        defects = rr_defects(ref.doc)
+        rec["simulation_reference"] = dict(reference="AMICI" if defects else "libroadrunner",
+                                           defects=[x["id"] for x in defects])
+        if defects:
+            both = [x for x in defects if x["amici"]]
+            if both:
+                raise RefError("libroadrunner 2.12 defect " + ", ".join(x["id"] for x in both) + " and AMICI's open "
+                               "defect " + ", ".join(x["amici"] for x in both) + " in the same area: neither "
+                               "reference judges it")
+            if spec.v2:
+                raise HarnessLimit("the AMICI simulation route reads PEtab v1 problems only")
+            seeded = seeded_point(spec, est)
+            t0 = time.perf_counter()
+            grads, rows, fd = amici_gradients(amici[0], amici[1] / f"{pid}_{version}", d, work,
+                                              dict(nominal=theta, seeded=seeded), routed=est)
+            rec["reference_seconds"] = time.perf_counter() - t0
+            routed = AmiciSimulation(ref, rows, fd, est)
+            routed.points = dict(nominal=theta, seeded=seeded)
+            sim, sigma = routed.at("nominal")
+        else:
+            sim, sigma = ref.run(theta)
+            rec["reference_seconds"] = ref.sim_seconds
+            if ref.steady_residual is not None:
+                rec["reference_steady_residual"] = ref.steady_residual
 
         # simulated observables, per observable and condition
         groups = {}
@@ -996,7 +1152,12 @@ def one(pid, version, d, work, core, limit, amici):
 
     # the gradient: a failure here keeps the checks made above
     def amici_at(points):
+        if defects:  # the routed case's run above
+            return grads
         return amici_gradients(amici[0], amici[1] / f"{pid}_{version}", d, work, points)
+
+    if defects:
+        ref = routed
 
     if sorted(grad["ids"]) != sorted(est):
         rec["checks"]["gradient"] = failed_check("estimated parameter sets differ")
@@ -1084,8 +1245,6 @@ def agreement(pid, v1, v2):
     missing = [k for k, v in (("v1", v1), ("v2", v2)) if v is None]
     if missing:
         return not_run("neither version ran" if len(missing) == 2 else f"the other version did not run ({missing[0]})")
-    if v1.get("priors") or v2.get("priors"):
-        return not_run("harness: prior formulas pending")
     if math.isfinite(v1["nll"]) and math.isfinite(v2["nll"]):
         nll = check_of(abs(v2["nll"] - v1["nll"]) / (NLL_REL * max(abs(v1["nll"]), 1e-300)))
     else:
@@ -1157,6 +1316,18 @@ NOTES = {
     "Chen_MSB2009": "`Chen_MSB2009`: an open upstream issue reports errors in its measurement table "
                     "(https://github.com/PEtab-dev/petab-benchmark-problems/issues/175). That is separate from any "
                     "simulation difference.",
+    "Perelson_Science1996": "`Perelson_Science1996`: open upstream items report digitised instead of raw data and "
+                            "a model fix (PEtab-dev/petab-benchmark-problems#322, PR #323). The core and the "
+                            "reference read the same pinned tables, so this does not decide its outcome.",
+    "Crauste_CellSystems2017": "`Crauste_CellSystems2017`: an open upstream issue reports an unbounded species "
+                               "(a missing death reaction; PEtab-dev/petab-benchmark-problems#183).",
+    "Elowitz_Nature2000": "`Elowitz_Nature2000`: an open upstream issue reports a huge upper bound on an estimated "
+                          "Hill coefficient (PEtab-dev/petab-benchmark-problems#342); the checks are at the nominal "
+                          "and the seeded point, not at the bounds.",
+    "Borghans_BiophysChem1997": "`Borghans_BiophysChem1997`: as `Elowitz_Nature2000` "
+                                "(PEtab-dev/petab-benchmark-problems#342).",
+    "Zheng_PNAS2012": "`Zheng_PNAS2012`: an open upstream issue reports measurements that equal the simulation "
+                      "(PEtab-dev/petab-benchmark-problems#181); the committed simulation tables are never read.",
 }
 
 
@@ -1181,6 +1352,13 @@ def document(result):
         f"{result['reference']['petab']} formulas and likelihood.",
         f"- Reference gradient: AMICI {', '.join(result['reference']['amici']) or '(not reached)'} forward sensitivities at rtol = atol = 1e-12 (and 1e-10), at the nominal "
         f"parameters shifted by uniform draws in [-0.3, 0.3] on each scale, seed {result['reference']['gradient_seed']}.",
+        "- Simulation reference routed to AMICI (ACCEPTANCE.md R-PB, owner decision 2026-12-28) for a case that "
+        "meets a confirmed libroadrunner 2.12 defect's stated condition, decided on the model: "
+        + "; ".join(f"{x['id']} ({x['condition']}; {x['confirmed']}"
+                    + (f"; AMICI's open {x['amici']} in the same area: not tested" if x["amici"] else "") + ")"
+                    for x in RR_DEFECTS) + ". Routed cases: "
+        + (", ".join(f"{r['id']} {r['version']} ({', '.join(r['simulation_reference']['defects'])})"
+                     for r in recs if r.get("simulation_reference", {}).get("defects")) or "none") + ".",
         f"- Core: commit `{result['core_commit']}`, rtol = atol = 1e-10, at the nominal parameters.",
         "- Rules and outcomes: ACCEPTANCE.md, R-PB. Result file: `gates/results/petab_benchmarks.json`.",
         "- Harness review (R-PB): the first run was made before it and is not cited; these results are a rerun "
@@ -1264,7 +1442,6 @@ def self_check():
     assert got["status"] == "passed" and got["gradient_nominal"]["note"] == "information only", got
     assert agreement("p", v1, kept(names, lambda t: dict(log10_a=0.0, b=0.0)))["status"] == "failed"
     assert agreement("p", v1, {**same, "nll": 2.0})["status"] == "failed"
-    assert agreement("p", v1, {**same, "priors": True})["reason"] == "harness: prior formulas pending"
     assert agreement("p", v1, kept(table(c="lin"), lambda t: dict(c=0.0)))["status"] == "failed"
     # the same id, v2 linear where v1 is log10: the chain rule d a / d log10 a
     lin = kept(table(a="lin", b="lin"),
@@ -1503,9 +1680,81 @@ def self_check():
     assert np.allclose(got["z"], 1.0), got
     assert np.allclose(got["A"], [0.5, 2.0]) and np.allclose(got["C"], 7.0) and np.allclose(got["w"], 3.0), got
     ref.spec = Spec()
-    ref.spec.params = {i: dict(scale="lin", nominal=1.0, estimate=e, prior=("uniform", 0.0, 4.0))
+    ref.spec.params = {i: dict(scale="lin", nominal=1.0, lower=0.0, upper=4.0, estimate=e,
+                               prior=Prior("uniform", (0.0, 4.0), bounds=(0.0, 4.0)))
                        for i, e in (("e", True), ("f", False))}
     assert list(ref.prior_terms({"e": 1.0})) == [math.log(4.0)]
+    # priors: the library's value; the exact slope against a central difference of it, inside the bounds
+    for kind, pars, scale_, lo, hi in (("normal", (1.3, 0.8), "log10", 0.05, 6.0),
+                                       ("parameterScaleNormal", (0.1, 0.4), "log10", 0.05, 6.0),
+                                       ("parameterScaleNormal", (0.1, 0.4), "log", 0.05, 6.0),
+                                       ("laplace", (1.25, 0.8), "lin", 0.05, 6.0),
+                                       ("logNormal", (0.2, 0.9), "log", 0.01, 50.0),
+                                       ("parameterScaleUniform", (-1.0, 0.5), "log10", 0.05, 6.0),
+                                       ("uniform", (0.5, 3.7), "log", 0.05, 6.0)):
+        prior = Prior(kind, pars, bounds=(lo, hi), transformation=scale_)
+        for x in (0.2, 0.7, 2.5):
+            t, h = to_scale(x, scale_), 1e-5
+            cd = (prior_value(prior, t + h, scale_) - prior_value(prior, t - h, scale_)) / (2 * h)
+            if not math.isfinite(cd):  # outside a uniform prior's interval
+                continue
+            assert math.isclose(prior_slope(prior, t, scale_), cd, rel_tol=1e-6, abs_tol=1e-8), (kind, scale_, x)
+    lib = ParameterV2.model_validate(dict(parameterId="q", lowerBound="-2", upperBound="3", nominalValue="0",
+                                          estimate="true", priorDistribution="normal", priorParameters="0.5;2"))
+    v2p = lib.prior_dist
+    assert math.isclose(prior_value(v2p, 1.0, "lin"), -math.log(v2p.pdf(1.0))) and \
+        math.isclose(prior_slope(v2p, 1.0, "lin"), (1.0 - 0.5) / 4.0)
+    # petab-benchmark-problems#17: the library's log-normal likelihood holds the 1/y term (y ln 10 on log10)
+    y_, h_, s_ = 2.0, 1.5, 0.3
+    for scale_, b in (("log10", 10.0), ("log", math.e)):
+        want = (-0.5 * math.log(2 * math.pi * s_**2) - 0.5 * ((math.log(y_, b) - math.log(h_, b)) / s_) ** 2
+                - math.log(y_ * math.log(b)))
+        assert math.isclose(llh_v1(y_, h_, scale_, "normal", s_), want, rel_tol=1e-14), scale_
+    assert math.isclose(llh_v2(y_, h_, "lin", "log-normal", s_), llh_v1(y_, h_, "log", "normal", s_), rel_tol=1e-14)
+
+    # the routing: each defect's condition on invented models, decided on the model alone
+    def model(body):
+        return libsbml.readSBMLFromString(
+            '<?xml version="1.0"?><sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" '
+            f'version="2"><model>{body}</model></sbml>')
+
+    mml = 'xmlns="http://www.w3.org/1998/Math/MathML"'
+    time_ = '<csymbol definitionURL="http://www.sbml.org/sbml/symbols/time">t</csymbol>'
+    event = (f'<listOfEvents><event useValuesFromTriggerTime="true"><trigger initialValue="true" persistent="true">'
+             f'<math {mml}><apply><{{}}/>{time_}<cn>1</cn></apply></math></trigger></event></listOfEvents>')
+    params = '<listOfParameters><parameter id="x" value="1" constant="false"/><parameter id="w" constant="false"/>' \
+             '</listOfParameters>'
+    jump = (f'<listOfFunctionDefinitions><functionDefinition id="f"><math {mml}><lambda><bvar><ci>a</ci></bvar>'
+            f'<apply><floor/><ci>a</ci></apply></lambda></math></functionDefinition></listOfFunctionDefinitions>'
+            + params +
+            f'<listOfRules><assignmentRule variable="w"><math {mml}><apply><ci>f</ci><ci>x</ci></apply></math>'
+            f'</assignmentRule><rateRule variable="x"><math {mml}><apply><minus/><ci>w</ci></apply></math>'
+            '</rateRule></listOfRules>')
+    ids = lambda doc: [x["id"] for x in rr_defects(doc)]
+    assert ids(model(params + event.format("eq"))) == ["sys-bio/roadrunner#1498"]
+    assert ids(model(params + event.format("geq"))) == []
+    assert ids(model(jump)) == ["sys-bio/roadrunner#1499"]
+    assert ids(model(jump.replace("<floor/>", "<abs/>"))) == []
+    assert ids(model(jump.replace('variable="x"><math', 'variable="x"><math').replace("<ci>w</ci>", "<cn>1</cn>"))) \
+        == [], "an assignment rule no rate uses"
+    # a routed case's gradient: the library's likelihood on AMICI's rows, AMICI's central difference as the guard
+    spec = Spec()
+    spec.params = {i: dict(scale="lin", nominal=0.9, lower=0.0, upper=1.0, estimate=True, prior=None) for i in "ab"}
+
+    class Lib(Fake):
+        def nll_of(self, theta, sim, sigma):
+            return Fake().nll(theta)
+
+    pts = dict(nominal=dict(a=0.9, b=0.9), seeded=seeded_point(spec, ["a", "b"]))
+    rows = {n: {AMICI_TOLERANCES[0]: (np.zeros(1), np.ones(1))} for n in pts}
+    for fd_scale, untested in ((1.0, False), (1.01, True)):
+        fd = dict(gradient={i: (v - 1.0) * fd_scale for i, v in pts["seeded"].items()}, converged=True, halvings=2,
+                  smallest_change=0.0)
+        routed = AmiciSimulation(Lib(), rows, fd, ["a", "b"])
+        routed.points = pts
+        rec = dict(checks={})
+        gradient_checks(rec, routed, spec, ["a", "b"], {"a": -0.1, "b": -0.1}, core_at, fake_amici())
+        assert ("gradient_untested" in rec) == untested and (untested or rec["checks"]["gradient"]["passed"]), rec
     print("self-check ok")
 
 
@@ -1557,7 +1806,13 @@ def main():
                            rtol=REF_TOL, atol=REF_TOL, amici=sorted(AMICI_VERSIONS),
                            amici_tolerances=list(AMICI_TOLERANCES), gradient_seed=GRADIENT_SEED,
                            gradient_shift=GRADIENT_SHIFT),
-            core=dict(rtol=CORE_TOL, atol=CORE_TOL), counts=counts, problems=records, v1_v2=pairs)
+            core=dict(rtol=CORE_TOL, atol=CORE_TOL), counts=counts,
+            counts_by_version={v: {k: sum(r["outcome"] == k and r["version"] == v for r in records)
+                                   for k in ("verified", "differs", "not tested")} for v in ("v1", "v2")},
+            rr_defects=list(RR_DEFECTS),
+            routed=[dict(id=r["id"], version=r["version"], defects=r["simulation_reference"]["defects"])
+                    for r in records if r.get("simulation_reference", {}).get("defects")],
+            problems=records, v1_v2=pairs)
         text = json.dumps(finite(result), indent=1) + "\n"
         doc = document(result)
         for t in (text, doc):
