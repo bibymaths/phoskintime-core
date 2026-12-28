@@ -178,13 +178,13 @@ impl PyProblem {
     /// A row is `-inf` where a value is not finite, where it is outside the bounds (unless `bounds=False`), where
     /// a simulation fails or where the value is not finite; the other rows are unaffected. The rows run in batches
     /// of `lanes` (1, 2, 4, 8; 0, the default: batches of 8 when every thread gets one, the rest one by one,
-    /// `pktcore::density::AUTO_LANES`) on `threads` threads (0: every core). With `step_control
-    /// ="per_lane"` (the default) every row is `evaluate` of that row alone, bit for bit, for any lanes and threads;
-    /// `"shared"` gives a batch one step size (a row then depends on its batch). `progress(done, total)` is called
+    /// `pktcore::density::AUTO_LANES`) on `threads` threads (0: every core). `step_control="shared"` (the default) gives
+    /// a batch one step size (a row then depends on its batch; with `lanes=0` the batches depend on the thread
+    /// count); with `"per_lane"` every row is `evaluate` of that row alone, bit for bit, for any lanes and threads. `progress(done, total)` is called
     /// after each batch (from the threads, one at a time, `done` increasing), `cancel()` before each: a true value
     /// raises `phoskintime_core.Cancelled`; an exception of either is raised. The GIL is released meanwhile. For
     /// zeus: `EnsembleSampler(..., log_density_function, vectorize=True)` with `lambda xs: problem.log_density(xs)`.
-    #[pyo3(signature = (xs, *, value="nll", bounds=true, threads=0, lanes=0, step_control="per_lane", progress=None,
+    #[pyo3(signature = (xs, *, value="nll", bounds=true, threads=0, lanes=0, step_control="shared", progress=None,
                         cancel=None, rtol=None, atol=None, method=None, max_steps=None, newton_tol=None))]
     #[allow(clippy::too_many_arguments)]
     fn log_density<'py>(

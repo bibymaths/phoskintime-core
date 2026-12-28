@@ -16,7 +16,7 @@
 //! fails took lane 0's error as its set alone gives it), the one-lane hashes checked equal to the code before it
 //! (e79f747); `four_lanes_are_their_sets_alone` checks the 4-lane runs lane by lane.
 use pkt_sim::integrate::rk::{Controller, Method};
-use pkt_sim::solver::{Compiled, SimOptions};
+use pkt_sim::solver::{Compiled, SimOptions, StepControl};
 
 const GOLDEN_MODEL: &str = r#"{"format":"phoskintime-core-model/1","id":"golden","source":{"sbml_sha256":"0"},
 "constants":[{"id":"kx","value":1.3},{"id":"dx","value":0.2},{"id":"ka","value":0.8},{"id":"vm","value":1.7},
@@ -108,7 +108,7 @@ fn times() -> Vec<f64> {
 /// old and fresh factors); loose tolerances (long steps, the contraction-rate test); constant steps (the exact
 /// solve keeps its factors).
 fn option_sets(method: Method) -> Vec<(&'static str, SimOptions)> {
-    let base = SimOptions { rtol: 1e-8, atol: 1e-10, method, max_steps: 20_000, ..Default::default() };
+    let base = SimOptions { rtol: 1e-8, atol: 1e-10, method, max_steps: 20_000, step_control: StepControl::PerLane, ..Default::default() };
     vec![
         ("default", base.clone()),
         ("newton_max 1", SimOptions { newton_max: 1, ..base.clone() }),

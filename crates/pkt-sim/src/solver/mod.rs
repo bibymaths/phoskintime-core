@@ -73,9 +73,9 @@ pub struct SimOptions {
     pub legacy_sdirk4: bool,
     /// Start from a pre-equilibrated state (PEtab's `preequilibrationConditionId`); see [`PreEquilibration`].
     pub preequilibration: Option<PreEquilibration>,
-    /// Step control of a batch of independent sets (W > 1, no step recording): each lane its own (default; every
-    /// lane is bit for bit its set alone) or one step size for all lanes (the batch's worst lane; the earlier
-    /// behaviour, kept as an option). One-lane runs and recorded runs are the same either way.
+    /// Step control of a batch of independent sets (W > 1, no step recording): one step size for all lanes (default;
+    /// the batch's worst lane) or each lane its own (an option; every lane is bit for bit its set alone). One-lane
+    /// runs and recorded runs are the same either way.
     pub step_control: StepControl,
     /// How a steady-state start whose initial assignments set constants is settled (default: the fixed point
     /// iteration; see [`crate::steady::RestSettle`]).
@@ -86,9 +86,10 @@ pub struct SimOptions {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum StepControl {
     /// Each lane has its own time, step size, error test, step history, stops, Newton convergence and factors.
-    #[default]
     PerLane,
-    /// One step size for the batch, chosen by its worst lane: a set's error depends on its companions.
+    /// One step size for the batch, chosen by its worst lane: a set's error depends on its companions (the default,
+    /// owner decision 2026-12-28).
+    #[default]
     Shared,
 }
 
@@ -143,7 +144,7 @@ impl Default for SimOptions {
             controller: crate::rk::Controller::default(),
             legacy_sdirk4: false,
             preequilibration: None,
-            step_control: StepControl::PerLane,
+            step_control: StepControl::Shared,
             rest_settle: crate::steady::RestSettle::Newton,
         }
     }

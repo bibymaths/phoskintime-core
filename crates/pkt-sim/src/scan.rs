@@ -5,8 +5,8 @@
 //! constants. Samples are grouped into batches of `W` in their order; a last, partial batch is filled with copies
 //! of its first sample (a copy has the same error as its source, so the shared step control is that of the batch
 //! without it), and the copies' results are dropped. The grouping does not depend on the number of threads, so
-//! the result does not either. With per-lane step control (`SimOptions::step_control`, the default) every lane is
-//! bit for bit its sample run alone (one lane), whatever its batch; with shared control the lanes of a batch share
+//! the result does not either. With per-lane step control (`SimOptions::step_control`, an option) every lane is
+//! bit for bit its sample run alone (one lane), whatever its batch; with shared control (the default) the lanes of a batch share
 //! one step size: a sample's values are those of its batch, bit for bit, and within the solver tolerance of the
 //! sample run alone (another `W` or sample order gives other batches).
 //!

@@ -339,6 +339,15 @@ earlier measurement stays on record.
   - Then rerun: G1 (conformance, default start, steady_state_all: batched results change) and G5 (every part), on
     the new binary; their earlier result files stay as recorded and are superseded.
 
+- 2026-12-28, **owner decision**: the default step control of a batch is **shared** again (one step size for all
+  lanes; `StepControl::Shared`, `step_control="shared"` in `pktcore-run`, `Model.simulate`, `Model.simulate_batch`,
+  `Model.scan`, `Problem.log_density` and the wasm scan). Per-lane step control stays an option with the same bits. It
+  replaces "per-lane stays the default" (2026-12-28) and the `step_control="per_lane"` default of the B1 signature
+  below: G1 default start failed with the per-lane default (kinase_complex 3 of 101 draws, two_site_groups 1).
+  Checks that need a set's own bits (B1 E `per_lane`, B3 E and G5 per-lane, B7 E, B8 E2, B9 E2) pass
+  `step_control="per_lane"` explicitly; no check and no tolerance changes. G1 default start is rerun; G5 `batch`
+  compares batches with sets alone, so under the shared default its finding of 2026-12-27 stands.
+
 ## R — replacement of the sbmlsim family and the rest of PhosKinTime (owner decision 2026-12-27)
 
 Scope and items: `docs/PHOSKINTIME_REPLACEMENT.md`. Written before any code of these items and before any

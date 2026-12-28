@@ -227,7 +227,9 @@ def _cases() -> list[tuple[str, dict, list[dict]]]:
 def test_same_bits_as_the_rust_path(cli, tmp_path, name, doc, cases, lanes):
     (tmp_path / "m.json").write_text(json.dumps(doc))
     job = tmp_path / "job.json"
-    job.write_text(json.dumps({"model": str(tmp_path / "m.json"), "lanes": lanes, "cases": cases}))
+    # per-lane batches: every case of the job is that case alone, which ``Model.simulate`` runs
+    job.write_text(json.dumps({"model": str(tmp_path / "m.json"), "lanes": lanes, "step_control": "per_lane",
+                               "cases": cases}))
     out = run_json(cli, "run", job)
     m = Model.from_json(json.dumps(doc))
     results = {r["name"]: r for r in out["results"]}
@@ -285,8 +287,10 @@ def test_defaults_are_the_cli_defaults(cli, tmp_path):
     name, doc, cases = next(c for c in _cases() if c[0] == "chain")
     (tmp_path / "m.json").write_text(json.dumps(doc))
     job = tmp_path / "job.json"
-    job.write_text(json.dumps({"model": str(tmp_path / "m.json"), "cases": cases}))
+    # one lane: a set alone (the default step control of a batch is shared)
+    job.write_text(json.dumps({"model": str(tmp_path / "m.json"), "lanes": 1, "cases": cases}))
     out = run_json(cli, "run", job)
+    assert out["step_control"] == "shared"
     results = {r["name"]: r for r in out["results"]}
     m = Model.from_json(json.dumps(doc))
     named = {"method": out["method"].lower(), "rtol": out["rtol"], "atol": out["atol"]}
@@ -374,7 +378,7 @@ def test_batch_per_lane_is_each_set_alone(chain, with_y0, method):
         for lanes in (1, 2, 4, 8):
             for threads in (1, 2, 8):
                 r = chain.simulate_batch(TIMES, [sets[k] for k in order], y0s=None if y0s is None else y0s[order],
-                                         lanes=lanes, threads=threads, **kw)
+                                         lanes=lanes, threads=threads, step_control="per_lane", **kw)
                 _check(r, want, (n, len(TIMES), len(SELECT)))
 
 
@@ -391,13 +395,15 @@ def test_batch_failing_sets(chain):
         assert any(failed) and not all(failed)
         for lanes in (1, 2, 4, 8):
             for threads in (1, 8):
-                r = chain.simulate_batch(TIMES, sets, y0s=start, lanes=lanes, threads=threads, **kw)
+                r = chain.simulate_batch(TIMES, sets, y0s=start, lanes=lanes, threads=threads, step_control="per_lane",
+                                         **kw)
                 _check(r, alone, (10, len(TIMES), len(SELECT)))
     bad = [sets[k] for k in (1, 2, 3, 6, 9)]
     alone = _alone(chain, bad, **kw)
     assert all(alone[1])
     for lanes in (1, 2, 4, 8):
-        _check(chain.simulate_batch(TIMES, bad, lanes=lanes, **kw), alone, (5, len(TIMES), len(SELECT)))
+        _check(chain.simulate_batch(TIMES, bad, lanes=lanes, step_control="per_lane", **kw), alone,
+               (5, len(TIMES), len(SELECT)))
 
 
 @pytest.mark.parametrize("lanes", [1, 2, 4, 8])
@@ -524,7 +530,7 @@ def test_batch_lane_widths_every_method(name):
             # an explicit method may run out of steps on further sets
             assert all(alone[1][k] and "steady state" in alone[1][k] for k in (2, 5, 10)), (method, alone[1])
         for lanes in (1, 2, 4, 8):
-            values, errors = m.simulate_batch(TIMES, sets, lanes=lanes, **kw)
+            values, errors = m.simulate_batch(TIMES, sets, lanes=lanes, step_control="per_lane", **kw)
             assert errors == alone[1], (method, lanes)
             for k, want in enumerate(alone[0]):
                 got = np.isnan(values[k]).all() if want is None else hexes(values[k]) == want

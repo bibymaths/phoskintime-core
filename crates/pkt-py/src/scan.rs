@@ -168,15 +168,15 @@ impl PyModel {
     /// fail (NaN values left out; linear between order statistics).
     ///
     /// Samples run in batches of `lanes` (1, 2, 4, 8; 0: 4), in their order, samples with the same change schedule
-    /// together; batches on `threads` threads (0: every core). With `step_control="per_lane"` (the default) every
-    /// sample's values and error are those of `Model.simulate` of it alone (its constants, its merged changes),
-    /// bit for bit, for any lanes and threads; `"shared"` gives a batch one step size. `progress(done, total)`
+    /// together; batches on `threads` threads (0: every core). `step_control="shared"` (the default) gives a batch one
+    /// step size; with `"per_lane"` every sample's values and error are those of `Model.simulate` of it alone (its
+    /// constants, its merged changes), bit for bit, for any lanes and threads. `progress(done, total)`
     /// is called after each batch (one call at a time, `done` increasing to n_samples), `cancel()` before each:
     /// a true value raises `phoskintime_core.Cancelled` and nothing is returned; an exception of either is
     /// raised. Solver settings default as in `simulate`. The GIL is released meanwhile.
     #[pyo3(signature = (samples, names, times, *, constants=None, changes=Vec::new(), sample_changes=None,
                         selections=None, keep=None, t0=0.0, lanes=0, threads=0, reductions=Vec::new(),
-                        pooled=Vec::new(), keep_trajectories=true, quantiles=None, step_control="per_lane",
+                        pooled=Vec::new(), keep_trajectories=true, quantiles=None, step_control="shared",
                         rtol=None, atol=None, method=None, max_steps=None, progress=None, cancel=None))]
     #[allow(clippy::too_many_arguments)]
     fn scan<'py>(

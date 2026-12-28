@@ -105,10 +105,15 @@ fn check_every_width_and_thread_count(p: &Problem, xs: &[Vec<f64>], sim: &SimOpt
     want.iter().filter(|v| **v == f64::NEG_INFINITY).count()
 }
 
+/// The fit's simulation with per-lane step control (an option), under which a value is its point's alone.
+fn per_lane() -> SimOptions {
+    SimOptions { step_control: StepControl::PerLane, ..pkt_fit::fit::FitOptions::default().sim }
+}
+
 #[test]
 fn every_point_is_its_evaluation_alone() {
     for m in [Method::KenCarp5, Method::Sdirk4, Method::Tsit5, Method::Bdf] {
-        let sim = SimOptions { method: m, rtol: 1e-8, atol: 1e-10, ..Default::default() };
+        let sim = SimOptions { method: m, rtol: 1e-8, atol: 1e-10, step_control: StepControl::PerLane, ..Default::default() };
         let p = pre();
         let (lo, hi) = p.bounds();
         // a box well inside the bounds (ln 0.05 .. ln 5): every point simulates
@@ -124,7 +129,7 @@ fn every_point_is_its_evaluation_alone() {
 
 #[test]
 fn a_failing_point_is_minus_infinity_and_leaves_the_others() {
-    let sim = SimOptions { max_steps: 20_000, ..pkt_fit::fit::FitOptions::default().sim };
+    let sim = SimOptions { max_steps: 20_000, ..per_lane() };
     let p = blowup();
     // k1 in [0.05, 1.2]: c_bad fails above 0.5
     let xs = points(&[0.05, -0.5], &[1.2, 0.5], 11);
@@ -141,7 +146,7 @@ fn a_failing_point_is_minus_infinity_and_leaves_the_others() {
 #[test]
 fn outside_the_bounds_and_not_finite_are_minus_infinity() {
     let p = blowup();
-    let sim = pkt_fit::fit::FitOptions::default().sim;
+    let sim = per_lane();
     let xs = vec![vec![0.2, 0.0], vec![0.0, 0.0], vec![0.2, 1.5], vec![f64::NAN, 0.0], vec![0.2, f64::INFINITY], vec![0.3, -0.1]];
     for lanes in [1, 2, 4] {
         let o = DensityOptions { sim: sim.clone(), lanes, threads: 2, ..Default::default() };
@@ -170,7 +175,7 @@ fn outside_the_bounds_and_not_finite_are_minus_infinity() {
 #[test]
 fn the_value_cost_is_minus_the_least_squares_cost() {
     let p = pre();
-    let sim = pkt_fit::fit::FitOptions::default().sim;
+    let sim = per_lane();
     let xs = points(&[0.1f64.ln(), 0.1f64.ln()], &[3.0f64.ln(), 3.0f64.ln()], 6);
     let o = DensityOptions { sim: sim.clone(), lanes: 4, threads: 2, value: DensityValue::Cost, ..Default::default() };
     let got = log_density(&p, &xs, &o).unwrap();
@@ -217,7 +222,7 @@ impl DensityHook for Seen {
 #[test]
 fn progress_counts_up_and_cancel_returns_nothing() {
     let p = pre();
-    let sim = pkt_fit::fit::FitOptions::default().sim;
+    let sim = per_lane();
     let xs = points(&[0.1f64.ln(), 0.1f64.ln()], &[3.0f64.ln(), 3.0f64.ln()], 10);
     for threads in [1, 3] {
         let hook = Seen { calls: Mutex::new(vec![]), stop_after: usize::MAX, asked: AtomicUsize::new(0) };

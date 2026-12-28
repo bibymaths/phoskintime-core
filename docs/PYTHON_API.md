@@ -325,7 +325,7 @@ Defined in `crates/pkt-py/src/model.rs`.
 fn simulate<'py>(&self, py: Python<'py>, times: Real1, constants: Option<Values>, changes: Vec<Change>, y0: Option<Real1>, selections: Option<Vec<String>>, t0: f64, rtol: Option<f64>, atol: Option<f64>, method: Option<String>, max_steps: Option<usize>, step_control: &str) -> PyResult<Bound<'py, PyArray2<f64>>>
 ```
 
-Python signature: `(times, *, constants=None, changes=Vec::new(), y0=None, selections=None, t0=0.0, rtol=None, atol=None, method=None, max_steps=None, step_control="per_lane")`
+Python signature: `(times, *, constants=None, changes=Vec::new(), y0=None, selections=None, t0=0.0, rtol=None, atol=None, method=None, max_steps=None, step_control="shared")`
 
 The selections at `times` (sorted, not before `t0`), `(len(times), len(selections))`; selections default to the states (also constants, assignments, reactions, `time`; rates come from `rhs`).
 
@@ -337,7 +337,7 @@ Defined in `crates/pkt-py/src/model.rs`.
 fn simulate_batch<'py>(&self, py: Python<'py>, times: Real1, constant_sets: ConstantSets, changes: Vec<Change>, y0s: Option<Real2>, selections: Option<Vec<String>>, t0: f64, lanes: usize, step_control: &str, threads: usize, rtol: Option<f64>, atol: Option<f64>, method: Option<String>, max_steps: Option<usize>) -> PyResult<(Bound<'py, PyArray3<f64>>, Vec<Option<String>>)>
 ```
 
-Python signature: `(times, constant_sets, *, changes=Vec::new(), y0s=None, selections=None, t0=0.0, lanes=4, step_control="per_lane", threads=0, rtol=None, atol=None, method=None, max_steps=None)`
+Python signature: `(times, constant_sets, *, changes=Vec::new(), y0s=None, selections=None, t0=0.0, lanes=4, step_control="shared", threads=0, rtol=None, atol=None, method=None, max_steps=None)`
 
 `simulate` of many sets: `(values, errors)`, values `(n_sets, len(times), len(selections))` and per set None or why its solve failed (its values NaN).
 
@@ -487,7 +487,7 @@ Defined in `crates/pkt-py/src/laplace.rs`.
 fn log_density<'py>(&self, py: Python<'py>, xs: Real2, value: &str, bounds: bool, threads: usize, lanes: usize, step_control: &str, progress: Option<Py<PyAny>>, cancel: Option<Py<PyAny>>, rtol: Option<f64>, atol: Option<f64>, method: Option<String>, max_steps: Option<usize>, newton_tol: Option<f64>) -> PyResult<Bound<'py, PyArray1<f64>>>
 ```
 
-Python signature: `(xs, *, value="nll", bounds=true, threads=0, lanes=0, step_control="per_lane", progress=None, cancel=None, rtol=None, atol=None, method=None, max_steps=None, newton_tol=None)`
+Python signature: `(xs, *, value="nll", bounds=true, threads=0, lanes=0, step_control="shared", progress=None, cancel=None, rtol=None, atol=None, method=None, max_steps=None, newton_tol=None)`
 
 The log density of the posterior at every row of `xs` (`(n, n_x)`, on the parameter scales): an array of n (`pktcore::density`).
 
