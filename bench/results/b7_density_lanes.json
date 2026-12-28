@@ -1,0 +1,124 @@
+{
+ "what": "Problem.log_density wall time by lane width",
+ "jit": true,
+ "machine": {
+  "host": "erekose",
+  "cpus": 96,
+  "load": [
+   1.41552734375,
+   1.39599609375,
+   1.15625
+  ],
+  "affinity": 1
+ },
+ "rows": [
+  {
+   "dataset": "k1s10",
+   "threads": 1,
+   "lanes": 1,
+   "points": 256,
+   "median_s": 0.24921327410265803,
+   "min_s": 0.2484799490775913,
+   "max_s": 0.2500145249068737
+  },
+  {
+   "dataset": "k1s10",
+   "threads": 1,
+   "lanes": 2,
+   "points": 256,
+   "median_s": 0.4127378291450441,
+   "min_s": 0.4107670329976827,
+   "max_s": 0.4132420439273119
+  },
+  {
+   "dataset": "k1s10",
+   "threads": 1,
+   "lanes": 4,
+   "points": 256,
+   "median_s": 0.2846997929736972,
+   "min_s": 0.2845026832073927,
+   "max_s": 0.285878072027117
+  },
+  {
+   "dataset": "k1s10",
+   "threads": 1,
+   "lanes": 8,
+   "points": 256,
+   "median_s": 0.23794030910357833,
+   "min_s": 0.23783895885571837,
+   "max_s": 0.2382825210224837
+  },
+  {
+   "dataset": "tgfb_net_small_k1",
+   "threads": 1,
+   "lanes": 1,
+   "points": 256,
+   "median_s": 0.8209691781084985,
+   "min_s": 0.8203972750343382,
+   "max_s": 0.8222295609302819
+  },
+  {
+   "dataset": "tgfb_net_small_k1",
+   "threads": 1,
+   "lanes": 2,
+   "points": 256,
+   "median_s": 1.3043198210652918,
+   "min_s": 1.303338770987466,
+   "max_s": 1.3048099500592798
+  },
+  {
+   "dataset": "tgfb_net_small_k1",
+   "threads": 1,
+   "lanes": 4,
+   "points": 256,
+   "median_s": 0.9256273701321334,
+   "min_s": 0.9240243551321328,
+   "max_s": 0.9258727498818189
+  },
+  {
+   "dataset": "tgfb_net_small_k1",
+   "threads": 1,
+   "lanes": 8,
+   "points": 256,
+   "median_s": 0.7582717039622366,
+   "min_s": 0.7571432979311794,
+   "max_s": 0.7601772148627788
+  },
+  {
+   "dataset": "tgfb_net_small_tf",
+   "threads": 1,
+   "lanes": 1,
+   "points": 256,
+   "median_s": 0.5417123988736421,
+   "min_s": 0.5409231600351632,
+   "max_s": 0.5423615057952702
+  },
+  {
+   "dataset": "tgfb_net_small_tf",
+   "threads": 1,
+   "lanes": 2,
+   "points": 256,
+   "median_s": 1.1251365889329463,
+   "min_s": 1.1241134409792721,
+   "max_s": 1.1256398831028491
+  },
+  {
+   "dataset": "tgfb_net_small_tf",
+   "threads": 1,
+   "lanes": 4,
+   "points": 256,
+   "median_s": 0.684265075949952,
+   "min_s": 0.6830514310859144,
+   "max_s": 0.6851318108383566
+  },
+  {
+   "dataset": "tgfb_net_small_tf",
+   "threads": 1,
+   "lanes": 8,
+   "points": 256,
+   "median_s": 0.4883396460209042,
+   "min_s": 0.4880387419834733,
+   "max_s": 0.4887947291135788
+  }
+ ]
+}

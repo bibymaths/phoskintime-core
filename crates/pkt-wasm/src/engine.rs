@@ -6,6 +6,10 @@
 //! "constant"}, "cases": [{"name": s, "constants": {id: v}, "changes": [[t, {id: v}], ...], "times": [...],
 //! "selections": [id, ...]}]}`
 //!
+//! `"portable": true|false` (optional) forces the portable tape kernels on or off for this and later requests (the
+//! kernels' process-wide switch, `pkt_kernels::lanes::force_portable`; for measuring a SIMD kernel against the
+//! portable one at the same width; left out, the switch stays as it is, which by default is the automatic choice).
+//!
 //! Everything but `cases`, and in a case `times` and `selections`, is optional. `lanes` defaults to 2 (the width of
 //! the simd128 kernels), `method` to sdirk4, `rtol` to 1e-8, `atol` to 1e-10. Cases with the same times, change
 //! times and selections share a batch of lanes (a batch of constant sets); a lane past the last case of a batch
@@ -65,6 +69,10 @@ impl Engine {
             _ => return Err("lanes must be 1, 2, 4, 8, 16 or 32".into()),
         };
         let lanes = lanes as usize;
+        match req.get("portable") {
+            None | Some(Value::Null) => {}
+            Some(v) => pkt_kernels::lanes::force_portable(v.as_bool().ok_or("portable must be true or false")?),
+        }
         let method = match req["method"].as_str() {
             None => Method::Sdirk4,
             Some(n) => Method::from_name(n).ok_or_else(|| format!("unknown method {n:?}"))?,

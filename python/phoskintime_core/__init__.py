@@ -21,11 +21,11 @@ def native_available() -> bool:
 
 
 def __getattr__(name: str):
-    if name == "Cancelled":
-        from ._core import Cancelled  # noqa: PLC0415
+    if name in ("Cancelled", "Model"):
+        from . import _core  # noqa: PLC0415
 
-        return Cancelled
-    if name in ("backend", "_core"):
+        return getattr(_core, name)
+    if name in ("backend", "report", "_core"):
         import importlib  # noqa: PLC0415
 
         return importlib.import_module(f"{__name__}.{name}")
