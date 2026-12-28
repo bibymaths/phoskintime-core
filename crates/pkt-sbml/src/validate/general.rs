@@ -23,8 +23,8 @@ pub const RULES: &[u32] = &[
     20408, 20410, 20411, 20412, 20501, 20502, 20503, 20504, 20505, 20506, 20510, 20601, 20602, 20603, 20604, 20605,
     20606, 20607, 20609, 20610, 20611, 20612, 20613, 20614, 20615, 20617, 20705, 20801, 20802, 20803, 20804, 20806,
     20901, 20902, 20903, 20904, 20906, 20907, 20911, 20912, 21001, 21007, 21101, 21107, 21111, 21113, 21121, 21124,
-    21125, 21126, 21130, 21131, 21152, 21173, 21201, 21202, 21203, 21204, 21206, 21207, 21209, 21210, 21211, 21212,
-    21213, 21231, 99106, 99129, 99131, 99206, 99301, 99302, 99304,
+    21125, 21126, 21130, 21131, 21173, 21201, 21202, 21203, 21204, 21206, 21207, 21209, 21210, 21211, 21212,
+    21213, 21231, 99106, 99129, 99131, 99301, 99302, 99304,
 ];
 
 fn flag(e: &El, k: &str, default: bool) -> bool {
@@ -891,9 +891,8 @@ fn events(d: &Doc, log: &mut Log) {
                     log.add(21204, at, format!("the time units '{u}' of an event are not a variant of time"));
                 }
             }
-            if l2v(d, 3) && l > 1 {
-                log.add(99206, at, "an event has time units");
-            }
+            // (99206, timeUnits from Level 2 Version 3 on, is never logged from a document: libSBML reads the
+            // attribute only before Level 2 Version 3 and refuses it while reading after, 10103 / 21225)
         }
         if l2v(d, 4) && l > 1 && !flag(&e.el, "useValuesFromTriggerTime", true) && e.delay.is_none() {
             log.add(21206, at, "an event uses values from its execution time but has no delay");

@@ -53,12 +53,22 @@ SEVERITY = {0: "info", 1: "warning", 2: "error", 3: "fatal"}
 
 #: ids the reference logs only for what the gate does not judge, or never under their own id
 _PKG = "only for SBML Level 3 package namespaces or elements (documents with a package are not judged)"
+# SBase::checkXHTML logs these only when the log already holds the critical XML error 1023 (an XML declaration
+# inside the notes or message) or 1006 (a DOCTYPE there); SBMLReader::readInternal then finds the stream in error and
+# sortReportedErrors removes every non-critical error, these included (seen on invented documents, tests/fixtures)
+_XML_FIRST = ("logged only after the critical XML error 1023 / 1006, which makes the reader remove every "
+              "non-critical error (sortReportedErrors)")
 NOT_LOGGED_HERE = {99950: "only when a registered callback interrupts reading (the reference registers none)",
                    20109: _PKG, 99102: _PKG, 99109: _PKG, 99994: _PKG, 99995: _PKG,
                    99502: "logged as 10501 (libSBML's SBMLError renames it)",
                    99503: "logged as 10501 (libSBML's SBMLError renames it)",
                    99504: "logged as 10501 (libSBML's SBMLError renames it)",
-                   99999: "the upper bound of libSBML's own codes, not a rule"}
+                   99999: "the upper bound of libSBML's own codes, not a rule",
+                   99206: "Event reads timeUnits only before Level 2 Version 3, where the rule does not apply; after, "
+                          "the attribute is refused while reading (10103 / 21225) and isSetTimeUnits stays false",
+                   21152: "Reaction reads fast only in Level 3 Version 1, the rule is Level 3 Version 2's; there the "
+                          "attribute is refused while reading (21110) and isSetFast stays false",
+                   **{i: _XML_FIRST for i in (10802, 10803, 21004, 21005)}}
 
 
 def never_logged() -> dict[int, str]:

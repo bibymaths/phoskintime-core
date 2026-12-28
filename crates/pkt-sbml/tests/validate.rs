@@ -35,9 +35,7 @@ fn fixtures_report_their_rule() {
     }
     assert!(n > 0);
     // at least one broken document per implemented rule of Level 3 Version 2
-    // (rules libSBML raises while reading a Level 3 Version 2 document come with the read-time checks)
-    let read_time = [20306, 20614, 20804, 20907, 21007, 21130, 21201, 21209, 21210, 21213, 21231];
-    let missing: Vec<u32> = implemented(3, 2).into_iter().filter(|r| !covered.contains(r) && !read_time.contains(r)).collect();
+    let missing: Vec<u32> = implemented(3, 2).into_iter().filter(|r| !covered.contains(r)).collect();
     assert!(missing.is_empty(), "rules without a fixture: {missing:?}");
 }
 
@@ -51,7 +49,7 @@ fn options_from_json() {
 
 #[test]
 fn json_shape() {
-    let doc = r#"<?xml version="1.0"?><sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"><model id="m"><listOfParameters><parameter id="k" units="dimensionless" constant="true"/></listOfParameters></model></sbml>"#;
+    let doc = r#"<?xml version="1.0" encoding="UTF-8"?><sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"><model id="m"><listOfParameters><parameter id="k" units="dimensionless" constant="true"/></listOfParameters></model></sbml>"#;
     let issues = validate(doc, &Options::default());
     assert_eq!(issues.len(), 1);
     assert_eq!(issues[0].id, 80702);
