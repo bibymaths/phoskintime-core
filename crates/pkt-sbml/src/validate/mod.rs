@@ -292,6 +292,7 @@ fn checks(mut parsed: read::Parsed, options: &Options, sbo: &Sbo) -> Vec<Issue> 
 
 /// The core checks, in libSBML's order, stopping where libSBML's internal validator stops.
 fn core_checks(d: &doc::Doc, log: &mut Log, options: &Options, sbo: &Sbo) {
+    sbo::document(d, log, sbo);
     read::check(d, log);
     if log.errors() > 0 {
         return;

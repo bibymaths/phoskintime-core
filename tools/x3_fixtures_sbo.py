@@ -135,6 +135,9 @@ F = {
     "99702-fail-l3v1": doc(L3V1, model="SBO:0000005"),
 }
 
+# a document's own term must be a modelling framework (libSBML checks it while reading <sbml>)
+F["10719-fail-01"] = doc(L3V2).replace('level="3" version="2">', 'level="3" version="2" sboTerm="SBO:0000064">', 1)
+
 
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)

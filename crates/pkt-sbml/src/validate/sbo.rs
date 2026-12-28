@@ -17,7 +17,7 @@ use super::Log;
 
 pub const RULES: &[u32] = &[
     10701, 10702, 10703, 10704, 10705, 10706, 10707, 10708, 10709, 10710, 10711, 10712, 10713, 10714, 10715, 10716, 10717,
-    10718, 99701, 99702,
+    10718, 10719, 99701, 99702,
 ];
 
 /// The obsolete root (not a term of the release; libSBML's).
@@ -248,6 +248,17 @@ impl Cx<'_, '_> {
         if what != LocalParameter && s.obsolete(t) {
             self.log.add(99702, el.pos(), format!("Obsolete SBO term '{raw}'."));
         }
+    }
+}
+
+/// 10719, which libSBML logs while reading the `<sbml>` element (whatever the consistency options): a document's SBO
+/// term must be a modelling framework (Level 3 Version 2).
+pub(super) fn document(d: &Doc, log: &mut Log, sbo: &Sbo) {
+    let el = El { node: d.sbml, id: None };
+    let Some(raw) = el.attr("sboTerm") else { return };
+    let Some(t) = term(raw) else { return };
+    if !sbo.is_a(t, MODELLING_FRAMEWORK) {
+        log.add(10719, el.pos(), format!("{raw} does not derive from the modelling framework branch."));
     }
 }
 
