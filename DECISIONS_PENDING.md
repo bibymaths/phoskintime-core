@@ -35,6 +35,10 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
 14. (14:55) fbc to cobra: **add** "core refuses where libSBML's output is invalid" (21 cases) to the accepted
     departures; the other 6 (3 broken fbc sources, 3 XML differences) stay differing and are looked at.
 
+15. (15:50) B4 residual columns (5 numerically cancelling at rho_tx = 1, 2 with FD noise above 1e-6): judge them
+    against a **more accurate independent reference** (Richardson-extrapolated FD and/or tighter-tolerance FD
+    solves); rule and tolerances unchanged.
+
 ## Provisional
 
 - 2026-12-28 `libm` (merge `8dffbd0`): `hypot` was also routed through `libm` and banned by the lint test,
@@ -43,6 +47,9 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
   crate list).
 
 - **G1 floor row source (provisional, 12-28 13:40):** recorded from marvin's run, which passes 25/25. It uses the same command, binary and tolerance as arthur's run. On arthur all 101 methylation_chain reference solves hit PhosKinTime's 60 s wall limit under host load, so that mechanism is "reference timed out" there, neither pass nor fail. Both result files are kept.
+
+- 2026-12-28 B4 FD step (worker commit 1ff19a2): the ln-theta FD step started at 1e-6 for theta near 1; fixed in the
+  FD protocol, tolerances unchanged, written into ACCEPTANCE before the full run (smoke fails 9 to 7 per case).
 
 ## Stacked
 
