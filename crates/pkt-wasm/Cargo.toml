@@ -9,6 +9,10 @@ repository.workspace = true
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[features]
+# pkt-kernels' simd128 tape kernels at 4 and 8 lanes (off by default; see pkt-kernels' Cargo.toml)
+simd128-wide = ["pkt-kernels/simd128-wide"]
+
 [dependencies]
 pkt-kernels = { path = "../pkt-kernels" }
 pkt-sim = { path = "../pkt-sim" }

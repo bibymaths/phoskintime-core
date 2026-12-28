@@ -11,8 +11,9 @@
 //! smallest normal, the largest finite, ordinary values, and the arguments where `exp` overflows and underflows),
 //! each lane a different triple, with the destination a fresh register and the first operand's register; and random
 //! tapes of up to 60 instructions over every opcode (as `tests/kernels.rs`, with subnormals among the values).
-//! Without `simd128` (the scalar build) the same comparisons run portable against portable and the kernel names are
-//! checked to be portable.
+//! The 4- and 8-lane simd128 kernels are built with the feature `simd128-wide` only (add `--features simd128-wide`);
+//! without it, and without `simd128` (the scalar build), those widths run portable against portable and the kernel
+//! names are checked to be portable.
 #![cfg(target_arch = "wasm32")]
 
 use pkt_kernels::lanes;
@@ -158,10 +159,15 @@ fn random_tapes<const W: usize>(seed: u64) {
 #[wasm_bindgen_test]
 fn kernel_names() {
     #[cfg(target_feature = "simd128")]
+    assert_eq!(lanes::isa_name(2), "simd128 (f64x2)");
+    #[cfg(all(target_feature = "simd128", feature = "simd128-wide"))]
     {
-        assert_eq!(lanes::isa_name(2), "simd128 (f64x2)");
         assert_eq!(lanes::isa_name(4), "simd128 (2 x f64x2)");
         assert_eq!(lanes::isa_name(8), "simd128 (4 x f64x2)");
+    }
+    #[cfg(all(target_feature = "simd128", not(feature = "simd128-wide")))]
+    for w in [4, 8] {
+        assert_eq!(lanes::isa_name(w), "portable");
     }
     #[cfg(not(target_feature = "simd128"))]
     for w in [2, 4, 8] {

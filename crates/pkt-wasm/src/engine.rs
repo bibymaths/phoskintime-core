@@ -10,8 +10,8 @@
 //! kernels' process-wide switch, `pkt_kernels::lanes::force_portable`; for measuring a SIMD kernel against the
 //! portable one at the same width; left out, the switch stays as it is, which by default is the automatic choice).
 //!
-//! Everything but `cases`, and in a case `times` and `selections`, is optional. `lanes` defaults to 2 (the simd128
-//! kernels serve 2, 4 and 8), `method` to sdirk4, `rtol` to 1e-8, `atol` to 1e-10. Cases with the same times, change
+//! Everything but `cases`, and in a case `times` and `selections`, is optional. `lanes` defaults to 2 (the width of
+//! the simd128 kernels), `method` to sdirk4, `rtol` to 1e-8, `atol` to 1e-10. Cases with the same times, change
 //! times and selections share a batch of lanes (a batch of constant sets); a lane past the last case of a batch
 //! repeats the batch's first case and its result is dropped.
 

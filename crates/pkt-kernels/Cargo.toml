@@ -10,6 +10,10 @@ repository.workspace = true
 # Cranelift JIT of the one-lane tapes (x86-64 only; never on wasm32). Bit-identical to the interpreter; the
 # interpreter stays the reference and the fallback (`jit::set_enabled(false)`, `PKTCORE_JIT=0`).
 jit = ["dep:cranelift-codegen", "dep:cranelift-frontend", "dep:cranelift-jit", "dep:cranelift-module", "dep:cranelift-native"]
+# simd128 tape kernels at 4 and 8 lanes (wasm32 with simd128; two and four f64x2 per value). Off: at 4 lanes they
+# were 1.8 % faster than the portable kernels on the G1 default-start jobs (median of 3 pinned rounds), below the 2 %
+# rule, so the portable kernels serve 4 and 8 lanes. Bit-identical to them (tests/wasm_kernels.rs).
+simd128-wide = []
 
 [dependencies]
 pkt-model = { path = "../pkt-model" }

@@ -4,7 +4,7 @@
 //!
 //! ```text
 //! CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER=wasm-bindgen-test-runner RUSTFLAGS="-C target-feature=+simd128" \
-//!     cargo test -p pkt-wasm --release --target wasm32-unknown-unknown --test wasm_engine
+//!     cargo test -p pkt-wasm --release --target wasm32-unknown-unknown --test wasm_engine [--features simd128-wide]
 //! ```
 #![cfg(target_arch = "wasm32")]
 
@@ -39,7 +39,7 @@ fn simd128_equals_portable_at_4_and_8_lanes() {
     for lanes in [4, 8] {
         let simd = run(&e, json!({"lanes": lanes, "portable": false, "cases": cases}));
         let port = run(&e, json!({"lanes": lanes, "portable": true, "cases": cases}));
-        #[cfg(target_feature = "simd128")]
+        #[cfg(all(target_feature = "simd128", feature = "simd128-wide"))]
         assert_eq!(simd["isa"], if lanes == 4 { "simd128 (2 x f64x2)" } else { "simd128 (4 x f64x2)" });
         assert_eq!(port["isa"], "portable");
         let ok = simd["results"].as_array().unwrap().iter().filter(|r| r["ok"] == true).count();
