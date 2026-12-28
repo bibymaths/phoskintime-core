@@ -268,6 +268,31 @@ fn rename_sids_renames_ids_and_references() {
     assert_eq!(bad.refusal, Refusal::UnexpectedAttribute);
 }
 
+#[test]
+fn rename_sids_follows_comp_port_references() {
+    let rule = math("<cn>2</cn>");
+    let src = format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1" level="3" version="1" comp:required="true">
+  <model id="top">
+    <listOfParameters><parameter id="q" constant="false"><comp:listOfReplacedElements><comp:replacedElement comp:portRef="q" comp:submodelRef="S"/></comp:listOfReplacedElements></parameter></listOfParameters>
+    <comp:listOfSubmodels><comp:submodel comp:id="S" comp:modelRef="inner"/></comp:listOfSubmodels>
+  </model>
+  <comp:listOfModelDefinitions>
+    <comp:modelDefinition id="inner">
+      <listOfParameters><parameter id="q" constant="false"/></listOfParameters>
+      <listOfRules><assignmentRule variable="q">{rule}</assignmentRule></listOfRules>
+      <comp:listOfPorts><comp:port comp:idRef="q" comp:id="q"/></comp:listOfPorts>
+    </comp:modelDefinition>
+  </comp:listOfModelDefinitions>
+</sbml>"#
+    );
+    let out = ok(&src, "renameSIds", r#"{"currentIds": "q", "newIds": "r"}"#);
+    assert!(out.contains(r#"comp:portRef="r""#), "{out}");
+    assert!(out.contains(r#"comp:id="r""#), "{out}");
+    ok(&out, "flatten comp", "");
+}
+
 // ----------------------------------------------------------------------------------------------------- packages
 
 const FBC1: &str = "http://www.sbml.org/sbml/level3/version1/fbc/version1";

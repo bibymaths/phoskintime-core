@@ -1067,8 +1067,14 @@ fn rename_refs(e: &mut Element, ns: &str, map: &HashMap<String, String>, locals:
         }
         return;
     }
+    // comp's SBaseRefs, as `SBaseRef::renameSIdRefs`: portRef and unitRef follow too (port ids are renamed with
+    // every other id); `deletion` names a deletion's id. metaIdRef is left alone: metaids are not renamed.
+    let sbase_ref = matches!(e.name.as_str(), "replacedElement" | "replacedBy" | "deletion" | "port" | "sBaseRef");
     for a in e.attrs.iter_mut() {
-        if SIDREFS.iter().any(|(el, at)| *el == e.name && *at == a.name) {
+        if SIDREFS.iter().any(|(el, at)| *el == e.name && *at == a.name)
+            || sbase_ref && matches!(a.name.as_str(), "portRef" | "unitRef")
+            || e.name == "replacedElement" && a.name == "deletion"
+        {
             if let Some(new) = map.get(&a.value) {
                 a.value = new.clone();
             }
