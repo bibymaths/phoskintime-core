@@ -71,7 +71,7 @@ impl Compiled {
                 self.simulate_changes_from::<W>(consts, changes, y0, times, inner, o)
             });
         }
-        // a batch of independent sets: per-lane step control (owner decision 2026-12-27; `perlane`)
+        // per-lane step control, when asked for (`SimOptions::step_control`; `perlane`)
         if Self::per_lane::<W>(o) {
             return match y0 {
                 None => self.simulate_lanes::<W>(consts, changes, times, selections, o),

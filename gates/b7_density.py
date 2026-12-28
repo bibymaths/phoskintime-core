@@ -82,7 +82,7 @@ def case(name: str, problems: Path, n: int) -> dict:
     for lanes in LANES:
         for threads in THREADS:
             t = time.perf_counter()
-            got = p.log_density(xs, lanes=lanes, threads=threads)
+            got = p.log_density(xs, lanes=lanes, threads=threads, step_control="per_lane")
             sec = time.perf_counter() - t
             same = bits(got) == want_b
             ok &= same

@@ -31,7 +31,7 @@ class LogDensity:
     ``method``, ``max_steps``, ``newton_tol``, ``progress``, ``cancel``). A 1-D ``xs`` is one point and gives a
     float; a 2-D one an array of its rows. ``-inf`` where the density is 0 or not defined (outside the bounds, a
     failed simulation), the other rows unaffected; every row has the bits of ``problem.evaluate`` of it alone
-    (``-nll``, or ``-cost`` with ``value="cost"``) under the default per-lane step control."""
+    (``-nll``, or ``-cost`` with ``value="cost"``) under ``step_control="per_lane"``."""
 
     def __init__(self, problem: Any, **options: Any) -> None:
         self.problem = problem

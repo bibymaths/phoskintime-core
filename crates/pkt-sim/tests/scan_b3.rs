@@ -4,7 +4,7 @@
 //! callbacks), kept selections and quantiles without trajectories, and the refused inputs.
 use pkt_sim::integrate::rk::Method;
 use pkt_sim::scan::{merge_changes, Changes, Reduce, ScanHook, ScanOptions, ScanResult};
-use pkt_sim::solver::{Compiled, SimOptions};
+use pkt_sim::solver::{Compiled, SimOptions, StepControl};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
@@ -49,7 +49,7 @@ fn common() -> Changes {
 
 fn opts(threads: usize, method: Method) -> ScanOptions {
     ScanOptions {
-        sim: SimOptions { rtol: 1e-9, atol: 1e-11, method, ..Default::default() },
+        sim: SimOptions { rtol: 1e-9, atol: 1e-11, method, step_control: StepControl::PerLane, ..Default::default() },
         threads,
         reductions: vec![Reduce::Mean, Reduce::Integral],
         ..ScanOptions::default()
@@ -141,7 +141,7 @@ fn without_sample_changes_scan_with_is_scan() {
     let c = model();
     let sel = [c.reg_of("A").unwrap(), c.reg_of("B").unwrap()];
     let smp = samples();
-    for sc in [pkt_sim::solver::StepControl::PerLane, pkt_sim::solver::StepControl::Shared] {
+    for sc in [StepControl::PerLane, StepControl::Shared] {
         let mut o = opts(2, Method::KenCarp5);
         o.sim.step_control = sc;
         let a = c.scan::<4>(None, &WHICH, &smp, &common(), &TIMES, &sel, &o).unwrap();

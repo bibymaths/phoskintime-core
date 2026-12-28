@@ -229,7 +229,7 @@ def bands_mechanism(job_path: Path) -> tuple:
     name = job_path.parent.name
     _, model, cases, consts, params, times, sel, _, _ = load(job_path)
     sets = [c["constants"] for c in cases]
-    curves, errors = model.simulate_batch(times, sets, selections=sel)
+    curves, errors = model.simulate_batch(times, sets, selections=sel, step_control="per_lane")
     ok = [e is None for e in errors]
     y, jac = model.sensitivities(times, params, selections=sel, constants=consts, log_parameters=True, **CORE)
     thetas = np.log(np.array([[s[p] for p in params] for s in sets]))

@@ -44,7 +44,7 @@ struct Common {
 
 impl Common {
     fn run(&self, m: &Loaded, times: &[f64], sel: &[String]) -> Result<Run, CoreError> {
-        let (o, reg) = m.run_settings(&self.args, self.t0, StepControl::PerLane, times, sel)?;
+        let (o, reg) = m.run_settings(&self.args, self.t0, StepControl::default(), times, sel)?;
         let consts: Vec<f64> = match m.consts(self.constants.as_deref())? {
             Some(c) => c.into_iter().map(|v| v[0]).collect(),
             None => m.compiled.const_default.clone(),
