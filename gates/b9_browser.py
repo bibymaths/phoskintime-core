@@ -644,7 +644,7 @@ from phoskintime_core.web import export_bundle, simulate_node
 m = {INVENTED!r}
 out = export_bundle({{"inv": m}}, Path(sys.argv[1]) / "bundle", pkg_dir=sys.argv[2])
 r = simulate_node(m, [{{"name": "c", "times": [1.0], "selections": ["y"]}}], pkg_dir=sys.argv[2])
-print(json.dumps({{"package": pc.__file__, "files": sorted(str(p.relative_to(out)) for p in out.rglob("*") if p.is_file()),
+print(json.dumps({{"package": "site-packages/" + "/".join(pc.__file__.split("site-packages/", 1)[-1:]), "files": sorted(str(p.relative_to(out)) for p in out.rglob("*") if p.is_file()),
                    "ok": r[0]["ok"]}}))
 """
     with tempfile.TemporaryDirectory() as tmp:

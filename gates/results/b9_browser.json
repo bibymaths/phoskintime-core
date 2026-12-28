@@ -49055,7 +49055,7 @@
   "differs": [],
   "forbidden": [],
   "installed": {
-   "package": "/tmp/pkt-b9-sonnet/venv/lib/python3.14/site-packages/phoskintime_core/__init__.py",
+   "package": "site-packages/phoskintime_core/__init__.py",
    "files": [
     "bundle.json",
     "coi-serviceworker.js",
