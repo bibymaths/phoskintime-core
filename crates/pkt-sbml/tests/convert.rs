@@ -439,3 +439,58 @@ fn replace_reactions_dilutes_in_a_growing_compartment() {
     assert_eq!(e.refusal, Refusal::Unsupported);
     assert!(e.message.contains("'A'") && e.message.contains("'c'"), "{}", e.message);
 }
+
+// ------------------------------------------------------------------------------------------------------- Level 1
+
+fn level1(version: u32, reactions: &str, extra: &str) -> String {
+    let (sp, sr) = if version == 1 { ("specie", "specieReference") } else { ("species", "speciesReference") };
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level1" level="1" version="{version}">
+  <model name="m">
+    <listOfCompartments><compartment name="c" volume="2"/></listOfCompartments>
+    <listOfSpecies><{sp} name="A" compartment="c" initialAmount="1"/><{sp} name="B" compartment="c" initialAmount="0"/></listOfSpecies>
+    <listOfParameters><parameter name="p" value="3"/></listOfParameters>
+    {extra}
+    <listOfReactions>{}</listOfReactions>
+  </model>
+</sbml>"#,
+        reactions.replace("SR", sr)
+    )
+}
+
+#[test]
+fn promote_local_parameters_on_level_1_renames_the_formula() {
+    let r = r#"<reaction name="R" reversible="false"><listOfReactants><SR species="A"/></listOfReactants><listOfProducts><SR species="B"/></listOfProducts>
+<kineticLaw formula="k*A + p"><listOfParameters><parameter name="k" value="0.5"/></listOfParameters></kineticLaw></reaction>"#;
+    let rule = r#"<listOfRules><parameterRule name="p" formula="uui(A,  2, 3)"/></listOfRules>"#;
+    let src = level1(2, r, rule);
+    let out = ok(&src, "promoteLocalParameters", "");
+    assert!(out.contains(r#"<parameter name="R_k" value="0.5"/>"#), "{out}");
+    assert!(out.contains(r#"formula="R_k * A + p""#), "{out}");
+    // an element the converter did not change is written as it was read
+    assert!(out.contains(r#"<parameterRule name="p" formula="uui(A,  2, 3)"/>"#), "{out}");
+    pkt_sbml::from_sbml(&out).expect("the output reads");
+}
+
+#[test]
+fn replace_reactions_on_level_1_writes_rate_rules_with_the_denominator() {
+    let r = r#"<reaction name="R" reversible="false"><listOfReactants><SR specie="A" stoichiometry="3" denominator="10"/></listOfReactants><listOfProducts><SR specie="B"/></listOfProducts>
+<kineticLaw formula="p*A*c"/></reaction>"#;
+    let out = ok(&level1(2, &r.replace("specie=", "species="), ""), "replaceReactions", "");
+    assert!(!out.contains("<reaction"), "{out}");
+    // d[B]/dt = p A c / c; d[A]/dt = -(3/10) p A c / c (libSBML writes -3)
+    assert!(out.contains(r#"<speciesConcentrationRule formula="p * A * c / c" species="B" type="rate"/>"#), "{out}");
+    assert!(out.contains(r#"<speciesConcentrationRule formula="-0.3 * (p * A * c / c)" species="A" type="rate"/>"#), "{out}");
+    // Level 1 Version 1 needs a reaction: the output would be invalid, so it is refused
+    assert_eq!(convert(&level1(1, r, ""), "replaceReactions", "").expect_err("refused").refusal, Refusal::InvalidOutput);
+}
+
+#[test]
+fn level_1_formulas_follow_libsbml_layout() {
+    // grouping: right operands of the same precedence, unary minus, powers
+    let r = r#"<reaction name="R" reversible="false"><listOfReactants><SR species="A"/></listOfReactants>
+<kineticLaw formula="(p - (A - c)) / (c * A) ^ 2 * -(A + p) + log10(A) + sqrt(c) + log(p)"/></reaction>"#;
+    let out = ok(&level1(2, r, ""), "replaceReactions", "");
+    assert!(out.contains(r#"formula="-1 * (((p - (A - c)) / (c * A)^2 * -(A + p) + log10(A) + sqrt(c) + log(p)) / c)""#), "{out}");
+}

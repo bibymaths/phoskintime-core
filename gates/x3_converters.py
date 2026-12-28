@@ -505,7 +505,7 @@ def verdict(job: dict, core: dict, lib: dict, work: Path, models: dict[str, dict
                 return {**out, "v": "differing", "cause": "numbers differ in the last digits only (at most 4 ulp)"}
             return {**out, "v": "differing", "cause": unconfirmed(job, work, key) or "core models differ"}
         if (a is None) != (b is None):
-            return {**out, "v": "differing", "cause": "the core's reader takes only " + ("libSBML's" if a is None else "the core's") + " output"}
+            return {**out, "v": "differing", "cause": unconfirmed(job, work, key) or "the core's reader takes only " + ("libSBML's" if a is None else "the core's") + " output"}
     try:
         x, y = canonical_xml(work / "core" / f"{key}.xml"), canonical_xml(work / "lib" / f"{key}.xml")
     except Exception as e:  # noqa: BLE001
@@ -552,9 +552,40 @@ LIBSBML_INCORRECT_DILUTION = (
     "(rate rule) or refuses (assignment rule, event) (reproducer: Test Suite 00051)")
 
 
+_LEVEL1: dict[str, dict] = {}
+
+
+def level1(path: str) -> dict:
+    """What a Level 1 source has that libSBML's converters get wrong (decided from the source alone): kinetic laws
+    with local parameters, species references with a denominator other than 1."""
+    if path not in _LEVEL1:
+        text = Path(path).read_text(errors="replace")
+        l1 = re.search(r'<sbml\b[^>]*\slevel="1"', text[:4000]) is not None
+        laws = re.findall(r"<kineticLaw\b.*?</kineticLaw>", text, re.S)
+        _LEVEL1[path] = {
+            "locals": l1 and any("<listOfParameters" in k and "<parameter" in k for k in laws),
+            "denominator": l1 and any(d.strip() != "1" for d in re.findall(r'\sdenominator="([^"]*)"', text)),
+        }
+    return _LEVEL1[path]
+
+
+LIBSBML_INCORRECT_L1_LOCALS = (
+    "differing: libSBML incorrect (unconfirmed unless reported upstream): promoteLocalParameters on Level 1 renames "
+    "the kinetic law's parsed math but writes the formula it read (KineticLaw::getFormula keeps the read text), so "
+    "the law names the removed local parameters (reproducer: Test Suite 00057 l1v2)")
+LIBSBML_INCORRECT_L1_DENOMINATOR = (
+    "differing: libSBML incorrect (unconfirmed unless reported upstream): replaceReactions on Level 1 takes "
+    "SpeciesReference::getStoichiometry, the numerator, and leaves the denominator out (reproducer: Test Suite "
+    "00022 l1v2, stoichiometry 3/10 written as 3)")
+
+
 def unconfirmed(job: dict, work: Path, key: str) -> str | None:
     if job["converter"] == "replaceReactions" and dilutes(job["path"]):
         return LIBSBML_INCORRECT_DILUTION
+    if job["converter"] == "promoteLocalParameters" and level1(job["path"])["locals"]:
+        return LIBSBML_INCORRECT_L1_LOCALS
+    if job["converter"] == "replaceReactions" and level1(job["path"])["denominator"]:
+        return LIBSBML_INCORRECT_L1_DENOMINATOR
     why = UNCONFIRMED.get((job["converter"], job["doc"]))
     if why is None and job["converter"] == "renameSIds":
         # libSBML's SpeciesReference::getAllElements leaves out its stoichiometryMath, whose references keep the

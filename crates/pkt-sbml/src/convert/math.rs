@@ -549,6 +549,146 @@ fn piecewise(e: &Element, value: &mut dyn FnMut(&str) -> f64, fds: &Fds) -> f64 
     result
 }
 
+// ------------------------------------------------------------------------------------------- Level 1 formulas
+
+/// The precedence of an expression as libSBML's `ASTNode::getPrecedence` gives it: unary minus 5, `+ -` 2, `* /` 3,
+/// `^` 4, else 6.
+fn precedence(e: &Element) -> u8 {
+    let Some((h, args)) = head(e) else { return 6 };
+    match h.name.as_str() {
+        "minus" if args.len() == 1 => 5,
+        "plus" | "minus" => 2,
+        "times" | "divide" => 3,
+        "power" => 4,
+        _ => 6,
+    }
+}
+
+const OPERATORS: &[(&str, char)] = &[("plus", '+'), ("minus", '-'), ("times", '*'), ("divide", '/'), ("power", '^')];
+
+fn operator(e: &Element) -> Option<(&'static str, char)> {
+    let (h, _) = head(e)?;
+    OPERATORS.iter().copied().find(|(n, _)| is(h, n))
+}
+
+/// An expression as a Level 1 infix formula, laid out as libSBML's `SBML_formulaToString` does (its grouping rule:
+/// a child in parentheses where it binds less than its parent, or as the right operand of the same precedence
+/// unless both are the same associative operator); numbers in their shortest form that reads back as the same
+/// double. What Level 1 cannot say (logic, relations, piecewise, csymbols, constants, calls, logarithms of other
+/// bases, roots of other degrees, numbers that are not finite) is named in the error.
+pub fn formula(e: &Element) -> Result<String, String> {
+    let mut out = String::new();
+    visit(None, e, &mut out)?;
+    Ok(out)
+}
+
+fn grouped(parent: Option<&Element>, child: &Element) -> bool {
+    let Some(p) = parent else { return false };
+    if operator(p).is_none() {
+        return false;
+    }
+    let (pp, cp) = (precedence(p), precedence(child));
+    if pp > cp {
+        return true;
+    }
+    if pp == cp {
+        let last = head(p).and_then(|(_, a)| a.last().copied());
+        if last.is_some_and(|l| std::ptr::eq(l, child)) {
+            let (pt, ct) = (operator(p).map(|o| o.0), operator(child).map(|o| o.0));
+            return pt != ct || matches!(pt, Some("minus" | "divide"));
+        }
+    }
+    false
+}
+
+fn visit(parent: Option<&Element>, e: &Element, out: &mut String) -> Result<(), String> {
+    if let Some(v) = cn_value(e) {
+        if !v.is_finite() {
+            return Err(format!("the number {v}"));
+        }
+        if v == 0.0 && v.is_sign_negative() {
+            out.push_str("-0");
+        } else if e.attr("type").map(str::trim) == Some("integer") {
+            out.push_str(&format!("{}", v as i64));
+        } else {
+            out.push_str(&shortest(v));
+        }
+        return Ok(());
+    }
+    if let Some(n) = name(e) {
+        out.push_str(&n);
+        return Ok(());
+    }
+    let Some((h, args)) = head(e) else { return Err(format!("MathML '{}'", e.name)) };
+    if h.ns.as_deref() != Some(MATHML) || is(h, "ci") || is(h, "csymbol") {
+        return Err(format!("a call of '{}'", name(h).unwrap_or_else(|| h.text().trim().to_string())));
+    }
+    let qualifier = |q: &str| e.elements().find(|c| is(c, q)).and_then(|c| c.elements().next());
+    let function = |f: &str, out: &mut String| -> Result<(), String> {
+        out.push_str(f);
+        out.push('(');
+        for (k, a) in args.iter().enumerate() {
+            if k > 0 {
+                out.push_str(", ");
+            }
+            visit(Some(e), a, out)?;
+        }
+        out.push(')');
+        Ok(())
+    };
+    match h.name.as_str() {
+        "log" | "root" => {
+            let (q, f, plain) = if h.name == "log" { ("logbase", "log10", 10.0) } else { ("degree", "sqrt", 2.0) };
+            if args.len() != 1 || qualifier(q).is_some_and(|b| cn_value(b) != Some(plain)) {
+                return Err(format!("{} with this {q}", h.name));
+            }
+            return function(f, out);
+        }
+        "abs" | "floor" | "exp" | "sin" | "cos" | "tan" => return function(&h.name, out),
+        "ceiling" => return function("ceil", out),
+        "ln" => return function("log", out),
+        _ => {}
+    }
+    let Some((op, c)) = operator(e) else { return Err(format!("MathML '{}'", h.name)) };
+    match (op, args.len()) {
+        ("minus", 1) => {
+            out.push('-');
+            return visit(Some(e), args[0], out);
+        }
+        ("plus" | "times", 1) => return visit(Some(e), args[0], out),
+        ("plus", 0) => {
+            out.push('0');
+            return Ok(());
+        }
+        ("times", 0) => {
+            out.push('1');
+            return Ok(());
+        }
+        (_, n) if n < 2 => return Err(format!("'{op}' with {n} argument(s)")),
+        _ => {}
+    }
+    let group = grouped(parent, e);
+    if group {
+        out.push('(');
+    }
+    for (k, a) in args.iter().enumerate() {
+        if k > 0 {
+            if c == '^' {
+                out.push('^');
+            } else {
+                out.push(' ');
+                out.push(c);
+                out.push(' ');
+            }
+        }
+        visit(Some(e), a, out)?;
+    }
+    if group {
+        out.push(')');
+    }
+    Ok(())
+}
+
 /// Whether the expression uses a csymbol (`definitionURL` under SBML's symbols).
 pub fn uses_csymbol(e: &Element, url: &str) -> bool {
     csymbol(e, url) || e.elements().any(|c| uses_csymbol(c, url))

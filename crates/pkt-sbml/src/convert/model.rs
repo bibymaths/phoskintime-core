@@ -1,9 +1,11 @@
 //! Converters of the model (libSBML's converters of the same keys, `src/sbml/conversion/*.cpp` of 5.22):
 //! expandFunctionDefinitions, expandInitialAssignments, promoteLocalParameters, sortRules, replaceReactions,
-//! replaceRateOf, renameSIds. Level 1 documents (infix formulas) are refused by the converters that write math.
+//! replaceRateOf, renameSIds. Level 1 documents (infix formulas): promoteLocalParameters and replaceReactions act on the
+//! model raised to Level 2's shape and write it back ([`super::level1`]); expandInitialAssignments has none to expand.
 
 use std::collections::HashMap;
 
+use super::level1;
 use super::doc::{all_ids, clear_list, drop_empty_list, is_rule, items, Sbml, MATHML, MODEL_ORDER};
 use super::math::{self, Fds};
 use super::xml::{Element, Node};
@@ -435,13 +437,30 @@ fn new_id(taken: &[String], rid: &str, lid: &str) -> String {
 /// promoteLocalParameters (`SBMLLocalParameterConverter`): every kinetic law's local parameters become global
 /// parameters `<reaction>_<id>` (constant), from the last of each law to the first, and the law's math refers to
 /// them by the new ids.
+/// Level 1: on the model raised to Level 2's shape ([`super::level1`]), then written back as Level 1 (libSBML
+/// renames the law's math but writes the formula it read, which still names the local parameters).
 pub fn promote_local_parameters(s: &mut Sbml) -> Result<bool, Refused> {
+    if s.level == 1 {
+        s.model().ok_or_else(no_model)?;
+        let ns = s.core.clone();
+        let has_locals = s.model().is_some_and(|m| {
+            items(m, &ns, "listOfReactions", "reaction").iter().any(|r| r.child(&ns, "kineticLaw").and_then(|k| k.child(&ns, "listOfParameters")).is_some_and(|l| l.elements().next().is_some()))
+        });
+        if !has_locals {
+            return Ok(false);
+        }
+        let raised = level1::raise(s)?;
+        let changed = promote(s)?;
+        level1::lower(s, &raised)?;
+        return Ok(changed);
+    }
+    promote(s)
+}
+
+fn promote(s: &mut Sbml) -> Result<bool, Refused> {
     let ns = s.core.clone();
     let (list, item) = s.local_parameter_list();
     let l3 = s.level >= 3;
-    if s.level == 1 && s.model().is_some_and(|m| items(m, &ns, "listOfReactions", "reaction").iter().any(|r| r.child(&ns, "kineticLaw").is_some_and(|k| k.child(&ns, list).is_some()))) {
-        level1(s, "promoteLocalParameters")?;
-    }
     let model = model_mut(s)?;
     let mut taken = all_ids(model, &ns, item);
     let mut promoted: Vec<Element> = vec![];
@@ -612,15 +631,32 @@ pub fn sort_rules(s: &mut Sbml, text: &str) -> Result<bool, Refused> {
 /// assignment rule's math replaced by its variable; rate rules of one species are added (`a + b`); boundary species
 /// get none; the reactions are removed. `rateRuleVariablesShouldBeParameters`: those species become parameters
 /// (their value: the species' symbol's initial value; libSBML takes the initial amount, 0 for a concentration).
+///
+/// Level 1: on the model raised to Level 2's shape ([`super::level1`]), then written back as Level 1; a species
+/// reference's stoichiometry is `stoichiometry / denominator` (libSBML leaves the denominator out).
 pub fn replace_reactions(s: &mut Sbml, text: &str, p: &Properties) -> Result<bool, Refused> {
-    let ns = s.core.clone();
-    level1(s, "replaceReactions")?;
     check_source(text)?;
+    s.model().ok_or_else(no_model)?;
+    if s.level == 1 {
+        let ns = s.core.clone();
+        if items(s.model().expect("model"), &ns, "listOfReactions", "reaction").is_empty() {
+            return Ok(false);
+        }
+        let raised = level1::raise(s)?;
+        let changed = reactions(s, p)?;
+        level1::lower(s, &raised)?;
+        return Ok(changed);
+    }
+    reactions(s, p)
+}
+
+fn reactions(s: &mut Sbml, p: &Properties) -> Result<bool, Refused> {
+    let ns = s.core.clone();
     let original = s.model().ok_or_else(no_model)?.clone();
     if items(&original, &ns, "listOfReactions", "reaction").is_empty() {
         return Ok(false);
     }
-    promote_local_parameters(s)?;
+    promote(s)?;
     let promoted = s.write();
     expand_initial_assignments(s, &promoted)?;
     let model = s.model().expect("model").clone();
@@ -651,6 +687,8 @@ pub fn replace_reactions(s: &mut Sbml, text: &str, p: &Properties) -> Result<boo
                 // libSBML takes the first reference of the species in the list
                 let sr = items(r, &ns, list, "speciesReference").into_iter().find(|x| x.attr("species") == Some(sp)).expect("itself");
                 let st = match number(sr, "stoichiometry") {
+                    // Level 1: a rational stoichiometry (numerator 1 by default)
+                    _ if s.level == 1 => Some(math::cn(number(sr, "stoichiometry").unwrap_or(1.0) / number(sr, "denominator").unwrap_or(1.0))),
                     Some(v) => Some(math::cn(v)),
                     None => match sr.attr("id") {
                         Some(id) if original_ias.contains_key(id) => original_ias[id].clone(),
