@@ -13,6 +13,14 @@
 //! the multistep methods Radau5/BDF/LSODA (use the interpolated adjoint).
 
 use crate::steady::Border;
+
+/// `rest_settle` "newton"'s linear solves (`rest_krylov`): the basis vectors before a restart, the starts, and the
+/// forcing term (the residual relative to the first that a lane need not go below) and the floor, in units of the
+/// target's precision (that at which `rest_newton` stops), below which the linear error is rounding noise.
+const KRYLOV_RESTART: usize = 30;
+const KRYLOV_CYCLES: usize = 10;
+const KRYLOV_FORCING: f64 = 1e-3;
+const KRYLOV_FLOOR: f64 = 1e-2;
 use pkt_model::error::CoreError;
 use pkt_kernels::lanes;
 use crate::multistep::{MsOp, ShiftLu};
@@ -967,10 +975,11 @@ impl Compiled {
     /// targets, `steady.rs`'s `rest_settle` "newton"), per lane: `d = -(J_y + J_c dc/dy)^{-1} G`, with `d` in the
     /// range of every block's stoichiometry (the conserved totals stay). The registers hold `(t_hold, y, c(y))`;
     /// `f` is `G(y)`. By Sherman-Morrison-Woodbury on the low-rank term: with `J_y` solved block by block in the
-    /// topological order (block lower triangular), `u = -J_y^{-1} G`, `V = -J_y^{-1} J_c` (one solve per target),
-    /// then `(I - dc/dy V) a = dc/dy u` and `d = u + V a`. `J_c` comes from the tangent tapes seeded with a unit
-    /// target tangent, `dc/dy` from the rest iteration's initial-assignment tangent tape. False: a lane whose
-    /// matrices could not be factored.
+    /// topological order (block lower triangular), `u = -J_y^{-1} G`, `V = -J_y^{-1} J_c`, then
+    /// `(I - dc/dy V) a = dc/dy u` and `d = u + V a`. No target matrix is formed: the system in `a` is solved by
+    /// `rest_krylov` from products `V a` (one solve with the tangent tapes seeded with the target tangent `a`) and
+    /// `dc/dy x` (the rest iteration's initial-assignment tangent tape). False: a lane whose matrices could not be
+    /// factored or whose step is not finite.
     pub(crate) fn rest_newton_step<const W: usize>(
         &self,
         w: &mut Work<W>,
@@ -978,6 +987,7 @@ impl Compiled {
         t_hold: f64,
         y: &[[f64; W]],
         f: &[[f64; W]],
+        tol: f64,
     ) -> (Vec<[f64; W]>, [bool; W]) {
         self.eval_at(w, t_hold, y);
         let mut ok = [true; W];
@@ -998,43 +1008,177 @@ impl Compiled {
             }
             borders.push(border);
         }
+        let none: Seeds<W> = std::array::from_fn(|_| vec![]);
+        let zero_sd = vec![[0.0; W]; self.discrete_regs.len() + self.ia_const_regs.len()];
+        // the precision of each target at this point (that of the rest state: `1e-4 tol + 1e-12 |c|`)
+        let scale: Vec<[f64; W]> = self
+            .ia_target_regs
+            .iter()
+            .map(|&r| std::array::from_fn(|q| 1e-4 * tol + 1e-12 * w.r[r as usize][q].abs()))
+            .collect();
+        let u = self.rest_solve(w, &mut borders, &none, &zero_sd, Some(f));
+        let du = self.rest_ia_of(w, t0, t_hold, y, &u);
+        let d = self.rest_krylov(w, &mut borders, t0, t_hold, y, u, du, &scale, &mut ok);
+        (d, ok)
+    }
+
+    /// `d = u + V a` with `(I - dc/dy V) a = du` (`rest_newton_step`), per lane, by restarted GMRES
+    /// (`KRYLOV_RESTART` vectors, at most `KRYLOV_CYCLES` starts) on the target space, one `rest_solve` per
+    /// iteration. Residuals are measured entry by entry in units of the target's precision `scale`; a lane stops at a
+    /// 2-norm of at most `max(KRYLOV_FORCING * |du|, KRYLOV_FLOOR)`: at the floor the linear error is far under the
+    /// precision the Newton iteration stops at, and far from the root the forcing term keeps the Newton iteration's
+    /// linear rate at `KRYLOV_FORCING`. A lane that does not get there keeps its last iterate (the damping of `rest_newton` judges
+    /// the step). Lanes share the solves and nothing else.
+    #[allow(clippy::too_many_arguments)]
+    fn rest_krylov<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        borders: &mut [Option<Border<W>>],
+        t0: f64,
+        t_hold: f64,
+        y: &[[f64; W]],
+        u: Vec<[f64; W]>,
+        du: Vec<[f64; W]>,
+        scale: &[[f64; W]],
+        ok: &mut [bool; W],
+    ) -> Vec<[f64; W]> {
+        let debug = std::env::var_os("PKTCORE_DEBUG_STEADY").is_some();
         let slots = self.ia_slots();
         let m = slots.len();
         let none: Seeds<W> = std::array::from_fn(|_| vec![]);
         let zero_sd = vec![[0.0; W]; self.discrete_regs.len() + self.ia_const_regs.len()];
-        let u = self.rest_solve(w, &mut borders, &none, &zero_sd, Some(f));
-        let du = self.rest_ia_of(w, t0, t_hold, y, &u);
-        let mut v = Vec::with_capacity(m);
-        let mut h = Vec::with_capacity(m);
-        for &slot in &slots {
-            let mut sd = zero_sd.clone();
-            sd[slot] = [1.0; W];
-            let vj = self.rest_solve(w, &mut borders, &none, &sd, None);
-            h.push(self.rest_ia_of(w, t0, t_hold, y, &vj));
-            v.push(vj);
-        }
-        let mut d = u;
-        for q in 0..W {
-            let mut a = vec![[0.0f64; 1]; m * m];
-            for i in 0..m {
-                for (j, col) in h.iter().enumerate() {
-                    a[i * m + j] = [f64::from(u8::from(i == j)) - col[i][q]];
+        let norm = |v: &[f64]| v.iter().map(|v| v * v).sum::<f64>().sqrt();
+        let mut d = u.clone();
+        let mut a = vec![[0.0f64; W]; m];
+        let mut r = du.clone();
+        let mut live = *ok;
+        let mut want = [0.0f64; W];
+        let mut used = [0usize; W];
+        for cycle in 0..KRYLOV_CYCLES {
+            // per lane: the Arnoldi basis, the rotated Hessenberg matrix by columns, its rotations and right side
+            let mut basis: [Vec<Vec<f64>>; W] = std::array::from_fn(|_| vec![]);
+            let mut upper: [Vec<Vec<f64>>; W] = std::array::from_fn(|_| vec![]);
+            let mut turn: [Vec<(f64, f64)>; W] = std::array::from_fn(|_| vec![]);
+            let mut rhs: [Vec<f64>; W] = std::array::from_fn(|_| vec![]);
+            let mut active = [false; W];
+            for q in 0..W {
+                if !live[q] {
+                    continue;
+                }
+                let mut v: Vec<f64> = r.iter().zip(scale).map(|(r, s)| r[q] / s[q]).collect();
+                let beta = norm(&v);
+                if cycle == 0 {
+                    want[q] = (KRYLOV_FORCING * beta).max(KRYLOV_FLOOR);
+                }
+                if !beta.is_finite() {
+                    ok[q] = false;
+                    live[q] = false;
+                } else if beta <= want[q] {
+                    live[q] = false;
+                } else {
+                    v.iter_mut().for_each(|v| *v /= beta);
+                    basis[q].push(v);
+                    rhs[q].push(beta);
+                    active[q] = true;
                 }
             }
-            let mut piv = vec![[0.0f64; 1]; m];
-            if !pkt_linalg::linalg::lu_factor_lanes::<1>(m, &mut a, &mut piv)[0] {
-                ok[q] = false;
-                continue;
+            if !active.iter().any(|&a| a) {
+                break;
             }
-            let mut x: Vec<[f64; 1]> = du.iter().map(|x| [x[q]]).collect();
-            pkt_linalg::linalg::lu_solve_lanes::<1>(m, &a, &piv, &mut x);
-            for (i, di) in d.iter_mut().enumerate() {
-                for (j, vj) in v.iter().enumerate() {
-                    di[q] += vj[i][q] * x[j][0];
+            // z_j = V (scale q_j), the state directions of the basis
+            let mut z: Vec<Vec<[f64; W]>> = vec![];
+            for j in 0..m.min(KRYLOV_RESTART) {
+                if !active.iter().any(|&a| a) {
+                    break;
+                }
+                let mut sd = zero_sd.clone();
+                for q in (0..W).filter(|&q| active[q]) {
+                    for (i, &slot) in slots.iter().enumerate() {
+                        sd[slot][q] = basis[q][j][i] * scale[i][q];
+                    }
+                }
+                let zj = self.rest_solve(w, borders, &none, &sd, None);
+                let h = self.rest_ia_of(w, t0, t_hold, y, &zj);
+                z.push(zj);
+                for q in 0..W {
+                    if !active[q] {
+                        continue;
+                    }
+                    used[q] += 1;
+                    let mut next: Vec<f64> = (0..m).map(|i| basis[q][j][i] - h[i][q] / scale[i][q]).collect();
+                    let mut col = Vec::with_capacity(j + 2);
+                    for b in &basis[q] {
+                        let c: f64 = b.iter().zip(&next).map(|(b, v)| b * v).sum();
+                        for (v, b) in next.iter_mut().zip(b) {
+                            *v -= c * b;
+                        }
+                        col.push(c);
+                    }
+                    let below = norm(&next);
+                    for (i, &(c, s)) in turn[q].iter().enumerate() {
+                        (col[i], col[i + 1]) = (c * col[i] + s * col[i + 1], c * col[i + 1] - s * col[i]);
+                    }
+                    let length = col[j].hypot(below);
+                    if !(length > 0.0 && length.is_finite()) {
+                        // a singular (or non-finite) column: the step from the columns before it
+                        ok[q] &= j > 0 || cycle > 0;
+                        active[q] = false;
+                        live[q] = false;
+                        continue;
+                    }
+                    let (c, s) = (col[j] / length, below / length);
+                    col[j] = length;
+                    turn[q].push((c, s));
+                    let g = rhs[q][j];
+                    rhs[q][j] = c * g;
+                    rhs[q].push(-s * g);
+                    upper[q].push(col);
+                    if (s * g).abs() <= want[q] {
+                        active[q] = false;
+                        live[q] = false;
+                    } else if below > 0.0 {
+                        next.iter_mut().for_each(|v| *v /= below);
+                        basis[q].push(next);
+                    } else {
+                        active[q] = false;
+                    }
                 }
             }
+            for q in 0..W {
+                let k = upper[q].len();
+                if k == 0 {
+                    continue;
+                }
+                let mut x = rhs[q][..k].to_vec();
+                for j in (0..k).rev() {
+                    x[j] /= upper[q][j][j];
+                    for i in 0..j {
+                        x[i] -= upper[q][j][i] * x[j];
+                    }
+                }
+                for (j, &x) in x.iter().enumerate() {
+                    for (i, a) in a.iter_mut().enumerate() {
+                        a[q] += x * basis[q][j][i] * scale[i][q];
+                    }
+                    for (d, z) in d.iter_mut().zip(&z[j]) {
+                        d[q] += x * z[q];
+                    }
+                }
+            }
+            if !live.iter().any(|&l| l) {
+                break;
+            }
+            // the residual of the restart: du - a + dc/dy (V a), V a = d - u
+            let va: Vec<[f64; W]> = d.iter().zip(&u).map(|(d, u)| std::array::from_fn(|q| d[q] - u[q])).collect();
+            let h = self.rest_ia_of(w, t0, t_hold, y, &va);
+            for (i, r) in r.iter_mut().enumerate() {
+                *r = std::array::from_fn(|q| du[i][q] - a[i][q] + h[i][q]);
+            }
         }
-        (d, ok)
+        if debug {
+            eprintln!("rest krylov: {m} targets, iterations per lane {used:?}");
+        }
+        d
     }
 
     /// `x` with `-J_y x = f + (the rates' tangents from the earlier blocks' x and the seeds)`, block by block with the

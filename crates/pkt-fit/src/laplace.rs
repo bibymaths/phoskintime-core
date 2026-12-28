@@ -3,6 +3,16 @@
 //!
 //! - Fisher information `F = J_dᵀ J_d`: the Gauss-Newton matrix of the data rows of the residuals (they are
 //!   divided by σ, so this is `JᵀJ/σ²`), with `J_d` the exact Jacobian from forward sensitivities.
+//! - Noise that varies with x (a noise formula of an estimated parameter or a state; the problem's scale rows,
+//!   [`Problem::n_scale_rows`]): such a measurement is a normal of mean `μ = T(h)` and standard deviation `σ(x)`,
+//!   whose expected Fisher information is `μ'μ'ᵀ/σ² + 2 σ'σ'ᵀ/σ²` (the cross term has expectation 0). With
+//!   [`NoiseFisher::Exact`] (the default) its rows are `m = -T'(h) ∂h / σ` and `ℓ = ∂ ln σ`
+//!   ([`pkt_problem::problem::NoiseRows`], forward sensitivities of the noise register), `F += m mᵀ + 2 ℓ ℓᵀ`; the
+//!   Gauss-Newton matrix of its data row, `(m - r ℓ)(m - r ℓ)ᵀ`, is not used (it is the observed curvature of the
+//!   data row at fixed σ, biased by r), nor are the scale rows (a device of the least-squares fit, whose
+//!   Gauss-Newton matrix is `ℓ ℓᵀ / s²`). [`NoiseFisher::Mean`] leaves the variance's term out (`F += m mᵀ`: the
+//!   information of the mean alone, σ treated as known). A measurement whose noise does not vary is the row above
+//!   in either case, so a problem without scale rows has the same bits with every option.
 //! - Precision `P = F + H_prior`, `H_prior` the exact Hessian of the priors' `½ r²`: a normal prior row `r` adds
 //!   `r'² + r r''`. `r'' = 0` for a prior on the scaled value; for a prior on the linear value `u(x)` of a ln or log10
 //!   parameter, `r'' = u''(x) / sd`. Uniform priors add nothing (constant inside the bounds). `r r''` can make `P`
@@ -30,6 +40,49 @@
 use pkt_model::error::CoreError;
 use pkt_problem::problem::Problem;
 use pkt_sim::solver::SimOptions;
+
+/// The Fisher information of a measurement whose noise varies with x (see the module docs).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum NoiseFisher {
+    /// The mean's and the variance's terms, `m mᵀ + 2 ℓ ℓᵀ` (the default).
+    #[default]
+    Exact,
+    /// The mean's term alone, `m mᵀ` (σ treated as known at x).
+    Mean,
+}
+
+impl NoiseFisher {
+    /// Every value, in the order of [`NoiseFisher::name`].
+    pub const ALL: [NoiseFisher; 2] = [NoiseFisher::Exact, NoiseFisher::Mean];
+
+    /// The value's name: `exact` or `mean`.
+    pub fn name(self) -> &'static str {
+        match self {
+            NoiseFisher::Exact => "exact",
+            NoiseFisher::Mean => "mean",
+        }
+    }
+
+    /// The value of a name given by [`NoiseFisher::name`].
+    pub fn from_name(name: &str) -> Option<NoiseFisher> {
+        NoiseFisher::ALL.into_iter().find(|v| v.name() == name)
+    }
+}
+
+/// Options of [`laplace_with`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LaplaceOptions {
+    /// relative eigenvalue cutoff of the pseudo-inverse, in [0, 1) (default [`DEFAULT_RANK_TOLERANCE`])
+    pub rank_tolerance: f64,
+    /// the Fisher information of noise that varies with x (default [`NoiseFisher::Exact`])
+    pub noise: NoiseFisher,
+}
+
+impl Default for LaplaceOptions {
+    fn default() -> Self {
+        LaplaceOptions { rank_tolerance: DEFAULT_RANK_TOLERANCE, noise: NoiseFisher::Exact }
+    }
+}
 
 /// Default relative eigenvalue cutoff of the pseudo-inverse.
 // Own choice: sbmlsim 0.84.0 (MIT) `fit/fisher.py:DEFAULT_RANK_TOLERANCE` is 1e-8, on the precision as it is.
@@ -104,19 +157,32 @@ fn equilibrated_eigen(precision: &[f64], dsc: &[f64], n: usize, idx: &[usize]) -
     Ok(((0..m).map(|i| eig.S()[i]).collect(), eig.U().to_owned()))
 }
 
-/// The Laplace approximation at `x` (W = 16 directions per forward-sensitivity sweep). `o` is the simulation of the
-/// Jacobian: a Runge-Kutta method or BDF (the fit's, e.g. KenCarp5; `SimOptions::default()` is SDIRK4 at 1e-8 /
-/// 1e-10).
-/// Errors: x outside its bounds or not finite, a failed simulation, a non-finite residual or Jacobian entry; a
-/// problem whose noise varies with x (scale rows, [`Problem::n_scale_rows`]) is refused by name: the Gauss-Newton
-/// matrix of its rows is not the Fisher information of a noise that depends on x.
+/// The Laplace approximation at `x` with the default [`LaplaceOptions`] but `rank_tolerance`: [`laplace_with`].
 pub fn laplace(p: &Problem, x: &[f64], o: &SimOptions, rank_tolerance: f64) -> Result<Laplace, CoreError> {
-    if p.n_scale_rows() > 0 {
-        return Err(CoreError::unsupported(
-            "the Laplace approximation of a problem whose noise depends on the estimated parameters or the states",
-            "laplace",
-        ));
+    laplace_with(p, x, o, &LaplaceOptions { rank_tolerance, ..Default::default() })
+}
+
+/// `m += w row rowᵀ` (n × n, row-major), skipping the zero entries of `row`.
+fn add_outer(m: &mut [f64], row: &[f64], w: f64) {
+    let n = row.len();
+    for a in 0..n {
+        if row[a] == 0.0 {
+            continue;
+        }
+        let ra = if w == 1.0 { row[a] } else { w * row[a] };
+        for b in 0..n {
+            m[a * n + b] += ra * row[b];
+        }
     }
+}
+
+/// The Laplace approximation at `x` (forward sensitivities at the width [`Problem::jacobian_width`] picks). `o` is
+/// the simulation of the Jacobian: a Runge-Kutta method or BDF (the fit's, e.g. KenCarp5; `SimOptions::default()`
+/// is SDIRK4 at 1e-8 / 1e-10). Noise that varies with x: [`LaplaceOptions::noise`] (module docs).
+/// Errors: x outside its bounds or not finite, a failed simulation, a non-finite residual or Jacobian entry (or,
+/// for noise that varies, a non-finite row of its mean or noise).
+pub fn laplace_with(p: &Problem, x: &[f64], o: &SimOptions, opts: &LaplaceOptions) -> Result<Laplace, CoreError> {
+    let rank_tolerance = opts.rank_tolerance;
     let n = p.n_x();
     if x.len() != n {
         return Err(CoreError::Input(format!("{} values given, the problem estimates {n}", x.len())));
@@ -127,11 +193,18 @@ pub fn laplace(p: &Problem, x: &[f64], o: &SimOptions, rank_tolerance: f64) -> R
     if x.iter().any(|v| !v.is_finite()) {
         return Err(CoreError::Input("x has a non-finite value".into()));
     }
-    let (lo, hi) = p.bounds();
-    if let Some(k) = (0..n).find(|&k| x[k] < lo[k] || x[k] > hi[k]) {
-        return Err(CoreError::Input(format!("x[{k}] = {} is outside its bounds [{}, {}]", x[k], lo[k], hi[k])));
+    let (lo_b, hi_b) = p.bounds();
+    if let Some(k) = (0..n).find(|&k| x[k] < lo_b[k] || x[k] > hi_b[k]) {
+        return Err(CoreError::Input(format!("x[{k}] = {} is outside its bounds [{}, {}]", x[k], lo_b[k], hi_b[k])));
     }
-    let (ev, jac) = p.jacobian_auto(x, o)?;
+    let ns = p.n_scale_rows();
+    let (ev, jac, noise) = if ns > 0 {
+        let (ev, jac, rows) = p.jacobian_noise_auto(x, o)?;
+        (ev, jac, Some(rows))
+    } else {
+        let (ev, jac) = p.jacobian_auto(x, o)?;
+        (ev, jac, None)
+    };
     // a non-finite residual (an observable at or below 0 under a log transformation, a failed lane) would make
     // every matrix below NaN and read as determined: refuse it
     if let Some(i) = ev.residuals.iter().position(|v| !v.is_finite()) {
@@ -145,36 +218,52 @@ pub fn laplace(p: &Problem, x: &[f64], o: &SimOptions, rank_tolerance: f64) -> R
     let gram = |rows: std::ops::Range<usize>| {
         let mut m = vec![0.0; n * n];
         for r in rows {
-            let jr = &jac[r * n..(r + 1) * n];
-            for a in 0..n {
-                if jr[a] == 0.0 {
-                    continue;
-                }
-                for b in 0..n {
-                    m[a * n + b] += jr[a] * jr[b];
-                }
-            }
+            add_outer(&mut m, &jac[r * n..(r + 1) * n], 1.0);
         }
         m
     };
-    let fisher = gram(0..nm);
+    let fisher = match &noise {
+        None => gram(0..nm),
+        Some(rows) => {
+            for (what, v) in [("mean", &rows.mean), ("noise", &rows.log_sigma)] {
+                if let Some(i) = v.iter().position(|v| !v.is_finite()) {
+                    let k = rows.measurements[i / n];
+                    return Err(CoreError::Invalid(format!("the {what} row of measurement {k} column {} is not finite at x", i % n)));
+                }
+            }
+            // per measurement in order: its data row, or for a noise that varies its mean row (and the variance's)
+            let mut which = vec![None; nm];
+            for (j, &k) in rows.measurements.iter().enumerate() {
+                which[k] = Some(j);
+            }
+            let mut m = vec![0.0; n * n];
+            for (r, w) in which.iter().enumerate() {
+                match *w {
+                    None => add_outer(&mut m, &jac[r * n..(r + 1) * n], 1.0),
+                    Some(j) => {
+                        add_outer(&mut m, &rows.mean[j * n..(j + 1) * n], 1.0);
+                        if opts.noise == NoiseFisher::Exact {
+                            add_outer(&mut m, &rows.log_sigma[j * n..(j + 1) * n], 2.0);
+                        }
+                    }
+                }
+            }
+            m
+        }
+    };
     let mut precision = fisher.clone();
-    let gp = gram(nm..nr);
+    // the prior rows after the data and the scale rows
+    let first_prior = nm + ns;
+    let gp = gram(first_prior..nr);
     for (a, v) in gp.iter().enumerate() {
         precision[a] += v;
     }
-    // r r'' of the prior rows (Problem::prior_rows: r = Σ w z_i, each z_i a function of its own x_k): the
-    // diagonal w z_i'' r; nonzero for a prior on the linear value of a ln / log10 parameter
-    let rows = p.prior_rows();
-    debug_assert_eq!(nm + rows.len(), nr);
-    for (j, pr) in rows.iter().enumerate() {
-        let r = ev.residuals[nm + j];
-        for &(i, w) in &pr.terms {
-            if let Some(k) = p.column_of(i) {
-                let (_, _, d2) = p.prior_score(i, x).unwrap();
-                precision[k * n + k] += r * w * d2;
-            }
-        }
+    // Σ r ∇²r of the prior rows (diagonal: each row's terms are functions of one x_k each), which with their
+    // Jᵀ J above makes the prior part of the precision its exact Hessian (Problem::prior_curvature): nonzero for a
+    // prior whose variable is not linear in x_k, and for the offset rows of Laplace and log-uniform priors
+    debug_assert_eq!(first_prior + p.prior_rows().len(), nr);
+    for (k, v) in p.prior_curvature(x, &ev.residuals[first_prior..]).into_iter().enumerate() {
+        precision[k * n + k] += v;
     }
     // symmetric eigendecomposition of the equilibrated precision D P D, D = diag(|P_jj|)^-1/2 (1 where P_jj = 0):
     // the cutoff and the eigenvector weights do not depend on the parameters' units; D P D has the same inertia as
@@ -215,7 +304,7 @@ pub fn laplace(p: &Problem, x: &[f64], o: &SimOptions, rank_tolerance: f64) -> R
     let weight = |a: usize, sel: &dyn Fn(usize) -> bool| (0..n).filter(|&c| sel(c)).map(|c| u[(a, c)] * u[(a, c)]).sum::<f64>();
     let undetermined: Vec<bool> = (0..n).map(|a| weight(a, &|c| !keep[c] && !negative[c]) > WEIGHT_TOL).collect();
     let negative_curvature: Vec<bool> = (0..n).map(|a| weight(a, &|c| negative[c]) > WEIGHT_TOL).collect();
-    let (lo, hi) = p.bounds();
+    let (lo, hi) = (lo_b, hi_b);
     let near = |v: f64, bound: f64| bound.is_finite() && (v - bound).abs() <= 1e-8 * bound.abs().max(1.0);
     let at_bound: Vec<bool> = (0..n).map(|k| near(x[k], lo[k]) || near(x[k], hi[k])).collect();
     // the free block (see the module docs): the whole precision when nothing is at a bound

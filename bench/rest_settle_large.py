@@ -87,7 +87,7 @@ def main() -> None:
     ap.add_argument("--cpu", default="0")
     ap.add_argument("--reps", type=int, default=5)
     ap.add_argument("--lanes", type=int, default=1)
-    ap.add_argument("--methods", nargs="+", default=["fixed_point", "newton"])
+    ap.add_argument("--methods", nargs="+", default=["newton"])
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     selections = ["P0", f"P{args.proteins - 1}", f"X{args.proteins - 1}_0"]

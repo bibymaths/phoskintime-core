@@ -34,17 +34,19 @@ parameter whose lower bound is not positive is searched on ``lin``, every other 
 ``parameter_scale`` (sbmlsim's default ``log10``). It is the default of :func:`load_petab`, because PhosKinTime's
 sbmlsim steps read the PEtab v2 conversion of its PEtab v1 export, which drops the v1 ``parameterScale``. The
 priors then are PEtab v2's too (densities of the linear value; :func:`sbmlsim_scales`): a ``parameterScaleNormal``
-prior of a log-scale parameter is sbmlsim's log-normal prior, exactly up to a constant, and what the core's priors
-cannot give is refused naming the parameter; under ``posterior``, so is a normal or log-normal prior which
+prior of a log-scale parameter becomes the core's ``logNormal`` prior, sbmlsim's log-normal density, and what the
+backend does not convert is refused naming the parameter; under ``posterior``, so is a normal or log-normal prior which
 sbmlsim-core refuses to build (its mean outside the bounds and its mass there or its density at their midpoint 0;
 :func:`_sbmlsim_refused_prior`, :class:`PriorRefusedError` in sbmlsim's words); so is, in both modes, a uniform
-prior whose interval does not contain the parameter's bounds (the core's uniform prior is constant inside the bounds), but for one short of them by
+prior whose interval does not contain the parameter's bounds (the core's nll is infinite outside [a, b], sbmlsim's
+cost finite there), but for one short of them by
 rounding (PhosKinTime's flat priors, bounds exp(ln lo), exp(ln hi)) where sbmlsim's density is 0 only at the bound
 itself: there the backend gives sbmlsim's value (:func:`_uniform_rows`), and refuses the optimizers which can end on
 that bound. :func:`load_petab` names the problem as sbmlsim's PEtab reader does (``PetabExperiment`` for
 PhosKinTime's exports).
 
-Objectives: ``posterior`` uses every residual row of the problem (measurements, then the normal priors);
+Objectives: ``posterior`` uses every residual row of the problem (measurements, then the prior rows of the estimated
+parameters);
 ``likelihood`` the measurement rows (the core's problem without its priors). ``residuals`` and
 ``optimizer_jacobian`` give the measurement rows in sbmlsim's sign, prediction minus data (the negative of the
 core's own calls, ``evaluate`` and ``core``). sbmlsim's weighted least squares, its
@@ -335,41 +337,39 @@ _LN_FACTOR = {"log": 1.0, "log10": math.log(10.0)}
 
 # The conversion of a parameterScaleNormal prior is petab 0.11.0's (MIT) `petab/v2/petab1to2.py:v1v2_parameter_df` (mean
 # and sd times ln 10 for log10), which sbmlsim 0.84.0 (MIT) `fit/petab_v2/conversion.py` calls; read from its Python
-# source and reimplemented as the core's prior of the same density up to a constant.
+# source and reimplemented as the core's prior of the same density.
 def _log_normal_prior(q: dict, prior: dict, scale: str, correlated: set) -> dict:
     """The core's prior of a ``parameterScaleNormal`` prior of a log-scale parameter, as PEtab v2 (``petab1to2``)
     and so sbmlsim read it: the log-normal density of θ, ln θ ~ N(m, d), with ``m``, ``d`` the prior's mean and sd
-    in units of ln (times ln 10 for ``log10``), and its Jacobian 1/θ. As a function of v = ln θ / s (``scale``, the
-    scale searched, s its factor) its negative logarithm is ``½ ((v - μ') / σ')² + ln σ' + ½ ln 2π + C`` with
-    ``μ' = (m - d²) / s``, ``σ' = d / s`` and ``C = ln s + m - d² / 2``: the core's ``parameterScaleNormal`` (μ', σ')
-    on that scale, exactly, plus a constant (``docs/INTEGRATION.md``). Refused, naming the parameter and the
-    prior, where the core's priors cannot give that density: a ``parameterScaleUniform`` prior (a log-uniform
-    density, -ln of which is linear in v), a parameter searched on ``lin`` (lower bound not positive), and a
-    parameter in a ``prior_correlation`` (the core would correlate the shifted scores, not the log-normal's)."""
+    in units of ln (times ln 10 for ``log10``), and its Jacobian 1/θ: the core's ``logNormal`` (m, d), whatever the
+    scale searched (the core's priors are densities of the linear value, ``crates/pkt-problem/src/prior.rs``).
+    Refused, naming the parameter and the prior: a ``parameterScaleUniform`` prior (a log-uniform density of θ in
+    PEtab v2, which no PEtab v1 type of a parameter searched on another scale gives), a parameter searched on ``lin``
+    (lower bound not positive; sbmlsim's treatment of it was not measured), and a parameter in a
+    ``prior_correlation`` (sbmlsim's correlation of a log-normal member was not measured)."""
     kind, pid, old = prior["type"], q["id"], q["scale"]
     where = f"parameter '{pid}': a {kind} prior on the {old} scale"
     if kind not in ("parameterScaleNormal", "parameterScaleUniform"):
-        raise UnsupportedError(f"unsupported: {where}: objective prior {kind} (the core's priors: normal, normal on "
-                               "the parameter's scale, uniform)")
+        raise UnsupportedError(f"unsupported: {where}: objective prior {kind} (the conversions: parameterScaleNormal "
+                               "of a log-scale parameter, normal, uniform)")
     if kind == "parameterScaleUniform":
         raise UnsupportedError(
             f"unsupported: {where} is a log-uniform density of the parameter in PEtab v2 and sbmlsim (petab1to2), "
-            "which the core's priors (normal, normal on the parameter's scale, uniform) cannot give; load with "
-            "scales='document' for PEtab v1's uniform density on the scale, or give the prior on the linear value")
+            "which no PEtab v1 prior of a parameter searched on another scale gives; load with scales='document' for "
+            "PEtab v1's prior, or give the prior on the linear value")
     if scale not in _LN_FACTOR:
         raise UnsupportedError(
             f"unsupported: {where} is a log-normal density of the parameter in PEtab v2 and sbmlsim, which the "
-            f"core cannot give on the {scale} scale sbmlsim searches it on (a lower bound that is not positive, or "
-            "parameter_scale linear)")
+            f"backend does not give on the {scale} scale sbmlsim searches it on (a lower bound that is not positive, "
+            "or parameter_scale linear)")
     if pid in correlated:
         raise UnsupportedError(
-            f"unsupported: {where} in a prior_correlation: its PEtab v2 density is log-normal, and the core would "
-            "correlate the shifted scores of its converted prior, not the log-normal's; load with scales='document'")
+            f"unsupported: {where} in a prior_correlation: its PEtab v2 density is log-normal, and sbmlsim's "
+            "correlation of a log-normal member was not measured; load with scales='document'")
     mu, sd = (float(v) for v in prior["parameters"])
     f = _LN_FACTOR[old]
     m, d = (mu * f, sd * f) if old == "log10" else (mu, sd)  # petab1to2: float(p) * math.log(10) for log10
-    s = _LN_FACTOR[scale]
-    return {**prior, "type": "parameterScaleNormal", "parameters": [(m - d * d) / s, d / s]}
+    return {**prior, "type": "logNormal", "parameters": [m, d]}
 
 
 # Matches the compiled sbmlsim-core 0.99.0 (MIT; no source read): rule measured on invented problems (279 priors);
@@ -443,14 +443,16 @@ def _refuse_uniform(pid: str, kind: str, a: float, b: float, lb: float, ub: floa
 def _uniform_rows(document: Mapping, core: Problem) -> list[tuple[int, str, float, list[_UniformEdge]]]:
     """The uniform priors of the estimated parameters as sbmlsim 0.84.0 evaluates them, and the refusals.
 
-    The core's uniform prior is the constant ``ln(b - a)`` everywhere inside the bounds. sbmlsim's (PEtab v2's,
-    truncated at the bounds) has density 0 where its value is outside [a, b]; inside the bounds that is not a
-    failure: its prior row is 1e3 and its cost about 5e5 higher. sbmlsim reads the value as
+    The core's uniform prior (PEtab's, clipped to the bounds: ``ln(min(b, ub) - max(a, lb))`` inside [a, b]) and
+    sbmlsim's (PEtab v2's, truncated at the bounds) have density 0 where the value is outside [a, b]; the core's nll
+    is infinite there, while for sbmlsim inside the bounds that is not a failure: its prior row is 1e3 and its cost
+    about 5e5 higher. sbmlsim reads the value as
     ``clip(from_scale(x), lower, upper)`` (measured on 185 points of 22 invented problems: ``10 ** x`` / ``exp(x)``,
     clipped into the linear bounds, against [a, b]). So a prior containing the bounds is constant there in both, and
     one whose interval falls short of a bound is refused unless (1) by at most ``_UNIFORM_SLACK`` (rounding:
     PhosKinTime writes the bounds of its flat priors as exp(ln lo), exp(ln hi)), and (2) sbmlsim's density is 0 at
     no point of the box but the bound itself: there the backend reproduces sbmlsim's value (:class:`_UniformEdge`;
+    the core's problem then has the interval widened to the bounds, see :meth:`CoreProblem._use`;
     a row per such parameter after the core's rows, and its Jacobian as sbmlsim's difference quotient, see
     :meth:`CoreProblem._with_uniform_rows`). The core's ``ptrf`` and ``trf`` never evaluate at a bound (their starts
     move inside by 1e-10, their trial points stay strictly inside), so they cannot end there; ``blm``, ``lbfgsb`` and
@@ -474,14 +476,15 @@ def _uniform_rows(document: Mapping, core: Problem) -> list[tuple[int, str, floa
         if kind == "parameterScaleUniform" and q["scale"] != "lin":
             if a > xlo[j] or b < xhi[j]:
                 _refuse_uniform(pid, kind, a, b, float(xlo[j]), float(xhi[j]),
-                                "PEtab v1's uniform prior on the scale has no density outside [a, b], the core's is "
-                                "constant inside the bounds; give the prior the bounds on the scale")
+                                "PEtab v1's uniform prior on the scale has no density outside [a, b], where the core's "
+                                "nll is infinite and sbmlsim's surface is not reproduced; give the prior the bounds on "
+                                "the scale")
             continue
         lb, ub = float(llo[j]), float(lhi[j])
         if a <= lb and b >= ub:
             continue
-        why = ("the core's uniform prior is constant inside the bounds, sbmlsim's and PEtab's has no density outside "
-               "[a, b]")
+        why = ("the uniform prior (the core's, sbmlsim's and PEtab's) has no density outside [a, b]: the core's nll is "
+               "infinite there, sbmlsim's prior row 1e3 and its cost finite")
         if a > lb + _UNIFORM_SLACK * max(1.0, abs(lb)) or b < ub - _UNIFORM_SLACK * max(1.0, abs(ub)):
             _refuse_uniform(pid, kind, a, b, lb, ub, why + "; give the prior the bounds, or bounds inside the prior")
 
@@ -510,6 +513,19 @@ def _uniform_rows(document: Mapping, core: Problem) -> list[tuple[int, str, floa
     return out
 
 
+def _strip_priors(doc: dict) -> None:
+    for q in doc["parameters"]:
+        q["prior"] = None
+    doc.pop("prior_correlation", None)
+
+
+def _without_priors(document: Mapping) -> dict:
+    """The problem document without its priors and their correlation."""
+    doc = json.loads(json.dumps(document))
+    _strip_priors(doc)
+    return doc
+
+
 # The scale rule is sbmlsim 0.84.0's (MIT) `fit/petab_v2/reader.py:PetabReader._scale_of`, the prior conversion petab
 # 0.11.0's (MIT) `petab/v2/petab1to2.py`; reimplemented from reading their Python source.
 def sbmlsim_scales(document: Mapping, parameter_scale: Any = "log10") -> dict:
@@ -520,8 +536,8 @@ def sbmlsim_scales(document: Mapping, parameter_scale: Any = "log10") -> dict:
     sbmlsim define every prior as a density of the parameter's linear value; ``petab1to2`` converts the v1
     ``parameterScale*`` priors): ``normal`` and ``uniform`` are unchanged; ``parameterScaleNormal`` /
     ``parameterScaleUniform`` of a ``lin`` parameter become ``normal`` / ``uniform``; ``parameterScaleNormal`` of a
-    ``log`` / ``log10`` parameter, a log-normal density of θ, becomes the core's prior that gives the same density
-    up to a constant (:func:`_log_normal_prior`, which refuses what the core cannot give). Bounds and nominal values
+    ``log`` / ``log10`` parameter, a log-normal density of θ, becomes the core's ``logNormal`` prior of that density
+    (:func:`_log_normal_prior`, which refuses what the backend does not convert). Bounds and nominal values
     are unchanged (the document gives them in the model's units). Fixed parameters keep their scale and prior
     (a constant of the objective)."""
     scale = _SCALES.get(_choice(parameter_scale))
@@ -598,6 +614,22 @@ class CoreProblem:
                                    "core's scale rows; this backend's sbmlsim surface has the measurement and prior "
                                    "rows only)")
         uniform = _uniform_rows(doc, core)
+        self._uniform_shift = 0.0
+        if uniform:
+            # The core's uniform prior has density 0 at such a bound (its nll infinite there), sbmlsim's row 1e3 and
+            # a finite cost: the core's problem takes the interval out to the bounds (density 1 / (ub - lb)), and
+            # cost_least_square adds back ln(min(b, ub) - max(a, lb)) - ln(ub - lb), the interval being short of a
+            # bound by rounding only (_UNIFORM_SLACK), and the penalty of the bound (_UniformEdge).
+            wide = json.loads(json.dumps(doc))
+            llo, lhi = (np.asarray(v, dtype=float) for v in core.bounds_linear)
+            by_id = {q["id"]: q for q in wide["parameters"]}
+            for j, pid, _, _ in uniform:
+                prior = by_id[pid]["prior"]
+                a, b = (float(v) for v in prior["parameters"])
+                lb, ub = float(llo[j]), float(lhi[j])
+                prior["parameters"] = [min(a, lb), max(b, ub)]
+                self._uniform_shift += math.log(min(b, ub) - max(a, lb)) - math.log(ub - lb)
+            core = Problem.from_json(json.dumps(wide))
         self.core, self._effective, self._uniform = core, doc, uniform
         self._derived: dict = {}
         self._prior_rows = self._prior_rows_of(doc)
@@ -617,18 +649,26 @@ class CoreProblem:
             self.parameters.append(Parameter(pid, a, b, float(starts.get(pid, c)), sc))
 
     def _prior_rows_of(self, doc: dict) -> dict[str, list[int]]:
-        """Per parameter id, its prior rows (indices after the measurement rows): the core's rows are one per normal
-        prior in table order, then the correlated block, whose rows every member's score enters."""
-        normal = ("normal", "parameterScaleNormal")
+        """Per parameter id, its prior rows (indices after the measurement rows): the core's rows are one per prior
+        of an estimated parameter with a row (normal and Laplace types, a uniform one of a log-scale parameter) in
+        table order, then the correlated block's, one per estimated member, which every estimated member's score
+        enters (``crates/pkt-problem/src/prior.rs``)."""
         members = {str(i) for c in doc.get("prior_correlation") or [] for i in c[:2]}
+
+        def has_row(q: dict) -> bool:
+            kind = (q.get("prior") or {}).get("type")
+            if kind is None:
+                return False
+            return kind not in ("uniform", "parameterScaleUniform") or (kind == "parameterScaleUniform"
+                                                                         and q["scale"] != "lin")
+
         rows: dict[str, list[int]] = {}
         k = 0
         for q in doc["parameters"]:
-            if (q.get("prior") or {}).get("type") in normal and q["id"] not in members:
+            if q.get("estimate") and has_row(q) and q["id"] not in members:
                 rows[q["id"]] = [k]
                 k += 1
-        block = [q["id"] for q in doc["parameters"] if q["id"] in members and (q.get("prior") or {}).get("type") in
-                 normal]
+        block = [q["id"] for q in doc["parameters"] if q["id"] in members and q.get("estimate")]
         for pid in block:
             rows[pid] = list(range(k, k + len(block)))
         if k + len(block) != self.core.n_residuals - self.core.n_measurements:  # pragma: no cover - a layout change
@@ -663,12 +703,7 @@ class CoreProblem:
         if not self._has_priors():
             return self.core
 
-        def strip(doc: dict) -> None:
-            for q in doc["parameters"]:
-                q["prior"] = None
-            doc.pop("prior_correlation", None)
-
-        return self._derive("data", strip)
+        return self._derive("data", _strip_priors)
 
     def _prior_problem(self) -> Problem:
         """The problem without measurements: its residuals are the prior rows (no integration)."""
@@ -789,7 +824,7 @@ class CoreProblem:
         scale, so the box itself is inside) fails the evaluation when an estimated parameter has a prior (see
         :meth:`_has_estimated_priors`; without, sbmlsim's posterior has no prior and does not fail). Returns the rows
         sbmlsim marks, the prior rows of the parameters outside (1e3 in the residuals, NaN in the Jacobian; none for
-        a parameter without a normal prior or a uniform row), or None when x is inside, no estimated parameter has a
+        a parameter without a prior row or a uniform row), or None when x is inside, no estimated parameter has a
         prior, or the objective is the likelihood."""
         if self.settings.objective != "posterior" or not self._has_estimated_priors():
             return None
@@ -828,6 +863,10 @@ class CoreProblem:
                     f"'{self.opid}': sbmlsim-core does not fit the problem: The document fitproblem/1 has the prior "
                     f"'{refused[1]}' of '{refused[0]}', which the engine does not evaluate.")
         doc = sbmlsim_scales(self._document, s.parameter_scale) if self._scales == "sbmlsim" else self._document
+        if s.objective == "likelihood":
+            # the core's problem without its priors (as sbmlsim's likelihood, which reads none): the core refuses a
+            # prior with no mass inside the bounds, which sbmlsim's likelihood builds
+            doc = _without_priors(doc)
         if self._effective is None or doc != self._effective:
             self._use(doc)
         self.settings = s
@@ -898,8 +937,8 @@ class CoreProblem:
         return j
 
     # The cost ½ Σ r² - offset of sbmlsim 0.84.0 (MIT) `fit/optimization.py:OptimizationProblem.cost_least_square` and
-    # `fit/priors.py:JointPrior.offset` (read from its Python source), here the core's nll, equal up to constants of the
-    # priors (measured on invented problems).
+    # `fit/priors.py:JointPrior.offset` (read from its Python source), here the core's nll: equal (the core's priors are
+    # PEtab's densities of the linear value, truncated at the bounds, as sbmlsim's; measured on invented problems).
     def cost_least_square(self, x: Any) -> float:
         """sbmlsim's cost at x, ``½ Σ r² - offset``: the negative log-likelihood (``likelihood``: of the data) or
         log-posterior (``posterior``), the core's ``nll`` (PEtab v1's terms); infinite for a failed evaluation, which
@@ -917,7 +956,8 @@ class CoreProblem:
             return float("inf")
         # sbmlsim's uniform prior with density 0 at a bound (see _uniform_rows): its row 1e3 instead of `inside`
         # (measured from the compiled sbmlsim-core 0.99.0 (MIT; no source read))
-        return float(e["nll"]) + sum(edge.penalty for edge in self._zero_density(x))
+        shift = self._uniform_shift if self.settings.objective == "posterior" else 0.0
+        return float(e["nll"]) + shift + sum(edge.penalty for edge in self._zero_density(x))
 
     # The signature, defaults and None per run of another algorithm: sbmlsim 0.84.0 (MIT)
     # `fit/optimization.py:OptimizationProblem.start_values`, reimplemented from reading its Python source (only the
@@ -1036,8 +1076,8 @@ class CoreProblem:
         if at:
             raise UnsupportedError(
                 f"unsupported: fit_start with '{at[0].pid}' held at its bound {at[0].x!r}, where sbmlsim's uniform "
-                "prior has density 0 (its cost about 5e5 higher, the core's fit's its constant prior); hold it inside "
-                "the bounds")
+                "prior has density 0 (its cost about 5e5 higher, the core's fit's that of the interval widened to the "
+                "bounds); hold it inside the bounds")
         out = self._objective_problem().fit_start(x0, held=held, **{**self.settings.simulation(), **options})
         self._not_at_zero_density(out)
         return self._with_values(out)
@@ -1578,7 +1618,7 @@ SBMLSIM_SURFACE: dict[str, str] = {
     "problem.optimizer_jacobian(x)": "covered (forward sensitivities, the sign of residuals; a failed experiment's "
                                      "rows 0, as sbmlsim; a uniform row's, sbmlsim's difference quotient)",
     "problem.cost_least_square(x)": "covered (the negative log-likelihood / -posterior, inf on failure; sbmlsim's "
-                                    "up to constants of the priors, see docs/INTEGRATION.md; sbmlsim's ~5e5 where "
+                                    "(the priors as PEtab's densities, truncated at the bounds); sbmlsim's ~5e5 where "
                                     "its uniform density is 0 at a bound)",
     "problem._last_evaluation_failed": "covered (set by residuals and cost_least_square)",
     "problem.prior_correlation": "covered read-only (from the document; assigning raises)",
