@@ -785,3 +785,14 @@ problem's nominal parameters.
   - N6: `fisher_summary` scores against the current roadrunner central differences (h = 1e-4 and h/2, rtol 1e-12):
     rank equal and each score within max(2 |S_h - S_{h/2}| score difference, 1e-6 rel).
   - E7: `laplace_draws` same seed same bits for every thread count, bounded draws inside bounds, `tried >= n`.
+- 2026-12-28, **owner decisions** after protocol defects found on one-model trials (trials recorded as superseded):
+  - B3 N(a): the constant given the common timed change is left out of the draw columns on both sides (it keeps its
+    model value in every sample), because sbmlsim lets a draw value override a timed change of the same target;
+    PhosKinTime's `run_gp_bands` keeps draws and perturbations on separate constants. Tolerance and N(b) unchanged.
+  - B4 N6: per mechanism the parameters are those the rows depend on (a nonzero core or FD column); singular values
+    are compared only above `rank_tol · σ1`; `log_det_F` and `sd_ln` only when F has full rank, otherwise both sides
+    must be -inf / inf. The bound is unchanged.
+  - X3 `fbc to cobra`: matches libSBML — content COBRA (SBML L2V1) cannot hold is dropped as libSBML drops it
+    (sboTerm/metaid on fbc elements, the replaced kinetic law, objectives COBRA cannot express), an exception to
+    "refuse, never lose" for this converter only; the core returns the list of what was dropped. The gate judges
+    output equal to libSBML's.
