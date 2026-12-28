@@ -59,7 +59,6 @@ fn space(c: u8) -> bool {
 struct Attr<'a> {
     name: &'a str,
     at: usize,
-    value: String,
 }
 
 struct Scanner<'a> {
@@ -95,6 +94,16 @@ impl<'a> Scanner<'a> {
             j += c.len_utf8();
         }
         Ok(j)
+    }
+
+    /// Where expat's tokenizer refuses a `<!` at `i` that is not a comment, CDATA section or document type: after
+    /// `<!-` if a `-` follows, at the `<` if a name follows, else after the `<!`.
+    fn bang(&self, i: usize) -> usize {
+        match self.b.get(i + 2) {
+            Some(b'-') => i + 3,
+            _ if self.ch(i + 2).is_some_and(is_name_start) => i,
+            _ => i + 2,
+        }
     }
 
     /// A name without colons at `i` (expat's namespace-aware tokenizer reads entity names so).
@@ -133,11 +142,12 @@ impl<'a> Scanner<'a> {
     /// A processing instruction at `i` (`<?`): its end. `first` is true at the very start of the document, where
     /// `<?xml` is the XML declaration.
     fn pi(&self, i: usize, first: bool) -> Result<usize, XmlError> {
-        let end = self.name(i + 2).map_err(|k| XmlError { id: 1006, at: k, message: "a bad processing instruction" })?;
+        let end = self.ncname(i + 2).map_err(|k| XmlError { id: 1006, at: k, message: "a bad processing instruction" })?;
         let target = &self.t[i + 2..end];
         let close = self.t[end..].find("?>").map(|k| end + k);
         if target == "xml" {
             let Some(close) = close else { return err(1007, i, "an unclosed XML declaration") };
+            self.chars_until(end, close)?;
             if !first {
                 return err(1023, i, "an XML declaration not at the start of the document");
             }
@@ -145,7 +155,7 @@ impl<'a> Scanner<'a> {
             return Ok(close + 2);
         }
         if target.eq_ignore_ascii_case("xml") {
-            return err(1006, i + 2, "a processing instruction named 'xml'");
+            return err(1006, end, "a processing instruction named 'xml'");
         }
         match self.b.get(end) {
             Some(b'?') if self.b.get(end + 1) == Some(&b'>') => return Ok(end + 2),
@@ -161,66 +171,100 @@ impl<'a> Scanner<'a> {
         Ok(close + 2)
     }
 
-    /// The XML declaration's pseudo-attributes: version (first, required), encoding, standalone, in that order.
-    fn xml_decl(&self, i: usize, from: usize, close: usize) -> Result<(), XmlError> {
-        let s = &self.t[from..close];
-        let mut rest = s;
-        let mut seen = vec![];
+    /// expat's XmlParseXmlDecl over the declaration's pseudo-attributes (`from..close`): version (required, first),
+    /// then encoding, then standalone; 1003 at the offending name, value or character.
+    fn xml_decl(&self, _i: usize, from: usize, close: usize) -> Result<(), XmlError> {
+        let b = self.b;
+        let bad = |at: usize| err::<()>(1003, at, "a malformed XML declaration");
+        let mut p = from;
+        let mut n = 0; // 0: expect version, 1: encoding or standalone, 2: standalone, 3: nothing
         loop {
-            let trimmed = rest.trim_start_matches([' ', '\t', '\n', '\r']);
-            if trimmed.is_empty() {
+            if p >= close {
                 break;
             }
-            if trimmed.len() == rest.len() {
-                return err(1003, i, "a malformed XML declaration");
+            if !space(b[p]) {
+                return bad(p);
             }
-            let Some(eq) = trimmed.find('=') else { return err(1003, i, "a malformed XML declaration") };
-            let key = trimmed[..eq].trim_end();
-            let v = trimmed[eq + 1..].trim_start();
-            let q = v.chars().next().filter(|c| *c == '"' || *c == '\'');
-            let Some(q) = q else { return err(1003, i, "a malformed XML declaration") };
-            let Some(e) = v[1..].find(q) else { return err(1003, i, "a malformed XML declaration") };
-            let value = &v[1..1 + e];
-            let ok = match key {
-                "version" => seen.is_empty() && !value.is_empty() && value.chars().all(|c| c.is_ascii_alphanumeric() || "._:-".contains(c)),
-                "encoding" => seen == ["version"] && value.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
-                    && value.chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c)),
-                "standalone" => seen.first() == Some(&"version") && !seen.contains(&"standalone") && (value == "yes" || value == "no"),
-                _ => false,
+            while p < close && space(b[p]) {
+                p += 1;
+            }
+            if p >= close {
+                break;
+            }
+            let name = p;
+            while p < close && b[p] != b'=' && !space(b[p]) {
+                p += 1;
+            }
+            let name_end = p;
+            if p >= close {
+                return bad(p);
+            }
+            while p < close && space(b[p]) {
+                p += 1;
+            }
+            if p >= close || b[p] != b'=' {
+                return bad(name);
+            }
+            p += 1;
+            while p < close && space(b[p]) {
+                p += 1;
+            }
+            let q = match b.get(p) {
+                Some(&q @ (b'"' | b'\'')) if p < close => q,
+                _ => return bad(p),
             };
-            if !ok {
-                return err(1003, i, "a malformed XML declaration");
+            p += 1;
+            let val = p;
+            while p < close && b[p] != q {
+                if !(b[p].is_ascii_alphanumeric() || matches!(b[p], b'.' | b'-' | b'_')) {
+                    return bad(p);
+                }
+                p += 1;
             }
-            seen.push(match key {
-                "version" => "version",
-                "encoding" => "encoding",
-                _ => "standalone",
-            });
-            rest = &v[1 + e + 1..];
+            if p >= close {
+                return bad(p);
+            }
+            let value = &self.t[val..p];
+            p += 1;
+            match (&self.t[name..name_end], n) {
+                ("version", 0) => n = 1,
+                ("encoding", 1) => {
+                    if !value.starts_with(|c: char| c.is_ascii_alphabetic()) {
+                        return bad(val);
+                    }
+                    // expat's own encodings (UTF-16 does not match 8-bit text); another needs an unknown-encoding
+                    // handler, and libSBML sets none
+                    let known = ["UTF-8", "ISO-8859-1", "US-ASCII"];
+                    if !known.iter().any(|k| k.eq_ignore_ascii_case(value)) {
+                        return bad(val);
+                    }
+                    n = 2;
+                }
+                ("standalone", 1 | 2) => {
+                    if value != "yes" && value != "no" {
+                        return bad(val);
+                    }
+                    n = 3;
+                }
+                _ => return bad(name),
+            }
         }
-        if seen.first() != Some(&"version") {
-            return err(1003, i, "an XML declaration without a version");
+        if n == 0 {
+            return bad(from);
         }
         Ok(())
     }
 
-    /// A reference at `i` (`&`): its end. Undefined entities are 1011, bad character references 1005.
-    fn reference(&self, i: usize) -> Result<usize, XmlError> {
+    /// The syntax of a reference at `i` (`&`), as expat's tokenizer checks it: its end.
+    fn ref_syntax(&self, i: usize) -> Result<usize, XmlError> {
         if self.b.get(i + 1) == Some(&b'#') {
             let (hex, start) = if self.b.get(i + 2) == Some(&b'x') { (true, i + 3) } else { (false, i + 2) };
             let mut j = start;
             while j < self.b.len() && (if hex { self.b[j].is_ascii_hexdigit() } else { self.b[j].is_ascii_digit() }) {
                 j += 1;
             }
-            if j == start {
+            if j == start || self.b.get(j) != Some(&b';') {
                 return err(1006, j, "a malformed character reference");
-            }
-            if self.b.get(j) != Some(&b';') {
-                return err(1006, j, "a malformed character reference");
-            }
-            let v = u32::from_str_radix(&self.t[start..j], if hex { 16 } else { 10 }).ok();
-            if !v.and_then(char::from_u32).is_some_and(xml_char) {
-                return err(1005, i, "a character reference to a character not allowed in XML");
             }
             return Ok(j + 1);
         }
@@ -228,17 +272,62 @@ impl<'a> Scanner<'a> {
         if self.b.get(end) != Some(&b';') {
             return err(1006, end, "a malformed entity reference");
         }
-        if !matches!(&self.t[i + 1..end], "lt" | "gt" | "amp" | "apos" | "quot") {
-            return err(1011, i, "an undefined entity");
-        }
         Ok(end + 1)
     }
 
-    /// A start tag at `i` (`<` and a name start): its end, and whether it is empty.
+    /// The character a syntactically good reference `i..end` stands for: a bad character reference is 1005, an
+    /// undefined entity 1011 (both at `i`).
+    fn ref_value(&self, i: usize, end: usize) -> Result<char, XmlError> {
+        let r = &self.t[i + 1..end - 1];
+        if let Some(num) = r.strip_prefix('#') {
+            let v = match num.strip_prefix('x') {
+                Some(h) => u32::from_str_radix(h, 16).ok(),
+                None => num.parse::<u32>().ok(),
+            };
+            return v.and_then(char::from_u32).filter(|c| xml_char(*c)).ok_or(XmlError {
+                id: 1005,
+                at: i,
+                message: "a character reference to a character not allowed in XML",
+            });
+        }
+        match r {
+            "lt" => Ok('<'),
+            "gt" => Ok('>'),
+            "amp" => Ok('&'),
+            "apos" => Ok('\''),
+            "quot" => Ok('"'),
+            _ => err(1011, i, "an undefined entity"),
+        }
+    }
+
+    /// A reference in content at `i`: its end.
+    fn reference(&self, i: usize) -> Result<usize, XmlError> {
+        let end = self.ref_syntax(i)?;
+        self.ref_value(i, end)?;
+        Ok(end)
+    }
+
+    /// A qualified name at `i` as expat's namespace-aware tokenizer reads it (at most one colon, between names):
+    /// its end, or the offset of the offending character.
+    fn qname(&self, i: usize) -> Result<usize, usize> {
+        let end = self.ncname(i)?;
+        if self.b.get(end) != Some(&b':') {
+            return Ok(end);
+        }
+        let end2 = self.ncname(end + 1)?;
+        if self.b.get(end2) == Some(&b':') {
+            return Err(end2);
+        }
+        Ok(end2)
+    }
+
+    /// A start tag at `i` (`<` and a name start): its end, and whether it is empty. First the tokenizer's syntax,
+    /// then expat's storeAtts.
     fn start_tag(&mut self, i: usize) -> Result<(usize, bool), XmlError> {
-        let name_end = self.name(i + 1).map_err(|k| XmlError { id: 1006, at: k, message: "a bad element name" })?;
+        let name_end = self.qname(i + 1).map_err(|k| XmlError { id: 1006, at: k, message: "a bad element name" })?;
         let qname = &self.t[i + 1..name_end];
-        let mut atts: Vec<Attr> = vec![];
+        // (name, offset, value start, value end)
+        let mut raw: Vec<(&'a str, usize, usize, usize)> = vec![];
         let mut j = name_end;
         let (end, empty) = loop {
             let ws = j;
@@ -258,7 +347,7 @@ impl<'a> Scanner<'a> {
             if j == ws {
                 return err(1006, j, "an attribute without white space before it");
             }
-            let an = self.name(j).map_err(|k| XmlError { id: 1006, at: k, message: "a bad attribute name" })?;
+            let an = self.qname(j).map_err(|k| XmlError { id: 1006, at: k, message: "a bad attribute name" })?;
             let at = j;
             j = an;
             while j < self.b.len() && space(self.b[j]) {
@@ -278,57 +367,76 @@ impl<'a> Scanner<'a> {
                 _ => return err(1006, j, "an attribute value without quotes"),
             };
             j += 1;
-            let mut value = String::new();
+            let vs = j;
             loop {
                 match self.b.get(j) {
                     None => return err(1007, i, "an unclosed start tag"),
-                    Some(&c) if c == q => {
-                        j += 1;
-                        break;
-                    }
+                    Some(&c) if c == q => break,
                     Some(b'<') => return err(1006, j, "'<' in an attribute value"),
-                    Some(b'&') => {
-                        // expat reports an undefined entity or a bad character in a value at the start tag
-                        let e = self.reference(j).map_err(|e| if e.id == 1006 { e } else { XmlError { at: i, ..e } })?;
-                        value.push_str(match &self.t[j..e] {
-                            "&lt;" => "<",
-                            "&gt;" => ">",
-                            "&amp;" => "&",
-                            "&apos;" => "'",
-                            "&quot;" => "\"",
-                            _ => "\u{0}",
-                        });
-                        j = e;
-                    }
+                    Some(b'&') => j = self.ref_syntax(j)?,
                     Some(_) => {
                         let c = self.ch(j).unwrap_or('\u{0}');
                         if !xml_char(c) {
                             return err(1006, j, "a character not allowed in XML");
                         }
-                        value.push(c);
                         j += c.len_utf8();
                     }
                 }
             }
-            atts.push(Attr { name: &self.t[at..an], at, value });
+            raw.push((&self.t[at..an], at, vs, j));
+            j += 1;
         };
-        // expat's storeAtts: per attribute in order, a repeated name, then a namespace declaration's binding
+        // storeAtts: per attribute in order, a repeated name, the normalised value, a namespace declaration's binding
         let depth = self.stack.len() + 1;
-        for (k, a) in atts.iter().enumerate() {
-            if atts[..k].iter().any(|b| b.name == a.name) {
-                return err(1010, a.at, "a repeated attribute");
+        let mut atts: Vec<Attr> = vec![];
+        for (k, &(name, at, vs, ve)) in raw.iter().enumerate() {
+            if raw[..k].iter().any(|b| b.0 == name) {
+                return err(1010, at, "a repeated attribute");
             }
-            let prefix = if a.name == "xmlns" { Some("") } else { a.name.strip_prefix("xmlns:") };
-            if let Some(p) = prefix {
-                // expat's addBinding: 'xml' only to its namespace, 'xmlns' never, the two namespaces to no other
-                if (p == "xml") != (a.value == XML_NS) || p == "xmlns" || a.value == XMLNS_NS {
-                    return err(1014, i, "a reserved namespace prefix or name bound wrongly");
+            let mut value = String::new();
+            let mut p = vs;
+            while p < ve {
+                match self.b[p] {
+                    b'&' => {
+                        let e = self.ref_syntax(p)?;
+                        // expat reports an undefined entity in a value at the start tag
+                        let c = self.ref_value(p, e).map_err(|e| if e.id == 1011 { XmlError { at: i, ..e } } else { e })?;
+                        value.push(c);
+                        p = e;
+                    }
+                    b'\r' if self.b.get(p + 1) == Some(&b'\n') => {
+                        value.push(' ');
+                        p += 2;
+                    }
+                    b'\t' | b'\n' | b'\r' => {
+                        value.push(' ');
+                        p += 1;
+                    }
+                    _ => {
+                        let c = self.ch(p).unwrap_or('\u{0}');
+                        value.push(c);
+                        p += c.len_utf8();
+                    }
                 }
-                if !p.is_empty() && a.value.is_empty() {
+            }
+            let prefix = if name == "xmlns" { Some("") } else { name.strip_prefix("xmlns:") };
+            if let Some(pf) = prefix {
+                // expat's addBinding, in its order
+                if !pf.is_empty() && value.is_empty() {
                     return err(1013, i, "a namespace prefix undeclared");
                 }
-                self.ns.push((p, a.value.clone(), depth));
+                if pf == "xmlns" {
+                    return err(1014, i, "the prefix 'xmlns' declared");
+                }
+                if value.contains(' ') {
+                    return err(1006, i, "a namespace name with white space (expat's namespace separator)");
+                }
+                if (pf == "xml") != (value == XML_NS) || value == XMLNS_NS {
+                    return err(1014, i, "a reserved namespace prefix or name bound wrongly");
+                }
+                self.ns.push((pf, value.clone(), depth));
             }
+            atts.push(Attr { name, at });
         }
         let bound = |s: &Self, p: &str| p == "xml" || s.ns.iter().rev().find(|n| n.0 == p).is_some_and(|n| !n.1.is_empty());
         let uri = |s: &Self, p: &str| -> String {
@@ -387,9 +495,17 @@ impl<'a> Scanner<'a> {
                 self.i = self.doctype(self.i)?;
             } else if self.starts("<") && self.ch(self.i + 1).is_some_and(is_name_start) {
                 break;
+            } else if self.starts("<!") {
+                return err(1006, self.bang(self.i), "a bad declaration in the prolog");
             } else if self.starts("<") {
                 return err(1006, self.i + 1, "a bad token in the prolog");
             } else {
+                // expat's prolog tokenizer: a name is a token (then out of place), followed by a character that
+                // cannot follow it the token is bad there
+                if let Ok(e) = self.name(self.i) {
+                    let ok_after = self.b.get(e).is_none_or(|c| b" \t\r\n)|,>[?*+%".contains(c));
+                    return err(1006, if ok_after { self.i } else { e }, "text before the root element");
+                }
                 let c = self.ch(self.i).unwrap_or('\u{0}');
                 return err(1006, self.i, if xml_char(c) { "text before the root element" } else { "a character not allowed in XML" });
             }
@@ -404,7 +520,7 @@ impl<'a> Scanner<'a> {
             if self.b[i] == b'<' {
                 match self.b.get(i + 1) {
                     Some(b'/') => {
-                        let end = self.name(i + 2).map_err(|k| XmlError { id: 1006, at: k, message: "a bad end tag" })?;
+                        let end = self.qname(i + 2).map_err(|k| XmlError { id: 1006, at: k, message: "a bad end tag" })?;
                         let mut j = end;
                         while j < self.b.len() && space(self.b[j]) {
                             j += 1;
@@ -430,12 +546,13 @@ impl<'a> Scanner<'a> {
                         let body = i + 9;
                         let Some(k) = self.t[body..].find("]]>") else {
                             self.chars_until(body, self.b.len())?;
-                            return err(1006, i, "an unclosed CDATA section");
+                            return err(1006, self.b.len(), "an unclosed CDATA section");
                         };
                         self.chars_until(body, body + k)?;
                         self.i = body + k + 3;
                     }
                     Some(b'?') => self.i = self.pi(i, false)?,
+                    Some(b'!') => return err(1006, self.bang(i), "a bad declaration"),
                     None => return err(1007, i, "an unclosed token"),
                     _ => {
                         if !self.ch(i + 1).is_some_and(is_name_start) {
@@ -460,7 +577,15 @@ impl<'a> Scanner<'a> {
                 self.i = end;
             }
         }
-        // epilog
+        // epilog (expat is not asked for more input after the root element: a token left open at the end is not
+        // reported)
+        match self.epilog() {
+            Err(e) if e.id == 1007 => Ok(()),
+            r => r,
+        }
+    }
+
+    fn epilog(&mut self) -> Result<(), XmlError> {
         loop {
             while self.i < self.b.len() && space(self.b[self.i]) {
                 self.i += 1;
