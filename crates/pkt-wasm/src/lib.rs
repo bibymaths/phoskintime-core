@@ -1,5 +1,5 @@
 //! The core in WebAssembly: [`instantiate`] a `phoskintime-core-model/1` document and run requests on the
-//! [`Engine`]. Built for `wasm32-unknown-unknown` with wasm-bindgen (`build.sh`), in two builds: `simd128`
+//! [`Engine`] (batched cases, sample scans, rest states; the JavaScript host `web/host` runs it in workers). Built for `wasm32-unknown-unknown` with wasm-bindgen (`build.sh`), in two builds: `simd128`
 //! (pkt-kernels' f64x2 kernels serve 2 lanes; with the feature `simd128-wide` also 4 and 8) and scalar. The logic is in [`engine`], plain Rust that also
 //! builds and is tested natively.
 //!
@@ -9,6 +9,7 @@
 //! 8-lane simd128 kernels of `pkt-kernels`; `PKT_WASM_FEATURES` in `build.sh` passes it to both builds.
 
 pub mod engine;
+pub mod scan;
 
 use wasm_bindgen::prelude::*;
 
@@ -29,8 +30,53 @@ impl Engine {
         self.0.simulate(request_json).map_err(|e| JsError::new(&e))
     }
 
+    /// Scan a sample matrix (row-major). See [`scan`].
+    pub fn scan(&self, request_json: &str, samples: &[f64]) -> Result<ScanOutput, JsError> {
+        self.0.scan(request_json, samples).map(ScanOutput).map_err(|e| JsError::new(&e))
+    }
+
+    /// A rest state, request and result as JSON text. See [`engine::Engine::steady_state`].
+    #[wasm_bindgen(js_name = steadyState)]
+    pub fn steady_state(&self, request_json: &str) -> Result<String, JsError> {
+        self.0.steady_state(request_json).map_err(|e| JsError::new(&e))
+    }
+
     /// The model's ids as JSON text. See [`engine::Engine::ids`].
     pub fn ids(&self) -> String {
         self.0.ids()
     }
+}
+
+/// The numbers of a scan ([`scan::ScanOut`]); the arrays are copies.
+#[wasm_bindgen]
+pub struct ScanOutput(scan::ScanOut);
+
+#[wasm_bindgen]
+impl ScanOutput {
+    #[wasm_bindgen(getter)]
+    pub fn values(&self) -> Vec<f64> {
+        self.0.values.clone()
+    }
+
+    #[wasm_bindgen(getter)]
+    pub fn reduced(&self) -> Vec<f64> {
+        self.0.reduced.clone()
+    }
+
+    #[wasm_bindgen(getter)]
+    pub fn pooled(&self) -> Vec<f64> {
+        self.0.pooled.clone()
+    }
+
+    /// Per sample why it failed or null, as JSON text.
+    #[wasm_bindgen(getter)]
+    pub fn failed(&self) -> String {
+        serde_json::Value::from(self.0.failed.clone()).to_string()
+    }
+}
+
+/// Quantiles over the samples that did not fail. See [`scan::quantiles`].
+#[wasm_bindgen]
+pub fn quantiles(values: &[f64], failed: &[u8], n_times: usize, n_kept: usize, qs: &[f64]) -> Result<Vec<f64>, JsError> {
+    scan::quantiles(values, failed, n_times, n_kept, qs).map_err(|e| JsError::new(&e))
 }
