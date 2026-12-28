@@ -15,6 +15,9 @@
 //! 1- and 2-state Newton corrections does not (not even at rtol 1e-12): the corrections are added to states far
 //! larger than they are, so their last bit rounds away. The bits of the small solves themselves are pinned by
 //! pkt-linalg's tests against the general solve.
+//!
+//! All hashes of this file were regenerated once when the platform's math functions were replaced by `libm`'s (owner
+//! decision 2026-12-27, platform-independent bits); the commits named here and below are where each set was first taken.
 use pkt_sim::integrate::rk::Method;
 use pkt_sim::solver::{Compiled, SimOptions};
 
