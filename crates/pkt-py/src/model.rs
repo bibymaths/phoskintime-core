@@ -199,7 +199,7 @@ impl Loaded {
     /// failure without its lane.
     pub(crate) fn run_one(&self, c: Option<&[[f64; 1]]>, changes: &Changes, y0: Option<&[f64]>, times: &[f64], reg: &[u32],
                           o: &SimOptions) -> Result<Vec<f64>, CoreError> {
-        let ch: Vec<(f64, Vec<(usize, [f64; 1])>)> =
+        let ch: LaneChanges<1> =
             changes.iter().map(|(t, l)| (*t, l.iter().map(|&(i, v)| (i, [v])).collect())).collect();
         let r = match y0 {
             None => self.compiled.simulate_changes::<1>(c, &ch, times, reg, o),
@@ -307,6 +307,9 @@ impl<'a, 'py> FromPyObject<'a, 'py> for ConstantSets {
         }
     }
 }
+
+/// Timed changes on `W` lanes: `(time, [(constant index, value per lane)])`.
+pub(crate) type LaneChanges<const W: usize> = Vec<(f64, Vec<(usize, [f64; W])>)>;
 
 /// Timed changes: `(time, [(constant index, value)])`.
 pub(crate) type Changes = Vec<(f64, Vec<(usize, f64)>)>;

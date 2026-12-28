@@ -62,7 +62,8 @@ fn alone(c: &Compiled, s: &[f64], ch: &Changes, sel: &[u32], o: &SimOptions) -> 
     for (j, &i) in WHICH.iter().enumerate() {
         k[i] = [s[j]];
     }
-    let ch1: Vec<(f64, Vec<(usize, [f64; 1])>)> = ch.iter().map(|(t, l)| (*t, l.iter().map(|&(i, v)| (i, [v])).collect())).collect();
+    type One = Vec<(f64, Vec<(usize, [f64; 1])>)>;
+    let ch1: One = ch.iter().map(|(t, l)| (*t, l.iter().map(|&(i, v)| (i, [v])).collect())).collect();
     match c.simulate_changes::<1>(Some(&k), &ch1, &TIMES, sel, o) {
         Ok(r) => Ok(r.values.iter().map(|row| row.iter().map(|v| v[0]).collect()).collect()),
         Err(pkt_model::error::CoreError::SolveFailed { reason, time, .. }) => Err(format!("solve failed at t = {time}: {reason}")),

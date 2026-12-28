@@ -86,6 +86,11 @@ fn pool_of(name: &str) -> Result<Pool, CoreError> {
     })
 }
 
+/// timed changes by constant id: `(time, [(id, value)])`
+type Named = Vec<(f64, Vec<(String, f64)>)>;
+/// a job's values (times x selections, row-major) or why its solve failed
+type JobOut = Result<Vec<f64>, String>;
+
 /// Per sample its own timed changes: a sequence of change lists (None: none).
 struct SampleChanges(Vec<Vec<Change>>);
 
@@ -208,9 +213,9 @@ impl PyModel {
         let sel = selections.unwrap_or_else(|| m.state_ids());
         let keep_names = keep.unwrap_or_else(|| sel.clone());
         let constants = constants.map(|v| v.0);
-        let flat = |ch: Vec<Change>| -> Vec<(f64, Vec<(String, f64)>)> { ch.into_iter().map(|Change(t, v)| (t, v.0)).collect() };
+        let flat = |ch: Vec<Change>| -> Named { ch.into_iter().map(|Change(t, v)| (t, v.0)).collect() };
         let changes = flat(changes);
-        let own: Option<Vec<Vec<(f64, Vec<(String, f64)>)>>> = sample_changes.map(|s| s.0.into_iter().map(flat).collect());
+        let own: Option<Vec<Named>> = sample_changes.map(|s| s.0.into_iter().map(flat).collect());
         let qs = quantiles.unwrap_or_default();
         let args = SimArgs { rtol, atol, method, max_steps, newton_tol: None };
         let lanes = if lanes == 0 { 4 } else { lanes };
@@ -374,7 +379,7 @@ fn run_scenarios<'py>(
     let args = SimArgs { rtol, atol, method, max_steps, newton_tol: None };
     let total = given.len();
     let out = py
-        .detach(|| -> Result<Option<Vec<Result<Vec<f64>, String>>>, CoreError> {
+        .detach(|| -> Result<Option<Vec<JobOut>>, CoreError> {
             // every job checked before any runs
             let mut jobs = Vec::with_capacity(total);
             for (k, (g, &m)) in given_ref.iter().zip(&loaded).enumerate() {
@@ -391,7 +396,7 @@ fn run_scenarios<'py>(
                 }
                 jobs.push(Scenario { m, consts, changes, times: &g.times, reg, y0: g.y0.as_deref(), o });
             }
-            let one = |j: &Scenario| -> Result<Result<Vec<f64>, String>, CoreError> {
+            let one = |j: &Scenario| -> Result<JobOut, CoreError> {
                 match j.m.run_one(j.consts.as_deref(), &j.changes, j.y0, j.times, &j.reg, &j.o) {
                     Ok(v) => Ok(Ok(v)),
                     Err(e @ CoreError::SolveFailed { .. }) => Ok(Err(e.to_string())),
@@ -403,7 +408,7 @@ fn run_scenarios<'py>(
             let stop = std::sync::atomic::AtomicBool::new(false);
             let ended = std::sync::atomic::AtomicBool::new(false);
             let done = Mutex::new(0usize);
-            let slots: Mutex<Vec<Option<Result<Result<Vec<f64>, String>, CoreError>>>> =
+            let slots: Mutex<Vec<Option<Result<JobOut, CoreError>>>> =
                 Mutex::new((0..total).map(|_| None).collect());
             let work = || loop {
                 if stop.load(Ordering::SeqCst) {

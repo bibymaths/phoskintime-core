@@ -267,9 +267,12 @@ pub fn merge_changes(common: &[(f64, Vec<(usize, f64)>)], own: &[(f64, Vec<(usiz
         .collect()
 }
 
+/// a run's change times (bits) and the constants set at each
+type Schedule = Vec<(u64, Vec<usize>)>;
+
 /// The schedule of a run's changes: its times (bits) and the constants each one sets. Samples of one schedule can
 /// share a batch.
-fn schedule(ch: &Changes) -> Vec<(u64, Vec<usize>)> {
+fn schedule(ch: &Changes) -> Schedule {
     ch.iter().map(|(t, l)| (t.to_bits(), l.iter().map(|p| p.0).collect())).collect()
 }
 
@@ -368,7 +371,7 @@ impl Compiled {
         let batches: Vec<Vec<usize>> = match &merged {
             None => (0..samples.len()).collect::<Vec<_>>().chunks(W).map(<[usize]>::to_vec).collect(),
             Some(m) => {
-                let mut groups: Vec<(Vec<(u64, Vec<usize>)>, Vec<usize>)> = Vec::new();
+                let mut groups: Vec<(Schedule, Vec<usize>)> = Vec::new();
                 for (s, ch) in m.iter().enumerate() {
                     let key = schedule(ch);
                     match groups.iter_mut().find(|g| g.0 == key) {
