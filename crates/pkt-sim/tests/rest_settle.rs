@@ -10,13 +10,20 @@ use pkt_sim::solver::{Compiled, SimOptions};
 use pkt_sim::steady::{RestSettle, SteadyInfo};
 
 mod common;
+#[path = "common/dd.rs"]
+mod dd;
+use dd::Dd;
 
 const NEW: [RestSettle; 2] = [RestSettle::Anderson, RestSettle::Newton];
 const TOL: f64 = 1e-8;
 
 /// kin, k, x0, p are constants 0..4; A starts at `a0`; B' = A − B.
 fn slow(a0: f64, p: f64) -> Compiled {
-    Compiled::from_json(&format!(
+    Compiled::from_json(&slow_json(a0, p)).unwrap()
+}
+
+fn slow_json(a0: f64, p: f64) -> String {
+    format!(
         r#"{{"format":"phoskintime-core-model/1","id":"slow","source":{{"sbml_sha256":"0"}},
         "constants":[{{"id":"kin","value":0.6}},{{"id":"k","value":0.4}},{{"id":"x0","value":0.0}},{{"id":"p","value":{p}}}],
         "discrete":[],"states":[{{"id":"A","initial":{a0}}},{{"id":"B","initial":0.1}}],"assignments":[],
@@ -26,14 +33,17 @@ fn slow(a0: f64, p: f64) -> Compiled {
                      {{"id":"r_b","rate":["-","A","B"],"stoichiometry":[["B",1]]}}],
         "rate_rules":[],"events":[],"observables":[],"breakpoints":[],
         "steady_state":{{"t_hold":0.0,"tol":{TOL}}}}}"#
-    ))
-    .unwrap()
+    )
 }
 
 /// Two assignments, x0 := A and z0 := C + A (through an assignment), C's inflow read from A: two blocks, a coupled
 /// fixed point.
 fn coupled(a0: f64) -> Compiled {
-    Compiled::from_json(&format!(
+    Compiled::from_json(&coupled_json(a0)).unwrap()
+}
+
+fn coupled_json(a0: f64) -> String {
+    format!(
         r#"{{"format":"phoskintime-core-model/1","id":"cpl","source":{{"sbml_sha256":"0"}},
         "constants":[{{"id":"kin","value":0.6}},{{"id":"k","value":0.4}},{{"id":"x0","value":0.0}},{{"id":"z0","value":0.0}}],
         "discrete":[],"states":[{{"id":"A","initial":{a0}}},{{"id":"C","initial":0.2}}],
@@ -45,14 +55,17 @@ fn coupled(a0: f64) -> Compiled {
                      {{"id":"c_out","rate":["*","C",["pow",["/","C","z0"],3.0]],"stoichiometry":[["C",-1]]}}],
         "rate_rules":[],"events":[],"observables":[],"breakpoints":[],
         "steady_state":{{"t_hold":0.0,"tol":{TOL}}}}}"#
-    ))
-    .unwrap()
+    )
 }
 
 /// S0 <-> S1 <-> S2 <-> S0 (a conserved total), x0 := S0 read by the first forward rate k0 S0 (S0 / x0)^p. At the
 /// self-consistent rest S0 = a, S1 = k0 a / (kb + k1) = 2a, S2 = k1 S1 / kb = 14a/3: a = 2.4 / (1 + 2 + 14/3).
 fn cycle(p: f64) -> Compiled {
-    Compiled::from_json(&format!(
+    Compiled::from_json(&cycle_json(p)).unwrap()
+}
+
+fn cycle_json(p: f64) -> String {
+    format!(
         r#"{{"format":"phoskintime-core-model/1","id":"cyc","source":{{"sbml_sha256":"0"}},
         "constants":[{{"id":"x0","value":0.0}},{{"id":"k0","value":2.0}},{{"id":"kb","value":0.3}},{{"id":"k1","value":0.7}}],
         "discrete":[],
@@ -65,8 +78,7 @@ fn cycle(p: f64) -> Compiled {
           {{"id":"f2","rate":["*","kb","S2"],"stoichiometry":[["S2",-1],["S0",1]]}}],
         "rate_rules":[],"events":[],"observables":[],"breakpoints":[],
         "steady_state":{{"t_hold":0.0,"tol":{TOL}}}}}"#
-    ))
-    .unwrap()
+    )
 }
 
 fn rest<const W: usize>(c: &Compiled, cs: Option<&[[f64; W]]>, s: RestSettle) -> (Vec<[f64; W]>, SteadyInfo<W>) {
@@ -100,14 +112,15 @@ fn a_slow_fixed_point_does_not_settle_and_the_new_methods_do() {
     }
 }
 
-#[test]
-fn where_the_fixed_point_settles_the_new_methods_reach_its_state() {
-    let mut models = vec![("cycle".to_string(), cycle(2.0))];
+/// The invented models with initial assignments that the clause of 2026-12-27 was run on: the hand-written ones
+/// with a moderate contraction, then the random ones.
+fn invented_models() -> Vec<(String, String)> {
+    let mut models = vec![("cycle 2".to_string(), cycle_json(2.0))];
     for (a0, p) in [(20.0, 1.0), (0.05, 3.0), (5.0, 6.0)] {
-        models.push((format!("slow {a0} {p}"), slow(a0, p)));
+        models.push((format!("slow {a0} {p}"), slow_json(a0, p)));
     }
     for a0 in [0.05, 1.0, 9.0] {
-        models.push((format!("coupled {a0}"), coupled(a0)));
+        models.push((format!("coupled {a0}"), coupled_json(a0)));
     }
     for seed in 0..300u64 {
         let (json, _) = common::model(seed, true);
@@ -115,53 +128,174 @@ fn where_the_fixed_point_settles_the_new_methods_reach_its_state() {
             continue;
         }
         let json = json.strip_suffix('}').unwrap().to_string() + r#","steady_state":{"t_hold":0.0,"tol":1e-8}}"#;
-        models.push((format!("random {seed}"), Compiled::from_json(&json).unwrap()));
+        models.push((format!("random {seed}"), json));
     }
-    let (mut settled, mut random) = (0, 0);
-    let mut apart = vec![];
-    for (name, c) in &models {
-        let (y0, i0) = rest::<1>(c, None, RestSettle::FixedPoint);
+    models
+}
+
+/// max over the states of |a - reference| in units of the rest state's precision, 1e-4 tol + 1e-12 |reference|
+fn distance(a: &[[f64; 1]], reference: &[Dd]) -> f64 {
+    assert_eq!(a.len(), reference.len());
+    a.iter()
+        .zip(reference)
+        .map(|(a, &r)| (Dd::of(a[0]) - r).abs().0 / (1e-4 * TOL + 1e-12 * r.abs().0))
+        .fold(0.0f64, |m, v| if v.is_nan() { f64::INFINITY } else { m.max(v) })
+}
+
+/// The closed-form rest state of a hand-written model, from the same f64 constants.
+fn closed_form(name: &str) -> Option<Vec<Dd>> {
+    let d = Dd::of;
+    let slow = d(0.6) / d(0.4);
+    if name.starts_with("slow") {
+        Some(vec![slow, slow])
+    } else if name.starts_with("cycle") {
+        // S1 = r1 S0, S2 = r2 S0, the conserved total that of the initial states
+        let (k0, kb, k1) = (d(2.0), d(0.3), d(0.7));
+        let r1 = k0 / (kb + k1);
+        let r2 = k1 * r1 / kb;
+        let a = (d(2.0) + d(0.1) + d(0.3)) / (d(1.0) + r1 + r2);
+        Some(vec![a, r1 * a, r2 * a])
+    } else {
+        (name == "discrete").then(|| vec![slow])
+    }
+}
+
+/// ACCEPTANCE (2026-12-28, rest_settle, owner decision): each method against an independent reference rest state,
+/// the closed form where the model has one, else Newton on f(y; c(y)) = 0 in double-double arithmetic
+/// (`common/dd.rs`). A method passes on a model if it is within 1e-4 tol + 1e-12 |y| of the reference and, where
+/// `fixed_point` settles, no farther from it than `fixed_point` is. The Newton iteration starts at the state of the
+/// first method that accepts one (the fixed point's first); every other accepted state must lead to the same root.
+/// A model on which no method accepts a state has nothing to judge; it is printed.
+#[test]
+fn every_method_against_an_independent_reference() {
+    let mut models = invented_models();
+    for a0 in [20.0, 0.05] {
+        models.push((format!("slow {a0} 19"), slow_json(a0, 19.0)));
+    }
+    models.push(("cycle 19".into(), cycle_json(19.0)));
+    models.push(("discrete".into(), DISCRETE.into()));
+
+    #[derive(Default)]
+    struct Row {
+        accepted: usize,
+        within: usize,
+        pass: usize,
+        worst: f64,
+        worst_model: String,
+        failing: Vec<String>,
+    }
+    let mut table: [Row; 3] = Default::default();
+    let (mut closed, mut solved, mut fp_settles, mut bad, mut unjudged) = (0, 0, 0, vec![], vec![]);
+    for (name, json) in &models {
+        let c = Compiled::from_json(json).unwrap();
+        let runs: Vec<_> = RestSettle::ALL.iter().map(|&s| rest::<1>(&c, None, s)).collect();
+        let states = |k: usize| -> Vec<f64> { runs[k].0.iter().map(|v| v[0]).collect() };
+        let reference = match closed_form(name) {
+            Some(r) => {
+                closed += 1;
+                r
+            }
+            None => {
+                let m = pkt_model::Model::from_json(json).unwrap();
+                let Some(k) = (0..3).find(|&k| runs[k].1.accepted[0]) else {
+                    // no state to judge (reported)
+                    unjudged.push(name.clone());
+                    continue;
+                };
+                // the evaluator is the core's model: an accepted state has a small residual in it
+                let at: Vec<Dd> = states(k).iter().map(|&y| Dd::of(y)).collect();
+                let worst = dd::rates(&m, &at).iter().fold(0.0f64, |w, f| w.max(f.0.abs()));
+                assert!(worst <= 2.0 * TOL, "{name}: residual {worst:e} in the reference's evaluator");
+                let Some(r) = dd::solve(&m, &states(k)) else {
+                    bad.push(format!("{name}: the reference's Newton did not converge"));
+                    continue;
+                };
+                solved += 1;
+                for j in (k + 1..3).filter(|&j| runs[j].1.accepted[0]) {
+                    let same = dd::solve(&m, &states(j)).is_some_and(|o| {
+                        o.iter().zip(&r).all(|(&o, &r)| (o - r).abs().0 <= 1e-4 * TOL + 1e-12 * r.abs().0)
+                    });
+                    if !same {
+                        bad.push(format!("{name}: another root from {}'s state", RestSettle::ALL[j].name()));
+                    }
+                }
+                r
+            }
+        };
+        let fixed = runs[0].1.accepted[0].then(|| distance(&runs[0].0, &reference));
+        fp_settles += usize::from(fixed.is_some());
+        for (k, row) in table.iter_mut().enumerate() {
+            if !runs[k].1.accepted[0] {
+                // fixed_point need not settle; a new method must
+                if k > 0 {
+                    row.failing.push(format!("{name}: not accepted"));
+                }
+                continue;
+            }
+            let d = distance(&runs[k].0, &reference);
+            let within = d <= 1.0;
+            let no_farther = fixed.map_or(true, |f| d <= f);
+            row.accepted += 1;
+            row.within += usize::from(within);
+            row.pass += usize::from(within && no_farther);
+            if d > row.worst {
+                (row.worst, row.worst_model) = (d, name.clone());
+            }
+            if !(within && no_farther) {
+                let f = fixed.map_or("not settled".into(), |f| format!("{f:.3e}"));
+                let why = match (within, no_farther) {
+                    (false, false) => "beyond the bound and farther",
+                    (false, true) => "beyond the bound",
+                    _ => "farther",
+                };
+                row.failing.push(format!("{name}: {d:.3e} (fixed_point {f}): {why}"));
+            }
+        }
+    }
+    eprintln!("{} models: {closed} closed forms, {solved} double-double Newton; fixed_point settles {fp_settles}", models.len());
+    eprintln!("without one reference: {bad:?}");
+    eprintln!("no method accepts a state (not judged): {unjudged:?}");
+    for (s, row) in RestSettle::ALL.iter().zip(&table) {
+        eprintln!("{} fails on {} (distances in units of 1e-4 tol + 1e-12 |y|):", s.name(), row.failing.len());
+        row.failing.iter().for_each(|f| eprintln!("  {f}"));
+    }
+    eprintln!("| method | accepted | within the bound | passing both | worst | worst model |");
+    for (s, r) in RestSettle::ALL.iter().zip(&table) {
+        eprintln!("| {} | {} | {} | {} | {:.3e} | {} |", s.name(), r.accepted, r.within, r.pass, r.worst, r.worst_model);
+    }
+    assert!(bad.is_empty(), "no single reference for some models");
+    let failing: Vec<_> = RestSettle::ALL.iter().zip(&table).map(|(s, r)| (s.name(), r.failing.len())).collect();
+    assert!(table.iter().all(|r| r.failing.is_empty()), "failing models per method: {failing:?}");
+}
+
+/// The clause of 2026-12-27 (replaced 2026-12-28; recorded as fail): on every invented model where `fixed_point`
+/// settles, the new methods reach a state within `1e-4 tol + 1e-12 |y|` of its state.
+#[test]
+#[ignore = "gate: the replaced clause of 2026-12-27 against fixed_point, recorded as fail; run explicitly"]
+fn where_the_fixed_point_settles_the_new_methods_reach_its_state() {
+    let (mut settled, mut failing) = (0, vec![]);
+    let models = invented_models();
+    for (name, json) in &models {
+        let c = Compiled::from_json(json).unwrap();
+        let (y0, i0) = rest::<1>(&c, None, RestSettle::FixedPoint);
         if !i0.accepted[0] {
             continue;
         }
         settled += 1;
-        random += usize::from(name.starts_with("random"));
+        let y0: Vec<Dd> = y0.iter().map(|v| Dd::of(v[0])).collect();
         for s in NEW {
-            let (y, info) = rest::<1>(c, None, s);
+            let (y, info) = rest::<1>(&c, None, s);
             assert!(info.accepted[0], "{name} {s:?}: {:?}", info.reason);
-            // in units of the rest state's precision, 1e-4 tol + 1e-12 |y|
-            let worst = y0
-                .iter()
-                .zip(&y)
-                .map(|(x, y)| (x[0] - y[0]).abs() / (1e-4 * TOL + 1e-12 * x[0].abs()))
-                .fold(0.0f64, f64::max);
-            if !(worst <= 1.0) {
-                eprintln!("apart: {name} {s:?}: {worst:.1} x the precision");
-                apart.push(name.clone());
-                // still within 1e-6, the G1 rule's relative tolerance
-                assert!(y0.iter().zip(&y).all(|(x, y)| (x[0] - y[0]).abs() <= 1e-6), "{name} {s:?}");
+            let d = distance(&y, &y0);
+            if !(d <= 1.0) {
+                failing.push(format!("{name} {s:?}: {d:.1}"));
             }
         }
     }
-    apart.dedup();
-    eprintln!("{settled} of {} models settle by the fixed point ({random} random)", models.len());
-    assert!(settled >= 40 && random >= 30, "{settled} {random}");
-    // ACCEPTANCE's clause (within 1e-4 tol + 1e-12 |y| of the fixed point's state) is NOT met on these, where the
-    // fixed point's own state is not determined that finely:
-    // - cycle: its 50 rounds end at a change of 4e-11, within tol but above the precision; the state is 7e-11 from
-    //   the closed form, the new methods' states are on it (checked below);
-    // - random 73, 106, 147, 166: a state rests at a double root (0); the fixed point's residual test stops at about
-    //   2e-7, newton goes on to 1e-12;
-    // - the others: 1 to 4 times the precision; a residual within 1e-4 tol places a state of a mode lambda only to
-    //   1e-4 tol / |lambda|, |lambda| about 0.1 to 0.5 here.
-    let recorded = ["cycle", "random 6", "random 40", "random 58", "random 73", "random 93", "random 106",
-                    "random 123", "random 147", "random 166", "random 191", "random 210"];
-    assert_eq!(apart, recorded);
-    let a = 2.4 / (1.0 + 2.0 + 14.0 / 3.0);
-    for s in NEW {
-        let (y, _) = rest::<1>(&cycle(2.0), None, s);
-        assert!((y[0][0] - a).abs() <= 1e-4 * TOL + 1e-12 * a, "{s:?}: {:e}", y[0][0] - a);
-    }
+    eprintln!("{settled} of {} models settle by the fixed point", models.len());
+    eprintln!("beyond the bound (model, method, distance in units of 1e-4 tol + 1e-12 |y|):");
+    failing.iter().for_each(|f| eprintln!("  {f}"));
+    assert!(failing.is_empty(), "{} model-method pairs beyond the bound", failing.len());
 }
 
 #[test]
@@ -178,19 +312,18 @@ fn a_slow_conserved_cycle_keeps_its_total() {
     }
 }
 
-#[test]
-fn initial_assignments_to_discrete_variables() {
-    // d := A (a discrete variable), A' = kin - k A (A / d)^19: A = kin / k
-    let c = Compiled::from_json(
-        r#"{"format":"phoskintime-core-model/1","id":"disc","source":{"sbml_sha256":"0"},
+const DISCRETE: &str = r#"{"format":"phoskintime-core-model/1","id":"disc","source":{"sbml_sha256":"0"},
         "constants":[{"id":"kin","value":0.6},{"id":"k","value":0.4}],"discrete":[{"id":"d","value":0.0}],
         "states":[{"id":"A","initial":20.0}],"assignments":[],
         "initial_assignments":[{"target":"d","math":"A"}],
         "reactions":[{"id":"r_in","rate":"kin","stoichiometry":[["A",1]]},
                      {"id":"r_out","rate":["*","k",["*","A",["pow",["/","A","d"],19.0]]],"stoichiometry":[["A",-1]]}],
-        "rate_rules":[],"events":[],"observables":[],"breakpoints":[],"steady_state":{"t_hold":0.0,"tol":1e-8}}"#,
-    )
-    .unwrap();
+        "rate_rules":[],"events":[],"observables":[],"breakpoints":[],"steady_state":{"t_hold":0.0,"tol":1e-8}}"#;
+
+#[test]
+fn initial_assignments_to_discrete_variables() {
+    // d := A (a discrete variable), A' = kin - k A (A / d)^19: A = kin / k
+    let c = Compiled::from_json(DISCRETE).unwrap();
     assert!(!rest::<1>(&c, None, RestSettle::FixedPoint).1.accepted[0]);
     for s in NEW {
         let (y, info) = rest::<1>(&c, None, s);
