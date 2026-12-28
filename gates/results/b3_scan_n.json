@@ -1,0 +1,515 @@
+{
+ "gate": "B3 batched simulation",
+ "proposal": "docs/B3_ACCEPTANCE_PROPOSAL.md",
+ "tolerance": {
+  "e_and_g5_per_lane": "bitwise",
+  "g5_shared_g1_rule": {
+   "rel_of_max": 1e-06,
+   "abs": 1e-10
+  },
+  "n_g1_rule": {
+   "rel_of_max": 1e-06,
+   "abs": 1e-12
+  }
+ },
+ "reference_n": {
+  "engine": "sbmlsim Scan (reference environment)",
+  "rtol": 1e-12,
+  "atol": 1e-12,
+  "core_rtol": 1e-10
+ },
+ "core_module_sha256": "52a3e33ec57874812dd2289150573f2b83c7ce970724d74c2d092ba1d576dd7f",
+ "jit": true,
+ "superseded": "2026-12-28 one-model trial of part n (dirichlet_tf_weights, before the owner decision: the changed constant was also a draw column in (a)): fail, worst fraction 6.71e6; superseded by the protocol with the changed constant out of (a)'s draw columns. A first full run of part n (4 mechanisms done, 2 failing at worst 9.99e5) set the constants that are no draw column on both sides; sbmlsim's preinit value replaces a constant's initial assignment, the core's never does (activator_repressor, _n2: 16 such constants); stopped, superseded by the harness that sets none (the proposal: the others keep the model's values)",
+ "parts": {
+  "n": {
+   "acetylation_mm": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.0007077683112079003
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.0020195690470340717
+    },
+    "pass": true
+   },
+   "activator_repressor": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.007210332018916838
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.0004973565029597571
+    },
+    "pass": true
+   },
+   "activator_repressor_n2": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.0004887747015450168
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.0015232167824588616
+    },
+    "pass": true
+   },
+   "combinatorial": {
+    "sets": 101,
+    "states": 82,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.01684622047955269
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.019895379119191328
+    },
+    "pass": true
+   },
+   "constant_mrna": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.0004673014164406819
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.0009742864782365822
+    },
+    "pass": true
+   },
+   "dirichlet_tf_weights": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.006705824000258909
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.008028690354686834
+    },
+    "pass": true
+   },
+   "dirichlet_weights": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.0011704315505607688
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.001180319185517452
+    },
+    "pass": true
+   },
+   "distributive": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.0024395130152184675
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.003936384376846424
+    },
+    "pass": true
+   },
+   "drive_without_gain": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.0015485046201533647
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.0008179436737990402
+    },
+    "pass": true
+   },
+   "drug_inhibitor": {
+    "sets": 101,
+    "states": 38,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.001918493405213032
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.005509113677937365
+    },
+    "pass": true
+   },
+   "fitted_mrna_start": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.00024456610650730866
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.00034755662764978084
+    },
+    "pass": true
+   },
+   "kinase_complex": {
+    "sets": 101,
+    "states": 72,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.05191210133218519
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.05191210133218519
+    },
+    "pass": true
+   },
+   "ligand_receptor": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.0024395130152184675
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.003936384376846424
+    },
+    "pass": true
+   },
+   "methylation_chain": {
+    "sets": 101,
+    "states": 1060,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.0507978373305296
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.07068367775530085
+    },
+    "pass": true
+   },
+   "no_mrna_layer": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.0024395130152184675
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.003936384376846424
+    },
+    "pass": true
+   },
+   "nuclear_transport": {
+    "sets": 101,
+    "states": 66,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.00738034647391518
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.00178530011765772
+    },
+    "pass": true
+   },
+   "observation_noise": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.0018692707689662465
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.005284488996645791
+    },
+    "pass": true
+   },
+   "observation_scale": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.0023951291835267743
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.0017625845938339466
+    },
+    "pass": true
+   },
+   "primed_site": {
+    "sets": 101,
+    "states": 82,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.012393551030426104
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.00433996884173383
+    },
+    "pass": true
+   },
+   "saturating_drive": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.002321067494926945
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.0012010888113164408
+    },
+    "pass": true
+   },
+   "saturation": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.002236170853469877
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.0007644329536779103
+    },
+    "pass": true
+   },
+   "sequential": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.09619347469834315
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.11400424809586897
+    },
+    "pass": true
+   },
+   "site_weighted_activity": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.000802432889230388
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.0031995816269464504
+    },
+    "pass": true
+   },
+   "site_weighted_activity_fit_beta": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.0035622165934864575
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.0039845592659923795
+    },
+    "pass": true
+   },
+   "two_site_groups": {
+    "sets": 101,
+    "states": 37,
+    "a": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.2793063218981915
+    },
+    "b": {
+     "compared": 101,
+     "pass": 101,
+     "failed_one_side": 0,
+     "failed_both": 0,
+     "worst_fraction": 0.31475664931111386
+    },
+    "pass": true
+   }
+  }
+ },
+ "commands": {
+  "n": "python -I gates/b3_scan.py --g1 <g1 default start> --parts n --jobs 3"
+ },
+ "verdicts": {
+  "n": {
+   "result": "pass",
+   "mechanisms": 25,
+   "passed": 25,
+   "not_run": []
+  }
+ },
+ "seconds": 1310.2
+}
