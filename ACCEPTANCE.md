@@ -755,3 +755,17 @@ problem's nominal parameters.
   tuned to the comparison). Where an exact or published value exists (the cusp at (0,0) exactly; MatCont's
   catalytic cusp point), both tools are judged against it at 1e-6 and the result lists both distances. What still
   differs stays **fail** with its cause; a BifurcationKit stop stays **not run**. The tolerance is unchanged.
+- 2026-12-28, B3 batched simulation (`Model.scan`, `run_scenarios`), fixed before any B3 measurement; full text in
+  `docs/B3_ACCEPTANCE_PROPOSAL.md` at `a833af2` (accepted as written). Script `gates/b3_scan.py`, result
+  `gates/results/b3_scan.json`.
+  - E: with per-lane step control every sample equals `Model.simulate` of that sample alone bit for bit (values and
+    failure text) for lanes 1/2/4/8 and threads 1/2/4/8, with and without per-sample changes, on every G1
+    default-start job and every invented fixture; `run_scenarios` jobs equal their run alone bit for bit; reductions,
+    pooled values and quantiles without kept trajectories equal those with them; existing goldens unchanged.
+  - G5 through the scan: per-lane compositions (4 in order, 4 reversed, 2 and 8 shuffled, seed 20261225) bitwise
+    equal to the set alone; shared step control recorded against G1's rule, not judged beyond G5.
+  - N against sbmlsim `Scan` on the G1 jobs' 101 sets, common timed changes and per-sample timed changes, both at
+    rtol 1e-10 / atol 1e-12: G1's rule `max_t |core - ref| <= 1e-6 max_t |ref| + 1e-12`; one-sided failure = fail;
+    a mechanism without a plain constant to change is not run with the reason.
+  - Cancel and progress: cancel before batch 0/1/middle/last raises `Cancelled` with no partial result (threads 1
+    and 4, also `run_scenarios`); progress once per batch, strictly increasing, last = total; callbacks change no bits.
