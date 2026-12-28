@@ -9,8 +9,10 @@
 //! (`eval_at`, the start, the value tapes of events).
 //! Covered: time-triggered events (times equal in every lane and not depending on a differentiated constant; no event
 //! that assigns a constant) and steady-state starts (`steady_tan`, implicit function theorem on the
-//! conservation-reduced blocks). Not yet: timed changes, events whose time depends on a differentiated constant,
-//! the multistep methods Radau5/BDF/LSODA (use the interpolated adjoint).
+//! conservation-reduced blocks), timed changes of constants and a given start state (Runge-Kutta methods,
+//! [`Compiled::jacobian_flat_changes`]: a changed constant's direction stops entering the rates at its change).
+//! Not yet: events whose time depends on a differentiated constant, timed changes under BDF, the multistep methods
+//! Radau5/LSODA (use the interpolated adjoint).
 
 use crate::steady::Border;
 
@@ -164,6 +166,22 @@ pub fn forward_records_used() -> usize {
 /// The options of the sensitivities' forward run: `o`, recording every accepted step, its start state and stages.
 fn recording(o: &SimOptions) -> SimOptions {
     SimOptions { record_steps: true, record_states: 1, record_stages: true, record_limit: 0, ..o.clone() }
+}
+
+/// What a sweep starts from besides the constants: timed changes (as [`Compiled::simulate_changes`]) and start
+/// states (as [`Compiled::simulate_changes_from`]); none of either is the plain run.
+#[derive(Clone, Copy)]
+pub(crate) struct SweepInputs<'a, const W: usize> {
+    changes: &'a [(f64, Vec<(usize, [f64; W])>)],
+    y0: Option<&'a [[f64; W]]>,
+}
+
+impl<const W: usize> SweepInputs<'_, W> {
+    const NONE: SweepInputs<'static, W> = SweepInputs { changes: &[], y0: None };
+
+    fn is_plain(&self) -> bool {
+        self.changes.is_empty() && self.y0.is_none()
+    }
 }
 
 /// Directions of one sweep: per lane, the constant whose unit tangent it carries (None: zero direction).
@@ -739,20 +757,60 @@ impl Compiled {
         o: &SimOptions,
         fwd: Option<Forward1>,
     ) -> Result<FlatJacobian, CoreError> {
+        self.jacobian_flat_impl::<W>(consts, &[], None, which, times, selections, o, fwd)
+    }
+
+    /// [`Compiled::jacobian_flat_from`] with timed changes of constants (`changes[k] = (time, [(constant, value)])`,
+    /// as [`Compiled::simulate_changes`]) and, when given, the start states `y0` (state order, as
+    /// [`Compiled::simulate_from`]). A change sets a constant to a value that does not depend on the constants
+    /// differentiated: from the change on, the constant's own direction no longer enters the rates (its tangent is
+    /// zero), the states keep their tangents (states are continuous at a change), and the outputs at the change's time
+    /// show the new values, as the forward run's do. With `y0` the states' tangents at `t0` are zero and the initial
+    /// assignments evaluated again from them get theirs. Runge-Kutta methods only (BDF: refused by name). Without
+    /// changes and `y0` this is [`Compiled::jacobian_flat_from`] without a record, the same bits.
+    pub fn jacobian_flat_changes<const W: usize>(
+        &self,
+        consts: &[f64],
+        changes: &[(f64, Vec<(usize, f64)>)],
+        y0: Option<&[f64]>,
+        which: &[usize],
+        times: &[f64],
+        selections: &[u32],
+        o: &SimOptions,
+    ) -> Result<FlatJacobian, CoreError> {
+        self.jacobian_flat_impl::<W>(consts, changes, y0, which, times, selections, o, None)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn jacobian_flat_impl<const W: usize>(
+        &self,
+        consts: &[f64],
+        changes: &[(f64, Vec<(usize, f64)>)],
+        y0: Option<&[f64]>,
+        which: &[usize],
+        times: &[f64],
+        selections: &[u32],
+        o: &SimOptions,
+        fwd: Option<Forward1>,
+    ) -> Result<FlatJacobian, CoreError> {
+        let ch: Vec<(f64, Vec<(usize, [f64; W])>)> =
+            changes.iter().map(|(t, l)| (*t, l.iter().map(|&(i, v)| (i, [v; W])).collect())).collect();
+        let y0w: Option<Vec<[f64; W]>> = y0.map(|y| y.iter().map(|&v| [v; W]).collect());
+        let inp = SweepInputs { changes: &ch, y0: y0w.as_deref() };
         let colour = self.direction_colours(which);
         let ncol = colour.iter().max().map_or(0, |&m| m + 1);
         if ncol == which.len() {
-            return self.coloured_lanes::<W>(consts, which, &colour, times, selections, o, fwd).map(|(j, _)| j);
+            return self.coloured_lanes::<W>(consts, inp, which, &colour, times, selections, o, fwd).map(|(j, _)| j);
         }
         // a shared lane with a non-finite derivative: a lane per constant instead. In a lane of its own a constant's
         // registers outside its support are exact zeros only while every coefficient is finite (0 * inf is NaN), and
         // a block's solve can mix in another constant's inf as 0 * inf; tangents propagate linearly, so a non-finite
         // value in any constant's own lane shows as a non-finite value of the shared lane too
-        match self.coloured_lanes::<W>(consts, which, &colour, times, selections, o, fwd) {
+        match self.coloured_lanes::<W>(consts, inp, which, &colour, times, selections, o, fwd) {
             Ok((j, true)) => Ok(j),
             Ok((_, false)) => {
                 let own: Vec<usize> = (0..which.len()).collect();
-                self.coloured_lanes::<W>(consts, which, &own, times, selections, o, None).map(|(j, _)| j)
+                self.coloured_lanes::<W>(consts, inp, which, &own, times, selections, o, None).map(|(j, _)| j)
             }
             Err(e) => Err(e),
         }
@@ -764,6 +822,7 @@ impl Compiled {
     fn coloured_lanes<const W: usize>(
         &self,
         consts: &[f64],
+        inp: SweepInputs<'_, W>,
         which: &[usize],
         colour: &[usize],
         times: &[f64],
@@ -795,7 +854,7 @@ impl Compiled {
             .chunks(W)
             .map(|ch| std::array::from_fn(|q| ch.get(q).map(|&col| members[col].clone()).unwrap_or_default()))
             .collect();
-        let sv = self.seeded_impl(Some(&c), times, selections, o, &dirs, true, fwd)?;
+        let sv = self.seeded_impl(Some(&c), inp, times, selections, o, &dirs, true, fwd)?;
         let values: Vec<Vec<f64>> = sv.values.iter().map(|row| row.iter().map(|v| v[0]).collect()).collect();
         // lane q of sweep b is entry b W + q = position pos[colour] of a tangent chunk (one per time and selection)
         let (nsel, np, nk) = (selections.len(), sv.n_dirs, which.len());
@@ -843,7 +902,7 @@ impl Compiled {
         o: &SimOptions,
         dirs: &[Seeds<W>],
     ) -> Result<Sensitivity<W>, CoreError> {
-        self.seeded_impl(consts, times, selections, o, dirs, false, None).map(SensFlat::nested)
+        self.seeded_impl(consts, SweepInputs::NONE, times, selections, o, dirs, false, None).map(SensFlat::nested)
     }
 
     /// Tangents of the rest state (steady-state start, `steady.rs`) by the implicit function theorem, block by block
@@ -1592,6 +1651,7 @@ impl Compiled {
     fn seeded_impl<const W: usize>(
         &self,
         consts: Option<&[[f64; W]]>,
+        inp: SweepInputs<'_, W>,
         times: &[f64],
         selections: &[u32],
         o: &SimOptions,
@@ -1604,16 +1664,16 @@ impl Compiled {
             #[cfg(target_arch = "x86_64")]
             if W > 1 && lanes::has_avx2() {
                 // SAFETY: AVX2 was detected at run time
-                return unsafe { self.seeded_avx2::<W, true>(consts, times, selections, o, dirs, bcast, fwd1) };
+                return unsafe { self.seeded_avx2::<W, true>(consts, inp, times, selections, o, dirs, bcast, fwd1) };
             }
-            return self.seeded_body::<W, true>(consts, times, selections, o, dirs, bcast, fwd1);
+            return self.seeded_body::<W, true>(consts, inp, times, selections, o, dirs, bcast, fwd1);
         }
         #[cfg(target_arch = "x86_64")]
         if W > 1 && lanes::has_avx2() {
             // SAFETY: AVX2 was detected at run time
-            return unsafe { self.seeded_avx2::<W, false>(consts, times, selections, o, dirs, bcast, fwd1) };
+            return unsafe { self.seeded_avx2::<W, false>(consts, inp, times, selections, o, dirs, bcast, fwd1) };
         }
-        self.seeded_body::<W, false>(consts, times, selections, o, dirs, bcast, fwd1)
+        self.seeded_body::<W, false>(consts, inp, times, selections, o, dirs, bcast, fwd1)
     }
 
     /// [`Self::seeded_body`] compiled for AVX2: the lane loops four wide instead of two. The same IEEE operations
@@ -1624,6 +1684,7 @@ impl Compiled {
     unsafe fn seeded_avx2<const W: usize, const MS: bool>(
         &self,
         consts: Option<&[[f64; W]]>,
+        inp: SweepInputs<'_, W>,
         times: &[f64],
         selections: &[u32],
         o: &SimOptions,
@@ -1631,7 +1692,7 @@ impl Compiled {
         bcast: bool,
         fwd1: Option<Forward1>,
     ) -> Result<SensFlat<W>, CoreError> {
-        self.seeded_body::<W, MS>(consts, times, selections, o, dirs, bcast, fwd1)
+        self.seeded_body::<W, MS>(consts, inp, times, selections, o, dirs, bcast, fwd1)
     }
 
     /// The sweep: the forward run, the setup (initial tangents, steady start, events at t0, outputs at t0), then
@@ -1641,6 +1702,7 @@ impl Compiled {
     fn seeded_body<const W: usize, const MS: bool>(
         &self,
         consts: Option<&[[f64; W]]>,
+        inp: SweepInputs<'_, W>,
         times: &[f64],
         selections: &[u32],
         o: &SimOptions,
@@ -1660,6 +1722,12 @@ impl Compiled {
         if MS != tab.is_none() {
             return Err(CoreError::Input(format!("internal: the sweep for {} taken with the wrong step loop", o.method.name())));
         }
+        if MS && !inp.is_plain() {
+            return Err(CoreError::unsupported(
+                "forward sensitivities with timed changes or a start state under BDF (use a Runge-Kutta method)",
+                "BDF",
+            ));
+        }
         let c: Vec<[f64; W]> = match consts {
             Some(c) => c.to_vec(),
             None => self.const_default.iter().map(|&v| [v; W]).collect(),
@@ -1677,12 +1745,18 @@ impl Compiled {
         let (mut ms_states1, mut ms_states): (Vec<[f64; 1]>, Vec<[f64; W]>) = (vec![], vec![]);
         let (fwd_values, steps, stored, stored1, forward_steps, start_y) = if bcast {
             // a recorded run for exactly these inputs (`forward_recorded`) is that run
-            let mut f = match fwd1.filter(|f| f.matches(self.id, &c1, times, selections, &fo)) {
+            let mut f = match fwd1.filter(|f| inp.is_plain() && f.matches(self.id, &c1, times, selections, &fo)) {
                 Some(f) => {
                     RECORDS_USED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     f.res
                 }
-                None => self.simulate_changes::<1>(Some(&c1), &[], times, selections, &fo)?,
+                None if inp.is_plain() => self.simulate_changes::<1>(Some(&c1), &[], times, selections, &fo)?,
+                None => {
+                    let ch1: Vec<(f64, Vec<(usize, [f64; 1])>)> =
+                        inp.changes.iter().map(|(t, l)| (*t, l.iter().map(|&(i, v)| (i, [v[0]])).collect())).collect();
+                    let y01: Option<Vec<[f64; 1]>> = inp.y0.map(|y| y.iter().map(|v| [v[0]]).collect());
+                    self.simulate_changes_from::<1>(Some(&c1), &ch1, y01.as_deref(), times, selections, &fo)?
+                }
             };
             fwd_stages1 = std::mem::take(&mut f.step_stages);
             if let Some(r) = f.ms.take() {
@@ -1696,7 +1770,11 @@ impl Compiled {
             let sy: Vec<[f64; W]> = bc(&f.start_y);
             (vals, f.step_log, std::collections::HashMap::new(), st, f.steps, sy)
         } else {
-            let mut f = self.simulate_changes::<W>(Some(&c), &[], times, selections, &fo)?;
+            let mut f = if inp.is_plain() {
+                self.simulate_changes::<W>(Some(&c), &[], times, selections, &fo)?
+            } else {
+                self.simulate_changes_from::<W>(Some(&c), inp.changes, inp.y0, times, selections, &fo)?
+            };
             fwd_stages = std::mem::take(&mut f.step_stages);
             if let Some(r) = f.ms.take() {
                 (ms_ops, ms_states) = (r.ops, r.states);
@@ -1724,7 +1802,8 @@ impl Compiled {
         // the register file the per-stage copy of `tangent_reads_stage` needs, worked out once (not per stage)
         let stage_need = lanes::regs_bound(&self.tangent_reads_stage);
         // initial tangents: through the initial assignments (under a pre-equilibration's overrides)
-        let rest = self.rest_phase(o)?;
+        // a start state: no steady-state start (as the forward run)
+        let rest = if inp.y0.is_some() { None } else { self.rest_phase(o)? };
         if let Some(pre) = &o.preequilibration {
             if let Some(&(i, _)) = pre.constants.iter().find(|&&(i, _)| dirs.iter().any(|d| d.iter().any(|l| l.contains(&i)))) {
                 return Err(CoreError::unsupported(
@@ -1748,14 +1827,47 @@ impl Compiled {
         let mut sd: Vec<Vec<[f64; W]>> = vec![vec![[0.0; W]; nd + self.ia_const_regs.len()]; np];
         let mut s: Vec<Vec<[f64; W]>> = vec![vec![[0.0; W]; ns]; np];
         let ia_slots = self.ia_slots();
-        for d in 0..np {
-            self.seed_tan(&mut w, &dirs[d], &sd[d]);
-            lanes::run::<W>(&self.init_jvp, &mut w.r);
-            for (i, &reg) in self.state_regs.iter().enumerate() {
-                s[d][i] = w.r[self.tan[reg as usize] as usize];
+        if let Some(y0) = inp.y0 {
+            // the states given (tangent zero); the other initial assignments read them, then every assignment (as
+            // the forward run's start): their tangents through the same tape's tangent with zero state tangents
+            if y0.len() != ns {
+                return Err(CoreError::Input(format!("{} start states given, the model has {ns}", y0.len())));
             }
-            for (&reg, &slot) in self.ia_target_regs.iter().zip(&ia_slots) {
-                sd[d][slot] = w.r[self.tan[reg as usize] as usize];
+            for (i, &reg) in self.state_regs.iter().enumerate() {
+                w.y[i] = y0[i];
+                w.r[reg as usize] = y0[i];
+                if bcast {
+                    w1.y[i] = [y0[i][0]];
+                    w1.r[reg as usize] = [y0[i][0]];
+                }
+            }
+            lanes::run::<W>(&self.rest_ia_tape, &mut w.r);
+            self.refresh(&mut w);
+            if bcast {
+                lanes::run::<1>(&self.rest_ia_tape, &mut w1.r);
+                self.refresh(&mut w1);
+            }
+            for d in 0..np {
+                self.seed_tan(&mut w, &dirs[d], &sd[d]);
+                for &reg in &self.state_regs {
+                    w.r[self.tan[reg as usize] as usize] = [0.0; W];
+                }
+                lanes::run::<W>(&self.rest_ia_jvp, &mut w.r);
+                for (&reg, &slot) in self.ia_target_regs.iter().zip(&ia_slots) {
+                    sd[d][slot] = w.r[self.tan[reg as usize] as usize];
+                }
+            }
+            lanes::run::<W>(&self.const_tape, &mut w.r);
+        } else {
+            for d in 0..np {
+                self.seed_tan(&mut w, &dirs[d], &sd[d]);
+                lanes::run::<W>(&self.init_jvp, &mut w.r);
+                for (i, &reg) in self.state_regs.iter().enumerate() {
+                    s[d][i] = w.r[self.tan[reg as usize] as usize];
+                }
+                for (&reg, &slot) in self.ia_target_regs.iter().zip(&ia_slots) {
+                    sd[d][slot] = w.r[self.tan[reg as usize] as usize];
+                }
             }
         }
         // a steady-state start: the tangents of the rest state the forward run started from
@@ -1906,7 +2018,7 @@ impl Compiled {
         if bcast {
             lanes::broadcast_regs::<W>(&mut w.r, &w1.r, reads);
         }
-        let const_tan: Vec<Vec<[f64; W]>> = (0..np)
+        let mut const_tan: Vec<Vec<[f64; W]>> = (0..np)
             .map(|d| {
                 self.seed_tan(&mut w, &dirs[d], &sd[d]);
                 lanes::run::<W>(&self.const_jvp, &mut w.r);
@@ -1979,6 +2091,9 @@ impl Compiled {
         // the end state on all lanes when the forward run was on one (bcast) and an event is due
         let mut y_end_b: Vec<[f64; W]> = Vec::new();
         // per direction, the stage seeding (`stage_seed_image`), rebuilt after events
+        // the directions as the timed changes leave them (a changed constant's seed dropped)
+        let mut dirs_cur: std::borrow::Cow<'_, [Seeds<W>]> = std::borrow::Cow::Borrowed(dirs);
+        let mut next_change = 0usize;
         let mut seed_img: Vec<(Vec<u32>, Vec<(u32, [f64; W])>)> =
             (0..np).map(|d| self.stage_seed_image(&dirs[d], &sd[d], &const_tan[d])).collect();
         for k in 0..n {
@@ -2156,10 +2271,49 @@ impl Compiled {
                 y_end_b.extend(rec1[tab.s * ns..].iter().map(|v| [v[0]; W]));
                 &y_end_b
             };
-            self.fire_tan(&mut w, tk, y_end, &due, &mut s, &mut sd, dirs)?;
-            if !due.is_empty() {
+            // timed changes due at the step's end (applied before the events, as the forward run's `at_stop`)
+            let mut changed = false;
+            while next_change < inp.changes.len() && inp.changes[next_change].0 <= tl {
+                for &(i, v) in &inp.changes[next_change].1 {
+                    let reg = self.const_regs[i];
+                    w.r[reg as usize] = v;
+                    if bcast {
+                        w1.r[reg as usize] = [v[0]];
+                    }
+                    // the new value does not depend on any direction: the constant's seed is dropped from here on,
+                    // and so is the tangent of a constant an initial assignment set
+                    let cur = dirs_cur.to_mut();
+                    for dir in cur.iter_mut() {
+                        for lane in dir.iter_mut() {
+                            lane.retain(|&k| k != i);
+                        }
+                    }
+                    if let Some(k) = self.ia_const_regs.iter().position(|&r| r == reg) {
+                        for sdd in sd.iter_mut() {
+                            sdd[nd + k] = [0.0; W];
+                        }
+                    }
+                }
+                next_change += 1;
+                changed = true;
+            }
+            if changed {
+                // the constant assignments at the new constants, their tangents per direction
+                lanes::run::<W>(&self.const_tape, &mut w.r);
+                if bcast {
+                    lanes::run::<1>(&self.const_tape, &mut w1.r);
+                    lanes::broadcast_regs::<W>(&mut w.r, &w1.r, reads);
+                }
                 for d in 0..np {
-                    seed_img[d] = self.stage_seed_image(&dirs[d], &sd[d], &const_tan[d]);
+                    self.seed_tan(&mut w, &dirs_cur[d], &sd[d]);
+                    lanes::run::<W>(&self.const_jvp, &mut w.r);
+                    const_tan[d] = self.stage_const_tan.iter().map(|&r| w.r[r as usize]).collect();
+                }
+            }
+            self.fire_tan(&mut w, tk, y_end, &due, &mut s, &mut sd, &dirs_cur)?;
+            if !due.is_empty() || changed {
+                for d in 0..np {
+                    seed_img[d] = self.stage_seed_image(&dirs_cur[d], &sd[d], &const_tan[d]);
                 }
             }
             if bcast && !due.is_empty() {
@@ -2170,7 +2324,7 @@ impl Compiled {
             if next_out < times.len() && times[next_out] <= tl {
                 let y1 = state_at(k + 1).ok_or_else(|| CoreError::Input("internal: state not recorded".into()))?;
                 let at = dvalues.len();
-                self.out_tan(&mut w, times[next_out], &y1, &s, selections, dirs, &sd, &mut dvalues);
+                self.out_tan(&mut w, times[next_out], &y1, &s, selections, &dirs_cur, &sd, &mut dvalues);
                 next_out += 1;
                 while next_out < times.len() && times[next_out] <= tl {
                     dvalues.extend_from_within(at..at + per_t);

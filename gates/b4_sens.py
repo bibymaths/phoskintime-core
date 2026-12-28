@@ -1,0 +1,408 @@
+"""Gate B4 (ACCEPTANCE.md, B4 bullet; proposal docs/B4_ACCEPTANCE_PROPOSAL.md): trajectory sensitivities, design
+rows, bands.
+
+Parts (numbers as in the proposal):
+
+- ``n`` (1, 2): per G1 mechanism at its ``start`` set, without and with one timed change, every parameter column of
+  ``Model.sensitivities`` (rtol = atol = 1e-10) and of ``Model.design_rows`` (fold change to t = 0, ln values, floor
+  1e-12, d / d ln θ) against converged central differences of ``Model.simulate`` at rtol 1e-13 / atol 1e-16 (G2's
+  Jacobian rule, step halving, FD-noise rule);
+- ``values`` (3): ``sensitivities``' values equal ``simulate``'s bits; ``design_rows``' values within 1e-12 relative
+  of the same rows computed in NumPy from ``simulate``;
+- ``bands`` (5): ``percentile_band`` and ``delta_band`` against PhosKinTime v0.7.4's ``sim/bands.py`` on the same
+  inputs, 1e-6 relative, NaN at the same places;
+- ``scores`` (6): PhosKinTime's ``fisher_summary`` of S from ``design_rows`` against that of PhosKinTime's current
+  central differences (step 1e-4 and 5e-5 in ln θ, libroadrunner at rtol 1e-12 / atol 1e-14), within their own error.
+
+Reads the exports in place; writes ids, counts and worst fractions only.
+
+Run (the built module from ``python/``): ``.ref-env-074/bin/python -I gates/b4_sens.py --g1 runs/g1_12_def``
+(``--parts``, ``--jobs``; writes ``gates/results/b4_sens.json``).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+import time
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "python"))
+
+from phoskintime_core import Model, _core  # noqa: E402
+
+CORE = {"rtol": 1e-10, "atol": 1e-10}
+FD_TOL = {"rtol": 1e-13, "atol": 1e-16, "max_steps": 10**7}
+JAC_REL, JAC_FLOOR = 1e-5, 1e-12
+AGREE, NOISE, HALVINGS = 1e-7, 1e-6, 20
+VALUE_REL = 1e-12
+BAND_REL = 1e-6
+FLOOR = 1e-12
+N_ROW_STATES = 5
+LIMITED = {"methylation_chain": 8}
+#: design rows: "as_written" (the first 5 state selections) or "positive_t0" (the owner's amendment of 2026-12-28)
+ROWS = {"mode": "positive_t0"}
+SCORE_STEP = 1e-4  # PhosKinTime's JACOBIAN_STEP
+RR_TOL = {"rtol": 1e-12, "atol": 1e-14}  # PhosKinTime's JACOBIAN_TOLERANCES
+
+
+def load(job_path: Path):
+    job = json.loads(job_path.read_text())
+    model = Model.from_json(Path(job["model"]).read_text())
+    cases = job["cases"]
+    start = next(c for c in cases if c["name"] == "start")
+    consts = dict(start["constants"])
+    varying = sorted(k for k in consts if len({json.dumps(c["constants"].get(k)) for c in cases}) > 1)
+    params = varying[: LIMITED.get(job_path.parent.name, len(varying))]
+    times = [float(t) for t in start["times"]]
+    sel = list(start["selections"])
+    tc = times[7]
+    change = [(tc, {params[0]: 2.0 * consts[params[0]], params[1]: 0.5 * consts[params[1]]})]
+    states = set(model.state_ids)
+    cand = [s for s in sel if s in states]
+    if ROWS["mode"] == "positive_t0":
+        # amendment (owner, 2026-12-28): the first states positive at t = 0 in the start set (fold change defined)
+        y_t0 = model.simulate([0.0], constants=consts, selections=cand)[0] if cand else []
+        cand = [s for s, v in zip(cand, y_t0) if v > 0.0]
+    row_out = cand[:N_ROW_STATES]
+    rows = [(s, t) for s in row_out for t in times if t > 0.0]
+    return job, model, cases, consts, params, times, sel, change, rows
+
+
+def converged_column(f, theta: float, log: bool):
+    """Central differences of f at theta with G2's halving rule: (column, status) where status is "converged",
+    "noise" (the owner's FD-noise rule) or "not converged"."""
+    x0 = math.log(theta) if log else theta
+    h = 1e-3 * max(abs(x0), 1e-3)
+    to = (lambda x: math.exp(x)) if log else (lambda x: x)
+
+    def col(h):
+        return (np.asarray(f(to(x0 + h))) - np.asarray(f(to(x0 - h)))).ravel() / (2.0 * h)
+
+    prev = col(h)
+    best = (math.inf, prev)
+    for _ in range(HALVINGS):
+        h /= 2.0
+        cur = col(h)
+        n = np.linalg.norm(cur)
+        change = np.linalg.norm(cur - prev) / n if n > 0 else (0.0 if np.linalg.norm(prev) == 0 else math.inf)
+        if change <= AGREE:
+            return cur, "converged"
+        if change < best[0]:
+            best = (change, cur)
+        prev = cur
+    if best[0] <= NOISE:
+        return best[1], "noise"
+    return best[1], "not converged"
+
+
+class Worst:
+    def __init__(self):
+        self.n = self.failed = self.not_converged = self.noise = 0
+        self.worst = 0.0
+
+    def add(self, frac: float, status: str):
+        self.n += 1
+        self.noise += status == "noise"
+        if status == "not converged":
+            self.not_converged += 1
+            self.failed += 1
+        elif not frac <= 1.0:
+            self.failed += 1
+        self.worst = max(self.worst, frac) if math.isfinite(frac) else math.inf
+
+    def merge(self, o):
+        self.n += o.n
+        self.failed += o.failed
+        self.not_converged += o.not_converged
+        self.noise += o.noise
+        self.worst = max(self.worst, o.worst)
+
+    def record(self):
+        return {"columns": self.n, "pass": self.n - self.failed, "fail": self.failed,
+                "not_converged": self.not_converged, "fd_noise_rule": self.noise,
+                "worst_fraction_of_bound": self.worst}
+
+
+def column_check(w: Worst, core_col, fd_col, status):
+    bound = JAC_REL * max(np.linalg.norm(fd_col), JAC_FLOOR)
+    w.add(float(np.linalg.norm(np.asarray(core_col).ravel() - fd_col) / bound), status)
+
+
+def row_values(y: np.ndarray, times, outs, rows):
+    """ln of the fold change to t = 0, floored, of each row from a simulation at ``times`` x ``outs``."""
+    vals = []
+    for o, t in rows:
+        s = outs.index(o)
+        v = y[times.index(t), s] / y[times.index(0.0), s]
+        vals.append(math.log(max(v, FLOOR)))
+    return np.asarray(vals)
+
+
+# --------------------------------------------------------------------------------------------- n and values
+
+def n_mechanism(job_path: Path, trajectory: bool = True) -> tuple:
+    name = job_path.parent.name
+    _, model, _, consts, params, times, sel, change, rows = load(job_path)
+    out = {}
+    vals = {"sens_cases": 0, "sens_same_bits": 0, "rows_cases": 0, "rows_within": 0, "rows_worst_rel": 0.0}
+    row_times = sorted({t for _, t in rows} | {0.0})
+    row_outs = list(dict.fromkeys(o for o, _ in rows))
+    for label, ch in (("no_change", []), ("change", change)):
+        # 1: trajectory columns
+        if trajectory:
+            y, jac = model.sensitivities(times, params, selections=sel, constants=consts, changes=ch, **CORE)
+            ref = model.simulate(times, constants=consts, changes=ch, selections=sel, **CORE)
+            vals["sens_cases"] += 1
+            vals["sens_same_bits"] += int(y.tobytes() == ref.tobytes())
+            w = Worst()
+            for k, p in enumerate(params):
+                def f(v, p=p):
+                    c = dict(consts)
+                    c[p] = v
+                    return model.simulate(times, constants=c, changes=ch, selections=sel, **FD_TOL)
+                fd, status = converged_column(f, consts[p], log=False)
+                column_check(w, jac[:, :, k], fd, status)
+            out[f"trajectory_{label}"] = w
+        # 2: design-row columns
+        v, jr = model.design_rows(rows, params, constants=consts, changes=ch, fold_change=0.0, log_values=True,
+                                  floor=FLOOR, log_parameters=True, **CORE)
+        yv = model.simulate(row_times, constants=consts, changes=ch, selections=row_outs, **CORE)
+        want = row_values(yv, row_times, row_outs, rows)
+        rel = float(np.max(np.abs(v - want) / np.maximum(np.abs(want), 1e-300))) if len(want) else 0.0
+        vals["rows_cases"] += 1
+        vals["rows_within"] += int(rel <= VALUE_REL)
+        vals["rows_worst_rel"] = max(vals["rows_worst_rel"], rel)
+        w = Worst()
+        for k, p in enumerate(params):
+            def g(val, p=p):
+                c = dict(consts)
+                c[p] = val
+                yy = model.simulate(row_times, constants=c, changes=ch, selections=row_outs, **FD_TOL)
+                return row_values(yy, row_times, row_outs, rows)
+            fd, status = converged_column(g, consts[p], log=True)
+            column_check(w, jr[:, k], fd, status)
+        out[f"design_{label}"] = w
+    print(f"n      {name:32} " + "  ".join(f"{k} {x.failed}/{x.n} worst {x.worst:.3g}" for k, x in out.items()),
+          flush=True)
+    return name, out, vals, len(params)
+
+
+def n_part(g1: Path, jobs: int, trajectory: bool = True) -> tuple:
+    rec, total = {"mechanisms": {}}, {}
+    values = {"sens_cases": 0, "sens_same_bits": 0, "rows_cases": 0, "rows_within": 0, "rows_worst_rel": 0.0}
+    # the biggest first (the 1060-state mechanism dominates)
+    paths = sorted(g1.glob("*/job.json"), key=lambda p: (p.parent.name not in LIMITED, p.parent.name))
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        for name, out, vals, npar in pool.map(lambda p: n_mechanism(p, trajectory), paths):
+            rec["mechanisms"][name] = {"parameters": npar, **{k: w.record() for k, w in out.items()}}
+            for k, w in out.items():
+                total.setdefault(k, Worst()).merge(w)
+            for k in ("sens_cases", "sens_same_bits", "rows_cases", "rows_within"):
+                values[k] += vals[k]
+            values["rows_worst_rel"] = max(values["rows_worst_rel"], vals["rows_worst_rel"])
+    rec["total"] = {k: w.record() for k, w in total.items()}
+    rec["verdict"] = "pass" if all(w.failed == 0 for w in total.values()) else "fail"
+    values["verdict"] = ("pass" if values["sens_same_bits"] == values["sens_cases"]
+                         and values["rows_within"] == values["rows_cases"] else "fail")
+    return rec, values
+
+
+# ------------------------------------------------------------------------------------------------- bands
+
+def rel_ok(got, want):
+    got, want = np.asarray(got, float), np.asarray(want, float)
+    nan_same = bool(np.array_equal(np.isnan(got), np.isnan(want)))
+    m = ~np.isnan(want) & ~np.isnan(got)
+    frac = (np.abs(got[m] - want[m]) / (BAND_REL * np.maximum(np.abs(want[m]), 1e-300)))
+    return nan_same, float(frac.max()) if frac.size else 0.0
+
+
+def bands_mechanism(job_path: Path) -> tuple:
+    from phoskintime.networkmodel.sim import bands
+
+    name = job_path.parent.name
+    _, model, cases, consts, params, times, sel, _, _ = load(job_path)
+    sets = [c["constants"] for c in cases]
+    curves, errors = model.simulate_batch(times, sets, selections=sel)
+    ok = [e is None for e in errors]
+    y, jac = model.sensitivities(times, params, selections=sel, constants=consts, log_parameters=True, **CORE)
+    thetas = np.log(np.array([[s[p] for p in params] for s in sets]))
+    cov = bands.covariance(thetas, shrink=0.1)
+    n = worst = bad = 0
+    for level in (0.68, 0.9, 0.95):
+        for s in range(len(sel)):
+            pairs = [zip(_core.percentile_band(curves[:, :, s], level=level),
+                         bands.percentile_band(curves[:, :, s], level=level))]
+            for log_state in (True, False):
+                pairs.append(zip(_core.delta_band(y[:, s], jac[:, s, :], cov, level=level, log_state=log_state),
+                                 bands.delta_band(y[:, s], jac[:, s, :], cov, level=level, log_state=log_state)))
+            for pair in pairs:
+                for got, want in pair:
+                    nan_same, frac = rel_ok(got, want)
+                    n += 1
+                    bad += int(not nan_same or frac > 1.0)
+                    worst = max(worst, frac)
+    print(f"bands  {name:32} {bad}/{n} worst {worst:.3g} (failed draws {ok.count(False)})", flush=True)
+    return name, {"arrays": n, "fail": bad, "worst_fraction_of_bound": worst, "failed_draws": ok.count(False)}
+
+
+def bands_part(g1: Path, jobs: int) -> dict:
+    rec = {"mechanisms": {}}
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        for name, r in pool.map(bands_mechanism, sorted(g1.glob("*/job.json"))):
+            rec["mechanisms"][name] = r
+    rec["arrays"] = sum(r["arrays"] for r in rec["mechanisms"].values())
+    rec["fail"] = sum(r["fail"] for r in rec["mechanisms"].values())
+    rec["worst_fraction_of_bound"] = max(r["worst_fraction_of_bound"] for r in rec["mechanisms"].values())
+    rec["verdict"] = "pass" if rec["fail"] == 0 else "fail"
+    return rec
+
+
+# ------------------------------------------------------------------------------------------------ scores
+
+def scores_mechanism(job_path: str) -> tuple:
+    import libsbml
+    import roadrunner
+    from phoskintime.networkmodel.uncertainty.sensitivity_matrix import fisher_summary
+
+    job_path = Path(job_path)
+    name = job_path.parent.name
+    _, model, _, consts, params, _, _, _, rows = load(job_path)
+    row_times = sorted({t for _, t in rows} | {0.0})
+    row_outs = list(dict.fromkeys(o for o, _ in rows))
+    _, s_core = model.design_rows(rows, params, constants=consts, fold_change=0.0, log_values=True, floor=FLOOR,
+                                  log_parameters=True, **CORE)
+    sbml = (job_path.parent / "draws" / "start" / "model.xml").read_text(encoding="utf-8")
+    base_doc = libsbml.readSBMLFromString(sbml)
+    base_model = base_doc.getModel()
+    rr = roadrunner.RoadRunner(sbml)
+    rr.integrator.relative_tolerance = RR_TOL["rtol"]
+    rr.integrator.absolute_tolerance = RR_TOL["atol"]
+    rr.integrator.maximum_num_steps = 10**7
+    for p in params:
+        assert base_model.getParameter(p) is not None and base_model.getInitialAssignment(p) is None, "a parameter"
+
+    def run(c: dict) -> np.ndarray:
+        # every parameter back at the start set, then the point's; species and initial assignments from them
+        rr.resetToOrigin()
+        for p in params:
+            rr.setValue(p, float(c[p]))
+        rr.reset()
+        res = np.asarray(rr.simulate(times=row_times, selections=row_outs))
+        return row_values(res, row_times, row_outs, rows)
+
+    start_check = run(consts)
+
+    def fd(h):
+        cols = []
+        for p in params:
+            up, dn = dict(consts), dict(consts)
+            up[p] = consts[p] * math.exp(h)
+            dn[p] = consts[p] * math.exp(-h)
+            cols.append((run(up) - run(dn)) / (2.0 * h))
+        return np.stack(cols, axis=1)
+
+    s_h, s_h2 = fd(SCORE_STEP), fd(SCORE_STEP / 2)
+    # amendment (owner, 2026-12-28): the parameters the rows depend on (a nonzero core or FD column); singular values
+    # above rank_tol * sigma_1 only; log_det_F and sd_ln only at full rank, else both -inf / inf
+    keep = np.any(s_core != 0.0, axis=0) | np.any(s_h != 0.0, axis=0)
+    s_core, s_h, s_h2 = s_core[:, keep], s_h[:, keep], s_h2[:, keep]
+    a, b, c = (fisher_summary(s, rank_tol=1e-6) for s in (s_core, s_h, s_h2))
+    n = fail = 0
+    worst = 0.0
+    rank_equal = a["rank"] == b["rank"]
+    full = b["rank"] == int(keep.sum())
+
+    def compare(u, v, w_):
+        nonlocal n, fail, worst
+        n += 1
+        bound = max(2.0 * abs(v - w_), 1e-6 * abs(v))
+        frac = abs(u - v) / bound if bound > 0 else (0.0 if u == v else math.inf)
+        fail += int(not frac <= 1.0)
+        worst = max(worst, frac)
+
+    sa, sb, sc = (np.asarray(d["singular_values"], float) for d in (a, b, c))
+    for u, v, w_ in zip(sa, sb, sc):
+        if v > 1e-6 * sb[0]:
+            compare(u, v, w_)
+    if full:
+        compare(a["log_det_F"], b["log_det_F"], c["log_det_F"])
+        for u, v, w_ in zip(a["sd_ln"], b["sd_ln"], c["sd_ln"]):
+            compare(u, v, w_)
+    else:
+        for d in (a, b):
+            n += 1
+            fail += int(not (d["log_det_F"] == -math.inf and all(x == math.inf for x in d["sd_ln"])))
+    # the roadrunner rows at the start against the core's values (a check of the reference itself)
+    v_core, _ = model.design_rows(rows, params, constants=consts, fold_change=0.0, log_values=True, floor=FLOOR,
+                                  **CORE)
+    ref_rel = float(np.max(np.abs(start_check - v_core) / np.maximum(np.abs(start_check), 1e-300)))
+    print(f"scores {name:32} rank {'=' if rank_equal else '!='} {fail}/{n} worst {worst:.3g} (ref rows {ref_rel:.2g})",
+          flush=True)
+    return name, {"parameters": int(keep.size), "parameters_kept": int(keep.sum()), "full_rank": bool(full),
+                  "scores": n, "fail": fail + int(not rank_equal), "rank_equal": rank_equal,
+                  "worst_fraction_of_bound": worst, "reference_rows_rel_to_core": ref_rel}
+
+
+def scores_part(g1: Path, jobs: int) -> dict:
+    rec = {"mechanisms": {}}
+    with ProcessPoolExecutor(max_workers=jobs) as pool:
+        for name, r in pool.map(scores_mechanism, [str(p) for p in sorted(g1.glob("*/job.json"))]):
+            rec["mechanisms"][name] = r
+    rec["scores"] = sum(r["scores"] for r in rec["mechanisms"].values())
+    rec["fail"] = sum(r["fail"] for r in rec["mechanisms"].values())
+    rec["worst_fraction_of_bound"] = max(r["worst_fraction_of_bound"] for r in rec["mechanisms"].values())
+    rec["verdict"] = "pass" if rec["fail"] == 0 else "fail"
+    return rec
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--g1", type=Path, required=True)
+    ap.add_argument("--parts", default="n,bands,scores")
+    ap.add_argument("--jobs", type=int, default=8)
+    ap.add_argument("--rows", choices=("positive_t0", "as_written"), default="positive_t0")
+    ap.add_argument("--out", type=Path, default=ROOT / "gates" / "results" / "b4_sens.json")
+    a = ap.parse_args()
+    ROWS["mode"] = a.rows
+    rec = json.loads(a.out.read_text()) if a.out.is_file() else {}
+    rec.update({
+        "gate": "B4 trajectory sensitivities, bands, design rows",
+        "core_module_version": _core.__version__,
+        "jit": _core.jit_enabled(),
+        "tolerance": {"jacobian_column_rel": JAC_REL, "fd_agree": AGREE, "fd_noise": NOISE, "halvings": HALVINGS,
+                      "values_rel": VALUE_REL, "bands_rel": BAND_REL, "scores": "max(2 |S_h - S_h/2| score, 1e-6 rel); amendment 2026-12-28: parameters the rows depend on, singular values above rank_tol sigma_1, log_det_F and sd_ln at full rank only (else -inf / inf)"},
+        "core_settings": CORE, "fd_settings": {k: v for k, v in FD_TOL.items() if k != "max_steps"},
+        "score_reference": {"engine": "libroadrunner", **RR_TOL, "step_ln": SCORE_STEP},
+        "design_rows": a.rows,
+        "limited_parameters": {"methylation_chain": LIMITED["methylation_chain"]},
+    })
+    cmd = rec.setdefault("command", [])
+    for part in a.parts.split(","):
+        t = time.time()
+        if part == "n":
+            rec["n"], rec["values"] = n_part(a.g1, a.jobs)
+        elif part == "design":
+            # the design-row columns and values alone (check 2, the rows of check 3), e.g. after a change of the rows
+            rec["design"], rec["values_design"] = n_part(a.g1, a.jobs, trajectory=False)
+        elif part == "bands":
+            rec["bands"] = bands_part(a.g1, a.jobs)
+        elif part == "scores":
+            rec["scores"] = scores_part(a.g1, a.jobs)
+        else:
+            raise SystemExit(f"unknown part {part}")
+        rec.setdefault("wall_s", {})[part] = round(time.time() - t, 1)
+        line = f"python -I gates/b4_sens.py --g1 <runs/g1_12_def> --parts {part} --jobs {a.jobs} --rows {a.rows}"
+        if line not in cmd:
+            cmd.append(line)
+        a.out.write_text(json.dumps(rec, indent=1) + "\n")
+
+
+if __name__ == "__main__":
+    main()

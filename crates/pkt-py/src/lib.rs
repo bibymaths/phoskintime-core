@@ -67,7 +67,8 @@
 //! One module per area, each with a `register` which adds its names to the module: `common` (exceptions, array
 //! conversion, call control, module functions), `problem`, `fit`, `laplace` (the latter two add methods to
 //! `Problem`: PyO3's `multiple-pymethods`), `model` (the `Model` class), `report` (the renderers of
-//! `phoskintime_core.report`), `bif` (`bif_continue`, `bif_hybrid`), `profile` (`Problem.profile`), and `scan`, `sens`, `gsa` (stubs, no bindings yet). `api` names the plain-Rust part
+//! `phoskintime_core.report`), `bif` (`bif_continue`, `bif_hybrid`), `profile` (`Problem.profile`), `sens` (`Model.sensitivities`, `Model.design_rows`, `Problem.laplace_draws`,
+//! `delta_band`, `percentile_band`), and `scan`, `gsa` (stubs, no bindings yet). `api` names the plain-Rust part
 //! of them.
 
 use pyo3::prelude::*;
