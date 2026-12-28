@@ -6,7 +6,9 @@ Parts (numbers as in the proposal):
 - ``n`` (1, 2): per G1 mechanism at its ``start`` set, without and with one timed change, every parameter column of
   ``Model.sensitivities`` (rtol = atol = 1e-10) and of ``Model.design_rows`` (fold change to t = 0, ln values, floor
   1e-12, d / d ln θ) against converged central differences of ``Model.simulate`` at rtol 1e-13 / atol 1e-16 (G2's
-  Jacobian rule, step halving, FD-noise rule);
+  Jacobian rule, step halving, FD-noise rule). A design-row column exactly 0 passes without a difference only when
+  its parameter is structurally absent from the rows' outputs (``Model.dependencies``; owner, 2026-12-28), else the
+  same FD rule judges it ("FD-judged");
 - ``values`` (3): ``sensitivities``' values equal ``simulate``'s bits; ``design_rows``' values within 1e-12 relative
   of the same rows computed in NumPy from ``simulate``;
 - ``bands`` (5): ``percentile_band`` and ``delta_band`` against PhosKinTime v0.7.4's ``sim/bands.py`` on the same
@@ -49,6 +51,13 @@ LIMITED = {"methylation_chain": 8}
 ROWS = {"mode": "positive_t0"}
 SCORE_STEP = 1e-4  # PhosKinTime's JACOBIAN_STEP
 RR_TOL = {"rtol": 1e-12, "atol": 1e-14}  # PhosKinTime's JACOBIAN_TOLERANCES
+
+
+def structural_zeros(model, row_outs, params, jac) -> list:
+    """Indices of the columns of ``jac`` that are exactly 0 and proved so: the parameter is not in
+    ``model.dependencies(row_outs)`` (owner, 2026-12-28). Every other column is judged by differences."""
+    deps = set(model.dependencies(row_outs))
+    return [k for k, p in enumerate(params) if p not in deps and np.all(jac[:, k] == 0.0)]
 
 
 def load(job_path: Path):
@@ -103,7 +112,7 @@ def converged_column(f, theta: float, log: bool):
 
 class Worst:
     def __init__(self):
-        self.n = self.failed = self.not_converged = self.noise = 0
+        self.n = self.failed = self.not_converged = self.noise = self.structural = 0
         self.worst = 0.0
 
     def add(self, frac: float, status: str):
@@ -116,15 +125,21 @@ class Worst:
             self.failed += 1
         self.worst = max(self.worst, frac) if math.isfinite(frac) else math.inf
 
+    def add_structural(self):
+        self.n += 1
+        self.structural += 1
+
     def merge(self, o):
+        self.structural += o.structural
         self.n += o.n
         self.failed += o.failed
         self.not_converged += o.not_converged
         self.noise += o.noise
         self.worst = max(self.worst, o.worst)
 
-    def record(self):
-        return {"columns": self.n, "pass": self.n - self.failed, "fail": self.failed,
+    def record(self, design: bool = False):
+        extra = {"structural_zero": self.structural, "fd_judged": self.n - self.structural} if design else {}
+        return {**extra, "columns": self.n, "pass": self.n - self.failed, "fail": self.failed,
                 "not_converged": self.not_converged, "fd_noise_rule": self.noise,
                 "worst_fraction_of_bound": self.worst}
 
@@ -153,6 +168,7 @@ def n_mechanism(job_path: Path, trajectory: bool = True) -> tuple:
     vals = {"sens_cases": 0, "sens_same_bits": 0, "rows_cases": 0, "rows_within": 0, "rows_worst_rel": 0.0}
     row_times = sorted({t for _, t in rows} | {0.0})
     row_outs = list(dict.fromkeys(o for o, _ in rows))
+    structural = {}
     for label, ch in (("no_change", []), ("change", change)):
         # 1: trajectory columns
         if trajectory:
@@ -179,7 +195,12 @@ def n_mechanism(job_path: Path, trajectory: bool = True) -> tuple:
         vals["rows_within"] += int(rel <= VALUE_REL)
         vals["rows_worst_rel"] = max(vals["rows_worst_rel"], rel)
         w = Worst()
+        zero = structural_zeros(model, row_outs, params, jr)
+        structural[f"design_{label}"] = zero
         for k, p in enumerate(params):
+            if k in zero:
+                w.add_structural()
+                continue
             def g(val, p=p):
                 c = dict(consts)
                 c[p] = val
@@ -190,7 +211,7 @@ def n_mechanism(job_path: Path, trajectory: bool = True) -> tuple:
         out[f"design_{label}"] = w
     print(f"n      {name:32} " + "  ".join(f"{k} {x.failed}/{x.n} worst {x.worst:.3g}" for k, x in out.items()),
           flush=True)
-    return name, out, vals, len(params)
+    return name, out, vals, len(params), structural
 
 
 def n_part(g1: Path, jobs: int, trajectory: bool = True) -> tuple:
@@ -199,14 +220,15 @@ def n_part(g1: Path, jobs: int, trajectory: bool = True) -> tuple:
     # the biggest first (the 1060-state mechanism dominates)
     paths = sorted(g1.glob("*/job.json"), key=lambda p: (p.parent.name not in LIMITED, p.parent.name))
     with ThreadPoolExecutor(max_workers=jobs) as pool:
-        for name, out, vals, npar in pool.map(lambda p: n_mechanism(p, trajectory), paths):
-            rec["mechanisms"][name] = {"parameters": npar, **{k: w.record() for k, w in out.items()}}
+        for name, out, vals, npar, structural in pool.map(lambda p: n_mechanism(p, trajectory), paths):
+            rec["mechanisms"][name] = {"parameters": npar, "structural_zero_columns": structural,
+                                       **{k: w.record(k.startswith("design_")) for k, w in out.items()}}
             for k, w in out.items():
                 total.setdefault(k, Worst()).merge(w)
             for k in ("sens_cases", "sens_same_bits", "rows_cases", "rows_within"):
                 values[k] += vals[k]
             values["rows_worst_rel"] = max(values["rows_worst_rel"], vals["rows_worst_rel"])
-    rec["total"] = {k: w.record() for k, w in total.items()}
+    rec["total"] = {k: w.record(k.startswith("design_")) for k, w in total.items()}
     rec["verdict"] = "pass" if all(w.failed == 0 for w in total.values()) else "fail"
     values["verdict"] = ("pass" if values["sens_same_bits"] == values["sens_cases"]
                          and values["rows_within"] == values["rows_cases"] else "fail")
@@ -309,9 +331,12 @@ def scores_mechanism(job_path: str) -> tuple:
         return np.stack(cols, axis=1)
 
     s_h, s_h2 = fd(SCORE_STEP), fd(SCORE_STEP / 2)
+    zero = structural_zeros(model, row_outs, params, s_core)
     # amendment (owner, 2026-12-28): the parameters the rows depend on (a nonzero core or FD column); singular values
     # above rank_tol * sigma_1 only; log_det_F and sd_ln only at full rank, else both -inf / inf
     keep = np.any(s_core != 0.0, axis=0) | np.any(s_h != 0.0, axis=0)
+    # amendment (owner, 2026-12-28): a column proved 0 is not one the rows depend on, whatever the differences show
+    keep[zero] = False
     s_core, s_h, s_h2 = s_core[:, keep], s_h[:, keep], s_h2[:, keep]
     a, b, c = (fisher_summary(s, rank_tol=1e-6) for s in (s_core, s_h, s_h2))
     n = fail = 0
@@ -346,6 +371,7 @@ def scores_mechanism(job_path: str) -> tuple:
     print(f"scores {name:32} rank {'=' if rank_equal else '!='} {fail}/{n} worst {worst:.3g} (ref rows {ref_rel:.2g})",
           flush=True)
     return name, {"parameters": int(keep.size), "parameters_kept": int(keep.sum()), "full_rank": bool(full),
+                  "structural_zero_columns": zero, "fd_judged": int(keep.size) - len(zero),
                   "scores": n, "fail": fail + int(not rank_equal), "rank_equal": rank_equal,
                   "worst_fraction_of_bound": worst, "reference_rows_rel_to_core": ref_rel}
 

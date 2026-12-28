@@ -823,3 +823,12 @@ problem's nominal parameters.
 - 2026-12-28, B4, **owner decision**: the design rows of checks N2, E3 and N6 come from the first 5 state selections
   whose value at t = 0 in the start set is positive (where the fold change to t = 0 is defined); tolerances
   unchanged. The run with the rows as first written is kept and recorded as superseded.
+- 2026-12-28, B4, **owner decision** (owner 2026-12-28), written before the full run: in the design-row checks (N2,
+  the design rows of E3, and N6) a column the core gives as exactly 0 passes **only** when the parameter is
+  structurally absent from the rows' outputs: not in `Model.dependencies(outputs)`, the backwards closure over the
+  model's formulas (reactions, assignments, initial assignments, rate rules, events with their triggers, observables;
+  states of a reaction linked under a rest-state start). Noise of the finite difference never makes a column pass:
+  every other column, exact-0 ones without the proof included, is judged by the FD rule above, and an absent
+  parameter's column that is not exactly 0 too. N6 leaves the structurally-zero columns out of the parameters the rows
+  depend on. The result counts `structural_zero` and `fd_judged` columns and lists the structural ones by column index.
+  Trajectory columns (N1), tolerances and everything else are unchanged.

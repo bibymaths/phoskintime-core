@@ -473,6 +473,14 @@ impl PyModel {
         )
     }
 
+    /// Every symbol the `outputs` (selections) can depend on structurally, outputs included, sorted
+    /// (`Model::dependencies`): a constant not in it has a derivative of exactly zero in all of them.
+    fn dependencies(&self, outputs: Vec<String>) -> PyResult<Vec<String>> {
+        let model = Model::from_json(&self.loaded.source).map_err(py_err)?;
+        let outputs: Vec<&str> = outputs.iter().map(String::as_str).collect();
+        Ok(model.dependencies(&outputs).into_iter().collect())
+    }
+
     /// Ids of the states, in the order of every state array.
     #[getter]
     fn state_ids(&self) -> Vec<String> {
