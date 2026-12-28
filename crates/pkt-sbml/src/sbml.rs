@@ -142,8 +142,58 @@ fn source(text: &str, level: i128, version: i128) -> J {
     J::obj(vec![("sbml_sha256", J::s(&sha256_hex(text.as_bytes()))), ("sbml_level", J::Int(level)), ("sbml_version", J::Int(version))])
 }
 
+/// The deepest element nesting read: the XML parser, the readers and the translations recurse over it (a document
+/// nested 10^5 deep overflows the stack of libSBML and of simulators built on it).
+const MAX_XML_DEPTH: usize = 1024;
+
+/// Whether elements nest deeper than `limit`, by a scan of the tags (before the recursive XML parser sees them).
+fn deeper_than(text: &str, limit: usize) -> bool {
+    let b = text.as_bytes();
+    let find = |from: usize, end: &str| text.get(from..).and_then(|t| t.find(end)).map_or(b.len(), |i| from + i + end.len());
+    let (mut i, mut depth) = (0, 0_usize);
+    while let Some(k) = b[i..].iter().position(|&c| c == b'<') {
+        i += k;
+        let rest = &b[i..];
+        if rest.starts_with(b"<!--") {
+            i = find(i + 4, "-->");
+        } else if rest.starts_with(b"<![CDATA[") {
+            i = find(i + 9, "]]>");
+        } else if rest.starts_with(b"<?") {
+            i = find(i + 2, "?>");
+        } else if rest.starts_with(b"<!") {
+            i = find(i + 2, ">");
+        } else {
+            let closing = rest.starts_with(b"</");
+            // the tag's end, outside quoted attribute values
+            let mut quote = 0;
+            let mut j = i + 1;
+            while j < b.len() && (quote != 0 || b[j] != b'>') {
+                if quote == 0 && (b[j] == b'"' || b[j] == b'\'') {
+                    quote = b[j];
+                } else if b[j] == quote {
+                    quote = 0;
+                }
+                j += 1;
+            }
+            if closing {
+                depth = depth.saturating_sub(1);
+            } else if j < b.len() && b[j - 1] != b'/' {
+                depth += 1;
+                if depth > limit {
+                    return true;
+                }
+            }
+            i = (j + 1).min(b.len());
+        }
+    }
+    false
+}
+
 /// The core model of an SBML document's text (as Python reads the file: universal newlines).
 pub fn from_sbml(text: &str) -> Result<Read, Error> {
+    if deeper_than(text, MAX_XML_DEPTH) {
+        return Err(unsupported(&format!("elements nested more than {MAX_XML_DEPTH} deep"), ""));
+    }
     let opts = roxmltree::ParsingOptions { allow_dtd: false, ..Default::default() };
     let doc = Document::parse_with_options(text, opts).map_err(|e| Error::Invalid(format!("cannot read the SBML document: {e}")))?;
     let root = doc.root_element();

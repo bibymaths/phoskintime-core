@@ -19,6 +19,9 @@ ordbur sqrt ualii uhmi unii uuhr and hillmr massi ordubr substance uar uhmr unir
 /// A rate law: its name, the versions whose table defines it with all its symbols, arguments and formula.
 struct Law(&'static str, &'static [i128], &'static str, &'static str);
 
+/// No predefined rate law's formula is higher.
+const LAW_HEIGHT: usize = 16;
+
 const BOTH: &[i128] = &[1, 2];
 const V1: &[i128] = &[1];
 const V2: &[i128] = &[2];
@@ -81,7 +84,15 @@ struct P<'a> {
     src: &'a str,
     at: &'a str,
     version: i128,
+    /// open parentheses, calls and minus signs
+    nest: usize,
 }
+
+/// The highest expression tree read (what reads and writes expressions recurses over it).
+const MAX_HEIGHT: usize = 512;
+
+/// An expression and the height of its tree.
+type Sized = (Ast, usize);
 
 fn lex<'a>(s: &'a str, at: &str) -> Result<Vec<Tok<'a>>, Error> {
     let b = s.as_bytes();
@@ -162,7 +173,26 @@ impl<'a> P<'a> {
         Error::Invalid(format!("{}: formula {:?} not parsed (token {})", self.at, self.src, self.i))
     }
 
-    fn sum(&mut self) -> Result<Ast, Error> {
+    fn bounded(&self, h: usize) -> Result<usize, Error> {
+        if h > MAX_HEIGHT {
+            return Err(unsupported(&format!("a formula nested more than {MAX_HEIGHT} deep"), self.at));
+        }
+        Ok(h)
+    }
+
+    /// `a k b`; a sum or product that continues one stays one node (as the reader merges them).
+    fn join(&self, k: Kind, (a, ha): Sized, (b, hb): Sized) -> Result<Sized, Error> {
+        let h = (ha + 1).max(hb + 1);
+        match a {
+            Ast::Op(first, mut x) if first == k && matches!(k, Kind::Plus | Kind::Times) => {
+                x.push(b);
+                Ok((Ast::Op(first, x), self.bounded(ha.max(hb + 1))?))
+            }
+            a => Ok((op2(k, a, b), self.bounded(h)?)),
+        }
+    }
+
+    fn sum(&mut self) -> Result<Sized, Error> {
         let mut a = self.product()?;
         loop {
             let k = if self.eat(b'+') {
@@ -172,11 +202,12 @@ impl<'a> P<'a> {
             } else {
                 return Ok(a);
             };
-            a = op2(k, a, self.product()?);
+            let b = self.product()?;
+            a = self.join(k, a, b)?;
         }
     }
 
-    fn product(&mut self) -> Result<Ast, Error> {
+    fn product(&mut self) -> Result<Sized, Error> {
         let mut a = self.power()?;
         loop {
             let k = if self.eat(b'*') {
@@ -186,29 +217,39 @@ impl<'a> P<'a> {
             } else {
                 return Ok(a);
             };
-            a = op2(k, a, self.power()?);
+            let b = self.power()?;
+            a = self.join(k, a, b)?;
         }
     }
 
-    fn power(&mut self) -> Result<Ast, Error> {
+    fn power(&mut self) -> Result<Sized, Error> {
         let mut a = self.unary()?;
         while self.eat(b'^') {
-            a = op2(Kind::Power, a, self.unary()?);
+            let b = self.unary()?;
+            a = self.join(Kind::Power, a, b)?;
         }
         Ok(a)
     }
 
-    fn unary(&mut self) -> Result<Ast, Error> {
+    fn unary(&mut self) -> Result<Sized, Error> {
+        self.nest = self.bounded(self.nest + 1)?;
+        let out = self.primary();
+        self.nest -= 1;
+        out
+    }
+
+    fn primary(&mut self) -> Result<Sized, Error> {
         if self.eat(b'-') {
             // a minus before digits is part of the number
             if let Tok::Num(x) = *self.peek() {
                 self.next();
-                return Ok(Ast::Num(-x));
+                return Ok((Ast::Num(-x), 1));
             }
-            return Ok(Ast::Op(Kind::Minus, vec![self.unary()?]));
+            let (a, h) = self.unary()?;
+            return Ok((Ast::Op(Kind::Minus, vec![a]), self.bounded(h + 1)?));
         }
         match self.next() {
-            Tok::Num(x) => Ok(Ast::Num(x)),
+            Tok::Num(x) => Ok((Ast::Num(x), 1)),
             Tok::Sym(b'(') => {
                 let e = self.sum()?;
                 if !self.eat(b')') {
@@ -221,12 +262,14 @@ impl<'a> P<'a> {
                     if name == "time" {
                         return Err(unsupported("'time' in a Level 1 formula (Level 1 has no model time)", self.at));
                     }
-                    return Ok(Ast::Name(name.to_string()));
+                    return Ok((Ast::Name(name.to_string()), 1));
                 }
-                let mut args = vec![];
+                let (mut args, mut h) = (vec![], 0);
                 if !self.eat(b')') {
                     loop {
-                        args.push(self.sum()?);
+                        let (a, ha) = self.sum()?;
+                        args.push(a);
+                        h = h.max(ha);
                         if self.eat(b')') {
                             break;
                         }
@@ -235,13 +278,16 @@ impl<'a> P<'a> {
                         }
                     }
                 }
-                self.call(name, args)
+                // a rate law's own formula is a few levels high
+                let (a, law) = self.call(name, args)?;
+                Ok((a, self.bounded(h + law)?))
             }
             _ => Err(self.err()),
         }
     }
 
-    fn call(&self, name: &str, args: Vec<Ast>) -> Result<Ast, Error> {
+    /// The call, and what it adds to the height of its arguments.
+    fn call(&self, name: &str, args: Vec<Ast>) -> Result<Sized, Error> {
         let n = args.len();
         let one = |k: Kind, args: Vec<Ast>| {
             if args.len() == 1 {
@@ -259,7 +305,8 @@ impl<'a> P<'a> {
                 a => a,
             })
         };
-        match name {
+        let mut added = 1;
+        let call = match name {
             "abs" => one(Kind::Abs, args),
             "ceil" => one(Kind::Ceiling, args),
             "floor" => one(Kind::Floor, args),
@@ -280,8 +327,12 @@ impl<'a> P<'a> {
             "pow" if n == 2 => Ok(Ast::Op(Kind::Power, args)),
             "mass" if self.version == 2 => self.mass(name, args),
             "massi" if self.version == 1 => self.mass(name, args),
-            _ => self.law(name, args),
-        }
+            _ => {
+                added = LAW_HEIGHT;
+                self.law(name, args)
+            }
+        };
+        Ok((call?, added))
     }
 
     /// Irreversible mass action: the rate constant (last) times every substrate.
@@ -290,7 +341,8 @@ impl<'a> P<'a> {
             return Err(unsupported(&format!("rate law '{name}' with {} arguments", args.len()), self.at));
         }
         let k = args.pop().expect("a rate constant");
-        Ok(args.into_iter().fold(k, |a, s| op2(Kind::Times, a, s)))
+        args.insert(0, k);
+        Ok(Ast::Op(Kind::Times, args))
     }
 
     fn law(&self, name: &str, args: Vec<Ast>) -> Result<Ast, Error> {
@@ -317,8 +369,8 @@ fn substitute(e: &Ast, env: &HashMap<&str, Ast>) -> Ast {
 /// A formula of a Level 1 Version `version` document.
 pub fn parse(src: &str, version: i128, at: &str) -> Result<Ast, Error> {
     let t = lex(src, at)?;
-    let mut p = P { t, i: 0, src, at, version };
-    let e = p.sum()?;
+    let mut p = P { t, i: 0, src, at, version, nest: 0 };
+    let e = p.sum()?.0;
     if p.peek() != &Tok::End {
         return Err(p.err());
     }
