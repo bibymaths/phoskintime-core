@@ -28,7 +28,7 @@ pub const RULES: &[u32] = &[
 ];
 
 /// Unit kinds in libSBML's order (the order units are sorted in for comparisons).
-const KINDS: &[&str] = &[
+pub(crate) const KINDS: &[&str] = &[
     "ampere", "avogadro", "becquerel", "candela", "Celsius", "coulomb", "dimensionless", "farad", "gram", "gray",
     "henry", "hertz", "item", "joule", "katal", "kelvin", "kilogram", "liter", "litre", "lumen", "lux", "meter",
     "metre", "mole", "newton", "ohm", "pascal", "radian", "second", "siemens", "sievert", "steradian", "tesla", "volt",
@@ -36,12 +36,12 @@ const KINDS: &[&str] = &[
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
-struct K(u8);
+pub(crate) struct K(pub(crate) u8);
 
 /// An unknown kind (libSBML's `invalid`, last in its order).
 const INVALID: K = K(36);
 
-fn kind(name: &str) -> Option<K> {
+pub(crate) fn kind(name: &str) -> Option<K> {
     KINDS.iter().position(|k| k.eq_ignore_ascii_case(name)).map(|i| K(i as u8))
 }
 
@@ -50,7 +50,7 @@ fn k(name: &str) -> K {
 }
 
 /// libSBML's `UnitKind_isValidUnitKindString`.
-fn valid_kind(name: &str, level: u32, version: u32) -> Option<K> {
+pub(crate) fn valid_kind(name: &str, level: u32, version: u32) -> Option<K> {
     let u = kind(name)?;
     if level == 1 {
         return Some(u);
@@ -102,32 +102,32 @@ fn trunc15(x: f64) -> f64 {
 }
 
 #[derive(Clone, Debug)]
-struct Unit {
-    kind: K,
+pub(crate) struct Unit {
+    pub(crate) kind: K,
     /// The exponent as a real (libSBML's `mExponentDouble`).
-    exp: f64,
+    pub(crate) exp: f64,
     /// The integer exponent (libSBML's `mExponent`, the real truncated).
-    exp_int: i32,
+    pub(crate) exp_int: i32,
     /// Set by the analysis (a real exponent).
-    checking: bool,
-    scale: i32,
-    mult: f64,
-    offset: f64,
+    pub(crate) checking: bool,
+    pub(crate) scale: i32,
+    pub(crate) mult: f64,
+    pub(crate) offset: f64,
 }
 
 /// The document's level, for the unit arithmetic (exponents are integers below Level 3).
 #[derive(Clone, Copy)]
-struct Lv(u32);
+pub(crate) struct Lv(pub(crate) u32);
 
 impl Unit {
-    fn new(kind: K) -> Unit {
+    pub(crate) fn new(kind: K) -> Unit {
         Unit { kind, exp: 1.0, exp_int: 1, checking: false, scale: 0, mult: 1.0, offset: 0.0 }
     }
-    fn dimensionless() -> Unit {
+    pub(crate) fn dimensionless() -> Unit {
         Unit::new(k("dimensionless"))
     }
     /// `getExponent()`.
-    fn exponent(&self, lv: Lv) -> i32 {
+    pub(crate) fn exponent(&self, lv: Lv) -> i32 {
         if lv.0 < 3 {
             self.exp_int
         } else if self.exp.is_nan() || self.exp.ceil() != self.exp.floor() {
@@ -137,7 +137,7 @@ impl Unit {
         }
     }
     /// `getExponentAsDouble()`.
-    fn exp_f(&self, lv: Lv) -> f64 {
+    pub(crate) fn exp_f(&self, lv: Lv) -> f64 {
         if lv.0 > 2 {
             self.exp
         } else {
@@ -145,7 +145,7 @@ impl Unit {
         }
     }
     /// `setExponent(double)`: refused below Level 3 for a non-integer.
-    fn set_exp(&mut self, v: f64, lv: Lv) {
+    pub(crate) fn set_exp(&mut self, v: f64, lv: Lv) {
         if lv.0 < 3 && v.floor() != v {
             return;
         }
@@ -162,12 +162,12 @@ impl Unit {
         self.mult = trunc15(self.mult * 10f64.powi(self.scale));
         self.scale = 0;
     }
-    fn is_dimensionless(&self) -> bool {
+    pub(crate) fn is_dimensionless(&self) -> bool {
         self.kind == k("dimensionless")
     }
 }
 
-type Ud = Vec<Unit>;
+pub(crate) type Ud = Vec<Unit>;
 
 fn merge(u1: &mut Unit, u2: &Unit, lv: Lv) {
     if u1.kind != u2.kind || u1.offset != 0.0 || u2.offset != 0.0 {
@@ -194,7 +194,7 @@ fn merge(u1: &mut Unit, u2: &Unit, lv: Lv) {
 }
 
 /// libSBML's `UnitDefinition::simplify`.
-fn simplify(ud: &mut Ud, lv: Lv) {
+pub(crate) fn simplify(ud: &mut Ud, lv: Lv) {
     let dimless_present = ud.iter().any(|u| u.is_dimensionless());
     let mut cancel = false;
     let mut dim_saved = 1.0;
@@ -357,7 +357,7 @@ fn unit_to_si(u: &Unit, lv: Lv) -> Ud {
 }
 
 /// libSBML's `UnitDefinition::convertToSI` (offsets are dropped).
-fn to_si(ud: &[Unit], lv: Lv) -> Ud {
+pub(crate) fn to_si(ud: &[Unit], lv: Lv) -> Ud {
     let mut out = vec![];
     for u in ud {
         for t in unit_to_si(u, lv) {
@@ -377,7 +377,7 @@ fn to_si(ud: &[Unit], lv: Lv) -> Ud {
 }
 
 /// Same dimensions (multipliers ignored): libSBML's `areEquivalent`; `None` is libSBML's NULL definition.
-fn equivalent(a: Option<&[Unit]>, b: Option<&[Unit]>, lv: Lv) -> bool {
+pub(crate) fn equivalent(a: Option<&[Unit]>, b: Option<&[Unit]>, lv: Lv) -> bool {
     let (a, b) = match (a, b) {
         (None, None) => return true,
         (Some(a), Some(b)) => (a, b),
@@ -425,7 +425,7 @@ fn unit_identical(u1: &Unit, u2: &Unit, lv: Lv) -> bool {
 }
 
 /// libSBML's `areIdentical`.
-fn identical(a: Option<&[Unit]>, b: Option<&[Unit]>, lv: Lv) -> bool {
+pub(crate) fn identical(a: Option<&[Unit]>, b: Option<&[Unit]>, lv: Lv) -> bool {
     let (a, b) = match (a, b) {
         (None, None) => return true,
         (Some(a), Some(b)) => (a, b),
@@ -467,7 +467,7 @@ fn identical_si(a: Option<&[Unit]>, b: Option<&[Unit]>, lv: Lv) -> bool {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum Variant {
+pub(crate) enum Variant {
     Area,
     Length,
     Substance,
@@ -478,7 +478,7 @@ enum Variant {
 }
 
 /// libSBML's `isVariantOf...(relaxed)`.
-fn is_variant(ud: &[Unit], v: Variant, relaxed: bool, l: u32, ver: u32) -> bool {
+pub(crate) fn is_variant(ud: &[Unit], v: Variant, relaxed: bool, l: u32, ver: u32) -> bool {
     let lv = Lv(l);
     if v == Variant::Dimensionless && ud.is_empty() {
         return false;
@@ -602,7 +602,7 @@ impl Fud {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-enum T {
+pub(crate) enum T {
     Model,
     Compartment,
     Species,
@@ -1779,6 +1779,21 @@ impl Units {
         self.fuds.get(&(id.to_string(), t))
     }
 
+    /// The derived unit definition of a component by (id, type): `T::Parameter`, `T::Compartment`, `T::Species`;
+    /// `T::LocalParameter` under the id `<parameter id>_<reaction id>` (see [`Units::local_parameter`]); `T::Model` under `substance`, `volume`,
+    /// `area`, `length`, `time` and `extent` (the keys libSBML's `UnitFormulaFormatter` uses). `None`: not derived
+    /// (an element without units, or not in the document).
+    #[allow(dead_code)] // for the converters
+    pub(crate) fn derived(&self, id: &str, t: T) -> Option<&[Unit]> {
+        self.get(id, t).and_then(Fud::ud)
+    }
+
+    /// The derived unit definition of a kinetic law's local parameter.
+    #[allow(dead_code)] // for the converters
+    pub(crate) fn local_parameter(&self, parameter: &str, reaction: &str) -> Option<&[Unit]> {
+        self.derived(&format!("{parameter}_{reaction}"), T::LocalParameter)
+    }
+
     /// The unit checks (libSBML's unit consistency validator).
     pub fn check(&self, d: &Doc, log: &mut Log) {
         self.run(d, log, false);
@@ -2540,5 +2555,31 @@ fn root_check(f: &mut F, log: &mut Log, n: &Node2, at: (u32, u32)) {
                 root_check(f, log, c, at);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod exposed {
+    use super::*;
+
+    #[test]
+    fn derived_units_by_id_and_type() {
+        let text = r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <model id="m" timeUnits="second">
+    <listOfCompartments><compartment id="c" spatialDimensions="3" size="1" units="litre" constant="true"/></listOfCompartments>
+    <listOfParameters><parameter id="p" value="1" units="second" constant="true"/></listOfParameters>
+  </model>
+</sbml>"#;
+        let got = crate::validate::with_doc(text, |d| {
+            let u = Units::new(d);
+            let kinds = |x: Option<&[Unit]>| x.map(|x| x.iter().map(|u| KINDS[u.kind.0 as usize]).collect::<Vec<_>>());
+            (kinds(u.derived("p", T::Parameter)), kinds(u.derived("c", T::Compartment)), kinds(u.derived("time", T::Model)))
+        });
+        assert_eq!(got, Some((Some(vec!["second"]), Some(vec!["litre"]), Some(vec!["second"]))));
+        let lv = Lv(3);
+        let ud = to_si(&[Unit::new(kind("litre").unwrap())], lv);
+        assert_eq!(KINDS[ud[0].kind.0 as usize], "metre");
+        assert!(is_variant(&[Unit::dimensionless()], Variant::Dimensionless, false, 3, 2));
     }
 }

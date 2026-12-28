@@ -18,7 +18,7 @@
 //! refuses can still be validated, and the import's coverage does not limit the validation.
 
 #[allow(dead_code)]
-mod doc;
+pub(crate) mod doc;
 mod general;
 mod ident;
 #[allow(dead_code)]
@@ -31,7 +31,7 @@ mod schema;
 mod xmlwf;
 pub use sbo::Sbo;
 mod table;
-mod units;
+pub(crate) mod units;
 
 use std::fmt::Write as _;
 
@@ -285,6 +285,24 @@ pub fn validate_with(text: &str, options: &Options, sbo: &Sbo) -> Vec<Issue> {
             .join()
             .expect("validation thread")
     })
+}
+
+/// Runs `f` on the checks' model of an SBML text (built as [`validate`] reads it: with readSBMLFromString's XML
+/// declaration line before a text without one); `None` if the text cannot be read (an XML or reading error that
+/// stops the build). For code of this crate that works on the same model (the converters).
+#[allow(dead_code)] // for the converters
+pub(crate) fn with_doc<R>(text: &str, f: impl FnOnce(&doc::Doc) -> R) -> Option<R> {
+    let prefixed;
+    let text = if text.starts_with("<?xml version=") {
+        text
+    } else {
+        prefixed = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n{text}");
+        prefixed.as_str()
+    };
+    let mut parsed = read::parse(text).ok()?;
+    doc::reset_positions();
+    let d = doc::Doc::build(&parsed.xml, &mut parsed.log)?;
+    Some(f(&d))
 }
 
 /// Nesting checked on the caller's stack.
