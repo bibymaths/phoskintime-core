@@ -12,7 +12,8 @@ its case's; the draw columns are the constants whose value differs between the s
 - ``n``: against sbmlsim's ``Scan`` (the reference environment's sbmlsim, PhosKinTime's) on the export's SBML, both
   at PhosKinTime's ``sim.run.TOLERANCES`` (rtol 1e-10, atol 1e-12), the job's state selections on its times:
   (a) a common timed change (the first plain constant takes 2x its model value at the output time nearest a third
-  of the span) and the draws as ``Dimension(values=...)``; (b) (a) plus a per-sample change (the same constant takes
+  of the span) and the draws as ``Dimension(values=...)``, the changed constant left out of the draw columns on
+  both sides (owner decision 2026-12-28: sbmlsim's values replace a target's timed change too); (b) (a) plus a per-sample change (the same constant takes
   0.5x the sample's value at the output time nearest two thirds of the span) as ``Dimension(simulations=...)`` and
   ``sample_changes``; pass per sample and selection ``max_t |core - ref| <= 1e-6 max_t |ref| + 1e-12``;
 - ``cancel``: cancel before batch 0, 1, middle and last raises ``Cancelled`` and returns nothing, threads 1 and 4;
@@ -229,8 +230,10 @@ def sbmlsim_scan(job: Job, states: list, variant: str):
                           changes=[Change(x, v) for x, v in changes] or None)
 
     if variant == "a":
+        # the changed constant is no draw column (owner decision 2026-12-28): it keeps its model value
         scan = Scan(simulation=simulation(common, base),
-                    dimensions=(Dimension("draw", values={k: job.samples[:, i] for i, k in enumerate(job.names)}),))
+                    dimensions=(Dimension("draw", values={k: job.samples[:, i] for i, k in enumerate(job.names)
+                                                          if k != job.changed}),))
     else:
         sims = {str(s): simulation(merge_changes(common, own[s]), {**base, **dict(zip(job.names,
                                                                                     map(float, job.samples[s])))})
@@ -253,8 +256,13 @@ def part_n(job: Job) -> dict:
         kw = dict(changes=job.common())
         if variant == "b":
             kw["sample_changes"] = job.own()
-        r = job.scan(lanes=4, threads=8, rtol=REF_TOLERANCES["relative_tolerance"],
-                     atol=REF_TOLERANCES["absolute_tolerance"], **kw)
+        tol = dict(rtol=REF_TOLERANCES["relative_tolerance"], atol=REF_TOLERANCES["absolute_tolerance"])
+        if variant == "a":
+            cols = [i for i, k in enumerate(job.names) if k != job.changed]
+            r = job.model.scan(job.samples[:, cols], [job.names[i] for i in cols], job.times, constants=job.base,
+                               selections=job.selections, lanes=4, threads=8, **tol, **kw)
+        else:
+            r = job.scan(lanes=4, threads=8, **tol, **kw)
         core = r["values"][:, :, [job.selections.index(s) for s in states]]
         passed = failed_one = failed_both = 0
         worst = 0.0
@@ -349,6 +357,9 @@ def main() -> int:
                 "reference_n": {"engine": "sbmlsim Scan (reference environment)", "rtol": 1e-10, "atol": 1e-12},
                 "core_module_sha256": hashlib.sha256(Path(_core.__file__).read_bytes()).hexdigest(),
                 "jit": _core.jit_enabled()})
+    rec["superseded"] = ("2026-12-28 one-model trial of part n (dirichlet_tf_weights, before the owner decision: the "
+                         "changed constant was also a draw column in (a)): fail, worst fraction 6.71e6; superseded "
+                         "by the protocol with the changed constant out of (a)'s draw columns")
     rec.setdefault("parts", {})
     rec.setdefault("commands", {})
     t0 = time.time()
