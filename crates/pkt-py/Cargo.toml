@@ -32,6 +32,8 @@ phoskintime-core = { path = "../core", features = ["jit"] }
 pkt-report = { path = "../pkt-report" }
 # the native PEtab import (Problem.from_petab) and SBML reader (Model.from_sbml)
 pkt-sbml = { path = "../pkt-sbml" }
+# bifurcation analysis (bif_continue, bif_hybrid)
+pkt-bif = { path = "../pkt-bif" }
 # abi3-py311: one wheel for CPython 3.11 and later (see src/lib.rs for the choice)
 # multiple-pymethods: the methods of Problem are written in the module of their area (fit, laplace, ...)
 pyo3 = { version = "0.30", features = ["abi3-py311", "multiple-pymethods"] }

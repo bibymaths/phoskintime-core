@@ -35,9 +35,7 @@ fn fixtures_report_their_rule() {
     }
     assert!(n > 0);
     // at least one broken document per implemented rule of Level 3 Version 2
-    // (rules libSBML raises while reading a Level 3 Version 2 document come with the read-time checks)
-    let read_time = [20306, 20614, 20804, 20907, 21007, 21130, 21201, 21209, 21210, 21213, 21231];
-    let missing: Vec<u32> = implemented(3, 2).into_iter().filter(|r| !covered.contains(r) && !read_time.contains(r)).collect();
+    let missing: Vec<u32> = implemented(3, 2).into_iter().filter(|r| !covered.contains(r)).collect();
     assert!(missing.is_empty(), "rules without a fixture: {missing:?}");
 }
 
@@ -51,7 +49,7 @@ fn options_from_json() {
 
 #[test]
 fn json_shape() {
-    let doc = r#"<?xml version="1.0"?><sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"><model id="m"><listOfParameters><parameter id="k" units="dimensionless" constant="true"/></listOfParameters></model></sbml>"#;
+    let doc = r#"<?xml version="1.0" encoding="UTF-8"?><sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"><model id="m"><listOfParameters><parameter id="k" units="dimensionless" constant="true"/></listOfParameters></model></sbml>"#;
     let issues = validate(doc, &Options::default());
     assert_eq!(issues.len(), 1);
     assert_eq!(issues[0].id, 80702);
@@ -82,16 +80,64 @@ fn deep_and_wide_math_do_not_overflow() {
     }
 }
 
-/// sbmlteam/libsbml#213: entity declarations are refused (1008), never expanded.
+/// sbmlteam/libsbml#213: internal entities are expanded as libSBML's expat does, within its limit on their
+/// amplification; external ones are never fetched (values from libSBML 5.22).
 #[test]
-fn entities_are_refused() {
-    let doc = r#"<?xml version="1.0"?>
-<!DOCTYPE sbml [<!ENTITY a "aaaaaaaaaa"><!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;"><!ENTITY c "&b;&b;&b;&b;&b;&b;&b;&b;&b;&b;">]>
-<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"><model id="m" name="&c;"/></sbml>"#;
-    let issues = validate(doc, &Options::default());
+fn entities_expand_as_libsbml_does() {
+    let doc = |levels: usize, model: &str| {
+        let mut dtd = String::from(r#"<!ENTITY a0 "aaaaaaaaaa">"#);
+        for i in 1..levels {
+            let refs = format!("&a{};", i - 1).repeat(10);
+            dtd.push_str(&format!(r#"<!ENTITY a{i} "{refs}">"#));
+        }
+        format!(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE sbml [{dtd}]>\n<sbml xmlns=\"http://www.sbml.org/sbml/level3/version2/core\" level=\"3\" version=\"2\">{model}</sbml>"
+        )
+    };
+    let issues = validate(&doc(3, r#"<model id="m" name="&a2;"/>"#), &Options::default());
+    assert!(issues.is_empty(), "{}", issues_json(&issues));
+    // 10^7 characters: past expat's limit, id 0 at expat's position
+    let issues = validate(&doc(7, r#"<model id="m" name="&a6;"/>"#), &Options::default());
     assert_eq!(issues.len(), 1, "{}", issues_json(&issues));
-    assert_eq!(issues[0].id, 1008);
-    assert_eq!((issues[0].line, issues[0].column), (2, 16));
+    assert_eq!((issues[0].id, issues[0].severity), (0, Severity::Fatal));
+    assert_eq!((issues[0].line, issues[0].column), (3, 82));
+    // an external entity in an attribute value is refused
+    let external = r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE sbml [<!ENTITY e SYSTEM "x.xml">]>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"><model id="m" name="&e;"/></sbml>"#;
+    let issues = validate(external, &Options::default());
+    assert_eq!(issues.len(), 1, "{}", issues_json(&issues));
+    assert_eq!((issues[0].id, issues[0].line, issues[0].column), (1011, 3, 102));
+}
+
+/// The limit is found while expanding (10^9 characters are never built), and a chain of 10^5 entities, each the one
+/// before, is expanded without overflowing the stack (libSBML reports nothing for it).
+#[test]
+fn entity_expansion_is_bounded() {
+    let doc = |dtd: &str, model: &str| {
+        format!(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE sbml [{dtd}]>\n<sbml xmlns=\"http://www.sbml.org/sbml/level3/version2/core\" level=\"3\" version=\"2\">{model}</sbml>"
+        )
+    };
+    let mut nested = String::from(r#"<!ENTITY a0 "aaaaaaaaaa">"#);
+    for i in 1..9 {
+        nested.push_str(&format!(r#"<!ENTITY a{i} "{}">"#, format!("&a{};", i - 1).repeat(10)));
+    }
+    let mut chain = String::from(r#"<!ENTITY a0 "x">"#);
+    for i in 1..100_000 {
+        chain.push_str(&format!(r#"<!ENTITY a{i} "&a{};">"#, i - 1));
+    }
+    let notes = |e: &str| format!(r#"<model id="m"><notes><p xmlns="http://www.w3.org/1999/xhtml">&{e};</p></notes></model>"#);
+    for model in [r#"<model id="m" name="&a8;"/>"#.to_string(), notes("a8")] {
+        let t = std::time::Instant::now();
+        let issues = validate(&doc(&nested, &model), &Options::default());
+        assert_eq!(issues.iter().map(|i| i.id).collect::<Vec<_>>(), [0], "{}", issues_json(&issues));
+        assert!(t.elapsed().as_secs() < 30, "{:?}", t.elapsed());
+    }
+    for model in [r#"<model id="m" name="&a99999;"/>"#.to_string(), notes("a99999")] {
+        let issues = validate(&doc(&chain, &model), &Options::default());
+        assert!(issues.is_empty(), "{}", issues_json(&issues));
+    }
 }
 
 fn kinetic_law_model(units: &str, extra_params: &str, fds: &str, local: &str, kl: &str) -> String {
@@ -135,4 +181,15 @@ fn repeated_function_calls_have_their_units() {
         let bad = kinetic_law_model(units, r#"<parameter id="k" value="1" units="per_s" constant="true"/>"#, fd, "", kl);
         assert_eq!(validate(&bad, &Options::default()).iter().filter(|i| i.id == 10541).count(), 2);
     }
+}
+
+/// libsbml-utils.js's `validateSBMLString` adds the reader's issues, then after `checkConsistency` the whole log
+/// again (warnings and errors), so a read-time warning is listed twice when the checks find anything; libSBML's log
+/// (and the core) has it once.
+#[test]
+fn read_time_warnings_once() {
+    let doc = r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" xmlns:nope="http://www.sbml.org/sbml/level3/version1/nope/version1" nope:required="false" level="3" version="2"><model id="m"><listOfParameters><parameter id="k" units="dimensionless" constant="true"/></listOfParameters></model></sbml>"#;
+    let ids: Vec<u32> = validate(doc, &Options::default()).iter().map(|i| i.id).collect();
+    assert_eq!(ids, vec![99108, 80702]);
 }

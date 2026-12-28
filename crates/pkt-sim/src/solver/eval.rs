@@ -10,6 +10,7 @@
 //! outputs here and in `simulate`. Discrete variables take their initial values; events are not fired, not even those due
 //! at `t0` (a point evaluation has no history).
 
+use crate::steady::RestSettle;
 use super::*;
 use crate::steady::SteadyInfo;
 
@@ -124,13 +125,23 @@ impl Compiled {
         consts: Option<&[[f64; W]]>,
         t0: f64,
     ) -> Result<(Vec<[f64; W]>, SteadyInfo<W>), CoreError> {
+        self.rest_state_with(consts, t0, RestSettle::default())
+    }
+
+    /// [`Compiled::rest_state_at`] with the initial assignments settled by `settle` (`SimOptions::rest_settle`).
+    pub fn rest_state_with<const W: usize>(
+        &self,
+        consts: Option<&[[f64; W]]>,
+        t0: f64,
+        settle: RestSettle,
+    ) -> Result<(Vec<[f64; W]>, SteadyInfo<W>), CoreError> {
         let spec = self
             .steady
             .as_ref()
             .ok_or_else(|| CoreError::Input("the model has no steady_state start".into()))?;
         let mut w = self.take_work::<W>();
         self.start(&mut w, consts, t0)?;
-        let info = self.rest_state_settled(&mut w, spec.t_hold, spec.tol, t0);
+        let info = self.rest_state_settled(&mut w, spec.t_hold, spec.tol, t0, settle);
         Ok((self.state_regs.iter().map(|&r| w.r[r as usize]).collect(), info))
     }
 
@@ -217,5 +228,47 @@ impl Compiled {
             }
         }
         Ok(jac)
+    }
+
+    /// The instructions of a one-lane evaluation of the model at a state, for derivative tapes built outside this
+    /// crate (pkt-bif nests [`pkt_kernels::tape::Builder::tangent`] over them for exact second and third
+    /// derivatives). Registers are those of [`Compiled::regs`] (time is register 0, literals in `regs.literals`).
+    /// The order [`Compiled::rhs`] runs them in: constants, discrete variables and states at their values, then
+    /// `init`, then `consts`, then the states set to the point, then `eval`; the rates are then in `rate_regs`.
+    pub fn eval_instructions(&self) -> EvalInstructions<'_> {
+        let mut rate_regs = vec![0u32; self.n_states()];
+        for blk in &self.blocks {
+            for (k, &s) in blk.states.iter().enumerate() {
+                rate_regs[s] = blk.freg[k];
+            }
+        }
+        EvalInstructions {
+            init: self.init_tape.ins(),
+            consts: self.const_tape.ins(),
+            eval: self.eval_tape.ins(),
+            rate_regs,
+            discrete_regs: &self.discrete_regs,
+            discrete_default: &self.discrete_default,
+        }
+    }
+
+    /// The conservation laws of the compiled stoichiometry: per law a vector `w` over all states (state order) with
+    /// `wᵀ y` constant along the dynamics; the laws of each block are an orthonormal basis of the complement of its
+    /// stoichiometry's range (the ones the rest state uses), in block order.
+    pub fn conservation_laws(&self) -> Vec<Vec<f64>> {
+        let ns = self.n_states();
+        let mut out = Vec::new();
+        for blk in &self.blocks {
+            let n = blk.states.len();
+            let m = n - blk.range_rank;
+            for k in 0..m {
+                let mut w = vec![0.0; ns];
+                for (i, &s) in blk.states.iter().enumerate() {
+                    w[s] = blk.null_basis[k * n + i];
+                }
+                out.push(w);
+            }
+        }
+        out
     }
 }

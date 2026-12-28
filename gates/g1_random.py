@@ -91,7 +91,8 @@ def strip_values(m: dict) -> str:
 
 
 def one(path: Path | None, family: str | None, work: Path, n_draws: int, lanes: int, policy: str = "",
-        method: str = "", steady_method: str = "") -> dict:
+        method: str = "", steady_method: str = "",
+        rest_settle: str = "") -> dict:
     from phoskintime_core import export as ex
     from phoskintime_core.sbml_import import Unsupported
 
@@ -174,6 +175,8 @@ def one(path: Path | None, family: str | None, work: Path, n_draws: int, lanes: 
         job = {"model": str(model_path), "lanes": lanes, "cases": job_cases}
         if method:
             job["method"] = method
+        if rest_settle:
+            job["rest_settle"] = rest_settle
         jp = work / "job.json"
         jp.write_text(json.dumps(job))
         r = subprocess.run([str(CORE_RUN), str(jp)], capture_output=True, text=True)
@@ -259,6 +262,7 @@ def main() -> int:
     ap.add_argument("--method", default="", help="the core's method (default: pktcore-run's)")
     ap.add_argument("--steady-method", default="",
                     help="the reference's steady_state_method (PhosKinTime run option; default: the config's)")
+    ap.add_argument("--rest-settle", default="", help="the core's rest_settle (default: pktcore-run's)")
     args = ap.parse_args()
     if not os.environ.get("PKTCORE_GATE_BIN"):
         subprocess.run(["cargo", "build", "--release", "-q", "-p", "pkt-cli", "--bin", "pktcore-run"],
@@ -274,7 +278,7 @@ def main() -> int:
         t0 = time.perf_counter()
         r = subprocess.run([sys.executable, "-I", __file__, "--_one", str(path) if path else "", fam or "",
                             str((Path(args.work) / name).resolve()), str(args.draws), str(args.lanes), args.policy,
-                            args.method, args.steady_method],
+                            args.method, args.steady_method, args.rest_settle],
                            capture_output=True, text=True)
         try:
             rec = json.loads(r.stdout.strip().splitlines()[-1])
@@ -291,11 +295,13 @@ def main() -> int:
                       + (f" --policy {args.policy}" if args.policy else "")
                       + (f" --method {args.method}" if args.method else "")
                       + (f" --steady-method {args.steady_method}" if args.steady_method else "")
+                      + (f" --rest-settle {args.rest_settle}" if args.rest_settle else "")
                       + (f" --work {_shown(args.work)}"
                          if Path(args.work).resolve() != (ROOT / "runs" / "g1_random").resolve() else ""),
            "policy": args.policy or "default",
            "method": args.method or "default",
            "steady_method": args.steady_method or "default",
+           "rest_settle": args.rest_settle or "default",
            "tolerance": {"rel_of_max": TOL_REL, "abs": TOL_ABS,
                          "rule": "max_t |core - ref| <= rel_of_max * max_t |ref| + abs"},
            "reference": {"engine": "libroadrunner", "rtol": REF_RTOL, "atol": REF_ATOL}, "core_atol": CORE_ATOL,
@@ -313,9 +319,10 @@ if __name__ == "__main__":
         policy = sys.argv[7] if len(sys.argv) > 7 else ""
         method = sys.argv[8] if len(sys.argv) > 8 else ""
         steady_method = sys.argv[9] if len(sys.argv) > 9 else ""
+        rest_settle = sys.argv[10] if len(sys.argv) > 10 else ""
         try:
             rec = one(Path(p) if p else None, fam or None, Path(work), int(n), int(lanes), policy, method,
-                      steady_method)
+                      steady_method, rest_settle)
         except Exception as exc:  # noqa: BLE001
             rec = {"mechanism": fam or Path(p).stem, "outcome": "harness_error",
                    "error": f"{type(exc).__name__}: {exc}", "trace": traceback.format_exc()[-3000:]}

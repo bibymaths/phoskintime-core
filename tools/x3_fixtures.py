@@ -173,7 +173,8 @@ F["21121"] = doc(base(sb="false").replace("</listOfSpecies>", '<species id="s2" 
 F["21173"] = doc(base(sb="false") + rxn(f"<apply><divide/>{ci('q')}{ci('t')}</apply>").replace("</kineticLaw>", '<listOfLocalParameters><localParameter id="s" value="1" units="mole"/></listOfLocalParameters></kineticLaw>'))
 F["21211"] = doc(base() + event("nope", ci("q")))
 F["21212"] = doc(base() + event("t", ci("t")))
-F["99206"] = doc(base() + event("q", ci("q")).replace('<event id="e"', '<event id="e" timeUnits="second"'))
+# (no 99206 fixture: libSBML reads an event's timeUnits only before Level 2 Version 3, where 99206 does not apply,
+# and refuses it while reading after, 10103 / 21225; the gate lists 99206 as never logged)
 F["99301"] = doc(fds(("f", lam(["x"], f"<apply><times/>{ci('x')}{TIME}</apply>"))) + base())
 F["99302"] = doc(fds(("f", lam(["x"], ""))) + base())
 F["99304"] = doc(fds(("f", "<lambda><bvar><cn> 1 </cn></bvar><cn> 1 </cn></lambda>")) + base())

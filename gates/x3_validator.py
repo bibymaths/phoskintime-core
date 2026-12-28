@@ -53,12 +53,26 @@ SEVERITY = {0: "info", 1: "warning", 2: "error", 3: "fatal"}
 
 #: ids the reference logs only for what the gate does not judge, or never under their own id
 _PKG = "only for SBML Level 3 package namespaces or elements (documents with a package are not judged)"
-NOT_LOGGED_HERE = {99950: "only when a registered callback interrupts reading (the reference registers none)",
+# SBase::checkXHTML logs these only when the log already holds the critical XML error 1023 (an XML declaration
+# inside the notes or message) or 1006 (a DOCTYPE there); SBMLReader::readInternal then finds the stream in error and
+# sortReportedErrors removes every non-critical error, these included (seen on invented documents, tests/fixtures)
+_XML_FIRST = ("logged only after the critical XML error 1023 / 1006, which makes the reader remove every "
+              "non-critical error (sortReportedErrors)")
+NOT_LOGGED_HERE = {1008: "InvalidXMLConstruct: libSBML maps it only from expat's external-entity-handling, "
+                         "feature-requires-DTD and change-feature errors (ExpatParser.cpp), which need an external "
+                         "entity handler or XML_UseForeignDTD that ExpatHandler.cpp never sets (its LibXML front end "
+                         "is not built); the core logs it only when it refuses a document nested beyond its depth limit",
+                   99950: "only when a registered callback interrupts reading (the reference registers none)",
                    20109: _PKG, 99102: _PKG, 99109: _PKG, 99994: _PKG, 99995: _PKG,
                    99502: "logged as 10501 (libSBML's SBMLError renames it)",
                    99503: "logged as 10501 (libSBML's SBMLError renames it)",
                    99504: "logged as 10501 (libSBML's SBMLError renames it)",
-                   99999: "the upper bound of libSBML's own codes, not a rule"}
+                   99999: "the upper bound of libSBML's own codes, not a rule",
+                   99206: "Event reads timeUnits only before Level 2 Version 3, where the rule does not apply; after, "
+                          "the attribute is refused while reading (10103 / 21225) and isSetTimeUnits stays false",
+                   21152: "Reaction reads fast only in Level 3 Version 1, the rule is Level 3 Version 2's; there the "
+                          "attribute is refused while reading (21110) and isSetFast stays false",
+                   **{i: _XML_FIRST for i in (10802, 10803, 21004, 21005)}}
 
 
 def never_logged() -> dict[int, str]:
@@ -394,7 +408,9 @@ def cmd_compare(args) -> int:
             not_run_reason[why] += 1
             continue
         lv = f"l{r['level']}v{r['version']}"
-        impl = implemented.get(lv, set())
+        # a document of no level/version libSBML knows (it stops at the XML or the <sbml> element, 99101, 20101-20103):
+        # judged on the rules the core implements in every level/version; none of the table applies to it
+        impl = implemented[lv] if lv in implemented else (set.intersection(*implemented.values()) if implemented else set())
         rm = Counter((i[0], i[1]) for i in r["issues"])
         cm = Counter((i[0], i[1]) for i in c["issues"])
         ids = {k[0] for k in rm} | {k[0] for k in cm}
@@ -461,8 +477,11 @@ def cmd_compare(args) -> int:
     for i in sorted(all_ids):
         pr = per_rule.get(i)
         impl_lv = sorted(lv for lv, s in implemented.items() if i in s)
-        if not impl_lv:
-            st = f"not logged by the reference ({unlogged[i]})" if i in unlogged else "not implemented"
+        if i in unlogged:
+            # never counted as agreeing; the core's spec fixtures (fail and pass) are their test
+            st = f"not judged against libSBML (reference never logs: {unlogged[i]})"
+        elif not impl_lv:
+            st = "not implemented"
         elif pr and pr["differ_docs"]:
             st = "implemented, differing"
             confirmed = {b["issue"]: b["confirmed"] for b in KNOWN_LIBSBML_BUGS}
@@ -492,10 +511,13 @@ def cmd_compare(args) -> int:
         "missing_per_level_version": {lv: sorted(applicable[lv] - implemented.get(lv, set()) - set(unlogged))
                                       for lv in sorted(applicable)},
         "not_logged_by_reference": {str(i): r for i, r in sorted(unlogged.items())},
+        "not_judged_implemented": sorted(i for i in unlogged if any(i in s for s in implemented.values())),
     }
     out = {"reference": "libSBML 5.22 readSBMLFromString + checkConsistency, all eight categories",
            "categories": CATEGORIES, "summary": summary, "failed_documents": failed_docs,
-           "known_libsbml_bugs": KNOWN_LIBSBML_BUGS, "known_libsbml_differences": known, "rules": status}
+           "known_libsbml_bugs": KNOWN_LIBSBML_BUGS, "known_libsbml_differences": known,
+           "rules": {k: v for k, v in status.items() if int(k) not in unlogged},
+           "rules_not_judged_against_libsbml": {k: v for k, v in status.items() if int(k) in unlogged}}
     Path(args.out).write_text(json.dumps(out, indent=1, sort_keys=False) + "\n")
     print(json.dumps(summary, indent=1))
     return 0 if verdicts.get("fail", 0) == 0 else 1

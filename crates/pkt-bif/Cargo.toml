@@ -2,8 +2,12 @@
 name = "pkt-bif"
 description = "Bifurcation analysis of ODE models: continuation, special points, normal forms, periodic orbits"
 version.workspace = true
-edition.workspace = true
-license.workspace = true
+# The vendored bifurcata-rs code (src/, tests/, examples/; see LICENSE-bifurcata and the header of src/lib.rs) is
+# edition 2024, as upstream; kept so the vendored files stay unchanged.
+edition = "2024"
+# BSD-3-Clause for the core's own code; the vendored bifurcata-rs code stays under its MIT licence
+# (LICENSE-bifurcata, docs/LICENCES.md).
+license = "BSD-3-Clause AND MIT"
 repository.workspace = true
 
 [dependencies]
@@ -11,4 +15,19 @@ pkt-model = { path = "../pkt-model" }
 pkt-linalg = { path = "../pkt-linalg" }
 pkt-kernels = { path = "../pkt-kernels" }
 pkt-sim = { path = "../pkt-sim" }
+pkt-sbml = { path = "../pkt-sbml" }
 faer = { version = "0.24", default-features = false, features = ["std", "linalg"] }
+# Upstream also enables `preserve_order`; dropped here because Cargo unifies features across the workspace and it would
+# change the key order of every other crate's serde_json maps. The bifurcata/1 output therefore has its object keys
+# in serde_json's sorted order instead of the schema's order (values unchanged; the reader does not depend on order).
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+# Upstream's optional Antimony reader (feature `antimony`, a git dependency on websim's model crate) is not vendored:
+# a git dependency cannot be published, and SBML comes through pkt-sbml instead. Its cfg-gated tests stay in the
+# vendored files and compile out.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("antimony"))'] }
+
+[[bin]]
+name = "bifurcata"
+path = "src/bin/bifurcata.rs"

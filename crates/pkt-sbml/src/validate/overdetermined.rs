@@ -506,7 +506,8 @@ mod tests {
     fn overdetermined_timing() {
         for (ns, nr, nx) in [(500, 1000, 200), (5000, 10000, 2000), (50000, 100000, 20000)] {
             let text = big(ns, nr, nx);
-            let mut parsed = crate::validate::read::parse(&text).ok().expect("parse");
+            let mut buf = None;
+            let mut parsed = crate::validate::read::parse(&text, &mut buf).ok().expect("parse");
             let d = Doc::build(&parsed.xml, &mut parsed.log).expect("doc");
             let mut ts = vec![];
             for _ in 0..11 {

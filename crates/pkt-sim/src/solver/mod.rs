@@ -76,6 +76,9 @@ pub struct SimOptions {
     /// lane is bit for bit its set alone) or one step size for all lanes (the batch's worst lane; the earlier
     /// behaviour, kept as an option). One-lane runs and recorded runs are the same either way.
     pub step_control: StepControl,
+    /// How a steady-state start whose initial assignments set constants is settled (default: the fixed point
+    /// iteration; see [`crate::steady::RestSettle`]).
+    pub rest_settle: crate::steady::RestSettle,
 }
 
 /// How the lanes of a batch share step control; see [`SimOptions::step_control`].
@@ -140,6 +143,7 @@ impl Default for SimOptions {
             legacy_sdirk4: false,
             preequilibration: None,
             step_control: StepControl::PerLane,
+            rest_settle: crate::steady::RestSettle::Newton,
         }
     }
 }
@@ -348,6 +352,22 @@ impl LanePlans {
         c.push(((which.to_vec(), colour.to_vec(), selections.to_vec()), v.clone()));
         v
     }
+}
+
+/// The instructions of a one-lane evaluation ([`Compiled::eval_instructions`]).
+#[derive(Debug, Clone)]
+pub struct EvalInstructions<'a> {
+    /// the initial values and initial assignments (they write states, constants and discrete variables)
+    pub init: &'a [Ins],
+    /// the constant assignments
+    pub consts: &'a [Ins],
+    /// the time-varying assignments, then every block's rates and post assignments in block order
+    pub eval: &'a [Ins],
+    /// per state (state order), the register of its rate
+    pub rate_regs: Vec<u32>,
+    /// the discrete variables' registers and model values, in `discrete_ids` order
+    pub discrete_regs: &'a [u32],
+    pub discrete_default: &'a [f64],
 }
 
 /// A compiled model: registers, instruction tapes and blocks in topological order.

@@ -248,7 +248,8 @@ impl Reader<'_, '_, '_> {
             "semantics" => return elements(n).next().and_then(|c| self.node(c)),
             "apply" => {
                 let mut it = elements(n);
-                let head = it.next()?;
+                // an empty `<apply/>`: libSBML reads a node of unknown type without children
+                let Some(head) = it.next() else { return Some(Node2::new(Ty::Unknown("apply".into()), p)) };
                 // `<apply><apply>...</apply> args</apply>`: libSBML reads the inner apply into the node and adds the
                 // outer arguments to it (an n-ary plus or times again nested to the left)
                 if head.tag_name().name() == "apply" {

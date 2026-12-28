@@ -3,7 +3,7 @@
 # Usage: tools/check_develop.sh <scratch dir on local disk> [taskset cpu list]
 set -e
 S=$1; C=${2:-0-7}; R=$(git rev-parse --show-toplevel)
-mkdir -p "$S"; rm -rf "$S/src"; git -C "$R" worktree add -q --detach "$S/src" HEAD
+mkdir -p "$S"; rm -rf "$S/src"; git -C "$R" worktree prune; git -C "$R" worktree add -q --detach "$S/src" HEAD
 trap 'git -C "$R" worktree remove --force "$S/src"' EXIT
 cd "$S/src"
 export CARGO_TARGET_DIR=$S/target-root

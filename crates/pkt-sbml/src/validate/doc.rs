@@ -70,7 +70,60 @@ pub fn reset_positions() {
 /// 1-based line and column of a node's start (libSBML's column: the number of characters before the '<').
 pub fn pos(n: N) -> (u32, u32) {
     let t = n.document().input_text();
-    let at = n.range().start.min(t.len());
+    pos_at(t, n.range().start)
+}
+
+/// The document a tree was built from when that is an expansion of it ([`super::entities::Dtd::expand`]):
+/// positions are the document's.
+pub struct Source {
+    ptr: usize,
+    len: usize,
+    orig: String,
+    map: Vec<(usize, usize, bool)>,
+}
+
+thread_local! {
+    static SOURCE: std::cell::RefCell<Option<Source>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Positions of `expanded` (the text the tree is built from) are those of `orig` by `map`; `None` forgets it.
+pub fn set_source(s: Option<(&str, &str, Vec<(usize, usize, bool)>)>) {
+    let s = s.map(|(e, o, map)| Source { ptr: e.as_ptr() as usize, len: e.len(), orig: o.to_string(), map });
+    SOURCE.with(|x| *x.borrow_mut() = s);
+}
+
+/// The registered source, moved (to the thread that checks the document).
+pub fn take_source() -> Option<Source> {
+    SOURCE.with(|x| x.borrow_mut().take())
+}
+
+pub fn put_source(s: Option<Source>) {
+    SOURCE.with(|x| *x.borrow_mut() = s);
+}
+
+/// The position of the end of the document (the XML declaration checks are reported there).
+pub fn end_pos(t: &str) -> (u32, u32) {
+    SOURCE.with(|x| match x.borrow().as_ref().filter(|s| s.ptr == t.as_ptr() as usize && s.len == t.len()) {
+        Some(s) => super::xmlwf::position(&s.orig, s.orig.len()),
+        None => super::xmlwf::position(t, t.len()),
+    })
+}
+
+/// 1-based line and column (characters before it on its line) of a byte offset of the document's text.
+pub fn pos_at(t: &str, at: usize) -> (u32, u32) {
+    let at = at.min(t.len());
+    let mapped = SOURCE.with(|x| {
+        let x = x.borrow();
+        let s = x.as_ref().filter(|s| s.ptr == t.as_ptr() as usize && s.len == t.len())?;
+        let k = s.map.partition_point(|m| m.0 <= at).max(1) - 1;
+        let (e, o, linear) = s.map[k];
+        let o = if linear { o + (at - e) } else { o };
+        Some(pos_in(&s.orig, o.min(s.orig.len())))
+    });
+    mapped.unwrap_or_else(|| pos_in(t, at))
+}
+
+fn pos_in(t: &str, at: usize) -> (u32, u32) {
     INDEX.with(|ix| {
         let mut ix = ix.borrow_mut();
         if ix.as_ref().is_none_or(|i| i.ptr != t.as_ptr() as usize || i.len != t.len()) {
@@ -358,7 +411,7 @@ impl<'a> Doc<'a> {
                     "parameterRule" => n.attribute("name"),
                     _ => n.attribute("variable"),
                 };
-                let math = if l1 { None } else { self.math(n, log) };
+                let math = if l1 { super::formula::math(n.attribute("formula"), pos(n)) } else { self.math(n, log) };
                 Rule { el: El { node: n, id: n.attribute("id") }, kind, variable, math }
             })
             .collect();
@@ -384,7 +437,7 @@ impl<'a> Doc<'a> {
                 };
                 KineticLaw {
                     el: El { node: k, id: None },
-                    math: if l1 { None } else { self.math(k, log) },
+                    math: if l1 { super::formula::math(k.attribute("formula"), pos(k)) } else { self.math(k, log) },
                     parameters: parameters.into_iter().map(el).collect(),
                 }
             });
