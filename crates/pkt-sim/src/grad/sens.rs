@@ -1634,7 +1634,7 @@ impl Compiled {
         bcast: bool,
         fwd1: Option<Forward1>,
     ) -> Result<SensFlat<W>, CoreError> {
-        self.refuse_flux_derivatives(selections, "forward sensitivities")?;
+        self.refuse_rate_derivatives(selections, "forward sensitivities")?;
         if !o.method.has_forward_sensitivities() {
             return Err(CoreError::Input(format!(
                 "forward sensitivities need a Runge-Kutta method or BDF, not {}",

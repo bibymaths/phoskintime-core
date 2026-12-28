@@ -66,7 +66,7 @@ impl Compiled {
                 return Err(CoreError::Input("a start state together with a pre-equilibration (use one of them)".into()));
             }
         }
-        if selections.iter().any(|&r| self.is_flux(r)) {
+        if selections.iter().any(|&r| self.is_derived(r)) {
             return self.fluxes_of::<W>(times, selections, |inner| {
                 self.simulate_changes_from::<W>(consts, changes, y0, times, inner, o)
             });
