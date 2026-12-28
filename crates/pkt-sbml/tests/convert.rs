@@ -413,3 +413,29 @@ fn distrib_to_annotations_writes_function_definitions() {
     let e = convert(&with_distrib(call, ""), "convert distrib to annotations", r#"{"convert distrib to annotations":"true"}"#).unwrap_err();
     assert_eq!(e.refusal, Refusal::Failed);
 }
+
+fn varying(rule: &str) -> String {
+    let law = math("<apply><times/><ci>k</ci><ci>A</ci><ci>c</ci></apply>");
+    doc(&format!(
+        r#"<listOfCompartments><compartment id="c" size="2" constant="false" spatialDimensions="3"/></listOfCompartments>{}{}
+<listOfRules>{rule}</listOfRules>
+<listOfReactions><reaction id="r" reversible="false"><listOfReactants><speciesReference species="A" stoichiometry="1" constant="true"/></listOfReactants><kineticLaw>{law}</kineticLaw></reaction></listOfReactions>"#,
+        species(&["A"]),
+        params(&[("k", 0.5, true), ("v", 1.0, false)])
+    ))
+}
+
+#[test]
+fn replace_reactions_dilutes_in_a_growing_compartment() {
+    let out = ok(&varying(&format!(r#"<rateRule variable="c">{}</rateRule>"#, math("<cn>0.1</cn>"))), "replaceReactions", r#"{"replaceReactions":"true"}"#);
+    // the core model refuses changing compartments; the rule as written: d[A]/dt = -(k A c)/c - A (0.1 / c)
+    let rule: String = out[out.find(r#"<rateRule variable="A">"#).expect("rule")..].split("</rateRule>").next().unwrap().split_whitespace().collect();
+    assert_eq!(
+        rule,
+        r#"<rateRulevariable="A"><mathxmlns="http://www.w3.org/1998/Math/MathML"><apply><minus/><apply><times/><apply><minus/><cn>1</cn></apply><apply><divide/><apply><times/><ci>k</ci><ci>A</ci><ci>c</ci></apply><ci>c</ci></apply></apply><apply><times/><ci>A</ci><apply><divide/><cn>0.1</cn><ci>c</ci></apply></apply></apply></math>"#
+    );
+    // a size set by an assignment rule has no dV/dt to write: refused by name
+    let e = convert(&varying(&format!(r#"<assignmentRule variable="c">{}</assignmentRule>"#, math("<ci>v</ci>"))), "replaceReactions", r#"{"replaceReactions":"true"}"#).unwrap_err();
+    assert_eq!(e.refusal, Refusal::Unsupported);
+    assert!(e.message.contains("'A'") && e.message.contains("'c'"), "{}", e.message);
+}

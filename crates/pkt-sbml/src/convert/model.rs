@@ -699,6 +699,58 @@ pub fn replace_reactions(s: &mut Sbml, text: &str, p: &Properties) -> Result<boo
             }
         }
     }
+    // A concentration species in a compartment whose size changes: its rate rule needs the dilution term
+    // -[S] (dV/dt) / V (libSBML leaves it out, giving a wrong model). Written where dV/dt is a rate rule; refused
+    // where the size changes otherwise (assignment rule, event, algebraic rule).
+    let rules_of = |kind: &str| -> Vec<(String, Option<Element>)> {
+        original
+            .child(&ns, "listOfRules")
+            .map(|l| {
+                l.elements()
+                    .filter(|r| r.is(&ns, kind))
+                    .filter_map(|r| Some((r.attr("variable")?.to_string(), math::math_of(r).and_then(math::body).cloned())))
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    let size_rates: HashMap<String, Option<Element>> = rules_of("rateRule").into_iter().filter(|(v, _)| compartments.contains_key(v)).collect();
+    let mut size_set: Vec<String> = assignment_rules.iter().map(|(v, _)| v.clone()).filter(|v| compartments.contains_key(v)).collect();
+    for ev in items(&original, &ns, "listOfEvents", "event") {
+        for ea in items(ev, &ns, "listOfEventAssignments", "eventAssignment") {
+            if let Some(v) = ea.attr("variable").filter(|v| compartments.contains_key(*v)) {
+                size_set.push(v.to_string());
+            }
+        }
+    }
+    let algebraic = original.child(&ns, "listOfRules").is_some_and(|l| l.elements().any(|r| r.is(&ns, "algebraicRule")));
+    let concentration_in = |sp: &str| -> Option<String> {
+        let spe = species.get(sp)?;
+        if truth(spe, "hasOnlySubstanceUnits", false) || truth(spe, "boundaryCondition", false) {
+            return None;
+        }
+        let c = spe.attr("compartment")?;
+        let ce = compartments.get(c)?;
+        if number(ce, "spatialDimensions") == Some(0.0) {
+            return None;
+        }
+        Some(c.to_string())
+    };
+    let mut dilution: Vec<(String, String, Element)> = vec![];
+    for (sp, _) in &rate {
+        let Some(c) = concentration_in(sp) else { continue };
+        let varies = size_set.contains(&c) || (algebraic && !truth(compartments[&c], "constant", true));
+        if varies {
+            return Err(refuse(
+                Refusal::Unsupported,
+                format!("replaceReactions: species '{sp}' is a concentration in compartment '{c}', whose size changes by an assignment rule, event or algebraic rule; its rate rule would need dV/dt"),
+            ));
+        }
+        if let Some(Some(dv)) = size_rates.get(&c) {
+            if !dilution.iter().any(|(x, _, _)| x == sp) {
+                dilution.push((sp.clone(), c.clone(), dv.clone()));
+            }
+        }
+    }
     let model = model_mut(s)?;
     let as_params = p.flag("rateRuleVariablesShouldBeParameters", false);
     for id in &new_params {
@@ -724,6 +776,16 @@ pub fn replace_reactions(s: &mut Sbml, text: &str, p: &Properties) -> Result<boo
             rr.set_attr("variable", sp);
             rr.children.push(Node::El(math::math(m.clone())));
             rules.children.push(Node::El(rr));
+        }
+    }
+    if let Some(rules) = model.child_mut(&ns, "listOfRules") {
+        for (sp, c, dv) in &dilution {
+            if let Some(rr) = rules.elements_mut().find(|r| r.is(&ns, "rateRule") && r.attr("variable") == Some(sp)) {
+                let old = math::math_of(rr).and_then(math::body).cloned().unwrap_or_else(|| math::cn(0.0));
+                let term = math::apply("times", vec![math::ci(sp), math::apply("divide", vec![dv.clone(), math::ci(c)])]);
+                rr.remove_children(|e| e.is(MATHML, "math"));
+                rr.children.push(Node::El(math::math(math::apply("minus", vec![old, term]))));
+            }
         }
     }
     drop_empty_list(model, &ns, "listOfRules");

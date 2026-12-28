@@ -26,7 +26,7 @@ properties, after ``clearLog`` as libsbml-utils.js does) are compared:
   (element and attribute namespaces resolved, prefixes dropped, attributes sorted, whitespace-only text dropped,
   text trimmed, comments dropped, numbers compared as f64, MathML n-ary sums and products flattened in both);
   ``equal`` if equal so; else, if equal with numbers rounded to 15 significant digits, ``differing`` with cause
-  "libSBML writes doubles with 15 significant digits"; else equal after the core's output is read and written once
+  "libSBML writes 15 digits"; else equal after the core's output is read and written once
   by libSBML (``equal after libSBML serialisation``: e.g. default attributes libSBML writes), else ``differing``.
   A difference libSBML shows that is not confirmed upstream (maintainer reply or merged fix) is ``differing``
   with cause "differing (unconfirmed libSBML difference)" and its reproducer (``UNCONFIRMED``).
@@ -488,6 +488,8 @@ def verdict(job: dict, core: dict, lib: dict, work: Path, models: dict[str, dict
         same = core.get("code") == lib.get("code")
         return {"v": "refused both", "same_class": same, "core": core.get("refusal"), "libsbml": lib.get("code")}
     if not core.get("ok"):
+        if lib_ok and job["converter"] == "replaceReactions" and dilutes(job["path"]):
+            return {"v": "differing", "cause": LIBSBML_INCORRECT_DILUTION + "; core refused"}
         return {"v": "differing", "cause": f"core refused: {core.get('refusal')}", "message": core.get("message", "")[:200]}
     if not lib_ok:
         return {"v": "differing", "cause": f"libSBML refused: {lib.get('code')}"}
@@ -498,7 +500,7 @@ def verdict(job: dict, core: dict, lib: dict, work: Path, models: dict[str, dict
             if a == b:
                 return {**out, "v": "equal", "by": "core model"}
             if rounded(a) == rounded(b):
-                return {**out, "v": "differing", "cause": "libSBML writes doubles with 15 significant digits"}
+                return {**out, "v": "differing", "cause": "libSBML writes 15 digits"}
             if close(a, b):
                 return {**out, "v": "differing", "cause": "numbers differ in the last digits only (at most 4 ulp)"}
             return {**out, "v": "differing", "cause": unconfirmed(job, work, key) or "core models differ"}
@@ -511,14 +513,48 @@ def verdict(job: dict, core: dict, lib: dict, work: Path, models: dict[str, dict
     if x == y:
         return {**out, "v": "equal", "by": "canonical XML"}
     if canonical_xml(work / "core" / f"{key}.xml", 15) == canonical_xml(work / "lib" / f"{key}.xml", 15):
-        return {**out, "v": "differing", "cause": "libSBML writes doubles with 15 significant digits"}
+        return {**out, "v": "differing", "cause": "libSBML writes 15 digits"}
     z = work / "core" / f"{key}.lib.xml"
     if z.exists() and canonical_xml(z) == y:
         return {**out, "v": "equal", "by": "canonical XML after libSBML serialisation"}
     return {**out, "v": "differing", "cause": unconfirmed(job, work, key) or "canonical XML differs"}
 
 
+_DILUTED: dict[str, bool] = {}
+
+
+def dilutes(path: str) -> bool:
+    """Whether a concentration species of a reaction lives in a compartment whose size changes (rate rule,
+    assignment rule or event): replaceReactions' rate rules then need -[S] (dV/dt) / V."""
+    if path not in _DILUTED:
+        import libsbml
+
+        m = libsbml.readSBMLFromFile(path).getModel()
+        out = False
+        if m is not None:
+            varying = {r.getVariable() for r in m.getListOfRules() if not r.isAlgebraic()}
+            varying |= {a.getVariable() for e in m.getListOfEvents() for a in e.getListOfEventAssignments()}
+            varying = {c for c in varying if m.getCompartment(c) is not None}
+            for r in m.getListOfReactions():
+                for sr in list(r.getListOfReactants()) + list(r.getListOfProducts()):
+                    sp = m.getSpecies(sr.getSpecies())
+                    if (sp is not None and r.isSetKineticLaw() and not sp.getHasOnlySubstanceUnits()
+                            and not sp.getBoundaryCondition() and sp.getCompartment() in varying
+                            and m.getCompartment(sp.getCompartment()).getSpatialDimensionsAsDouble() != 0):
+                        out = True
+        _DILUTED[path] = out
+    return _DILUTED[path]
+
+
+LIBSBML_INCORRECT_DILUTION = (
+    "differing: libSBML incorrect (unconfirmed unless reported upstream): replaceReactions writes d[S]/dt = "
+    "sum(rate)/V without -[S] (dV/dt)/V for species in a compartment of changing size; the core writes the term "
+    "(rate rule) or refuses (assignment rule, event) (reproducer: Test Suite 00051)")
+
+
 def unconfirmed(job: dict, work: Path, key: str) -> str | None:
+    if job["converter"] == "replaceReactions" and dilutes(job["path"]):
+        return LIBSBML_INCORRECT_DILUTION
     why = UNCONFIRMED.get((job["converter"], job["doc"]))
     if why is None and job["converter"] == "renameSIds":
         # libSBML's SpeciesReference::getAllElements leaves out its stoichiometryMath, whose references keep the
