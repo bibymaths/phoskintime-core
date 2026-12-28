@@ -884,3 +884,7 @@ problem's nominal parameters.
   `1e-5 max(||reference||, 1e-12)` is otherwise unchanged. Reason: a derivative that is exactly 0 (independence at
   the parameter point) comes out of double arithmetic at about 1e-16, above the floor's 1e-17. The result counts the
   columns that pass by the allowance only (`roundoff_allowance`).
+- 2026-12-28, B4 N2, roundoff allowance scale (owner 2026-12-28, **tolerance change**), written before re-judging;
+  replaces the row scale of the bullet above: a design-row column also passes if every entry has
+  `|core - reference| <= 64 eps max |J_core|`, the maximum over the whole design matrix of that mechanism and case.
+  Reason: a row that is constant in time holds roundoff only, so its own largest sensitivity is no scale.
