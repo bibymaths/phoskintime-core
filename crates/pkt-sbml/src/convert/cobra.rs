@@ -558,4 +558,22 @@ mod tests {
         assert!(infix("b1 and b2 or b3").is_none());
         assert!(infix("b1 and").is_none());
     }
+
+    #[test]
+    fn cobra_to_fbc_and_back() {
+        let law = "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><ci>FLUX_VALUE</ci></math><listOfParameters>\
+                   <parameter id=\"LOWER_BOUND\" value=\"-10\"/><parameter id=\"UPPER_BOUND\" value=\"5\"/>\
+                   <parameter id=\"OBJECTIVE_COEFFICIENT\" value=\"1\"/><parameter id=\"FLUX_VALUE\" value=\"0\"/></listOfParameters>";
+        let text = format!(
+            "<sbml xmlns=\"http://www.sbml.org/sbml/level2/version4\" level=\"2\" version=\"4\"><model id=\"m\">\
+             <listOfCompartments><compartment id=\"c\" size=\"1\"/></listOfCompartments>\
+             <listOfSpecies><species id=\"S\" compartment=\"c\" initialAmount=\"1\" charge=\"-2\"/></listOfSpecies>\
+             <listOfReactions><reaction id=\"r\"><listOfReactants><speciesReference species=\"S\"/></listOfReactants>\
+             <kineticLaw>{law}</kineticLaw></reaction></listOfReactions></model></sbml>"
+        );
+        let fbc = crate::convert::convert(&text, "convert cobra", r#"{"convert cobra": "true"}"#).expect("to fbc").text;
+        assert!(fbc.contains("fbc:charge=\"-2\"") && fbc.contains("fbc:operation=\"greaterEqual\"") && !fbc.contains("kineticLaw"));
+        let back = crate::convert::convert(&fbc, "convert fbc to cobra", r#"{"convert fbc to cobra": "true"}"#).expect("to cobra").text;
+        assert!(back.contains("charge=\"-2\"") && back.contains("id=\"LOWER_BOUND\" value=\"-10\"") && back.contains("id=\"UPPER_BOUND\" value=\"5\""));
+    }
 }
