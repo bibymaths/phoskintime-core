@@ -16,7 +16,7 @@ Parts (numbers as in the proposal):
 - ``bands`` (5): ``percentile_band`` and ``delta_band`` against PhosKinTime v0.7.4's ``sim/bands.py`` on the same
   inputs, 1e-6 relative, NaN at the same places;
 - ``scores`` (6): PhosKinTime's ``fisher_summary`` of S from ``design_rows`` against that of PhosKinTime's current
-  central differences (step 1e-4 and 5e-5 in ln θ, libroadrunner at rtol 1e-12 / atol 1e-14), within their own error.
+  central differences (step 1e-4 and 5e-5 in ln θ, libroadrunner at rtol 1e-14 / atol 1e-18), within their error (step and tolerance differences).
 
 Reads the exports in place; writes ids, counts and worst fractions only.
 
@@ -58,7 +58,8 @@ LIMITED = {"methylation_chain": 8}
 #: design rows: "as_written" (the first 5 state selections) or "positive_t0" (the owner's amendment of 2026-12-28)
 ROWS = {"mode": "positive_t0"}
 SCORE_STEP = 1e-4  # PhosKinTime's JACOBIAN_STEP
-RR_TOL = {"rtol": 1e-12, "atol": 1e-14}  # PhosKinTime's JACOBIAN_TOLERANCES
+# PhosKinTime's JACOBIAN_TOLERANCES, then two tighter levels (owner, 2026-12-28): the last is the reference
+RR_LEVELS = ({"rtol": 1e-12, "atol": 1e-14}, {"rtol": 1e-13, "atol": 1e-16}, {"rtol": 1e-14, "atol": 1e-18})
 
 
 def structural_zeros(model, row_outs, params, jac) -> list:
@@ -372,8 +373,12 @@ def scores_mechanism(job_path: str) -> tuple:
     base_doc = libsbml.readSBMLFromString(sbml)
     base_model = base_doc.getModel()
     rr = roadrunner.RoadRunner(sbml)
-    rr.integrator.relative_tolerance = RR_TOL["rtol"]
-    rr.integrator.absolute_tolerance = RR_TOL["atol"]
+
+    def tolerance(level: dict):
+        rr.integrator.relative_tolerance = level["rtol"]
+        rr.integrator.absolute_tolerance = level["atol"]
+
+    tolerance(RR_LEVELS[-1])
     rr.integrator.maximum_num_steps = 10**7
     for p in params:
         assert base_model.getParameter(p) is not None and base_model.getInitialAssignment(p) is None, "a parameter"
@@ -401,40 +406,39 @@ def scores_mechanism(job_path: str) -> tuple:
         return np.stack(cols, axis=1)
 
     s_h, s_h2 = fd(SCORE_STEP), fd(SCORE_STEP / 2)
+    tolerance(RR_LEVELS[-2])
+    s_mid = fd(SCORE_STEP)
     zero = structural_zeros(model, row_outs, params, s_core)
     # amendment (owner, 2026-12-28): the parameters the rows depend on (a nonzero core or FD column); singular values
     # above rank_tol * sigma_1 only; log_det_F and sd_ln only at full rank, else both -inf / inf
     keep = np.any(s_core != 0.0, axis=0) | np.any(s_h != 0.0, axis=0)
     # amendment (owner, 2026-12-28): a column proved 0 is not one the rows depend on, whatever the differences show
     keep[zero] = False
-    s_core, s_h, s_h2 = s_core[:, keep], s_h[:, keep], s_h2[:, keep]
-    a, b, c = (fisher_summary(s, rank_tol=1e-6) for s in (s_core, s_h, s_h2))
-    n = fail = 0
+    s_core, s_h, s_h2, s_mid = s_core[:, keep], s_h[:, keep], s_h2[:, keep], s_mid[:, keep]
+    a, b, c, m = (fisher_summary(s, rank_tol=1e-6) for s in (s_core, s_h, s_h2, s_mid))
+    n = fail = fail_step = 0
     worst = 0.0
     rank_equal = a["rank"] == b["rank"]
     full = b["rank"] == int(keep.sum())
 
-    def compare(u, v, w_):
-        nonlocal n, fail, worst
+    def compare(u, v, half, middle):
+        nonlocal n, fail, fail_step, worst
         n += 1
-        bound = max(2.0 * abs(v - w_), 1e-6 * abs(v))
+        bound = max(2.0 * max(abs(v - half), abs(v - middle)), 1e-6 * abs(v))
         frac = abs(u - v) / bound if bound > 0 else (0.0 if u == v else math.inf)
         fail += int(not frac <= 1.0)
+        fail_step += int(not abs(u - v) <= max(2.0 * abs(v - half), 1e-6 * abs(v)))
         worst = max(worst, frac)
 
-    sa, sb, sc = (np.asarray(d["singular_values"], float) for d in (a, b, c))
-    for u, v, w_ in zip(sa, sb, sc):
+    sa, sb, sc, sm = (np.asarray(d["singular_values"], float) for d in (a, b, c, m))
+    for u, v, half, middle in zip(sa, sb, sc, sm):
         if v > 1e-6 * sb[0]:
-            compare(u, v, w_)
+            compare(u, v, half, middle)
+    # amendment (owner, 2026-12-28): at deficient rank only the rank is compared, not log_det_F and sd_ln
     if full:
-        compare(a["log_det_F"], b["log_det_F"], c["log_det_F"])
-        for u, v, w_ in zip(a["sd_ln"], b["sd_ln"], c["sd_ln"]):
-            compare(u, v, w_)
-    else:
-        # amendment (owner, 2026-12-28): at deficient rank the matching rank decides; only the core's side is held to
-        # -inf / inf
-        n += 1
-        fail += int(not (a["log_det_F"] == -math.inf and all(x == math.inf for x in a["sd_ln"])))
+        compare(a["log_det_F"], b["log_det_F"], c["log_det_F"], m["log_det_F"])
+        for u, v, half, middle in zip(a["sd_ln"], b["sd_ln"], c["sd_ln"], m["sd_ln"]):
+            compare(u, v, half, middle)
     # the roadrunner rows at the start against the core's values (a check of the reference itself)
     v_core, _ = model.design_rows(rows, params, constants=consts, fold_change=0.0, log_values=True, floor=FLOOR,
                                   **CORE)
@@ -443,7 +447,7 @@ def scores_mechanism(job_path: str) -> tuple:
           flush=True)
     return name, {"parameters": int(keep.size), "parameters_kept": int(keep.sum()), "full_rank": bool(full),
                   "structural_zero_columns": zero, "fd_judged": int(keep.size) - len(zero),
-                  "scores": n, "fail": fail + int(not rank_equal), "rank_equal": rank_equal,
+                  "scores": n, "fail": fail + int(not rank_equal), "fail_step_estimate_only": fail_step + int(not rank_equal), "rank_equal": rank_equal,
                   "worst_fraction_of_bound": worst, "reference_rows_rel_to_core": ref_rel}
 
 
@@ -454,6 +458,7 @@ def scores_part(g1: Path, jobs: int) -> dict:
             rec["mechanisms"][name] = r
     rec["scores"] = sum(r["scores"] for r in rec["mechanisms"].values())
     rec["fail"] = sum(r["fail"] for r in rec["mechanisms"].values())
+    rec["fail_step_estimate_only"] = sum(r["fail_step_estimate_only"] for r in rec["mechanisms"].values())
     rec["worst_fraction_of_bound"] = max(r["worst_fraction_of_bound"] for r in rec["mechanisms"].values())
     rec["verdict"] = "pass" if rec["fail"] == 0 else "fail"
     return rec
@@ -474,11 +479,11 @@ def main() -> None:
         "core_module_version": _core.__version__,
         "jit": _core.jit_enabled(),
         "tolerance": {"jacobian_column_rel": JAC_REL, "fd_agree": AGREE, "fd_noise": NOISE, "halvings": HALVINGS,
-                      "values_rel": VALUE_REL, "bands_rel": BAND_REL, "scores": "max(2 |S_h - S_h/2| score, 1e-6 rel); amendment 2026-12-28: parameters the rows depend on, singular values above rank_tol sigma_1, log_det_F and sd_ln at full rank only (else -inf / inf)"},
+                      "values_rel": VALUE_REL, "bands_rel": BAND_REL, "scores": "max(2 error estimate, 1e-6 rel), estimate max of the step and tolerance-level differences; amendment 2026-12-28: parameters the rows depend on, singular values above rank_tol sigma_1, log_det_F and sd_ln at full rank only"},
         "core_settings": CORE, "fd_settings": {k: v for k, v in FD_TOL.items() if k != "max_steps"},
         "residual_reference": {"method": "Richardson-extrapolated central differences", "first_step_factor": REF_STEP,
                                **{k: v for k, v in REF_TOL.items() if k != "max_steps"}},
-        "score_reference": {"engine": "libroadrunner", **RR_TOL, "step_ln": SCORE_STEP},
+        "score_reference": {"engine": "libroadrunner", "tolerance_levels": list(RR_LEVELS), "step_ln": SCORE_STEP},
         "design_rows": a.rows,
         "limited_parameters": {"methylation_chain": LIMITED["methylation_chain"]},
     })

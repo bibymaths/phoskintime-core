@@ -868,3 +868,12 @@ problem's nominal parameters.
   - N6: at deficient rank (of the reference) a matching rank passes and the core's `log_det_F = -inf` with every
     `sd_ln = inf` is correct, whatever the reference's noise makes of them; `log_det_F` and `sd_ln` are compared only
     at full rank.
+- 2026-12-28, B4 N6, reference precision and deficient rank (owner 2026-12-28), written before they were measured.
+  - The roadrunner differences are taken at three solver tolerances: rtol / atol 1e-12 / 1e-14, 1e-13 / 1e-16 and
+    1e-14 / 1e-18. The reference score is that of the tightest at the step h = 1e-4. Its error estimate is the larger
+    of its step difference (h against h/2) and its difference from the middle tolerance (h). The bound is as before,
+    `max(2 error estimate, 1e-6 rel)`. The result also counts the scores that would fail with the step difference
+    alone (`fail_step_estimate_only`).
+  - At deficient rank only the rank is compared (with the singular values above `rank_tol sigma_1`, as before);
+    `log_det_F` and `sd_ln` are compared at full rank only, and nothing is asked of them at deficient rank on either
+    side. This replaces the `-inf` / `inf` clauses above.
