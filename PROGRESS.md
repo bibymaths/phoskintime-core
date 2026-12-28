@@ -1,5 +1,13 @@
 # PROGRESS
 
+## 2026-12-28: owner decisions 1, 3, 4 implemented
+
+- Default step control is shared again; `per_lane` stays an option (tests and gates that need a set's own bits pass
+  it). G1 default start rerun on the libm binary `04c193c`: **pass** 25/25 (`gates/results/g1_random_libm_shared.json`).
+- The Laplace covariance is symmetrised in the core; `scales="sbmlsim"` uses the platform's math for sbmlsim's box.
+- Tests: root workspace 646 passed, 0 failed; pkt-py 9 passed; Python 246 passed. Not run: `web/test/smoke.mjs`
+  (runtime.js now chunks by sample list only with per-sample changes under shared control).
+
 ## 2026-12-28 (later): gate results on develop
 
 - **Merges since `466f50f`** (develop `cb32d23`): B3 batched scan (`586b375`); B4 code (`83d74e5`, gate not run);
