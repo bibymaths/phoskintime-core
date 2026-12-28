@@ -1,4 +1,10 @@
-//! `phoskintime-core-model/1` -> SBML Level 3 Version 2 core, the inverse of the reader: [`crate::from_sbml`] of
+//! `phoskintime-core-model/1` -> SBML core, the inverse of the reader. The default target is Level 3 Version 2
+//! ([`to_sbml_document`]); [`to_sbml_level`] takes any level and version and refuses, by name, what that target
+//! cannot say ([`crate::Error::Unsupported`]): Level 1 has no events, initial assignments, model time, comparisons
+//! or function definitions; Level 2 has no `min` / `max` and, in version 1, no initial assignments; its events are
+//! persistent and do not fire at the start. Lower targets may reorder what does not change the mathematics
+//! (assignment rules into evaluation order, reactants before products). What follows describes Level 3 Version 2,
+//! the inverse of the reader: [`crate::from_sbml`] of
 //! the written text gives the same document in everything SBML holds. A document the writer cannot express that way
 //! is an error, never an approximation (every result is read back before it is returned).
 //!
@@ -27,7 +33,7 @@ use pkt_model::Model;
 
 use crate::json::{dumps, J};
 use crate::mathml::MATHML;
-use crate::Error;
+use crate::{infix, unsupported, Error};
 
 /// The fields SBML has no place for, in the order [`Written::left_out`] lists them.
 const NOT_HELD: [&str; 5] = ["source", "observables", "breakpoints", "state_order", "steady_state"];
@@ -69,9 +75,44 @@ pub fn to_sbml(model: &Model) -> Result<Written, Error> {
 /// assignment to a constant, or any document whose written form reads back differently in a field SBML holds (for example `+` of one
 /// argument, a zero or repeated stoichiometry entry, an unknown symbol).
 pub fn to_sbml_document(doc: &J) -> Result<Written, Error> {
-    let text = Writer::new(doc)?.write()?;
+    let text = Writer::new(doc, DEFAULT)?.write()?;
+    read_back(doc, text, false)
+}
+
+/// The default target of the writer.
+const DEFAULT: (u8, u8) = (3, 2);
+
+/// Every level and version the writer (and the reader) knows.
+pub const TARGETS: [(u8, u8); 9] = [(1, 1), (1, 2), (2, 1), (2, 2), (2, 3), (2, 4), (2, 5), (3, 1), (3, 2)];
+
+/// [`to_sbml_document`] for a chosen level and version; Level 3 Version 2 gives the same text.
+///
+/// # Errors
+///
+/// As [`to_sbml_document`]; [`Error::Unsupported`] naming what the target cannot express; a level and version
+/// that does not exist.
+pub fn to_sbml_level(doc: &J, level: u8, version: u8) -> Result<Written, Error> {
+    let target = (level, version);
+    if !TARGETS.contains(&target) {
+        return Err(unsupported(&format!("SBML level {level} version {version}"), ""));
+    }
+    if target == DEFAULT {
+        return to_sbml_document(doc);
+    }
+    let writer = Writer::new(doc, target)?;
+    let text = if level == 1 { writer.write_level1()? } else { writer.write()? };
+    read_back(doc, text, true)
+}
+
+/// The written text, if it reads back as `doc` in every field SBML holds. `any_order`: assignment rules and a
+/// reaction's stoichiometry entries are compared by their ids.
+fn read_back(doc: &J, text: String, any_order: bool) -> Result<Written, Error> {
     let back = crate::from_sbml(&text)?;
-    let (a, b) = (canonical(doc), canonical(&back));
+    let (mut a, mut b) = (canonical(doc), canonical(&back));
+    if any_order {
+        sort_unordered(&mut a);
+        sort_unordered(&mut b);
+    }
     let (J::Obj(x), J::Obj(y)) = (&a, &b) else { return Err(invalid("not an object")) };
     for (k, _) in x.iter().chain(y) {
         if !NOT_HELD.contains(&k.as_str()) && a.get(k).map(dumps) != b.get(k).map(dumps) {
@@ -80,6 +121,64 @@ pub fn to_sbml_document(doc: &J) -> Result<Written, Error> {
     }
     let left_out = NOT_HELD.iter().filter(|k| a.get(k).map(dumps) != b.get(k).map(dumps)).map(|k| k.to_string()).collect();
     Ok(Written { text, left_out })
+}
+
+/// Orders what has no meaning: assignment rules by target, each reaction's stoichiometry by species.
+fn sort_unordered(model: &mut J) {
+    if let Some(a) = model.get_mut("assignments").and_then(J::as_arr_mut) {
+        a.sort_by_key(|x| x.get("target").map(dumps));
+    }
+    for r in model.get_mut("reactions").and_then(J::as_arr_mut).into_iter().flatten() {
+        if let Some(t) = r.get_mut("stoichiometry").and_then(J::as_arr_mut) {
+            t.sort_by_key(dumps);
+        }
+    }
+}
+
+/// The assignment rules in an order that evaluates each after those it reads (Level 1 and Level 2 Version 1 take
+/// them in document order); rules already in order stay.
+fn evaluation_order(rules: &[J]) -> Result<Vec<&J>, Error> {
+    let targets: Vec<&str> = rules.iter().map(|r| text_of(r, "target")).collect::<Result<_, _>>()?;
+    let (mut out, mut done) = (vec![], vec![false; rules.len()]);
+    while out.len() < rules.len() {
+        let before = out.len();
+        for (i, r) in rules.iter().enumerate() {
+            let mut read = vec![];
+            symbols(field(r, "math")?, &mut read);
+            if !done[i] && read.iter().all(|s| targets.iter().position(|t| t == s).is_none_or(|k| done[k])) {
+                done[i] = true;
+                out.push(r);
+            }
+        }
+        if out.len() == before {
+            return Err(invalid("a cycle of assignment rules"));
+        }
+    }
+    Ok(out)
+}
+
+/// Whether an expression is Boolean (`Some(true)`) or numeric; `None` if it mixes them.
+fn is_boolean(e: &J) -> Option<bool> {
+    let Some(v) = e.as_arr() else { return Some(matches!(e.as_str(), Some("true" | "false"))) };
+    let x = &v[1..];
+    let all = |args: &[J], boolean: bool| args.iter().all(|a| is_boolean(a) == Some(boolean));
+    match v.first().and_then(J::as_str)? {
+        "and" | "or" | "xor" | "not" => all(x, true).then_some(true),
+        "lt" | "leq" | "gt" | "geq" => all(x, false).then_some(true),
+        "eq" | "neq" => {
+            let first = is_boolean(x.first()?)?;
+            all(x, first).then_some(true)
+        }
+        // [value, condition, value, condition, ..., otherwise?]
+        "piecewise" => {
+            let kind = is_boolean(x.first()?)?;
+            x.iter()
+                .enumerate()
+                .all(|(i, a)| is_boolean(a) == Some(if i % 2 == 1 { true } else { kind }))
+                .then_some(kind)
+        }
+        _ => all(x, false).then_some(false),
+    }
 }
 
 fn invalid(m: &str) -> Error {
@@ -162,15 +261,25 @@ fn list_of(out: &mut String, name: &str, items: &str) {
     }
 }
 
+/// An expression as a MathML `<math>` element (one the reader made: no nested left operand of its own operator).
+pub(crate) fn mathml(e: &J) -> Result<String, Error> {
+    let mut w = Writer { doc: &J::Null, target: DEFAULT, ids: HashSet::new(), functions: BTreeMap::new() };
+    let mut out = String::new();
+    w.math(e, &mut out)?;
+    Ok(out)
+}
+
 struct Writer<'a> {
     doc: &'a J,
+    /// level and version
+    target: (u8, u8),
     ids: HashSet<String>,
     /// (operator, arguments) -> the function definition that keeps a nested left operand apart
     functions: BTreeMap<(String, usize), String>,
 }
 
 impl<'a> Writer<'a> {
-    fn new(doc: &'a J) -> Result<Writer<'a>, Error> {
+    fn new(doc: &'a J, target: (u8, u8)) -> Result<Writer<'a>, Error> {
         if doc.get("format") != Some(&J::s(crate::FORMAT)) {
             return Err(invalid(&format!("not a {} document", crate::FORMAT)));
         }
@@ -180,7 +289,7 @@ impl<'a> Writer<'a> {
                 ids.insert(text_of(x, k)?.to_string());
             }
         }
-        Ok(Writer { doc, ids, functions: BTreeMap::new() })
+        Ok(Writer { doc, target, ids, functions: BTreeMap::new() })
     }
 
     /// The function definition of `op` over `n` arguments, under an id the model does not use.
@@ -222,6 +331,9 @@ impl<'a> Writer<'a> {
             J::Arr(v) => {
                 let op = v.first().and_then(J::as_str).ok_or_else(|| invalid("operator must be a string"))?;
                 let args = &v[1..];
+                if matches!(op, "min" | "max") && self.target != DEFAULT {
+                    return Err(unsupported(&format!("MathML <{op}> (Level 3 Version 2)"), ""));
+                }
                 if op == "piecewise" {
                     out.push_str("<piecewise>");
                     for piece in args.chunks(2) {
@@ -267,6 +379,228 @@ impl<'a> Writer<'a> {
         Ok(())
     }
 
+    /// An error naming what the target (not the default) cannot say and [`Writer::expr`] does not see.
+    fn expressible(&self) -> Result<(), Error> {
+        let (level, version) = self.target;
+        let no = |what: &str, at: &str| Err(unsupported(&format!("{what} in SBML Level {level} Version {version}"), at));
+        if self.target == (2, 1) && !list(self.doc, "initial_assignments")?.is_empty() {
+            return no("initial assignments", "");
+        }
+        // before Level 3 Version 2 a reaction has a reactant or a product
+        for r in list(self.doc, "reactions")? {
+            if list(r, "stoichiometry")?.is_empty() {
+                return no("a reaction that changes no species", text_of(r, "id")?);
+            }
+        }
+        // Level 2 Versions 2-5 and Level 3 Version 1 keep Booleans and numbers apart
+        if level > 1 && self.target != (2, 1) {
+            self.typed()?;
+        }
+        for ev in list(self.doc, "events")? {
+            let id = text_of(ev, "id")?;
+            if level == 1 {
+                return no("events", id);
+            }
+            if level == 2 {
+                if !flag(ev, "persistent")? {
+                    return no("a non-persistent event trigger", id);
+                }
+                if !flag(ev, "initial_value")? {
+                    return no("an event trigger that may fire at the start", id);
+                }
+                if version < 4 && !flag(ev, "use_values_from_trigger_time")? {
+                    return no("event values from the time of execution", id);
+                }
+                if list(ev, "assignments")?.is_empty() {
+                    return no("an event without assignments", id);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// An error if a Boolean stands where a number is needed or the reverse.
+    fn typed(&self) -> Result<(), Error> {
+        let (level, version) = self.target;
+        let check = |e: &J, boolean: bool, at: &str| {
+            if is_boolean(e) == Some(boolean) {
+                Ok(())
+            } else {
+                Err(unsupported(&format!("Boolean and numeric values mixed in SBML Level {level} Version {version}"), at))
+            }
+        };
+        let doc = self.doc;
+        for (l, math, at) in [("assignments", "math", "target"), ("rate_rules", "math", "target"), ("initial_assignments", "math", "target"), ("reactions", "rate", "id")] {
+            for x in list(doc, l)? {
+                check(field(x, math)?, false, text_of(x, at)?)?;
+            }
+        }
+        for ev in list(doc, "events")? {
+            let id = text_of(ev, "id")?;
+            check(field(ev, "trigger")?, true, id)?;
+            for a in list(ev, "assignments")? {
+                check(field(a, "math")?, false, id)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// The Level 1 document: states are species in concentrations (a species symbol means its concentration) in the
+    /// compartment that is the first constant, with stoichiometry coefficients as ratios of integers.
+    fn write_level1(self) -> Result<String, Error> {
+        let (doc, version) = (self.doc, self.target.1);
+        let no = |what: &str, at: &str| unsupported(&format!("{what} in SBML Level 1 Version {version}"), at);
+        self.expressible()?;
+        for (l, what) in [("initial_assignments", "initial assignments"), ("discrete", "variables changed only by events")] {
+            if !list(doc, l)?.is_empty() {
+                return Err(no(what, ""));
+            }
+        }
+        let reserved: HashSet<&str> = infix::RESERVED.split_whitespace().collect();
+        let name = |s: &'a str| -> Result<&'a str, Error> {
+            if reserved.contains(s) {
+                Err(no(&format!("the reserved name '{s}'"), s))
+            } else {
+                sid(s)
+            }
+        };
+        let (constants, states) = (list(doc, "constants")?, list(doc, "states")?);
+        let (rate_rules, reactions) = (list(doc, "rate_rules")?, list(doc, "reactions")?);
+        let mut ruled = HashSet::new();
+        for r in rate_rules {
+            ruled.insert(text_of(r, "target")?);
+        }
+        let mut as_species = !reactions.is_empty();
+        for s in states {
+            as_species |= !ruled.contains(text_of(s, "id")?);
+        }
+        if version == 1 && (states.is_empty() || reactions.is_empty()) {
+            return Err(no("a model without compartment, species and reaction", ""));
+        }
+        let spelling = if version == 1 { "specie" } else { "species" };
+        // Level 1 requires a compartment: the first constant, which is one in a model with species
+        let (compartment, constants) = constants
+            .split_first()
+            .filter(|(c, _)| c.get("value").and_then(J::as_f64).is_some_and(|v| v.is_finite() && v > 0.0))
+            .ok_or_else(|| no("a model without a compartment", ""))?;
+        // states that only rules set are species if their initial amounts are exact, else parameters
+        if !as_species {
+            let volume = compartment.get("value").and_then(J::as_f64).unwrap_or(1.0);
+            as_species = states.iter().all(|s| s.get("initial").and_then(J::as_f64).is_some_and(|x| ((x * volume) / volume).to_bits() == x.to_bits()));
+        }
+        let mut compartments = String::new();
+        let mut species = String::new();
+        let mut species_ids = HashSet::new();
+        let id = name(text_of(compartment, "id")?)?;
+        let volume = field(compartment, "value")?.as_f64().ok_or_else(|| invalid("a compartment without value"))?;
+        let _ = writeln!(compartments, "<compartment name=\"{id}\" volume=\"{}\"/>", double(volume));
+        if as_species {
+            for s in states {
+                let sp = name(text_of(s, "id")?)?;
+                species_ids.insert(sp);
+                let x = field(s, "initial")?.as_f64().ok_or_else(|| no("a species without initial amount", sp))?;
+                let amount = x * volume;
+                if (amount / volume).to_bits() != x.to_bits() {
+                    return Err(no("an initial concentration that no initialAmount gives exactly", sp));
+                }
+                let _ = writeln!(species, "<{spelling} name=\"{sp}\" compartment=\"{id}\" initialAmount=\"{}\"/>", double(amount));
+            }
+        }
+        let assignments = evaluation_order(list(doc, "assignments")?)?;
+        let mut parameters = String::new();
+        let mut parameter = |id: &'a str, value: Option<&J>| -> Result<(), Error> {
+            let _ = write!(parameters, "<parameter name=\"{}\"", name(id)?);
+            match value.map(J::as_f64) {
+                Some(Some(x)) => {
+                    let _ = write!(parameters, " value=\"{}\"", double(x));
+                }
+                // version 1 requires a value; that of a variable a scalar rule sets (`None`) is not read
+                None if version == 1 => parameters.push_str(" value=\"0\""),
+                Some(None) if version == 1 => return Err(no("a parameter without value", id)),
+                _ => {}
+            }
+            parameters.push_str("/>\n");
+            Ok(())
+        };
+        for c in constants {
+            parameter(text_of(c, "id")?, Some(field(c, "value")?))?;
+        }
+        if !as_species {
+            for s in states {
+                parameter(text_of(s, "id")?, Some(field(s, "initial")?))?;
+            }
+        }
+        for a in &assignments {
+            parameter(text_of(a, "target")?, None)?;
+        }
+
+        let mut rules = String::new();
+        for (l, rate) in [(assignments, ""), (rate_rules.iter().collect(), " type=\"rate\"")] {
+            for a in l {
+                let target = name(text_of(a, "target")?)?;
+                let f = infix::print(field(a, "math")?)?;
+                if species_ids.contains(target) {
+                    let _ = writeln!(rules, "<{spelling}ConcentrationRule {spelling}=\"{target}\" formula=\"{f}\"{rate}/>");
+                } else {
+                    let _ = writeln!(rules, "<parameterRule name=\"{target}\" formula=\"{f}\"{rate}/>");
+                }
+            }
+        }
+
+        // the reader's coefficient is (stoichiometry / denominator) * (1 / volume)
+        let scale = 1.0 / volume;
+        let ratio = |c: f64| -> Option<(u32, u32)> {
+            (1..=1000u32).chain([10_000, 100_000, 1_000_000, 10_000_000, 100_000_000, 1_000_000_000]).find_map(|d| {
+                let s = (c * volume * f64::from(d)).round();
+                let ok = s >= 1.0 && s <= f64::from(u32::MAX) && (s / f64::from(d) * scale).to_bits() == c.to_bits();
+                ok.then_some((s as u32, d))
+            })
+        };
+        let mut written = String::new();
+        for r in reactions {
+            let rid = name(text_of(r, "id")?)?;
+            let _ = writeln!(written, "<reaction name=\"{rid}\" reversible=\"false\">");
+            let (mut reactants, mut products) = (String::new(), String::new());
+            for t in list(r, "stoichiometry")? {
+                let (sp, c) = match t.as_arr().map(Vec::as_slice) {
+                    Some([sp, c]) => sp.as_str().zip(c.as_f64()),
+                    _ => None,
+                }
+                .ok_or_else(|| invalid("bad stoichiometry"))?;
+                let (s, d) = ratio(c.abs()).ok_or_else(|| no("a stoichiometry that is no ratio of integers", rid))?;
+                let into = if c < 0.0 { &mut reactants } else { &mut products };
+                let _ = write!(into, "<{spelling}Reference {spelling}=\"{}\"", name(sp)?);
+                if s != 1 {
+                    let _ = write!(into, " stoichiometry=\"{s}\"");
+                }
+                if d != 1 {
+                    let _ = write!(into, " denominator=\"{d}\"");
+                }
+                into.push_str("/>\n");
+            }
+            list_of(&mut written, "listOfReactants", &reactants);
+            list_of(&mut written, "listOfProducts", &products);
+            let _ = writeln!(written, "<kineticLaw formula=\"{}\"/>\n</reaction>", infix::print(field(r, "rate")?)?);
+        }
+
+        let mut out = format!(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<sbml xmlns=\"{}\" level=\"1\" version=\"{version}\">\n<model",
+            crate::l1::NAMESPACE
+        );
+        let id = text_of(doc, "id")?;
+        if id != "model" {
+            let _ = write!(out, " name=\"{}\"", sid(id)?);
+        }
+        out.push_str(">\n");
+        list_of(&mut out, "listOfCompartments", &compartments);
+        list_of(&mut out, "listOfSpecies", &species);
+        list_of(&mut out, "listOfParameters", &parameters);
+        list_of(&mut out, "listOfRules", &rules);
+        list_of(&mut out, "listOfReactions", &written);
+        out.push_str("</model>\n</sbml>\n");
+        Ok(out)
+    }
+
     fn math(&mut self, e: &J, out: &mut String) -> Result<(), Error> {
         let _ = write!(out, "<math xmlns=\"{MATHML}\">");
         self.expr(e, out)?;
@@ -276,6 +610,11 @@ impl<'a> Writer<'a> {
 
     fn write(mut self) -> Result<String, Error> {
         let doc = self.doc;
+        let (level, version) = self.target;
+        let l3 = level == 3;
+        if self.target != DEFAULT {
+            self.expressible()?;
+        }
         let constants = list(doc, "constants")?;
         let states = list(doc, "states")?;
         let rate_rules = list(doc, "rate_rules")?;
@@ -361,8 +700,10 @@ impl<'a> Writer<'a> {
             initial.push_str("</initialAssignment>\n");
         }
         let mut rules = String::new();
-        for (l, tag) in [("assignments", "assignmentRule"), ("rate_rules", "rateRule")] {
-            for a in list(doc, l)? {
+        let assignments =
+            if self.target == (2, 1) { evaluation_order(list(doc, "assignments")?)? } else { list(doc, "assignments")?.iter().collect() };
+        for (l, tag) in [(assignments, "assignmentRule"), (rate_rules.iter().collect(), "rateRule")] {
+            for a in l {
                 let _ = write!(rules, "<{tag} variable=\"{}\">", sid(text_of(a, "target")?)?);
                 self.math(field(a, "math")?, &mut rules)?;
                 let _ = writeln!(rules, "</{tag}>");
@@ -371,7 +712,9 @@ impl<'a> Writer<'a> {
 
         let mut written = String::new();
         for r in reactions {
-            let _ = writeln!(written, "<reaction id=\"{}\" reversible=\"false\">", sid(text_of(r, "id")?)?);
+            // Level 3 Version 1 requires `fast`
+            let fast = if self.target == (3, 1) { " fast=\"false\"" } else { "" };
+            let _ = writeln!(written, "<reaction id=\"{}\" reversible=\"false\"{fast}>", sid(text_of(r, "id")?)?);
             // the reader lists reactants first, then products: the leading negative entries are reactants, the
             // rest products (a negative one among them keeps its sign), so the order is kept
             let (mut reactants, mut products) = (String::new(), String::new());
@@ -384,7 +727,8 @@ impl<'a> Writer<'a> {
                 .ok_or_else(|| invalid("bad stoichiometry"))?;
                 listed.insert(sp);
                 let (into, c) = if c < 0.0 && products.is_empty() { (&mut reactants, -c) } else { (&mut products, c) };
-                let _ = writeln!(into, "<speciesReference species=\"{}\" stoichiometry=\"{}\" constant=\"true\"/>", sid(sp)?, double(c));
+                let constant = if l3 { " constant=\"true\"" } else { "" };
+                let _ = writeln!(into, "<speciesReference species=\"{}\" stoichiometry=\"{}\"{constant}/>", sid(sp)?, double(c));
             }
             list_of(&mut written, "listOfReactants", &reactants);
             list_of(&mut written, "listOfProducts", &products);
@@ -411,8 +755,15 @@ impl<'a> Writer<'a> {
             if id != format!("event_{i}") {
                 let _ = write!(events, " id=\"{}\"", sid(id)?);
             }
-            let _ = writeln!(events, " useValuesFromTriggerTime=\"{}\">", flag(ev, "use_values_from_trigger_time")?);
-            let _ = write!(events, "<trigger initialValue=\"{}\" persistent=\"{}\">", flag(ev, "initial_value")?, flag(ev, "persistent")?);
+            // an attribute from Level 2 Version 4 on; before, the values are those of the trigger time
+            if l3 || version >= 4 {
+                let _ = write!(events, " useValuesFromTriggerTime=\"{}\"", flag(ev, "use_values_from_trigger_time")?);
+            }
+            events.push_str(">\n<trigger");
+            if l3 {
+                let _ = write!(events, " initialValue=\"{}\" persistent=\"{}\"", flag(ev, "initial_value")?, flag(ev, "persistent")?);
+            }
+            events.push('>');
             self.math(field(ev, "trigger")?, &mut events)?;
             events.push_str("</trigger>\n");
             let mut assigns = String::new();
@@ -438,8 +789,13 @@ impl<'a> Writer<'a> {
             functions.push_str("</apply></lambda></math></functionDefinition>\n");
         }
 
-        let mut out = String::from(
-            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<sbml xmlns=\"http://www.sbml.org/sbml/level3/version2/core\" level=\"3\" version=\"2\">\n<model",
+        let namespace = match self.target {
+            (3, v) => format!("level3/version{v}/core"),
+            (_, 1) => "level2".to_string(),
+            (_, v) => format!("level2/version{v}"),
+        };
+        let mut out = format!(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<sbml xmlns=\"http://www.sbml.org/sbml/{namespace}\" level=\"{level}\" version=\"{version}\">\n<model",
         );
         let id = text_of(doc, "id")?;
         // the reader's name for a model without id
