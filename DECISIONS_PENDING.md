@@ -37,4 +37,6 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
   the owner.
 - 2026-12-28 B3 part n: two_site_groups has 1 of 101 samples at 1.22 of the bound against sbmlsim Scan at rtol 1e-10;
   the core moves 0.011 of the bound between 1e-10 and 1e-12, so the gap looks to be on the reference side. Recorded as
-  fail; a tighter reference tolerance would be a protocol change, so it waits for the owner.
+  fail; a tighter reference tolerance would be a protocol change, so it waits for the owner.\n- 2026-12-28 SBML reader gate N: it runs the rewritten L3v2 file in libroadrunner, while the ACCEPTANCE bullet says
+  "trajectories of the core model". Either accept libroadrunner for N, or rerun N with the core engine. Until then the
+  reader N verdicts carry this note. (After merging the validating writer, gates/x3_converters.py needs a rerun.)
