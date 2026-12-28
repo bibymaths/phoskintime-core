@@ -1,6 +1,7 @@
 //! Trust-region-reflective least squares: a port of SciPy 1.18.1's
 //! `least_squares(method="trf", tr_solver="exact")` (bounded `trf_bounds` and unbounded
 //! `trf_no_bounds`, with `x_scale` an array, ones by default as in SciPy), with its own linear algebra.
+//! SciPy's BSD-3-Clause licence notice is in `LICENSE-SciPy` in this crate.
 //!
 //! SciPy factors the augmented, scaled Jacobian `J_aug` with a dense SVD once per outer iteration and keeps
 //! `s`, `V` and `uf = Uᵀ f_aug` for the inner radius loop. Here ([`factor`]) the rows of `J_aug` are sorted into a

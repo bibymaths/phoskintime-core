@@ -114,7 +114,7 @@ def main(argv=None) -> int:
            "simulation": "the fit's default (KenCarp5, rtol 1e-8, atol 1e-10, step_control per_lane)",
            "machine": {"host": platform.node(), "cpus": os.cpu_count(), "load": os.getloadavg()},
            "rows": rows}
-    Path(a.out).write_text(json.dumps(out, indent=1) + "\n")
+    Path(a.out).write_text((json.dumps(out, indent=1) + "\n").replace(str(ROOT) + "/", ""))
     print(status)
     return 0
 
