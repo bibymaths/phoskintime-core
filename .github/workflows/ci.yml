@@ -38,6 +38,8 @@ jobs:
       # warnings are shown but do not fail the job: the workspace is not clippy-clean yet
       - run: cargo clippy --workspace --all-targets --release
       - run: cargo test --workspace --release
+      - name: pkt-report with the Typst PDF
+        run: cargo test -p pkt-report --features pdf --release
       - name: pkt-sim with the JIT
         run: cargo test -p pkt-sim --features jit --release
       - name: pkt-sim with the JIT built in but switched off

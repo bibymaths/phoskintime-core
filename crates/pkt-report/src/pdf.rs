@@ -18,11 +18,12 @@ use typst_layout::PagedDocument;
 /// The bundled fonts (`fonts/`, licences beside them): Libertinus Serif (the text font), New Computer Modern Math,
 /// DejaVu Sans Mono (`raw`). They are the files of typst-assets 0.15.1, which also carries a GPL font
 /// (NewCM10-Regular): that is why its `fonts` feature is not used.
-const FONTS: [&[u8]; 10] = [
+const FONTS: [&[u8]; 11] = [
     include_bytes!("../fonts/LibertinusSerif-Regular.otf"),
     include_bytes!("../fonts/LibertinusSerif-Bold.otf"),
     include_bytes!("../fonts/LibertinusSerif-Italic.otf"),
     include_bytes!("../fonts/LibertinusSerif-BoldItalic.otf"),
+    include_bytes!("../fonts/NewCMMath-Book.otf"), // the default weight of equations (450)
     include_bytes!("../fonts/NewCMMath-Regular.otf"),
     include_bytes!("../fonts/NewCMMath-Bold.otf"),
     include_bytes!("../fonts/DejaVuSansMono.ttf"),

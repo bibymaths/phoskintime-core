@@ -1,0 +1,52 @@
+"""``phoskintime_core.report`` on a small invented document. That its text is ``sbmlsim.report``'s is checked against
+it by ``gates/r1_report.py``."""
+from __future__ import annotations
+
+import pytest
+
+from phoskintime_core.report.document import Document, Equation, Section, Table, p
+from phoskintime_core.report.render import LaTeXRenderer, TypstRenderer, compile_pdf
+
+
+def document() -> Document:
+    table = Table(p("Rates").content, ("name", "value"), (("k_1", "0.5 µM"),), label="tab:r")
+    equation = Equation("a = b", "a = b", label="eq:a")
+    return Document("Invented: A_1", (p("See the table."), Section("Equations", (equation, table), label="sec:e")))
+
+
+def test_renderers():
+    tex = LaTeXRenderer().render_standalone(document())
+    assert tex.startswith("\\documentclass{article}\n") and "\\title{Invented: A\\_1}" in tex
+    assert "k\\_1 & 0.5 \\ensuremath{\\mu}M \\\\" in tex
+    typ = TypstRenderer().render(document())
+    assert "= Equations <sec:e>\n\n$ a = b $ <eq:a>" in typ and "[k\\_1],\n  [0.5 µM]" in typ
+
+
+def test_block():
+    renderer = TypstRenderer()
+    d = document()
+    renderer.render(d)
+    assert renderer.block(d.blocks[1]).startswith("= Equations <sec:e>")
+
+
+def test_errors():
+    with pytest.raises(ValueError, match="has 1 cells, the header 2"):
+        Table((), ("a", "b"), (("x",),), label="t")
+    with pytest.raises(ValueError, match="duplicate label 'a'"):
+        TypstRenderer().render(Document("t", (Equation("x", "x", "a"), Equation("x", "x", "a"))))
+    with pytest.raises(ValueError, match="unknown label 'z'"):
+        from phoskintime_core.report.document import Ref
+
+        LaTeXRenderer().render(Document("t", (p(Ref("z")),)))
+    with pytest.raises(TypeError, match="unknown block"):
+        LaTeXRenderer().render(Document("t", ("text",)))
+
+
+def test_compile_pdf(tmp_path):
+    source = tmp_path / "a.typ"
+    source.write_text(TypstRenderer().render(document()), encoding="utf-8")
+    assert compile_pdf(source) == tmp_path / "a.pdf"
+    assert (tmp_path / "a.pdf").read_bytes().startswith(b"%PDF")
+    (tmp_path / "bad.typ").write_text("#nonsense(", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="typst could not compile 'bad.typ'"):
+        compile_pdf(tmp_path / "bad.typ")

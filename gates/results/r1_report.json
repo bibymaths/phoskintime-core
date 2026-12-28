@@ -1,0 +1,310 @@
+{
+ "gate": "R1",
+ "date": "2026-12-28",
+ "phoskintime_commit": "4dca5483f63fd9c99a8e7c3206f154e3de5294f7",
+ "reference": "sbmlsim.report 0.84.0",
+ "write_equations": {
+  "families": {
+   "distributive": {
+    "proteins": [
+     "A",
+     "B",
+     "K1",
+     "T1"
+    ],
+    "tex_equal": 4,
+    "typ_equal": 4,
+    "engine": [
+     "typst"
+    ],
+    "equations": {
+     "n_odes": 12,
+     "n_rates": 28,
+     "n_assignments": 44
+    },
+    "renderer_calls": {
+     "ref": {
+      "tex": 4,
+      "typ": 4
+     },
+     "core": {
+      "tex": 4,
+      "typ": 4
+     }
+    }
+   },
+   "sequential": {
+    "proteins": [
+     "A",
+     "B",
+     "K1",
+     "T1"
+    ],
+    "tex_equal": 4,
+    "typ_equal": 4,
+    "engine": [
+     "typst"
+    ],
+    "equations": {
+     "n_odes": 12,
+     "n_rates": 28,
+     "n_assignments": 44
+    },
+    "renderer_calls": {
+     "ref": {
+      "tex": 4,
+      "typ": 4
+     },
+     "core": {
+      "tex": 4,
+      "typ": 4
+     }
+    }
+   },
+   "combinatorial": {
+    "proteins": [
+     "A",
+     "B",
+     "K1",
+     "T1"
+    ],
+    "tex_equal": 4,
+    "typ_equal": 4,
+    "engine": [
+     "typst"
+    ],
+    "equations": {
+     "n_odes": 13,
+     "n_rates": 33,
+     "n_assignments": 44
+    },
+    "renderer_calls": {
+     "ref": {
+      "tex": 4,
+      "typ": 4
+     },
+     "core": {
+      "tex": 4,
+      "typ": 4
+     }
+    }
+   },
+   "saturation": {
+    "proteins": [
+     "A",
+     "B",
+     "K1",
+     "T1"
+    ],
+    "tex_equal": 4,
+    "typ_equal": 4,
+    "engine": [
+     "typst"
+    ],
+    "equations": {
+     "n_odes": 12,
+     "n_rates": 28,
+     "n_assignments": 44
+    },
+    "renderer_calls": {
+     "ref": {
+      "tex": 4,
+      "typ": 4
+     },
+     "core": {
+      "tex": 4,
+      "typ": 4
+     }
+    }
+   }
+  },
+  "documents": 16,
+  "status": "pass"
+ },
+ "invented_documents": {
+  "documents": 3018,
+  "seeded_random": 3000,
+  "outputs_compared": 39449,
+  "unequal": [
+   "tables:latex_block",
+   "duplicate:latex_block_after_render",
+   "duplicate:typst_block_after_render",
+   "duplicate_same_block:latex_block_after_render",
+   "duplicate_same_block:typst_block_after_render",
+   "duplicate_nested:latex_block_after_render",
+   "duplicate_nested:typst_block_after_render",
+   "random700:latex_block",
+   "random700:latex_block_after_render",
+   "random851:latex_block",
+   "random920:latex_block",
+   "random920:latex_block_after_render",
+   "random982:latex_block",
+   "random982:latex_block_after_render",
+   "random1326:latex_block",
+   "random1326:latex_block_after_render",
+   "random1515:latex_block",
+   "random1515:latex_block_after_render",
+   "random1730:latex_block",
+   "random1730:latex_block_after_render",
+   "random2285:latex_block",
+   "random2525:latex_block",
+   "random2715:latex_block"
+  ],
+  "unequal_count": 23,
+  "errors": {
+   "duplicate": "ValueError",
+   "duplicate_same_block": "ValueError",
+   "duplicate_nested": "ValueError",
+   "unknown": "ValueError",
+   "unknown_in_caption": "ValueError",
+   "unknown_in_cell": "ValueError",
+   "unknown_span": "TypeError",
+   "unknown_block": "TypeError"
+  },
+  "status": "fail"
+ },
+ "unicode": {
+  "code_points": 1112064,
+  "unequal": {
+   "escape_latex": {
+    "count": 4,
+    "first": [
+     "U+209D",
+     "U+209E",
+     "U+209F",
+     "U+A7F1"
+    ]
+   },
+   "after_call": {
+    "count": 17470,
+    "first": [
+     "U+0558",
+     "U+058B",
+     "U+058C",
+     "U+088F",
+     "U+0C5C",
+     "U+0CDC",
+     "U+208F",
+     "U+209D",
+     "U+209E",
+     "U+209F",
+     "U+A7CE",
+     "U+A7CF",
+     "U+A7D2",
+     "U+A7D4",
+     "U+A7DD",
+     "U+A7E2",
+     "U+A7F1",
+     "U+AB6C",
+     "U+AB6D",
+     "U+107BB"
+    ]
+   }
+  },
+  "status": "fail"
+ },
+ "pdflatex": {
+  "documents": 17,
+  "compiled": 17,
+  "failed": [],
+  "status": "pass"
+ },
+ "pdftotext": {
+  "documents": 17,
+  "equal": 1,
+  "unequal": [
+   "distributive/A",
+   "distributive/B",
+   "distributive/K1",
+   "distributive/T1",
+   "sequential/A",
+   "sequential/B",
+   "sequential/K1",
+   "sequential/T1",
+   "combinatorial/A",
+   "combinatorial/B",
+   "combinatorial/K1",
+   "combinatorial/T1",
+   "saturation/A",
+   "saturation/B",
+   "saturation/K1",
+   "saturation/T1"
+  ],
+  "characters": 33174,
+  "status": "fail"
+ },
+ "pdf": {
+  "sizes_total": {
+   "ref_bytes": 1042297,
+   "core_bytes": 1010867
+  },
+  "compile": {
+   "write_equations": {
+    "document": "distributive/A",
+    "ref_median_ms": 108.48,
+    "core_median_ms": 31.67,
+    "ref_bytes": 60867,
+    "core_bytes": 59137
+   },
+   "compilable": {
+    "document": "invented/compilable",
+    "ref_median_ms": 122.44,
+    "core_median_ms": 112.25,
+    "ref_bytes": 187693,
+    "core_bytes": 182310
+   }
+  },
+  "cpus": 12,
+  "load_1min": 2.17
+ },
+ "gpl_font": {
+  "status": "pass",
+  "control_found": true,
+  "gpl_font_found": false
+ },
+ "module": {
+  "bytes": 63895248,
+  "sha256": "8a98e8db13d8c3735f26f0f735b06d0560b3fd58f36b272d95db469f8585ad4d"
+ },
+ "differences": [
+  "tables:latex_block",
+  "duplicate:latex_block_after_render",
+  "duplicate:typst_block_after_render",
+  "duplicate_same_block:latex_block_after_render",
+  "duplicate_same_block:typst_block_after_render",
+  "duplicate_nested:latex_block_after_render",
+  "duplicate_nested:typst_block_after_render",
+  "random700:latex_block",
+  "random700:latex_block_after_render",
+  "random851:latex_block",
+  "random920:latex_block",
+  "random920:latex_block_after_render",
+  "random982:latex_block",
+  "random982:latex_block_after_render",
+  "random1326:latex_block",
+  "random1326:latex_block_after_render",
+  "random1515:latex_block",
+  "random1515:latex_block_after_render",
+  "random1730:latex_block",
+  "random1730:latex_block_after_render",
+  "random2285:latex_block",
+  "random2525:latex_block",
+  "random2715:latex_block",
+  "pdf text: distributive/A",
+  "pdf text: distributive/B",
+  "pdf text: distributive/K1",
+  "pdf text: distributive/T1",
+  "pdf text: sequential/A",
+  "pdf text: sequential/B",
+  "pdf text: sequential/K1",
+  "pdf text: sequential/T1",
+  "pdf text: combinatorial/A",
+  "pdf text: combinatorial/B",
+  "pdf text: combinatorial/K1",
+  "pdf text: combinatorial/T1",
+  "pdf text: saturation/A",
+  "pdf text: saturation/B",
+  "pdf text: saturation/K1",
+  "pdf text: saturation/T1"
+ ]
+}

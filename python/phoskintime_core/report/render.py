@@ -59,8 +59,9 @@ class _Renderer:
 
     def render(self, document: Document) -> str:
         """The document as text."""
+        text = _core.report_render(document, self._LANGUAGE, False)
         self._blocks = tuple(document.blocks)
-        return _core.report_render(document, self._LANGUAGE, False)
+        return text
 
     def block(self, block: Block) -> str:
         """One block; a numbered block of the document rendered before may refer to its labels."""
@@ -82,5 +83,6 @@ class LaTeXRenderer(_Renderer):
 
     def render_standalone(self, document: Document) -> str:
         """The document as a LaTeX document with preamble."""
+        text = _core.report_render(document, self._LANGUAGE, True)
         self._blocks = tuple(document.blocks)
-        return _core.report_render(document, self._LANGUAGE, True)
+        return text

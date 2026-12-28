@@ -222,6 +222,17 @@ fn render(out: &mut String, block: &Block, labels: &Labels<'_>) -> Result<(), Re
             let columns = table.alignment();
             let header: Vec<String> = table.header.iter().map(|h| escape_latex(h)).collect();
             let header = header.join(" & ");
+            // the rows before the caption: the first unknown label of a row is the one reported
+            let mut rows = String::new();
+            for row in &table.rows {
+                for (i, cell) in row.iter().enumerate() {
+                    if i > 0 {
+                        rows.push_str(" & ");
+                    }
+                    inline(&mut rows, cell, labels)?;
+                }
+                rows.push_str(" \\\\\n");
+            }
             out.push_str(&format!("\\begin{{longtable}}{{{columns}}}\n\\caption{{"));
             inlines(out, &table.caption, labels)?;
             out.push('}');
@@ -233,15 +244,7 @@ fn render(out: &mut String, block: &Block, labels: &Labels<'_>) -> Result<(), Re
                  \\bottomrule\n\\endlastfoot\n",
                 columns.chars().count()
             ));
-            for row in &table.rows {
-                for (i, cell) in row.iter().enumerate() {
-                    if i > 0 {
-                        out.push_str(" & ");
-                    }
-                    inline(out, cell, labels)?;
-                }
-                out.push_str(" \\\\\n");
-            }
+            out.push_str(&rows);
             out.push_str("\\end{longtable}");
         }
         Block::Figure { path, caption, label } => {

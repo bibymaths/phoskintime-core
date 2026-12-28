@@ -31,6 +31,7 @@ import subprocess
 import sys
 import tarfile
 import time
+import unicodedata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -504,8 +505,11 @@ def main() -> None:
     print("scalar values", flush=True)
     scalars = scalar_values()
     bad = {k: v for k, v in scalars.items() if k != "code_points" and v}
+    assigned = {k: sum(unicodedata.category(chr(int(x[2:], 16))) != "Cn" for x in v) for k, v in bad.items()}
     result["unicode"] = {"code_points": scalars["code_points"],
-                         "unequal": {k: {"count": len(v), "first": v[:20]} for k, v in bad.items()},
+                         "unequal": {k: {"count": len(v), "assigned_in_reference": assigned[k], "first": v[:20]}
+                                     for k, v in bad.items()},
+                         "reference_unicode": unicodedata.unidata_version,
                          "status": "pass" if not bad else "fail"}
 
     # 3. pdflatex and the PDFs
