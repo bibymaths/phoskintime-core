@@ -51,6 +51,10 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
     bound and rule unchanged. (B): at deficient rank **only the rank is compared**; log_det and sd_ln are not compared
     (replaces the reading "core must give -inf/inf"); the core output is unchanged.
 
+20. (19:35) Python bindings: **nanobind replaces PyO3 entirely**. Rust exports a C ABI (cbindgen), a thin C++
+    nanobind module wraps it (scikit-build-core/CMake). pkt-py's surface and tests are ported; PyO3/maturin are
+    removed once nanobind passes the same tests and gates. Queued after the current gate runs.
+
 ## Provisional
 
 - 2026-12-28 `libm` (merge `8dffbd0`): `hypot` was also routed through `libm` and banned by the lint test,
