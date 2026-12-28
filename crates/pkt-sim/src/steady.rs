@@ -58,6 +58,7 @@
 
 use pkt_kernels::lanes;
 use pkt_kernels::tape::TOp;
+use pkt_model::error::CoreError;
 use crate::solver::{Compiled, Work};
 
 /// As PhosKinTime's `sim.steady.EIGEN_MAX_STATES`.
@@ -111,6 +112,167 @@ const NEWTON_REJECTIONS: usize = 3;
 const NEWTON_TRIALS: usize = 40;
 const NEWTON_MIN_DAMPING: f64 = 1.0 / 1024.0;
 
+/// Limits of a rest state computed on its own ([`Compiled::steady_state_at`]). They are tested between iterations
+/// (the search stops within one iteration of a limit) and change no iteration: with [`RestLimits::default`] the
+/// states are those of the model's steady-state start, bit for bit.
+#[derive(Default)]
+pub struct RestLimits<'a> {
+    /// limit on the accepted pseudo-time of a lane (the sum of the step sizes of its accepted steps, over blocks and
+    /// rounds); `None`: none. Not a simulated time.
+    pub max_time: Option<f64>,
+    /// seconds from the call, shared by the search and the stability check (past it the check is skipped); `None`:
+    /// none. Refused on wasm32 (no clock).
+    pub wall_time: Option<f64>,
+    /// called between iterations; true stops the search ([`RestOutcome::cancelled`])
+    pub cancel: Option<&'a dyn Fn() -> bool>,
+}
+
+/// How a rest search ended, per lane ([`Compiled::steady_state_at`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RestStatus {
+    /// every rate within its bound (`SteadyInfo::rate_ok`); acceptance is separate (`SteadyInfo::accepted`)
+    Converged,
+    /// stopped by `RestLimits::max_time` before converging
+    MaxTime,
+    /// stopped by `RestLimits::wall_time` before converging
+    WallTime,
+    /// no convergence within the search's own limits
+    Failed,
+}
+
+impl RestStatus {
+    /// `converged`, `max_time`, `wall_time` or `failed`.
+    pub fn name(self) -> &'static str {
+        match self {
+            RestStatus::Converged => "converged",
+            RestStatus::MaxTime => "max_time",
+            RestStatus::WallTime => "wall_time",
+            RestStatus::Failed => "failed",
+        }
+    }
+}
+
+/// The running state of the limits.
+pub(crate) struct Budget<'a, const W: usize> {
+    max_time: f64,
+    #[cfg(not(target_arch = "wasm32"))]
+    deadline: Option<std::time::Instant>,
+    cancel: Option<&'a dyn Fn() -> bool>,
+    /// per lane: the accepted pseudo-time
+    time: [f64; W],
+    /// per lane: the limit that stopped it
+    hit: [Option<RestStatus>; W],
+    cancelled: bool,
+}
+
+impl<'a, const W: usize> Budget<'a, W> {
+    /// No limits.
+    pub(crate) fn none() -> Self {
+        Budget {
+            max_time: f64::INFINITY,
+            #[cfg(not(target_arch = "wasm32"))]
+            deadline: None,
+            cancel: None,
+            time: [0.0; W],
+            hit: [None; W],
+            cancelled: false,
+        }
+    }
+
+    fn new(l: &RestLimits<'a>) -> Result<Self, CoreError> {
+        let mut b = Self::none();
+        if let Some(t) = l.max_time {
+            if !(t > 0.0) {
+                return Err(CoreError::Input(format!("max_time must be > 0, got {t}")));
+            }
+            b.max_time = t;
+        }
+        if let Some(s) = l.wall_time {
+            if !(s > 0.0) {
+                return Err(CoreError::Input(format!("wall_time must be > 0, got {s}")));
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                // a time beyond the clock's range is no limit
+                b.deadline = std::time::Duration::try_from_secs_f64(s).ok().and_then(|d| std::time::Instant::now().checked_add(d));
+            }
+            #[cfg(target_arch = "wasm32")]
+            return Err(CoreError::unsupported("wall_time on wasm32", ""));
+        }
+        b.cancel = l.cancel;
+        Ok(b)
+    }
+
+    fn wall_expired(&self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.deadline.is_some_and(|d| std::time::Instant::now() >= d)
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            false
+        }
+    }
+
+    fn check_cancel(&mut self) -> bool {
+        self.cancelled = self.cancelled || self.cancel.is_some_and(|f| f());
+        self.cancelled
+    }
+
+    /// Lanes not `done` that a limit stops now: marked done, the limit recorded.
+    fn stop(&mut self, done: &mut [bool; W]) {
+        if done.iter().all(|&d| d) {
+            return;
+        }
+        let cancelled = self.check_cancel();
+        let wall = self.wall_expired();
+        for q in 0..W {
+            if done[q] {
+                continue;
+            }
+            if cancelled {
+                done[q] = true;
+            } else if self.time[q] >= self.max_time {
+                done[q] = true;
+                self.hit[q].get_or_insert(RestStatus::MaxTime);
+            } else if wall {
+                done[q] = true;
+                self.hit[q].get_or_insert(RestStatus::WallTime);
+            }
+        }
+    }
+}
+
+/// A rest state computed on its own ([`Compiled::steady_state_at`]), per lane.
+#[derive(Debug, Clone)]
+pub struct RestOutcome<const W: usize> {
+    /// the states where the search ended (clamped at 0), accepted or not (`info.accepted`)
+    pub y: Vec<[f64; W]>,
+    /// the acceptance record
+    pub info: SteadyInfo<W>,
+    /// how the search ended
+    pub status: [RestStatus; W],
+    /// the accepted pseudo-time of the search
+    pub time: [f64; W],
+    /// `RestLimits::cancel` stopped the search: the other fields are not a result
+    pub cancelled: bool,
+}
+
+/// The rates, the smallest state and the stability at one point ([`Compiled::rest_report`]).
+#[derive(Debug, Clone)]
+pub struct RestReport<const W: usize> {
+    /// max |dy/dt| over the states
+    pub max_abs_rate: [f64; W],
+    /// the smallest state
+    pub min_state: [f64; W],
+    /// largest real part of the eigenvalues of the conservation-reduced Jacobian; None: not checked
+    pub max_real_eigenvalue: [Option<f64>; W],
+    /// conservation laws of the model
+    pub conservation_laws: usize,
+    /// why the stability was not checked (a block above [`EIGEN_MAX_STATES`] states, or no eigenvalues)
+    pub skipped: [Option<String>; W],
+}
+
 /// Record of a rest-state computation, per lane; see the module documentation.
 #[derive(Debug, Clone)]
 pub struct SteadyInfo<const W: usize> {
@@ -142,7 +304,14 @@ impl Compiled {
     ///
     /// `neutral`: a pre-equilibration, whose eigenvalue check leaves out neutral states ([`Compiled::neutral_state`])
     /// judged from the states on entry.
-    pub(crate) fn rest_state<const W: usize>(&self, w: &mut Work<W>, t_hold: f64, tol: f64, neutral: bool) -> SteadyInfo<W> {
+    pub(crate) fn rest_state<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        t_hold: f64,
+        tol: f64,
+        neutral: bool,
+        budget: &mut Budget<'_, W>,
+    ) -> SteadyInfo<W> {
         let start = neutral.then(|| w.y.clone());
         let t_save = w.r[0];
         w.r[0] = [t_hold; W];
@@ -207,6 +376,7 @@ impl Compiled {
                         }
                     }
                 }
+                budget.stop(&mut done);
                 if done.iter().all(|&d| d) || it >= MAX_ITER {
                     break;
                 }
@@ -283,6 +453,7 @@ impl Compiled {
                         h[q] *= 0.25;
                         stop = h[q] < 1e-14;
                     } else {
+                        budget.time[q] += h[q];
                         // switched evolution relaxation, at least doubling h after an accepted step
                         let ratio = if m > 0.0 { fnorm[q] / m } else { 10.0 };
                         h[q] = (h[q] * ratio.clamp(2.0, 10.0)).min(H_MAX);
@@ -351,6 +522,7 @@ impl Compiled {
                             w.r[blk.sreg[i] as usize][q] = y1;
                         }
                         if finite && !negative && err <= 1.0 {
+                            budget.time[q] += hi[q];
                             hi[q] *= (0.9 / err.max(1e-12).sqrt()).clamp(0.2, 5.0);
                         } else {
                             restore[q] = true;
@@ -381,7 +553,7 @@ impl Compiled {
                 );
             }
             // stability of the block (exact Jacobian at the final point; conservation-reduced)
-            if n > EIGEN_MAX_STATES {
+            if n > EIGEN_MAX_STATES || budget.wall_expired() {
                 checked = false;
             } else {
                 lanes::run::<W>(&blk.inner_jac, &mut w.r);
@@ -399,6 +571,113 @@ impl Compiled {
             lanes::run::<W>(&blk.post, &mut w.r);
         }
         self.accept(w, tol, eig, checked, bad, iters, t_save, scale)
+    }
+
+    /// The rest state from a guess, with limits: time held at `t0`, the states starting at `guess` (`None`: the
+    /// model's initial values and initial assignments), the initial assignments that set constants evaluated from
+    /// them and settled as at a steady-state start; accepted at `tol` by the module's rule. Whether the model has a
+    /// `steady_state` start of its own does not matter. Per lane; a lane that is not accepted is reported, not an
+    /// error. Errors: wrong sizes, `tol` or limits not above 0.
+    pub fn steady_state_at<const W: usize>(
+        &self,
+        consts: Option<&[[f64; W]]>,
+        t0: f64,
+        guess: Option<&[[f64; W]]>,
+        tol: f64,
+        limits: &RestLimits<'_>,
+    ) -> Result<RestOutcome<W>, CoreError> {
+        if !(tol > 0.0) {
+            return Err(CoreError::Input(format!("tol must be > 0, got {tol}")));
+        }
+        let mut budget = Budget::<W>::new(limits)?;
+        let mut w = self.take_work::<W>();
+        self.start(&mut w, consts, t0)?;
+        if let Some(g) = guess {
+            if g.len() != self.n_states() {
+                return Err(CoreError::Input(format!("{} states given, the model has {}", g.len(), self.n_states())));
+            }
+            for (i, &reg) in self.state_regs.iter().enumerate() {
+                w.y[i] = g[i];
+                w.r[reg as usize] = g[i];
+            }
+            lanes::run::<W>(&self.rest_ia_tape, &mut w.r);
+            self.refresh(&mut w);
+        }
+        let info = self.rest_state_settled(&mut w, t0, tol, t0, RestSettle::default(), &mut budget);
+        let status = std::array::from_fn(|q| {
+            if info.rate_ok[q] {
+                RestStatus::Converged
+            } else {
+                budget.hit[q].unwrap_or(RestStatus::Failed)
+            }
+        });
+        let y = self.state_regs.iter().map(|&r| w.r[r as usize]).collect();
+        Ok(RestOutcome { y, info, status, time: budget.time, cancelled: budget.cancelled })
+    }
+
+    /// How close `y` is to rest at time `t`: the largest rate, the smallest state and the largest real part of the
+    /// eigenvalues (exact block Jacobians, conservation-reduced). The initial assignments that set constants are
+    /// evaluated from `y` (at `t0`), as the rest search's acceptance evaluates them.
+    pub fn rest_report<const W: usize>(
+        &self,
+        consts: Option<&[[f64; W]]>,
+        t0: f64,
+        t: f64,
+        y: &[[f64; W]],
+    ) -> Result<RestReport<W>, CoreError> {
+        if y.len() != self.n_states() {
+            return Err(CoreError::Input(format!("{} states given, the model has {}", y.len(), self.n_states())));
+        }
+        let mut w = self.take_work::<W>();
+        self.start(&mut w, consts, t0)?;
+        for (i, &reg) in self.state_regs.iter().enumerate() {
+            w.y[i] = y[i];
+            w.r[reg as usize] = y[i];
+        }
+        lanes::run::<W>(&self.rest_ia_tape, &mut w.r);
+        lanes::run::<W>(&self.const_tape, &mut w.r);
+        w.r[0] = [t; W];
+        lanes::run::<W>(&self.time_tape, &mut w.r);
+        let mut out = RestReport {
+            max_abs_rate: [0.0; W],
+            min_state: [f64::INFINITY; W],
+            max_real_eigenvalue: [Some(f64::NEG_INFINITY); W],
+            conservation_laws: 0,
+            skipped: std::array::from_fn(|_| None),
+        };
+        for (bi, blk) in self.blocks.iter().enumerate() {
+            let n = blk.states.len();
+            out.conservation_laws += n - blk.range_rank;
+            lanes::run::<W>(&blk.inner_jac, &mut w.r);
+            lanes::run::<W>(&blk.inner_val, &mut w.r);
+            for q in 0..W {
+                for k in 0..n {
+                    let f = w.r[blk.freg[k] as usize][q].abs();
+                    out.max_abs_rate[q] = if f.is_nan() { f64::INFINITY } else { out.max_abs_rate[q].max(f) };
+                }
+                if n > EIGEN_MAX_STATES {
+                    out.skipped[q] = Some(format!("{n} states in a block > {EIGEN_MAX_STATES}"));
+                    continue;
+                }
+                match self.block_max_real_eig::<W>(&w, bi, q, None) {
+                    Some(l) => out.max_real_eigenvalue[q] = out.max_real_eigenvalue[q].map(|m| m.max(l)),
+                    None => out.skipped[q] = Some(format!("block {bi}: eigenvalues not computed")),
+                }
+            }
+            lanes::run::<W>(&blk.post, &mut w.r);
+        }
+        for q in 0..W {
+            for v in y {
+                out.min_state[q] = out.min_state[q].min(v[q]);
+            }
+            if y.is_empty() {
+                out.min_state[q] = 0.0;
+            }
+            if out.skipped[q].is_some() {
+                out.max_real_eigenvalue[q] = None;
+            }
+        }
+        Ok(out)
     }
 
     /// Adds `sum_j |J_ij| |y_j|` of block `bi` (its Jacobian registers evaluated at the current states) to `scale`,
@@ -515,7 +794,7 @@ impl Compiled {
 
     /// The acceptance of `rest_state` at the current states, which do not move: residual, smallest state and
     /// stability (the eigenvalues block by block), time held at `t_hold`.
-    fn rest_check<const W: usize>(&self, w: &mut Work<W>, t_hold: f64, tol: f64) -> SteadyInfo<W> {
+    fn rest_check<const W: usize>(&self, w: &mut Work<W>, t_hold: f64, tol: f64, budget: &Budget<'_, W>) -> SteadyInfo<W> {
         let t_save = w.r[0];
         w.r[0] = [t_hold; W];
         lanes::run::<W>(&self.time_tape, &mut w.r);
@@ -524,7 +803,7 @@ impl Compiled {
         let mut bad: Vec<Option<String>> = vec![None; W];
         let mut scale = vec![[0.0f64; W]; self.n_states()];
         for (bi, blk) in self.blocks.iter().enumerate() {
-            if blk.states.len() > EIGEN_MAX_STATES {
+            if blk.states.len() > EIGEN_MAX_STATES || budget.wall_expired() {
                 checked = false;
             } else {
                 lanes::run::<W>(&blk.inner_jac, &mut w.r);
@@ -565,11 +844,12 @@ impl Compiled {
         tol: f64,
         t0: f64,
         settle: RestSettle,
+        budget: &mut Budget<'_, W>,
     ) -> SteadyInfo<W> {
         // one value: the match stops compiling when another is added
         let RestSettle::Newton = settle;
         if self.rest_ia_tape.is_empty() {
-            return self.rest_state(w, t_hold, tol, false);
+            return self.rest_state(w, t_hold, tol, false, budget);
         }
         let debug = std::env::var_os("PKTCORE_DEBUG_STEADY").is_some();
         let ns = self.n_states();
@@ -621,7 +901,10 @@ impl Compiled {
                     }
                 }
             }
-            let info = self.rest_state(w, t_hold, tol, false);
+            let info = self.rest_state(w, t_hold, tol, false, budget);
+            if budget.cancelled {
+                return info;
+            }
             iters += info.iterations;
             // the lanes whose next round may start elsewhere than at this round's rest state
             let mut open = [false; W];
@@ -678,7 +961,10 @@ impl Compiled {
             if frozen.iter().all(|&f| f) {
                 break;
             }
-            self.next_start(w, &mut fast, &y_prev, open, back, t_hold, tol, t0);
+            // past the wall time no further Newton start (the rounds that follow do no iterations)
+            if !budget.wall_expired() {
+                self.next_start(w, &mut fast, &y_prev, open, back, t_hold, tol, t0, budget);
+            }
         }
         // every lane at the round it settled; the constants of its own initial assignments; accepted there (as
         // PhosKinTime checks the accepted state at its own initial assignments)
@@ -692,7 +978,7 @@ impl Compiled {
         lanes::run::<W>(&self.const_tape, &mut w.r);
         w.r[0] = t_save;
         self.refresh(w);
-        let mut o = self.rest_check(w, t_hold, tol);
+        let mut o = self.rest_check(w, t_hold, tol, budget);
         o.iterations = iters;
         for q in 0..W {
             if let Some(why) = failed[q].take() {
@@ -719,6 +1005,7 @@ impl Compiled {
         t_hold: f64,
         tol: f64,
         t0: f64,
+        budget: &mut Budget<'_, W>,
     ) {
         let ns = self.n_states();
         let g = w.y.clone();
@@ -742,7 +1029,7 @@ impl Compiled {
             newton[q] = open[q] && lane.rejections < NEWTON_REJECTIONS;
         }
         if newton.iter().any(|&n| n) {
-            let y = self.rest_newton(w, &g, newton, t_hold, tol, t0);
+            let y = self.rest_newton(w, &g, newton, t_hold, tol, t0, budget);
             for q in 0..W {
                 if newton[q] && (0..ns).any(|i| y[i][q] != g[i][q]) {
                     for (v, y) in next.iter_mut().zip(&y) {
@@ -774,6 +1061,7 @@ impl Compiled {
         t_hold: f64,
         tol: f64,
         t0: f64,
+        budget: &mut Budget<'_, W>,
     ) -> Vec<[f64; W]> {
         let debug = std::env::var_os("PKTCORE_DEBUG_STEADY").is_some();
         let mut y = g.to_vec();
@@ -787,6 +1075,9 @@ impl Compiled {
         let mut done: [bool; W] = std::array::from_fn(|q| !run[q] || !ok[q] || !norm(&d, &y, q).is_finite());
         let mut lambda = [1.0f64; W];
         for it in 0..NEWTON_TRIALS {
+            if budget.wall_expired() || budget.check_cancel() {
+                break;
+            }
             for q in 0..W {
                 if !done[q] && d.iter().zip(&y).all(|(d, y)| d[q].abs() <= 1e-4 * tol + 1e-12 * y[q].abs()) {
                     for (y, d) in y.iter_mut().zip(&d) {
