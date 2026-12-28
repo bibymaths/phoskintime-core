@@ -5,8 +5,9 @@
 //! - an AVX2 + FMA version (`__m256d`, x86-64, used when `is_x86_feature_detected!` finds both);
 //! - a portable version over `[f64; 4]` that follows the same order. `FUSED = true` makes it use `f64::mul_add`
 //!   where the AVX2 version uses a fused multiply-add, and it then reproduces the AVX2 kernel bit for bit
-//!   (`tests/kernels.rs` checks this); the build uses `FUSED = false` (a multiply and an add, two roundings), which
-//!   is fast on every target, wasm32 included, and differs from the AVX2 result by the FMA's rounding only.
+//!   (`tests/kernels.rs` checks this). The build uses `FUSED = true`: an FMA is correctly rounded, so the software
+//!   `fma` of a target without the instruction (wasm32) gives the hardware's bits (owner decision 2026-12-28, the same
+//!   bits on every target, ACCEPTANCE B9). `FUSED = false` is for comparisons only.
 //!
 //! The canonical dot product of `a` and `b` (length `L`, `L4 = 4 * (L / 4)`): four partial sums, the `l`-th over the
 //! elements `i < L4` with `i % 4 == l`, each accumulated in increasing `i` (`acc = fma(a[i], b[i], acc)`), combined as
@@ -277,7 +278,7 @@ pub fn dot(a: &[f64], b: &[f64]) -> f64 {
         // SAFETY: AVX2 and FMA were detected at run time
         return unsafe { avx2::dot(a, b) };
     }
-    portable::dot::<false>(a, b)
+    portable::dot::<true>(a, b)
 }
 
 /// Four dot products `v · c_q` (each `c_q` at least as long as `v`), equal to four calls of [`dot`].
@@ -289,7 +290,7 @@ pub fn dot4(v: &[f64], c: [&[f64]; 4]) -> [f64; 4] {
         // SAFETY: AVX2 and FMA were detected at run time; lengths checked above
         return unsafe { avx2::dot4(v, c) };
     }
-    portable::dot4::<false>(v, [&c[0][..v.len()], &c[1][..v.len()], &c[2][..v.len()], &c[3][..v.len()]])
+    portable::dot4::<true>(v, [&c[0][..v.len()], &c[1][..v.len()], &c[2][..v.len()], &c[3][..v.len()]])
 }
 
 /// `y += alpha x` (the shorter length).
@@ -301,7 +302,7 @@ pub fn axpy(alpha: f64, x: &[f64], y: &mut [f64]) {
         unsafe { avx2::axpy(alpha, x, y) };
         return;
     }
-    portable::axpy::<false>(alpha, x, y)
+    portable::axpy::<true>(alpha, x, y)
 }
 
 /// `c_q += alpha_q v` for four columns (each at least as long as `v`), equal to four calls of [`axpy`].
@@ -314,7 +315,7 @@ pub fn axpy4(alpha: [f64; 4], v: &[f64], c: [&mut [f64]; 4]) {
         unsafe { avx2::axpy4(alpha, v, c) };
         return;
     }
-    portable::axpy4::<false>(alpha, v, c)
+    portable::axpy4::<true>(alpha, v, c)
 }
 
 /// Plane rotation of two vectors: `(x, y) <- (c x + s y, c y - s x)` (the shorter length).
@@ -326,7 +327,7 @@ pub fn rot(c: f64, s: f64, x: &mut [f64], y: &mut [f64]) {
         unsafe { avx2::rot(c, s, x, y) };
         return;
     }
-    portable::rot::<false>(c, s, x, y)
+    portable::rot::<true>(c, s, x, y)
 }
 
 /// `x *= alpha` (one rounding per element in every build).

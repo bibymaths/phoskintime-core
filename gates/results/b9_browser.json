@@ -1,17 +1,17 @@
 {
  "gate": "ACCEPTANCE B9: browser engine",
  "command": "python gates/b9_browser.py --draws <G1 work dir> --conformance <jobs dir> --wheel <wheel> --pkg <pkg dir> --problem <G3 problem.json>",
- "status": "fail",
+ "status": "pass",
  "verdicts": {
-  "E1_wasm_equals_native_bits": "fail",
+  "E1_wasm_equals_native_bits": "pass",
   "E2_E3_workers_chunks": "pass",
   "E4_cancel_progress": "pass",
   "E5_isolation": "pass",
   "E6_wheel_coi_playwright": "pass",
-  "E7_fit_equals_native_bits": "fail",
+  "E7_fit_equals_native_bits": "pass",
   "N_g1_rule_against_native": "pass"
  },
- "git_head": "b3f141a3a94ae0eb8d2294fb9309a1b4b108eab2",
+ "git_head": "6411d04985e2318e419932099281215c102c42e1",
  "tracked_changes": false,
  "node": "v22.22.1",
  "browsers": {
@@ -20,12 +20,12 @@
  },
  "wasm": {
   "simd128": {
-   "sha256": "c4f45c423a3285c68bfa6a4d46f8a27ab7b530093f59a78a1e3319d9619121a5",
-   "bytes": 7786926
+   "sha256": "24d3c6abaa4bce0d4e69f1fe824d487fb20f1548abe90d99d21d31f3dd2bdb3d",
+   "bytes": 7654420
   },
   "scalar": {
-   "sha256": "06a3709544a5b59f0dff6682dc457be106a94099107cdba69f057b644696f758",
-   "bytes": 7974875
+   "sha256": "bfcf837958d0eeaaf33ef89850305a4703b181aa3fcc22a213f3751a5ae5f027",
+   "bytes": 7848303
   }
  },
  "counts": {
@@ -38,7 +38,7 @@
   "scan_differ": 0,
   "scan_runs_with_failed_sample": 78,
   "steady_runs": 624,
-  "steady_differ": 24,
+  "steady_differ": 0,
   "steady_not_accepted": 24,
   "workers_chunk_runs": 1440,
   "workers_chunk_differ": 0,
@@ -24581,14 +24581,14 @@
   }
  ],
  "part_seconds": {
-  "simulate": 1962.4,
-  "scan_steady": 663.7,
-  "workers": 2465.8,
-  "cancel": 331.9,
-  "isolation": 26.6,
+  "simulate": 2199.2,
+  "scan_steady": 887.5,
+  "workers": 2515.3,
+  "cancel": 330.0,
+  "isolation": 16.0,
   "wheel": 0.3,
-  "fit": 133.2,
-  "speed": 1594.6
+  "fit": 143.7,
+  "speed": 1591.5
  },
  "scan": [
   {
@@ -28487,10 +28487,7 @@
    "name": "kinase_complex/default",
    "accepted": true,
    "status": "converged",
-   "differs": [
-    "y",
-    "max_abs_rate"
-   ]
+   "differs": []
   },
   {
    "driver": "node",
@@ -28498,10 +28495,7 @@
    "name": "kinase_complex/default",
    "accepted": true,
    "status": "converged",
-   "differs": [
-    "y",
-    "max_abs_rate"
-   ]
+   "differs": []
   },
   {
    "driver": "node",
@@ -28509,10 +28503,7 @@
    "name": "kinase_complex/perturbed0",
    "accepted": true,
    "status": "converged",
-   "differs": [
-    "y",
-    "max_abs_rate"
-   ]
+   "differs": []
   },
   {
    "driver": "node",
@@ -28520,10 +28511,7 @@
    "name": "kinase_complex/perturbed0",
    "accepted": true,
    "status": "converged",
-   "differs": [
-    "y",
-    "max_abs_rate"
-   ]
+   "differs": []
   },
   {
    "driver": "node",
@@ -28531,10 +28519,7 @@
    "name": "kinase_complex/perturbed1",
    "accepted": true,
    "status": "converged",
-   "differs": [
-    "y",
-    "max_abs_rate"
-   ]
+   "differs": []
   },
   {
    "driver": "node",
@@ -28542,10 +28527,7 @@
    "name": "kinase_complex/perturbed1",
    "accepted": true,
    "status": "converged",
-   "differs": [
-    "y",
-    "max_abs_rate"
-   ]
+   "differs": []
   },
   {
    "driver": "node",
@@ -28553,9 +28535,7 @@
    "name": "kinase_complex/guess",
    "accepted": true,
    "status": "converged",
-   "differs": [
-    "y"
-   ]
+   "differs": []
   },
   {
    "driver": "node",
@@ -28563,9 +28543,7 @@
    "name": "kinase_complex/guess",
    "accepted": true,
    "status": "converged",
-   "differs": [
-    "y"
-   ]
+   "differs": []
   },
   {
    "driver": "node",
@@ -30173,10 +30151,7 @@
    "name": "kinase_complex/default",
    "accepted": true,
    "status": "converged",
-   "differs": [
-    "y",
-    "max_abs_rate"
-   ]
+   "differs": []
   },
   {
    "driver": "chromium",
@@ -30184,10 +30159,7 @@
    "name": "kinase_complex/default",
    "accepted": true,
    "status": "converged",
-   "differs": [
-    "y",
-    "max_abs_rate"
-   ]
+   "differs": []
   },
   {
    "driver": "chromium",
@@ -30195,10 +30167,7 @@
    "name": "kinase_complex/perturbed0",
    "accepted": true,
    "status": "converged",
-   "differs": [
-    "y",
-    "max_abs_rate"
-   ]
+   "differs": []
   },
   {
    "driver": "chromium",
@@ -30206,10 +30175,7 @@
    "name": "kinase_complex/perturbed0",
    "accepted": true,
    "status": "converged",
-   "differs": [
-    "y",
-    "max_abs_rate"
-   ]
+   "differs": []
   },
   {
    "driver": "chromium",
@@ -30217,10 +30183,7 @@
    "name": "kinase_complex/perturbed1",
    "accepted": true,
    "status": "converged",
-   "differs": [
-    "y",
-    "max_abs_rate"
-   ]
+   "differs": []
   },
   {
    "driver": "chromium",
@@ -30228,10 +30191,7 @@
    "name": "kinase_complex/perturbed1",
    "accepted": true,
    "status": "converged",
-   "differs": [
-    "y",
-    "max_abs_rate"
-   ]
+   "differs": []
   },
   {
    "driver": "chromium",
@@ -30239,9 +30199,7 @@
    "name": "kinase_complex/guess",
    "accepted": true,
    "status": "converged",
-   "differs": [
-    "y"
-   ]
+   "differs": []
   },
   {
    "driver": "chromium",
@@ -30249,9 +30207,7 @@
    "name": "kinase_complex/guess",
    "accepted": true,
    "status": "converged",
-   "differs": [
-    "y"
-   ]
+   "differs": []
   },
   {
    "driver": "chromium",
@@ -31859,10 +31815,7 @@
    "name": "kinase_complex/default",
    "accepted": true,
    "status": "converged",
-   "differs": [
-    "y",
-    "max_abs_rate"
-   ]
+   "differs": []
   },
   {
    "driver": "firefox",
@@ -31870,10 +31823,7 @@
    "name": "kinase_complex/default",
    "accepted": true,
    "status": "converged",
-   "differs": [
-    "y",
-    "max_abs_rate"
-   ]
+   "differs": []
   },
   {
    "driver": "firefox",
@@ -31881,10 +31831,7 @@
    "name": "kinase_complex/perturbed0",
    "accepted": true,
    "status": "converged",
-   "differs": [
-    "y",
-    "max_abs_rate"
-   ]
+   "differs": []
   },
   {
    "driver": "firefox",
@@ -31892,10 +31839,7 @@
    "name": "kinase_complex/perturbed0",
    "accepted": true,
    "status": "converged",
-   "differs": [
-    "y",
-    "max_abs_rate"
-   ]
+   "differs": []
   },
   {
    "driver": "firefox",
@@ -31903,10 +31847,7 @@
    "name": "kinase_complex/perturbed1",
    "accepted": true,
    "status": "converged",
-   "differs": [
-    "y",
-    "max_abs_rate"
-   ]
+   "differs": []
   },
   {
    "driver": "firefox",
@@ -31914,10 +31855,7 @@
    "name": "kinase_complex/perturbed1",
    "accepted": true,
    "status": "converged",
-   "differs": [
-    "y",
-    "max_abs_rate"
-   ]
+   "differs": []
   },
   {
    "driver": "firefox",
@@ -31925,9 +31863,7 @@
    "name": "kinase_complex/guess",
    "accepted": true,
    "status": "converged",
-   "differs": [
-    "y"
-   ]
+   "differs": []
   },
   {
    "driver": "firefox",
@@ -31935,9 +31871,7 @@
    "name": "kinase_complex/guess",
    "accepted": true,
    "status": "converged",
-   "differs": [
-    "y"
-   ]
+   "differs": []
   },
   {
    "driver": "firefox",
@@ -48814,7 +48748,7 @@
       "sharedArrayBuffer": true
      },
      "simd128": {
-      "pool_size": 16,
+      "pool_size": 15,
       "inline": false,
       "capabilities": {
        "simd": true,
@@ -48826,7 +48760,7 @@
       "differs": []
      },
      "scalar": {
-      "pool_size": 16,
+      "pool_size": 15,
       "inline": false,
       "capabilities": {
        "simd": true,
@@ -48893,7 +48827,7 @@
       "sharedArrayBuffer": true
      },
      "simd128": {
-      "pool_size": 16,
+      "pool_size": 15,
       "inline": false,
       "capabilities": {
        "simd": true,
@@ -48905,7 +48839,7 @@
       "differs": []
      },
      "scalar": {
-      "pool_size": 16,
+      "pool_size": 15,
       "inline": false,
       "capabilities": {
        "simd": true,
@@ -49050,7 +48984,7 @@
  },
  "wheel": {
   "file": "phoskintime_core-0.1.0-cp311-abi3-manylinux_2_39_x86_64.whl",
-  "sha256": "94742bbb00878f1622863b13be6e609df3e00e0dbfaa8f7864cab62622eb7f06",
+  "sha256": "cf8cd38e0532f96e7df23891c49f5e8a8ebe7a1d496d8882bfdf8f8b5f718846",
   "missing": [],
   "differs": [],
   "forbidden": [],
@@ -49093,16 +49027,13 @@
     "progress": true,
     "cancel": null,
     "same_after_cancel": null,
-    "ms": 20910.3,
+    "ms": 23077.8,
     "n_x": 132,
     "starts": 9,
-    "bit_equal": 0,
-    "differs": {
-     "x": 9,
-     "costs": 9
-    },
-    "max_rel_x": 6.910298427423277e-11,
-    "max_rel_cost": 7.516255869988825e-15
+    "bit_equal": 9,
+    "differs": {},
+    "max_rel_x": 0.0,
+    "max_rel_cost": 0.0
    },
    {
     "driver": "node",
@@ -49111,16 +49042,13 @@
     "progress": true,
     "cancel": true,
     "same_after_cancel": true,
-    "ms": 6850.1,
+    "ms": 7405.6,
     "n_x": 132,
     "starts": 9,
-    "bit_equal": 0,
-    "differs": {
-     "x": 9,
-     "costs": 9
-    },
-    "max_rel_x": 6.910298427423277e-11,
-    "max_rel_cost": 7.516255869988825e-15
+    "bit_equal": 9,
+    "differs": {},
+    "max_rel_x": 0.0,
+    "max_rel_cost": 0.0
    },
    {
     "driver": "node",
@@ -49129,16 +49057,13 @@
     "progress": true,
     "cancel": null,
     "same_after_cancel": null,
-    "ms": 24044.1,
+    "ms": 25682.3,
     "n_x": 132,
     "starts": 9,
-    "bit_equal": 0,
-    "differs": {
-     "x": 9,
-     "costs": 9
-    },
-    "max_rel_x": 6.910298427423277e-11,
-    "max_rel_cost": 7.516255869988825e-15
+    "bit_equal": 9,
+    "differs": {},
+    "max_rel_x": 0.0,
+    "max_rel_cost": 0.0
    },
    {
     "driver": "node",
@@ -49147,16 +49072,13 @@
     "progress": true,
     "cancel": true,
     "same_after_cancel": true,
-    "ms": 7739.1,
+    "ms": 8406.9,
     "n_x": 132,
     "starts": 9,
-    "bit_equal": 0,
-    "differs": {
-     "x": 9,
-     "costs": 9
-    },
-    "max_rel_x": 6.910298427423277e-11,
-    "max_rel_cost": 7.516255869988825e-15
+    "bit_equal": 9,
+    "differs": {},
+    "max_rel_x": 0.0,
+    "max_rel_cost": 0.0
    },
    {
     "driver": "chromium",
@@ -49165,16 +49087,13 @@
     "progress": true,
     "cancel": true,
     "same_after_cancel": true,
-    "ms": 6629.4,
+    "ms": 6985.8,
     "n_x": 132,
     "starts": 9,
-    "bit_equal": 0,
-    "differs": {
-     "x": 9,
-     "costs": 9
-    },
-    "max_rel_x": 6.910298427423277e-11,
-    "max_rel_cost": 7.516255869988825e-15
+    "bit_equal": 9,
+    "differs": {},
+    "max_rel_x": 0.0,
+    "max_rel_cost": 0.0
    },
    {
     "driver": "chromium",
@@ -49183,16 +49102,13 @@
     "progress": true,
     "cancel": true,
     "same_after_cancel": true,
-    "ms": 7418.8,
+    "ms": 7909.7,
     "n_x": 132,
     "starts": 9,
-    "bit_equal": 0,
-    "differs": {
-     "x": 9,
-     "costs": 9
-    },
-    "max_rel_x": 6.910298427423277e-11,
-    "max_rel_cost": 7.516255869988825e-15
+    "bit_equal": 9,
+    "differs": {},
+    "max_rel_x": 0.0,
+    "max_rel_cost": 0.0
    },
    {
     "driver": "firefox",
@@ -49201,16 +49117,13 @@
     "progress": true,
     "cancel": true,
     "same_after_cancel": true,
-    "ms": 7849.1,
+    "ms": 8552.0,
     "n_x": 132,
     "starts": 9,
-    "bit_equal": 0,
-    "differs": {
-     "x": 9,
-     "costs": 9
-    },
-    "max_rel_x": 6.910298427423277e-11,
-    "max_rel_cost": 7.516255869988825e-15
+    "bit_equal": 9,
+    "differs": {},
+    "max_rel_x": 0.0,
+    "max_rel_cost": 0.0
    }
   ]
  },
@@ -49221,30 +49134,30 @@
   "step_control": "default (shared)",
   "rounds": 3,
   "median_ms": {
-   "native threads 1": 24877.7,
-   "native threads 2": 12376.3,
-   "native threads 4": 6204.2,
-   "native threads 8": 3133.6,
-   "node simd128 workers 1": 39314.0,
-   "node simd128 workers 2": 19708.3,
-   "node simd128 workers 4": 9843.3,
-   "node simd128 workers 8": 4983.3,
-   "node scalar workers 1": 44407.8,
-   "chromium simd128 workers 1": 35482.8,
-   "chromium simd128 workers 2": 17737.0,
-   "chromium simd128 workers 4": 9203.7,
-   "chromium simd128 workers 8": 4606.1,
-   "chromium scalar workers 1": 40256.5,
-   "firefox simd128 workers 1": 45996.8,
-   "firefox simd128 workers 2": 23000.3,
-   "firefox simd128 workers 4": 11819.2,
-   "firefox simd128 workers 8": 5868.1,
-   "firefox scalar workers 1": 49439.2
+   "native threads 1": 24841.9,
+   "native threads 2": 12744.8,
+   "native threads 4": 6329.1,
+   "native threads 8": 3194.6,
+   "node simd128 workers 1": 39115.5,
+   "node simd128 workers 2": 18791.8,
+   "node simd128 workers 4": 9738.1,
+   "node simd128 workers 8": 4943.7,
+   "node scalar workers 1": 44452.8,
+   "chromium simd128 workers 1": 34177.0,
+   "chromium simd128 workers 2": 17253.9,
+   "chromium simd128 workers 4": 9020.3,
+   "chromium simd128 workers 8": 4569.7,
+   "chromium scalar workers 1": 39570.7,
+   "firefox simd128 workers 1": 45032.9,
+   "firefox simd128 workers 2": 22700.9,
+   "firefox simd128 workers 4": 11696.0,
+   "firefox simd128 workers 8": 5896.8,
+   "firefox scalar workers 1": 48921.2
   },
   "loadavg": [
-   1.49462890625,
-   4.064453125,
-   3.5537109375
+   2.53173828125,
+   3.97509765625,
+   4.666015625
   ]
  }
 }

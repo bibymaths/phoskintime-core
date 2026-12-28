@@ -58,7 +58,6 @@ fn errors(a: &[f64], b: usize, s: &Svd) -> (f64, f64) {
 
 #[test]
 fn every_size_and_batch_fill_bit_for_bit() {
-    let fused = pkt_trf::kernels::has_avx2_fma();
     println!("kernels: {}", pkt_trf::kernels::isa_name());
     let mut r = Rng(11);
     let (mut worst_col, mut worst_orth, mut sweeps, mut batches) = (0.0f64, 0.0f64, 0u32, 0);
@@ -72,7 +71,7 @@ fn every_size_and_batch_fill_bit_for_bit() {
             let mut refs: Vec<&[f64]> = mats[..count].iter().map(|m| &m[..]).collect();
             refs.rotate_right(b % count);
             let batch = svd_batch(&refs, None);
-            let portable = svd_batch(&refs, Some(fused));
+            let portable = svd_batch(&refs, Some(true));
             for (l, m) in refs.iter().enumerate() {
                 assert_eq!(bits(&batch[l]), bits(&portable[l]), "b {b} count {count} lane {l}: portable");
                 let alone = svd_batch(&[m], None);

@@ -6,9 +6,9 @@
 //! SciPy factors the augmented, scaled Jacobian `J_aug` with a dense SVD once per outer iteration and keeps
 //! `s`, `V` and `uf = Uᵀ f_aug` for the inner radius loop. Here ([`factor`]) the rows of `J_aug` are sorted into a
 //! staircase by their first nonzero column, a Householder QR runs over the staircase applying each reflector to
-//! `f_aug` as it is made (no `Q`, no `U`), and the `n x n` triangle `R` is decomposed with faer's SVD:
+//! `f_aug` as it is made (no `Q`, no `U`), and the `n x n` triangle `R` is decomposed with a Jacobi SVD of fixed order:
 //! `s`, `V = V_R`, `uf = U_Rᵀ (Qᵀ f_aug)[..n]`. The hot vector kernels ([`kernels`]) use AVX2 + FMA when the CPU
-//! has them, else a portable version (wasm32 included) with the same order of operations.
+//! has them, else a portable version (wasm32 included) with the same order of operations and the same bits.
 //!
 //! A block-angular `J` (blocks of local parameters linked by a few global ones, as in a fit whose proteins share a
 //! few parameters) is factored on its structure instead when [`Options::structure`] is [`Structure::Auto`] (the

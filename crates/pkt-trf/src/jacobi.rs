@@ -18,9 +18,8 @@
 //! `|ζ| > 1e150`), `c = 1 / √(1 + t²)`, `s = c t`; `a_p <- c a_p - s a_q`, `a_q <- s a_p + c a_q`, the same on `V`.
 //!
 //! The kernel follows [`crate::kernels`]' convention: an AVX2 + FMA version (one block per lane of an `__m256d`)
-//! when the CPU has both, and a portable version over `[f64; 4]` in the same order whose `FUSED = true` form uses
-//! `f64::mul_add` where the AVX2 version fuses and reproduces it bit for bit; the build's portable version
-//! (`FUSED = false`, wasm32 included) differs from it by the rounding of the fused operations only.
+//! when the CPU has both, and a portable version over `[f64; 4]` in the same order whose `FUSED = true` form (the one
+//! the build uses, wasm32 included) uses `f64::mul_add` where the AVX2 version fuses and reproduces it bit for bit.
 
 /// Matrices per batch (the `f64` lanes of an AVX2 register).
 pub const LANES: usize = 4;
@@ -182,7 +181,7 @@ mod avx2 {
 }
 
 /// [`portable::sweeps`] with the build's kernels: AVX2 + FMA when available (see [`crate::kernels`]), else the
-/// portable version without fused multiply-adds.
+/// portable version with `mul_add`; the same bits.
 pub fn sweeps(b: usize, a: &mut [f64], v: &mut [f64]) -> [u32; LANES] {
     assert!(a.len() >= b * b * LANES && v.len() >= b * b * LANES);
     #[cfg(target_arch = "x86_64")]
@@ -190,7 +189,7 @@ pub fn sweeps(b: usize, a: &mut [f64], v: &mut [f64]) -> [u32; LANES] {
         // SAFETY: AVX2 and FMA were detected at run time; lengths checked above
         return unsafe { avx2::sweeps(b, a.as_mut_ptr(), v.as_mut_ptr()) };
     }
-    portable::sweeps::<false>(b, a, v)
+    portable::sweeps::<true>(b, a, v)
 }
 
 /// The SVD of up to [`LANES`] square matrices.

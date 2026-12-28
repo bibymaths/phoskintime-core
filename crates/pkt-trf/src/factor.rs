@@ -17,7 +17,7 @@
 //!    `Qᵀ f_aug` is formed and `Q` is not. Reflector `k` spans rows `k .. e_k` only, where `e_k` is the end of the
 //!    rows that can be nonzero in column `k` (the staircase plus the fill of earlier reflectors), and it is applied
 //!    only to the columns whose possibly nonzero rows meet that range;
-//! 3. the SVD of the `k x n` triangle `R = U_R S V_Rᵀ` (faer), so `s = S`, `V = V_R`,
+//! 3. the SVD of the `k x n` triangle `R = U_R S V_Rᵀ` ([`pkt_linalg::svd`], fixed order), so `s = S`, `V = V_R`,
 //!    `uf = U_Rᵀ (Qᵀ f_aug)[..k]`.
 //!
 //! With [`Structure::Auto`] (or [`Structure::Forced`]) a block-angular `J_aug` is factored on its structure instead
@@ -33,8 +33,7 @@ use crate::block::{BlockFactor, Outcome};
 use crate::sparse::{SparseFactor, SparseOutcome};
 use crate::kernels;
 use crate::Structure;
-use faer::linalg::svd::{svd, svd_scratch, ComputeSvdVectors};
-use faer::{dyn_stack::MemBuffer, dyn_stack::MemStack, Mat, Par};
+use pkt_linalg::svd::jacobi_svd;
 
 /// Largest entry of `R` outside `SVD_MIN..=SVD_MAX` (`2^∓400`): `R` is rescaled for the SVD.
 const SVD_MIN: f64 = f64::from_bits((1023 - 400) << 52);
@@ -58,7 +57,8 @@ pub struct AugFactor {
     k: usize,
     // results
     s: Vec<f64>,
-    v: Mat<f64>,
+    /// `n x k` column-major
+    v: Vec<f64>,
     uf: Vec<f64>,
     /// `k x n`, row-major, upper trapezoidal
     r: Vec<f64>,
@@ -73,9 +73,11 @@ pub struct AugFactor {
     last: Vec<usize>,
     active: Vec<usize>,
     c: Vec<f64>,
-    u: Mat<f64>,
-    sd: faer::diag::Diag<f64>,
-    mem: MemBuffer,
+    /// the SVD's workspace: `R` column-major, its right singular vectors, their singular values and order
+    ua: Vec<f64>,
+    vv: Vec<f64>,
+    sd: Vec<f64>,
+    order: Vec<usize>,
     rows: usize,
     /// multiply-adds of the last QR (reflector applications), for benchmarks
     pub qr_flops: u64,
@@ -107,7 +109,7 @@ impl AugFactor {
             augmented,
             k,
             s: Vec::new(),
-            v: Mat::zeros(0, 0),
+            v: Vec::new(),
             uf: Vec::new(),
             r: Vec::new(),
             a: Vec::new(),
@@ -120,9 +122,10 @@ impl AugFactor {
             last: Vec::new(),
             active: Vec::new(),
             c: Vec::new(),
-            u: Mat::zeros(0, 0),
-            sd: faer::diag::Diag::zeros(0),
-            mem: MemBuffer::new(faer::dyn_stack::StackReq::empty()),
+            ua: Vec::new(),
+            vv: Vec::new(),
+            sd: Vec::new(),
+            order: Vec::new(),
             rows: 0,
             qr_flops: 0,
             structure,
@@ -147,9 +150,8 @@ impl AugFactor {
         self.dense_ready = true;
         let (m, n, k) = (self.m, self.n, self.k);
         let max_rows = m + if self.augmented { n } else { 0 };
-        self.mem = MemBuffer::new(svd_scratch::<f64>(k, n, ComputeSvdVectors::Thin, ComputeSvdVectors::Thin, Par::Seq, Default::default()));
         self.s = vec![0.0; k];
-        self.v = Mat::zeros(n, k);
+        self.v = vec![0.0; n * k];
         self.uf = vec![0.0; k];
         self.r = vec![0.0; k * n];
         self.a = vec![0.0; max_rows * n];
@@ -162,8 +164,10 @@ impl AugFactor {
         self.last = vec![0; n];
         self.active = Vec::with_capacity(n);
         self.c = vec![0.0; k];
-        self.u = Mat::zeros(k, k);
-        self.sd = faer::diag::Diag::zeros(k);
+        self.ua = vec![0.0; k * n];
+        self.vv = vec![0.0; n * n];
+        self.sd = vec![0.0; n];
+        self.order = (0..n).collect();
     }
 
     /// The structure choice.
@@ -210,7 +214,7 @@ impl AugFactor {
     }
     /// Column `i` of `V` (the right singular vector of `s[i]`).
     pub fn v_col(&self, i: usize) -> &[f64] {
-        self.v.col_as_slice(i)
+        &self.v[i * self.n..(i + 1) * self.n]
     }
     /// `Uᵀ f_aug`.
     pub fn uf(&self) -> &[f64] {
@@ -455,37 +459,89 @@ impl AugFactor {
             self.c[i] = if i < kmax { qtf[i] } else { 0.0 };
         }
 
-        // 5. SVD of R. faer's SVD squares entries without rescaling (unlike LAPACK's `gesdd`, which SciPy calls):
-        // far from 1 it fails to converge or returns wrong values, so such an R is scaled by a power of two
-        // (exact) and the singular values are scaled back
+        // 5. SVD of R: the one-sided Jacobi of pkt-linalg (the same bits on every target) on R's columns. It squares
+        // entries, so an R far from 1 is scaled by a power of two (exact) and the singular values are scaled back
         let mx = self.r.iter().fold(0.0f64, |a, v| a.max(v.abs()));
         let exp = if mx > 0.0 && mx.is_finite() && !(SVD_MIN..=SVD_MAX).contains(&mx) {
             (libm::log2(mx).floor() as i32).clamp(-1022, 1022)
         } else {
             0
         };
-        let scaled: Vec<f64>;
-        let entries = if exp == 0 {
-            &self.r
-        } else {
-            let down = 2f64.powi(-exp);
-            scaled = self.r.iter().map(|v| v * down).collect();
-            &scaled
-        };
-        let rm = faer::MatRef::from_row_major_slice(entries, kk, n);
-        let stack = MemStack::new(&mut self.mem);
-        svd(rm, self.sd.as_mut(), Some(self.u.as_mut()), Some(self.v.as_mut()), Par::Seq, stack, Default::default())
-            .map_err(|_| FactorError::NoConvergence)?;
-        let sc = self.sd.column_vector();
+        let down = 2f64.powi(-exp);
         let up = 2f64.powi(exp);
+        // the columns the Jacobi rotates: R's (`n` of length `kk = n`). A wide R (`kk < n`: no bounds and `m < n`)
+        // has `n - kk` dependent columns whose rounding noise would stay in the decomposition: there R^T = Q T by
+        // Householder (R's rows are R^T's columns), and the columns rotated are those of T^T
+        let wide = kk < n;
+        let cols = if wide { kk } else { n };
+        let (h, taus) = if wide { self.lq(down) } else { (Vec::new(), Vec::new()) };
         for i in 0..kk {
-            self.s[i] = sc[i] * up;
+            if wide {
+                for j in 0..kk {
+                    self.ua[j * kk + i] = if j <= i { h[i * n + j] } else { 0.0 };
+                }
+            } else {
+                for j in 0..n {
+                    self.ua[j * kk + i] = self.r[i * n + j] * down;
+                }
+            }
         }
+        let (ua, vv) = (&mut self.ua[..kk * cols], &mut self.vv[..cols * cols]);
+        if !jacobi_svd(kk, cols, ua, vv, kernels::dot, kernels::rot) {
+            return Err(FactorError::NoConvergence);
+        }
+        for j in 0..cols {
+            self.sd[j] = kernels::nrm2(&ua[j * kk..(j + 1) * kk]);
+            self.order[j] = j;
+        }
+        // decreasing, equal values in column order
+        let sd = &self.sd;
+        self.order[..cols].sort_by(|&a, &b| sd[b].total_cmp(&sd[a]).then(a.cmp(&b)));
         for i in 0..kk {
-            self.uf[i] = kernels::dot(self.u.col_as_slice(i), &self.c);
+            let j = self.order[i];
+            let s = self.sd[j];
+            self.s[i] = s * up;
+            let col = &ua[j * kk..(j + 1) * kk];
+            let rot = &vv[j * cols..(j + 1) * cols];
+            self.uf[i] = if s > 0.0 { kernels::dot(col, &self.c) / s } else { 0.0 };
+            let out = &mut self.v[i * n..(i + 1) * n];
+            out.fill(0.0);
+            out[..cols].copy_from_slice(rot);
+            if wide {
+                // T^T = U S V^T, so R = U S (Q V)^T: the right singular vector is Q V_j
+                for k in (0..kk).rev() {
+                    reflect(&h[k * n + k + 1..(k + 1) * n], taus[k], &mut out[k..]);
+                }
+            }
         }
         Ok(())
     }
+
+    /// `R^T = Q T` for a wide `R` (`k < n`), scaled by `down`, by Householder: `T`'s column `j` is left in the first
+    /// `j + 1` entries of row `j` of the returned `k x n` array, reflector `j`'s `v` after them; and the `tau`s.
+    fn lq(&self, down: f64) -> (Vec<f64>, Vec<f64>) {
+        let (n, k) = (self.n, self.k);
+        let mut h: Vec<f64> = self.r[..k * n].iter().map(|v| v * down).collect();
+        let mut taus = Vec::with_capacity(k);
+        for j in 0..k {
+            let (head, tail) = h.split_at_mut((j + 1) * n);
+            let col = &mut head[j * n + j..];
+            let (beta, tau) = householder(col);
+            for other in tail.chunks_exact_mut(n) {
+                reflect(&col[1..], tau, &mut other[j..]);
+            }
+            col[0] = beta;
+            taus.push(tau);
+        }
+        (h, taus)
+    }
+}
+
+/// `x <- (I - tau v v^T) x` for `v = [1, tail]`.
+fn reflect(tail: &[f64], tau: f64, x: &mut [f64]) {
+    let w = tau * (x[0] + kernels::dot(tail, &x[1..]));
+    x[0] -= w;
+    kernels::axpy(-w, tail, &mut x[1..]);
 }
 
 /// A Householder reflector `H = I - tau v vᵀ` with `H x = beta e_1` (LAPACK's `dlarfg`): on return `x[1..]` holds

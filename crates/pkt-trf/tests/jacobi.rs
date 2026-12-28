@@ -72,14 +72,13 @@ fn batched_equals_alone_bit_for_bit() {
 #[test]
 fn simd_equals_fused_portable_bit_for_bit() {
     println!("kernels: {}", pkt_trf::kernels::isa_name());
-    let fused = pkt_trf::kernels::has_avx2_fma();
     let mut r = Rng(5);
     for case in 0..200 {
         let mats: Vec<Vec<f64>> =
             (0..LANES).map(|l| matrix(&mut r, 1 + (case + 5 * l) % 16, l % 2 == 0, (case % 5) as f64 * 3.0, false)).collect();
         let refs: Vec<&[f64]> = mats.iter().map(|m| &m[..]).collect();
         let a = svd_batch(&refs, None);
-        let p = svd_batch(&refs, Some(fused));
+        let p = svd_batch(&refs, Some(true));
         for l in 0..LANES {
             assert_eq!(bits(&a[l]), bits(&p[l]), "case {case} lane {l}");
         }
