@@ -1,0 +1,243 @@
+{
+ "verdict": "fail under the first rule (ACCEPTANCE.md, R1, before the owner decisions of 2026-12-28)",
+ "gate": "R1",
+ "date": "2026-12-28",
+ "phoskintime_commit": "4dca5483f63fd9c99a8e7c3206f154e3de5294f7",
+ "reference": "sbmlsim.report 0.84.0",
+ "write_equations": {
+  "families": {
+   "distributive": {
+    "proteins": [
+     "A",
+     "B",
+     "K1",
+     "T1"
+    ],
+    "tex_equal": 4,
+    "typ_equal": 4,
+    "engine": [
+     "typst"
+    ],
+    "equations": {
+     "n_odes": 12,
+     "n_rates": 28,
+     "n_assignments": 44
+    },
+    "renderer_calls": {
+     "ref": {
+      "tex": 4,
+      "typ": 4
+     },
+     "core": {
+      "tex": 4,
+      "typ": 4
+     }
+    }
+   },
+   "sequential": {
+    "proteins": [
+     "A",
+     "B",
+     "K1",
+     "T1"
+    ],
+    "tex_equal": 4,
+    "typ_equal": 4,
+    "engine": [
+     "typst"
+    ],
+    "equations": {
+     "n_odes": 12,
+     "n_rates": 28,
+     "n_assignments": 44
+    },
+    "renderer_calls": {
+     "ref": {
+      "tex": 4,
+      "typ": 4
+     },
+     "core": {
+      "tex": 4,
+      "typ": 4
+     }
+    }
+   },
+   "combinatorial": {
+    "proteins": [
+     "A",
+     "B",
+     "K1",
+     "T1"
+    ],
+    "tex_equal": 4,
+    "typ_equal": 4,
+    "engine": [
+     "typst"
+    ],
+    "equations": {
+     "n_odes": 13,
+     "n_rates": 33,
+     "n_assignments": 44
+    },
+    "renderer_calls": {
+     "ref": {
+      "tex": 4,
+      "typ": 4
+     },
+     "core": {
+      "tex": 4,
+      "typ": 4
+     }
+    }
+   },
+   "saturation": {
+    "proteins": [
+     "A",
+     "B",
+     "K1",
+     "T1"
+    ],
+    "tex_equal": 4,
+    "typ_equal": 4,
+    "engine": [
+     "typst"
+    ],
+    "equations": {
+     "n_odes": 12,
+     "n_rates": 28,
+     "n_assignments": 44
+    },
+    "renderer_calls": {
+     "ref": {
+      "tex": 4,
+      "typ": 4
+     },
+     "core": {
+      "tex": 4,
+      "typ": 4
+     }
+    }
+   }
+  },
+  "documents": 16,
+  "status": "pass"
+ },
+ "invented_documents": {
+  "documents": 3018,
+  "seeded_random": 3000,
+  "outputs_compared": 39449,
+  "unequal": [
+   "duplicate_nested:latex_block_after_render",
+   "duplicate_nested:typst_block_after_render"
+  ],
+  "unequal_count": 2,
+  "errors": {
+   "duplicate": "ValueError",
+   "duplicate_same_block": "ValueError",
+   "duplicate_nested": "ValueError",
+   "unknown": "ValueError",
+   "unknown_in_caption": "ValueError",
+   "unknown_in_cell": "ValueError",
+   "unknown_span": "TypeError",
+   "unknown_block": "TypeError"
+  },
+  "status": "fail"
+ },
+ "unicode": {
+  "code_points": 1112064,
+  "unequal": {
+   "escape_latex": {
+    "count": 4,
+    "assigned_in_reference": 0,
+    "first": [
+     "U+209D",
+     "U+209E",
+     "U+209F",
+     "U+A7F1"
+    ]
+   },
+   "after_call": {
+    "count": 17470,
+    "assigned_in_reference": 0,
+    "first": [
+     "U+0558",
+     "U+058B",
+     "U+058C",
+     "U+088F",
+     "U+0C5C",
+     "U+0CDC",
+     "U+208F",
+     "U+209D",
+     "U+209E",
+     "U+209F",
+     "U+A7CE",
+     "U+A7CF",
+     "U+A7D2",
+     "U+A7D4",
+     "U+A7DD",
+     "U+A7E2",
+     "U+A7F1",
+     "U+AB6C",
+     "U+AB6D",
+     "U+107BB"
+    ]
+   }
+  },
+  "reference_unicode": "16.0.0",
+  "status": "fail"
+ },
+ "pdflatex": {
+  "documents": 17,
+  "compiled": 17,
+  "failed": [],
+  "status": "pass"
+ },
+ "pdftotext": {
+  "documents": 17,
+  "equal": 17,
+  "unequal": [],
+  "characters": 33174,
+  "status": "pass"
+ },
+ "pdf": {
+  "sizes_total": {
+   "ref_bytes": 1042297,
+   "core_bytes": 1036073
+  },
+  "compile": {
+   "write_equations": {
+    "document": "distributive/A",
+    "ref_median_ms": 105.3,
+    "core_median_ms": 30.66,
+    "ref_bytes": 60867,
+    "core_bytes": 60692
+   },
+   "compilable": {
+    "document": "invented/compilable",
+    "ref_median_ms": 121.52,
+    "core_median_ms": 108.71,
+    "ref_bytes": 187693,
+    "core_bytes": 184269
+   }
+  },
+  "cpus": 12,
+  "load_1min": 2.28
+ },
+ "gpl_font": {
+  "status": "pass",
+  "control_found": true,
+  "gpl_font_found": false
+ },
+ "module": {
+  "bytes": 65327440,
+  "sha256": "f04593abeab69563a714742807c7fec7aa103ba8d4fdb65da393cd7df6684f59"
+ },
+ "differences": [
+  "duplicate_nested:latex_block_after_render",
+  "duplicate_nested:typst_block_after_render"
+ ],
+ "causes": {
+  "duplicate*:*_after_render": "block() on a renderer whose render() has just raised: sbmlsim.report keeps the part of the labels it had indexed, the core keeps nothing of a failed render and indexes the block alone. No file is written either way.",
+  "unicode": "code points unassigned in the reference's Unicode (its Python) and assigned in the newer tables of the Rust crates (unicode-normalization, unicode-ident); 'assigned_in_reference' counts the others."
+ }
+}

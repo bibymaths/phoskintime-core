@@ -28,6 +28,8 @@ extension-module = ["pyo3/extension-module"]
 # the Cranelift JIT of the one-lane tapes, on by default as in the pktcore binaries (owner decision): native code on
 # x86-64, nothing elsewhere; bit-identical to the interpreter; PKTCORE_JIT=0 or set_jit(False) switches it off
 phoskintime-core = { path = "../core", features = ["jit"] }
+# report documents (phoskintime_core.report): the LaTeX and Typst renderers
+pkt-report = { path = "../pkt-report" }
 # the native PEtab import (Problem.from_petab) and SBML reader (Model.from_sbml)
 pkt-sbml = { path = "../pkt-sbml" }
 # abi3-py311: one wheel for CPython 3.11 and later (see src/lib.rs for the choice)

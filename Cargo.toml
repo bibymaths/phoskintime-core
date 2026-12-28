@@ -13,6 +13,7 @@ members = [
     "crates/pkt-sbml",
     "crates/pkt-wasm",
     "crates/pkt-bif",
+    "crates/pkt-report",
 ]
 # The Python bindings are a workspace of their own (crates/pkt-py/Cargo.toml, own Cargo.lock): pyo3's build script needs
 # a Python interpreter, which `cargo build` / `cargo test --workspace` of the core must not.

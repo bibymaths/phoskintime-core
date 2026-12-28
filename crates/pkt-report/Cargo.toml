@@ -1,0 +1,12 @@
+[package]
+name = "pkt-report"
+description = "Report documents (sections, tables, equations) rendered as LaTeX and Typst source"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+# the text rules of the LaTeX escape (NFKD folding) and of Typst's identifiers
+unicode-normalization = "0.1"
+unicode-ident = "1"
