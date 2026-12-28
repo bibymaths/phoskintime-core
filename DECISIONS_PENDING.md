@@ -20,7 +20,7 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
 
 ## Stacked
 
-- 2026-12-28 B4 design rows (checks N2, E3, N6): even with rows from states positive at t = 0, many row
+- 2026-12-28 B4 design rows (checks N2, E3, N6) [note: the unattended full B4 run was stopped at 11:25 after its worktree was removed under it; no result file; the whole B4 gate reruns after this decision]: even with rows from states positive at t = 0, many row
   outputs do not depend on most parameters (often constant outputs). The core gives exactly 0; the FD of the ln fold
   change picks up step-control noise (up to ~2e-4) that never converges, so those columns are "not converged" = fail.
   Proposed (agent): a column the core gives as exactly 0 passes when the parameter is structurally absent from the
