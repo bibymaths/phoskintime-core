@@ -685,3 +685,9 @@ problem's nominal parameters.
   within 1e-4 relative of the reference; off-diagonal entries `|ΔC_ij| ≤ 1e-4·sqrt(C_ii·C_jj)` (the correlation
   scale), both at the same θ. Applies to every Laplace covariance comparison (G3's "Laplace" clause, B7 N against
   sbmlsim and against the independent implementation). Tolerance values unchanged.
+- 2026-12-28, X3 SBO rules, **owner decision**: the core ships the SBO term hierarchy as a separate data file
+  generated from the official SBO release (Artistic License 2.0), unmodified in content, with its licence text,
+  source URL, release version/date and the generation command recorded in `docs/LICENCES.md` and next to the file;
+  nothing from libSBML's compiled table (LGPL). The validator can also take a newer SBO file at run time (option).
+  Checks: the generated file's is-a relations equal those of the SBO release it names (a test regenerates and
+  compares); SBO rules 10701-10718, 99701, 99702 then follow the X3 rule (libSBML-equal verdicts per document).
