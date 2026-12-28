@@ -506,7 +506,7 @@ impl Compiled {
                 let r = b.expr(&rhs[s], &format!("rate of {}", state_ids[s]))?;
                 b.store(bfreg[k], r);
             }
-            let inner_val = b.finish();
+            let inner_val = b.finish_private();
             let deg = degrees(&inner_val, &sreg, &regs);
             let linear = bfreg.iter().all(|r| deg.get(r).copied().unwrap_or(0) <= 1);
             // values and the exact block Jacobian
@@ -541,7 +541,7 @@ impl Compiled {
                     }
                 }
             }
-            let inner_jac = b.finish();
+            let inner_jac = b.finish_private();
             let mut vars: Vec<u32> = vec![0];
             vars.extend_from_slice(&state_regs);
             vars.extend_from_slice(&assign_regs);
@@ -562,7 +562,7 @@ impl Compiled {
                     b.store(assign_regs[i], r);
                 }
             }
-            let post = b.finish();
+            let post = b.finish_private();
             blocks.push(Block {
                 states: comp.clone(),
                 linear,

@@ -573,19 +573,19 @@ impl Compiled {
         for e in &mut self.events {
             all.extend([&mut e.time_tape, &mut e.value_tape, &mut e.value_jvp, &mut e.state.tape]);
         }
-        // a private temporary (`Tape::with_private`) is one register of one tape: one another tape reads or writes
-        // is not private (none is, by construction: a guard)
-        let mut users: HashMap<u32, usize> = HashMap::new();
+        // a private temporary (`Tape::with_private`) is written and read inside its tape; it is live after the tape
+        // only if another tape reads it before writing it (the tangent tapes read the primal values so; the adjoint
+        // tapes recompute them, writing each before reading it): every other one the wide code need not store
+        let mut live: HashSet<u32> = HashSet::new();
         for t in all.iter() {
-            let mut regs: Vec<u32> = t.iter().flat_map(|i| [i.a, i.b, i.c, i.d]).collect();
-            regs.sort_unstable();
-            regs.dedup();
-            for r in regs {
-                *users.entry(r).or_default() += 1;
+            let mut written: HashSet<u32> = HashSet::new();
+            for i in t.iter() {
+                live.extend([i.a, i.b, i.c].into_iter().filter(|r| !written.contains(r)));
+                written.insert(i.d);
             }
         }
         for t in all.iter_mut() {
-            t.retain_private(|r| users.get(&r) == Some(&1));
+            t.retain_private(|r| !live.contains(&r));
         }
         self.jit_wide = Some(pkt_kernels::jit::compile_wide(&mut all));
         r
