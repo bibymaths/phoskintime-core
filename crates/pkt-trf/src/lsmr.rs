@@ -349,7 +349,7 @@ fn larfg(x: &mut [f64]) -> f64 {
     if xnorm == 0.0 {
         return 0.0;
     }
-    let beta = -alpha.hypot(xnorm).copysign(alpha);
+    let beta = -libm::hypot(alpha, xnorm).copysign(alpha);
     let tau = (beta - alpha) / beta;
     let sc = 1.0 / (alpha - beta);
     for v in &mut x[1..] {

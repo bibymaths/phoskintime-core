@@ -963,6 +963,7 @@ name = "pkt-sim"
 version = "0.1.0"
 dependencies = [
  "faer",
+ "libm",
  "pkt-kernels",
  "pkt-linalg",
  "pkt-model",
@@ -973,6 +974,7 @@ name = "pkt-trf"
 version = "0.1.0"
 dependencies = [
  "faer",
+ "libm",
  "serde_json",
 ]
 

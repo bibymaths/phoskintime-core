@@ -131,12 +131,12 @@ fn simulated_observables_are_the_residuals_predictions() {
         let r = if m["observable"] == "oa" {
             (y - t.values[ti * k]) / 0.05
         } else {
-            (y.ln() - t.values[ti * k + 1].ln()) / 0.1
+            (libm::log(y) - libm::log(t.values[ti * k + 1])) / 0.1
         };
         assert_eq!(r.to_bits(), e.residuals[row].to_bits(), "row {row}");
     }
     // the assignment Btot = A + B and the observable oa = A / s0
-    let s0 = 10f64.powf(x[2]);
+    let s0 = libm::pow(10.0, x[2]);
     for ti in 0..t.times.len() {
         let a = t.values[ti * k + 2];
         assert_eq!(t.values[ti * k], a / s0);

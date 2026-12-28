@@ -460,7 +460,7 @@ impl AugFactor {
         // (exact) and the singular values are scaled back
         let mx = self.r.iter().fold(0.0f64, |a, v| a.max(v.abs()));
         let exp = if mx > 0.0 && mx.is_finite() && !(SVD_MIN..=SVD_MAX).contains(&mx) {
-            (mx.log2().floor() as i32).clamp(-1022, 1022)
+            (libm::log2(mx).floor() as i32).clamp(-1022, 1022)
         } else {
             0
         };
@@ -500,7 +500,7 @@ pub(crate) fn householder(x: &mut [f64]) -> (f64, f64) {
         return (alpha, 0.0);
     }
     let mut alpha = alpha;
-    let mut beta = -alpha.hypot(xnorm).copysign(alpha);
+    let mut beta = -libm::hypot(alpha, xnorm).copysign(alpha);
     let safmin = f64::MIN_POSITIVE / f64::EPSILON;
     let mut knt = 0;
     if beta.abs() < safmin {
@@ -516,7 +516,7 @@ pub(crate) fn householder(x: &mut [f64]) -> (f64, f64) {
             }
         }
         let xnorm = kernels::nrm2(&x[1..]);
-        beta = -alpha.hypot(xnorm).copysign(alpha);
+        beta = -libm::hypot(alpha, xnorm).copysign(alpha);
     }
     let tau = (beta - alpha) / beta;
     kernels::scal(1.0 / (alpha - beta), &mut x[1..]);

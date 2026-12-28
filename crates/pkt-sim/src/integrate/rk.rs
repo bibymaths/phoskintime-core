@@ -402,7 +402,7 @@ impl Controller {
         let c2 = -(self.pcoeff + 2.0 * self.dcoeff) / k;
         let c3 = self.dcoeff / k;
         // e^-c1 prev0^-c2 prev1^-c3 (diffrax's inv_err^c1 prev_inv^c2 prev_prev_inv^c3)
-        let pw = |x: f64, c: f64| if c == 0.0 { 1.0 } else { x.powf(-c) };
+        let pw = |x: f64, c: f64| if c == 0.0 { 1.0 } else { libm::pow(x, -c) };
         let raw = if e > 0.0 { self.safety * pw(e, c1) * pw(prev[0], c2) * pw(prev[1], c3) } else { f64::INFINITY };
         let (lo, hi) = if accepted {
             (if self.no_shrink_on_accept { 1.0 } else { self.factormin }, self.factormax)

@@ -124,7 +124,7 @@ pub fn solve_lsq_trust_region(
         for i in 0..k {
             let denom = s[i] * s[i] + alpha;
             w[i] = suf[i] / denom;
-            t += suf[i] * suf[i] / denom.powf(3.0);
+            t += suf[i] * suf[i] / libm::pow(denom, 3.0);
         }
         let p_norm = norm(&w[..k]);
         (p_norm - delta, -t / p_norm)
