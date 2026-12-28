@@ -8,7 +8,8 @@ Parts (numbers as in the proposal):
   1e-12, d / d ln θ) against converged central differences of ``Model.simulate`` at rtol 1e-13 / atol 1e-16 (G2's
   Jacobian rule, step halving, FD-noise rule). A design-row column exactly 0 passes without a difference only when
   its parameter is structurally absent from the rows' outputs (``Model.dependencies``; owner, 2026-12-28), else the
-  same FD rule judges it ("FD-judged");
+  same FD rule judges it ("FD-judged"). A design-row column that fails the rule is judged once more by the same rule
+  against Richardson-extrapolated differences of solves at rtol 1e-14 / atol 1e-18 (owner, 2026-12-28);
 - ``values`` (3): ``sensitivities``' values equal ``simulate``'s bits; ``design_rows``' values within 1e-12 relative
   of the same rows computed in NumPy from ``simulate``;
 - ``bands`` (5): ``percentile_band`` and ``delta_band`` against PhosKinTime v0.7.4's ``sim/bands.py`` on the same
@@ -40,6 +41,8 @@ from phoskintime_core import Model, _core  # noqa: E402
 
 CORE = {"rtol": 1e-10, "atol": 1e-10}
 FD_TOL = {"rtol": 1e-13, "atol": 1e-16, "max_steps": 10**7}
+REF_TOL = {"rtol": 1e-14, "atol": 1e-18, "max_steps": 10**7}  # the residual columns' reference
+REF_STEP = 64.0  # its first step, in units of the plain differences' first step
 JAC_REL, JAC_FLOOR = 1e-5, 1e-12
 AGREE, NOISE, HALVINGS = 1e-7, 1e-6, 20
 VALUE_REL = 1e-12
@@ -83,16 +86,31 @@ def load(job_path: Path):
     return job, model, cases, consts, params, times, sel, change, rows
 
 
-def converged_column(f, theta: float, log: bool):
+def converged_column(f, theta: float, log: bool, richardson: bool = False):
     """Central differences of f at theta with G2's halving rule: (column, status) where status is "converged",
-    "noise" (the owner's FD-noise rule) or "not converged"."""
+    "noise" (the owner's FD-noise rule) or "not converged". With ``richardson`` the sequence is the extrapolation
+    (4 D(h/2) - D(h)) / 3 from a first step ``REF_STEP`` times larger."""
     x0 = math.log(theta) if log else theta
     # in ln θ the step is relative already: |ln θ| near 0 (θ near 1) must not shrink it (amendment 2026-12-28)
     h = 1e-3 * max(abs(x0), 1.0 if log else 1e-3)
     to = (lambda x: math.exp(x)) if log else (lambda x: x)
 
-    def col(h):
+    def diff(h):
         return (np.asarray(f(to(x0 + h))) - np.asarray(f(to(x0 - h)))).ravel() / (2.0 * h)
+
+    if richardson:
+        h *= REF_STEP
+        cache = {}
+
+        def cached(h):
+            if h not in cache:
+                cache[h] = diff(h)
+            return cache[h]
+
+        def col(h):
+            return (4.0 * cached(h / 2.0) - cached(h)) / 3.0
+    else:
+        col = diff
 
     prev = col(h)
     best = (math.inf, prev)
@@ -113,7 +131,7 @@ def converged_column(f, theta: float, log: bool):
 
 class Worst:
     def __init__(self):
-        self.n = self.failed = self.not_converged = self.noise = self.structural = 0
+        self.n = self.failed = self.not_converged = self.noise = self.structural = self.richardson = 0
         self.worst = 0.0
 
     def add(self, frac: float, status: str):
@@ -131,6 +149,7 @@ class Worst:
         self.structural += 1
 
     def merge(self, o):
+        self.richardson += o.richardson
         self.structural += o.structural
         self.n += o.n
         self.failed += o.failed
@@ -139,15 +158,20 @@ class Worst:
         self.worst = max(self.worst, o.worst)
 
     def record(self, design: bool = False):
-        extra = {"structural_zero": self.structural, "fd_judged": self.n - self.structural} if design else {}
+        extra = {"structural_zero": self.structural, "fd_judged": self.n - self.structural,
+                 "richardson_judged": self.richardson} if design else {}
         return {**extra, "columns": self.n, "pass": self.n - self.failed, "fail": self.failed,
                 "not_converged": self.not_converged, "fd_noise_rule": self.noise,
                 "worst_fraction_of_bound": self.worst}
 
 
-def column_check(w: Worst, core_col, fd_col, status):
+def fraction(core_col, fd_col) -> float:
     bound = JAC_REL * max(np.linalg.norm(fd_col), JAC_FLOOR)
-    w.add(float(np.linalg.norm(np.asarray(core_col).ravel() - fd_col) / bound), status)
+    return float(np.linalg.norm(np.asarray(core_col).ravel() - fd_col) / bound)
+
+
+def column_check(w: Worst, core_col, fd_col, status):
+    w.add(fraction(core_col, fd_col), status)
 
 
 def row_values(y: np.ndarray, times, outs, rows):
@@ -202,12 +226,16 @@ def n_mechanism(job_path: Path, trajectory: bool = True) -> tuple:
             if k in zero:
                 w.add_structural()
                 continue
-            def g(val, p=p):
+            def g(val, p=p, tol=FD_TOL):
                 c = dict(consts)
                 c[p] = val
-                yy = model.simulate(row_times, constants=c, changes=ch, selections=row_outs, **FD_TOL)
+                yy = model.simulate(row_times, constants=c, changes=ch, selections=row_outs, **tol)
                 return row_values(yy, row_times, row_outs, rows)
             fd, status = converged_column(g, consts[p], log=True)
+            if status == "not converged" or not fraction(jr[:, k], fd) <= 1.0:
+                # the residual columns' more accurate reference, the same rule (owner, 2026-12-28)
+                w.richardson += 1
+                fd, status = converged_column(lambda v: g(v, tol=REF_TOL), consts[p], log=True, richardson=True)
             column_check(w, jr[:, k], fd, status)
         out[f"design_{label}"] = w
     print(f"n      {name:32} " + "  ".join(f"{k} {x.failed}/{x.n} worst {x.worst:.3g}" for k, x in out.items()),
@@ -406,6 +434,8 @@ def main() -> None:
         "tolerance": {"jacobian_column_rel": JAC_REL, "fd_agree": AGREE, "fd_noise": NOISE, "halvings": HALVINGS,
                       "values_rel": VALUE_REL, "bands_rel": BAND_REL, "scores": "max(2 |S_h - S_h/2| score, 1e-6 rel); amendment 2026-12-28: parameters the rows depend on, singular values above rank_tol sigma_1, log_det_F and sd_ln at full rank only (else -inf / inf)"},
         "core_settings": CORE, "fd_settings": {k: v for k, v in FD_TOL.items() if k != "max_steps"},
+        "residual_reference": {"method": "Richardson-extrapolated central differences", "first_step_factor": REF_STEP,
+                               **{k: v for k, v in REF_TOL.items() if k != "max_steps"}},
         "score_reference": {"engine": "libroadrunner", **RR_TOL, "step_ln": SCORE_STEP},
         "design_rows": a.rows,
         "limited_parameters": {"methylation_chain": LIMITED["methylation_chain"]},

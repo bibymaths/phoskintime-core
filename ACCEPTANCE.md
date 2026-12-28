@@ -836,3 +836,9 @@ problem's nominal parameters.
   written before the full run): the first step in ln θ is `1e-3 max(|ln θ|, 1)` instead of
   `1e-3 max(|ln θ|, 1e-3)`, which started at 1e-6 for θ near 1 (step noise above the agreement from the first
   halving, found on a two-mechanism trial). Halvings, agreement, noise limit and the bound are unchanged.
+- 2026-12-28, B4, reference of the residual design-row columns (owner 2026-12-28), written before it was measured: a
+  design-row column that fails the finite-difference rule above (not converged, or outside the bound) is judged once
+  more, by the same rule with the same tolerances, against a more accurate reference that uses `Model.simulate`
+  only: Richardson-extrapolated central differences `R(h) = (4 D(h/2) - D(h)) / 3` in ln θ, solves at rtol 1e-14 /
+  atol 1e-18, first step `h = 64e-3 max(|ln θ|, 1)`, halved (at most 20 times) until two successive `R` agree
+  (1e-7; noise rule 1e-6), bound `1e-5 max(||R||, 1e-12)`. The result counts these columns (`richardson_judged`).
