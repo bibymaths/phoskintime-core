@@ -49,8 +49,8 @@ impl LossKind {
                 }
             }
             LossKind::SoftL1 => 2.0 * ((1.0 + z).sqrt() - 1.0),
-            LossKind::Cauchy => z.ln_1p(),
-            LossKind::Arctan => z.atan(),
+            LossKind::Cauchy => libm::log1p(z),
+            LossKind::Arctan => libm::atan(z),
         }
     }
 
@@ -62,12 +62,12 @@ impl LossKind {
                 if z <= 1.0 {
                     (1.0, 0.0)
                 } else {
-                    (z.powf(-0.5), -0.5 * z.powf(-1.5))
+                    (libm::pow(z, -0.5), -0.5 * libm::pow(z, -1.5))
                 }
             }
             LossKind::SoftL1 => {
                 let t = 1.0 + z;
-                (t.powf(-0.5), -0.5 * t.powf(-1.5))
+                (libm::pow(t, -0.5), -0.5 * libm::pow(t, -1.5))
             }
             LossKind::Cauchy => {
                 let t = 1.0 + z;

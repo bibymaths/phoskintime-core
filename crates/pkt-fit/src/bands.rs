@@ -147,7 +147,7 @@ pub fn normal_quantile(p: f64) -> f64 {
                 + 1.0);
     }
     let mut r = if q < 0.0 { p } else { 1.0 - p };
-    r = (-r.ln()).sqrt();
+    r = (-libm::log(r)).sqrt();
     let v = if r <= 5.0 {
         let r = r - 1.6;
         (((((((7.7454501427834140764e-4 * r + 0.0227238449892691845833) * r + 0.24178072517745061177) * r
@@ -263,8 +263,8 @@ pub fn delta_band(
             f64::NAN
         };
         if log_state && v.is_finite() && v > 0.0 && sd.is_finite() {
-            low[i] = v * (-z * sd / v).exp();
-            high[i] = v * (z * sd / v).exp();
+            low[i] = v * libm::exp(-z * sd / v);
+            high[i] = v * libm::exp(z * sd / v);
         } else {
             low[i] = v - z * sd;
             high[i] = v + z * sd;

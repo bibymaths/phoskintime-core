@@ -1118,7 +1118,7 @@ impl Compiled {
                     for (i, &(c, s)) in turn[q].iter().enumerate() {
                         (col[i], col[i + 1]) = (c * col[i] + s * col[i + 1], c * col[i + 1] - s * col[i]);
                     }
-                    let length = col[j].hypot(below);
+                    let length = libm::hypot(col[j], below);
                     if !(length > 0.0 && length.is_finite()) {
                         // a singular (or non-finite) column: the step from the columns before it
                         ok[q] &= j > 0 || cycle > 0;

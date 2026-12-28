@@ -1144,7 +1144,7 @@ impl BlockFactor {
             return None;
         }
         let (nl, ng) = (self.nl, self.ng);
-        let p_norm = nrm2(&sc.q).hypot(nrm2(&sc.pg));
+        let p_norm = libm::hypot(nrm2(&sc.q), nrm2(&sc.pg));
         // x_G = M⁻¹ (p_G - Wᵀ Σ (Σ² + α)⁻¹ q), y = (Σ² + α)⁻¹ (q - Σ W x_G), pᵀ x = qᵀ y + p_Gᵀ x_G
         sc.xg.clear();
         sc.xg.extend_from_slice(&sc.pg);
@@ -1201,7 +1201,7 @@ impl BlockFactor {
             return Some((0.0, 0));
         }
         let mut alpha_upper = self.suf_norm / delta;
-        let p_norm0 = nrm2(&sc.q).hypot(nrm2(&sc.pg));
+        let p_norm0 = libm::hypot(nrm2(&sc.q), nrm2(&sc.pg));
         let (phi0, phi_prime0) = (p_norm0 - delta, -t0 / p_norm0);
         let mut alpha_lower = -phi0 / phi_prime0;
         let mut alpha = initial_alpha;
