@@ -1,5 +1,30 @@
 # PROGRESS
 
+## 2026-12-28 evening: gate results on develop
+
+Results re-read from `gates/results/` for the rows in GATES.md (verdicts are each file's own status field; rows with no
+status field are `not run` as a whole, see below). Develop tip `57e5431`; libm binaries `04c193c` (G1 default start),
+`b0b99d1` (G1 steady, G2, G5), `ad033e2` (G2 commit), `355ed8d` (A2).
+
+- **G1 default start, shared default**: pass, 25 of 25 mechanisms (`gates/results/g1_random_libm_shared.json`).
+- **G1 steady floor** (marvin's run): pass, 25 of 25 (`gates/results/g1_random_steady_floor_libm_g5run.json`). The arthur
+  run is kept; its methylation_chain reference timed out there, so it gives no verdict.
+- **G1 steady plain**: fail, 2 of 25 mechanisms pass (`gates/results/g1_random_steady_libm.json`).
+- **G2 order**: pass, 48 of 48 (`gates/results/g2_order_libm.json`). **G2 goldens**: fail, 77 pass / 2 fail / 36 outside
+  scope (`gates/results/g2_goldens_libm.json`).
+- **G5 robustness**: fail. The native builds fail their G1 default-start check; batch, failed lane, threads and seed,
+  and failed solve pass; the wasm builds are not run (`gates/results/g5_robustness_libm.json`).
+- **A2 wasm parity**: pass, worst 0.0 of the bound (`gates/results/a2_wasm_parity_libm.json`).
+- **B9 browser**: E2 to E6 and N pass; E1 and E7 fail. Fix in progress: fixed-order linear algebra (owner decision 22)
+  (`gates/results/b9_browser.json`).
+- **SBML writer, all levels**: pass, all nine targets, 0 not passed (`gates/results/sbml_writer_levels.json`).
+- **SBML readers L1, L2, L3**: N on the core engine; not run as a whole. L1: 13 libSBML reference failures and 1 model
+  the core refuses. L2: 522 files the core refuses. L3: 237 files the core refuses (`gates/results/sbml_l1_reader.json`,
+  `sbml_l2_reader.json`, `sbml_l3_reader.json`).
+- **X3 fbc to cobra**: not run as a whole, not a pass: 4 equal, 369 known departures, 4 differing, 2 not run
+  (`gates/results/x3_fbc_to_cobra.json`).
+- **Owner decisions**: DECISIONS_PENDING.md has 24 owner decisions (numbered 1 to 24, all dated 2026-12-28).
+
 ## 2026-12-28: owner decisions 1, 3, 4 implemented
 
 - Default step control is shared again; `per_lane` stays an option (tests and gates that need a set's own bits pass
