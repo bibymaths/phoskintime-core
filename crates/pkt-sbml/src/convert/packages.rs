@@ -20,7 +20,7 @@ fn todo(name: &str) -> Refused {
 const KNOWN: &[&str] = &["comp", "distrib", "fbc", "groups", "layout", "render", "l3v2extendedmath", "multi", "qual", "spatial"];
 
 /// The package name of a Level 3 package namespace (`.../level3/version1/fbc/version2` -> `fbc`).
-fn package_name(uri: &str) -> Option<&str> {
+pub(super) fn package_name(uri: &str) -> Option<&str> {
     let rest = uri.strip_prefix("http://www.sbml.org/sbml/level3/version")?;
     let mut parts = rest.split('/');
     parts.next()?;
@@ -29,13 +29,13 @@ fn package_name(uri: &str) -> Option<&str> {
     Some(name)
 }
 
-fn is_notes_or_annotation(e: &Element) -> bool {
+pub(super) fn is_notes_or_annotation(e: &Element) -> bool {
     matches!(e.name.as_str(), "notes" | "annotation") && e.ns.as_deref().is_some_and(|n| n.starts_with("http://www.sbml.org/sbml/"))
 }
 
 /// Removes every element and attribute in namespace `uri` (outside notes and annotations) and its declarations;
 /// whether anything was there.
-fn strip_uri(e: &mut Element, uri: &str) -> bool {
+pub(super) fn strip_uri(e: &mut Element, uri: &str) -> bool {
     let mut any = false;
     let n = e.attrs.len();
     e.attrs.retain(|a| a.ns.as_deref() != Some(uri));
@@ -113,7 +113,7 @@ pub fn strip_package(s: &mut Sbml, p: &Properties) -> Result<bool, Refused> {
 
 /// libSBML reads an objective's fluxes from `listOfFluxes` or `listOfFluxObjectives` and writes
 /// `listOfFluxObjectives` (every fbc version): the converters write that name.
-fn flux_objectives_name(m: &mut Element, uri: &str) {
+pub(super) fn flux_objectives_name(m: &mut Element, uri: &str) {
     if let Some(objs) = m.child_mut(uri, "listOfObjectives") {
         for o in objs.elements_mut().filter(|o| o.is(uri, "objective")) {
             for l in o.elements_mut().filter(|l| l.is(uri, "listOfFluxes")) {
@@ -295,7 +295,7 @@ pub fn distrib_to_annotations(s: &mut Sbml, p: &Properties) -> Result<bool, Refu
 
 // ---------------------------------------------------------------------------------------------------------- fbc
 
-const FBC1: &str = "http://www.sbml.org/sbml/level3/version1/fbc/version1";
+pub(super) const FBC1: &str = "http://www.sbml.org/sbml/level3/version1/fbc/version1";
 const FBC2: &str = "http://www.sbml.org/sbml/level3/version1/fbc/version2";
 const FBC_ORDER: &[&str] = &["listOfObjectives", "listOfFluxBounds", "listOfGeneProducts", "listOfUserDefinedConstraints"];
 
@@ -323,7 +323,7 @@ pub(crate) fn double(v: f64) -> String {
     }
 }
 
-fn number(s: Option<&str>) -> f64 {
+pub(super) fn number(s: Option<&str>) -> f64 {
     match s.map(str::trim) {
         Some("INF" | "inf" | "Infinity") => f64::INFINITY,
         Some("-INF" | "-inf" | "-Infinity") => f64::NEG_INFINITY,
@@ -333,13 +333,13 @@ fn number(s: Option<&str>) -> f64 {
 }
 
 /// An attribute of a package element: namespace-qualified, or unqualified (default-namespace documents).
-fn pattr<'a>(e: &'a Element, ns: &str, k: &str) -> Option<&'a str> {
+pub(super) fn pattr<'a>(e: &'a Element, ns: &str, k: &str) -> Option<&'a str> {
     e.attr_ns(ns, k).or_else(|| e.attr(k))
 }
 
 /// A gene association (fbc v1's Association, v2's FbcAssociation).
 #[derive(Clone, Debug, PartialEq)]
-enum Assoc {
+pub(super) enum Assoc {
     Gene(String),
     And(Vec<Assoc>),
     Or(Vec<Assoc>),
@@ -349,7 +349,7 @@ impl Assoc {
     /// As libSBML's round trip through infix text and its parser gives it: nested and/or of the same kind
     /// flattened, one-member groups their member, empty groups dropped. `None`: the text does not parse
     /// (a gene name that is not a name once libSBML's substitutions are made).
-    fn reparsed(self) -> Option<Assoc> {
+    pub(super) fn reparsed(self) -> Option<Assoc> {
         match self {
             Assoc::Gene(g) => {
                 let m = mangle(&g);
@@ -379,7 +379,7 @@ impl Assoc {
 
     /// From fbc XML (`and`/`or` and `gene reference=` in v1; `fbc:and`/`fbc:or`/`fbc:geneProductRef` in v2,
     /// genes given by `gene` of each reference).
-    fn read(e: &Element, gene: &dyn Fn(&Element) -> Option<String>) -> Option<Assoc> {
+    pub(super) fn read(e: &Element, gene: &dyn Fn(&Element) -> Option<String>) -> Option<Assoc> {
         match e.name.as_str() {
             "and" | "or" => {
                 let xs = e.elements().filter_map(|c| Assoc::read(c, gene)).collect();
@@ -414,7 +414,7 @@ fn mangle(name: &str) -> String {
 }
 
 /// The fbc namespace of the document and its version.
-fn fbc_of(s: &Sbml) -> Option<(String, u32)> {
+pub(super) fn fbc_of(s: &Sbml) -> Option<(String, u32)> {
     s.packages().into_iter().find(|(_, u)| package_name(u) == Some("fbc")).map(|(_, u)| {
         let v = u.rsplit("/version").next().and_then(|v| v.parse().ok()).unwrap_or(0);
         (u, v)
@@ -423,7 +423,7 @@ fn fbc_of(s: &Sbml) -> Option<(String, u32)> {
 
 /// The fbc children of a model in libSBML's order (objectives, flux bounds, gene products, user constraints), at
 /// the place of the first.
-fn order_fbc(m: &mut Element, ns: &str) {
+pub(super) fn order_fbc(m: &mut Element, ns: &str) {
     let Some(at) = m.children.iter().position(|c| matches!(c, Node::El(e) if e.ns.as_deref() == Some(ns))) else { return };
     let mut taken: Vec<Element> = vec![];
     let mut rest = vec![];
@@ -786,12 +786,6 @@ fn fbc3_to_v1(s: &mut Sbml, uri: &str) -> Result<(), Refused> {
     Ok(())
 }
 
-pub fn cobra_to_fbc(_s: &mut Sbml, _p: &Properties) -> Result<bool, Refused> {
-    Err(todo("convert cobra"))
-}
-pub fn fbc_to_cobra(_s: &mut Sbml, _p: &Properties) -> Result<bool, Refused> {
-    Err(todo("convert fbc to cobra"))
-}
 pub fn layout(_s: &mut Sbml, _p: &Properties) -> Result<bool, Refused> {
     Err(todo("convert layout"))
 }

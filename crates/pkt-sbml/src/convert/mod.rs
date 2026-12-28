@@ -22,7 +22,9 @@ pub mod doc;
 pub mod math;
 pub mod xml;
 
+mod cobra;
 mod comp;
+mod level;
 mod level1;
 mod model;
 mod packages;
@@ -489,8 +491,8 @@ pub fn convert(text: &str, converter: &str, options: &str) -> Result<Converted, 
         "convert distrib to annotations" => packages::distrib_to_annotations(&mut sbml, &props)?,
         "convert fbc v1 to fbc v2" => packages::fbc_v1_to_v2(&mut sbml, &props)?,
         "convert fbc v2 to fbc v1" => packages::fbc_v2_to_v1(&mut sbml, &props)?,
-        "convert cobra" => packages::cobra_to_fbc(&mut sbml, &props)?,
-        "convert fbc to cobra" => packages::fbc_to_cobra(&mut sbml, &props)?,
+        "convert cobra" => cobra::cobra_to_fbc(&mut sbml, &props)?,
+        "convert fbc to cobra" => cobra::fbc_to_cobra(&mut sbml, &props)?,
         "convert layout" => packages::layout(&mut sbml, &props)?,
         "units" => units::units(&mut sbml, text, &props)?,
         "inferUnits" => units::infer_units(&mut sbml, text)?,
