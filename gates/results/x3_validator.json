@@ -12,37 +12,1245 @@
  ],
  "summary": {
   "documents": {
-   "not run": 16045
+   "fail": 399,
+   "not run": 15690
   },
   "per_set": {
    "suite": {
-    "not run": 9619
+    "fail": 274,
+    "not run": 9345
    },
    "libsbml": {
-    "not run": 6378
+    "not run": 6253,
+    "fail": 125
    },
    "petab": {
     "not run": 42
    },
    "fixture": {
-    "not run": 6
+    "not run": 50
    }
   },
   "rules": {
-   "not implemented": 302,
-   "implemented, agreeing": 5
+   "not implemented": 256,
+   "implemented, differing": 10,
+   "implemented, agreeing": 42
   },
   "positions": {
-   "line_agree": 3385,
-   "column_agree": 3385
+   "line_agree": 156195,
+   "column_agree": 160368,
+   "line_differ": 5033,
+   "column_differ": 860
   },
   "not_run_reasons": {
-   "libSBML reports a rule not implemented": 13230,
-   "rules of the level/version not implemented": 2480,
-   "SBML package (core rules only)": 333
+   "rules of the level/version not implemented": 12982,
+   "libSBML reports a rule not implemented": 2373,
+   "SBML package (core rules only)": 333,
+   "libSBML failed on the document": 2
   }
  },
- "failed_documents": [],
+ "failed_documents": [
+  {
+   "doc": "suite:00001-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00002-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00003-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00004-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00005-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00006-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00007-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00008-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00009-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00010-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00011-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00012-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00013-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00014-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00015-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00016-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00017-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00018-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00019-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00020-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00021-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00022-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00029-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00030-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00031-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00032-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00033-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00038-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00051-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00052-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00053-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00054-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00055-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00056-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00057-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00058-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00059-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00066-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00067-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00075-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00076-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00077-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00081-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00082-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00083-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00087-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00088-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00089-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00090-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00091-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00092-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00093-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00094-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00137-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00138-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00139-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00140-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00141-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00142-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00143-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00144-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00145-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00146-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00147-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00148-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00149-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00150-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00157-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00158-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00159-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00160-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00161-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00162-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00163-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00164-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00165-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00166-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00167-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00168-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00169-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00170-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00174-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00175-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00176-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00177-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00181-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00186-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00187-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00188-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00189-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00196-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00197-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00286-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00287-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00288-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00289-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00290-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00291-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00292-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00293-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00294-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00297-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00298-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00299-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00300-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00301-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00302-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00303-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00310-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00311-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00312-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00313-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00314-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00315-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00316-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00317-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00318-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00328-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00329-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00330-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00334-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00335-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00336-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00337-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00338-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00339-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00340-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00341-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00342-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00343-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00344-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00345-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00346-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00347-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00532-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00533-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00535-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00536-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00537-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00538-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00539-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00540-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00547-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00548-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00552-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00553-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00554-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00559-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00560-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00566-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00574-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00575-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00576-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00611-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00612-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00670-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00671-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00672-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00693-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00694-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00704-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00718-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00719-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00721-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00732-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00734-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00801-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00802-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00803-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00804-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00805-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00806-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00807-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00808-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00809-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00810-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00811-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00812-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00813-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00814-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00818-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00819-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00820-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00821-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00822-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00823-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00824-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00825-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00826-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00830-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00831-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00838-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00839-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00840-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00841-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00842-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00843-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00844-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00870-l1v2",
+   "rules": [
+    99505
+   ]
+  },
+  {
+   "doc": "suite:00871-l1v2",
+   "rules": [
+    99505
+   ]
+  }
+ ],
  "rules": {
   "1002": {
    "status": "not implemented",
@@ -854,8 +2062,18 @@
    "documents_differing": []
   },
   "10501": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, differing",
+   "implemented_in": [
+    "l1v1",
+    "l1v2",
+    "l2v1",
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5",
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l1v1",
     "l1v2",
@@ -867,26 +2085,255 @@
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 2275,
-   "core_count": 0,
-   "documents_agreeing": 0,
-   "documents_differing": []
+   "libsbml_count": 2277,
+   "core_count": 2241,
+   "documents_agreeing": 195,
+   "documents_differing": [
+    "libsbml:libsbml/99502-fail-01-04",
+    "libsbml:libsbml/99502-fail-01-05",
+    "libsbml:libsbml/99503-fail-01-13",
+    "libsbml:libsbml/99503-fail-01-14",
+    "libsbml:libsbml/99503-fail-01-15",
+    "libsbml:libsbml/99503-fail-01-16",
+    "libsbml:libsbml/99503-fail-01-17",
+    "libsbml:libsbml/99503-fail-01-18",
+    "libsbml:libsbml/99504-fail-01-10",
+    "libsbml:libsbml/99504-fail-01-11",
+    "libsbml:libsbml/99504-fail-01-12",
+    "libsbml:libsbml/99504-fail-01-13",
+    "libsbml:libsbml/99504-fail-01-14",
+    "libsbml:libsbml/99504-fail-01-15",
+    "libsbml:sbml-unit/10501-fail-01-09",
+    "libsbml:sbml-unit/10501-fail-01-10",
+    "libsbml:sbml-unit/10501-fail-01-13",
+    "libsbml:sbml-unit/10501-fail-01-14"
+   ]
   },
   "10503": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 42,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 44,
+   "core_count": 44,
+   "documents_agreeing": 6,
    "documents_differing": []
   },
   "10511": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, differing",
+   "implemented_in": [
+    "l1v1",
+    "l1v2",
+    "l2v1",
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5",
+    "l3v1",
+    "l3v2"
+   ],
+   "reported_in": [
+    "l1v1",
+    "l1v2",
+    "l2v1",
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5",
+    "l3v1",
+    "l3v2"
+   ],
+   "libsbml_count": 104,
+   "core_count": 101,
+   "documents_agreeing": 58,
+   "documents_differing": [
+    "libsbml:sbml-unit/10511-fail-01-16",
+    "libsbml:sbml-unit/10511-fail-01-17",
+    "libsbml:sbml-unit/10511-fail-01-18"
+   ]
+  },
+  "10512": {
+   "status": "implemented, differing",
+   "implemented_in": [
+    "l1v1",
+    "l1v2",
+    "l2v1",
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5",
+    "l3v1",
+    "l3v2"
+   ],
+   "reported_in": [
+    "l1v1",
+    "l1v2",
+    "l2v1",
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5",
+    "l3v1",
+    "l3v2"
+   ],
+   "libsbml_count": 71,
+   "core_count": 68,
+   "documents_agreeing": 42,
+   "documents_differing": [
+    "libsbml:sbml-unit/10512-fail-01-12",
+    "libsbml:sbml-unit/10512-fail-01-13",
+    "libsbml:sbml-unit/10512-fail-01-14"
+   ]
+  },
+  "10513": {
+   "status": "implemented, differing",
+   "implemented_in": [
+    "l1v1",
+    "l1v2",
+    "l2v1",
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5",
+    "l3v1",
+    "l3v2"
+   ],
+   "reported_in": [
+    "l1v1",
+    "l1v2",
+    "l2v1",
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5",
+    "l3v1",
+    "l3v2"
+   ],
+   "libsbml_count": 63,
+   "core_count": 61,
+   "documents_agreeing": 21,
+   "documents_differing": [
+    "libsbml:sbml-unit/10513-fail-01-04",
+    "libsbml:sbml-unit/10513-fail-01-05"
+   ]
+  },
+  "10514": {
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l3v1",
+    "l3v2"
+   ],
+   "reported_in": [
+    "l3v1",
+    "l3v2"
+   ],
+   "libsbml_count": 14,
+   "core_count": 14,
+   "documents_agreeing": 7,
+   "documents_differing": []
+  },
+  "10521": {
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5",
+    "l3v1",
+    "l3v2"
+   ],
+   "reported_in": [
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5",
+    "l3v1",
+    "l3v2"
+   ],
+   "libsbml_count": 100,
+   "core_count": 100,
+   "documents_agreeing": 55,
+   "documents_differing": []
+  },
+  "10522": {
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5",
+    "l3v1",
+    "l3v2"
+   ],
+   "reported_in": [
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5",
+    "l3v1",
+    "l3v2"
+   ],
+   "libsbml_count": 75,
+   "core_count": 75,
+   "documents_agreeing": 43,
+   "documents_differing": []
+  },
+  "10523": {
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5",
+    "l3v1",
+    "l3v2"
+   ],
+   "reported_in": [
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5",
+    "l3v1",
+    "l3v2"
+   ],
+   "libsbml_count": 22,
+   "core_count": 22,
+   "documents_agreeing": 13,
+   "documents_differing": []
+  },
+  "10524": {
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l3v1",
+    "l3v2"
+   ],
+   "reported_in": [
+    "l3v1",
+    "l3v2"
+   ],
+   "libsbml_count": 10,
+   "core_count": 10,
+   "documents_agreeing": 5,
+   "documents_differing": []
+  },
+  "10531": {
+   "status": "implemented, differing",
+   "implemented_in": [
+    "l1v1",
+    "l1v2",
+    "l2v1",
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5",
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l1v1",
     "l1v2",
@@ -899,142 +2346,27 @@
     "l3v2"
    ],
    "libsbml_count": 102,
-   "core_count": 0,
-   "documents_agreeing": 0,
-   "documents_differing": []
-  },
-  "10512": {
-   "status": "not implemented",
-   "implemented_in": [],
-   "reported_in": [
-    "l1v1",
-    "l1v2",
-    "l2v1",
-    "l2v2",
-    "l2v3",
-    "l2v4",
-    "l2v5",
-    "l3v1",
-    "l3v2"
-   ],
-   "libsbml_count": 69,
-   "core_count": 0,
-   "documents_agreeing": 0,
-   "documents_differing": []
-  },
-  "10513": {
-   "status": "not implemented",
-   "implemented_in": [],
-   "reported_in": [
-    "l1v1",
-    "l1v2",
-    "l2v1",
-    "l2v2",
-    "l2v3",
-    "l2v4",
-    "l2v5",
-    "l3v1",
-    "l3v2"
-   ],
-   "libsbml_count": 59,
-   "core_count": 0,
-   "documents_agreeing": 0,
-   "documents_differing": []
-  },
-  "10514": {
-   "status": "not implemented",
-   "implemented_in": [],
-   "reported_in": [
-    "l3v1",
-    "l3v2"
-   ],
-   "libsbml_count": 12,
-   "core_count": 0,
-   "documents_agreeing": 0,
-   "documents_differing": []
-  },
-  "10521": {
-   "status": "not implemented",
-   "implemented_in": [],
-   "reported_in": [
-    "l2v2",
-    "l2v3",
-    "l2v4",
-    "l2v5",
-    "l3v1",
-    "l3v2"
-   ],
-   "libsbml_count": 98,
-   "core_count": 0,
-   "documents_agreeing": 0,
-   "documents_differing": []
-  },
-  "10522": {
-   "status": "not implemented",
-   "implemented_in": [],
-   "reported_in": [
-    "l2v2",
-    "l2v3",
-    "l2v4",
-    "l2v5",
-    "l3v1",
-    "l3v2"
-   ],
-   "libsbml_count": 73,
-   "core_count": 0,
-   "documents_agreeing": 0,
-   "documents_differing": []
-  },
-  "10523": {
-   "status": "not implemented",
-   "implemented_in": [],
-   "reported_in": [
-    "l2v2",
-    "l2v3",
-    "l2v4",
-    "l2v5",
-    "l3v1",
-    "l3v2"
-   ],
-   "libsbml_count": 20,
-   "core_count": 0,
-   "documents_agreeing": 0,
-   "documents_differing": []
-  },
-  "10524": {
-   "status": "not implemented",
-   "implemented_in": [],
-   "reported_in": [
-    "l3v1",
-    "l3v2"
-   ],
-   "libsbml_count": 8,
-   "core_count": 0,
-   "documents_agreeing": 0,
-   "documents_differing": []
-  },
-  "10531": {
-   "status": "not implemented",
-   "implemented_in": [],
-   "reported_in": [
-    "l1v1",
-    "l1v2",
-    "l2v1",
-    "l2v2",
-    "l2v3",
-    "l2v4",
-    "l2v5",
-    "l3v1",
-    "l3v2"
-   ],
-   "libsbml_count": 100,
-   "core_count": 0,
-   "documents_agreeing": 0,
-   "documents_differing": []
+   "core_count": 99,
+   "documents_agreeing": 57,
+   "documents_differing": [
+    "libsbml:sbml-unit/10531-fail-01-16",
+    "libsbml:sbml-unit/10531-fail-01-17",
+    "libsbml:sbml-unit/10531-fail-01-18"
+   ]
   },
   "10532": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, differing",
+   "implemented_in": [
+    "l1v1",
+    "l1v2",
+    "l2v1",
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5",
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l1v1",
     "l1v2",
@@ -1046,14 +2378,28 @@
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 47,
-   "core_count": 0,
-   "documents_agreeing": 0,
-   "documents_differing": []
+   "libsbml_count": 49,
+   "core_count": 46,
+   "documents_agreeing": 29,
+   "documents_differing": [
+    "libsbml:sbml-unit/10532-fail-01-11",
+    "libsbml:sbml-unit/10532-fail-01-12",
+    "libsbml:sbml-unit/10532-fail-01-13"
+   ]
   },
   "10533": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, differing",
+   "implemented_in": [
+    "l1v1",
+    "l1v2",
+    "l2v1",
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5",
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l1v1",
     "l1v2",
@@ -1065,26 +2411,42 @@
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 21,
-   "core_count": 0,
-   "documents_agreeing": 0,
-   "documents_differing": []
+   "libsbml_count": 23,
+   "core_count": 21,
+   "documents_agreeing": 12,
+   "documents_differing": [
+    "libsbml:sbml-unit/10533-fail-01-04",
+    "libsbml:sbml-unit/10533-fail-01-05"
+   ]
   },
   "10534": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 8,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 10,
+   "core_count": 10,
+   "documents_agreeing": 5,
    "documents_differing": []
   },
   "10541": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, differing",
+   "implemented_in": [
+    "l1v1",
+    "l1v2",
+    "l2v1",
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5",
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l1v1",
     "l1v2",
@@ -1096,26 +2458,52 @@
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 5665,
-   "core_count": 0,
-   "documents_agreeing": 0,
-   "documents_differing": []
+   "libsbml_count": 5669,
+   "core_count": 5655,
+   "documents_agreeing": 61,
+   "documents_differing": [
+    "libsbml:sbml-general-consistency/21102-pass-00-04",
+    "libsbml:sbml-general-consistency/21102-pass-00-05",
+    "libsbml:sbml-general-consistency/21103-pass-00-04",
+    "libsbml:sbml-general-consistency/21103-pass-00-05",
+    "libsbml:sbml-general-consistency/21123-pass-00-04",
+    "libsbml:sbml-general-consistency/21123-pass-00-05",
+    "libsbml:sbml-modeling-practice/81121-fail-01-04",
+    "libsbml:sbml-modeling-practice/81121-fail-01-05",
+    "libsbml:sbml-modeling-practice/81121-fail-01-09",
+    "libsbml:sbml-modeling-practice/81121-fail-01-10",
+    "libsbml:sbml-modeling-practice/81121-fail-01-14",
+    "libsbml:sbml-modeling-practice/81121-fail-01-15",
+    "libsbml:sbml-unit/10541-fail-01-04",
+    "libsbml:sbml-unit/10541-fail-01-05"
+   ]
   },
   "10542": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 12,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 14,
+   "core_count": 14,
+   "documents_agreeing": 5,
    "documents_differing": []
   },
   "10551": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l2v1",
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5",
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l2v1",
     "l2v2",
@@ -1126,13 +2514,21 @@
     "l3v2"
    ],
    "libsbml_count": 25,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "core_count": 25,
+   "documents_agreeing": 16,
    "documents_differing": []
   },
   "10561": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l2v1",
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5",
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l2v1",
     "l2v2",
@@ -1142,14 +2538,22 @@
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 64,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 65,
+   "core_count": 65,
+   "documents_agreeing": 54,
    "documents_differing": []
   },
   "10562": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l2v1",
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5",
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l2v1",
     "l2v2",
@@ -1159,14 +2563,22 @@
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 60,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 61,
+   "core_count": 61,
+   "documents_agreeing": 52,
    "documents_differing": []
   },
   "10563": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l2v1",
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5",
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l2v1",
     "l2v2",
@@ -1176,33 +2588,39 @@
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 41,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 42,
+   "core_count": 42,
+   "documents_agreeing": 33,
    "documents_differing": []
   },
   "10564": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 4,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 5,
+   "core_count": 5,
+   "documents_agreeing": 5,
    "documents_differing": []
   },
   "10565": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 12,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 14,
+   "core_count": 14,
+   "documents_agreeing": 7,
    "documents_differing": []
   },
   "10601": {
@@ -1810,63 +3228,78 @@
    "documents_differing": []
   },
   "20217": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 11,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 13,
+   "core_count": 13,
+   "documents_agreeing": 7,
    "documents_differing": []
   },
   "20218": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 9,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 11,
+   "core_count": 11,
+   "documents_agreeing": 6,
    "documents_differing": []
   },
   "20219": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 11,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 13,
+   "core_count": 13,
+   "documents_agreeing": 7,
    "documents_differing": []
   },
   "20220": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l3v1",
+    "l3v2"
+   ],
+   "reported_in": [
+    "l3v1",
+    "l3v2"
+   ],
+   "libsbml_count": 13,
+   "core_count": 13,
+   "documents_agreeing": 7,
+   "documents_differing": []
+  },
+  "20221": {
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l3v1",
     "l3v2"
    ],
    "libsbml_count": 11,
-   "core_count": 0,
-   "documents_agreeing": 0,
-   "documents_differing": []
-  },
-  "20221": {
-   "status": "not implemented",
-   "implemented_in": [],
-   "reported_in": [
-    "l3v1",
-    "l3v2"
-   ],
-   "libsbml_count": 9,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "core_count": 11,
+   "documents_agreeing": 6,
    "documents_differing": []
   },
   "20222": {
@@ -2002,14 +3435,17 @@
    "documents_differing": []
   },
   "20233": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l3v2"
    ],
-   "libsbml_count": 2,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 3,
+   "core_count": 3,
+   "documents_agreeing": 3,
    "documents_differing": []
   },
   "20301": {
@@ -2447,23 +3883,40 @@
    "documents_differing": []
   },
   "20507": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l2v1",
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5",
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l2v1",
     "l2v2",
     "l2v3",
     "l2v4",
-    "l2v5"
+    "l2v5",
+    "l3v2"
    ],
-   "libsbml_count": 10,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 11,
+   "core_count": 11,
+   "documents_agreeing": 11,
    "documents_differing": []
   },
   "20508": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l2v1",
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5",
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l2v1",
     "l2v2",
@@ -2473,14 +3926,24 @@
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 12,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 13,
+   "core_count": 13,
+   "documents_agreeing": 13,
    "documents_differing": []
   },
   "20509": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l1v1",
+    "l1v2",
+    "l2v1",
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5",
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l1v1",
     "l1v2",
@@ -2491,9 +3954,9 @@
     "l2v5",
     "l3v2"
    ],
-   "libsbml_count": 14,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 15,
+   "core_count": 15,
+   "documents_agreeing": 14,
    "documents_differing": []
   },
   "20510": {
@@ -2511,39 +3974,48 @@
    "documents_differing": []
   },
   "20511": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 4,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 6,
+   "core_count": 6,
+   "documents_agreeing": 3,
    "documents_differing": []
   },
   "20512": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 4,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 6,
+   "core_count": 6,
+   "documents_agreeing": 3,
    "documents_differing": []
   },
   "20513": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 2054,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 1286,
+   "core_count": 1286,
+   "documents_agreeing": 627,
    "documents_differing": []
   },
   "20517": {
@@ -2559,15 +4031,18 @@
    "documents_differing": []
   },
   "20518": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 496,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 156,
+   "core_count": 156,
+   "documents_agreeing": 77,
    "documents_differing": []
   },
   "20601": {
@@ -2665,8 +4140,18 @@
    "documents_differing": []
   },
   "20608": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l1v1",
+    "l1v2",
+    "l2v1",
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5",
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l1v1",
     "l1v2",
@@ -2678,9 +4163,9 @@
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 24,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 25,
+   "core_count": 25,
+   "documents_agreeing": 22,
    "documents_differing": []
   },
   "20609": {
@@ -2777,15 +4262,18 @@
    "documents_differing": []
   },
   "20616": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 7116,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 3118,
+   "core_count": 3118,
+   "documents_agreeing": 660,
    "documents_differing": []
   },
   "20617": {
@@ -2813,31 +4301,39 @@
    "documents_differing": []
   },
   "20701": {
-   "status": "not implemented",
-   "implemented_in": [],
-   "reported_in": [
+   "status": "implemented, agreeing",
+   "implemented_in": [
     "l1v1",
     "l1v2",
     "l2v1",
     "l2v2",
     "l2v3",
-    "l2v4"
+    "l2v4",
+    "l2v5",
+    "l3v1",
+    "l3v2"
    ],
-   "libsbml_count": 11,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "reported_in": [
+    "l3v2"
+   ],
+   "libsbml_count": 2,
+   "core_count": 2,
+   "documents_agreeing": 1,
    "documents_differing": []
   },
   "20702": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 20283,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 17781,
+   "core_count": 17781,
+   "documents_agreeing": 2917,
    "documents_differing": []
   },
   "20705": {
@@ -3878,9 +5374,9 @@
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 1188,
-   "core_count": 1188,
-   "documents_agreeing": 1147,
+   "libsbml_count": 2001,
+   "core_count": 2001,
+   "documents_agreeing": 1955,
    "documents_differing": []
   },
   "80601": {
@@ -3903,9 +5399,9 @@
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 779,
-   "core_count": 779,
-   "documents_agreeing": 495,
+   "libsbml_count": 1241,
+   "core_count": 1241,
+   "documents_agreeing": 766,
    "documents_differing": []
   },
   "80701": {
@@ -3928,11 +5424,13 @@
     "l2v2",
     "l2v3",
     "l2v4",
-    "l2v5"
+    "l2v5",
+    "l3v1",
+    "l3v2"
    ],
-   "libsbml_count": 754,
-   "core_count": 754,
-   "documents_agreeing": 351,
+   "libsbml_count": 28510,
+   "core_count": 28510,
+   "documents_agreeing": 9377,
    "documents_differing": []
   },
   "80702": {
@@ -3958,13 +5456,13 @@
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 662,
-   "core_count": 662,
-   "documents_agreeing": 196,
+   "libsbml_count": 1219,
+   "core_count": 1219,
+   "documents_agreeing": 563,
    "documents_differing": []
   },
   "81121": {
-   "status": "implemented, agreeing",
+   "status": "implemented, differing",
    "implemented_in": [
     "l1v1",
     "l1v2",
@@ -3977,13 +5475,27 @@
     "l3v2"
    ],
    "reported_in": [
+    "l1v1",
+    "l1v2",
     "l2v1",
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5",
+    "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 2,
-   "core_count": 2,
-   "documents_agreeing": 2,
-   "documents_differing": []
+   "libsbml_count": 395,
+   "core_count": 401,
+   "documents_agreeing": 309,
+   "documents_differing": [
+    "libsbml:sbml-modeling-practice/81121-fail-01-04",
+    "libsbml:sbml-modeling-practice/81121-fail-01-05",
+    "libsbml:sbml-modeling-practice/81121-fail-01-09",
+    "libsbml:sbml-modeling-practice/81121-fail-01-10",
+    "libsbml:sbml-modeling-practice/81121-fail-01-14",
+    "libsbml:sbml-modeling-practice/81121-fail-01-15"
+   ]
   },
   "99101": {
    "status": "not implemented",
@@ -4051,29 +5563,37 @@
    "documents_differing": []
   },
   "99127": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l1v1",
+    "l1v2",
+    "l2v1"
+   ],
    "reported_in": [
     "l1v1",
     "l1v2",
     "l2v1"
    ],
    "libsbml_count": 6,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "core_count": 6,
+   "documents_agreeing": 6,
    "documents_differing": []
   },
   "99128": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l1v1",
+    "l1v2",
+    "l2v1"
+   ],
    "reported_in": [
     "l1v1",
     "l1v2",
     "l2v1"
    ],
    "libsbml_count": 6,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "core_count": 6,
+   "documents_agreeing": 6,
    "documents_differing": []
   },
   "99129": {
@@ -4084,6 +5604,17 @@
     "l1v2"
    ],
    "libsbml_count": 6,
+   "core_count": 0,
+   "documents_agreeing": 0,
+   "documents_differing": []
+  },
+  "99130": {
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l3v1"
+   ],
+   "reported_in": [],
+   "libsbml_count": 0,
    "core_count": 0,
    "documents_agreeing": 0,
    "documents_differing": []
@@ -4329,8 +5860,18 @@
    "documents_differing": []
   },
   "99505": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, differing",
+   "implemented_in": [
+    "l1v1",
+    "l1v2",
+    "l2v1",
+    "l2v2",
+    "l2v3",
+    "l2v4",
+    "l2v5",
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l1v1",
     "l1v2",
@@ -4342,56 +5883,88 @@
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 70038,
-   "core_count": 0,
-   "documents_agreeing": 0,
-   "documents_differing": []
+   "libsbml_count": 68280,
+   "core_count": 66890,
+   "documents_agreeing": 9523,
+   "documents_differing": [
+    "suite:00001-l1v2",
+    "suite:00002-l1v2",
+    "suite:00003-l1v2",
+    "suite:00004-l1v2",
+    "suite:00005-l1v2",
+    "suite:00006-l1v2",
+    "suite:00007-l1v2",
+    "suite:00008-l1v2",
+    "suite:00009-l1v2",
+    "suite:00010-l1v2",
+    "suite:00011-l1v2",
+    "suite:00012-l1v2",
+    "suite:00013-l1v2",
+    "suite:00014-l1v2",
+    "suite:00015-l1v2",
+    "suite:00016-l1v2",
+    "suite:00017-l1v2",
+    "suite:00018-l1v2",
+    "suite:00019-l1v2",
+    "suite:00020-l1v2"
+   ]
   },
   "99506": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 3434,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 2500,
+   "core_count": 2500,
+   "documents_agreeing": 1250,
    "documents_differing": []
   },
   "99507": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 5286,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 4808,
+   "core_count": 4808,
+   "documents_agreeing": 2404,
    "documents_differing": []
   },
   "99508": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l3v1",
+    "l3v2"
+   ],
    "reported_in": [
     "l3v1",
     "l3v2"
    ],
-   "libsbml_count": 29924,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 22298,
+   "core_count": 22298,
+   "documents_agreeing": 3127,
    "documents_differing": []
   },
   "99509": {
-   "status": "not implemented",
-   "implemented_in": [],
+   "status": "implemented, agreeing",
+   "implemented_in": [
+    "l3v2"
+   ],
    "reported_in": [
     "l3v2"
    ],
-   "libsbml_count": 82,
-   "core_count": 0,
-   "documents_agreeing": 0,
+   "libsbml_count": 78,
+   "core_count": 78,
+   "documents_agreeing": 71,
    "documents_differing": []
   },
   "99701": {

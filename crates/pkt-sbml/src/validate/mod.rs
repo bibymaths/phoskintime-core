@@ -203,7 +203,6 @@ impl Log {
     }
 
     /// Logs rule `id` with a given severity (libSBML overrides the table's for a few checks).
-    #[allow(dead_code)]
     pub fn add_as(&mut self, id: u32, severity: Severity, pos: (u32, u32), message: impl Into<String>) {
         let category = rule_info(id, self.level, self.version).map(|r| r.0).unwrap_or(Category::Internal);
         self.push(id, severity, category, pos, message);

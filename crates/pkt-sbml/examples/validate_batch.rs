@@ -1,4 +1,5 @@
-//! Validates documents for the gate (`gates/x3_validator.py`): reads `id<TAB>path` lines on stdin, writes one JSON
+//! Validates documents for the gate (`gates/x3_validator.py`): reads `id<TAB>path[<TAB>options file]` lines on stdin
+//! (the options file holds libSBML's category keys, as `Options::from_json`), writes one JSON
 //! line per document (`{"doc", "level", "version", "issues": [[id, severity, category, line, column, package]]}`),
 //! then a line `{"doc": "__implemented__", "rules": {"l3v2": [...], ...}}`.
 
@@ -11,12 +12,16 @@ fn esc(s: &str) -> String {
 }
 
 fn main() {
-    let opts = Options::default();
     let stdin = std::io::stdin();
     let mut out = std::io::BufWriter::new(std::io::stdout());
     for line in stdin.lock().lines() {
         let line = line.expect("stdin");
-        let Some((id, path)) = line.split_once('\t') else { continue };
+        let mut f = line.split('\t');
+        let (Some(id), Some(path)) = (f.next(), f.next()) else { continue };
+        let opts = match f.next().filter(|o| !o.is_empty()) {
+            Some(o) => Options::from_json(&std::fs::read_to_string(o).expect("options")).expect("options"),
+            None => Options::default(),
+        };
         let bytes = std::fs::read(path).expect("read");
         let text = String::from_utf8_lossy(&bytes);
         let issues = validate(&text, &opts);

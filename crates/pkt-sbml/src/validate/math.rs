@@ -1,7 +1,8 @@
 //! MathML as the validator reads it: an expression tree with libSBML's node types (so that the rules see what
-//! libSBML's rules see: `<log/>` without `<logbase>` has the base 10 as its first child, `<root/>` without
-//! `<degree>` the degree 2; a unary `<minus/>` is a minus with one child; `<infinity/>` and `<notanumber/>` are
-//! reals), and the MathML consistency rules (102xx) on it.
+//! libSBML's rules see: a `<logbase>` or `<degree>` is a child where it stands; `<log/>` or `<root/>` with one
+//! argument gets the base 10 or the degree 2, with units `dimensionless`, as its first child; a unary `<minus/>` is a
+//! minus with one child; an n-ary `<plus/>` or `<times/>` is binary nodes nested to the left; `<infinity/>` and
+//! `<notanumber/>` are reals), and the MathML consistency rules (102xx) on it.
 
 use roxmltree::Node;
 
@@ -231,20 +232,15 @@ impl Reader<'_, '_, '_> {
             "apply" => {
                 let mut it = elements(n);
                 let head = it.next()?;
+                // a `<degree>` or `<logbase>` is a child in its place (libSBML reads it so)
                 let mut kids = vec![];
-                let mut qual: Option<(&str, Node2)> = None;
                 for c in it {
-                    match c.tag_name().name() {
-                        q @ ("degree" | "logbase") => {
-                            if let Some(v) = elements(c).next().and_then(|e| self.node(e)) {
-                                qual = Some((q, v));
-                            }
-                        }
-                        _ => {
-                            if let Some(k) = self.node(c) {
-                                kids.push(k);
-                            }
-                        }
+                    let k = match c.tag_name().name() {
+                        "degree" | "logbase" => elements(c).next().and_then(|e| self.node(e)),
+                        _ => self.node(c),
+                    };
+                    if let Some(k) = k {
+                        kids.push(k);
                     }
                 }
                 let hp = pos(head);
@@ -262,17 +258,31 @@ impl Reader<'_, '_, '_> {
                         None => Ty::Unknown(h.to_string()),
                     },
                 };
-                match (&ty, qual) {
-                    (Ty::Op("log"), q) => {
-                        let b = q.map(|q| q.1).unwrap_or_else(|| Node2::new(Ty::Integer(10), hp));
+                // libSBML's defaults for a logarithm or root of one argument: base 10, degree 2, both dimensionless
+                if kids.len() == 1 {
+                    let dflt = match ty {
+                        Ty::Op("log") => Some(10),
+                        Ty::Op("root") => Some(2),
+                        _ => None,
+                    };
+                    if let Some(v) = dflt {
+                        let mut b = Node2::new(Ty::Integer(v), hp);
+                        b.units = Some("dimensionless".into());
                         kids.insert(0, b);
                     }
-                    (Ty::Op("root"), q) => {
-                        let b = q.map(|q| q.1).unwrap_or_else(|| Node2::new(Ty::Integer(2), hp));
-                        kids.insert(0, b);
+                }
+                // libSBML reads an n-ary `<plus/>` or `<times/>` as binary nodes nested to the left:
+                // plus(a, b, c) is plus(plus(a, b), c)
+                if matches!(ty, Ty::Op("plus" | "times")) && kids.len() > 2 {
+                    let mut it = kids.into_iter();
+                    let mut acc = Node2::new(ty.clone(), hp);
+                    acc.kids.extend(it.by_ref().take(2));
+                    for k in it {
+                        let mut up = Node2::new(ty.clone(), hp);
+                        up.kids = vec![acc, k];
+                        acc = up;
                     }
-                    (_, Some(q)) => kids.insert(0, q.1),
-                    _ => {}
+                    return Some(acc);
                 }
                 let mut x = Node2::new(ty, hp);
                 x.kids = kids;

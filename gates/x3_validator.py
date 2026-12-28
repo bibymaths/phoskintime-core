@@ -92,9 +92,41 @@ def libsbml_issues(path: str, categories: dict[str, bool]) -> dict:
     return {"level": doc.getLevel(), "version": doc.getVersion(), "issues": issues}
 
 
+OPTION_KEYS = {
+    "LIBSBML_CAT_IDENTIFIER_CONSISTENCY": "identifier", "LIBSBML_CAT_GENERAL_CONSISTENCY": "general",
+    "LIBSBML_CAT_SBO_CONSISTENCY": "sbo", "LIBSBML_CAT_MATHML_CONSISTENCY": "mathml",
+    "LIBSBML_CAT_UNITS_CONSISTENCY": "units", "LIBSBML_CAT_STRICT_UNITS_CONSISTENCY": "strict_units",
+    "LIBSBML_CAT_OVERDETERMINED_MODEL": "overdetermined", "LIBSBML_CAT_MODELING_PRACTICE": "modeling_practice",
+}
+
+
+def options_file(path: str) -> Path | None:
+    """A fixture's validation options (`NAME.options.json`, libSBML's category keys), if it has any."""
+    p = Path(path).with_suffix(".options.json")
+    return p if p.exists() else None
+
+
+def categories_for(path: str) -> dict[str, bool]:
+    cats = {c: True for c in CATEGORIES}
+    o = options_file(path)
+    if o is not None:
+        for k, v in json.loads(o.read_text()).items():
+            cats[OPTION_KEYS[k]] = bool(v)
+    return cats
+
+
+def doc_sha(path: str) -> str:
+    """The document's hash, with its options file's if it has one (so the cache follows both)."""
+    h = hashlib.sha256(Path(path).read_bytes())
+    o = options_file(path)
+    if o is not None:
+        h.update(o.read_bytes())
+    return h.hexdigest()
+
+
 def _ref_job(job):
     doc_id, path, cats = job
-    sha = hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    sha = doc_sha(path)
     try:
         r = libsbml_issues(path, cats)
     except Exception as e:  # noqa: BLE001 - recorded, never a pass
@@ -121,7 +153,7 @@ def _isolated(chunk) -> list[dict]:
             try:
                 out += _worker([j])
             except RuntimeError:
-                out.append({"doc": j[0], "sha256": hashlib.sha256(Path(j[1]).read_bytes()).hexdigest(), "level": 0,
+                out.append({"doc": j[0], "sha256": doc_sha(j[1]), "level": 0,
                             "version": 0, "issues": [], "reference_failed": "crash"})
         return out
 
@@ -134,7 +166,6 @@ def cmd_worker() -> int:
 
 def cmd_ref(args) -> int:
     sets = args.sets.split(",")
-    cats = {c: True for c in CATEGORIES}
     CACHE.mkdir(parents=True, exist_ok=True)
     for s in sets:
         docs = documents([s])
@@ -147,11 +178,11 @@ def cmd_ref(args) -> int:
         todo = []
         keep = []
         for d, p in docs:
-            sha = hashlib.sha256(Path(p).read_bytes()).hexdigest()
+            sha = doc_sha(p)
             if d in old and old[d]["sha256"] == sha:
                 keep.append(old[d])
             else:
-                todo.append((d, p, cats))
+                todo.append((d, p, categories_for(p)))
         chunks = [todo[i:i + 32] for i in range(0, len(todo), 32)]
         with ThreadPoolExecutor(args.jobs) as ex:
             new = [r for rs in ex.map(_isolated, chunks) for r in rs]
@@ -172,7 +203,7 @@ def load_ref(sets: list[str]) -> dict[str, dict]:
 
 def run_core(binary: str, docs: list[tuple[str, str]]) -> dict[str, dict]:
     """The core's issues: the batch example reads `id<TAB>path` lines and writes one JSON line per document."""
-    inp = "".join(f"{d}\t{p}\n" for d, p in docs)
+    inp = "".join(f"{d}\t{p}\t{options_file(p) or ''}\n" for d, p in docs)
     r = subprocess.run([binary], input=inp, capture_output=True, text=True, check=True)
     out = {}
     for line in r.stdout.splitlines():
@@ -202,6 +233,8 @@ def cmd_compare(args) -> int:
         if r is None or c is None or r.get("reference_failed"):
             verdicts["not run"] += 1
             per_set[s]["not run"] += 1
+            not_run_reason["libSBML failed on the document" if r is not None and r.get("reference_failed") else
+                           "no result"] += 1
             continue
         lv = f"l{r['level']}v{r['version']}"
         impl = implemented.get(lv, set())

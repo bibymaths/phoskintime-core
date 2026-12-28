@@ -1,6 +1,7 @@
 //! The validator on the committed invented fixtures (`tests/fixtures/validate`): a file `NNNNN-fail-*.xml` is
-//! broken against rule NNNNN and must report it; a file `pass-*.xml` must report nothing. The exact agreement with
-//! libSBML on these and the other documents is the gate's (`gates/x3_validator.py`).
+//! broken against rule NNNNN and must report it; a file `pass-*.xml` must report nothing. A fixture's options, if not
+//! the default, are in `NAME.options.json`. The exact agreement with libSBML on these and the other documents is the
+//! gate's (`gates/x3_validator.py`).
 
 use std::path::Path;
 
@@ -18,7 +19,12 @@ fn fixtures_report_their_rule() {
             continue;
         }
         let text = std::fs::read_to_string(&p).expect("read");
-        let issues = validate(&text, &Options::default());
+        // a fixture's options, if any, are in NAME.options.json (libSBML's category keys)
+        let opts = match std::fs::read_to_string(p.with_extension("options.json")) {
+            Ok(o) => Options::from_json(&o).expect("options"),
+            Err(_) => Options::default(),
+        };
+        let issues = validate(&text, &opts);
         if let Some(rule) = name.split('-').next().and_then(|s| s.parse::<u32>().ok()) {
             assert!(issues.iter().any(|i| i.id == rule), "{name}: rule {rule} not reported: {}", issues_json(&issues));
             covered.insert(rule);
