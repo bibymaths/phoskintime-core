@@ -188,7 +188,8 @@ PYTHONPATH=<build> <venv>/bin/python -m pytest bindings/nanobind/tests     # PyO
 
 ## Port order
 
-1. (done in the slice) `Model.from_json`, `state_ids`, `simulate` without `changes`/`y0`/`step_control`.
+1. (done in the slice) `Model.from_json`, `state_ids`, `simulate` without `changes`/`y0`/`step_control`
+   (`bindings/nanobind/tests/test_bits.py`: 8 passed against the PyO3 module, x86-64 Linux, CPython 3.14).
 2. Shared conversion layer: `real_array` checks, mappings, exceptions under their final names, module functions.
 3. Rest of `Model` (changes, y0, batch, rhs/values/jacobian/initial_state, from_sbml, pickling, repr).
 4. `Problem` load/properties/residuals/jacobian/simulate (`from_petab` included).

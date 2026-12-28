@@ -1,0 +1,19 @@
+[package]
+name = "pkt-capi"
+description = "C ABI of phoskintime-core (the nanobind module links it); header: include/pkt_capi.h (cbindgen)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+name = "pkt_capi"
+crate-type = ["staticlib", "cdylib"]
+
+[features]
+# the core's Cranelift JIT, on in the Python build (as in pkt-py); off by default so that workspace builds do not change
+jit = ["phoskintime-core/jit"]
+
+[dependencies]
+phoskintime-core = { path = "../core" }

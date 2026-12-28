@@ -875,6 +875,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "pkt-capi"
+version = "0.1.0"
+dependencies = [
+ "phoskintime-core",
+]
+
+[[package]]
 name = "pkt-cli"
 version = "0.1.0"
 dependencies = [
