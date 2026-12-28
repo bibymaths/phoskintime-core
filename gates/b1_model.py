@@ -215,12 +215,15 @@ def edited(sbml: str, constants: dict, y0: dict | None) -> str:
 
 
 def check_shape_of(sbml: str) -> None:
-    """The comparisons below read species as states: unit compartments (amount = concentration), no rate rules."""
+    """The comparisons below read each species' symbol as the state: in a compartment of size != 1 that needs
+    ``hasOnlySubstanceUnits`` (the symbol is the amount, what roadrunner's ``id`` selection, ``setInitialAmount`` and
+    rates of change give). No rate rules."""
     import libsbml
 
     doc = libsbml.readSBMLFromString(sbml)
     m = doc.getModel()
-    assert all(m.getCompartment(i).getSize() == 1.0 for i in range(m.getNumCompartments())), "compartment size != 1"
+    assert all(s.getHasOnlySubstanceUnits() or m.getCompartment(s.getCompartment()).getSize() == 1.0
+               for s in m.getListOfSpecies()), "a concentration species in a compartment of size != 1"
     assert not any(m.getRule(i).isRate() for i in range(m.getNumRules())), "rate rules"
 
 
@@ -250,6 +253,10 @@ class Point:
         assert sorted(floating) == sorted(states), "floating species != states"
         self.order = np.array([floating.index(s) for s in states])
         self.states = states
+        import libsbml
+
+        m = libsbml.readSBMLFromString(sbml).getModel()
+        self.size = np.array([m.getCompartment(m.getSpecies(s).getCompartment()).getSize() for s in states])
 
     def at(self, t, y, constants):
         for pid, v in constants.items():
@@ -273,7 +280,9 @@ class Point:
         cols = [str(c).strip("[]") for c in na.colnames]
         rows = [str(c).strip("[]") for c in na.rownames]
         a = np.asarray(na, dtype=float)
-        return a[np.ix_([rows.index(s) for s in self.states], [cols.index(s) for s in self.states])]
+        a = a[np.ix_([rows.index(s) for s in self.states], [cols.index(s) for s in self.states])]
+        # getFullJacobian is in concentrations; the states are amounts: V J V^-1 (1 in unit compartments)
+        return self.size[:, None] * a / self.size[None, :]
 
 
 class Worst:
