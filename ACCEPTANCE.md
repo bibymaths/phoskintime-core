@@ -743,3 +743,9 @@ problem's nominal parameters.
   models compiled by the core, SBML through `pkt-sbml`). Events, references (closed forms decisive,
   BifurcationKit.jl 0.5.6 in a gates environment) and the tolerances of the bullet above are unchanged; bifurcata-rs's
   own tests must keep passing after the adaptation.
+- 2026-12-28, X3, **owner decision** on XML entity declarations (rule 1008): the core matches libSBML 5.22 built
+  with expat 2.7.4 — internal entities are expanded as expat expands them, under expat's amplification limit
+  (factor 100 above its 8 MiB activation threshold); on a breach the core reports what libSBML reports (id 0 at
+  expat's position); 1008 only where expat raises it. External entities are never fetched. Checks: fixtures with
+  entities nested 1, 3, 5 levels (10, 1000, 100000 characters) read with libSBML's verdicts, and a 10^7-character
+  expansion reports the breach as libSBML does, with time and memory bounded (measured).
