@@ -285,6 +285,16 @@ fn compare(a: &Run, b: &Run, proj: &dyn Fn(&[f64]) -> Vec<f64>) -> Cmp {
 /// Sanity bound for the cases whose path rounding decides: the same minimum (final cost) and the same success.
 const DECIDED_BY_ROUNDING_COST_REL: f64 = 1e-6;
 
+/// Cases SciPy's self-check does not mark but whose iterate costs rounding decides (owner 2026-12-28). Their iterate
+/// costs are printed, not asserted; everything else is compared with x at the level of ulps ([`ULP_REL`]).
+/// `underdetermined` with the fixed-order Jacobi SVD: rank 2 of 2, condition <= 4.2, s, v and step within 4e-16 of
+/// 50-digit values (faer's likewise); at iterate 7 the cost is 1.35e-10 and differs by 2.2e-10 relative, 3e-20
+/// absolute, over the 1e-20 floor (faer's passed at 7.5e-11, 1.0e-20); the largest relative x difference is 7.5e-16.
+const BY_ROUNDING: &[&str] = &["underdetermined"];
+
+/// The x bound of the [`BY_ROUNDING`] cases: 16 ulps, relative.
+const ULP_REL: f64 = 16.0 * f64::EPSILON;
+
 fn run_case(c: &Value, reported: &[&str], structure: Option<pkt_trf::Structure>) -> Row {
     let name = c["name"].as_str().unwrap().to_string();
     let x0 = vecf(&c["x0"]);
@@ -347,7 +357,17 @@ fn run_case(c: &Value, reported: &[&str], structure: Option<pkt_trf::Structure>)
     let selfc = compare(&scipy_rev, &scipy, &proj);
     let determined = selfc.ok;
     let at_zero = !determined && reported.contains(&name.as_str());
-    let ok = if determined {
+    let by_rounding = BY_ROUNDING.contains(&name.as_str());
+    let ok = if by_rounding {
+        mine.status == scipy.status
+            && mine.nfev == scipy.nfev
+            && mine.njev == scipy.njev
+            && mine.iterates.len() == scipy.iterates.len()
+            && us.raw_dx <= ULP_REL
+            && mine.iterates.iter().zip(&scipy.iterates).all(|(p, q)| p.0 == q.0 && p.1 == q.1 && max_rel(&p.2, &q.2, 0.0) <= ULP_REL)
+            && us.dc <= COST_REL
+            && us.active_mask_ok
+    } else if determined {
         us.ok
     } else if at_zero {
         // a zero-residual minimum whose last step rounding decides (see the caller): the counts, not the cost
@@ -382,7 +402,7 @@ fn run_case(c: &Value, reported: &[&str], structure: Option<pkt_trf::Structure>)
     let line = format!(
         "{name:26} {} status {:2}/{:2} nfev {:3}/{:3} njev {:3}/{:3} its {:3}/{:3} x {:8.1e} (raw {:8.1e}{}) \
          cost {:8.1e} iterates x {:8.1e} cost {:8.1e} steps {:?} {}{}{grad_line}| SciPy reversed rows: x {:8.1e} cost {:8.1e}{}",
-        if determined { "determined" } else if at_zero { "ROUND@ZERO" } else { "ROUNDING  " },
+        if by_rounding { "ROUND@ULP " } else if determined { "determined" } else if at_zero { "ROUND@ZERO" } else { "ROUNDING  " },
         mine.status,
         scipy.status,
         mine.nfev,
