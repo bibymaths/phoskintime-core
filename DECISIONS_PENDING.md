@@ -76,6 +76,10 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
 25. (22:10) Python support moves to **requires-python >= 3.12** (one nanobind stable-ABI wheel per platform);
     3.11 is dropped. Check PhosKinTime's own requirement before release.
 
+26. (23:50) pkt-trf scipy test 'underdetermined' (after the fixed-order SVD: cost difference 3e-20 absolute against
+    the 1e-20 floor, a few ulp of x; SVD as accurate as faer's against 50-digit values): moved into the test's
+    existing **"decided by rounding"** class, compared at the ulp level of x; no other floor changes.
+
 ## Provisional
 
 - 2026-12-28 `libm` (merge `8dffbd0`): `hypot` was also routed through `libm` and banned by the lint test,
