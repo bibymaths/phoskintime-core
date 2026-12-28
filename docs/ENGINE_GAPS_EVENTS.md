@@ -117,8 +117,8 @@ carries them as IEEE doubles. The Test Suite's expected results for these cases 
 - **Run output**: write non-finite values as `"INF"`, `"-INF"`, `"NaN"` instead of `null`, and decode them in the
   gate and the bindings. Today infinity is turned into NaN.
 - **Comparison**: unchanged. `compare` (`x1_sbml_writer.py:123-128`) already takes NaN against NaN and equal
-  infinities as equal, takes the limit from finite values only, and fails any other mismatch. Verify `judge` in
-  `sbml_writer_levels.py` does the same before relying on it.
+  infinities as equal, takes the limit from finite values only, and fails any other mismatch. `judge`, which the
+  reader gate calls (`sbml_writer_levels.py:70-85`), does the same.
 - **Solver**: constants and assignment results may be non-finite. A non-finite state or stage still ends in the
   present failure; no change to the error norm. If one of the three cases has a non-finite state, decide then how a
   component is left out of the norm; do not skip it silently.
