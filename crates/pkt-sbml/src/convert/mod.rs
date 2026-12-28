@@ -496,18 +496,39 @@ pub fn convert(text: &str, converter: &str, options: &str) -> Result<Converted, 
         other => return Err(refuse(Refusal::NotAvailable, format!("no converter '{other}'"))),
     };
     // a document the converter did not change is returned as it was given
-    let out = if changed { sbml.write() } else { text.to_string() };
-    checked(out)
+    if !changed {
+        let issues = validate::validate(text, &validate::Options::default());
+        return Ok(Converted { text: text.to_string(), issues });
+    }
+    checked(sbml.write(), Some(text))
 }
 
-/// The written document if it validates without error, else refused with its issues.
-fn checked(text: String) -> Result<Converted, Refused> {
-    match validate::check_written(&text) {
-        Ok(issues) => Ok(Converted { text, issues }),
-        Err(issues) => {
-            let first = issues.iter().find(|i| i.severity >= Severity::Error).map(|i| format!("{} ({})", i.id, i.message)).unwrap_or_default();
-            Err(Refused { refusal: Refusal::InvalidOutput, message: format!("the converted document is invalid: {first}"), issues })
+/// The written document if the conversion added no validation error (every error of the output is one the source
+/// already had, counted by rule id), else refused with its issues. Without a source (setLevelAndVersion, where the
+/// writer reports its own refusals), any error refuses.
+fn checked(text: String, source: Option<&str>) -> Result<Converted, Refused> {
+    let issues = validate::validate(&text, &validate::Options::default());
+    let mut had: BTreeMap<String, usize> = BTreeMap::new();
+    if let Some(src) = source {
+        for i in validate::validate(src, &validate::Options::default()) {
+            if i.severity >= Severity::Error {
+                *had.entry(i.id.to_string()).or_default() += 1;
+            }
         }
+    }
+    let mut added = None;
+    for i in issues.iter().filter(|i| i.severity >= Severity::Error) {
+        match had.get_mut(&i.id.to_string()) {
+            Some(n) if *n > 0 => *n -= 1,
+            _ => {
+                added = Some(format!("{} ({})", i.id, i.message));
+                break;
+            }
+        }
+    }
+    match added {
+        None => Ok(Converted { text, issues }),
+        Some(first) => Err(Refused { refusal: Refusal::InvalidOutput, message: format!("the converted document is invalid: {first}"), issues }),
     }
 }
 
@@ -533,7 +554,7 @@ fn level_version(text: &str, props: &Properties) -> Result<Converted, Refused> {
         crate::Error::Unsupported { .. } => refuse(Refusal::Failed, e.to_string()),
         other => refuse(Refusal::Unsupported, other.to_string()),
     })?;
-    checked(w.text)
+    checked(w.text, None)
 }
 
 #[cfg(test)]

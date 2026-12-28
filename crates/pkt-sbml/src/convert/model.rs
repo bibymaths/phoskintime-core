@@ -671,7 +671,7 @@ pub fn replace_reactions(s: &mut Sbml, text: &str, p: &Properties) -> Result<boo
                     Some(c) => {
                         let dims = number(c, "spatialDimensions").unwrap_or(if s.level < 3 { 3.0 } else { f64::NAN });
                         let size = number(c, "size").or_else(|| number(c, "volume")).unwrap_or(if s.level == 1 { 1.0 } else { f64::NAN });
-                        let constant = truth(c, "constant", s.level < 3);
+                        let constant = truth(c, "constant", true); // libSBML: an unset constant reads as true
                         let mut read = vec![];
                         math::names(law, &mut read);
                         let cid = c.attr("id").unwrap_or("");
