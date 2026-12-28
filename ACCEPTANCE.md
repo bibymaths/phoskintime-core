@@ -951,3 +951,9 @@ so 1e-6 would test its differencing error.
   listed in the result file. The earlier exclusion (varies by less than 1e-6 relative) stays; no bound changes. Shown
   by: drug_inhibitor, one last-time value decayed to 4.6e-9 of its peak, whose spread 1.4e-11 equals the
   core-reference difference (Sobol S1 -0.26 vs 0.71), N3 passing on the same points. The first verdict stays on record.
+- 2026-12-28, B8 N3 reference, **owner 2026-12-28** (a reference protocol change only, made after the first run had
+  shown a fail, relayed by the coordinator, written before the rerun): the sbmlsim `Scan` reference of B8 N3 (and the
+  same reference outputs in N5) runs at **rtol 1e-12 / atol 1e-14** (was `sim.run.TOLERANCES`, 1e-10 / 1e-12). The
+  core and the bounds are unchanged. N3 is rerun on two_site_groups only (1 Morris point 3.45x and 1 FAST point 2.9x the
+  bound at the old reference; the first verdict stays on record); the mechanisms that passed keep their records, made at
+  the old reference.

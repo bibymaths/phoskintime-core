@@ -34,6 +34,8 @@ from phoskintime_core import _core, gsa  # noqa: E402
 SEED, RESAMPLES, CONF, MAX_PARAMS = 20261228, 100, 0.95, 8
 TRAJECTORIES, LEVELS, SOBOL_N, FAST_N, FAST_M = 10, 4, 64, 65, 4
 REL, ABS, NOISE = 1e-6, 1e-12, 1e-6
+#: the sbmlsim reference of N3 / N5 (ACCEPTANCE.md B8, owner 2026-12-28); the core stays at REF_TOLERANCES
+B8_REF_TOLERANCES = {"relative_tolerance": 1e-12, "absolute_tolerance": 1e-14}
 METRICS = ("total_signal", "absolute_total_signal", "mean", "absolute_mean", "variance", "l2_norm", "max_abs")
 
 
@@ -248,7 +250,7 @@ def reference_values(case: Case, kind: str) -> tuple[np.ndarray, np.ndarray]:
     times = sorted({float(t) for t in job.times} | {0.0})
     box = case.box(kind)
     sim = Simulator(n_workers=8)
-    sim.set_integrator_settings(**REF_TOLERANCES)
+    sim.set_integrator_settings(**B8_REF_TOLERANCES)
     scan = Scan(simulation=Simulation(end=times[-1], start=0.0, times=times),
                 dimensions=(Dimension("draw", values={k: box[:, i] for i, k in enumerate(case.names)}),))
     r = sim.run(str(job.dir / "draws" / "start" / "model.xml"), scan, keep=list(case.states), time=grid,
@@ -372,6 +374,27 @@ def rejudge_n5(g1: Path, out_path: Path, names: list[str]) -> int:
     return 0
 
 
+def rerun_n3(g1: Path, out_path: Path, names: list[str]) -> int:
+    rec = json.loads(out_path.read_text())
+    before = rec.setdefault("n3_before_reference_change", {"mechanisms": {}})
+    for name in names:
+        n3, n5 = part_n3_n5(Case(Job(g1 / name / "job.json")))
+        before["mechanisms"].setdefault(name, {"n3": rec["parts"]["n3"][name], "n5": rec["parts"]["n5"][name]})
+        rec["parts"]["n3"][name], rec["parts"]["n5"][name] = n3, n5
+        for p in ("n3", "n5"):
+            found = [r["pass"] for r in rec["parts"][p].values() if "not_run" not in r]
+            rec["verdicts"][p] = "pass" if found and all(found) else "fail"
+        rec["n3_reference"] = {"changed": "owner 2026-12-28 (ACCEPTANCE.md B8)", "engine": "sbmlsim Scan",
+                               "rtol": 1e-12, "atol": 1e-14, "rerun": sorted(before["mechanisms"]),
+                               "others": "rtol 1e-10 / atol 1e-12",
+                               "command": "python -I gates/b8_gsa.py --g1 <g1 default start> --rerun-n3 <mechanisms>"}
+        out_path.write_text(json.dumps(rec, indent=1) + "\n")
+        worst = max(v["worst_fraction"] for k, v in n3.items() if k != "pass")
+        print(f"n3   {name:32} {'pass' if n3['pass'] else 'FAIL'} worst {worst:.3g}; n5 "
+              f"{'pass' if n5['pass'] else 'FAIL'}", flush=True)
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--g1", required=True, help="G1 default-start work folder (read only)")
@@ -381,7 +404,12 @@ def main() -> int:
     ap.add_argument("--rejudge-n5", nargs="*", default=None,
                     help="solve N5 again for these mechanisms of the result in --out (values are not stored there) "
                          "and replace their N5 entries; the earlier ones are kept under n5_before_rule_change")
+    ap.add_argument("--rerun-n3", nargs="*", default=None,
+                    help="N3 (and N5, same reference outputs) again for these mechanisms of the result in --out; the "
+                         "earlier entries are kept under n3_before_reference_change")
     a = ap.parse_args()
+    if a.rerun_n3 is not None:
+        return rerun_n3(Path(a.g1), Path(a.out), a.rerun_n3)
     if a.rejudge_n5 is not None:
         return rejudge_n5(Path(a.g1), Path(a.out), a.rejudge_n5)
     paths = sorted(Path(a.g1).glob("*/job.json"))
