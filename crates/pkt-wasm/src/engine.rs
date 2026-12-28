@@ -22,7 +22,7 @@ use std::collections::BTreeMap;
 
 /// A compiled model.
 pub struct Engine {
-    model: Compiled,
+    pub(crate) model: Compiled,
 }
 
 struct Case {
@@ -160,7 +160,7 @@ impl Engine {
     }
 }
 
-fn controller(v: &Value) -> Controller {
+pub(crate) fn controller(v: &Value) -> Controller {
     let mut c = match v["preset"].as_str() {
         Some("diffrax") => Controller::pid(0.0, 1.0, 0.0),
         Some("scipy") => Controller::scipy(),
