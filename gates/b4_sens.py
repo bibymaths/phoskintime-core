@@ -343,8 +343,10 @@ def scores_mechanism(job_path: str) -> tuple:
         # every parameter back at the start set, then the point's; species and initial assignments from them
         rr.resetToOrigin()
         for p in params:
-            rr.setValue(p, float(c[p]))
-        rr.reset()
+            # as initial values, so that resetAll evaluates the initial assignments that read them again
+            # (a plain setValue + reset keeps the start set's assigned values; rr.setValue("init(..)") is slow)
+            rr.model[f"init({p})"] = float(c[p])
+        rr.resetAll()
         res = np.asarray(rr.simulate(times=row_times, selections=row_outs))
         return row_values(res, row_times, row_outs, rows)
 

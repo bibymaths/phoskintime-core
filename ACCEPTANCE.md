@@ -842,3 +842,9 @@ problem's nominal parameters.
   only: Richardson-extrapolated central differences `R(h) = (4 D(h/2) - D(h)) / 3` in ln θ, solves at rtol 1e-14 /
   atol 1e-18, first step `h = 64e-3 max(|ln θ|, 1)`, halved (at most 20 times) until two successive `R` agree
   (1e-7; noise rule 1e-6), bound `1e-5 max(||R||, 1e-12)`. The result counts these columns (`richardson_judged`).
+- 2026-12-28, B4 N6, reference defect (*provisional* until the owner confirms; found on a two-mechanism trial, written
+  before the full run): the roadrunner central differences set each parameter as its initial value (`init(id)`) and
+  `resetAll`, so that initial assignments reading it are evaluated again, as in the core, `Model.simulate` and
+  PhosKinTime's own reset of such models. The earlier `setValue` + `reset` kept the start set's assigned values and so
+  differentiated another model (derivative 5.3 where the model's is 0). Step, solver tolerances and the score rule are
+  unchanged.
