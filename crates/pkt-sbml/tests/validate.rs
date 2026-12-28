@@ -134,3 +134,14 @@ fn repeated_function_calls_have_their_units() {
         assert_eq!(validate(&bad, &Options::default()).iter().filter(|i| i.id == 10541).count(), 2);
     }
 }
+
+/// libsbml-utils.js's `validateSBMLString` adds the reader's issues, then after `checkConsistency` the whole log
+/// again (warnings and errors), so a read-time warning is listed twice when the checks find anything; libSBML's log
+/// (and the core) has it once.
+#[test]
+fn read_time_warnings_once() {
+    let doc = r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" xmlns:nope="http://www.sbml.org/sbml/level3/version1/nope/version1" nope:required="false" level="3" version="2"><model id="m"><listOfParameters><parameter id="k" units="dimensionless" constant="true"/></listOfParameters></model></sbml>"#;
+    let ids: Vec<u32> = validate(doc, &Options::default()).iter().map(|i| i.id).collect();
+    assert_eq!(ids, vec![99108, 80702]);
+}
