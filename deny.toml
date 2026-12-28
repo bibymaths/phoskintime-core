@@ -13,8 +13,6 @@ allow = [
     "Zlib",
     "Unlicense",
     "Unicode-3.0",
-    # typst's biblatex (roman-numerals-rs, "0BSD OR CC0-1.0"): no condition at all
-    "0BSD",
     # Cranelift and its crates (the optional `jit` feature of pkt-kernels): Apache-2.0 with the LLVM exception, which
     # only adds a permission (no attribution needed for object code); compatible with BSD-3-Clause
     "Apache-2.0 WITH LLVM-exception",

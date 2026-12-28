@@ -1,21 +1,12 @@
 [package]
 name = "pkt-report"
-description = "Report documents (sections, tables, equations) rendered as LaTeX and Typst, PDF through the Typst library"
+description = "Report documents (sections, tables, equations) rendered as LaTeX and Typst source"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
-[features]
-# `compile_pdf`: the Typst compiler and its PDF writer, with the fonts of typst-assets compiled in (no TeX, no system
-# fonts). Off by default: the renderers need two small crates, the compiler several hundred.
-pdf = ["dep:typst", "dep:typst-pdf", "dep:typst-layout", "dep:comemo"]
-
 [dependencies]
 # the text rules of the LaTeX escape (NFKD folding) and of Typst's identifiers
 unicode-normalization = "0.1"
 unicode-ident = "1"
-typst = { version = "=0.15.1", optional = true }
-typst-pdf = { version = "=0.15.1", optional = true }
-typst-layout = { version = "=0.15.1", optional = true }
-comemo = { version = "0.5", optional = true }

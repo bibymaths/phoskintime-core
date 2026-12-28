@@ -198,38 +198,36 @@
   "characters": 33174,
   "status": "pass"
  },
+ "external_typst": {
+  "ref": {
+   "version": "0.15.2",
+   "scratch": false
+  },
+  "core": {
+   "version": "0.15.2",
+   "scratch": true
+  }
+ },
  "pdf": {
   "sizes_total": {
    "ref_bytes": 1042297,
-   "core_bytes": 1036073
+   "core_bytes": 1042297
   },
-  "compile": {
-   "write_equations": {
-    "document": "distributive/A",
-    "ref_median_ms": 105.3,
-    "core_median_ms": 30.66,
-    "ref_bytes": 60867,
-    "core_bytes": 60692
-   },
-   "compilable": {
-    "document": "invented/compilable",
-    "ref_median_ms": 121.52,
-    "core_median_ms": 108.71,
-    "ref_bytes": 187693,
-    "core_bytes": 184269
-   }
-  },
-  "cpus": 12,
-  "load_1min": 2.28
+  "compilable": {
+   "ref_bytes": 187693,
+   "core_bytes": 187693
+  }
  },
- "gpl_font": {
+ "licence_scan": {
   "status": "pass",
-  "control_found": true,
-  "gpl_font_found": false
+  "files_scanned": 15,
+  "wheel": "phoskintime_core-0.1.0-cp311-abi3-manylinux_2_39_x86_64.whl",
+  "planted_found": 2,
+  "found": {}
  },
  "module": {
-  "bytes": 65327440,
-  "sha256": "f04593abeab69563a714742807c7fec7aa103ba8d4fdb65da393cd7df6684f59"
+  "bytes": 17749336,
+  "sha256": "d560efafea02a9f4ba889bb5f4492297d60ca8b1001d050eca1ed90116a0cae4"
  },
  "differences": [
   "duplicate_nested:latex_block_after_render",

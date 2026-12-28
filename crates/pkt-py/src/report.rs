@@ -1,10 +1,8 @@
 //! The renderers of `phoskintime_core.report` (crate `pkt-report`). The document is the Python dataclasses of
-//! `report/document.py`, copied into the Rust model with the GIL held; rendering and compiling run without it.
-
-use std::path::{Path, PathBuf};
+//! `report/document.py`, copied into the Rust model with the GIL held; rendering runs without it.
 
 use pkt_report::{Block, Document, Inline, ReportError, Table};
-use pyo3::exceptions::{PyRuntimeError, PyTypeError, PyValueError};
+use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyString, PyTuple, PyType};
 
@@ -166,23 +164,9 @@ fn report_escape(text: &str, language: &str) -> PyResult<String> {
     Ok(if latex(language)? { pkt_report::escape_latex(text) } else { pkt_report::escape_typst(text) })
 }
 
-#[pyfunction]
-fn report_compile_pdf(
-    py: Python<'_>,
-    source: PathBuf,
-    output: PathBuf,
-    root: Option<PathBuf>,
-    font_paths: Vec<PathBuf>,
-) -> PyResult<()> {
-    let options = pkt_report::PdfOptions { root, font_paths };
-    py.detach(|| pkt_report::compile_pdf(Path::new(&source), Path::new(&output), &options))
-        .map_err(|e| PyRuntimeError::new_err(e.to_string()))
-}
-
 pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(report_render, m)?)?;
     m.add_function(wrap_pyfunction!(report_block, m)?)?;
     m.add_function(wrap_pyfunction!(report_escape, m)?)?;
-    m.add_function(wrap_pyfunction!(report_compile_pdf, m)?)?;
     Ok(())
 }

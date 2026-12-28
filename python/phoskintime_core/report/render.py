@@ -1,8 +1,11 @@
-"""LaTeX and Typst of a document, and the PDF of a Typst file (the Rust crate ``pkt-report``)."""
+"""LaTeX and Typst of a document (the Rust crate ``pkt-report``), and the PDF of a Typst file by an external Typst:
+no compiler is bundled."""
 from __future__ import annotations
 
 import os
-from collections.abc import Sequence
+import shutil
+import subprocess
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from .. import _core
@@ -21,30 +24,78 @@ def escape_typst(text: str) -> str:
     return _core.report_escape(text, "typst")
 
 
-def compile_pdf(typ_path: Path | str, pdf_path: Path | str | None = None, *, root: Path | str | None = None,
-                font_paths: Sequence[Path | str] = ()) -> Path:
-    """Compile a Typst file to PDF.
+def compile_pdf(typ_path: Path | str, pdf_path: Path | str | None = None, *, typst: str = "auto",
+                root: Path | str | None = None, font_paths: Sequence[Path | str] = ()) -> Path:
+    """Compile a Typst file to PDF with a Typst found on this machine.
 
     Args:
         typ_path: Typst source.
         pdf_path: PDF to write, by default next to the source.
+        typst: which Typst: ``"python"`` (the ``typst`` Python package), ``"binary"`` (the ``typst`` executable on
+            PATH), the path of an executable, or ``"auto"`` (the package if it imports, else the executable).
         root: directory the paths in the source are resolved in, by default the source's.
-        font_paths: further fonts (files or directories) beside the bundled ones; system fonts are not searched.
+        font_paths: further directories of fonts.
 
     Returns:
         Path of the PDF.
 
     Raises:
-        RuntimeError: when the source cannot be compiled.
+        RuntimeError: when there is no such Typst, or it cannot compile the source.
     """
     typ_path = Path(typ_path)
     out = Path(pdf_path) if pdf_path else typ_path.with_suffix(".pdf")
+    run = _compiler(os.fspath(typst))
     try:
-        _core.report_compile_pdf(os.fspath(typ_path), os.fspath(out), None if root is None else os.fspath(root),
-                                 [os.fspath(f) for f in font_paths])
-    except RuntimeError as err:
+        run(os.fspath(typ_path), os.fspath(out), os.fspath(typ_path.parent if root is None else root),
+            [os.fspath(f) for f in font_paths])
+    except Exception as err:
         raise RuntimeError(f"typst could not compile '{typ_path.name}': {err}") from err
     return out
+
+
+_Run = Callable[[str, str, str, list[str]], None]
+
+
+def _package() -> _Run | None:
+    """The ``typst`` Python package, or None when it cannot be imported."""
+    try:
+        import typst  # noqa: PLC0415
+    except ImportError:
+        return None
+
+    def run(source: str, output: str, root: str, fonts: list[str]) -> None:
+        typst.compile(source, output=output, root=root, font_paths=fonts)
+
+    return run
+
+
+def _executable(path: str) -> _Run:
+    def run(source: str, output: str, root: str, fonts: list[str]) -> None:
+        command = [path, "compile", "--root", root]
+        for folder in fonts:
+            command += ["--font-path", folder]
+        done = subprocess.run([*command, "--", source, output], capture_output=True, text=True, errors="replace")
+        if done.returncode != 0:
+            raise RuntimeError(done.stderr.strip() or f"exit status {done.returncode}")
+
+    return run
+
+
+def _compiler(choice: str) -> _Run:
+    if choice in ("auto", "python"):
+        package = _package()
+        if package is not None:
+            return package
+        if choice == "python":
+            raise RuntimeError("no Typst: the Python package 'typst' cannot be imported (pip install typst)")
+    name = "typst" if choice in ("auto", "binary") else choice
+    found = shutil.which(name)
+    if found is not None:
+        return _executable(found)
+    if choice == "auto":
+        raise RuntimeError("no Typst to make the PDF with: install the Python package (pip install typst) or put a "
+                           "'typst' executable on PATH; the .typ file can be compiled anywhere")
+    raise RuntimeError(f"no Typst: no executable '{name}'" + (" on PATH" if choice == "binary" else ""))
 
 
 def _holds(blocks: Sequence[Block], block: Block) -> bool:

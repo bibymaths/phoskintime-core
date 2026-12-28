@@ -7,11 +7,14 @@
 2. Invented documents covering every element and escape case, seeded random documents, the errors, ``block()``, and
    every Unicode scalar value through the escapes.
 3. pdflatex on the ``.tex`` files; pdftotext on the PDFs (whitespace normalised).
-4. The built module holds no GPL font.
+4. The built module and wheel hold no text of a GPL, LGPL, MPL, LPPL or CC BY-SA licence.
+
+The core's PDFs are made by an external Typst: the ``typst`` wheel installed in a scratch environment
+(``--typst-site``, its site-packages), put first on the core side's path.
 
 Run: ``.ref-env-074/bin/python -I -B gates/r1_report.py --lib <libpkt_py.so> --phoskintime <checkout>``
 (``--lib``: ``cargo build --release --manifest-path crates/pkt-py/Cargo.toml --features extension-module``;
-``--pdftotext``: a command, e.g. ``ssh -o BatchMode=yes HOST pdftotext``). Writes ``gates/results/r1_report.json``;
+``--wheel``: the built wheel; ``--pdftotext``: a command, e.g. ``ssh -o BatchMode=yes HOST pdftotext``). Writes ``gates/results/r1_report.json``;
 work under ``runs/r1_report/`` (ignored).
 """
 from __future__ import annotations
@@ -32,6 +35,7 @@ import sys
 import tarfile
 import time
 import unicodedata
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -94,10 +98,12 @@ def worker_fit(pk: Path, family: str) -> None:
     (folder / "done.json").write_text(json.dumps({"out": str(out), "conf": str(conf)}))
 
 
-def worker_equations(pk: Path, site: Path, family: str, backend: str) -> None:
+def worker_equations(pk: Path, site: Path, family: str, backend: str, typst_site: str = "") -> None:
     """PhosKinTime's ensemble analysis with output "equations" only, without pdflatex (so the Typst path writes
     equations.typ and compiles it)."""
     sys.path[:0] = [str(pk), str(site)]
+    if backend == "core" and typst_site:
+        sys.path.insert(0, typst_site)
     calls = {"tex": 0, "typ": 0, "pdf_seconds": []}
     doc_module, render = build_modules(backend)
     if backend == "core":
@@ -148,7 +154,10 @@ def worker_equations(pk: Path, site: Path, family: str, backend: str) -> None:
             entry = equations.get(protein, {})
             proteins[protein] = {**{k: entry.get(k) for k in ("engine", "n_odes", "n_rates", "n_assignments")},
                                  "files": {k: str(v) for k, v in files.items() if v.is_file()}}
-    (folder / "result.json").write_text(json.dumps({"rc": rc, "proteins": proteins, "calls": calls,
+    typst = sys.modules.get("typst")
+    used = {"version": importlib.metadata.version("typst") if typst else None,
+            "scratch": bool(typst and typst_site and typst.__file__.startswith(typst_site))}
+    (folder / "result.json").write_text(json.dumps({"rc": rc, "proteins": proteins, "calls": calls, "typst": used,
                                                     "skipped": [s["why"] for s in record["skipped"]]}))
 
 
@@ -247,6 +256,18 @@ def compilable_document(d, refs):
         d.Table((d.Text("Centred"),), ("a", "b"), (("1", "2"),), label="tab:c", align="cc"),
         d.Figure("figure.png", (d.Text("An invented figure"),), "fig:one"),
     ), references=refs)
+
+
+def compile_side(backend: str, typ: Path, pdf: Path, site: Path, typst_site: str) -> None:
+    """One side's ``compile_pdf``; the core's in a process of its own which imports the external wheel."""
+    if backend == "ref" or not typst_site:
+        build_modules(backend)[1].compile_pdf(typ, pdf)
+        return
+    code = ("import sys; sys.path[:0] = sys.argv[1:3]\n"
+            "from phoskintime_core.report.render import compile_pdf\n"
+            "compile_pdf(sys.argv[3], sys.argv[4], typst='python')\n"
+            "assert sys.modules['typst'].__file__.startswith(sys.argv[1])")
+    subprocess.run([sys.executable, "-I", "-B", "-c", code, typst_site, str(site), str(typ), str(pdf)], check=True)
 
 
 def outcome(call):
@@ -390,21 +411,31 @@ def png(path: Path) -> None:
                      + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
 
 
-def gpl_font(lib: Path) -> dict:
-    """Whether bytes of the GPL font of typst-assets (NewCM10-Regular) are in the module; a bundled font as the
-    control that the search finds fonts."""
-    home = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo"))
-    fonts = sorted(home.glob("registry/src/*/typst-assets-0.15.1/files/fonts"))
-    if not fonts:
-        return {"status": "not run", "why": "typst-assets 0.15.1 is not in the cargo registry"}
-    data = lib.read_bytes()
+# Names and addresses of licences the project does not ship (rule 7 and the owner's decision of 2026-12-28).
+LICENCE_TEXTS = (
+    "GNU General Public", "GNU Lesser General", "GNU Library General", "GNU Affero General", "GPL-2.0", "GPL-3.0",
+    "LGPL-", "gnu.org/licenses", "Mozilla Public License", "mozilla.org/MPL", "MPL-1.", "MPL-2.0",
+    "LaTeX Project Public", "latex-project.org/lppl", "LPPL-1", "creativecommons.org/licenses/by-sa",
+    "Attribution-ShareAlike", "CC BY-SA", "CC-BY-SA")
 
-    def present(name: str) -> bool:
-        font = (fonts[0] / name).read_bytes()
-        return font[len(font) // 2:][:4096] in data
 
-    control, gpl = present("LibertinusSerif-Regular.otf"), present("NewCM10-Regular.otf")
-    return {"status": "pass" if control and not gpl else "fail", "control_found": control, "gpl_font_found": gpl}
+def licence_hits(data: bytes) -> list[str]:
+    low = data.lower()
+    return [t for t in LICENCE_TEXTS if t.lower().encode() in low or t.lower().encode("utf-16-le") in low]
+
+
+def licence_scan(lib: Path, wheel: Path | None) -> dict:
+    """The built module and every file of the built wheel; a planted text is the control that the search finds it."""
+    planted = licence_hits(b"\0x GNU GENERAL PUBLIC LICENSE y\0 creativecommons.org/licenses/by-sa/3.0\0")
+    files = {"module": lib.read_bytes()}
+    if wheel:
+        with zipfile.ZipFile(wheel) as z:
+            files.update({f"wheel:{n}": z.read(n) for n in z.namelist()})
+    found = {name: hits for name, data in files.items() if (hits := licence_hits(data))}
+    ok = not found and len(planted) == 2
+    return {"status": ("pass" if ok else "fail") if wheel or not ok else "not run",
+            "files_scanned": len(files), "wheel": wheel.name if wheel else None,
+            "planted_found": len(planted), "found": found}
 
 
 def main() -> None:
@@ -412,6 +443,8 @@ def main() -> None:
     parser.add_argument("--lib", type=Path)
     parser.add_argument("--phoskintime", type=Path)
     parser.add_argument("--pdftotext", default=shutil.which("pdftotext"))
+    parser.add_argument("--wheel", type=Path)
+    parser.add_argument("--typst-site", type=Path, help="site-packages with the external typst wheel")
     parser.add_argument("--documents", type=int, default=3000, help="seeded random documents")
     parser.add_argument("--reuse-runs", action="store_true", help="keep the invented runs of an earlier call")
     parser.add_argument("--worker", nargs="+")
@@ -421,7 +454,7 @@ def main() -> None:
         if kind == "fit":
             worker_fit(Path(pk), rest[0])
         else:
-            worker_equations(Path(pk), Path(rest[0]), rest[1], rest[2])
+            worker_equations(Path(pk), Path(rest[0]), *rest[1:])
         return
 
     WORK.mkdir(parents=True, exist_ok=True)
@@ -432,6 +465,7 @@ def main() -> None:
     result: dict = {"gate": "R1", "date": time.strftime("%Y-%m-%d"), "phoskintime_commit": head,
                     "reference": "sbmlsim.report " + importlib.metadata.version("sbmlsim")}
     differences: list[str] = []
+    typst_site = str(args.typst_site.resolve()) if args.typst_site else ""
 
     # 1. write_equations
     families, pairs = {}, []
@@ -442,10 +476,11 @@ def main() -> None:
         sides = {}
         for backend in ("ref", "core"):
             print(f"equations {family} {backend}", flush=True)
-            spawn(["--worker", "equations", str(pk), str(site), family, backend],
+            spawn(["--worker", "equations", str(pk), str(site), family, backend, typst_site],
                   WORK / "logs" / f"equations_{family}_{backend}.log", env)
             sides[backend] = json.loads((WORK / "equations" / backend / family / "result.json").read_text())
         ref, core = sides["ref"], sides["core"]
+        sides_typst = {"ref": ref["typst"], "core": core["typst"]}
         entry = {"proteins": sorted(ref["proteins"]), "tex_equal": 0, "typ_equal": 0, "engine": [],
                  "equations": {k: sum(p[k] or 0 for p in ref["proteins"].values())
                                for k in ("n_odes", "n_rates", "n_assignments")},
@@ -524,7 +559,7 @@ def main() -> None:
         document = built[backend]["compilable"]
         (folder / "equations.tex").write_text(r.LaTeXRenderer().render_standalone(document), encoding="utf-8")
         (folder / "equations.typ").write_text(r.TypstRenderer().render(document), encoding="utf-8")
-        r.compile_pdf(folder / "equations.typ", folder / "equations.pdf")
+        compile_side(backend, folder / "equations.typ", folder / "equations.pdf", site, typst_site)
     pairs.append(("invented/compilable", *({e: str(invented / b / f"equations.{e}") for e in ("tex", "typ", "pdf")}
                                            for b in ("ref", "core"))))
 
@@ -548,6 +583,8 @@ def main() -> None:
 
     sizes, texts = {}, {}
     command = shlex.split(args.pdftotext) if args.pdftotext else None
+    if not (typst_site and sides_typst["core"]["scratch"]):
+        command = None
     equal, unequal_text = 0, []
     for name, a, b in pairs:
         if "pdf" not in a or "pdf" not in b:
@@ -567,27 +604,15 @@ def main() -> None:
                                "status": "pass" if equal == len(pairs) else "fail"}
         differences += [f"pdf text: {x}" for x in unequal_text]
     else:
-        result["pdftotext"] = {"status": "not run", "why": "pdftotext not installed"}
+        result["pdftotext"] = {"status": "not run", "why": "no pdftotext, or no external typst wheel"}
 
-    # compile time of one .typ, both compilers, alternating, median
-    times = {}
-    for label, name in (("write_equations", pairs[0][0]), ("compilable", "invented/compilable")):
-        _, a, b = next(x for x in pairs if x[0] == name)
-        samples = {"ref": [], "core": []}
-        for _ in range(7):
-            for backend, files in (("ref", a), ("core", b)):
-                _, r = build_modules(backend)
-                start = time.perf_counter()
-                r.compile_pdf(Path(files["typ"]), WORK / f"timing_{backend}.pdf")
-                samples[backend].append(time.perf_counter() - start)
-        times[label] = {"document": name, **{f"{k}_median_ms": round(1e3 * statistics.median(v), 2)
-                                             for k, v in samples.items()}, **sizes.get(name, {})}
-    result["pdf"] = {"sizes_total": {k: sum(s[k] for s in sizes.values()) for k in ("ref_bytes", "core_bytes")},
-                     "compile": times, "cpus": len(os.sched_getaffinity(0)),
-                     "load_1min": round(os.getloadavg()[0], 2)}
+    used = {side: sides_typst[side] for side in ("ref", "core")}
+    result["external_typst"] = used
+    result["pdf"] = {"sizes_total": {k: sum(v[k] for v in sizes.values()) for k in ("ref_bytes", "core_bytes")},
+                     "compilable": sizes.get("invented/compilable")}
 
-    # 4. fonts
-    result["gpl_font"] = gpl_font(lib)
+    # 4. licences
+    result["licence_scan"] = licence_scan(lib, args.wheel.resolve() if args.wheel else None)
     result["module"] = {"bytes": lib.stat().st_size, "sha256": hashlib.sha256(lib.read_bytes()).hexdigest()}
     result["differences"] = differences[:60]
     causes = {}

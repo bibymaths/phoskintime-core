@@ -161,7 +161,11 @@ impl SimArgs {
     /// The [`SimOptions`] of these settings. Errors: an unknown method name ([`CoreError::Input`]). Tolerances are
     /// checked by the solver when it runs.
     pub fn options(&self) -> Result<SimOptions, CoreError> {
-        let mut o = FitOptions::default().sim;
+        self.over(FitOptions::default().sim)
+    }
+
+    /// `o` with these settings. Errors as [`SimArgs::options`].
+    pub fn over(&self, mut o: SimOptions) -> Result<SimOptions, CoreError> {
         if let Some(v) = self.rtol {
             o.rtol = v;
         }

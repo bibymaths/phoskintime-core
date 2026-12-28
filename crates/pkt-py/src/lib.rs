@@ -28,6 +28,11 @@
 //! `jit_available()`, `set_jit(on)`; the environment variable `PKTCORE_JIT=0` (or `off`, `false`, `no`) before the
 //! first call switches it off.
 //!
+//! `Model` (a compiled `phoskintime-core-model/1` without a problem: `Model.from_json(text)`,
+//! `Model.from_sbml(text, state_order=..., breakpoints=...)`) with `simulate(times, constants=, changes=, y0=, ...)`,
+//! `simulate_batch` (many sets in lanes and threads), `rhs`, `values`, `state_jacobian` and `initial_state`. Its simulation defaults are the core's (`SimOptions`:
+//! SDIRK4, rtol 1e-8, atol 1e-10), not the fit's.
+//!
 //! # Errors
 //!
 //! A core error raises a subclass of `phoskintime_core._core.CoreError` with the core's message:
@@ -60,9 +65,9 @@
 //!
 //! One module per area, each with a `register` which adds its names to the module: `common` (exceptions, array
 //! conversion, call control, module functions), `problem`, `fit`, `laplace` (the latter two add methods to
-//! `Problem`: PyO3's `multiple-pymethods`), `report` (the renderers of `phoskintime_core.report`), and `model`,
-//! `scan`, `sens`, `profile`, `gsa` (nothing yet). `api`
-//! names the plain-Rust part of them.
+//! `Problem`: PyO3's `multiple-pymethods`), `model` (the `Model` class), `report` (the renderers of
+//! `phoskintime_core.report`), and `scan`, `sens`, `profile`, `gsa` (nothing yet). `api` names the plain-Rust part
+//! of them.
 
 use pyo3::prelude::*;
 

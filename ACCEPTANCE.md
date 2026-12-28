@@ -638,3 +638,44 @@ problem's nominal parameters.
   - N: unchanged: the A2 parity check (G1's rule against native) passes at 4 and 8 lanes.
   - Speed: wasm simd128 against wasm portable at 4 lanes on the G1 default-start jobs, on a quiet host, pinned,
     3 alternating rounds, median; kept only if at least 2 % faster (perf-target rule), else recorded and dropped.
+- 2026-12-28, rest_settle, **owner decision** after the first run (replaces the clause "the new methods reach a
+  state within `1e-4 tol + 1e-12 |y|` of the fixed-point state", which failed on 12 of 287 invented models where
+  the fixed point was the less accurate one; that run is recorded as fail under the old clause): each method is
+  judged against an independent reference rest state — the closed form where the invented model has one, else the
+  combined system `f(y; c(y)) = 0` solved in extended precision (double-double Newton polished to its rounding
+  floor). Pass for a method on a model: within `1e-4 tol + 1e-12 |y|` of the reference **and**, where
+  `fixed_point` settles, no farther from it than `fixed_point` is (both conditions; corrected the same day: the
+  first wording said "or", which the owner did not approve). Reported per method: count within, worst, and the models where
+  it is farther than `fixed_point`. `fixed_point` stays bit for bit. One method is chosen after the G1 rerun with
+  each (owner: one method in the long run), with its cost on the largest G1/G4 models measured first.
+- 2026-12-28, **owner decisions** after the upstream survey (`docs/UPSTREAM_SBML_ISSUES.md`), written before any
+  run they apply to:
+  - X3 validator and converters: where libSBML 5.22 has a confirmed open upstream bug (an issue in
+    sbmlteam/libsbml whose thread or a maintainer reply confirms it, cited by number) and the core follows the
+    specification text, the rule counts as **pass, recorded as a known libSBML difference** (rule id, document,
+    issue number, the specification section followed). Every such difference is listed in the result file and in
+    `docs/UPSTREAM_SBML_ISSUES.md`; no other difference passes. When libSBML releases a fix, the rule is rechecked
+    against the fixed release.
+  - Simulation reference (G1, R-PB, X1/X3 trajectory checks): a case that hits a known open libroadrunner 2.12
+    defect (cited by sys-bio/roadrunner issue or PR number; e.g. equality triggers, floor/ceil/rem/quotient roots,
+    close roots, chattering, very short intervals) is judged against **AMICI** (test-only `.ref-env-amici`, its
+    own simulation at rtol = atol = 1e-12) under the same rule; pass if the core agrees with AMICI; `not tested` if
+    AMICI cannot run it. Which cases hit a defect is decided by the defect's stated conditions, written into the
+    harness before the run, never by the outcome. Where AMICI itself has a known open defect in that area
+    (AMICI-dev/AMICI issue cited), the case is `not tested`.
+- 2026-12-28, **owner decision**: per-lane step control stays the default; its overhead is cut. Measured before
+  (marvin, quiet, one binary at `fdde4e7`, both settings, 3 alternating rounds, `runs/perlane_keep_marvin/keep.json`):
+  total median 965 s per-lane against 934 s shared (+3.3 %); per job median +25 %, 24 of 25 jobs more than 2 %
+  slower (the total is 85 % `methylation_chain`, equal in both). Fixed before code:
+  - E: per-lane bits unchanged (golden hashes, `lane_independence`, B1's `simulate_batch` per-lane check: each set
+    equals its own one-lane run); shared bits unchanged.
+  - Speed: the same 25 G1 default-start jobs, same protocol and host, judged per job and in total; a change is kept
+    only if the total and the median per-job time improve by at least 2 % each (perf-target rule) and no job gets
+    more than 2 % slower; each kept change measured on its own.
+- 2026-12-28, R1, **owner decision** (after the licence finding: the Typst crates compile in GPL-2+-only Slovak
+  hyphenation patterns, MPL/LPPL hyphenation data and CC BY-SA citation styles, none removable by a feature): the
+  core bundles **no Typst compiler**. `pkt-report` renders `.tex` and `.typ` (the byte-equal part of the R1 checks,
+  unchanged); `compile_pdf` runs an external Typst found at run time (the `typst` Python package or a `typst`
+  executable on PATH; an option names which), and refuses with a clear error when none is found. Checks unchanged
+  otherwise: the PDF text check runs with the external Typst (recorded with its version); `cargo deny` and a scan of
+  the built wheel for licence texts of GPL/LGPL/MPL/LPPL/CC BY-SA data are clean.

@@ -54,17 +54,3 @@ fn labels_are_unique_and_known() {
     d.blocks.push(Block::Equation { latex: "x".into(), typst: "x".into(), label: "sec:s".into() });
     assert_eq!(render_typst(&d), Err(ReportError::DuplicateLabel("sec:s".into())));
 }
-
-#[cfg(feature = "pdf")]
-#[test]
-fn pdf() {
-    let dir = std::env::temp_dir().join(format!("pkt-report-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let source = dir.join("a.typ");
-    std::fs::write(&source, render_typst(&document()).unwrap()).unwrap();
-    compile_pdf(&source, &dir.join("a.pdf"), &PdfOptions::default()).unwrap();
-    assert!(std::fs::read(dir.join("a.pdf")).unwrap().starts_with(b"%PDF"));
-    std::fs::write(&source, "#image(\"../outside.png\")").unwrap();
-    assert!(compile_pdf(&source, &dir.join("b.pdf"), &PdfOptions::default()).is_err());
-    std::fs::remove_dir_all(&dir).unwrap();
-}
