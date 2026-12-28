@@ -1,7 +1,7 @@
 // The browser engine's host: createRuntime() -> instantiate(modelJson) -> simulate / scan / steadyState; cancel().
 //
-// A scan is cut into chunks of whole lane batches, spread over the workers. With per-lane step control (the default)
-// the result's bits do not depend on the number of workers or the chunk size.
+// A scan is cut into chunks of whole lane batches, spread over the workers. The result's bits do not depend on the
+// number of workers or the chunk size (per-lane step control; with shared step control, at a fixed lane count).
 import { capabilities, isNode } from './isolation.js';
 import { WorkerPool, InlinePool, cancelled } from './pool.js';
 
@@ -147,8 +147,9 @@ class Model {
       const reductions = rest.reductions ?? [];
       const pooled = rest.pooled ?? [];
       const workers = this.runtime.pool.size;
-      // shared step control with per-sample changes: the batches depend on the whole sample list
-      const whole = rest.step_control === 'shared' && rest.sample_changes;
+      // shared step control with per-sample changes: the batches depend on the whole sample list. Only an explicit
+      // per_lane is known to be per-lane (the core's default may be either), so anything else keeps the list whole.
+      const whole = rest.step_control !== 'per_lane' && !!rest.sample_changes;
       const step = whole ? Math.max(n, 1) : (chunk ?? lanes * Math.max(1, Math.ceil(n / lanes / (4 * workers))));
       if (!whole && (!(step > 0) || step % lanes !== 0)) throw new Error('chunk must be a multiple of lanes');
 

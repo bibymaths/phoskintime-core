@@ -1,8 +1,10 @@
 """The browser engine from Python (B9): export a folder a static server can serve, and run cases under Node.
 
-The wasm packages come from ``crates/pkt-wasm/build.sh``; the JavaScript host is ``web/`` of the repository. Neither
-is part of the wheel, so both directories are arguments (the defaults are those of a source checkout). The bundle
-layout ``pktengine/1`` holds the engine and the models only; the panel contract (A1) is not decided.
+The wasm packages come from ``crates/pkt-wasm/build.sh`` and are not part of the wheel, so ``pkg_dir`` is an argument.
+The JavaScript host (``web/`` of the repository, with ``serve.mjs`` and the vendored ``coi-serviceworker.js`` for hosts
+without COOP/COEP headers) and the Node runner are package data, in ``_web`` (links into the repository in a source
+checkout); they are the defaults. The bundle layout ``pktengine/1`` holds the engine and the models only; the panel
+contract (A1) is not decided.
 """
 from __future__ import annotations
 
@@ -16,7 +18,7 @@ from pathlib import Path
 
 __all__ = ["export_bundle", "simulate_node"]
 
-_ROOT = Path(__file__).resolve().parents[2]
+_WEB = Path(__file__).resolve().parent / "_web"
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
 
 
@@ -27,10 +29,10 @@ def _document(model) -> str:
 
 def export_bundle(models: Mapping[str, object], out_dir, *, pkg_dir, host_dir=None) -> Path:
     """Write ``out_dir``: ``bundle.json``, ``models/<name>.json``, ``pkg-simd128/``, ``pkg-scalar/``, ``host/``,
-    ``serve.mjs`` and ``package.json``. ``models`` maps names to ``Model`` objects or document texts; ``pkg_dir`` is
+    ``serve.mjs``, ``coi-serviceworker.js`` and ``package.json``. ``models`` maps names to ``Model`` objects or document texts; ``pkg_dir`` is
     build.sh's output directory. ``out_dir`` must be new or empty. Returns it."""
     pkg_dir = Path(pkg_dir)
-    host_dir = Path(host_dir) if host_dir else _ROOT / "web"
+    host_dir = Path(host_dir) if host_dir else _WEB
     out = Path(out_dir)
     for name in models:
         if not _NAME.fullmatch(name):
@@ -41,7 +43,7 @@ def export_bundle(models: Mapping[str, object], out_dir, *, pkg_dir, host_dir=No
     for build in ("pkg-simd128", "pkg-scalar"):
         shutil.copytree(pkg_dir / build, out / build)
     shutil.copytree(host_dir / "host", out / "host")
-    for file in ("serve.mjs", "package.json"):
+    for file in ("serve.mjs", "coi-serviceworker.js", "package.json"):
         shutil.copy(host_dir / file, out / file)
     entries = {}
     for name, model in models.items():
@@ -59,7 +61,7 @@ def simulate_node(model, experiments: Sequence[Mapping], *, pkg_dir, repeat: int
     (``name``, ``ok``, ``error``, ``values``, ...). The engine groups cases into batches, so match by ``name``."""
     if repeat < 1:
         raise ValueError("repeat must be at least 1")
-    runner = Path(runner) if runner else _ROOT / "crates" / "pkt-wasm" / "node" / "run.mjs"
+    runner = Path(runner) if runner else _WEB / "node" / "run.mjs"
     with tempfile.TemporaryDirectory() as tmp:
         doc, job = Path(tmp) / "model.json", Path(tmp) / "job.json"
         doc.write_text(_document(model), encoding="utf-8")

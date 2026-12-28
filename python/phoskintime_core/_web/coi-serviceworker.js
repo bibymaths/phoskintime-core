@@ -1,0 +1,1 @@
+../../../web/coi-serviceworker.js
