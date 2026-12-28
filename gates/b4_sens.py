@@ -9,7 +9,8 @@ Parts (numbers as in the proposal):
   Jacobian rule, step halving, FD-noise rule). A design-row column exactly 0 passes without a difference only when
   its parameter is structurally absent from the rows' outputs (``Model.dependencies``; owner, 2026-12-28), else the
   same FD rule judges it ("FD-judged"). A design-row column that fails the rule is judged once more by the same rule
-  against Richardson-extrapolated differences of solves at rtol 1e-14 / atol 1e-18 (owner, 2026-12-28);
+  against Richardson-extrapolated differences of solves at rtol 1e-14 / atol 1e-18 (owner, 2026-12-28), and one that
+  still fails against the mpmath forward-mode derivative of ``b4_exact.py`` (owner, 2026-12-28);
 - ``values`` (3): ``sensitivities``' values equal ``simulate``'s bits; ``design_rows``' values within 1e-12 relative
   of the same rows computed in NumPy from ``simulate``;
 - ``bands`` (5): ``percentile_band`` and ``delta_band`` against PhosKinTime v0.7.4's ``sim/bands.py`` on the same
@@ -27,6 +28,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import multiprocessing
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
@@ -38,6 +40,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python"))
 
 from phoskintime_core import Model, _core  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import b4_exact  # noqa: E402
 
 CORE = {"rtol": 1e-10, "atol": 1e-10}
 FD_TOL = {"rtol": 1e-13, "atol": 1e-16, "max_steps": 10**7}
@@ -61,6 +66,27 @@ def structural_zeros(model, row_outs, params, jac) -> list:
     ``model.dependencies(row_outs)`` (owner, 2026-12-28). Every other column is judged by differences."""
     deps = set(model.dependencies(row_outs))
     return [k for k, p in enumerate(params) if p not in deps and np.all(jac[:, k] == 0.0)]
+
+
+#: worker processes of the mpmath reference (pure Python: threads would run it one at a time)
+EXACT = {"pool": None}
+
+
+def exact_submit(model, consts, p, changes, rows) -> list:
+    """The two runs (``b4_exact.TOLERANCES``) of the mpmath forward-mode derivative, in worker processes."""
+    doc = json.loads(model.json)
+    return [EXACT["pool"].submit(b4_exact.design_column, doc, consts, p, changes, rows, tol, FLOOR)
+            for tol in b4_exact.TOLERANCES]
+
+
+def exact_result(runs: list):
+    """(column, status) of ``exact_submit``'s runs, or None where the model is not supported."""
+    try:
+        coarse, fine = (r.result() for r in runs)
+    except b4_exact.Unsupported:
+        return None
+    agree = np.linalg.norm(fine - coarse) <= AGREE * max(np.linalg.norm(fine), JAC_FLOOR)
+    return fine, "converged" if agree else "not converged"
 
 
 def load(job_path: Path):
@@ -131,7 +157,7 @@ def converged_column(f, theta: float, log: bool, richardson: bool = False):
 
 class Worst:
     def __init__(self):
-        self.n = self.failed = self.not_converged = self.noise = self.structural = self.richardson = 0
+        self.n = self.failed = self.not_converged = self.noise = self.structural = self.richardson = self.exact = 0
         self.worst = 0.0
 
     def add(self, frac: float, status: str):
@@ -150,6 +176,7 @@ class Worst:
 
     def merge(self, o):
         self.richardson += o.richardson
+        self.exact += o.exact
         self.structural += o.structural
         self.n += o.n
         self.failed += o.failed
@@ -159,7 +186,7 @@ class Worst:
 
     def record(self, design: bool = False):
         extra = {"structural_zero": self.structural, "fd_judged": self.n - self.structural,
-                 "richardson_judged": self.richardson} if design else {}
+                 "richardson_judged": self.richardson, "exact_judged": self.exact} if design else {}
         return {**extra, "columns": self.n, "pass": self.n - self.failed, "fail": self.failed,
                 "not_converged": self.not_converged, "fd_noise_rule": self.noise,
                 "worst_fraction_of_bound": self.worst}
@@ -193,7 +220,7 @@ def n_mechanism(job_path: Path, trajectory: bool = True) -> tuple:
     vals = {"sens_cases": 0, "sens_same_bits": 0, "rows_cases": 0, "rows_within": 0, "rows_worst_rel": 0.0}
     row_times = sorted({t for _, t in rows} | {0.0})
     row_outs = list(dict.fromkeys(o for o, _ in rows))
-    structural = {}
+    structural, residual = {}, []
     for label, ch in (("no_change", []), ("change", change)):
         # 1: trajectory columns
         if trajectory:
@@ -236,8 +263,18 @@ def n_mechanism(job_path: Path, trajectory: bool = True) -> tuple:
                 # the residual columns' more accurate reference, the same rule (owner, 2026-12-28)
                 w.richardson += 1
                 fd, status = converged_column(lambda v: g(v, tol=REF_TOL), consts[p], log=True, richardson=True)
+                if status == "not converged" or not fraction(jr[:, k], fd) <= 1.0:
+                    # judged after every column, so that a mechanism's references run side by side
+                    residual.append((w, jr[:, k], fd, status, exact_submit(model, consts, p, ch, rows)))
+                    continue
             column_check(w, jr[:, k], fd, status)
         out[f"design_{label}"] = w
+    for w, column, fd, status, runs in residual:
+        ref = exact_result(runs)
+        if ref is not None:
+            w.exact += 1
+            fd, status = ref
+        column_check(w, column, fd, status)
     print(f"n      {name:32} " + "  ".join(f"{k} {x.failed}/{x.n} worst {x.worst:.3g}" for k, x in out.items()),
           flush=True)
     return name, out, vals, len(params), structural
@@ -248,7 +285,9 @@ def n_part(g1: Path, jobs: int, trajectory: bool = True) -> tuple:
     values = {"sens_cases": 0, "sens_same_bits": 0, "rows_cases": 0, "rows_within": 0, "rows_worst_rel": 0.0}
     # the biggest first (the 1060-state mechanism dominates)
     paths = sorted(g1.glob("*/job.json"), key=lambda p: (p.parent.name not in LIMITED, p.parent.name))
-    with ThreadPoolExecutor(max_workers=jobs) as pool:
+    spawn = multiprocessing.get_context("spawn")
+    with ProcessPoolExecutor(max_workers=jobs, mp_context=spawn) as exact, ThreadPoolExecutor(max_workers=jobs) as pool:
+        EXACT["pool"] = exact
         for name, out, vals, npar, structural in pool.map(lambda p: n_mechanism(p, trajectory), paths):
             rec["mechanisms"][name] = {"parameters": npar, "structural_zero_columns": structural,
                                        **{k: w.record(k.startswith("design_")) for k, w in out.items()}}
@@ -392,9 +431,10 @@ def scores_mechanism(job_path: str) -> tuple:
         for u, v, w_ in zip(a["sd_ln"], b["sd_ln"], c["sd_ln"]):
             compare(u, v, w_)
     else:
-        for d in (a, b):
-            n += 1
-            fail += int(not (d["log_det_F"] == -math.inf and all(x == math.inf for x in d["sd_ln"])))
+        # amendment (owner, 2026-12-28): at deficient rank the matching rank decides; only the core's side is held to
+        # -inf / inf
+        n += 1
+        fail += int(not (a["log_det_F"] == -math.inf and all(x == math.inf for x in a["sd_ln"])))
     # the roadrunner rows at the start against the core's values (a check of the reference itself)
     v_core, _ = model.design_rows(rows, params, constants=consts, fold_change=0.0, log_values=True, floor=FLOOR,
                                   **CORE)

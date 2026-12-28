@@ -848,3 +848,14 @@ problem's nominal parameters.
   PhosKinTime's own reset of such models. The earlier `setValue` + `reset` kept the start set's assigned values and so
   differentiated another model (derivative 5.3 where the model's is 0). Step, solver tolerances and the score rule are
   unchanged.
+- 2026-12-28, B4, two amendments (owner 2026-12-28), written before they were measured; bounds unchanged.
+  - N2: a design-row column that also fails against the Richardson reference is judged against a high-precision
+    forward-mode derivative that does not use the core (`gates/b4_exact.py`): the model document's formulas at the
+    same binary64 θ, states and their d / d ln θ integrated together in mpmath (30 digits, adaptive Dormand-Prince
+    5(4), stopping at every breakpoint and timed change), the column taken from the run at local tolerance 1e-12 and
+    accepted as a reference when it differs from the run at 1e-10 by at most `1e-7 max(||column||, 1e-12)`. The rule
+    `||J_core - R|| <= 1e-5 max(||R||, 1e-12)` is as before. A model the evaluator does not support (events,
+    rest-state start) keeps the FD verdict. The result counts `exact_judged`.
+  - N6: at deficient rank (of the reference) a matching rank passes and the core's `log_det_F = -inf` with every
+    `sd_ln = inf` is correct, whatever the reference's noise makes of them; `log_det_F` and `sd_ln` are compared only
+    at full rank.
