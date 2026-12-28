@@ -24,6 +24,7 @@ pub mod xml;
 
 mod cobra;
 mod comp;
+mod layout;
 mod level;
 mod level1;
 mod model;
@@ -493,7 +494,7 @@ pub fn convert(text: &str, converter: &str, options: &str) -> Result<Converted, 
         "convert fbc v2 to fbc v1" => packages::fbc_v2_to_v1(&mut sbml, &props)?,
         "convert cobra" => cobra::cobra_to_fbc(&mut sbml, &props)?,
         "convert fbc to cobra" => cobra::fbc_to_cobra(&mut sbml, &props)?,
-        "convert layout" => packages::layout(&mut sbml, &props)?,
+        "convert layout" => layout::layout(&mut sbml, &props)?,
         "units" => units::units(&mut sbml, text, &props)?,
         "inferUnits" => units::infer_units(&mut sbml, text)?,
         other => return Err(refuse(Refusal::NotAvailable, format!("no converter '{other}'"))),

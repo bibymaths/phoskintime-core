@@ -54,7 +54,8 @@ fn drop_default(e: &mut Element, k: &str, v: &str) {
     }
 }
 
-/// The core namespace `from` replaced by `to`, outside the content of notes and annotations.
+/// The core namespace `from` replaced by `to`; content of notes and annotations that inherits it follows, as it does
+/// where libSBML writes it.
 fn rename_core(e: &mut Element, from: &str, to: &str) {
     if e.ns.as_deref() == Some(from) {
         e.ns = Some(to.to_string());
@@ -63,9 +64,6 @@ fn rename_core(e: &mut Element, from: &str, to: &str) {
         if d.1 == from {
             d.1 = to.to_string();
         }
-    }
-    if matches!(e.name.as_str(), "notes" | "annotation") && e.ns.as_deref() == Some(to) {
-        return;
     }
     for a in &mut e.attrs {
         if a.ns.as_deref() == Some(from) {

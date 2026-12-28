@@ -604,6 +604,9 @@ def core_refused_cause(job: dict, core: dict, lib: dict) -> str | None:
                     f"document (errors {new} its source lacks); the core refuses it (reproducers: Test Suite 01419 "
                     "l3v1 for species reference ids, a rule's variable once its reaction is gone)")
         return None
+    if core.get("refusal") == "unsupported" and job["converter"] in ("convert cobra", "convert fbc to cobra", "convert layout"):
+        why = re.sub(r"'[^']*'", "'X'", core.get("message", "")).split(": ", 1)[-1]
+        return f"core refused by name what libSBML drops: {why}"
     if core.get("refusal") != "LIBSBML_CONV_INVALID_SRC_DOCUMENT":
         return None
     m = re.search(r": (\d+) \(", core.get("message", ""))
@@ -792,12 +795,40 @@ def zero_exponent(path: Path) -> int:
     return len(re.findall(r'<unit\b[^>]*\sexponent="0"', path.read_text(errors="replace")))
 
 
+LIBSBML_INCORRECT_FBC2_BOUNDS = (
+    "differing: libSBML incorrect (unconfirmed unless reported upstream): convert fbc to cobra writes LOWER_BOUND "
+    "INF and UPPER_BOUND without a value where fbc version 1 flux bounds do not set them, so fbc version 2 bounds "
+    "are lost; the core writes the bounds, -INF and INF where there are none (reproducer: libsbml fbc "
+    "extension/test/test-data/fbc_example1.xml)")
+COBRA_FLUX_VALUE = ("FLUX_VALUE without units and notes added to, not replaced: libSBML declares FLUX_VALUE "
+                    "dimensionless (every Level 2 law then breaks 10541) and writes over a species' notes")
+
+
+def cobra_departure(job: dict, work: Path, key: str) -> str | None:
+    """convert fbc to cobra: the outputs equal but for the core's deliberate departures."""
+    core, lib = work / "core" / f"{key}.xml", work / "lib" / f"{key}.xml"
+    if re.search(r'<parameter id="UPPER_BOUND" units="dimensionless"/>', lib.read_text(errors="replace")):
+        return LIBSBML_INCORRECT_FBC2_BOUNDS
+
+    def strip(t):
+        out = []
+        for tag, attrs, text, kids, tails in [t]:
+            if tag.endswith("}parameter") and ("id", "FLUX_VALUE") in attrs:
+                attrs = tuple(a for a in attrs if a[0] != "units")
+            if tag.endswith("}species"):
+                kids = tuple(k for k in kids if not k[0].endswith("}notes"))
+            return (tag, attrs, text, tuple(strip(k) for k in kids), tails)
+    return COBRA_FLUX_VALUE if strip(canonical_xml(core, None, True)) == strip(canonical_xml(lib, None, True)) else None
+
+
 def unconfirmed(job: dict, work: Path, key: str) -> str | None:
     if job["converter"] in ("replaceReactions", "expandInitialAssignments") \
             and zero_d_concentration(work / "lib" / f"{key}.xml") and not zero_d_concentration(Path(job["path"])):
         return LIBSBML_INCORRECT_ZERO_D
     if job["converter"] == "inferUnits" and hidden_global(job["path"]):
         return LIBSBML_INCORRECT_INFER_HIDDEN
+    if job["converter"] == "convert fbc to cobra":
+        return cobra_departure(job, work, key)
     if job["converter"] == "inferUnits" \
             and zero_exponent(work / "lib" / f"{key}.xml") > zero_exponent(Path(job["path"])):
         return LIBSBML_INCORRECT_INFER_FRACTION

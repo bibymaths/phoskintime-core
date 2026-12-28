@@ -67,7 +67,10 @@ fn noted(e: &Element, ns: &str, key: &str) -> Option<String> {
 fn add_note(e: &mut Element, ns: &str, text: &str) {
     let mut p = Element::new(XHTML, "p");
     p.set_text(text);
-    let notes = e.child_or_insert(ns, "notes", &["notes"]);
+    if e.child(ns, "notes").is_none() {
+        e.children.insert(0, Node::El(Element::new(ns, "notes")));
+    }
+    let notes = e.child_mut(ns, "notes").expect("added");
     if notes.elements().next().is_none() {
         let mut body = Element::new(XHTML, "body");
         body.decls.push((None, XHTML.to_string()));

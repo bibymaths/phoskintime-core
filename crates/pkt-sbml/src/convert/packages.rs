@@ -12,9 +12,6 @@ use super::model::id_list;
 use super::xml::{parse, Element, Node};
 use super::{refuse, Properties, Refusal, Refused};
 
-fn todo(name: &str) -> Refused {
-    refuse(Refusal::Unsupported, format!("{name} is not implemented yet"))
-}
 
 /// The packages libSBML 5.22 knows (its registry); others are "unrecognized".
 const KNOWN: &[&str] = &["comp", "distrib", "fbc", "groups", "layout", "render", "l3v2extendedmath", "multi", "qual", "spatial"];
@@ -784,10 +781,6 @@ fn fbc3_to_v1(s: &mut Sbml, uri: &str) -> Result<(), Refused> {
     });
     m.remove_children(|e| e.is(uri, "listOfUserDefinedConstraints"));
     Ok(())
-}
-
-pub fn layout(_s: &mut Sbml, _p: &Properties) -> Result<bool, Refused> {
-    Err(todo("convert layout"))
 }
 
 #[cfg(test)]
