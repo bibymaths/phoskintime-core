@@ -32,7 +32,7 @@ def __getattr__(name: str):
         from . import scan  # noqa: PLC0415
 
         return getattr(scan, name)
-    if name in ("backend", "report", "scan", "_core"):
+    if name in ("backend", "gsa", "report", "scan", "_core"):
         import importlib  # noqa: PLC0415
 
         return importlib.import_module(f"{__name__}.{name}")

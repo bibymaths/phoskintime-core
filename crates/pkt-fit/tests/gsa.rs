@@ -4,7 +4,10 @@
 //! indices and Morris effects of the same values with the same resamples to 1e-12; and properties of what cannot
 //! match (scrambling and Morris designs from this crate's own random stream): net property, grid, one move per
 //! step, determinism; the indices of the Ishigami function converge to their closed forms.
-use pkt_fit::gsa::{morris_effects, morris_sample, saltelli, sobol_indices, sobol_sequence, Resamples};
+use pkt_fit::gsa::{
+    fast_indices, fast_sample, lhs, morris_effects, morris_effects_grouped, morris_sample, morris_sample_grouped,
+    morris_select, random, saltelli, saltelli_grouped, sobol_indices, sobol_sequence, Resamples,
+};
 use serde_json::Value;
 
 fn reference() -> Value {
@@ -281,4 +284,67 @@ fn refusals_and_failed_points() {
     assert!(t.elapsed().as_secs_f64() < 0.5 && far.len() == 128);
     // and the jump equals the walk
     assert_eq!(sobol_sequence(5, 3, Some(9), 1234).unwrap(), sobol_sequence(5, 1237, Some(9), 0).unwrap()[1234 * 5..]);
+}
+
+fn ishigami(x: &[f64]) -> f64 {
+    let u: Vec<f64> = x.iter().map(|v| std::f64::consts::PI * (2.0 * v - 1.0)).collect();
+    u[0].sin() + 7.0 * u[1].sin().powi(2) + 0.1 * u[2].powi(4) * u[0].sin()
+}
+
+#[test]
+fn fast_indices_of_ishigami_and_of_a_constant() {
+    let n = 2049;
+    let x = fast_sample(3, n, 4, 5, None).unwrap();
+    assert_eq!(x.len(), 3 * n * 3);
+    assert!(x.iter().all(|v| (0.0..=1.0).contains(v)));
+    assert_eq!(x, fast_sample(3, n, 4, 5, None).unwrap());
+    // two elements: Ishigami and a constant
+    let y: Vec<f64> = x.chunks(3).flat_map(|p| [ishigami(p), 2.5]).collect();
+    let r = fast_indices(&y, 2, 3, 4, 0.95, Resamples::Seed(1, 20)).unwrap();
+    for (j, (s1, st)) in [(0.3139, 0.5576), (0.4424, 0.4424), (0.0, 0.2437)].iter().enumerate() {
+        assert!((r.s1[2 * j] - s1).abs() < 0.03, "S1[{j}] = {}", r.s1[2 * j]);
+        assert!((r.st[2 * j] - st).abs() < 0.05, "ST[{j}] = {}", r.st[2 * j]);
+        assert!(r.s1_conf[2 * j].is_finite());
+        assert!(r.s1[2 * j + 1].is_nan() && r.st[2 * j + 1].is_nan());
+    }
+    assert!(fast_sample(3, 64, 4, 0, None).is_err());
+    assert!(fast_indices(&y, 2, 3, 4, 0.95, Resamples::Given(&[0, 0], 1)).is_err());
+}
+
+#[test]
+fn grouped_designs_and_effects() {
+    // identity groups are the ungrouped designs
+    assert_eq!(saltelli_grouped(&[0, 1, 2], 8, Some(3), true, 0).unwrap(), saltelli(3, 8, Some(3), true, 0).unwrap());
+    let groups = [0, 1, 0];
+    let x = morris_sample_grouped(&groups, 6, 4, 9).unwrap();
+    assert_eq!(x.len(), 6 * 3 * 3);
+    let y: Vec<f64> = x.chunks(3).map(|p| 2.0 * p[0] + 5.0 * p[1] - 2.0 * p[2]).collect();
+    let r = morris_effects_grouped(&x, &groups, &y, 1, 4, 0.95, Resamples::Seed(2, 50)).unwrap();
+    assert!((r.mu_star[1] - 5.0).abs() < 1e-12 && r.sigma[1].abs() < 1e-12);
+    assert!(r.sigma[0].is_nan() && r.mu_star[0].is_finite());
+    assert!(morris_effects_grouped(&x, &[0, 1, 1], &y, 1, 4, 0.95, Resamples::Seed(2, 50)).is_err());
+    assert!(morris_sample_grouped(&[0, 2], 4, 4, 0).is_err());
+    let s = saltelli_grouped(&groups, 512, None, false, 0).unwrap();
+    assert_eq!(s.len(), 512 * 4 * 3);
+    let y: Vec<f64> = s.chunks(3).map(|p| p[0] + p[1] + p[2]).collect();
+    let r = sobol_indices(&y, 1, 2, false, 0.95, Resamples::Seed(2, 50)).unwrap();
+    assert!((r.st[0] - 2.0 / 3.0).abs() < 0.02 && (r.st[1] - 1.0 / 3.0).abs() < 0.02, "{:?}", r.st);
+}
+
+#[test]
+fn lhs_random_and_morris_selection() {
+    let x = lhs(4, 50, 7).unwrap();
+    for j in 0..4 {
+        let mut strata: Vec<usize> = x.chunks(4).map(|p| (p[j] * 50.0) as usize).collect();
+        strata.sort();
+        assert_eq!(strata, (0..50).collect::<Vec<_>>());
+    }
+    assert_eq!(x, lhs(4, 50, 7).unwrap());
+    let r = random(4, 50, 7).unwrap();
+    assert!(r.len() == 200 && r.iter().all(|&v| v > 0.0 && v < 1.0));
+    let cube = morris_sample(3, 20, 4, 1).unwrap();
+    let kept = morris_select(&cube, 3, 4, 5).unwrap();
+    assert_eq!(kept.len(), 5);
+    assert!(kept.windows(2).all(|w| w[0] < w[1]) && kept[4] < 20);
+    assert!(morris_select(&cube, 3, 4, 20).is_err() && morris_select(&cube, 3, 4, 1).is_err());
 }
