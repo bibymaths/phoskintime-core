@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet};
 
 use roxmltree::{Document, Node};
 
-use crate::expr::{validate, walk, Ast, Functions};
+use crate::expr::{validate, walk, Ast, Functions, NO_VALUE};
 use crate::json::J;
 use crate::l1;
 use crate::l2;
@@ -578,6 +578,13 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
         ("observables", J::Arr(vec![])),
         ("breakpoints", J::Arr(found.into_iter().map(J::Float).collect())),
     ]);
-    validate(&model)?;
+    validate(&model).map_err(|e| match e {
+        // a 0-dimensional compartment (Level 2) has no size; name that, not the missing value it leaves. Level 3's
+        // messages stay as they are (the reader's Level 3 output is fixed).
+        Error::Unsupported { feature, at } if feature == NO_VALUE && zero_dim.contains(at.as_str()) => {
+            unsupported("compartment with spatialDimensions 0 (no size)", &at)
+        }
+        e => e,
+    })?;
     Ok(Read { model, compartments, from_size: derived })
 }

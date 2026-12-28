@@ -376,6 +376,9 @@ fn list<'a>(o: &'a J, k: &str) -> Result<&'a [J], Error> {
     Ok(field(o, k)?.as_arr().map(|v| v.as_slice()).unwrap_or(&[]))
 }
 
+/// The feature [`validate`] names a state, constant or discrete variable without a value by.
+pub(crate) const NO_VALUE: &str = "value not set and no initial assignment";
+
 /// `validate`: an error unless the model is a valid, self-consistent core model.
 pub fn validate(model: &J) -> Result<(), Error> {
     if model.get("format") != Some(&J::s(crate::FORMAT)) {
@@ -470,7 +473,7 @@ pub fn validate(model: &J) -> Result<(), Error> {
         for c in list(model, kind)? {
             let id = str_of(c, "id")?;
             if c.get(key) == Some(&J::Null) && !with_ia.contains(id) {
-                return Err(unsupported("value not set and no initial assignment", id));
+                return Err(unsupported(NO_VALUE, id));
             }
         }
     }
