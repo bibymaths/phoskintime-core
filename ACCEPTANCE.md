@@ -672,3 +672,10 @@ problem's nominal parameters.
   - Speed: the same 25 G1 default-start jobs, same protocol and host, judged per job and in total; a change is kept
     only if the total and the median per-job time improve by at least 2 % each (perf-target rule) and no job gets
     more than 2 % slower; each kept change measured on its own.
+- 2026-12-28, R1, **owner decision** (after the licence finding: the Typst crates compile in GPL-2+-only Slovak
+  hyphenation patterns, MPL/LPPL hyphenation data and CC BY-SA citation styles, none removable by a feature): the
+  core bundles **no Typst compiler**. `pkt-report` renders `.tex` and `.typ` (the byte-equal part of the R1 checks,
+  unchanged); `compile_pdf` runs an external Typst found at run time (the `typst` Python package or a `typst`
+  executable on PATH; an option names which), and refuses with a clear error when none is found. Checks unchanged
+  otherwise: the PDF text check runs with the external Typst (recorded with its version); `cargo deny` and a scan of
+  the built wheel for licence texts of GPL/LGPL/MPL/LPPL/CC BY-SA data are clean.
