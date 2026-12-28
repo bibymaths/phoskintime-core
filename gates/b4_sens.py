@@ -75,6 +75,10 @@ def structural_zeros(model, row_outs, params, jac) -> list:
 EXACT = {"pool": None}
 
 
+#: threads that compute one mechanism's columns side by side (--column-jobs; scheduling only, the same numbers)
+COLUMNS = {"jobs": 1}
+
+
 def exact_submit(model, consts, p, changes, rows) -> list:
     """The two runs (``b4_exact.TOLERANCES``) of the mpmath forward-mode derivative, in worker processes."""
     doc = json.loads(model.json)
@@ -245,13 +249,20 @@ def n_mechanism(job_path: Path, trajectory: bool = True) -> tuple:
             vals["sens_cases"] += 1
             vals["sens_same_bits"] += int(y.tobytes() == ref.tobytes())
             w = Worst()
-            for k, p in enumerate(params):
-                def f(v, p=p):
+
+            def trajectory_column(k):
+                p = params[k]
+
+                def f(v):
                     c = dict(consts)
                     c[p] = v
                     return model.simulate(times, constants=c, changes=ch, selections=sel, **FD_TOL)
-                fd, status = converged_column(f, consts[p], log=False)
-                column_check(w, jac[:, :, k], fd, status)
+
+                return converged_column(f, consts[p], log=False)
+
+            with ThreadPoolExecutor(max_workers=COLUMNS["jobs"]) as cols:
+                for k, (fd, status) in enumerate(cols.map(trajectory_column, range(len(params)))):
+                    column_check(w, jac[:, :, k], fd, status)
             out[f"trajectory_{label}"] = w
         # 2: design-row columns
         v, jr = model.design_rows(rows, params, constants=consts, changes=ch, fold_change=0.0, log_values=True,
@@ -266,27 +277,40 @@ def n_mechanism(job_path: Path, trajectory: bool = True) -> tuple:
         zero = structural_zeros(model, row_outs, params, jr)
         structural[f"design_{label}"] = zero
         scale = np.abs(jr).max()
-        for k, p in enumerate(params):
-            if k in zero:
-                w.add_structural()
-                continue
-            def g(val, p=p, tol=FD_TOL):
+        def design_column(k):
+            """(column, status, judged by Richardson, the exact reference's runs or None)."""
+            p = params[k]
+
+            def g(val, tol=FD_TOL):
                 c = dict(consts)
                 c[p] = val
                 yy = model.simulate(row_times, constants=c, changes=ch, selections=row_outs, **tol)
                 return row_values(yy, row_times, row_outs, rows)
-            fd, status = converged_column(g, consts[p], log=True)
+
             def failing(fd, status):
                 return status == "not converged" or not (fraction(jr[:, k], fd) <= 1.0 or roundoff(jr[:, k], fd, scale))
 
-            if failing(fd, status):
-                # the residual columns' more accurate reference, the same rule (owner, 2026-12-28)
-                w.richardson += 1
-                fd, status = converged_column(lambda v: g(v, tol=REF_TOL), consts[p], log=True, richardson=True)
-                if failing(fd, status):
-                    # judged after every column, so that a mechanism's references run side by side
-                    residual.append((w, jr[:, k], scale, fd, status, exact_submit(model, consts, p, ch, rows)))
-                    continue
+            fd, status = converged_column(g, consts[p], log=True)
+            if not failing(fd, status):
+                return fd, status, False, None
+            # the residual columns' more accurate reference, the same rule (owner, 2026-12-28)
+            fd, status = converged_column(lambda v: g(v, tol=REF_TOL), consts[p], log=True, richardson=True)
+            runs = exact_submit(model, consts, p, ch, rows) if failing(fd, status) else None
+            return fd, status, True, runs
+
+        with ThreadPoolExecutor(max_workers=COLUMNS["jobs"]) as cols:
+            judged = [k for k in range(len(params)) if k not in zero]
+            results = dict(zip(judged, cols.map(design_column, judged)))
+        for k in range(len(params)):
+            if k in zero:
+                w.add_structural()
+                continue
+            fd, status, richardson, runs = results[k]
+            w.richardson += richardson
+            if runs is not None:
+                # judged after every column, so that a mechanism's references run side by side
+                residual.append((w, jr[:, k], scale, fd, status, runs))
+                continue
             column_check(w, jr[:, k], fd, status, scale)
         out[f"design_{label}"] = w
     for w, column, scale, fd, status, runs in residual:
@@ -488,10 +512,12 @@ def main() -> None:
     ap.add_argument("--g1", type=Path, required=True)
     ap.add_argument("--parts", default="n,bands,scores")
     ap.add_argument("--jobs", type=int, default=8)
+    ap.add_argument("--column-jobs", type=int, default=1, help="threads per mechanism for its columns (part n)")
     ap.add_argument("--rows", choices=("positive_t0", "as_written"), default="positive_t0")
     ap.add_argument("--out", type=Path, default=ROOT / "gates" / "results" / "b4_sens.json")
     a = ap.parse_args()
     ROWS["mode"] = a.rows
+    COLUMNS["jobs"] = a.column_jobs
     rec = json.loads(a.out.read_text()) if a.out.is_file() else {}
     rec.update({
         "gate": "B4 trajectory sensitivities, bands, design rows",
