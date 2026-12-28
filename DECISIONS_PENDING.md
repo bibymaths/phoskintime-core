@@ -37,12 +37,15 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
   the owner.
 - 2026-12-28 B3 part n: two_site_groups has 1 of 101 samples at 1.22 of the bound against sbmlsim Scan at rtol 1e-10;
   the core moves 0.011 of the bound between 1e-10 and 1e-12, so the gap looks to be on the reference side. Recorded as
-  fail; a tighter reference tolerance would be a protocol change, so it waits for the owner.\n- 2026-12-28 SBML reader gate N: it runs the rewritten L3v2 file in libroadrunner, while the ACCEPTANCE bullet says
+  fail; a tighter reference tolerance would be a protocol change, so it waits for the owner.
+- 2026-12-28 SBML reader gate N: it runs the rewritten L3v2 file in libroadrunner, while the ACCEPTANCE bullet says
   "trajectories of the core model". Either accept libroadrunner for N, or rerun N with the core engine. Until then the
-  reader N verdicts carry this note. (After merging the validating writer, gates/x3_converters.py needs a rerun.)\n- 2026-12-28 G1 default start on the libm binary: kinase_complex fails 3 of 101 draws (worst 1.73 of the bound). Cause
+  reader N verdicts carry this note. (After merging the validating writer, gates/x3_converters.py needs a rerun.)
+- 2026-12-28 G1 default start on the libm binary: kinase_complex fails 3 of 101 draws (worst 1.73 of the bound). Cause
   (worker, checked): per-lane step control (cd95469), not libm; the same draws run alone on 9a30169 fail identically.
   So the per-lane default makes G1 default start fail. Options: keep per-lane and record G1 as fail, tighten the core's
-  default tolerance for G1, or revert the default to shared step control. Waits for the owner.\n- 2026-12-28 B8 global sensitivity: (1) approve the tolerances in docs/B8_ACCEPTANCE_PROPOSAL.md (estimators and
+  default tolerance for G1, or revert the default to shared step control. Waits for the owner.
+- 2026-12-28 B8 global sensitivity: (1) approve the tolerances in docs/B8_ACCEPTANCE_PROPOSAL.md (estimators and
   scan outputs 1e-6; new: end-to-end Sobol/FAST indices 1e-4 absolute, Morris mu_star within the propagated output
   difference); (2) PhosKinTime passes local_optimization=True without optimal_trajectories, so SALib does no
   optimisation; the core matches by default and optimises only with candidates= (keep?); (3) a failed sample gives NaN,
