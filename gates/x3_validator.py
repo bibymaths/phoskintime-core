@@ -64,8 +64,10 @@ NOT_LOGGED_HERE = {99950: "only when a registered callback interrupts reading (t
 def never_logged() -> dict[int, str]:
     """The rule ids libSBML 5.22's reader and checkConsistency never log, with the reason: every id of its error table
     that no code outside the table, its level/version compatibility checks (checkL*Compatibility), its internal
-    consistency check (checkInternalConsistency), its converters and its packages names (by enum name or number,
-    comments excluded), read from libSBML's sources; and NOT_LOGGED_HERE. A document is judged without them."""
+    consistency check (checkInternalConsistency), its converters, its packages and its libxml2 and Xerces front ends
+    (the reference is built with expat only) names (by enum name or number; comments and switch labels
+    excluded), read from libSBML's
+    sources; and NOT_LOGGED_HERE. A document is judged without them."""
     names: dict[int, list[str]] = defaultdict(list)
     for h in ("SBMLError.h", "xml/XMLError.h"):
         for m in re.finditer(r"^\s*,?\s*([A-Za-z0-9_]+)\s*=\s*(\d+)", (LIBSBML_SRC / h).read_text(), re.M):
@@ -77,12 +79,15 @@ def never_logged() -> dict[int, str]:
     for f in LIBSBML_SRC.rglob("*"):
         rel = f.relative_to(LIBSBML_SRC).parts
         if (f.suffix not in (".cpp", ".c", ".cxx", ".h") or skip_dirs & set(rel[:-1]) or f.name in skip_files
-                or "ErrorTable" in f.name or "Compatibility" in f.name or "InternalConsistency" in f.name):
+                or "ErrorTable" in f.name or "Compatibility" in f.name or "InternalConsistency" in f.name
+                or f.name.startswith(("LibXML", "Xerces"))):
             continue
         t = re.sub(r"//[^\n]*", "", re.sub(r"/\*.*?\*/", "", f.read_text(errors="replace"), flags=re.S))
         # SBMLDocument's checkL*Compatibility bodies (up to the next top-level definition)
         t = re.sub(r"\nSBMLDocument::checkL\w*Compatibility.*?(?=\n\S[^\n]*\n\S+::)", "", t, flags=re.S)
-        words |= set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*|\b\d{4,7}\b", t))
+        t = re.sub(r"\bcase\s+\w+\s*:", "", t)  # a switch label tests an id, it does not log it
+        # numbers only from 10000 (below, 4-digit constants such as buffer sizes are common)
+        words |= set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*|\b\d{5,7}\b", t))
     table = ROOT / "crates/pkt-sbml/src/validate/table.rs"
     ids = [int(x) for x in re.findall(r"^\s*\((\d+),", table.read_text(), re.M)]
     out = {i: "named by no code of libSBML's reader or checkConsistency" for i in ids
