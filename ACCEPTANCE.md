@@ -679,3 +679,9 @@ problem's nominal parameters.
   executable on PATH; an option names which), and refuses with a clear error when none is found. Checks unchanged
   otherwise: the PDF text check runs with the external Typst (recorded with its version); `cargo deny` and a scan of
   the built wheel for licence texts of GPL/LGPL/MPL/LPPL/CC BY-SA data are clean.
+- 2026-12-28, Laplace covariance comparison (G3 and B7), **owner decision** after the B7 run (the entrywise
+  relative rule failed on 8 of 9 G3 sets against the independent reference, every failing entry an off-diagonal
+  covariance with |correlation| ≤ 1e-5; that result is recorded as fail under the old rule): diagonal entries
+  within 1e-4 relative of the reference; off-diagonal entries `|ΔC_ij| ≤ 1e-4·sqrt(C_ii·C_jj)` (the correlation
+  scale), both at the same θ. Applies to every Laplace covariance comparison (G3's "Laplace" clause, B7 N against
+  sbmlsim and against the independent implementation). Tolerance values unchanged.
