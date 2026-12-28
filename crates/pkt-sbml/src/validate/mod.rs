@@ -424,7 +424,8 @@ pub fn packages(text: &str) -> Vec<String> {
     out
 }
 
-/// The rule ids this crate checks for a level/version (read-time rules included), sorted.
+/// The rule ids this crate checks for a level/version (read-time rules included), sorted; with 0, which is not a
+/// rule of the table: libSBML's fatal id for a parser error it has no code for (expat's amplification limit).
 pub fn implemented(level: u32, version: u32) -> Vec<u32> {
     let mut v: Vec<u32> = [
         read::RULES,
@@ -441,7 +442,7 @@ pub fn implemented(level: u32, version: u32) -> Vec<u32> {
     ]
         .concat()
         .into_iter()
-        .filter(|&id| rule_info(id, level, version).is_some())
+        .filter(|&id| id == 0 || rule_info(id, level, version).is_some())
         .collect();
     v.sort_unstable();
     v.dedup();
