@@ -590,6 +590,17 @@ def main() -> None:
     result["gpl_font"] = gpl_font(lib)
     result["module"] = {"bytes": lib.stat().st_size, "sha256": hashlib.sha256(lib.read_bytes()).hexdigest()}
     result["differences"] = differences[:60]
+    causes = {}
+    if any(x.startswith("duplicate") and x.endswith("_after_render") for x in differences):
+        causes["duplicate*:*_after_render"] = (
+            "block() on a renderer whose render() has just raised: sbmlsim.report keeps the part of the labels it had "
+            "indexed, the core keeps nothing of a failed render and indexes the block alone. No file is written "
+            "either way.")
+    if bad:
+        causes["unicode"] = (
+            "code points unassigned in the reference's Unicode (its Python) and assigned in the newer tables of the "
+            "Rust crates (unicode-normalization, unicode-ident); 'assigned_in_reference' counts the others.")
+    result["causes"] = causes
     out = ROOT / "gates" / "results" / "r1_report.json"
     out.write_text(json.dumps(result, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print(json.dumps({k: v.get("status") for k, v in result.items() if isinstance(v, dict) and "status" in v}))
