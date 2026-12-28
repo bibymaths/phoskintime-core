@@ -69,3 +69,8 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
   "rejected" (keep four statuses?); (3) rest_report evaluates initial assignments from y, PhosKinTime uses its current
   instance; (4) wall_time refused on wasm32; past it the stability check is skipped and a state may be accepted with
   stability_checked=False, as PhosKinTime does. Gate not run until approved.
+- 2026-12-28 B9 browser engine (docs/B9_ACCEPTANCE_PROPOSAL.md): (1) approve the proposal (wasm = native bit for bit
+  per sample; same bits for any worker count or chunk size); (2) may a test-only headless browser driver (e.g.
+  Playwright) be added for the isolation/OPFS check?; (3) bundle contract: provisional pktengine/1 (engine + models)
+  until A1 decides; (4) package web/ and the Node runner in the wheel?; (5) fit in the browser wanted?; (6) copy
+  alignwave's vendored coi-serviceworker (MIT) for header-less static hosts? Gate not run until approved.
