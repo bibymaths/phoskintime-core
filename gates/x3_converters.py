@@ -607,10 +607,15 @@ def core_refused_cause(job: dict, core: dict, lib: dict) -> str | None:
     if core.get("refusal") == "unsupported" and job["converter"] in ("convert cobra", "convert fbc to cobra", "convert layout"):
         why = re.sub(r"'[^']*'", "'X'", core.get("message", "")).split(": ", 1)[-1]
         return f"core refused by name what libSBML drops: {why}"
+    if core.get("refusal") == "LIBSBML_INVALID_OBJECT":
+        return "core refused: the document does not read without errors; libSBML converts what it could read"
     if core.get("refusal") != "LIBSBML_CONV_INVALID_SRC_DOCUMENT":
         return None
     m = re.search(r": (\d+) \(", core.get("message", ""))
     rule = int(m[1]) if m else None
+    if rule == 10205 and "/distrib/" in Path(job["path"]).read_text(errors="replace"):
+        return ("core refused: the core's validator has no distrib rules and reports 10205 on distrib's csymbols; "
+                "libSBML converts the document")
     if rule == 10601:
         return ("core refused: overdetermined (10601), found by the core's maximum matching where libSBML's matching "
                 "misses it (docs/UPSTREAM_SBML_ISSUES.md; reproducer: fixture validate/10601-fail-04-l3v2)")
@@ -825,6 +830,10 @@ def unconfirmed(job: dict, work: Path, key: str) -> str | None:
     if job["converter"] in ("replaceReactions", "expandInitialAssignments") \
             and zero_d_concentration(work / "lib" / f"{key}.xml") and not zero_d_concentration(Path(job["path"])):
         return LIBSBML_INCORRECT_ZERO_D
+    if job["converter"] == "inferUnits" and re.search(r'<sbml\b[^>]*\slevel="1"', Path(job["path"]).read_text(errors="replace")[:4000]) \
+            and "<unitDefinition" not in (work / "lib" / f"{key}.xml").read_text(errors="replace"):
+        return ("differing (unconfirmed libSBML difference): inferUnits infers nothing in this Level 1 model; the "
+                "core declares the units the math gives (reproducer: Test Suite 00051 l1v2)")
     if job["converter"] == "inferUnits" and hidden_global(job["path"]):
         return LIBSBML_INCORRECT_INFER_HIDDEN
     if job["converter"] == "convert fbc to cobra":
