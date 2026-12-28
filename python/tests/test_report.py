@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from phoskintime_core.report.document import Document, Equation, Section, Table, p
+from phoskintime_core.report.document import Document, Equation, Ref, Section, Table, p
 from phoskintime_core.report.render import LaTeXRenderer, TypstRenderer, compile_pdf
 
 

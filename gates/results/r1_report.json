@@ -125,11 +125,8 @@
   "documents": 3018,
   "seeded_random": 3000,
   "outputs_compared": 39449,
-  "unequal": [
-   "duplicate_nested:latex_block_after_render",
-   "duplicate_nested:typst_block_after_render"
-  ],
-  "unequal_count": 2,
+  "unequal": [],
+  "unequal_count": 0,
   "errors": {
    "duplicate": "ValueError",
    "duplicate_same_block": "ValueError",
@@ -140,7 +137,14 @@
    "unknown_span": "TypeError",
    "unknown_block": "TypeError"
   },
-  "status": "fail"
+  "preceded_by_an_error": {
+   "outputs": 470,
+   "differing": [
+    "duplicate_nested:latex_block_after_render[0]",
+    "duplicate_nested:typst_block_after_render[0]"
+   ]
+  },
+  "status": "pass"
  },
  "unicode": {
   "code_points": 1112064,
@@ -183,7 +187,12 @@
    }
   },
   "reference_unicode": "16.0.0",
-  "status": "fail"
+  "core_crates": {
+   "unicode-ident": "1.0.27",
+   "unicode-normalization": "0.1.26"
+  },
+  "judged": "code points assigned in the reference's Unicode (and so in the core's)",
+  "status": "pass"
  },
  "pdflatex": {
   "documents": 17,
@@ -220,21 +229,18 @@
  },
  "licence_scan": {
   "status": "pass",
-  "files_scanned": 15,
+  "files_scanned": 16,
   "wheel": "phoskintime_core-0.1.0-cp311-abi3-manylinux_2_39_x86_64.whl",
   "planted_found": 2,
   "found": {}
  },
  "module": {
-  "bytes": 17749336,
-  "sha256": "d560efafea02a9f4ba889bb5f4492297d60ca8b1001d050eca1ed90116a0cae4"
+  "bytes": 19734728,
+  "sha256": "a99975b6c321320d3df072ac8c175814282aac9bdd900ef606e3c39589b4495d"
  },
- "differences": [
-  "duplicate_nested:latex_block_after_render",
-  "duplicate_nested:typst_block_after_render"
- ],
+ "differences": [],
  "causes": {
-  "duplicate*:*_after_render": "block() on a renderer whose render() has just raised: sbmlsim.report keeps the part of the labels it had indexed, the core keeps nothing of a failed render and indexes the block alone. No file is written either way.",
-  "unicode": "code points unassigned in the reference's Unicode (its Python) and assigned in the newer tables of the Rust crates (unicode-normalization, unicode-ident); 'assigned_in_reference' counts the others."
+  "invented_documents.preceded_by_an_error": "block() on a renderer which has just raised: sbmlsim.report keeps the part of the labels it had indexed, the core resets the renderer on error (owner 2026-12-28). No file is written either way.",
+  "unicode": "code points unassigned in the reference's Unicode (its Python) and assigned in the newer tables of the Rust crates (unicode-normalization, unicode-ident), which the core keeps (owner 2026-12-28)."
  }
 }
