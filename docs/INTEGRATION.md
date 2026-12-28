@@ -65,8 +65,14 @@ PhosKinTime change would do. The call sites come from reading PhosKinTime v0.7.4
   - Methods: `to_scale` / `from_scale`, `residuals(x)`, `jacobian(x)` and `residuals_and_jacobian(x)` (forward
     sensitivities), `evaluate(x)` (residuals, `data_cost`, `prior_cost`, `cost`, `nll`, `data_by_observable`),
     `simulate(x, selections=, times=, experiments=)`, `fit(starts, threads=, optimizer=, ptrf_structure=,
-    ptrf_secant=, ptrf_tr_solver=, ftol=, xtol=, gtol=, max_nfev=, max_iter=)`, `fit_start(x0, held=)`, `laplace(x)`, `posterior_json(x, covariance=)`
-    (`covariance`: the document of a covariance given in place of the core's own).
+    ptrf_secant=, ptrf_tr_solver=, ftol=, xtol=, gtol=, max_nfev=, max_iter=)`, `fit_start(x0, held=)`, `laplace(x, rank_tolerance=, noise="exact")`,
+    `posterior_json(x, covariance=, noise="exact")` (`covariance`: the document of a covariance given in place of the
+    core's own), `log_density(xs, value="nll", bounds=True, threads=0, lanes=0, step_control="per_lane",
+    progress=None, cancel=None, rtol=, atol=, method=, max_steps=, newton_tol=)` (B7: rows of xs in batches of
+    lanes on threads; each value equals `-evaluate(x)["nll"]` of its row alone, bit for bit, for every thread count
+    and lane width; `-inf` where a row fails, is outside the bounds or not finite). `evaluate` also returns `sigma`.
+    `phoskintime_core.posterior.LogDensity(problem, **options)` is the sampler's callable (a row: a float; rows: an
+    array, zeus `vectorize=True`; pickles).
   - An experiment is a (condition, pre-equilibration condition) pair; a measurement naming no condition is in the
     problem's single condition (the core's rule), so the backend's rows of a failed experiment (1e3, Jacobian 0)
     are only that experiment's (tested: one condition, measurements without it, some pre-equilibrated in it).
@@ -303,8 +309,11 @@ reviewer's three and three more, at rtol 1e-12, atol 1e-14).
     term and `c = 100` (`+ max(0, -2 ln y)` under log / log10, sbmlsim's `likelihood_offsets`), after the data rows
     in measurement order and before the prior rows (`Eval::scale_cost`, `Problem::n_scale_rows`): the core's
     least-squares cost is then the PEtab `nll` plus a constant, so its fits minimise the reference's objective.
-    The Laplace approximation (`pkt-fit` `laplace`) and this backend's sbmlsim surface refuse such a problem by
-    name (their row arithmetic is that of the data and prior rows).
+    This backend's sbmlsim surface refuses such a problem by name (its row arithmetic is that of the data and prior
+    rows). The Laplace approximation (`pkt-fit` `laplace`, B7) takes it: the expected Fisher information of a normal
+    whose mean and σ vary with x, `Σ m mᵀ + 2 ℓ ℓᵀ` with `m` the mean's derivative over σ and `ℓ = ∂ ln σ`
+    (`noise="exact"`, the default; `noise="mean"` keeps only the mean's term); the scale rows are a fit device and
+    no part of it.
   - Cost constants (`posterior`). The probe's likelihood cost was the PEtab sum `Σ ½ r² + ln σ + ½ ln 2π`, which is
     the core's data `nll`. Since 2026-12-28 (ACCEPTANCE.md "Priors, one method") the core's priors are PEtab v1's as
     petab 0.11 implements them: densities of the linear value, a normal (Laplace) prior truncated at the bounds with

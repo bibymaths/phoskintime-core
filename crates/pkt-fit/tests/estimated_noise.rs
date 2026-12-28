@@ -1,7 +1,8 @@
 //! Noise that varies with x (an estimated noise parameter, a noise formula of a state), on an invented problem:
 //! the scale rows (`crates/pkt-problem/src/problem.rs`, module docs) by hand, `½ Σ r² - nll` a constant of the
 //! problem, the Jacobian of every row against central differences, a fit that ends at a stationary point of `nll`,
-//! and the Laplace approximation refused by name.
+//! and the Laplace approximation with the Fisher information of the variance (against Richardson-extrapolated
+//! central differences of the residuals and of σ).
 use pkt_fit::fit::{fit_start, FitOptions, Optimizer};
 use pkt_problem::problem::{Problem, SCALE_ROW_OFFSET};
 use pkt_sim::rk::Method;
@@ -233,12 +234,208 @@ fn fits_end_at_a_stationary_point_of_nll() {
     assert!((c0 - c1).abs() <= 1e-8 * c0 && (n0 - n1).abs() <= 1e-8 * n0.abs(), "{costs:?}");
 }
 
+/// A central difference of `f` along x_k, Richardson-extrapolated: `D(h) = (f(x + h e_k) - f(x - h e_k)) / 2h`,
+/// `R(h) = (4 D(h/2) - D(h)) / 3`, h halved from 1e-2 until two successive R agree to 1e-9 (max norm, relative to
+/// max(1, |R|)); panics when they do not within 14 halvings.
+fn richardson(f: &dyn Fn(&[f64]) -> Vec<f64>, x: &[f64], k: usize) -> Vec<f64> {
+    let d = |h: f64| {
+        let (mut a, mut b) = (x.to_vec(), x.to_vec());
+        a[k] += h;
+        b[k] -= h;
+        let (fa, fb) = (f(&a), f(&b));
+        fa.iter().zip(&fb).map(|(u, v)| (u - v) / (2.0 * h)).collect::<Vec<f64>>()
+    };
+    let mut h = 1e-2;
+    let mut dh = d(h);
+    let mut prev: Option<Vec<f64>> = None;
+    for _ in 0..14 {
+        let dh2 = d(h / 2.0);
+        let r: Vec<f64> = dh2.iter().zip(&dh).map(|(a, b)| (4.0 * a - b) / 3.0).collect();
+        if let Some(p) = &prev {
+            let scale = r.iter().fold(1.0f64, |m, v| m.max(v.abs()));
+            if r.iter().zip(p).all(|(a, b)| (a - b).abs() <= 1e-9 * scale) {
+                return r;
+            }
+        }
+        prev = Some(r);
+        h /= 2.0;
+        dh = dh2;
+    }
+    panic!("the Richardson differences along x{k} did not converge");
+}
+
+/// The Fisher information of the data at x from central differences of the residuals and of σ (Richardson), as
+/// the module docs of `pkt_fit::laplace` define it: per measurement whose noise varies, `μ' μ'ᵀ + 2 ℓ' ℓ'ᵀ` with
+/// `ℓ' = ∂σ / σ` and `μ' = ∂r + r ℓ'`; per other measurement `∂r ∂rᵀ`. `variance`: false leaves the `2 ℓ' ℓ'ᵀ`
+/// term out.
+fn fisher_by_differences(p: &Problem, x: &[f64], variance: bool) -> Vec<f64> {
+    let n = x.len();
+    let nm = p.n_measurements();
+    let res = |v: &[f64]| p.evaluate(v, &tight()).unwrap().residuals[..nm].to_vec();
+    let sig = |v: &[f64]| p.evaluate(v, &tight()).unwrap().sigma;
+    let e = p.evaluate(x, &tight()).unwrap();
+    let dr: Vec<Vec<f64>> = (0..n).map(|k| richardson(&res, x, k)).collect();
+    let ds: Vec<Vec<f64>> = (0..n).map(|k| richardson(&sig, x, k)).collect();
+    let varies: Vec<usize> = p.scale_row_measurements().collect();
+    let mut f = vec![0.0; n * n];
+    for m in 0..nm {
+        let (row, extra): (Vec<f64>, Vec<f64>) = if varies.contains(&m) {
+            let l: Vec<f64> = (0..n).map(|k| ds[k][m] / e.sigma[m]).collect();
+            ((0..n).map(|k| dr[k][m] + e.residuals[m] * l[k]).collect(), l)
+        } else {
+            ((0..n).map(|k| dr[k][m]).collect(), vec![0.0; n])
+        };
+        for a in 0..n {
+            for b in 0..n {
+                f[a * n + b] += row[a] * row[b] + if variance { 2.0 * extra[a] * extra[b] } else { 0.0 };
+            }
+        }
+    }
+    f
+}
+
+/// The inverse of a small symmetric positive definite matrix (Gauss-Jordan with partial pivoting).
+fn inverse(a: &[f64], n: usize) -> Vec<f64> {
+    let mut m = a.to_vec();
+    let mut inv: Vec<f64> = (0..n * n).map(|i| if i / n == i % n { 1.0 } else { 0.0 }).collect();
+    for c in 0..n {
+        let p = (c..n).max_by(|&i, &j| m[i * n + c].abs().total_cmp(&m[j * n + c].abs())).unwrap();
+        for k in 0..n {
+            m.swap(c * n + k, p * n + k);
+            inv.swap(c * n + k, p * n + k);
+        }
+        let d = m[c * n + c];
+        for k in 0..n {
+            m[c * n + k] /= d;
+            inv[c * n + k] /= d;
+        }
+        for r in 0..n {
+            if r != c {
+                let f = m[r * n + c];
+                for k in 0..n {
+                    m[r * n + k] -= f * m[c * n + k];
+                    inv[r * n + k] -= f * inv[c * n + k];
+                }
+            }
+        }
+    }
+    inv
+}
+
 #[test]
-fn laplace_refuses_noise_that_varies() {
+fn noise_rows_are_the_two_terms_of_the_data_rows() {
     let p = problem();
     let x = vec![(0.6f64).ln(), 0.4, -2.5, (0.2f64).ln()];
-    let err = pkt_fit::laplace::laplace(&p, &x, &tight(), pkt_fit::laplace::DEFAULT_RANK_TOLERANCE).unwrap_err();
-    assert!(err.to_string().contains("unsupported") && err.to_string().contains("noise depends on"), "{err}");
+    let n = p.n_x();
+    let nm = p.n_measurements();
+    let o = SimOptions { rtol: 1e-11, atol: 1e-13, ..Default::default() };
+    let (e, j, rows) = p.jacobian_noise_auto(&x, &o).unwrap();
+    let (e0, j0) = p.jacobian_auto(&x, &o).unwrap();
+    // the residuals and the Jacobian are jacobian_auto's bits
+    assert!(e.residuals.iter().zip(&e0.residuals).all(|(a, b)| a.to_bits() == b.to_bits()));
+    assert!(j.iter().zip(&j0).all(|(a, b)| a.to_bits() == b.to_bits()) && j.len() == j0.len());
+    let varies: Vec<usize> = p.scale_row_measurements().collect();
+    assert_eq!(rows.measurements, varies);
+    assert_eq!(rows.mean.len(), varies.len() * n);
+    assert_eq!(rows.log_sigma.len(), varies.len() * n);
+    let sig = |v: &[f64]| p.evaluate(v, &tight()).unwrap().sigma;
+    let res = |v: &[f64]| p.evaluate(v, &tight()).unwrap().residuals[..nm].to_vec();
+    for k in 0..n {
+        let ds = richardson(&sig, &x, k);
+        let dr = richardson(&res, &x, k);
+        for (i, &m) in varies.iter().enumerate() {
+            let l = rows.log_sigma[i * n + k];
+            let want = ds[m] / e.sigma[m];
+            assert!((l - want).abs() <= 1e-6 * want.abs().max(1e-3), "log sigma row {m} column {k}: {l:e} vs {want:e}");
+            // the data row is mean - r log_sigma
+            let d = rows.mean[i * n + k] - e.residuals[m] * l;
+            assert!((d - j[m * n + k]).abs() <= 1e-12 * d.abs().max(1.0), "data row {m} column {k}: {d:e} vs {:e}", j[m * n + k]);
+            let wm = dr[m] + e.residuals[m] * want;
+            let gm = rows.mean[i * n + k];
+            assert!((gm - wm).abs() <= 1e-6 * wm.abs().max(1e-3), "mean row {m} column {k}: {gm:e} vs {wm:e}");
+        }
+    }
+    // a problem without noise that varies has no rows
+    let mut doc = document();
+    for o in doc["model"]["observables"].as_array_mut().unwrap() {
+        o["noise"] = json!(0.07);
+    }
+    let q = Problem::from_json(&doc.to_string()).unwrap();
+    let (_, _, none) = q.jacobian_noise_auto(&x, &o).unwrap();
+    assert!(none.measurements.is_empty() && none.mean.is_empty() && none.log_sigma.is_empty());
+}
+
+#[test]
+fn laplace_of_noise_that_varies_has_the_fisher_term_of_the_variance() {
+    use pkt_fit::laplace::{laplace, laplace_with, LaplaceOptions, NoiseFisher, DEFAULT_RANK_TOLERANCE};
+    let p = problem();
+    let n = p.n_x();
+    for x in [vec![(0.6f64).ln(), 0.4, -2.5, (0.2f64).ln()], vec![(1.1f64).ln(), 0.25, -3.5, (0.08f64).ln()]] {
+        let l = laplace(&p, &x, &tight(), DEFAULT_RANK_TOLERANCE).unwrap();
+        let fd = fisher_by_differences(&p, &x, true);
+        for a in 0..n {
+            for b in 0..n {
+                let scale = (fd[a * n + a] * fd[b * n + b]).sqrt();
+                let d = (l.fisher[a * n + b] - fd[a * n + b]).abs();
+                assert!(d <= 1e-6 * scale, "fisher[{a}, {b}] = {:e} vs {:e}", l.fisher[a * n + b], fd[a * n + b]);
+            }
+        }
+        // precision: + the normal prior of ls (on its linear scale, sd 2)
+        let mut prec = fd.clone();
+        prec[2 * n + 2] += 0.25;
+        let cov = inverse(&prec, n);
+        assert_eq!(l.rank, n);
+        for a in 0..n {
+            for b in 0..n {
+                // relative to the entry; an entry that is 0 by structure (ls is decoupled from k1, k2, sb: no
+                // measurement's mean depends on it, and the noise of oa on nothing else) is the differences' rounding
+                // there, so the floor of the relative test is 1e-8 of the entry's scale
+                let (got, want) = (l.covariance[a * n + b], cov[a * n + b]);
+                let floor = 1e-8 * (cov[a * n + a] * cov[b * n + b]).sqrt();
+                assert!((got - want).abs() <= 1e-4 * want.abs().max(floor), "covariance[{a}, {b}] = {got:e} vs {want:e}");
+            }
+        }
+        // the mean alone: the variance's term left out
+        let o = LaplaceOptions { rank_tolerance: DEFAULT_RANK_TOLERANCE, noise: NoiseFisher::Mean };
+        let m = laplace_with(&p, &x, &tight(), &o).unwrap();
+        let fm = fisher_by_differences(&p, &x, false);
+        for a in 0..n {
+            for b in 0..n {
+                // the scale of the exact information (ls has none of its own under the mean alone)
+                let scale = (fd[a * n + a] * fd[b * n + b]).sqrt();
+                let (got, want) = (m.fisher[a * n + b], fm[a * n + b]);
+                assert!((got - want).abs() <= 1e-6 * scale, "mean fisher[{a}, {b}] = {got:e} vs {want:e}");
+            }
+        }
+        // exact is the default
+        let d = laplace_with(&p, &x, &tight(), &LaplaceOptions::default()).unwrap();
+        assert!(d.covariance.iter().zip(&l.covariance).all(|(a, b)| a.to_bits() == b.to_bits()));
+    }
+}
+
+#[test]
+fn laplace_options_do_not_change_a_problem_whose_noise_is_fixed() {
+    use pkt_fit::laplace::{laplace, laplace_with, LaplaceOptions, NoiseFisher, DEFAULT_RANK_TOLERANCE};
+    let mut doc = document();
+    for o in doc["model"]["observables"].as_array_mut().unwrap() {
+        o["noise"] = json!(0.07);
+    }
+    let p = Problem::from_json(&doc.to_string()).unwrap();
+    let x = vec![(0.6f64).ln(), 0.4, -2.5, (0.2f64).ln()];
+    let l = laplace(&p, &x, &tight(), DEFAULT_RANK_TOLERANCE).unwrap();
+    for noise in [NoiseFisher::Exact, NoiseFisher::Mean] {
+        let o = LaplaceOptions { rank_tolerance: DEFAULT_RANK_TOLERANCE, noise };
+        let m = laplace_with(&p, &x, &tight(), &o).unwrap();
+        for (a, b) in [(&m.fisher, &l.fisher), (&m.precision, &l.precision), (&m.covariance, &l.covariance)] {
+            assert!(a.iter().zip(b.iter()).all(|(u, v)| u.to_bits() == v.to_bits()), "{noise:?}");
+        }
+    }
+    assert_eq!(NoiseFisher::from_name("exact"), Some(NoiseFisher::Exact));
+    assert_eq!(NoiseFisher::from_name("mean"), Some(NoiseFisher::Mean));
+    assert_eq!(NoiseFisher::from_name("gauss"), None);
+    for v in NoiseFisher::ALL {
+        assert_eq!(NoiseFisher::from_name(v.name()), Some(v));
+    }
 }
 
 #[test]
