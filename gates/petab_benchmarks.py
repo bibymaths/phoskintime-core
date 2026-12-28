@@ -1138,7 +1138,9 @@ def one(pid, version, d, work, core, limit, amici):
         nll = ref.nll_of(theta, sim, sigma)
         table = ref.library_table_nll(sim)
         if table is not None:
-            if not abs(table - nll) <= 1e-9 * abs(nll):
+            # (the library's function has no objective priors; `nll` does)
+            data = nll - sum(ref.prior_terms(theta))
+            if not abs(table - data) <= 1e-9 * abs(data):
                 raise HarnessDefect(f"{pid} {version}: the row sum differs from the library's calculate_llh")
             rec["library_table_llh_agrees"] = True
         if not math.isfinite(kept["nll"]):

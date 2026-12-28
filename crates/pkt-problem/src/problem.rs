@@ -83,24 +83,24 @@ impl Scale {
     pub fn unscale(self, x: f64) -> f64 {
         match self {
             Scale::Lin => x,
-            Scale::Log => x.exp(),
-            Scale::Log10 => 10f64.powf(x),
+            Scale::Log => libm::exp(x),
+            Scale::Log10 => libm::pow(10.0, x),
         }
     }
     /// d(linear value) / d(scaled value)
     pub fn dunscale(self, x: f64) -> f64 {
         match self {
             Scale::Lin => 1.0,
-            Scale::Log => x.exp(),
-            Scale::Log10 => 10f64.powf(x) * std::f64::consts::LN_10,
+            Scale::Log => libm::exp(x),
+            Scale::Log10 => libm::pow(10.0, x) * std::f64::consts::LN_10,
         }
     }
     /// the transformation of a value (observables)
     pub fn apply(self, v: f64) -> f64 {
         match self {
             Scale::Lin => v,
-            Scale::Log => v.ln(),
-            Scale::Log10 => v.log10(),
+            Scale::Log => libm::log(v),
+            Scale::Log10 => libm::log10(v),
         }
     }
     /// d(transformed value) / d(value) at `v`.
@@ -366,8 +366,8 @@ impl Problem {
             let scale = Scale::parse(&q.scale)?;
             let sc = |v: f64| match scale {
                 Scale::Lin => v,
-                Scale::Log => v.ln(),
-                Scale::Log10 => v.log10(),
+                Scale::Log => libm::log(v),
+                Scale::Log10 => libm::log10(v),
             };
             let constant = compiled
                 .const_ids
@@ -464,7 +464,7 @@ impl Problem {
                     // sbmlsim's offset of a log distribution (log10 is log-normal there): -2 ln y where it is
                     // finite and positive
                     Scale::Log | Scale::Log10 => {
-                        let l = m.y.ln();
+                        let l = libm::log(m.y);
                         if l.is_finite() { (-2.0 * l).max(0.0) } else { 0.0 }
                     }
                 };
@@ -622,7 +622,7 @@ impl Problem {
     /// noise) and x.
     fn terms(&self, outs: &[Vec<Vec<f64>>], x: &[f64]) -> Eval {
         let nobs = self.transform.len();
-        let ln2pi = (2.0 * std::f64::consts::PI).ln();
+        let ln2pi = libm::log(2.0 * std::f64::consts::PI);
         let mut r = Vec::with_capacity(self.n_residuals());
         let (mut data, mut prior, mut nll) = (0.0, 0.0, 0.0);
         let mut by_obs = vec![0.0; nobs];
@@ -637,7 +637,7 @@ impl Problem {
             r.push(ri);
             data += 0.5 * ri * ri;
             by_obs[m.obs] += 0.5 * ri * ri;
-            nll += 0.5 * ri * ri + sigma.ln() + 0.5 * ln2pi;
+            nll += 0.5 * ri * ri + libm::log(sigma) + 0.5 * ln2pi;
             nll += transformation_term(tr, m.y);
         }
         let mut scale = 0.0;
@@ -705,7 +705,7 @@ impl Problem {
     /// `t = ln sigma + ½ ln 2π + ` the transformation's term (module docs).
     fn scale_row(&self, k: usize, sigma: f64, c: f64) -> f64 {
         let m = &self.meas[k];
-        let t = sigma.ln() + 0.5 * (2.0 * std::f64::consts::PI).ln() + transformation_term(self.transform[m.obs], m.y);
+        let t = libm::log(sigma) + 0.5 * libm::log(2.0 * std::f64::consts::PI) + transformation_term(self.transform[m.obs], m.y);
         let v = 2.0 * t + c;
         // NaN stays NaN (a noise that is not a number must not read as a zero row); below 0: the row is 0
         if v < 0.0 { 0.0 } else { v.sqrt() }
@@ -997,8 +997,8 @@ pub struct NoiseRows {
 fn transformation_term(tr: Scale, y: f64) -> f64 {
     match tr {
         Scale::Lin => 0.0,
-        Scale::Log => y.ln(),
-        Scale::Log10 => (y * std::f64::consts::LN_10).ln(),
+        Scale::Log => libm::log(y),
+        Scale::Log10 => libm::log(y * std::f64::consts::LN_10),
     }
 }
 

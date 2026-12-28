@@ -172,7 +172,11 @@ fn v2_is_the_same_problem_as_v1() {
     // log10_k1 (both truncated to the same bounds), and its gradient in log10 k1 is ln 10 more
     let ln10 = std::f64::consts::LN_10;
     let jacobian_term = (0.7f64).ln() + ln10.ln();
-    assert!((n2 - (n1 - jacobian_term)).abs() <= 1e-6 * n1.abs(), "nll {n2} != {n1} - {jacobian_term}");
+    // and v2 counts the uniform priors: k2's explicit one on [0, 10] and, since the problem has priors, sd's
+    // implied one over its bounds (v1's parameters without a prior have no term)
+    let uniform = (10.0f64 - 0.0).ln() + (10.0f64 - 0.001).ln();
+    let want = n1 - jacobian_term + uniform;
+    assert!((n2 - want).abs() <= 1e-6 * n1.abs(), "nll {n2} != {n1} - {jacobian_term} + {uniform}");
     g1[0] -= ln10;
     // log10 k1 is the same coordinate in both; sd is log10 in v1 and linear in v2
     let chain = [1.0, 1.0, 0.2 * ln10];
@@ -217,10 +221,37 @@ fn conditions_carry_over_from_preequilibration() {
             r#"{"id": "preequilibration:e_low", "constants": {"u": 0.5, "v": 2.0}}]"#
         )
     );
-    // a uniform prior is the bounds (cut to its interval), not a term
+    // a uniform prior cuts the bounds to its interval and keeps its term, the interval cut to the bounds
     let doc = document(&changed("uniform", "parameters.tsv", "uniform|0;10", "uniform|-1;5"));
     let k2 = &doc.get("parameters").and_then(|p| p.as_arr()).expect("parameters")[1];
-    assert_eq!(dumps(k2), r#"{"id": "k2", "scale": "lin", "lower": 0.0, "upper": 5.0, "nominal": 0.4, "estimate": true, "prior": null, "init_prior": null}"#);
+    assert_eq!(dumps(k2), r#"{"id": "k2", "scale": "lin", "lower": 0.0, "upper": 5.0, "nominal": 0.4, "estimate": true, "prior": {"type": "uniform", "parameters": [0.0, 5.0]}, "init_prior": null}"#);
+}
+
+/// PEtab v2's uniform prior on [a, b] truncated to the bounds is -ln p = ln(b' - a') there; with priors on some
+/// estimated parameters, the others have it over their bounds; with no prior at all there is no term.
+#[test]
+fn uniform_priors_add_the_log_width() {
+    let nll = |name: &str, k1: &str, k2: &str| {
+        let mut files = v2_files();
+        let i = files.iter().position(|(f, _)| *f == "parameters.tsv").expect("parameters");
+        files[i].1 = t(&format!(
+            "parameterId|lowerBound|upperBound|nominalValue|estimate|priorDistribution|priorParameters
+log10_k1|-3|2|-0.15490195998574316|true|{k1}
+k2|0|10|0.4|true|{k2}
+sd|0.001|10|0.2|true||
+"
+        ));
+        nll_grad(&load(&dir(name, &files))).0
+    };
+    let none = nll("u_none", "|", "|");
+    // every width: log10_k1 the explicit [-1, 1], k2 the implied [0, 10], sd the implied [0.001, 10]
+    let some = nll("u_some", "uniform|-1;1", "|");
+    let want = none + 2.0f64.ln() + 10.0f64.ln() + 9.999f64.ln();
+    assert!((some - want).abs() <= 1e-12 * want.abs(), "{some} != {want}");
+    // the interval is cut to the bounds: [-5, 9] on log10_k1 is the whole [-3, 2]; [0.2, 99] on k2 is [0.2, 10]
+    let cut = nll("u_cut", "uniform|-5;9", "uniform|0.2;99");
+    let want = none + 5.0f64.ln() + 9.8f64.ln() + 9.999f64.ln();
+    assert!((cut - want).abs() <= 1e-12 * want.abs(), "{cut} != {want}");
 }
 
 #[test]

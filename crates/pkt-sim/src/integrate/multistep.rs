@@ -824,13 +824,13 @@ impl Compiled {
 
 fn predict_factor(h: f64, h_old: Option<f64>, en: f64, en_old: Option<f64>) -> f64 {
     let multiplier = match (h_old, en_old) {
-        (Some(ho), Some(eo)) if en != 0.0 => h / ho * (eo / en).powf(0.25),
+        (Some(ho), Some(eo)) if en != 0.0 => h / ho * libm::pow(eo / en, 0.25),
         _ => 1.0,
     };
     if en == 0.0 {
         return f64::INFINITY;
     }
-    multiplier.min(1.0) * en.powf(-0.25)
+    multiplier.min(1.0) * libm::pow(en, -0.25)
 }
 
 /// SciPy bdf.py compute_R: (order+1) x (order+1), row-major
@@ -1082,7 +1082,7 @@ impl Compiled {
                     let en = e2.iter().map(|x| if ns > 0 { (x / ns as f64).sqrt() } else { 0.0 }).fold(0.0f64, |a, b| if b.is_nan() { f64::INFINITY } else { a.max(b) });
                     if en > 1.0 {
                         limited_by(&mut culprit, &mut limits, Some(worst_lane(&e2)));
-                        let fac = MIN_FACTOR.max(safety * en.powf(-1.0 / (order as f64 + 1.0)));
+                        let fac = MIN_FACTOR.max(safety * libm::pow(en, -1.0 / (order as f64 + 1.0)));
                         h_abs *= fac;
                         rescale(&mut d, order, fac, res, o);
                         n_equal = 0;
@@ -1136,7 +1136,7 @@ impl Compiled {
                     let em = if order > 1 { nm(&|i, q| error_const[order - 1] * d[order][i][q]) } else { f64::INFINITY };
                     let e0 = nm(&|i, q| error_const[order] * dd[i][q]);
                     let ep = if order < MAX_ORDER { nm(&|i, q| error_const[order + 1] * d[order + 2][i][q]) } else { f64::INFINITY };
-                    let facs = [em.powf(-1.0 / order as f64), e0.powf(-1.0 / (order as f64 + 1.0)), ep.powf(-1.0 / (order as f64 + 2.0))];
+                    let facs = [libm::pow(em, -1.0 / order as f64), libm::pow(e0, -1.0 / (order as f64 + 1.0)), libm::pow(ep, -1.0 / (order as f64 + 2.0))];
                     let mut best = 0;
                     for k in 1..3 {
                         if facs[k] > facs[best] {

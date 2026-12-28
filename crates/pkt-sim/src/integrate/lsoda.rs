@@ -341,7 +341,7 @@ impl Compiled {
                         crate::multistep::limited_by(&mut culprit, &mut limits, Some(crate::multistep::worst_lane(&el)));
                         res.rejected += 1;
                         predict(&mut z, q, -1.0);
-                        let r = (0.9 * est.powf(-1.0 / (q as f64 + 1.0))).clamp(0.2, 0.9);
+                        let r = (0.9 * libm::pow(est, -1.0 / (q as f64 + 1.0))).clamp(0.2, 0.9);
                         rescale(&mut z, q, r);
                         h *= r;
                         since_change = 0;
@@ -407,12 +407,12 @@ impl Compiled {
                 let mut rh = 1.0;
                 let mut newq = q;
                 if since_change > q {
-                    let rhsm = 1.0 / (1.2 * est.powf(1.0 / (q as f64 + 1.0)) + 1.2e-6);
+                    let rhsm = 1.0 / (1.2 * libm::pow(est, 1.0 / (q as f64 + 1.0)) + 1.2e-6);
                     let mut best = rhsm;
                     if q > 1 {
                         let zq: Vec<[f64; W]> = z[q].clone();
                         let ed = f.c[q - 1] * factorial(q) * self.wnorm(&zq, &w.y, o);
-                        let rhdn = 1.0 / (1.3 * ed.powf(1.0 / q as f64) + 1.3e-6);
+                        let rhdn = 1.0 / (1.3 * libm::pow(ed, 1.0 / q as f64) + 1.3e-6);
                         if rhdn > best {
                             best = rhdn;
                             newq = q - 1;
@@ -425,7 +425,7 @@ impl Compiled {
                             .map(|i| std::array::from_fn(|k| lq * (e[i][k] - r * e_prev[i][k]) / ((q + 1) as f64 * (q + 2) as f64)))
                             .collect();
                         let eu = f.c[q + 1] * factorial(q + 2) * self.wnorm(&d, &w.y, o);
-                        let rhup = 1.0 / (1.4 * eu.powf(1.0 / (q as f64 + 2.0)) + 1.4e-6);
+                        let rhup = 1.0 / (1.4 * libm::pow(eu, 1.0 / (q as f64 + 2.0)) + 1.4e-6);
                         if rhup > best {
                             best = rhup;
                             newq = q + 1;
@@ -456,7 +456,7 @@ impl Compiled {
                         let h_conv = 0.5 / (fams[0].ells[newq][0] * jnorm_ad);
                         let h_ad = h_acc.min(h_conv);
                         let ratio = fams[1].c[qb] / fams[0].c[newq];
-                        let h_bdf = h_acc * ratio.powf(-1.0 / (qb as f64 + 1.0));
+                        let h_bdf = h_acc * libm::pow(ratio, -1.0 / (qb as f64 + 1.0));
                         if h_bdf > 5.0 * h_ad {
                             newmode = 1;
                             newq = qb;
@@ -469,7 +469,7 @@ impl Compiled {
                         let qa = newq;
                         let h_conv = if jn > 0.0 { 0.5 / (fams[0].ells[qa][0] * jn) } else { f64::INFINITY };
                         let ratio = fams[0].c[qa] / fams[1].c[qa];
-                        let h_ad = (h_acc * ratio.powf(-1.0 / (qa as f64 + 1.0))).min(h_conv);
+                        let h_ad = (h_acc * libm::pow(ratio, -1.0 / (qa as f64 + 1.0))).min(h_conv);
                         if h_ad > 5.0 * h_acc {
                             newmode = 0;
                             jnorm_ad = jn;
