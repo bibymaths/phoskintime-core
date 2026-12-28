@@ -1,17 +1,43 @@
 //! The core in WebAssembly: [`instantiate`] a `phoskintime-core-model/1` document and run requests on the
-//! [`Engine`] (batched cases, sample scans, rest states; the JavaScript host `web/host` runs it in workers). Built for `wasm32-unknown-unknown` with wasm-bindgen (`build.sh`), in two builds: `simd128`
+//! [`Engine`] (batched cases, sample scans, rest states; [`fit`] fits a problem; the JavaScript host `web/host` runs it in workers). Built for `wasm32-unknown-unknown` with wasm-bindgen (`build.sh`), in two builds: `simd128`
 //! (pkt-kernels' f64x2 kernels serve 2 lanes; with the feature `simd128-wide` also 4 and 8) and scalar. The logic is in [`engine`], plain Rust that also
 //! builds and is tested natively.
 //!
 //! # In the workspace
 //!
-//! Uses `pkt-kernels` and `pkt-sim`. No other workspace crate uses it. The feature `simd128-wide` enables the 4- and
+//! Uses `pkt-kernels`, `pkt-sim`, `pkt-problem` and `pkt-fit`. No other workspace crate uses it. The feature `simd128-wide` enables the 4- and
 //! 8-lane simd128 kernels of `pkt-kernels`; `PKT_WASM_FEATURES` in `build.sh` passes it to both builds.
 
 pub mod engine;
+pub mod fit;
 pub mod scan;
 
 use wasm_bindgen::prelude::*;
+
+/// A fit problem. See [`fit`].
+#[wasm_bindgen]
+pub struct FitProblem(fit::FitProblem);
+
+/// Load a `phoskintime-core` problem document (JSON text).
+#[wasm_bindgen(js_name = loadProblem)]
+pub fn load_problem(problem_json: &str) -> Result<FitProblem, JsError> {
+    fit::FitProblem::new(problem_json).map(FitProblem).map_err(|e| JsError::new(&e))
+}
+
+#[wasm_bindgen]
+impl FitProblem {
+    /// The number of estimated parameters.
+    #[wasm_bindgen(js_name = nX)]
+    pub fn n_x(&self) -> usize {
+        self.0.n_x()
+    }
+
+    /// One fit from `x0`; options and result as JSON text. See [`fit::FitProblem::fit_start`].
+    #[wasm_bindgen(js_name = fitStart)]
+    pub fn fit_start(&self, x0: &[f64], options_json: &str) -> Result<String, JsError> {
+        self.0.fit_start(x0, options_json).map_err(|e| JsError::new(&e))
+    }
+}
 
 /// A compiled model.
 #[wasm_bindgen]

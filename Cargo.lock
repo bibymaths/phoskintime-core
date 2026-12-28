@@ -982,7 +982,9 @@ dependencies = [
 name = "pkt-wasm"
 version = "0.1.0"
 dependencies = [
+ "pkt-fit",
  "pkt-kernels",
+ "pkt-problem",
  "pkt-sim",
  "serde_json",
  "wasm-bindgen",

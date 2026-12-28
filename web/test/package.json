@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Test-only: the headless browser for gates/b9_browser.py. Never shipped (not in the wheel or a bundle).",
+  "devDependencies": { "playwright": "1.65.1" }
+}

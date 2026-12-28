@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>b9 test page</title></head>
+<body><script src="coi-serviceworker.js"></script><script type="module">
+import { createRuntime } from './host/runtime.js';
+import * as stores from './host/store.js';
+import { drive } from './drive.js';
+const env = { createRuntime, stores, base: new URL('./', location.href) };
+globalThis.drive = (spec) => drive(env, spec);
+// isolation and SharedArrayBuffer across a worker
+globalThis.pageChecks = async () => {
+  const out = { crossOriginIsolated: globalThis.crossOriginIsolated, sharedArrayBuffer: false };
+  try {
+    const sab = new SharedArrayBuffer(4);
+    const url = URL.createObjectURL(new Blob(['onmessage = (e) => { Atomics.store(new Int32Array(e.data), 0, 42); postMessage(1); };']));
+    const w = new Worker(url);
+    await new Promise((ok, fail) => { w.onmessage = ok; w.onerror = fail; w.postMessage(sab); });
+    w.terminate();
+    out.sharedArrayBuffer = Atomics.load(new Int32Array(sab), 0) === 42;
+  } catch (e) {
+    out.error = String(e);
+  }
+  return out;
+};
+</script></body></html>

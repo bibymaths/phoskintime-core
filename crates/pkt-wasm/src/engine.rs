@@ -3,7 +3,7 @@
 //!
 //! `{"rtol": f, "atol": f, "lanes": 1|2|4|8|16|32, "method": name, "controller": {"preset":
 //! "classic"|"diffrax"|"scipy", "pcoeff", "icoeff", "dcoeff", "safety", "factormin", "factormax", "dtmax",
-//! "constant"}, "cases": [{"name": s, "constants": {id: v}, "changes": [[t, {id: v}], ...], "times": [...],
+//! "constant"}, "step_control": "per_lane"|"shared", "cases": [{"name": s, "constants": {id: v}, "changes": [[t, {id: v}], ...], "times": [...],
 //! "selections": [id, ...]}]}`
 //!
 //! `"portable": true|false` (optional) forces the portable tape kernels on or off for this and later requests (the
@@ -16,7 +16,7 @@
 //! repeats the batch's first case and its result is dropped.
 
 use pkt_sim::rk::{Controller, Method};
-use pkt_sim::solver::{Compiled, SimOptions};
+use pkt_sim::solver::{Compiled, SimOptions, StepControl};
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 
@@ -82,6 +82,10 @@ impl Engine {
             atol: req["atol"].as_f64().unwrap_or(SimOptions::default().atol),
             method,
             controller: controller(&req["controller"]),
+            step_control: match req["step_control"].as_str() {
+                None => SimOptions::default().step_control,
+                Some(n) => StepControl::from_name(n).ok_or_else(|| format!("unknown step control {n:?}"))?,
+            },
             ..Default::default()
         };
         let cidx: BTreeMap<&str, usize> = self.model.const_ids.iter().enumerate().map(|(i, s)| (s.as_str(), i)).collect();
