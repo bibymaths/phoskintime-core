@@ -169,7 +169,7 @@ F["20912"] = doc(base(extra=U) + rules("rateRule", "u", f"<apply>{RATEOF}{ci('u'
 F["21107"] = doc(base(sb="false") + rxn(f"<apply><divide/>{ci('q')}{ci('t')}</apply>").replace('reversible="false"', 'reversible="false" compartment="nope"'))
 F["21111"] = doc(base(sb="false") + rxn(f"<apply><divide/>{ci('q')}{ci('t')}</apply>").replace('species="s"', 'species="nope"'))
 F["21121"] = doc(base(sb="false").replace("</listOfSpecies>", '<species id="s2" compartment="c" initialAmount="1" substanceUnits="mole" hasOnlySubstanceUnits="true" boundaryCondition="false" constant="false"/></listOfSpecies>') + rxn(f"<apply><divide/>{ci('s2')}{ci('t')}</apply>"))
-F["21152"] = doc(base(sb="false") + rxn(f"<apply><divide/>{ci('q')}{ci('t')}</apply>").replace('reversible="false"', 'reversible="false" fast="true"'))
+# (21152 cannot be reached from a document: libSBML refuses `fast` in Level 3 Version 2 while reading, 21110)
 F["21173"] = doc(base(sb="false") + rxn(f"<apply><divide/>{ci('q')}{ci('t')}</apply>").replace("</kineticLaw>", '<listOfLocalParameters><localParameter id="s" value="1" units="mole"/></listOfLocalParameters></kineticLaw>'))
 F["21211"] = doc(base() + event("nope", ci("q")))
 F["21212"] = doc(base() + event("t", ci("t")))

@@ -26,6 +26,7 @@ mod math;
 mod practice;
 mod read;
 mod sbo;
+mod schema;
 mod table;
 mod units;
 
@@ -273,6 +274,7 @@ const STACK_PER_LEVEL: usize = 4 << 10;
 
 fn checks(mut parsed: read::Parsed, options: &Options) -> Vec<Issue> {
     doc::reset_positions();
+    schema::check(&parsed.xml, &mut parsed.log);
     let Some(d) = doc::Doc::build(&parsed.xml, &mut parsed.log) else {
         return parsed.log.issues;
     };
@@ -369,7 +371,7 @@ pub fn packages(text: &str) -> Vec<String> {
 
 /// The rule ids this crate checks for a level/version (read-time rules included), sorted.
 pub fn implemented(level: u32, version: u32) -> Vec<u32> {
-    let mut v: Vec<u32> = [read::RULES, ident::RULES, general::RULES, sbo::RULES, math::RULES, units::RULES, practice::RULES]
+    let mut v: Vec<u32> = [read::RULES, schema::RULES, ident::RULES, general::RULES, sbo::RULES, math::RULES, units::RULES, practice::RULES]
         .concat()
         .into_iter()
         .filter(|&id| rule_info(id, level, version).is_some())

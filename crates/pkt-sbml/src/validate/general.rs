@@ -734,9 +734,8 @@ fn reactions(d: &Doc, log: &mut Log) {
                 }
             }
         }
-        if r.el.attr("fast").and_then(boolean) == Some(true) {
-            log.add(21152, at, format!("reaction '{rid}' is fast"));
-        }
+        // 21152 (Level 3 Version 2: a fast reaction) never fires on a read document: libSBML reads `fast` in Level 3
+        // Version 1 only, and refuses the attribute in Version 2 while reading (21110)
         // libSBML applies its species reference constraints to modifiers too (each but 21111 excludes them)
         for s in r.reactants.iter().chain(&r.products).chain(&r.modifiers) {
             let sp = s.species.unwrap_or("");

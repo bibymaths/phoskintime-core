@@ -7,7 +7,7 @@ use super::doc::Doc;
 use super::{Category, Issue, Log, Severity};
 
 /// The read-time rules this module checks.
-pub const RULES: &[u32] = &[];
+pub const RULES: &[u32] = &[1008];
 
 pub struct Parsed<'a> {
     pub xml: Document<'a>,
@@ -52,7 +52,8 @@ pub fn parse(text: &str) -> Result<Parsed<'_>, Vec<Issue>> {
     let root = xml.root_element();
     let num = |k: &str| root.attribute(k).and_then(|v| v.trim().parse::<u32>().ok());
     let level = num("level").unwrap_or(3);
-    let version = num("version").unwrap_or(if level == 3 { 2 } else { 1 });
+    // libSBML's defaults when an attribute is missing or unreadable: Level 3 Version 2
+    let version = num("version").unwrap_or(2);
     Ok(Parsed { xml, log: Log::new(level, version) })
 }
 
