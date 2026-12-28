@@ -44,6 +44,9 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
 17. (16:30) B4 N6: **at deficient rank a matching rank passes** (the core's -inf log_det is correct); log_det is
     compared only at full rank (clause change, owner).
 
+18. (17:55) Bit-for-bit set-independence checks (B1 E, B3 E, G5 per-lane, B7 E, B8 E2, B9 E2) run with
+    `step_control="per_lane"` explicitly under the shared default (ACCEPTANCE amendment): **accepted**.
+
 ## Provisional
 
 - 2026-12-28 `libm` (merge `8dffbd0`): `hypot` was also routed through `libm` and banned by the lint test,
