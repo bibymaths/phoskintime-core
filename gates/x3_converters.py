@@ -92,7 +92,7 @@ def documents(sets: list[str]) -> list[tuple[str, str]]:
     if "petab" in sets:
         for p in sorted(PETAB.rglob("*.xml")):
             if "<sbml" in p.read_text(errors="replace")[:4000]:
-                out.append((f"petab:{p.relative_to(PETAB).parts[0]}/{p.stem}", str(p)))
+                out.append((f"petab:{p.relative_to(PETAB).with_suffix('')}", str(p)))
     if "libsbml-conversion" in sets:
         for p in sorted((LIBSBML / "conversion/test/test-data").glob("*.xml")):
             out.append((f"libsbml-conversion:{p.stem}", str(p)))
@@ -181,8 +181,8 @@ def lib_errors(text_or_doc) -> list[int]:
 def lib_convert(job: dict, work: Path) -> dict:
     import libsbml
 
-    text = Path(job["path"]).read_text(errors="replace")
-    doc = libsbml.readSBMLFromString(text)
+    # read from the file, so that comp's external model definitions resolve against the document's folder
+    doc = libsbml.readSBMLFromFile(job["path"])
     doc.getErrorLog().clearLog()
     props = libsbml.ConversionProperties()
     for k, v in job["options"].items():
@@ -296,6 +296,17 @@ def rounded(j):
     return j
 
 
+def close(a, b) -> bool:
+    """Equal but for numbers within 4 ulp of each other."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(close(a[k], b[k]) for k in a)
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(close(x, y) for x, y in zip(a, b))
+    if isinstance(a, float) and isinstance(b, float):
+        return a == b or abs(a - b) <= 4 * 2.220446049250313e-16 * max(abs(a), abs(b))
+    return a == b
+
+
 MATHML = "{http://www.w3.org/1998/Math/MathML}"
 
 
@@ -352,7 +363,14 @@ def renamed_names(job: dict, names: list[str]) -> list[str]:
     if job["converter"] != "renameSIds":
         return names
     m = dict(zip(job["options"]["currentIds"].split(","), job["options"]["newIds"].split(",")))
-    return [m.get(n, n) for n in names]
+
+    def one(n):
+        if n in m:
+            return m[n]
+        # comp: a flattened name (sub__S1) of a renamed id (S1 is renamed in every model definition too)
+        head, sep, tail = n.rpartition("__")
+        return f"{head}{sep}{m[tail]}" if sep and tail in m else n
+    return [one(n) for n in names]
 
 
 def sim(path: str, names: list[str], grid):
@@ -481,7 +499,9 @@ def verdict(job: dict, core: dict, lib: dict, work: Path, models: dict[str, dict
                 return {**out, "v": "equal", "by": "core model"}
             if rounded(a) == rounded(b):
                 return {**out, "v": "differing", "cause": "libSBML writes doubles with 15 significant digits"}
-            return {**out, "v": "differing", "cause": unconfirmed(job) or "core models differ"}
+            if close(a, b):
+                return {**out, "v": "differing", "cause": "numbers differ in the last digits only (at most 4 ulp)"}
+            return {**out, "v": "differing", "cause": unconfirmed(job, work, key) or "core models differ"}
         if (a is None) != (b is None):
             return {**out, "v": "differing", "cause": "the core's reader takes only " + ("libSBML's" if a is None else "the core's") + " output"}
     try:
@@ -495,11 +515,21 @@ def verdict(job: dict, core: dict, lib: dict, work: Path, models: dict[str, dict
     z = work / "core" / f"{key}.lib.xml"
     if z.exists() and canonical_xml(z) == y:
         return {**out, "v": "equal", "by": "canonical XML after libSBML serialisation"}
-    return {**out, "v": "differing", "cause": unconfirmed(job) or "canonical XML differs"}
+    return {**out, "v": "differing", "cause": unconfirmed(job, work, key) or "canonical XML differs"}
 
 
-def unconfirmed(job: dict) -> str | None:
+def unconfirmed(job: dict, work: Path, key: str) -> str | None:
     why = UNCONFIRMED.get((job["converter"], job["doc"]))
+    if why is None and job["converter"] == "renameSIds":
+        # libSBML's SpeciesReference::getAllElements leaves out its stoichiometryMath, whose references keep the
+        # old id (the core renames them)
+        lib = (work / "lib" / f"{key}.xml").read_text(errors="replace")
+        olds = job["options"]["currentIds"].split(",")
+        for m in re.finditer(r"<stoichiometryMath\b.*?</stoichiometryMath>", lib, re.S):
+            if any(re.search(rf"<ci>\s*{re.escape(o)}\s*</ci>", m[0]) for o in olds):
+                why = ("libSBML does not rename references inside stoichiometryMath (SpeciesReference::getAllElements "
+                       "omits it; no upstream report)")
+                break
     return f"differing (unconfirmed libSBML difference): {why}" if why else None
 
 
@@ -577,9 +607,19 @@ def main(argv=None) -> int:
                                               "libsbml": sum(bool(r["errors_libsbml"]) for _, r in both),
                                               "of": len(both)}
         s["E_libsbml_error_ids_on_core_outputs"] = dict(collections.Counter(i for _, r in both for i in r["errors_core"]).most_common(20))
+        # errors libSBML finds on the core's output but not on its own output of the same conversion
+        extra = [(j, sorted(set(r["errors_core"]) - set(r["errors_libsbml"]))) for j, r in both]
+        s["E_core_outputs_with_errors_libsbml_output_lacks"] = sum(1 for _, e in extra if e)
+        s["E_those_error_ids"] = dict(collections.Counter(i for _, e in extra for i in e).most_common(20))
+        for j, e in extra:
+            if e:
+                listing[f"{conv} E"].append({"doc": j["doc"], "errors": e})
         ns = [sims[job_key(j)] for j in js if job_key(j) in sims]
         if ns:
             s["N"] = dict(collections.Counter(x["n"] for x in ns))
+            # both outputs off the source's trajectories while equal to each other: the conversion itself (in both
+            # libSBML and the core) changes the model, e.g. replaceReactions' rate rules in a varying compartment
+            s["N_both_fail_with_equal_outputs"] = sum(1 for j in js if sims.get(job_key(j), {}).get("n") == "both_fail" and results[job_key(j)]["v"] == "equal")
             s["N_not_run_by_cause"] = dict(collections.Counter(x.get("cause") for x in ns if x["n"] == "not run"))
         summary[conv] = s
         for j, r in rs:

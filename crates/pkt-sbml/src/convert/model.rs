@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use super::doc::{all_ids, drop_empty_list, is_rule, items, Sbml, MATHML, MODEL_ORDER};
+use super::doc::{all_ids, clear_list, drop_empty_list, is_rule, items, Sbml, MATHML, MODEL_ORDER};
 use super::math::{self, Fds};
 use super::xml::{Element, Node};
 use super::{check_source, refuse, Properties, Refusal, Refused};
@@ -471,7 +471,7 @@ pub fn promote_local_parameters(s: &mut Sbml) -> Result<bool, Refused> {
                     math::rename(m, &old, &id);
                 }
             }
-            law.remove_children(|e| e.is(&ns, list));
+            clear_list(law, &ns, list);
         }
     }
     if !changed {
@@ -727,7 +727,7 @@ pub fn replace_reactions(s: &mut Sbml, text: &str, p: &Properties) -> Result<boo
         }
     }
     drop_empty_list(model, &ns, "listOfRules");
-    model.remove_children(|e| e.is(&ns, "listOfReactions"));
+    clear_list(model, &ns, "listOfReactions");
     if as_params {
         let sizes: HashMap<String, f64> = compartments.iter().filter_map(|(k, c)| Some((k.clone(), number(c, "size")?))).collect();
         let mut done = vec![];
@@ -901,6 +901,12 @@ const SIDREFS: &[(&str, &str)] = &[
     ("generalGlyph", "reference"),
     // comp
     ("replacedElement", "submodelRef"),
+    ("replacedElement", "idRef"),
+    ("replacedBy", "idRef"),
+    ("deletion", "idRef"),
+    ("port", "idRef"),
+    ("sBaseRef", "idRef"),
+    ("submodel", "modelRef"),
     ("replacedBy", "submodelRef"),
     ("replacedElement", "conversionFactor"),
     ("submodel", "timeConversionFactor"),

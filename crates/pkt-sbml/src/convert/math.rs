@@ -142,7 +142,9 @@ pub fn names(e: &Element, out: &mut Vec<String>) {
     if is(e, "bvar") {
         return;
     }
-    for c in e.elements() {
+    // a call's function is not a name (libSBML: AST_FUNCTION)
+    let skip = usize::from(is(e, "apply") && e.elements().next().is_some_and(|h| is(h, "ci")));
+    for c in e.elements().skip(skip) {
         names(c, out);
     }
 }

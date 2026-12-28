@@ -143,9 +143,24 @@ pub fn is_rule(e: &Element, ns: &str) -> bool {
         )
 }
 
+/// Empties a list, or removes it where empty lists are not written (before Level 3 Version 2).
+pub fn clear_list(parent: &mut Element, ns: &str, list: &str) {
+    if ns == L3V2 {
+        if let Some(l) = parent.child_mut(ns, list) {
+            l.children.retain(|c| !matches!(c, Node::El(e) if e.ns.as_deref() == Some(ns) && e.name != "notes" && e.name != "annotation"));
+        }
+    } else {
+        parent.remove_children(|e| e.is(ns, list));
+    }
+}
+
 /// Removes a list that has become empty (libSBML writes no empty list unless it was explicitly listed; a list
 /// with notes, annotation or attributes stays).
 pub fn drop_empty_list(parent: &mut Element, ns: &str, list: &str) {
+    // Level 3 Version 2 allows empty lists, and libSBML writes a list it read
+    if ns == L3V2 {
+        return;
+    }
     parent.remove_children(|e| {
         e.is(ns, list) && e.attrs.is_empty() && e.children.iter().all(|c| matches!(c, Node::Text(t) if t.trim().is_empty()))
     });
