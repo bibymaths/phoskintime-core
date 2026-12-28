@@ -20,4 +20,10 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
 
 ## Stacked
 
-(none yet)
+- 2026-12-28 B4 design rows (checks N2, E3, N6): even with rows from states positive at t = 0, many row
+  outputs do not depend on most parameters (often constant outputs). The core gives exactly 0; the FD of the ln fold
+  change picks up step-control noise (up to ~2e-4) that never converges, so those columns are "not converged" = fail.
+  Proposed (agent): a column the core gives as exactly 0 passes when the parameter is structurally absent from the
+  rows' outputs (proved from the tapes) or the FD successive changes show noise only. This is a new pass condition,
+  so it waits for the owner. Until then N2/E3/N6 stay not run; check 1 is recorded by its rule (one FD-noise column on
+  dirichlet_tf_weights = fail), bands are judged as written.
