@@ -461,8 +461,11 @@ def cmd_compare(args) -> int:
     for i in sorted(all_ids):
         pr = per_rule.get(i)
         impl_lv = sorted(lv for lv, s in implemented.items() if i in s)
-        if not impl_lv:
-            st = f"not logged by the reference ({unlogged[i]})" if i in unlogged else "not implemented"
+        if i in unlogged:
+            # never counted as agreeing; the core's spec fixtures (fail and pass) are their test
+            st = f"not judged against libSBML (reference never logs: {unlogged[i]})"
+        elif not impl_lv:
+            st = "not implemented"
         elif pr and pr["differ_docs"]:
             st = "implemented, differing"
             confirmed = {b["issue"]: b["confirmed"] for b in KNOWN_LIBSBML_BUGS}
@@ -492,10 +495,13 @@ def cmd_compare(args) -> int:
         "missing_per_level_version": {lv: sorted(applicable[lv] - implemented.get(lv, set()) - set(unlogged))
                                       for lv in sorted(applicable)},
         "not_logged_by_reference": {str(i): r for i, r in sorted(unlogged.items())},
+        "not_judged_implemented": sorted(i for i in unlogged if any(i in s for s in implemented.values())),
     }
     out = {"reference": "libSBML 5.22 readSBMLFromString + checkConsistency, all eight categories",
            "categories": CATEGORIES, "summary": summary, "failed_documents": failed_docs,
-           "known_libsbml_bugs": KNOWN_LIBSBML_BUGS, "known_libsbml_differences": known, "rules": status}
+           "known_libsbml_bugs": KNOWN_LIBSBML_BUGS, "known_libsbml_differences": known,
+           "rules": {k: v for k, v in status.items() if int(k) not in unlogged},
+           "rules_not_judged_against_libsbml": {k: v for k, v in status.items() if int(k) in unlogged}}
     Path(args.out).write_text(json.dumps(out, indent=1, sort_keys=False) + "\n")
     print(json.dumps(summary, indent=1))
     return 0 if verdicts.get("fail", 0) == 0 else 1
