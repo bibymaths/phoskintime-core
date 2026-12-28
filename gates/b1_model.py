@@ -365,6 +365,59 @@ def n_case(label: str, sbml: str, core_json: str, before: dict, timed: list, tim
     worst["y0_simulate"].trajectories(y_core, y_ref, variables, label)
 
 
+def invented_two_compartments() -> str:
+    """A(cyt, size 1) <-> B(nuc, size 0.25), amount species: dA/dt = -k1 A + k2 B^2 = -dB/dt."""
+    import libsbml
+
+    doc = libsbml.SBMLDocument(3, 2)
+    m = doc.createModel()
+    for cid, size in (("cyt", 1.0), ("nuc", 0.25)):
+        c = m.createCompartment()
+        c.setId(cid), c.setSize(size), c.setConstant(True), c.setSpatialDimensions(3)
+    for sid, cid, v in (("A", "cyt", 2.0), ("B", "nuc", 0.5)):
+        sp = m.createSpecies()
+        sp.setId(sid), sp.setCompartment(cid), sp.setInitialAmount(v), sp.setHasOnlySubstanceUnits(True)
+        sp.setBoundaryCondition(False), sp.setConstant(False)
+    for pid, v in (("k1", 0.7), ("k2", 0.3)):
+        q = m.createParameter()
+        q.setId(pid), q.setValue(v), q.setConstant(True)
+    for rid, src, dst, law in (("out", "A", "B", "k1 * A"), ("back", "B", "A", "k2 * B * B")):
+        r = m.createReaction()
+        r.setId(rid), r.setReversible(False)
+        for ref, sid in ((r.createReactant(), src), (r.createProduct(), dst)):
+            ref.setSpecies(sid), ref.setStoichiometry(1.0), ref.setConstant(True)
+        r.createKineticLaw().setMath(libsbml.parseL3Formula(law))
+    return libsbml.writeSBMLToString(doc)
+
+
+def jacobian_self_check() -> dict:
+    """The unit conversion of the Jacobian reference, on the invented model, against the analytic amount Jacobian; the
+    core is held to the same numbers, and the other comparisons of the part run on the model too."""
+    sbml = invented_two_compartments()
+    y, k1, k2 = np.array([1.3, 0.8]), 0.7, 0.3
+    exact = np.array([[-k1, 2 * k2 * y[1]], [k1, -2 * k2 * y[1]]])
+    point = Point(sbml, ["A", "B"])
+    point.at(0.0, y, {})
+    reference_, core_, unconverted = Worst(), Worst(), Worst()
+    reference_.jacobian(point.jacobian(), exact, ["A", "B"], "roadrunner, converted")
+    raw = point.jacobian() * point.size[None, :] / point.size[:, None]
+    unconverted.jacobian(raw, exact, ["A", "B"], "roadrunner, as returned")
+    with tempfile.TemporaryDirectory(prefix="b1_") as tmp:
+        from phoskintime_core.sbml_import import from_sbml
+
+        path = Path(tmp) / "two.xml"
+        path.write_text(sbml)
+        core_json = json.dumps(from_sbml(path))
+    core_.jacobian(Model.from_json(core_json).state_jacobian(0.0, y), exact, ["A", "B"], "core")
+    worst = {k: Worst() for k in ("rhs", "values", "initial_state", "y0_simulate", "jacobian")}
+    n_case("self-check", sbml, core_json, {}, [], [0.0, 0.5, 1.0, 2.0, 4.0], worst)
+    ok = not reference_.failed and not core_.failed and unconverted.failed == 2 \
+        and all(w.n and not w.failed for w in worst.values())
+    return {"reference_vs_analytic": reference_.record(), "core_vs_analytic": core_.record(),
+            "unconverted_columns_that_differ": unconverted.failed, **{k: w.record() for k, w in worst.items()},
+            "status": "pass" if ok else "fail"}
+
+
 def n_part(g1: Path) -> dict:
     from phoskintime.networkmodel.sim.conformance import GOLDEN, MODELS, golden_experiments
     from phoskintime.networkmodel.sim.experiments import apply_structure, parameter_changes, times_for
@@ -415,7 +468,9 @@ def n_part(g1: Path) -> dict:
         group(job_path.parent.name, [(job_path.parent.name, ((start / "model.xml").read_text(encoding="utf-8"),
                                                              (start / "model.core.json").read_text(), {}, [], times))])
     rec["total"] = {k: w.record() for k, w in total.items()}
-    rec["status"] = "pass" if not rec["errors"] and all(w.n and not w.failed for w in total.values()) else "fail"
+    rec["self_check"] = jacobian_self_check()
+    print("n      self-check", rec["self_check"]["status"], flush=True)
+    rec["status"] = "pass" if rec["self_check"]["status"] == "pass" and not rec["errors"] and all(w.n and not w.failed for w in total.values()) else "fail"
     return rec
 
 
