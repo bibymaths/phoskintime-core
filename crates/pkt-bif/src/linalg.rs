@@ -291,16 +291,10 @@ pub fn eigen(a: &Matrix, want_left: bool, want_right: bool) -> Result<Eigen, Sol
     }
     // No thread pool: these matrices are small (the Delphi version measured
     // OpenBLAS threading costing more than it saved), and the browser has none.
-    faer::set_global_parallelism(faer::Par::Seq);
-
-    let decomposition = a
-        .faer()
-        .eigen()
+    // pkt-bif: passed to faer locally ([`PAR`]) instead of
+    // `faer::set_global_parallelism`, which changed the whole process.
+    let (raw_values, raw_right) = evd_real(a.faer(), PAR)
         .map_err(|e| SolveStatus::fail(SolveCode::LinAlgError, format!("eigendecomposition failed: {e:?}")))?;
-    let raw_values: Vec<Complex> = (0..n).map(|j| to_cx(decomposition.S()[j])).collect();
-    let raw_right: Vec<Vec<Complex>> = (0..n)
-        .map(|j| (0..n).map(|i| to_cx(decomposition.U()[(i, j)])).collect())
-        .collect();
 
     // Order conjugate pairs adjacently, +Im first, as dgeev does.
     let order = pair_order(&raw_values);
@@ -310,8 +304,7 @@ pub fn eigen(a: &Matrix, want_left: bool, want_right: bool) -> Result<Eigen, Sol
 
     let left = if want_left {
         // Eigenvectors of Aᵀ, matched to conj(μ) for each μ.
-        let t = a.transpose().faer().eigen().map_err(|e| SolveStatus::fail(SolveCode::LinAlgError, format!("eigendecomposition of Aᵀ failed: {e:?}")))?;
-        let t_values: Vec<Complex> = (0..n).map(|j| to_cx(t.S()[j])).collect();
+        let (t_values, t_vectors) = evd_real(a.transpose().faer(), PAR).map_err(|e| SolveStatus::fail(SolveCode::LinAlgError, format!("eigendecomposition of Aᵀ failed: {e:?}")))?;
         let mut used = vec![false; n];
         let mut vectors = Vec::with_capacity(n);
         for mu in &values {
@@ -321,7 +314,7 @@ pub fn eigen(a: &Matrix, want_left: bool, want_right: bool) -> Result<Eigen, Sol
                 .min_by(|&i, &j| (t_values[i] - target).modulus().total_cmp(&(t_values[j] - target).modulus()))
                 .unwrap();
             used[k] = true;
-            vectors.push((0..n).map(|i| to_cx(t.U()[(i, k)])).collect());
+            vectors.push(t_vectors[k].clone());
         }
         conventional_vectors(&values, vectors)
     } else {
@@ -331,8 +324,43 @@ pub fn eigen(a: &Matrix, want_left: bool, want_right: bool) -> Result<Eigen, Sol
     Ok(Eigen { values, right, left })
 }
 
-fn to_cx(z: faer::c64) -> Complex {
-    cx(z.re, z.im)
+/// pkt-bif: the parallelism every faer routine of this crate is given. Passed
+/// to faer's low-level routines call by call; upstream set it process-wide
+/// (`faer::set_global_parallelism(Par::Seq)`), which changed every other faer
+/// user in the process. Sequential: faer is built without rayon in the core
+/// (so `Par::Seq` is its only value), and these matrices are small.
+pub const PAR: faer::Par = faer::Par::Seq;
+
+/// The eigendecomposition of a real square matrix, as faer's `Mat::eigen`
+/// computes it (`evd_real` with right eigenvectors, conjugate pairs unpacked
+/// the same way), but with the parallelism passed in. Returns the eigenvalues
+/// and, per eigenvalue, its right eigenvector.
+fn evd_real(a: faer::MatRef<'_, f64>, par: faer::Par) -> Result<(Vec<Complex>, Vec<Vec<Complex>>), faer::linalg::evd::EvdError> {
+    use faer::dyn_stack::{MemBuffer, MemStack};
+    use faer::linalg::evd;
+    let n = a.nrows();
+    let mut u = faer::Mat::<f64>::zeros(n, n);
+    let mut s_re = faer::diag::Diag::<f64>::zeros(n);
+    let mut s_im = faer::diag::Diag::<f64>::zeros(n);
+    let scratch = evd::evd_scratch::<f64>(n, evd::ComputeEigenvectors::No, evd::ComputeEigenvectors::Yes, par, Default::default());
+    evd::evd_real(a, s_re.as_mut(), s_im.as_mut(), None, Some(u.as_mut()), par, MemStack::new(&mut MemBuffer::new(scratch)), Default::default())?;
+    let mut values = Vec::with_capacity(n);
+    let mut vectors = Vec::with_capacity(n);
+    let mut j = 0;
+    while j < n {
+        if s_im[j] == 0.0 {
+            values.push(cx(s_re[j], 0.0));
+            vectors.push((0..n).map(|i| cx(u[(i, j)], 0.0)).collect());
+            j += 1;
+        } else {
+            values.push(cx(s_re[j], s_im[j]));
+            values.push(cx(s_re[j], -s_im[j]));
+            vectors.push((0..n).map(|i| cx(u[(i, j)], u[(i, j + 1)])).collect());
+            vectors.push((0..n).map(|i| cx(u[(i, j)], -u[(i, j + 1)])).collect());
+            j += 2;
+        }
+    }
+    Ok((values, vectors))
 }
 
 /// An order putting each conjugate pair together, positive imaginary part first.
@@ -419,16 +447,27 @@ pub fn normalise_adjoint(p: &mut [Complex], q: &[Complex]) -> bool {
 /// dense even when J is sparse: our LU took 5 s on a 1290 x 1290 one (a
 /// cycle branch's start), and the correction can take ten of them.
 pub fn solve_spd(a: &Matrix, b: &[f64]) -> Result<Vec<f64>, SolveStatus> {
-    faer::set_global_parallelism(faer::Par::Seq);
+    // pkt-bif: faer's low-level Cholesky with the parallelism passed in (was
+    // `set_global_parallelism` plus `Mat::llt`, which factors the same way).
+    use faer::dyn_stack::{MemBuffer, MemStack};
+    use faer::linalg::cholesky::llt;
     let n = a.rows();
     if !a.is_square() || b.len() != n {
         return Err(SolveStatus::fail(SolveCode::InvalidInput, format!("solve_spd: a {}x{} matrix and a right-hand side of length {}", a.rows(), a.cols(), b.len())));
     }
-    match a.faer().llt(faer::Side::Lower) {
-        Ok(llt) => {
-            use faer::linalg::solvers::Solve;
+    let mut l = faer::Mat::<f64>::zeros(n, n);
+    for j in 0..n {
+        for i in j..n {
+            l[(i, j)] = a[(i, j)];
+        }
+    }
+    let scratch = llt::factor::cholesky_in_place_scratch::<f64>(n, PAR, Default::default());
+    let factored = llt::factor::cholesky_in_place(l.as_mut(), Default::default(), PAR, MemStack::new(&mut MemBuffer::new(scratch)), Default::default());
+    match factored {
+        Ok(_) => {
             let mut x = faer::Mat::<f64>::from_fn(n, 1, |i, _| b[i]);
-            llt.solve_in_place(x.as_mut());
+            let scratch = llt::solve::solve_in_place_scratch::<f64>(n, 1, PAR);
+            llt::solve::solve_in_place_with_conj(l.as_ref(), faer::Conj::No, x.as_mut(), PAR, MemStack::new(&mut MemBuffer::new(scratch)));
             let x: Vec<f64> = (0..n).map(|i| x[(i, 0)]).collect();
             if x.iter().all(|v| v.is_finite()) {
                 return Ok(x);
@@ -446,10 +485,34 @@ pub fn solve_spd(a: &Matrix, b: &[f64]) -> Result<Vec<f64>, SolveStatus> {
 /// algebraic branching equation (§6.4) spans tangents with the right null
 /// space and projects with the left one.
 pub fn svd_full(a: &Matrix) -> Result<(Matrix, Vec<f64>, Matrix), SolveStatus> {
-    faer::set_global_parallelism(faer::Par::Seq);
-    let svd = a.faer().svd().map_err(|e| SolveStatus::fail(SolveCode::LinAlgError, format!("SVD failed: {e:?}")))?;
+    // pkt-bif: faer's low-level SVD (full U and V, as `Mat::svd`) with the
+    // parallelism passed in, instead of `set_global_parallelism`.
+    use faer::dyn_stack::{MemBuffer, MemStack};
+    use faer::linalg::svd::{self as fsvd, ComputeSvdVectors};
     let (m, n) = (a.rows(), a.cols());
     let k = m.min(n);
+    let (mut su, mut sv, mut sd) = (faer::Mat::<f64>::zeros(m, m), faer::Mat::<f64>::zeros(n, n), faer::diag::Diag::<f64>::zeros(k));
+    let scratch = fsvd::svd_scratch::<f64>(m, n, ComputeSvdVectors::Full, ComputeSvdVectors::Full, PAR, Default::default());
+    fsvd::svd(a.faer(), sd.as_mut(), Some(su.as_mut()), Some(sv.as_mut()), PAR, MemStack::new(&mut MemBuffer::new(scratch)), Default::default())
+        .map_err(|e| SolveStatus::fail(SolveCode::LinAlgError, format!("SVD failed: {e:?}")))?;
+    struct Svd {
+        u: faer::Mat<f64>,
+        v: faer::Mat<f64>,
+        s: faer::diag::Diag<f64>,
+    }
+    #[allow(non_snake_case)]
+    impl Svd {
+        fn U(&self) -> faer::MatRef<'_, f64> {
+            self.u.as_ref()
+        }
+        fn V(&self) -> faer::MatRef<'_, f64> {
+            self.v.as_ref()
+        }
+        fn S(&self) -> faer::diag::DiagRef<'_, f64> {
+            self.s.as_ref()
+        }
+    }
+    let svd = Svd { u: su, v: sv, s: sd };
     let mut s: Vec<(usize, f64)> = (0..k).map(|i| (i, svd.S()[i])).collect();
     // Decreasing order, whatever order faer returns them in.
     s.sort_by(|a, b| b.1.total_cmp(&a.1));
