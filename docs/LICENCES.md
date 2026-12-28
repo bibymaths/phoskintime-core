@@ -206,6 +206,17 @@ listed above).
 `crates/pkt-fit/src/gsa.rs` `direction_numbers` is adapted from SciPy 1.18.1's `scipy/stats/_sobol.pyx`
 (`_initialize_v`, BSD-3-Clause); the same notice is in `crates/pkt-fit/LICENSE-SciPy`.
 
+Derived code (owner decision 2026-12-28, `ACCEPTANCE.md`): `crates/pkt-bif` contains the source of bifurcata-rs
+0.1.0 (<https://github.com/sys-bio/bifurcata-rs>, commit `b30aa09ea80e3e33a7cef1d9017e38c538748010`, 2026-12-04; not on crates.io, so vendored
+rather than a dependency), MIT. Its licence notice is reproduced verbatim in `crates/pkt-bif/LICENSE-bifurcata` and
+its README in `crates/pkt-bif/README-bifurcata.md`, both packaged with the crate; the crate's licence field is
+`BSD-3-Clause AND MIT`. Vendored: `src/` (all modules but the Antimony reader `antimony.rs`), `src/bin/bifurcata.rs`,
+`tests/` (all but `lab2.rs`, `pp2.rs`, which need the Antimony reader), `examples/` (all but `antimony.rs`), module
+layout kept. Not vendored: the optional git dependency on websim's model crate (feature `antimony`), the `.ant`
+models, upstream's docs and CI. Changes for the core are marked `pkt-bif:` in the source and listed in the crate
+documentation (`src/lib.rs`). Its dependencies are faer 0.24 and serde_json, both listed above (upstream's
+serde_json `preserve_order` feature is not enabled, so indexmap is not added by it).
+
 ## Adapted from sbmlsim / sbmlsim-core
 
 sbmlsim 0.84.0 declares `MIT AND CC-BY-SA-3.0` (the code is MIT; CC-BY-SA covers a bundled citation style).

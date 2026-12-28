@@ -1,14 +1,60 @@
-//! Bifurcation analysis of ODE models (design: `docs/BIFURCATION_DESIGN.md`; checks: `ACCEPTANCE.md`, bifurcation
-//! bullet of 2026-12-28).
+//! # pkt-bif
 //!
-//! Module ownership while the phases are built in parallel (one worker per group; others do not edit these files):
-//! - phase 0/1: [`field`] (the trait below is shared: change it only by agreement), `view`, `deriv`, `bordered`,
-//!   `cont`, `detect`, `normal1`, `events` (equilibria across event regimes), `branch` (output types);
-//! - phase 2: `curves2` (fold/Hopf curves), `codim2`, `deflation`, `crnt` (structural pre-check), `maps`;
-//! - phase 3: `po` (collocation), `floquet`, `cycles` (cycle bifurcations and curves), `hybrid` (cycles through
-//!   events), `diagram` (automatic diagrams);
-//! - gates: `tests/analytic/` (closed-form models implementing [`field::VectorField`]), `gates/bif_*.py`.
+//! Bifurcation analysis of ODE models for phoskintime-core (design: `docs/BIFURCATION_DESIGN.md`; checks:
+//! `ACCEPTANCE.md`, bifurcation bullets of 2026-12-28).
 //!
-//! The generic crates never depend on PhosKinTime; every algorithmic choice is an option with a documented default.
+//! **Derived code.** The modules below, except [`field`], are vendored from bifurcata-rs
+//! (<https://github.com/sys-bio/bifurcata-rs>, commit `b30aa09`, MIT licence, notice in `LICENSE-bifurcata`), with
+//! its module layout kept; changes for the core are listed in `docs/LICENCES.md` and marked `pkt-bif:` in the source.
+//! bifurcata-rs is not on crates.io (git only), so it cannot be a dependency. The upstream crate documentation follows.
+//!
+//! # bifurcata
+//!
+//! Numerical bifurcation analysis of parameterised ODE systems
+//! `du/dt = F(u, λ)`: continuation of equilibria, detection and classification
+//! of local bifurcations, and branch switching.
+//!
+//! A pure-Rust rewrite of the Delphi library Bifurcata, written from its
+//! specification (`BifurcationSpec.md` in the Delphi project, the authority on
+//! what the library does) and checked against its tests and baselines. Pure
+//! Rust, so that it runs in the browser as well as on the desktop.
+//!
+//! Milestones M1–M4: the foundations (types, complex arithmetic, dense linear
+//! algebra, the bordered solver, the problem contract, test problems), then
+//! Newton, pseudo-arclength continuation of equilibria with fold, branch-point
+//! and Hopf detection, the `bifurcata/1` output schema and its comparator, and
+//! (feature `antimony`) Antimony models through websim's model crate; normal
+//! forms and branch switching (M3); and two-parameter fold and Hopf curves
+//! with their codimension-2 points, cusp and Bogdanov-Takens normal forms, and
+//! switching between the curves ([`codim2`], [`run::CurveRun`]; M4).
 
+pub mod bialternate;
+pub mod bordered;
+pub mod branch_switch;
+pub mod codim2;
+pub mod collocation;
+pub mod complex;
+pub mod condensation;
+pub mod continuation;
+pub mod cycle_codim2;
+pub mod derivatives;
+pub mod diagram;
+pub mod equilibrium;
 pub mod field;
+pub mod linalg;
+pub mod matrix;
+pub mod models;
+pub mod newton;
+pub mod normal_forms;
+pub mod problem;
+pub mod run;
+pub mod runspec;
+pub mod serialise;
+pub mod test_problems;
+pub mod types;
+
+/// The README's Rust code, compiled and run as doctests, so what it shows
+/// cannot drift from the library. Exists only under `cargo test`.
+#[cfg(doctest)]
+#[doc = include_str!("../README-bifurcata.md")]
+pub struct ReadmeDoctests;

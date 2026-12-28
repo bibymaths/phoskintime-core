@@ -870,6 +870,7 @@ dependencies = [
  "pkt-linalg",
  "pkt-model",
  "pkt-sim",
+ "serde_json",
 ]
 
 [[package]]
