@@ -62,3 +62,10 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
   (c + cT)/2, so the check at rtol 1e-14 fails. A worker restated it as exact equality with (c + cT)/2, which drops the
   bound on the asymmetry; not merged (that would weaken the check). Options: accept the larger asymmetry (a new bound),
   or symmetrise c in the core as well.
+- 2026-12-28 B2 steady state (docs/B2_ACCEPTANCE_PROPOSAL.md): approve the proposal and its tolerances
+  (max_real_eigenvalue in rest_report at 1e-5 relative, since PhosKinTime's Jacobian is a finite difference), and:
+  (1) max_time limits the search's pseudo-time, not simulated minutes as in PhosKinTime (accept, or a real integration
+  = method change?); (2) converged-but-refused gives status "converged", accepted=False, where PhosKinTime says
+  "rejected" (keep four statuses?); (3) rest_report evaluates initial assignments from y, PhosKinTime uses its current
+  instance; (4) wall_time refused on wasm32; past it the stability check is skipped and a state may be accepted with
+  stability_checked=False, as PhosKinTime does. Gate not run until approved.
