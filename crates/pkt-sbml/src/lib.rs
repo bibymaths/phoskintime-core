@@ -16,6 +16,7 @@
 //! differs), `l1` (Level 1, read through Level 3), `infix` (Level 1's formulas), `petab` (v1; v2 in `petab::v2`,
 //! whose module docs state how v2 is read and what is refused).
 
+pub mod convert;
 pub mod json;
 pub mod validate;
 pub mod write;
