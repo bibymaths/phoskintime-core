@@ -1,5 +1,17 @@
 # PROGRESS
 
+## 2026-12-29: B9 E1 and E7 pass (fixed-order linear algebra, owner decision 22)
+
+- Causes, measured: faer's SVD gives other bits natively than in wasm (conservation bases of `kinase_complex`; a
+  59x59 R of the G4 fit: 6864 of 7021 values), and pkt-trf's portable kernels had no FMA. Now `pkt-linalg`'s one-sided
+  Jacobi in `range_of` and pkt-trf's dense factorisation, and `mul_add` in the portable kernels.
+- B9 pass, E1-E7 and N (`gates/results/b9_browser.json`); G1 default start pass 25/25
+  (`gates/results/g1_random_fixed_linalg.json`), both on `6411d04`.
+- G4 fit (`tgfb_net_small_tf`, 1 thread, medians of interleaved runs): default 11.44 -> 11.55 s (+1.0%, 7 runs);
+  non-default `--ptrf-structure dense` 12.25 -> 13.75 s (+12%, 5 runs).
+- SciPy comparison 'underdetermined' is now decided by rounding, compared at 16 ulp in x (owner 2026-12-28).
+- Not changed, not shown to differ: faer's sparse LU and QR paths, eigenvalues and inverse (steady acceptance), Laplace.
+
 ## 2026-12-28: owner decisions 1, 3, 4 implemented
 
 - Default step control is shared again; `per_lane` stays an option (tests and gates that need a set's own bits pass
