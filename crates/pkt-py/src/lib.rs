@@ -66,8 +66,9 @@
 //!
 //! One module per area, each with a `register` which adds its names to the module: `common` (exceptions, array
 //! conversion, call control, module functions), `problem`, `fit`, `laplace` (the latter two add methods to
-//! `Problem`: PyO3's `multiple-pymethods`), `model` (the `Model` class), and `scan`, `sens`, `profile`, `gsa`
-//! (nothing yet). `api` names the plain-Rust part of them.
+//! `Problem`: PyO3's `multiple-pymethods`), `model` (the `Model` class), `report` (the renderers of
+//! `phoskintime_core.report`), and `scan`, `sens`, `profile`, `gsa` (nothing yet). `api` names the plain-Rust part
+//! of them.
 
 use pyo3::prelude::*;
 
@@ -79,6 +80,7 @@ mod laplace;
 mod model;
 mod problem;
 mod profile;
+mod report;
 mod scan;
 mod sens;
 
@@ -99,5 +101,6 @@ fn core_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     profile::register(m)?;
     laplace::register(m)?;
     gsa::register(m)?;
+    report::register(m)?;
     Ok(())
 }

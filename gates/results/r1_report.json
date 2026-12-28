@@ -1,0 +1,246 @@
+{
+ "gate": "R1",
+ "date": "2026-12-28",
+ "phoskintime_commit": "4dca5483f63fd9c99a8e7c3206f154e3de5294f7",
+ "reference": "sbmlsim.report 0.84.0",
+ "write_equations": {
+  "families": {
+   "distributive": {
+    "proteins": [
+     "A",
+     "B",
+     "K1",
+     "T1"
+    ],
+    "tex_equal": 4,
+    "typ_equal": 4,
+    "engine": [
+     "typst"
+    ],
+    "equations": {
+     "n_odes": 12,
+     "n_rates": 28,
+     "n_assignments": 44
+    },
+    "renderer_calls": {
+     "ref": {
+      "tex": 4,
+      "typ": 4
+     },
+     "core": {
+      "tex": 4,
+      "typ": 4
+     }
+    }
+   },
+   "sequential": {
+    "proteins": [
+     "A",
+     "B",
+     "K1",
+     "T1"
+    ],
+    "tex_equal": 4,
+    "typ_equal": 4,
+    "engine": [
+     "typst"
+    ],
+    "equations": {
+     "n_odes": 12,
+     "n_rates": 28,
+     "n_assignments": 44
+    },
+    "renderer_calls": {
+     "ref": {
+      "tex": 4,
+      "typ": 4
+     },
+     "core": {
+      "tex": 4,
+      "typ": 4
+     }
+    }
+   },
+   "combinatorial": {
+    "proteins": [
+     "A",
+     "B",
+     "K1",
+     "T1"
+    ],
+    "tex_equal": 4,
+    "typ_equal": 4,
+    "engine": [
+     "typst"
+    ],
+    "equations": {
+     "n_odes": 13,
+     "n_rates": 33,
+     "n_assignments": 44
+    },
+    "renderer_calls": {
+     "ref": {
+      "tex": 4,
+      "typ": 4
+     },
+     "core": {
+      "tex": 4,
+      "typ": 4
+     }
+    }
+   },
+   "saturation": {
+    "proteins": [
+     "A",
+     "B",
+     "K1",
+     "T1"
+    ],
+    "tex_equal": 4,
+    "typ_equal": 4,
+    "engine": [
+     "typst"
+    ],
+    "equations": {
+     "n_odes": 12,
+     "n_rates": 28,
+     "n_assignments": 44
+    },
+    "renderer_calls": {
+     "ref": {
+      "tex": 4,
+      "typ": 4
+     },
+     "core": {
+      "tex": 4,
+      "typ": 4
+     }
+    }
+   }
+  },
+  "documents": 16,
+  "status": "pass"
+ },
+ "invented_documents": {
+  "documents": 3018,
+  "seeded_random": 3000,
+  "outputs_compared": 39449,
+  "unequal": [],
+  "unequal_count": 0,
+  "errors": {
+   "duplicate": "ValueError",
+   "duplicate_same_block": "ValueError",
+   "duplicate_nested": "ValueError",
+   "unknown": "ValueError",
+   "unknown_in_caption": "ValueError",
+   "unknown_in_cell": "ValueError",
+   "unknown_span": "TypeError",
+   "unknown_block": "TypeError"
+  },
+  "preceded_by_an_error": {
+   "outputs": 470,
+   "differing": [
+    "duplicate_nested:latex_block_after_render[0]",
+    "duplicate_nested:typst_block_after_render[0]"
+   ]
+  },
+  "status": "pass"
+ },
+ "unicode": {
+  "code_points": 1112064,
+  "unequal": {
+   "escape_latex": {
+    "count": 4,
+    "assigned_in_reference": 0,
+    "first": [
+     "U+209D",
+     "U+209E",
+     "U+209F",
+     "U+A7F1"
+    ]
+   },
+   "after_call": {
+    "count": 17470,
+    "assigned_in_reference": 0,
+    "first": [
+     "U+0558",
+     "U+058B",
+     "U+058C",
+     "U+088F",
+     "U+0C5C",
+     "U+0CDC",
+     "U+208F",
+     "U+209D",
+     "U+209E",
+     "U+209F",
+     "U+A7CE",
+     "U+A7CF",
+     "U+A7D2",
+     "U+A7D4",
+     "U+A7DD",
+     "U+A7E2",
+     "U+A7F1",
+     "U+AB6C",
+     "U+AB6D",
+     "U+107BB"
+    ]
+   }
+  },
+  "reference_unicode": "16.0.0",
+  "core_crates": {
+   "unicode-ident": "1.0.27",
+   "unicode-normalization": "0.1.26"
+  },
+  "judged": "code points assigned in the reference's Unicode (and so in the core's)",
+  "status": "pass"
+ },
+ "pdflatex": {
+  "documents": 17,
+  "compiled": 17,
+  "failed": [],
+  "status": "pass"
+ },
+ "pdftotext": {
+  "documents": 17,
+  "equal": 17,
+  "unequal": [],
+  "characters": 33174,
+  "status": "pass"
+ },
+ "external_typst": {
+  "ref": {
+   "version": "0.15.2",
+   "scratch": false
+  },
+  "core": {
+   "version": "0.15.2",
+   "scratch": true
+  }
+ },
+ "pdf": {
+  "sizes_total": {
+   "ref_bytes": 1042297,
+   "core_bytes": 1042297
+  },
+  "compilable": {
+   "ref_bytes": 187693,
+   "core_bytes": 187693
+  }
+ },
+ "licence_scan": {
+  "status": "pass",
+  "files_scanned": 16,
+  "wheel": "phoskintime_core-0.1.0-cp311-abi3-manylinux_2_39_x86_64.whl",
+  "planted_found": 2,
+  "found": {}
+ },
+ "module": {
+  "bytes": 19734728,
+  "sha256": "a99975b6c321320d3df072ac8c175814282aac9bdd900ef606e3c39589b4495d"
+ },
+ "differences": [],
+ "causes": {
+  "invented_documents.preceded_by_an_error": "block() on a renderer which has just raised: sbmlsim.report keeps the part of the labels it had indexed, the core resets the renderer on error (owner 2026-12-28). No file is written either way.",
+  "unicode": "code points unassigned in the reference's Unicode (its Python) and assigned in the newer tables of the Rust crates (unicode-normalization, unicode-ident), which the core keeps (owner 2026-12-28)."
+ }
+}
