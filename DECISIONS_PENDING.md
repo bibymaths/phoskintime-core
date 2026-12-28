@@ -11,6 +11,25 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
   to "refuse, never lose content"; anything in PhosKinTime or another repository; anything irreversible (push,
   tag, publish, deletion of unmerged work).
 
+## Decided (owner, 2026-12-28 ~14:00, via AskUserQuestion)
+
+1. G1 default start / per-lane: **revert the default to shared step control**; per-lane stays an option; rerun G1.
+2. B4 design rows: an exact-0 column passes **only on structural proof from the tapes** (parameter absent from the
+   rows' outputs); no FD-noise passes. Then rerun the whole B4 gate.
+3. Python libm tests: **the backend reproduces sbmlsim's platform-math box** with Python math and clips into the core
+   box (test_backend 1208 unchanged); 1627 and test_native 214 restated for libm.
+4. test_b7 symmetry: **symmetrise c in the core** ((c + c^T)/2); the check stays at rtol 1e-14.
+5. SBML writer units: **the writer emits unit definitions** so the 79 pairs validate; rerun sbml_writer_levels.
+6. fbc to cobra: **accept the departures** (lossless behaviour), documented as intended.
+7. Reader N: **rerun with the core engine** as ACCEPTANCE says (L1/L2/L3).
+8. B3 n: **rerun the reference at rtol 1e-12** (reference protocol only; core unchanged).
+9. B8: **approve all** (proposal tolerances; no optimisation by default; NaN on a failed sample, the call site keeps
+   aborting; 8-constant cap). Run the gate.
+10. B2: **approve all** (proposal and the four behaviour answers). Run the gate.
+11. B9: approve the proposal and **all extras**: test-only Playwright, ship web/ and the Node runner in the wheel,
+    vendor coi-serviceworker (MIT), fit in the browser.
+12. Provisional calls **confirmed**: hypot through libm; G1 floor row from marvin's run.
+
 ## Provisional
 
 - 2026-12-28 `libm` (merge `8dffbd0`): `hypot` was also routed through `libm` and banned by the lint test,
