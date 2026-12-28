@@ -796,3 +796,12 @@ problem's nominal parameters.
     (sboTerm/metaid on fbc elements, the replaced kinetic law, objectives COBRA cannot express), an exception to
     "refuse, never lose" for this converter only; the core returns the list of what was dropped. The gate judges
     output equal to libSBML's.
+- 2026-12-28, R-PB, **owner decisions**:
+  - Pre-equilibration stability: a state alone in its block whose rate is identically zero (proved by zero
+    propagation through the value tapes from the initial states) is left out of the "every eigenvalue negative"
+    check, in pre-equilibration only (Raimundez). Accumulators fed by a decaying input, self-reading unstable states
+    and derivatives with respect to the zero that makes the state neutral stay refused
+    (`crates/pkt-sim/tests/preequilibration_neutral.rs`).
+  - Borghans stays **differs**: the default KenCarp5 at rtol 1e-10 is 1.95 of the bound from the reference (the
+    core's own integration error; it converges with tolerance, 0.025 at 1e-12, and the other core methods pass at
+    1e-10). No rule change.
