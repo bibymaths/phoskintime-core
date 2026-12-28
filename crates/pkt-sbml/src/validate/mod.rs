@@ -28,6 +28,7 @@ mod practice;
 mod read;
 mod sbo;
 mod schema;
+mod xmlwf;
 pub use sbo::Sbo;
 mod table;
 mod units;
@@ -245,6 +246,15 @@ pub fn validate(text: &str, options: &Options) -> Vec<Issue> {
 
 /// [`validate`] against a given SBO hierarchy (a newer SBO release, read by [`Sbo::parse`]).
 pub fn validate_with(text: &str, options: &Options, sbo: &Sbo) -> Vec<Issue> {
+    // libSBML's readSBMLFromString: a text that does not begin with `<?xml version=` is read with an XML
+    // declaration line put before it (so its lines count from 2, and a declaration of its own is misplaced)
+    let prefixed;
+    let text = if text.starts_with("<?xml version=") {
+        text
+    } else {
+        prefixed = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n{text}");
+        prefixed.as_str()
+    };
     let parsed = match read::parse(text) {
         Ok(p) => p,
         Err(issues) => return issues,
@@ -391,6 +401,7 @@ pub fn implemented(level: u32, version: u32) -> Vec<u32> {
     let mut v: Vec<u32> = [
         read::RULES,
         schema::RULES,
+        xmlwf::RULES,
         ident::RULES,
         general::RULES,
         sbo::RULES,

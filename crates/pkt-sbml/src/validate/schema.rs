@@ -20,7 +20,7 @@ pub const RULES: &[u32] = &[
     20623, 20706, 20804, 20805, 20907, 20908, 20909, 20910, 21002, 21007, 21008, 21009, 21102, 21103, 21104, 21105,
     21106, 21110, 21116, 21117, 21122, 21123, 21127, 21128, 21129, 21130, 21132, 21150, 21151, 21172, 21201, 21203,
     21205, 21209, 21210, 21213, 21214, 21221, 21222, 21223, 21224, 21225, 21226, 21227, 21230, 21231, 21232, 10404,
-    10805, 99101, 99104, 99107, 99108, 10401, 10402, 10403, 10801, 10804, 21003, 21006, 99406,
+    10805, 99101, 99104, 99107, 99108, 1002, 10101, 1013, 10401, 10402, 10403, 10801, 10804, 21003, 21006, 99406,
 ];
 
 const MATHML: &str = "http://www.w3.org/1998/Math/MathML";
@@ -266,6 +266,21 @@ pub(super) fn xml_id(s: &str) -> bool {
         && cs.all(|c| {
             is(LETTER, c) || is(DIGIT, c) || matches!(c, '.' | '-' | '_' | ':') || (c > '\u{7f}' && (is(COMBINING, c) || is(EXTENDER, c)))
         })
+}
+
+/// An XML 1.0 (Appendix B) name start character, as expat's name tables have it.
+pub(super) fn is_name_start(c: char) -> bool {
+    in_table(LETTER, c) || c == '_' || c == ':'
+}
+
+/// An XML 1.0 (Appendix B) name character, as expat's name tables have it.
+pub(super) fn is_name_char(c: char) -> bool {
+    in_table(LETTER, c) || in_table(DIGIT, c) || matches!(c, '.' | '-' | '_' | ':') || in_table(COMBINING, c) || in_table(EXTENDER, c)
+}
+
+fn in_table(t: &[(u32, u32)], c: char) -> bool {
+    let c = c as u32;
+    t.binary_search_by(|&(a, b)| if b < c { std::cmp::Ordering::Less } else if a > c { std::cmp::Ordering::Greater } else { std::cmp::Ordering::Equal }).is_ok()
 }
 
 /// XML 1.0 Appendix B character classes (code point ranges).
@@ -1826,15 +1841,17 @@ pub fn check(xml: &Document, log: &mut Log) {
             Some(rest[..rest.find(q)?].to_string())
         })
     };
-    // (a document without an XML declaration is read as UTF-8 XML 1.0)
+    // (a document without an XML declaration is read as UTF-8 XML 1.0); logged at the parser's position, the end
+    // of the document
+    let end = super::xmlwf::position(text, text.len());
     if decl.is_some() {
         match pseudo("encoding") {
-            None => r.add(1002, (0, 0), "Missing encoding attribute in XML declaration."),
-            Some(e) if !e.eq_ignore_ascii_case("UTF-8") => r.add(10101, (0, 0), ""),
+            None => r.add(1002, end, "Missing encoding attribute in XML declaration."),
+            Some(e) if !e.eq_ignore_ascii_case("UTF-8") => r.add(10101, end, "The XML encoding is not UTF-8."),
             _ => {}
         }
-        if pseudo("version").is_none_or(|x| x != "1.0") {
-            r.add(1003, (0, 0), "");
+        if pseudo("version").is_none_or(|x| !x.eq_ignore_ascii_case("1.0")) {
+            r.add(1003, end, "The XML version is not 1.0.");
         }
     }
     let model = root.children().find(|c| c.is_element() && c.tag_name().name() == "model");

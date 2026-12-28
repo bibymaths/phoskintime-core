@@ -41,12 +41,16 @@ pub fn parse(text: &str) -> Result<Parsed<'_>, Vec<Issue>> {
     if let Some(at) = entity_declaration(text) {
         return Err(vec![xml_issue(1008, at, "entity declarations are not permitted (they are not expanded)".into())]);
     }
+    if let Some(e) = super::xmlwf::check(text) {
+        return Err(vec![xml_issue(e.id, super::xmlwf::position(text, e.at), format!("the document is not well-formed XML: {}", e.message))]);
+    }
     let opts = roxmltree::ParsingOptions { allow_dtd: true, ..Default::default() };
     let xml = match Document::parse_with_options(text, opts) {
         Ok(x) => x,
         Err(e) => {
             let p = e.pos();
-            return Err(vec![xml_issue(1002, (p.row, p.col), format!("the document is not well-formed XML: {e}"))]);
+            // well-formed for expat, refused by roxmltree
+            return Err(vec![xml_issue(1006, (p.row, p.col.saturating_sub(1)), format!("the document is not well-formed XML: {e}"))]);
         }
     };
     let root = xml.root_element();
