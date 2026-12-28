@@ -28,6 +28,7 @@ mod practice;
 mod read;
 mod sbo;
 mod schema;
+pub use sbo::Sbo;
 mod table;
 mod units;
 
@@ -230,6 +231,11 @@ impl Log {
 /// Validates an SBML document's text: the reading problems, then the consistency checks of the categories that
 /// `options` turns on (see the module docs for the order and where it stops).
 pub fn validate(text: &str, options: &Options) -> Vec<Issue> {
+    validate_with(text, options, sbo::Sbo::release())
+}
+
+/// [`validate`] against a given SBO hierarchy (a newer SBO release, read by [`Sbo::parse`]).
+pub fn validate_with(text: &str, options: &Options, sbo: &Sbo) -> Vec<Issue> {
     let parsed = match read::parse(text) {
         Ok(p) => p,
         Err(issues) => return issues,
@@ -250,12 +256,12 @@ pub fn validate(text: &str, options: &Options) -> Vec<Issue> {
         }];
     }
     if depth <= INLINE_DEPTH || cfg!(target_arch = "wasm32") {
-        return checks(parsed, options);
+        return checks(parsed, options, sbo);
     }
     std::thread::scope(|s| {
         std::thread::Builder::new()
             .stack_size(STACK_BASE + depth * STACK_PER_LEVEL)
-            .spawn_scoped(s, || checks(parsed, options))
+            .spawn_scoped(s, || checks(parsed, options, sbo))
             .expect("validation thread")
             .join()
             .expect("validation thread")
@@ -273,13 +279,13 @@ const MAX_DEPTH: usize = 2_000;
 const STACK_BASE: usize = 4 << 20;
 const STACK_PER_LEVEL: usize = 4 << 10;
 
-fn checks(mut parsed: read::Parsed, options: &Options) -> Vec<Issue> {
+fn checks(mut parsed: read::Parsed, options: &Options, sbo: &Sbo) -> Vec<Issue> {
     doc::reset_positions();
     schema::check(&parsed.xml, &mut parsed.log);
     let Some(d) = doc::Doc::build(&parsed.xml, &mut parsed.log) else {
         return parsed.log.issues;
     };
-    core_checks(&d, &mut parsed.log, options);
+    core_checks(&d, &mut parsed.log, options, sbo);
     // libSBML's document plugins (the l3v2extendedmath package) validate after the core checks, whatever these found
     if options.mathml {
         math::check_packages(&d, &mut parsed.log);
@@ -288,7 +294,8 @@ fn checks(mut parsed: read::Parsed, options: &Options) -> Vec<Issue> {
 }
 
 /// The core checks, in libSBML's order, stopping where libSBML's internal validator stops.
-fn core_checks(d: &doc::Doc, log: &mut Log, options: &Options) {
+fn core_checks(d: &doc::Doc, log: &mut Log, options: &Options, sbo: &Sbo) {
+    sbo::document(d, log, sbo);
     read::check(d, log);
     if log.errors() > 0 {
         return;
@@ -307,7 +314,7 @@ fn core_checks(d: &doc::Doc, log: &mut Log, options: &Options) {
         }
     }
     if options.sbo {
-        sbo::check(d, log);
+        sbo::check_with(d, log, sbo);
         if stop(log) {
             return;
         }

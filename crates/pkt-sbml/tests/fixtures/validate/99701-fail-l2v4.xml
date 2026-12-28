@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Invented test document for the core's validator. -->
+<sbml xmlns="http://www.sbml.org/sbml/level2/version4" level="2" version="4">
+  <model id="m">
+    <listOfFunctionDefinitions><functionDefinition id="f"><math xmlns="http://www.w3.org/1998/Math/MathML"><lambda><bvar><ci> x </ci></bvar><ci> x </ci></lambda></math></functionDefinition></listOfFunctionDefinitions>
+    <listOfUnitDefinitions><unitDefinition id="per_second"><listOfUnits><unit kind="second" exponent="-1"/></listOfUnits></unitDefinition></listOfUnitDefinitions>
+    <listOfCompartments><compartment id="c" size="1"/></listOfCompartments>
+    <listOfSpecies><species id="s" compartment="c" initialAmount="1" hasOnlySubstanceUnits="true"/></listOfSpecies>
+    <listOfParameters><parameter id="k" value="1" units="dimensionless"/><parameter id="p" value="1" units="dimensionless" constant="false"/><parameter id="q" value="1" units="dimensionless" constant="false"/></listOfParameters>
+    <listOfInitialAssignments><initialAssignment symbol="q"><math xmlns="http://www.w3.org/1998/Math/MathML"><cn> 1 </cn></math></initialAssignment></listOfInitialAssignments>
+    <listOfRules><assignmentRule variable="p" sboTerm="SBO:0009999"><math xmlns="http://www.w3.org/1998/Math/MathML"><cn> 1 </cn></math></assignmentRule></listOfRules>
+    <listOfConstraints><constraint><math xmlns="http://www.w3.org/1998/Math/MathML"><true/></math></constraint></listOfConstraints>
+    <listOfReactions><reaction id="r" reversible="false"><listOfReactants><speciesReference species="s"/></listOfReactants><kineticLaw><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><times/><ci> kp </ci><ci> s </ci></apply></math><listOfParameters><parameter id="kp" value="0" units="per_second"/></listOfParameters></kineticLaw></reaction></listOfReactions>
+    <listOfEvents><event id="e"><trigger><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><gt/><csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/time"> t </csymbol><cn> 1 </cn></apply></math></trigger><delay><math xmlns="http://www.w3.org/1998/Math/MathML"><cn> 1 </cn></math></delay><listOfEventAssignments><eventAssignment variable="q"><math xmlns="http://www.w3.org/1998/Math/MathML"><cn> 1 </cn></math></eventAssignment></listOfEventAssignments></event></listOfEvents>
+  </model>
+</sbml>
