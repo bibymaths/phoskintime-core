@@ -40,3 +40,21 @@ fn hybrid_request_reports_the_period() {
     assert!((v["period"].as_f64().unwrap() - t).abs() < 1e-8 * t);
     assert_eq!(v["continued"]["periods"].as_array().unwrap().len(), 1);
 }
+
+#[test]
+fn curve_request_follows_the_hopf_curve() {
+    let out = pkt_bif::api::continue_json(core_model_tests::BRUSSELATOR, r#"{"parameter":"B","range":[1.0,3.0],"direction":1,"constants":{"B":1.0},"curve":{"kind":"hopf","second":"A"},"continuation":{"maxPoints":40}}"#).unwrap();
+    let v: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(v["seed"]["kind"], "H");
+    let mut n = 0;
+    for b in v["curve"]["branches"].as_array().unwrap() {
+        for p in b["points"].as_array().unwrap() {
+            // the active parameters, the primary first
+            let l = p["lambda"].as_array().unwrap();
+            let (bb, a) = (l[0].as_f64().unwrap(), l[1].as_f64().unwrap());
+            assert!((bb - 1.0 - a * a).abs() < 1e-8, "B = {bb}, A = {a}");
+            n += 1;
+        }
+    }
+    assert!(n > 10);
+}

@@ -18,7 +18,9 @@
 //!   "switching": true | false                              [false]
 //!   "events": {"follow": bool, "max_regimes": n}           [{"follow": true, "max_regimes": 8}]
 //!   "continuation": {bifurcata options, camelCase: maxStep, tolResidual, ...}   [bifurcata's defaults]
-//!   "spectrum": true | false                               [true] }
+//!   "spectrum": true | false                               [true]
+//!   "curve": {"kind": "fold" | "hopf", "second": "id"}     [none: a codimension-2 curve instead, seeded from the
+//!                                                          first such point in "parameter"; no events] }
 //! ```
 //!
 //! Response (`"format": "pkt-bif/1"`): the model's `state_ids`, the `independent` states, the conservation `laws`
@@ -33,6 +35,7 @@ use crate::core_model::{CoreModel, CoreModelOptions, Derivatives};
 use crate::events::{EventLayer, EventOptions, Regime, continue_with_events};
 use crate::hybrid::{HybridCycle, HybridOptions};
 use crate::newton::{EquilibriumSystem, NewtonOptions, NewtonSolver};
+use crate::run::{CurveKind, CurveRun};
 use crate::serialise::{SerialiseOptions, apply_options_json, run_to_json};
 
 fn num(v: f64) -> Value {
@@ -135,6 +138,9 @@ pub fn continue_json(model_text: &str, request: &str) -> Result<String, String> 
         .solve(&EquilibriumSystem::new(&model, &lambda0), &mut u0)
         .map_err(|e| format!("no equilibrium near the start: {}", e.detail))?;
     let layer = EventLayer::new(&model)?;
+    if let Some(c) = req.get("curve") {
+        return curve_json(&model, &layer, &req, c, param, active, &lambda0, &u0, direction, &options);
+    }
     let mut ev = EventOptions { switching: req.get("switching").and_then(Value::as_bool).unwrap_or(false), ..Default::default() };
     if let Some(e) = req.get("events") {
         if let Some(b) = e.get("follow").and_then(Value::as_bool) {
@@ -189,6 +195,69 @@ pub fn continue_json(model_text: &str, request: &str) -> Result<String, String> 
     model.set_regime(&saved.0, &saved.1);
     out.insert("regimes".into(), Value::Array(regimes));
     out.insert("crossings".into(), Value::Array(crossings));
+    out.insert("special_points".into(), Value::Array(special));
+    Ok(Value::Object(out).to_string())
+}
+
+/// A codimension-2 curve (`"curve": {"kind": "fold" | "hopf", "second": "id"}`): seeded from the first such point
+/// on the equilibrium branch in `parameter`, continued in `parameter` and `second` (the range bounds `parameter`).
+/// Models with events are refused here (the curve would need a regime per piece).
+#[allow(clippy::too_many_arguments)]
+fn curve_json(
+    model: &CoreModel,
+    layer: &EventLayer,
+    req: &Value,
+    c: &Value,
+    param: &str,
+    active: usize,
+    lambda0: &[f64],
+    u0: &[f64],
+    direction: i32,
+    options: &ContinuationOptions,
+) -> Result<String, String> {
+    if !layer.is_empty() {
+        return Err("curve: models with events are not supported for codimension-2 curves".into());
+    }
+    let kind = match c.get("kind").and_then(Value::as_str) {
+        Some("fold") => CurveKind::Fold,
+        Some("hopf") => CurveKind::Hopf,
+        other => return Err(format!("curve.kind: {other:?} (fold or hopf)")),
+    };
+    let second_id = c.get("second").and_then(Value::as_str).ok_or("curve.second (a parameter id) is required")?;
+    let second = model.parameter_index(second_id).ok_or_else(|| format!("{second_id:?} is not a parameter"))?;
+    let run = CurveRun {
+        problem: model,
+        model_name: model.model().id.clone(),
+        model_source: "pkt-bif api".into(),
+        lambda0: lambda0.to_vec(),
+        active,
+        second,
+        u0: u0.to_vec(),
+        direction,
+        kind,
+        switch: false,
+        options: options.clone(),
+    };
+    let seed = run.find_seed().map_err(|e| e.detail)?;
+    let result = run.run_from(&seed).map_err(|e| e.detail)?;
+    let so = SerialiseOptions { include_spectrum: req.get("spectrum").and_then(Value::as_bool).unwrap_or(true), include_test_functions: false, indent: false };
+    let ids = model.compiled().state_ids.clone();
+    let mut out = model_json(model);
+    out.insert("parameter".into(), json!(param));
+    out.insert("second".into(), json!(second_id));
+    out.insert("seed".into(), json!({ "kind": seed.kind.abbreviation(), "parameter_value": num(seed.point.lambda[active]) }));
+    let mut special = Vec::new();
+    for br in &result.branches {
+        for x in &br.bifurcations {
+            let y = model.full_state(&x.point.u, &x.point.lambda);
+            let nf: Map<String, Value> = x.normal_form.iter().map(|(k, v)| (k.to_string(), num(v))).collect();
+            special.push(json!({
+                "kind": x.kind.abbreviation(), "branch": br.id, "parameter_value": num(x.point.lambda[active]), "second_value": num(x.point.lambda[second]),
+                "state": by_id(&ids, &y), "normal_form": Value::Object(nf), "classification": x.classification.as_str(), "detail": x.detail,
+            }));
+        }
+    }
+    out.insert("curve".into(), run_to_json(&result.branches, &result.meta, options, &so));
     out.insert("special_points".into(), Value::Array(special));
     Ok(Value::Object(out).to_string())
 }
