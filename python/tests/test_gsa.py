@@ -108,7 +108,7 @@ def test_through_scan_same_bits_for_lanes_and_threads():
     got = []
     for lanes in (1, 4, 8):
         for threads in (1, 4):
-            r = model.scan(box, NAMES[:2], TIMES, lanes=lanes, threads=threads)
+            r = model.scan(box, NAMES[:2], TIMES, lanes=lanes, threads=threads, step_control="per_lane")
             y = gsa.scalar_metric(r["values"])
             eff = gsa.morris_effects(x, y, seed=5)
             got.append(hexes(r["values"]) + hexes(y) + [h for v in eff.values() for h in hexes(v)])

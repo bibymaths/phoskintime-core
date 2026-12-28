@@ -3,7 +3,7 @@
 //! Input (file or stdin): `{"model": <path of a core model>, "rtol": f, "atol": f, "lanes": 1|4|8|16|32,
 //! "method": name (Method::from_name; default sdirk4), "controller": {"preset": "classic"|"diffrax"|"scipy",
 //! "pcoeff", "icoeff", "dcoeff", "safety", "factormin", "factormax", "dtmax", "constant"} (all optional),
-//! "step_control": "per_lane"|"shared" (default per_lane; StepControl::from_name),
+//! "step_control": "per_lane"|"shared" (default shared; StepControl::from_name),
 //! "rest_settle": "newton" (the one value and the default; RestSettle::from_name),
 //! "cases": [{"name": s, "constants": {id: v}, "changes": [[t, {id: v}], ...], "times": [...],
 //! "selections": [id, ...]}]}`. Cases with the same times, change times and selections share a batch of lanes;

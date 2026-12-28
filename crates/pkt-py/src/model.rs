@@ -521,7 +521,7 @@ impl PyModel {
     /// `step_control` (`per_lane` or `shared`) is how a batch of sets shares steps in the core; this call runs one
     /// set, for which both give the same bits.
     #[pyo3(signature = (times, *, constants=None, changes=Vec::new(), y0=None, selections=None, t0=0.0, rtol=None,
-                        atol=None, method=None, max_steps=None, step_control="per_lane"))]
+                        atol=None, method=None, max_steps=None, step_control="shared"))]
     #[allow(clippy::too_many_arguments)]
     fn simulate<'py>(
         &self,
@@ -564,10 +564,10 @@ impl PyModel {
     /// `selections`, `t0` and the solver settings are common to all sets and as in `simulate`. The sets run in
     /// batches of `lanes` (1, 2, 4 or 8), consecutive sets together (a short last batch is filled with its first
     /// set), on `threads` threads (0: all available); the results do not depend on `threads`. With `step_control`
-    /// `per_lane` every set's values and error are those of `simulate` of it alone, bit for bit; with `shared` the
-    /// sets of a batch share their step sizes.
+    /// `shared` (the default) the sets of a batch share their step sizes; with `per_lane` every set's values and
+    /// error are those of `simulate` of it alone, bit for bit.
     #[pyo3(signature = (times, constant_sets, *, changes=Vec::new(), y0s=None, selections=None, t0=0.0, lanes=4,
-                        step_control="per_lane", threads=0, rtol=None, atol=None, method=None, max_steps=None))]
+                        step_control="shared", threads=0, rtol=None, atol=None, method=None, max_steps=None))]
     #[allow(clippy::too_many_arguments)]
     fn simulate_batch<'py>(
         &self,

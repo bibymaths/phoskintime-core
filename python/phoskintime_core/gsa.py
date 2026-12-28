@@ -1,11 +1,11 @@
 """Global sensitivity (docs/PHOSKINTIME_REPLACEMENT.md B8): designs, indices and the scalar responses.
 
 A design is ``(points, d)`` on the unit cube; map it onto the parameters' ranges (``to_box``), simulate it with
-``Model.scan`` (the lanes and threads of the core, bit for bit for any of them), reduce the outputs (``scalar_metric``,
+``Model.scan`` (the lanes and threads of the core; with ``step_control="per_lane"`` bit for bit for any of them), reduce the outputs (``scalar_metric``,
 ``fold_change``; or analyse every output element at once) and take the indices::
 
     x = gsa.morris_sample(d, 10, levels=4, seed=0)
-    r = model.scan(gsa.to_box(x, lower, upper, log=True), names, times)
+    r = model.scan(gsa.to_box(x, lower, upper, log=True), names, times, step_control="per_lane")
     eff = gsa.morris_effects(x, r["values"], levels=4)          # arrays (d, len(times), n_selections)
 
 The designs and estimators are SALib's definitions (what PhosKinTime and sbmlsim use), from the core's own random

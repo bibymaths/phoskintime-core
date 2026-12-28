@@ -6,7 +6,7 @@
 //! changes of constants; a model whose lanes fail (finite-time blow-up) beside lanes that do not. A failed lane
 //! carries the error its set gives alone.
 use pkt_sim::rk::Method;
-use pkt_sim::solver::{Compiled, SimOptions};
+use pkt_sim::solver::{Compiled, SimOptions, StepControl};
 
 mod common;
 use common::*;
@@ -143,7 +143,7 @@ fn every_lane_is_its_set_alone() {
         for (mi, &m) in ONE_STEP.iter().chain(&[Method::Bdf, Method::Radau5, Method::Lsoda]).enumerate() {
             // an explicit method on a stiff model runs into its step limit: kept small (a lane that fails there is
             // compared as well)
-            let o = SimOptions { method: m, max_steps: 4_000, ..Default::default() };
+            let o = SimOptions { method: m, max_steps: 4_000, step_control: StepControl::PerLane, ..Default::default() };
             let t = std::time::Instant::now();
             // the wide batches for a few methods, the rest at 2 and 4 lanes
             let wide = (mi < 2 && seed % 2 == 0) || seed % 8 == 0;
@@ -174,10 +174,10 @@ fn timed_changes_and_the_legacy_path_keep_lanes_independent() {
             .map(|&t| (t, (0..nc).map(|i| (i, (0..32).map(|k| sets[k][i] * (1.5 + 0.01 * k as f64)).collect())).collect()))
             .collect();
         for m in [Method::Sdirk4, Method::KenCarp5, Method::Tsit5, Method::Bdf] {
-            let o = SimOptions { method: m, max_steps: 20_000, ..Default::default() };
+            let o = SimOptions { method: m, max_steps: 20_000, step_control: StepControl::PerLane, ..Default::default() };
             lanes += run_all(&format!("seed {seed} {m:?} changes"), &c, &sets, &changes, &sel, &o, seed % 4 == 0);
         }
-        let o = SimOptions { method: Method::Sdirk4, legacy_sdirk4: true, max_steps: 20_000, ..Default::default() };
+        let o = SimOptions { method: Method::Sdirk4, legacy_sdirk4: true, max_steps: 20_000, step_control: StepControl::PerLane, ..Default::default() };
         lanes += run_all(&format!("seed {seed} legacy sdirk4"), &c, &sets, &[], &sel, &o, false);
     }
     assert!(lanes > 2_000, "{lanes} lanes compared");
@@ -198,7 +198,7 @@ fn a_failing_lane_does_not_touch_the_others_and_carries_its_own_error() {
     let sets: Vec<Vec<f64>> = (0..32).map(|k| vec![0.02 + 0.028 * k as f64]).collect();
     let mut lanes = 0;
     for m in ONE_STEP.iter().chain(&[Method::Bdf, Method::Radau5, Method::Lsoda]) {
-        let o = SimOptions { method: *m, max_steps: 20_000, ..Default::default() };
+        let o = SimOptions { method: *m, max_steps: 20_000, step_control: StepControl::PerLane, ..Default::default() };
         lanes += run_all(&format!("blowup {m:?}"), &c, &sets, &[], &sel, &o, true);
         // every lane fails: the batch's error is its first lane's, as that set alone gives it
         let want: Vec<_> = (0..sets.len()).map(|k| alone(&c, &sets[k], &Vec::new(), &sel, &o)).collect();

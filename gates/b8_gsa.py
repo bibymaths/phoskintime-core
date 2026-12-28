@@ -72,7 +72,7 @@ class Case:
     def scan(self, kind, **kw) -> dict:
         tol = dict(rtol=REF_TOLERANCES["relative_tolerance"], atol=REF_TOLERANCES["absolute_tolerance"])
         return self.job.model.scan(self.box(kind), self.names, self.job.times, selections=self.job.selections,
-                                   **tol, **kw)
+                                   step_control="per_lane", **tol, **kw)
 
     def core(self, kind) -> dict:
         if kind not in self._scans:
@@ -186,7 +186,8 @@ def part_n1(case: Case) -> dict:
             rec["worst_fraction"] = {k: fraction(got[k], ref[k]) for k in ref}
         out[kind] = rec
     x = gsa.local_design(case.lo * 0.5 + case.hi * 0.5, 0.1)
-    v = case.job.model.scan(x, case.names, case.job.times, selections=case.job.selections)["values"]
+    v = case.job.model.scan(x, case.names, case.job.times, selections=case.job.selections,
+                            step_control="per_lane")["values"]
     y = case.outputs(v)
     y = y[:, usable(y)]
     if y.shape[1]:

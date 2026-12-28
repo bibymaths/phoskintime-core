@@ -1294,7 +1294,7 @@ def test_sbmlsims_x_is_libms_and_its_message_pythons_repr():
     x, x_libm = backend._point(p, None, {"k": 2.9972381699533854, "k3": 0.002999999999999999})
     assert x_libm.tolist() == _core.libm_to_scale([2.9972381699533854, 0.002999999999999999],
                                                   ["log10", "log10"]).tolist()
-    assert x.tolist() == p.to_scale([2.9972381699533854, 0.002999999999999999]).tolist()  # the platform's
+    assert x.tolist() == [math.log10(2.9972381699533854), math.log10(0.002999999999999999)]  # the platform's
     v = 0.0006004452354609654  # libm's ln one ulp from the platform's (and sbmlsim refuses from libm's)
     assert abs(_core.libm_to_scale([v], ["log"])[0] - math.log(v)) == np.spacing(abs(math.log(v)))
     # sbmlsim's message writes Python's repr (measured): 2.0000000000000004e+16, 2.4999999999999994e-07, -1e-05
@@ -1617,17 +1617,19 @@ SBMLSIM_LIBM_BOX = [
 
 def test_sbmlsims_stencil_box_is_libms_and_its_mean_the_platforms():
     """HIGH of the seventh review: sbmlsim moves its stencil inside libm's x of the bounds, not the platform's, and
-    reports the platform's x; the core is evaluated at the platform's x, inside its bounds, so a parameter set on
-    such a bound answers (it raised InputError from libm's x outside the core's box)."""
+    reports the platform's x; the core's box is libm's too, and the core is evaluated at the platform's x clipped into
+    it, so a parameter set on such a bound answers (an x outside the core's box raises InputError)."""
     for scale, lo, hi, nominal, setting, prior, points in SBMLSIM_LIBM_BOX:
         s = dataclasses.replace(TIGHT, parameter_scale=setting)
         p = load_core(_independent_document(scale, lo, hi, nominal, prior), s, scales="sbmlsim")[0]
         sc = p.core.parameter_scales[0]
         libm = _core.libm_to_scale([lo, hi], [sc, sc]).tolist()
-        assert libm != [p.core.bounds[0][0], p.core.bounds[1][0]], (lo, hi)  # an ulp apart at one edge
+        assert libm == [p.core.bounds[0][0], p.core.bounds[1][0]], (lo, hi)  # the core's box is libm's
+        ln = {"log": math.log, "log10": math.log10}[sc]
+        assert libm != [ln(lo), ln(hi)], (lo, hi)  # an ulp from the platform's at one edge
         for k, (value, mean, fisher) in points.items():
             ps = ParameterSetLike(sid="p", values={"k": k})
-            x = float(p.to_scale([k])[0])
+            x = ln(k)  # sbmlsim's x, the platform's (an ulp outside the core's box at some bounds)
             f = backend.fisher_information(p, s, ps)
             # sbmlsim's Fisher is the less accurate one (docs/INTEGRATION.md: off by 2e-6 to 7e-6 in an sd)
             assert f.x.tolist() == [x] and f.matrix[0, 0] == pytest.approx(fisher, rel=1e-5), (lo, hi, k)

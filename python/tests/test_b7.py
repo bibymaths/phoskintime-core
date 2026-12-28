@@ -61,28 +61,29 @@ def test_log_density_is_evaluate_of_each_row_alone(which):
         assert 2 <= want.count(hexes([-np.inf])[0]) <= 19
     for lanes in (0, 1, 2, 4, 8):
         for threads in (1, 2, 3, 4):
-            assert hexes(p.log_density(xs, lanes=lanes, threads=threads)) == want, (lanes, threads)
+            assert hexes(p.log_density(xs, lanes=lanes, threads=threads, step_control="per_lane")) == want, (lanes, threads)
     for n in (1, 3, 9):  # fewer rows than lanes, a partial last batch
-        assert hexes(p.log_density(xs[:n], lanes=8, threads=2)) == want[:n]
+        assert hexes(p.log_density(xs[:n], lanes=8, threads=2, step_control="per_lane")) == want[:n]
     perm = np.random.default_rng(1).permutation(len(xs))  # another batch composition: the same values
-    assert hexes(p.log_density(xs[perm], lanes=4, threads=3)) == [want[i] for i in perm]
+    assert hexes(p.log_density(xs[perm], lanes=4, threads=3, step_control="per_lane")) == [want[i] for i in perm]
 
 
 def test_log_density_bounds_value_and_options():
     p = problem(blowup_document())
     xs = np.array([[0.2, 0.0], [0.0, 0.0], [0.2, 1.5], [np.nan, 0.0], [0.3, -0.1]])
-    got = p.log_density(xs, lanes=4, threads=2)
+    got = p.log_density(xs, lanes=4, threads=2, step_control="per_lane")
     assert hexes(got[[0, 4]]) == alone(p, xs[[0, 4]])
     assert np.all(got[1:4] == -np.inf)
-    off = p.log_density(xs, bounds=False, lanes=2)
+    off = p.log_density(xs, bounds=False, lanes=2, step_control="per_lane")
     assert hexes(off[[1, 2]]) == alone(p, xs[[1, 2]]) and off[3] == -np.inf
-    cost = p.log_density(xs[[0, 4]], value="cost")
+    cost = p.log_density(xs[[0, 4]], value="cost", step_control="per_lane")
     assert hexes(cost) == hexes([-p.evaluate(x)["cost"] for x in xs[[0, 4]]])
     sim = dict(rtol=1e-10, atol=1e-12, method="sdirk4")
-    assert hexes(p.log_density(xs[[0, 4]], **sim)) == alone(p, xs[[0, 4]], **sim)
+    assert hexes(p.log_density(xs[[0, 4]], step_control="per_lane", **sim)) == alone(p, xs[[0, 4]], **sim)
     # shared step control: a batch's lanes share the worst lane's steps, the values differ at the solver's error
     shared = p.log_density(xs[[0, 4]], step_control="shared", lanes=2)
-    np.testing.assert_allclose(shared, p.log_density(xs[[0, 4]]), rtol=1e-4)
+    np.testing.assert_allclose(shared, p.log_density(xs[[0, 4]], step_control="per_lane"), rtol=1e-4)
+    assert hexes(p.log_density(xs[[0, 4]], lanes=2)) == hexes(shared)  # shared is the default
     assert p.log_density(np.empty((0, 2))).shape == (0,)
     for kw, err in ((dict(lanes=3), _core.InputError), (dict(value="posterior"), _core.InputError),
                     (dict(step_control="worst"), _core.InputError), (dict(method="euler2"), _core.InputError)):
@@ -98,7 +99,7 @@ def test_log_density_progress_and_cancel():
     p = problem(conditions_document())
     xs = rows([np.log(0.1)] * 2, [np.log(3.0)] * 2, 10)
     seen = []
-    got = p.log_density(xs, lanes=4, threads=3, progress=lambda d, t: seen.append((d, t)))
+    got = p.log_density(xs, lanes=4, threads=3, step_control="per_lane", progress=lambda d, t: seen.append((d, t)))
     assert hexes(got) == alone(p, xs)
     assert len(seen) == 3 and seen[-1] == (10, 10) and all(a[0] < b[0] for a, b in zip(seen, seen[1:]))
     with pytest.raises(_core.Cancelled):
@@ -123,7 +124,7 @@ def test_log_density_progress_and_cancel():
 
 def test_log_density_wrapper_for_samplers():
     p = problem(blowup_document())
-    f = LogDensity(p, threads=2, lanes=4)
+    f = LogDensity(p, threads=2, lanes=4, step_control="per_lane")
     xs = rows([0.05, -0.5], [1.2, 0.5], 6)
     assert hexes(f(xs)) == alone(p, xs)
     assert isinstance(f(xs[0]), float) and hexes([f(xs[0])]) == alone(p, xs[:1])
