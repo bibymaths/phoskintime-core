@@ -522,6 +522,51 @@ fn is_variant(ud: &[Unit], v: Variant, relaxed: bool, l: u32, ver: u32) -> bool 
     }
 }
 
+/// A unit definition's units as libSBML holds them: with `setExponentUnitChecking` (`checking`), or as they are.
+fn read_ud(units: &[El], lv: Lv, checking: bool) -> Ud {
+    units
+        .iter()
+        .map(|x| {
+            let mut nu = Unit::new(x.attr("kind").and_then(kind).unwrap_or(INVALID));
+            let e = x.attr("exponent").and_then(double).unwrap_or(1.0);
+            if lv.0 < 3 {
+                nu.exp_int = e as i32;
+                nu.exp = nu.exp_int as f64;
+            } else {
+                nu.exp = e;
+                nu.exp_int = e as i32;
+            }
+            if checking {
+                let e = nu.exp;
+                nu.set_exp_uc(e);
+            }
+            nu.scale = x.attr("scale").and_then(|s| s.trim().parse::<i32>().ok()).unwrap_or(0);
+            nu.mult = x.attr("multiplier").and_then(double).unwrap_or(1.0);
+            nu.offset = x.attr("offset").and_then(double).unwrap_or(0.0);
+            nu
+        })
+        .collect()
+}
+
+/// libSBML's `UnitDefinition::isVariantOf<what>()` (not relaxed) of a model unit definition; `what` is one of
+/// `substance`, `length`, `area`, `time`, `volume`, `dimensionless`.
+pub(super) fn unit_def_is(d: &Doc, units: &[El], what: &str) -> bool {
+    let v = match what {
+        "substance" => Variant::Substance,
+        "length" => Variant::Length,
+        "area" => Variant::Area,
+        "time" => Variant::Time,
+        "volume" => Variant::Volume,
+        _ => Variant::Dimensionless,
+    };
+    is_variant(&read_ud(units, Lv(d.level), false), v, false, d.level, d.version)
+}
+
+/// The unit kind a name names (looked up without case, as libSBML's `UnitKind_forName`), by its canonical name.
+pub(super) fn canonical_kind(name: &str) -> Option<&'static str> {
+    kind(name).map(|k| KINDS[k.0 as usize])
+}
+
 /// The formula units of one math element or component (libSBML's `FormulaUnitsData`).
 #[derive(Clone)]
 struct Fud {
@@ -642,32 +687,7 @@ impl<'d, 'a> F<'d, 'a> {
 
     /// The units of a model unit definition: copied with `setExponentUnitChecking` (`checking`), or as they are.
     fn unit_def(&self, id: &str, checking: bool) -> Option<Ud> {
-        let u = self.d.unit_def(id)?;
-        let lv = self.lv();
-        Some(
-            u.units
-                .iter()
-                .map(|x| {
-                    let mut nu = Unit::new(x.attr("kind").and_then(kind).unwrap_or(INVALID));
-                    let e = x.attr("exponent").and_then(double).unwrap_or(1.0);
-                    if lv.0 < 3 {
-                        nu.exp_int = e as i32;
-                        nu.exp = nu.exp_int as f64;
-                    } else {
-                        nu.exp = e;
-                        nu.exp_int = e as i32;
-                    }
-                    if checking {
-                        let e = nu.exp;
-                        nu.set_exp_uc(e);
-                    }
-                    nu.scale = x.attr("scale").and_then(|s| s.trim().parse::<i32>().ok()).unwrap_or(0);
-                    nu.mult = x.attr("multiplier").and_then(double).unwrap_or(1.0);
-                    nu.offset = x.attr("offset").and_then(double).unwrap_or(0.0);
-                    nu
-                })
-                .collect(),
-        )
+        Some(read_ud(&self.d.unit_def(id)?.units, self.lv(), checking))
     }
 
     /// A unit definition's units copied by `setExponent(getExponent())` (libSBML's copy for time and extent).

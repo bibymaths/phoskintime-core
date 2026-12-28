@@ -35,7 +35,9 @@ fn fixtures_report_their_rule() {
     }
     assert!(n > 0);
     // at least one broken document per implemented rule of Level 3 Version 2
-    let missing: Vec<u32> = implemented(3, 2).into_iter().filter(|r| !covered.contains(r)).collect();
+    // (rules libSBML raises while reading a Level 3 Version 2 document come with the read-time checks)
+    let read_time = [20306, 20614, 20804, 20907, 21007, 21130, 21201, 21209, 21210, 21213, 21231];
+    let missing: Vec<u32> = implemented(3, 2).into_iter().filter(|r| !covered.contains(r) && !read_time.contains(r)).collect();
     assert!(missing.is_empty(), "rules without a fixture: {missing:?}");
 }
 

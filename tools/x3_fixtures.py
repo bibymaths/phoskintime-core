@@ -127,6 +127,56 @@ F["10306"] = doc(base(extra='<parameter id="u" value="1" units="mole" constant="
 F["10307"] = doc(base().replace('<parameter id="t"', '<parameter metaid="x1" id="t"').replace('<parameter id="q"', '<parameter metaid="x1" id="q"'))
 F["10313"] = doc(base(extra='<parameter id="x" value="1" units="nounit" constant="true"/>'))
 
+# general consistency
+TIME = '<csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/time"> time </csymbol>'
+RATEOF = '<csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/rateOf"> rateOf </csymbol>'
+
+
+def fds(*defs):
+    return "<listOfFunctionDefinitions>" + "".join(f'<functionDefinition id="{i}">{math(m)}</functionDefinition>' for i, m in defs) + "</listOfFunctionDefinitions>"
+
+
+def lam(args, body):
+    return "<lambda>" + "".join(f"<bvar>{ci(a)}</bvar>" for a in args) + body + "</lambda>"
+
+
+U = '<parameter id="u" value="1" units="mole" constant="false"/>'
+F["10214"] = doc(base(extra=U) + rules("assignmentRule", "u", f"<apply>{ci('f')}{ci('q')}</apply>"))
+F["20204"] = doc(S.format(b="true") + P.format(extra=""))
+F["20216"] = doc(base(), MU + ' conversionFactor="nope"')
+F["20301"] = doc(fds(("f", ci("t"))) + base())
+F["20303"] = doc(fds(("f", lam(["x"], f"<apply>{ci('g')}{ci('x')}</apply>")), ("g", lam(["x"], f"<apply>{ci('f')}{ci('x')}</apply>"))) + base())
+F["20304"] = doc(fds(("f", lam(["x"], f"<apply><times/>{ci('x')}{ci('q')}</apply>"))) + base())
+F["20305"] = doc(fds(("f", lam(["x"], ci("q")))) + base())
+F["20401"] = doc(base(), uds='<unitDefinition id="mole"><listOfUnits><unit kind="mole" exponent="1" scale="0" multiplier="1"/></listOfUnits></unitDefinition>')
+F["20410"] = doc(base(), uds='<unitDefinition id="u1"><listOfUnits><unit kind="meter" exponent="1" scale="0" multiplier="1"/></listOfUnits></unitDefinition>')
+F["20601"] = doc(base().replace('compartment="c"', 'compartment="d"'))
+F["20609"] = doc(base().replace('initialAmount="1"', 'initialAmount="1" initialConcentration="1"'))
+F["20610"] = doc(base(sb="false") + rules("assignmentRule", "s", ci("q")) + rxn(f"<apply><divide/>{ci('q')}{ci('t')}</apply>"))
+F["20611"] = doc(base().replace('constant="false"/></listOfSpecies>', 'constant="true"/></listOfSpecies>').replace('boundaryCondition="true"', 'boundaryCondition="false"') + rxn(f"<apply><divide/>{ci('q')}{ci('t')}</apply>"))
+F["20617"] = doc(base().replace('constant="false"/></listOfSpecies>', 'constant="false" conversionFactor="nope"/></listOfSpecies>'))
+F["20705"] = doc(base(extra='<parameter id="cf" value="1" units="dimensionless" constant="false"/>'), MU + ' conversionFactor="cf"')
+F["20801"] = doc(base() + ia("nope", ci("t")))
+F["20802"] = doc(base() + ia("q", ci("t")).replace("</listOfInitialAssignments>", f'<initialAssignment symbol="q">{math(ci("t"))}</initialAssignment></listOfInitialAssignments>'))
+F["20803"] = doc(base(extra=U) + ia("u", ci("q")) + rules("assignmentRule", "u", ci("q")))
+F["20901"] = doc(base() + rules("assignmentRule", "nope", ci("q")))
+F["20902"] = doc(base() + rules("rateRule", "nope", ci("q")))
+F["20903"] = doc(base() + rules("assignmentRule", "t", ci("q")))
+F["20904"] = doc(base() + rules("rateRule", "t", ci("q")))
+F["20906"] = doc(base(extra=U + '<parameter id="w" value="1" units="mole" constant="false"/>') + "<listOfRules>" + f'<assignmentRule variable="u">{math(ci("w"))}</assignmentRule><assignmentRule variable="w">{math(ci("u"))}</assignmentRule></listOfRules>')
+F["20912"] = doc(base(extra=U) + rules("rateRule", "u", f"<apply>{RATEOF}{ci('u')}</apply>"))
+F["21107"] = doc(base(sb="false") + rxn(f"<apply><divide/>{ci('q')}{ci('t')}</apply>").replace('reversible="false"', 'reversible="false" compartment="nope"'))
+F["21111"] = doc(base(sb="false") + rxn(f"<apply><divide/>{ci('q')}{ci('t')}</apply>").replace('species="s"', 'species="nope"'))
+F["21121"] = doc(base(sb="false").replace("</listOfSpecies>", '<species id="s2" compartment="c" initialAmount="1" substanceUnits="mole" hasOnlySubstanceUnits="true" boundaryCondition="false" constant="false"/></listOfSpecies>') + rxn(f"<apply><divide/>{ci('s2')}{ci('t')}</apply>"))
+F["21152"] = doc(base(sb="false") + rxn(f"<apply><divide/>{ci('q')}{ci('t')}</apply>").replace('reversible="false"', 'reversible="false" fast="true"'))
+F["21173"] = doc(base(sb="false") + rxn(f"<apply><divide/>{ci('q')}{ci('t')}</apply>").replace("</kineticLaw>", '<listOfLocalParameters><localParameter id="s" value="1" units="mole"/></listOfLocalParameters></kineticLaw>'))
+F["21211"] = doc(base() + event("nope", ci("q")))
+F["21212"] = doc(base() + event("t", ci("t")))
+F["99206"] = doc(base() + event("q", ci("q")).replace('<event id="e"', '<event id="e" timeUnits="second"'))
+F["99301"] = doc(fds(("f", lam(["x"], f"<apply><times/>{ci('x')}{TIME}</apply>"))) + base())
+F["99302"] = doc(fds(("f", lam(["x"], ""))) + base())
+F["99304"] = doc(fds(("f", "<lambda><bvar><cn> 1 </cn></bvar><cn> 1 </cn></lambda>")) + base())
+
 for r, text in F.items():
     (OUT / f"{r}-fail-01.xml").write_text(text)
     if r in OPTIONS:
