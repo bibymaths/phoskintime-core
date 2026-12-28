@@ -22,6 +22,7 @@ use std::collections::{HashMap, HashSet};
 mod compile;
 mod eval;
 mod perlane;
+mod splu;
 mod run;
 mod sdirk;
 mod work;
@@ -194,6 +195,9 @@ pub struct SparseBlock {
     pub(crate) symbolic: faer::sparse::linalg::solvers::SymbolicLu<usize>,
     pub(crate) diag_slot: Vec<usize>,
     pub(crate) ent_slot: Vec<usize>,
+    /// faer's simplicial structure of the pattern ([`splu`]: the integration's factors and solves); None when faer
+    /// picks the supernodal factorisation (then `symbolic` with faer's `solvers::Lu`)
+    pub(crate) simplicial: Option<splu::SpSym>,
 }
 
 impl SparseBlock {
@@ -220,7 +224,8 @@ impl SparseBlock {
         let pattern = faer::sparse::SymbolicSparseColMat::new_checked(n, n, col_ptr, None, row_idx);
         let symbolic = faer::sparse::linalg::solvers::SymbolicLu::try_new(pattern.as_ref())
             .map_err(|e| CoreError::Invalid(format!("sparse LU analysis: {e:?}")))?;
-        Ok(SparseBlock { pattern, symbolic, diag_slot, ent_slot })
+        let simplicial = splu::SpSym::new(pattern.as_ref());
+        Ok(SparseBlock { pattern, symbolic, diag_slot, ent_slot, simplicial })
     }
 
     /// The bordered matrix `[A W; W^T 0]` of a block with `m` conservation laws (`A` with the pattern of `jent` and
