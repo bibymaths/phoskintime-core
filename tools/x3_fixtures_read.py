@@ -126,7 +126,8 @@ F = {
     "10206": edit(math("<ci> q </ci>"), math('<ci type="real"> q </ci>')),
     "10207": edit(cn(2, "mole"), '<cn sbml:units="mole" type="complex"> 2 </cn>'),
     "10220": edit(math("<ci> q </ci>"), math('<ci sbml:units="mole"> q </ci>')),
-    # (an empty <apply/> libSBML reads as a node of unknown type, not as an error)
+    # an empty <apply/> is a node of unknown type: its units cannot be checked (not: no math, 99509)
+    "99505": edit(math("<ci> q </ci>"), math("<apply/>")),
     "99219": edit(math("<ci> q </ci>"), math("<apply><cn> 1 </cn></apply>")),
     "99220": edit(cn(2, "mole"), '<cn sbml:units="mole"> two </cn>'),
     "99221": edit(cn(2, "mole"), '<cn sbml:units="mole" type="integer"> x </cn>'),
@@ -238,9 +239,26 @@ F["pass-read-l2v4"] = VALID_L2V4
 F["1015"] = edit('<compartment id="c"', '<compartment', VALID_L2V4)
 F["99225"] = edit("<ci> k </ci>", '<cn units="second"> 2 </cn>', VALID_L2V4)
 
+# Level 3 Version 1: the math and the trigger the reader requires (Version 2 makes them optional)
+L3V1 = (VALID.replace("level3/version2/core", "level3/version1/core").replace('level="3" version="2"', 'level="3" version="1"')
+        .replace('reversible="false">', 'reversible="false" fast="false">'))
+F["pass-read-l3v1"] = L3V1
+for rule, old in (("20306", math("<lambda><bvar><ci> x </ci></bvar><ci> x </ci></lambda>")),
+                  ("20804", math(cn(2, "mole"))),
+                  ("20907", math("<apply><ci> f </ci><ci> q </ci></apply>")),
+                  ("21007", math("<apply><geq/><ci> p </ci><ci> q </ci></apply>")),
+                  ("21130", math("<apply><times/><ci> kl </ci><ci> s </ci></apply>")),
+                  ("21209", math(f"<apply><gt/>{TIME}{cn(1, 'second')}</apply>")),
+                  ("21210", math(cn(1, "second")) + "</delay>"),
+                  ("21213", math("<ci> q </ci>") + "</eventAssignment>"),
+                  ("21231", math(cn(1, "dimensionless")) + "</priority>")):
+    F[f"{rule}-l3v1"] = edit(old, old[old.index("</math>") + 7:], L3V1)
+F["20614-l3v1"] = edit(' compartment="c"', "", L3V1)
+F["21201-l3v1"] = L3V1[:L3V1.index("        <trigger")] + L3V1[L3V1.index("        <priority"):]
+
 n = 0
 for r, text in F.items():
-    stem = r if r.startswith("pass-") else f"{r}-fail-read"
+    stem = r if r.startswith("pass-") else f"{r.split('-')[0]}-fail-read-{r.split('-')[1]}" if "-" in r else f"{r}-fail-read"
     (OUT / f"{stem}.xml").write_text(text)
     n += 1
 print(n, "fixtures")

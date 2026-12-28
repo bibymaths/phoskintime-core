@@ -404,7 +404,9 @@ def cmd_compare(args) -> int:
             not_run_reason[why] += 1
             continue
         lv = f"l{r['level']}v{r['version']}"
-        impl = implemented.get(lv, set())
+        # a document of no level/version libSBML knows (it stops at the XML or the <sbml> element, 99101, 20101-20103):
+        # judged on the rules the core implements in every level/version; none of the table applies to it
+        impl = implemented[lv] if lv in implemented else (set.intersection(*implemented.values()) if implemented else set())
         rm = Counter((i[0], i[1]) for i in r["issues"])
         cm = Counter((i[0], i[1]) for i in c["issues"])
         ids = {k[0] for k in rm} | {k[0] for k in cm}
