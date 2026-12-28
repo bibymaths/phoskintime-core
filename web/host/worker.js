@@ -1,15 +1,16 @@
 // One wasm instance. Runs as a browser module worker, a Node worker thread, or (handler only) in the calling thread.
-// Messages: {type: "boot", glue, module}, then {type: "ids"|"simulate"|"scan"|"steady"|"quantiles", id, ...}; a job
+// Messages: {type: "boot", glue, module}, then {type: "ids"|"simulate"|"scan"|"steady"|"quantiles"|"problem"|"fit", id, ...}; a job
 // that needs a model carries {model: key} and, the first time in this instance, {modelJson}.
 // Replies: {id, value} or {id, error}. A trap (not a JS Error of the module) is marked fatal.
 
 export function createHandler() {
   let glue = null;
   const engines = new Map();
+  // problem: true: the document is a fit problem, not a model (keys do not clash: one counter in the runtime)
   const engine = (m) => {
     let e = engines.get(m.model);
     if (!e) {
-      e = glue.instantiate(m.modelJson);
+      e = m.problem ? glue.loadProblem(m.modelJson) : glue.instantiate(m.modelJson);
       engines.set(m.model, e);
     }
     return e;
@@ -33,6 +34,10 @@ export function createHandler() {
           out.free();
           return value;
         }
+        case 'problem':
+          return { nX: engine(m).nX() };
+        case 'fit':
+          return JSON.parse(engine(m).fitStart(m.x0, m.options));
         case 'quantiles':
           return glue.quantiles(m.values, m.failed, m.nTimes, m.nKept, m.qs);
         default:

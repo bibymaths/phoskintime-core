@@ -55,10 +55,38 @@ async function cancelChecks(rt, model, request, chunk) {
   return out;
 }
 
+const fitOut = (r) => r.starts.map((s) => ({
+  x: b64(f64(s.x)), costs: b64(f64([s.cost, s.data_cost, s.prior_cost, s.nll])), status: s.status,
+  termination: s.termination, converged: s.converged,
+  counts: [s.iterations, s.residual_evals, s.jacobian_evals, s.failed_simulations],
+}));
+
+// E7: the fit with progress, then a cancel from progress and the same bits again
+async function fitChecks(rt, spec) {
+  const problem = await rt.instantiateProblem(spec.problem);
+  const progress = [];
+  const t0 = performance.now();
+  const starts = fitOut(await problem.fit(spec.starts, { onProgress: (d, t) => progress.push([d, t]) }));
+  const ms = performance.now() - t0;
+  const n = spec.starts.length;
+  const ok = progress.length === n && progress.every((p, i) => p[0] === i + 1 && p[1] === n);
+  let cancelled = null;
+  let again = null;
+  if (spec.cancel) {
+    cancelled = await problem.fit(spec.starts, { onProgress: () => rt.cancel() }).then(
+      () => false,
+      (e) => e.name === 'AbortError',
+    );
+    again = JSON.stringify(fitOut(await problem.fit(spec.starts))) === JSON.stringify(starts);
+  }
+  return { nX: problem.nX, starts, ms, progress: ok, cancelled, again };
+}
+
 export async function drive(env, spec) {
   const rt = await runtime(env, spec.build, spec.workers);
   const info = { build: rt.build, poolSize: rt.pool.size, inline: rt.pool.constructor.name === 'InlinePool' };
   if (spec.op === 'info') return { ...info, capabilities: rt.capabilities };
+  if (spec.op === 'fit') return { ...info, ...(await fitChecks(rt, spec)) };
   const model = await rt.instantiate(spec.model);
   switch (spec.op) {
     case 'simulate': {

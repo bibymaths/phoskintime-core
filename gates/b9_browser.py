@@ -5,7 +5,7 @@ Run with a Python that has the built wheel installed (the reference), after ``cr
 ``npm install`` in ``web/test`` (test-only Playwright; browsers from ``~/.cache/ms-playwright``):
 
 ``python gates/b9_browser.py --draws <G1 work dir> --conformance <jobs dir> --wheel <wheel> --pkg <pkg dir>
---work runs/b9 [--procs 22]``
+--problem <G3 problem.json> --work runs/b9 [--procs 22]``
 
 Writes gates/results/b9_browser.json.
 """
@@ -201,25 +201,26 @@ def _ref_case(arg):
     return canon(v), None
 
 
-def _ref_shared(arg):
-    """One job at the default (shared) step control, batched as the engine does: cases with the same times, change
-    times and ids, and selections, in their order, ``lanes`` at a time."""
-    path, cases, lanes = arg
-    m = _model(path)
+def _shared_groups(cases: list) -> list[list]:
+    """The engine's batching: cases with the same times, change times and ids, and selections, in their order."""
     groups: dict = {}
     for c in cases:
         key = (tuple(c["times"]), tuple((t, tuple(sorted(d))) for t, d in c.get("changes", [])), tuple(c["selections"]))
         groups.setdefault(key, []).append(c)
-    out = {}
-    for g in groups.values():
-        # simulate_batch takes one change list: the values must be common to the group
-        assert all(c.get("changes", []) == g[0].get("changes", []) for c in g)
-        values, errors = m.simulate_batch(g[0]["times"], [c.get("constants", {}) for c in g],
-                                          changes=[(t, d) for t, d in g[0].get("changes", [])],
-                                          selections=g[0]["selections"], lanes=lanes, threads=1)
-        for c, v, e in zip(g, values, errors):
-            out[c["name"]] = (None, str(e)[:200]) if e is not None else (canon(v), None)
-    return out
+    return list(groups.values())
+
+
+def _ref_shared(arg):
+    """Consecutive cases of one group at the default (shared) step control, ``lanes`` at a time."""
+    path, g, lanes = arg
+    m = _model(path)
+    # simulate_batch takes one change list: the values must be common to the group
+    assert all(c.get("changes", []) == g[0].get("changes", []) for c in g)
+    values, errors = m.simulate_batch(g[0]["times"], [c.get("constants", {}) for c in g],
+                                      changes=[(t, d) for t, d in g[0].get("changes", [])],
+                                      selections=g[0]["selections"], lanes=lanes, threads=1)
+    return {c["name"]: ((None, str(e)[:200]) if e is not None else (canon(v), None))
+            for c, v, e in zip(g, values, errors)}
 
 
 def _native_scan(m, text_name: str, req: dict, samples, threads=1) -> dict:
@@ -253,6 +254,40 @@ def _native_steady(case: dict, done: dict) -> dict:
             "max_abs_rate": canon([r["max_abs_rate"]]), "steps": r["steps"]}
 
 
+def _native_fit(path: Path) -> dict:
+    """The native fit (FitOptions' defaults) of the core's start design (8 starts, seed 0) and the nominal x."""
+    from phoskintime_core._core import Problem  # noqa: PLC0415
+
+    p = Problem.from_file(path)
+    starts = np.vstack([p.start_values(1, sampling="start"), p.start_values(8, seed=0)])
+    r = p.fit(starts, threads=8)
+    return {"starts": starts.tolist(), "results": [
+        {"x": canon(s["x"]), "costs": canon([s["cost"], s["data_cost"], s["prior_cost"], s["nll"]]),
+         "status": s["status"], "termination": s["termination"], "converged": s["converged"],
+         "counts": [s["iterations"], s["residual_evals"], s["jacobian_evals"], s["failed_simulations"]]}
+        for s in r["starts"]]}
+
+
+def fit_compare(got: list, ref: list) -> dict:
+    """Per field, the starts that differ; the largest relative differences of x and of the cost."""
+    out = {"starts": len(ref), "bit_equal": 0, "differs": {}, "max_rel_x": 0.0, "max_rel_cost": 0.0}
+    for g, r in zip(got, ref):
+        x, c = dec(g["x"]), dec(g["costs"])
+        bad = [k for k in ("status", "termination", "converged", "counts") if g[k] != r[k]]
+        bad += [k for k, v in (("x", x), ("costs", c)) if canon(v) != r[k]]
+        for k in bad:
+            out["differs"][k] = out["differs"].get(k, 0) + 1
+        out["bit_equal"] += not bad
+        for key, a, name in (("x", x, "max_rel_x"), ("costs", c[:1], "max_rel_cost")):
+            b = np.frombuffer(r[key], dtype=np.float64)[: a.size]
+            rel = np.abs(a - b) / np.maximum(np.abs(b), 1e-300)
+            if rel.size and np.isfinite(rel).any():
+                out[name] = max(out[name], float(np.nanmax(rel)))
+    if len(got) != len(ref):
+        out["differs"]["number_of_starts"] = 1
+    return out
+
+
 def reference(args) -> None:
     jobs = load_jobs(args.draws, args.conformance)
     out: dict = {"simulate": {}, "scan": {}, "steady": {}}
@@ -261,10 +296,12 @@ def reference(args) -> None:
         for (key, _), res in zip(flat, pool.map(_ref_case, [a for _, a in flat], chunksize=1)):
             out["simulate"][key] = res
         out["shared"] = {}
-        work = [(j, lanes) for j in jobs for lanes in LANES]
-        work.sort(key=lambda t: -len(t[0]["job"]["cases"]) * Path(t[0]["model"]).stat().st_size)
-        args_ = [(j["model"], j["job"]["cases"], lanes) for j, lanes in work]
-        for (j, lanes), res in zip(work, pool.map(_ref_shared, args_, chunksize=1)):
+        # slices of 8 sets (a multiple of every lane count) batch as the whole group does
+        work = [(j, lanes, g[i:i + 8]) for j in jobs for lanes in LANES for g in _shared_groups(j["job"]["cases"])
+                for i in range(0, len(g), 8)]
+        work.sort(key=lambda t: -Path(t[0]["model"]).stat().st_size)
+        args_ = [(j["model"], g, lanes) for j, lanes, g in work]
+        for (j, lanes, _), res in zip(work, pool.map(_ref_shared, args_, chunksize=1)):
             for name, r in res.items():
                 out["shared"][(j["set"], j["name"], name, lanes)] = r
     for c in scan_cases(jobs):
@@ -275,6 +312,8 @@ def reference(args) -> None:
     for c in steady_cases(jobs):
         done[c["name"]] = _native_steady(c, done)
     out["steady"] = done
+    if args.problem:
+        out["fit"] = _native_fit(args.problem)
     args.reference.write_bytes(pickle.dumps(out))
 
 
@@ -563,6 +602,24 @@ def part_isolation(site, jobs, ref, record, args):
     record["isolation"] = out
 
 
+def part_fit(site, ref, record, args):
+    native = ref["fit"]
+    text = args.problem.read_text()
+    rows = []
+    for kind, builds, workers in (("node", BUILDS, (0, 4)), ("chromium", BUILDS, (4,)), ("firefox", BUILDS[:1], (4,))):
+        with Driver(site, kind, node=args.node) as d:
+            for build in builds:
+                for w in workers:
+                    got = d({"op": "fit", "build": build, "workers": w, "problem": text, "starts": native["starts"],
+                             "cancel": w > 0})
+                    r = {"driver": kind, "build": build, "workers": w, "progress": got["progress"],
+                         "cancel": got["cancelled"], "same_after_cancel": got["again"], "ms": round(got["ms"], 1),
+                         "n_x": got["nX"], **fit_compare(got["starts"], native["results"])}
+                    rows.append(r)
+                    print("fit", r, flush=True)
+    record["fit"] = {"problem": args.problem.name, "problem_sha256": sha(args.problem), "runs": rows}
+
+
 WEB_FILES = {"_web/host/isolation.js": "web/host/isolation.js", "_web/host/pool.js": "web/host/pool.js",
              "_web/host/runtime.js": "web/host/runtime.js", "_web/host/store.js": "web/host/store.js",
              "_web/host/worker.js": "web/host/worker.js", "_web/serve.mjs": "web/serve.mjs",
@@ -647,6 +704,9 @@ def verdicts(record: dict) -> dict:
             all(b["checks"].values()) for b in iso["browsers"].values()),
         "E6_wheel_coi_playwright": record["wheel"]["ok"] and all(
             b["checks"]["coi_isolated"] for b in iso["browsers"].values()),
+        "E7_fit_equals_native_bits": all(
+            r["bit_equal"] == r["starts"] and not r["differs"] and r["progress"] and r["cancel"] is not False
+            and r["same_after_cancel"] is not False for r in record["fit"]["runs"]),
         "N_g1_rule_against_native": all("error" not in r and r["over"] == 0 and r["failed_differs"] == 0 for r in sim),
     }
 
@@ -656,6 +716,7 @@ def main() -> int:
     ap.add_argument("--draws", type=Path, required=True)
     ap.add_argument("--conformance", type=Path, required=True)
     ap.add_argument("--wheel", type=Path)
+    ap.add_argument("--problem", type=Path, help="E7: a small G3 problem document (never in git)")
     ap.add_argument("--pkg", type=Path, help="build.sh output (pkg-simd128/, pkg-scalar/)")
     ap.add_argument("--work", type=Path, default=ROOT / "runs" / "b9")
     ap.add_argument("--procs", type=int, default=22)
@@ -666,6 +727,7 @@ def main() -> int:
     args = ap.parse_args()
     args.work = args.work.resolve()
     args.draws, args.conformance = args.draws.resolve(), args.conformance.resolve()
+    args.problem = args.problem.resolve() if args.problem else None
     if args.reference:
         reference(args)
         return 0
@@ -677,13 +739,14 @@ def main() -> int:
         if not path.exists():
             t0 = time.perf_counter()
             subprocess.run([sys.executable, __file__, "--draws", str(args.draws), "--conformance", str(args.conformance),
-                            "--procs", str(args.procs), "--reference", str(path)], check=True,
+                            "--procs", str(args.procs), "--reference", str(path),
+                            *(["--problem", str(args.problem)] if args.problem else [])], check=True,
                            env={**{k: v for k, v in os.environ.items() if k != "PKTCORE_PORTABLE"}, **env})
             print("reference", label, round(time.perf_counter() - t0), "s", flush=True)
         refs[label] = pickle.loads(path.read_bytes())
     d, p = refs["default"], refs["portable"]
     equal = all(d[part][k][0] == p[part][k][0] for part in ("simulate", "shared") for k in d[part]) and \
-        d["scan"] == p["scan"] and all(
+        d["scan"] == p["scan"] and d.get("fit") == p.get("fit") and all(
         {k: v for k, v in d["steady"][n].items() if k != "y_raw"} ==
         {k: v for k, v in p["steady"][n].items() if k != "y_raw"} for n in d["steady"])
     ref = p  # E1 is against native portable; N against native default (below, equal when default == portable)
@@ -700,6 +763,7 @@ def main() -> int:
              "cancel": lambda: part_cancel(site, jobs, record, args),
              "isolation": lambda: part_isolation(site, jobs, ref, record, args),
              "wheel": lambda: part_wheel(site, record, args),
+             "fit": lambda: part_fit(site, ref, record, args),
              "speed": lambda: part_speed(site, jobs, record, args)}
     for name, run in parts.items():
         if args.only and name not in args.only:
@@ -717,7 +781,7 @@ def main() -> int:
     summary = {
         "gate": "ACCEPTANCE B9: browser engine",
         "command": "python gates/b9_browser.py --draws <G1 work dir> --conformance <jobs dir> --wheel <wheel> "
-                   "--pkg <pkg dir>",
+                   "--pkg <pkg dir> --problem <G3 problem.json>",
         "status": "pass" if all(v.values()) else "fail",
         "verdicts": {k: "pass" if ok else "fail" for k, ok in v.items()},
         "git_head": head, "tracked_changes": dirty,

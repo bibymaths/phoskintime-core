@@ -1,4 +1,5 @@
-// The browser engine's host: createRuntime() -> instantiate(modelJson) -> simulate / scan / steadyState; cancel().
+// The browser engine's host: createRuntime() -> instantiate(modelJson) -> simulate / scan / steadyState, or
+// instantiateProblem(problemJson) -> fit; cancel().
 //
 // A scan is cut into chunks of whole lane batches, spread over the workers, so the batches, and with them the
 // result's bits, do not depend on the number of workers or the chunk size (with shared step control, the default,
@@ -76,6 +77,13 @@ class Runtime {
     const model = new Model(this, ++this.models, modelJson);
     model.ids = await model.job('ids'); // also: the document compiles
     return model;
+  }
+
+  // a fit problem (the core's problem document, JSON text)
+  async instantiateProblem(problemJson) {
+    const problem = new FitProblem(this, ++this.models, problemJson);
+    Object.assign(problem, await problem.job('problem'));
+    return problem;
   }
 
   // ends every call in flight with an AbortError; the runtime stays usable
@@ -207,6 +215,43 @@ class Model {
         out.quantiles = await this.job('quantiles', { values: all ?? out.values, failed, nTimes: nt, nKept: nk, qs: Float64Array.from(quantiles) });
       }
       return out;
+    });
+  }
+}
+
+class FitProblem extends Model {
+  job(type, payload = {}) {
+    return super.job(type, { problem: true, ...payload });
+  }
+
+  /**
+   * A multistart fit: one job per start over the workers, with the native defaults (ptrf, KenCarp5).
+   * starts: rows of nX values on the parameter scales. options: see crates/pkt-wasm/src/fit.rs.
+   * onProgress(done, total) in starts; signal; cancel() ends it with an AbortError (a start running in the calling
+   * thread, without workers, cannot be interrupted). Resolves to {starts: [...]} in the order of `starts`.
+   */
+  fit(starts, { options = {}, onProgress, signal } = {}) {
+    return this.guard(signal, async (check) => {
+      if (!starts.length) throw new Error('no starts');
+      const text = JSON.stringify(options);
+      const out = new Array(starts.length);
+      let done = 0;
+      const jobs = starts.map((x0, k) =>
+        this.job('fit', { x0: Float64Array.from(x0), options: text }).then((r) => {
+          check();
+          out[k] = { start: k, x0: Array.from(x0), ...r };
+          done += 1;
+          onProgress?.(done, starts.length);
+          check();
+        }),
+      );
+      try {
+        await Promise.all(jobs);
+      } catch (e) {
+        this.runtime.pool.reset();
+        throw e;
+      }
+      return { starts: out };
     });
   }
 }
