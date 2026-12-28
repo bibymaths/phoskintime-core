@@ -843,6 +843,100 @@ pub fn units(s: &mut Sbml, text: &str, p: &Properties) -> Result<bool, Refused> 
     Ok(s.model().expect("model") != &before)
 }
 
-pub fn infer_units(_s: &mut Sbml, _text: &str) -> Result<bool, Refused> {
-    Err(refuse(Refusal::Unsupported, "inferUnits is not implemented yet"))
+/// libSBML's `Unit::initDefaults` unit of a kind.
+fn plain(u: &Unit, lv: Lv) -> bool {
+    identical(Some(std::slice::from_ref(u)), Some(&[Unit::new(u.kind)]), lv)
+        && u.mult == 1.0
+        && u.scale == 0
+        && u.offset == 0.0
+        && u.exp_f(lv) == 1.0
+}
+
+/// Whether a unit definition of this level can say `ud` (Levels 1 and 2 have integer exponents, Level 1 no
+/// multiplier).
+fn expressible(ud: &[Unit], level: u32) -> bool {
+    let lv = Lv(level);
+    ud.iter().all(|u| {
+        u.offset == 0.0
+            && u.mult.is_finite()
+            && u.exp.is_finite()
+            && (level > 2 || u.exp == f64::from(u.exponent(lv)))
+            && (level > 1 || u.mult == 1.0)
+    })
+}
+
+/// inferUnits (`SBMLInferUnitsConverter`): every model parameter without units gets the units the model's math
+/// gives it ([`crate::validate::units::infer_parameter_units`]): a unit definition with those units if there is
+/// one, a base unit's name, else a new `unitSid_<n>`. Refused: a document with errors. A parameter whose units
+/// cannot be inferred stays without.
+///
+/// Where libSBML's converter is wrong: inferred units that are a pure number other than 1 (mole per millimole) get
+/// a unit definition; libSBML declares them `dimensionless`, losing the factor.
+pub fn infer_units(s: &mut Sbml, text: &str) -> Result<bool, Refused> {
+    let ns = s.core.clone();
+    let (level, version) = (s.level, s.version);
+    let lv = Lv(level);
+    if s.model().is_none() {
+        return Err(refuse(Refusal::InvalidObject, "the document has no model"));
+    }
+    super::check_source(text)?;
+    let raised = if level == 1 { Some(level1::raise(s)?) } else { None };
+    let model = s.model_mut().expect("model");
+    let mut defs: Vec<(String, Ud)> = items(model, &ns, "listOfUnitDefinitions", "unitDefinition")
+        .into_iter()
+        .map(|d| (d.attr("id").unwrap_or("").to_string(), ud_of(d, &ns, level, version)))
+        .collect();
+    let mut set: HashMap<String, String> = HashMap::new();
+    let mut new: Vec<(String, Ud)> = vec![];
+    let mut count = 0u32;
+    validate::with_doc(text, |d| {
+        crate::validate::units::infer_parameter_units(d, |id, ud| {
+            let existing = defs.iter().find(|(_, u)| identical(Some(u), Some(ud), lv)).map(|(k, _)| k.clone());
+            let base = || match ud {
+                [u] if plain(u, lv) && valid_kind(kind_name(u), level, version).is_some() => Some(kind_name(u).to_string()),
+                _ => None,
+            };
+            let name = match existing.or_else(base) {
+                Some(n) => n,
+                None => {
+                    if !expressible(ud, level) {
+                        return false;
+                    }
+                    let n = loop {
+                        let n = format!("unitSid_{count}");
+                        count += 1;
+                        if !defs.iter().any(|(k, _)| *k == n) {
+                            break n;
+                        }
+                    };
+                    defs.push((n.clone(), ud.to_vec()));
+                    new.push((n.clone(), ud.to_vec()));
+                    n
+                }
+            };
+            set.insert(id.to_string(), name);
+            true
+        });
+    })
+    .ok_or_else(|| refuse(Refusal::InvalidObject, "the document cannot be read"))?;
+    let changed = !set.is_empty();
+    if !new.is_empty() {
+        let list = model.child_or_insert(&ns, "listOfUnitDefinitions", MODEL_ORDER);
+        for (id, ud) in &new {
+            list.children.push(Node::El(ud_element(id, ud, &ns, level)));
+        }
+    }
+    if let Some(l) = model.child_mut(&ns, "listOfParameters") {
+        for p in l.elements_mut().filter(|e| e.is(&ns, "parameter")) {
+            let key = p.attr("id").or_else(|| p.attr("name")).unwrap_or("");
+            if let Some(u) = set.get(key) {
+                let u = u.clone();
+                p.set_attr("units", &u);
+            }
+        }
+    }
+    if let Some(r) = &raised {
+        level1::lower(s, r)?;
+    }
+    Ok(changed)
 }

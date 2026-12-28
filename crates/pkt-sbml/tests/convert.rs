@@ -626,3 +626,56 @@ fn expanded_initial_assignment_of_a_zero_dimensional_species_is_its_amount() {
     // libSBML writes initialConcentration="2.5", which a zero-dimensional compartment's species cannot have (20604)
     assert!(out.contains(r#"<species id="S" compartment="z" initialAmount="2.5"/>"#), "{out}");
 }
+
+// -------------------------------------------------------------------------------------------------- inferUnits
+
+fn l3(head: &str, body: &str) -> String {
+    doc(body).replace(r#"<model id="m">"#, &format!(r#"<model id="m" {head}>"#))
+}
+
+/// The units attribute of parameter `id`.
+fn units_of<'a>(out: &'a str, id: &str) -> Option<&'a str> {
+    let p = out.split('<').find(|t| t.starts_with("parameter ") && t.contains(&format!(r#"id="{id}""#)))?;
+    p.split(r#" units=""#).nth(1)?.split('"').next()
+}
+
+#[test]
+fn infer_units_from_the_one_unknown_of_a_formula() {
+    let rule = math("<apply><times/><ci>k</ci><ci>S</ci></apply>");
+    let src = l3(
+        r#"substanceUnits="mole" volumeUnits="litre" timeUnits="second""#,
+        &format!(
+            r#"<listOfCompartments><compartment id="c" size="1" constant="true" spatialDimensions="3"/></listOfCompartments>
+<listOfSpecies><species id="S" compartment="c" initialAmount="1" hasOnlySubstanceUnits="true" boundaryCondition="false" constant="false"/></listOfSpecies>
+<listOfParameters><parameter id="k" value="2" constant="true"/><parameter id="y" value="0" constant="false" units="mole"/></listOfParameters>
+<listOfRules><assignmentRule variable="y">{rule}</assignmentRule></listOfRules>"#
+        ),
+    );
+    // k * S = y in mole with S in mole: k is a pure number
+    assert_eq!(units_of(&ok(&src, "inferUnits", ""), "k"), Some("dimensionless"));
+    // the same as a rate of change: k is per second, a new unit definition
+    let rate = src.replace("assignmentRule", "rateRule");
+    let out = ok(&rate, "inferUnits", "");
+    assert_eq!(units_of(&out, "k"), Some("unitSid_0"), "{out}");
+    assert!(out.contains(r#"<unit kind="second" exponent="-1""#), "{out}");
+    assert_eq!(dumps(&core(&out)), dumps(&core(&rate)));
+    // without time units the rate says nothing about k
+    let none = rate.replace(r#" timeUnits="second""#, "");
+    assert_eq!(ok(&none, "inferUnits", ""), none);
+}
+
+#[test]
+fn infer_units_takes_nothing_from_time_without_units() {
+    let rule = math(r#"<apply><times/><ci>k</ci><csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/time">t</csymbol></apply>"#);
+    let src = l3(
+        "",
+        &format!(
+            r#"<listOfParameters><parameter id="k" value="2" constant="true"/><parameter id="y" constant="false" units="mole"/></listOfParameters>
+<listOfRules><assignmentRule variable="y">{rule}</assignmentRule></listOfRules>"#
+        ),
+    );
+    assert_eq!(ok(&src, "inferUnits", ""), src);
+    // with time units k is mole per second
+    let timed = src.replace(r#"<model id="m" >"#, r#"<model id="m" timeUnits="second">"#);
+    assert_eq!(units_of(&ok(&timed, "inferUnits", ""), "k"), Some("unitSid_0"));
+}

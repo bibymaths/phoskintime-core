@@ -15,7 +15,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use super::doc::{boolean, double, Doc, El, Kind, RuleKind};
+use super::doc::{boolean, double, Doc, El, Kind, Model as DModel, RuleKind};
 use super::math::{Math, Node2, Ty};
 use super::{rule_info, Log};
 
@@ -657,11 +657,13 @@ struct F<'d, 'a> {
     /// a function of these, and remembering it keeps the checks linear in the size of a sum (libSBML's checks
     /// re-derive every operand of a long sum for every operator, which is quadratic).
     memo: HashMap<(u64, Option<usize>, bool, bool, u8), (Ud, bool, bool, u8)>,
+    /// Units given to model parameters after the analysis began ([`infer_parameter_units`]).
+    assigned: HashMap<String, Ud>,
 }
 
 impl<'d, 'a> F<'d, 'a> {
     fn new(d: &'d Doc<'a>) -> F<'d, 'a> {
-        F { d, l: d.level, v: d.version, undeclared: false, inconsistent: false, ignore: 2, kl: None, values: None, values_kl: None, memo: HashMap::new() }
+        F { d, l: d.level, v: d.version, undeclared: false, inconsistent: false, ignore: 2, kl: None, values: None, values_kl: None, memo: HashMap::new(), assigned: HashMap::new() }
     }
     fn lv(&self) -> Lv {
         Lv(self.l)
@@ -1243,6 +1245,9 @@ impl<'d, 'a> F<'d, 'a> {
                 }
                 if let Some(p) = self.d.parameter(name) {
                     let el = p.el;
+                    if let Some(ud) = self.assigned.get(name.as_str()) {
+                        return ud.clone();
+                    }
                     return self.parameter_ud(&el);
                 }
                 if self.l > 2 && model_sref(self.d, name) {
@@ -2279,6 +2284,285 @@ impl Units {
 
 /// 99502, 99503 and 99504 are libSBML's internal ids for warnings it reports as 10501 (with the internal id's
 /// severity), as `SBMLError` maps them.
+/// The units libSBML's inference gives each model parameter that has none (`Parameter::inferUnits`: from the math
+/// that assigns it, then the rules, kinetic laws and events in which it is the one unknown), in document order.
+/// `accept(id, units)` says whether the caller declares them; accepted units count as declared for the parameters
+/// after it (libSBML sets them on the model as it goes, its formula units staying those of the source).
+///
+/// Unlike libSBML 5.22 nothing is inferred where the premise does not hold: a factor or divisor naming something
+/// whose units are not declared (`time` without time units, say; libSBML takes it as dimensionless), an unknown
+/// left-hand side (a rate rule without time units), a parameter hidden by a kinetic law's local one, and negated
+/// exponents keep their fraction (libSBML's `divide` takes the integer exponent). Powers are not inverted (libSBML
+/// inverts none read from MathML either).
+pub(crate) fn infer_parameter_units(d: &Doc, mut accept: impl FnMut(&str, &[Unit]) -> bool) {
+    let Some(m) = &d.model else { return };
+    let units = Units::new(d);
+    let mut inf = Infer { d, units: &units, f: F::new(d) };
+    for p in &m.parameters {
+        let id = p.el.id();
+        if p.el.attr("units").is_some() || inf.f.assigned.contains_key(id) {
+            continue;
+        }
+        let Some(ud) = inf.infer(id) else { continue };
+        if !ud.is_empty() && accept(id, &ud) {
+            inf.f.assigned.insert(id.to_string(), ud);
+            inf.f.memo.clear();
+        }
+    }
+}
+
+struct Infer<'u, 'd, 'a> {
+    d: &'d Doc<'a>,
+    units: &'u Units,
+    f: F<'d, 'a>,
+}
+
+/// Whether `n` names `id` (libSBML's `containsVariable`).
+fn names(n: &Node2, id: &str) -> bool {
+    matches!(&n.ty, Ty::Name(s) if s == id) || n.kids.iter().any(|k| names(k, id))
+}
+
+impl<'u, 'd, 'a> Infer<'u, 'd, 'a> {
+    fn infer(&mut self, id: &str) -> Option<Ud> {
+        self.from_assignments(id).or_else(|| self.from_rules(id)).or_else(|| self.from_reactions(id)).or_else(|| self.from_events(id))
+    }
+
+    fn model(&self) -> &'d DModel<'a> {
+        self.d.model.as_ref().expect("model")
+    }
+
+    fn usable(&self, id: &str, t: T) -> Option<&'u Fud> {
+        self.units.get(id, t).filter(|f| f.usable())
+    }
+
+    /// The parameter is the variable of an initial assignment, assignment rule, rate rule or event assignment.
+    fn from_assignments(&mut self, id: &str) -> Option<Ud> {
+        let m = self.model();
+        let assigned = if m.initial_assignments.iter().any(|a| a.el.attr("symbol") == Some(id)) {
+            self.usable(id, T::InitialAssignment)
+        } else {
+            self.usable(id, T::Assignment)
+        };
+        let mut out = assigned.and_then(|f| f.ud.clone());
+        if m.rules.iter().any(|r| r.kind == RuleKind::Rate && r.variable == Some(id)) {
+            let time = self.units.get("time", T::Model);
+            if let (Some(rate), Some(time)) = (self.usable(id, T::Rate), time) {
+                if !time.undeclared && rate.n() > 0 && time.n() > 0 {
+                    let mut ud = rate.ud.clone().expect("units");
+                    ud.extend(time.ud.clone().expect("units"));
+                    simplify(&mut ud, self.f.lv());
+                    out = Some(ud);
+                }
+            }
+        }
+        if out.is_none() {
+            for (i, e) in m.events.iter().enumerate() {
+                if e.assignments.iter().any(|a| a.el.attr("variable") == Some(id)) {
+                    out = self.usable(&format!("{id}event_{i}"), T::EventAssignment).and_then(|f| f.ud.clone());
+                    if out.is_some() {
+                        break;
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// libSBML's `getFormulaUnitsDataForVariable`.
+    fn variable(&self, symbol: &str) -> Option<&'u Fud> {
+        let t = if self.d.parameter(symbol).is_some() {
+            T::Parameter
+        } else if self.d.compartment(symbol).is_some() {
+            T::Compartment
+        } else if self.d.species(symbol).is_some() {
+            T::Species
+        } else {
+            T::SpeciesReference
+        };
+        self.usable(symbol, t)
+    }
+
+    fn from_rules(&mut self, id: &str) -> Option<Ud> {
+        let m = self.model();
+        for ia in &m.initial_assignments {
+            let Some(math) = root(&ia.math).filter(|x| self.determines(x, id, None)) else { continue };
+            if let Some(fud) = self.variable(ia.el.attr("symbol").unwrap_or("")) {
+                return self.solve(fud.ud.clone()?, math, id, None);
+            }
+        }
+        for r in &m.rules {
+            let Some(math) = root(&r.math).filter(|x| self.determines(x, id, None)) else { continue };
+            if let Some(fud) = self.variable(r.variable.unwrap_or("")) {
+                let lhs = match r.kind {
+                    RuleKind::Rate => fud.per_time.clone(),
+                    _ => fud.ud.clone()?,
+                };
+                return self.solve(lhs, math, id, None);
+            }
+        }
+        None
+    }
+
+    fn from_reactions(&mut self, id: &str) -> Option<Ud> {
+        let m = self.model();
+        for (i, r) in m.reactions.iter().enumerate() {
+            let Some(kl) = &r.kinetic_law else { continue };
+            if kl.parameters.iter().any(|p| p.id() == id) {
+                continue;
+            }
+            let Some(math) = root(&kl.math).filter(|x| self.determines(x, id, Some(i))) else { continue };
+            let Some(fud) = self.usable("subs_per_time", T::Unknown) else { continue };
+            let found = fud.ud.clone().and_then(|u| self.solve(u, math, id, Some(i)));
+            if found.is_some() {
+                return found;
+            }
+        }
+        None
+    }
+
+    fn from_events(&mut self, id: &str) -> Option<Ud> {
+        let m = self.model();
+        for (i, e) in m.events.iter().enumerate() {
+            let mut out = None;
+            for ea in &e.assignments {
+                let Some(math) = root(&ea.math).filter(|x| self.determines(x, id, None)) else { continue };
+                if let Some(fud) = self.variable(ea.el.attr("variable").unwrap_or("")) {
+                    out = fud.ud.clone().and_then(|u| self.solve(u, math, id, None));
+                }
+            }
+            let mut delayed = false;
+            if let Some(math) = e.delay.as_ref().and_then(|x| root(&x.math)).filter(|x| self.determines(x, id, None)) {
+                if let Some(fud) = self.units.get(&format!("event_{i}"), T::Event).filter(|f| !f.event_time.is_empty()) {
+                    out = self.solve(fud.event_time.clone(), math, id, None);
+                    delayed = true;
+                }
+            }
+            if !delayed {
+                if let Some(math) = e.priority.as_ref().and_then(|x| root(&x.math)).filter(|x| self.determines(x, id, None)) {
+                    out = self.solve(vec![Unit::dimensionless()], math, id, None);
+                }
+            }
+            if out.is_some() {
+                return out;
+            }
+        }
+        None
+    }
+
+    /// `id` is the one name of `math` without units (libSBML's `variableCanBeDeterminedFromMath`; in a kinetic law
+    /// its local parameters hide the model's names).
+    fn determines(&mut self, math: &Node2, id: &str, kl: Option<usize>) -> bool {
+        if !names(math, id) {
+            return false;
+        }
+        let m = self.model();
+        let locals = kl.and_then(|r| Some((&m.reactions[r], m.reactions[r].kinetic_law.as_ref()?)));
+        let mut vars = HashSet::new();
+        math.walk(&mut |n| {
+            if let Ty::Name(s) = &n.ty {
+                vars.insert(s.as_str());
+            }
+        });
+        let empty = |u: &Units, id: &str, t: T| u.get(id, t).is_none_or(|f| f.n() == 0);
+        let mut unknown = 0;
+        for v in vars {
+            let without = if let Some((r, _)) = locals.filter(|(_, k)| k.parameters.iter().any(|p| p.id() == v)) {
+                empty(self.units, &format!("{v}_{}", r.el.id()), T::LocalParameter)
+            } else if let Some(p) = self.d.parameter(v) {
+                p.el.attr("units").is_none() && !self.f.assigned.contains_key(v)
+            } else if self.d.species(v).is_some() {
+                empty(self.units, v, T::Species)
+            } else if self.d.compartment(v).is_some() {
+                empty(self.units, v, T::Compartment)
+            } else if (self.f.l > 2 || (self.f.l == 2 && self.f.v > 1)) && m.reactions.iter().any(|r| r.el.id() == v && r.kinetic_law.is_some()) {
+                empty(self.units, v, T::KineticLaw)
+            } else {
+                false
+            };
+            unknown += usize::from(without);
+        }
+        unknown == 1
+    }
+
+    /// Every name (and `time`) in `n` has declared units.
+    fn declared(&mut self, n: &Node2) -> bool {
+        match &n.ty {
+            Ty::Name(_) | Ty::Time | Ty::RateOf => {
+                self.f.reset();
+                let ud = self.f.ud(n);
+                !ud.is_empty() && !self.f.undeclared
+            }
+            _ => n.kids.iter().all(|k| self.declared(k)),
+        }
+    }
+
+    /// The units of `id` in `math`, whose value has the units `expected` (libSBML's `inferUnitDefinition`): the
+    /// operations around `id` are inverted one by one.
+    fn solve(&mut self, mut expected: Ud, math: &Node2, id: &str, kl: Option<usize>) -> Option<Ud> {
+        if expected.is_empty() {
+            return None;
+        }
+        // the outermost operation as a tree of two-argument ones (libSBML's `reduceToBinary`)
+        let mut tree = math.clone();
+        if tree.kids.len() > 2 {
+            let mut args = math.kids.iter().cloned();
+            let mut left = args.next().expect("argument");
+            for right in args {
+                left = Node2 { ty: math.ty.clone(), kids: vec![left, right], units: None, bvar: false, pos: math.pos, uid: 0 };
+            }
+            tree = left;
+        }
+        let mut n = &tree;
+        loop {
+            if matches!(&n.ty, Ty::Name(s) if s == id) {
+                return Some(expected);
+            }
+            if n.kids.len() != 2 {
+                return None;
+            }
+            let at = usize::from(!names(&n.kids[0], id));
+            let (with, other) = (&n.kids[at], &n.kids[1 - at]);
+            if !names(with, id) || names(other, id) {
+                // libSBML goes on into the first of two occurrences, giving units that hold for neither
+                return None;
+            }
+            expected = match n.op()? {
+                "plus" | "minus" => expected,
+                op @ ("times" | "divide") => {
+                    self.f.kl = kl;
+                    let ok = self.declared(other);
+                    self.f.reset();
+                    let other = self.f.ud(other);
+                    self.f.kl = None;
+                    if !ok {
+                        return None;
+                    }
+                    let lv = self.f.lv();
+                    let inverse = |u: Ud| -> Ud {
+                        u.into_iter()
+                            .map(|mut u| {
+                                u.exp = -u.exp_f(lv);
+                                u.exp_int = u.exp as i32;
+                                u
+                            })
+                            .collect()
+                    };
+                    let (mut a, b) = match (op, at) {
+                        ("times", _) => (expected, inverse(other)),
+                        (_, 0) => (expected, other),
+                        _ => (other, inverse(expected)),
+                    };
+                    a.extend(b);
+                    simplify(&mut a, lv);
+                    a
+                }
+                _ => return None,
+            };
+            n = with;
+        }
+    }
+}
+
 fn log_as_10501(log: &mut Log, id: u32, at: (u32, u32), msg: &str) {
     if let Some((_, severity)) = rule_info(id, log.level, log.version) {
         log.add_as(10501, severity, at, msg);
