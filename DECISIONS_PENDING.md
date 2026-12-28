@@ -69,6 +69,10 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
     (1e-6 x max|output over its trajectory| + 1e-10) is excluded as noise, and listed in the result. Prompted by
     drug_inhibitor's decayed last-time state (spread 1.4e-11 = core-reference difference).
 
+24. (21:40) B8 N3: the sbmlsim reference runs at **rtol 1e-12 / atol 1e-14** (reference protocol only, as B3 n);
+    core and bound unchanged. Prompted by two_site_groups (Morris 3.45x, FAST 2.9x the bound at 1e-10/1e-12; 0.028
+    at atol 1e-14).
+
 ## Provisional
 
 - 2026-12-28 `libm` (merge `8dffbd0`): `hypot` was also routed through `libm` and banned by the lint test,
