@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Invented test document for the core's validator (Level 1 Version 2): a model parameter and a kinetic-law
+     parameter without units (80701, twice). -->
+<sbml xmlns="http://www.sbml.org/sbml/level1" level="1" version="2">
+  <model name="m">
+    <listOfCompartments>
+      <compartment name="cell" volume="1"/>
+    </listOfCompartments>
+    <listOfSpecies>
+      <species name="A" compartment="cell" initialAmount="1"/>
+    </listOfSpecies>
+    <listOfParameters>
+      <parameter name="k" value="1"/>
+    </listOfParameters>
+    <listOfReactions>
+      <reaction name="r" reversible="false">
+        <listOfReactants><speciesReference species="A"/></listOfReactants>
+        <kineticLaw formula="k * kl">
+          <listOfParameters><parameter name="kl" value="2"/></listOfParameters>
+        </kineticLaw>
+      </reaction>
+    </listOfReactions>
+  </model>
+</sbml>

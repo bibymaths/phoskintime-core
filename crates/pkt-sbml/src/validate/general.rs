@@ -1179,5 +1179,3 @@ fn rate_of_cycles(d: &Doc, log: &mut Log) {
     }
 }
 
-/// The overdetermined-model check (10601).
-pub fn overdetermined(_d: &Doc, _log: &mut Log) {}
