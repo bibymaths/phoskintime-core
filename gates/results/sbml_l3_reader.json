@@ -1,0 +1,2737 @@
+{
+ "command": "gates/sbml_reader.py --level 3",
+ "rule": {
+  "rtol": 1e-06,
+  "atol": 1e-10
+ },
+ "summary": {
+  "E": {
+   "inputs": 3320,
+   "baseline_inputs": 3320,
+   "identical": true,
+   "refused_before_and_after": 1724,
+   "changed": []
+  },
+  "level": 3,
+  "files": 3305,
+  "cases": 1738,
+  "files_read": 1586,
+  "cases_read": 804,
+  "files_not_writable": [],
+  "refused_files_by_feature": {
+   "event delay": 368,
+   "required SBML package 'comp'": 248,
+   "algebraic rule": 197,
+   "compartment of changing size": 102,
+   "model conversionFactor": 102,
+   "event priority": 83,
+   "invalid: initial _ _, which is no constant, discrete or state": 80,
+   "value not set and no initial assignment": 68,
+   "delay()": 65,
+   "reaction without kinetic law": 64,
+   "variable stoichiometry": 56,
+   "rateOf()": 40,
+   "compartment size set by an assignment rule": 36,
+   "species conversionFactor": 31,
+   "fast reaction": 27,
+   "MathML element 'arccos'": 26,
+   "csymbol avogadro": 26,
+   "invalid: _ unknown symbol _": 26,
+   "missing math": 16,
+   "MathML element 'factorial'": 12,
+   "invalid: initial _ unknown symbol _": 12,
+   "operator 'xor' with 0 argument(s)": 8,
+   "invalid: rate _ unknown symbol _": 6,
+   "invalid: _ is reserved": 4,
+   "MathML element 'quotient'": 3,
+   "MathML element 'rem'": 3,
+   "MathML element 'implies'": 3,
+   "MathML element 'arccoth'": 2,
+   "event without trigger": 2,
+   "MathML element 'sec'": 2,
+   "function definition 'foo' without lambda": 1
+  },
+  "by_version": {
+   "l3v1": {
+    "files": 1613,
+    "read": 789,
+    "refused_by_feature": {
+     "event delay": 176,
+     "required SBML package 'comp'": 123,
+     "algebraic rule": 97,
+     "compartment of changing size": 51,
+     "model conversionFactor": 50,
+     "invalid: initial _ _, which is no constant, discrete or state": 40,
+     "event priority": 38,
+     "value not set and no initial assignment": 34,
+     "delay()": 33,
+     "reaction without kinetic law": 31,
+     "variable stoichiometry": 29,
+     "fast reaction": 27,
+     "compartment size set by an assignment rule": 18,
+     "species conversionFactor": 16,
+     "MathML element 'arccos'": 13,
+     "csymbol avogadro": 13,
+     "invalid: _ unknown symbol _": 12,
+     "MathML element 'factorial'": 6,
+     "invalid: initial _ unknown symbol _": 6,
+     "operator 'xor' with 0 argument(s)": 4,
+     "invalid: rate _ unknown symbol _": 3,
+     "invalid: _ is reserved": 2,
+     "MathML element 'arccoth'": 1,
+     "MathML element 'sec'": 1
+    }
+   },
+   "l3v2": {
+    "files": 1692,
+    "read": 797,
+    "refused_by_feature": {
+     "event delay": 192,
+     "required SBML package 'comp'": 125,
+     "algebraic rule": 100,
+     "model conversionFactor": 52,
+     "compartment of changing size": 51,
+     "event priority": 45,
+     "invalid: initial _ _, which is no constant, discrete or state": 40,
+     "rateOf()": 40,
+     "value not set and no initial assignment": 34,
+     "reaction without kinetic law": 33,
+     "delay()": 32,
+     "variable stoichiometry": 27,
+     "compartment size set by an assignment rule": 18,
+     "missing math": 16,
+     "species conversionFactor": 15,
+     "invalid: _ unknown symbol _": 14,
+     "MathML element 'arccos'": 13,
+     "csymbol avogadro": 13,
+     "MathML element 'factorial'": 6,
+     "invalid: initial _ unknown symbol _": 6,
+     "operator 'xor' with 0 argument(s)": 4,
+     "invalid: rate _ unknown symbol _": 3,
+     "MathML element 'quotient'": 3,
+     "MathML element 'rem'": 3,
+     "MathML element 'implies'": 3,
+     "event without trigger": 2,
+     "invalid: _ is reserved": 2,
+     "MathML element 'arccoth'": 1,
+     "function definition 'foo' without lambda": 1,
+     "MathML element 'sec'": 1
+    }
+   }
+  },
+  "N": {
+   "files": 3305,
+   "read": 1586,
+   "not_writable": 0,
+   "compared": 1586,
+   "results": {
+    "pass": 1586
+   },
+   "worst_fraction_of_limit": 3.4464533623504705e-05,
+   "worst_at": "00022 l3v2"
+  },
+  "across_versions": {
+   "pairs_compared": 8618,
+   "identical": 8065,
+   "differ": 428,
+   "equal_up_to_order": 125,
+   "differ_by_cause": {
+    "number_literals": 199,
+    "operator_nesting": 109,
+    "parameter_only_in_one_file": 48,
+    "number_literals+operator_nesting": 44,
+    "no_initial_assignments_at_this_level_the_file_states_values": 18,
+    "number_written_as_quotient": 6,
+    "non_constant_that_nothing_changes+parameter_only_in_one_file": 2,
+    "non_constant_that_nothing_changes": 2
+   },
+   "by_pair": {
+    "l1v2~l3v1": {
+     "identical": 191,
+     "differ": 33
+    },
+    "l1v2~l3v2": {
+     "identical": 188,
+     "differ": 33
+    },
+    "l2v1~l3v1": {
+     "identical": 624,
+     "equal_up_to_order": 3,
+     "differ": 5
+    },
+    "l2v1~l3v2": {
+     "identical": 622,
+     "differ": 5
+    },
+    "l2v2~l3v1": {
+     "identical": 765,
+     "equal_up_to_order": 3,
+     "differ": 1
+    },
+    "l2v2~l3v2": {
+     "identical": 764
+    },
+    "l2v3~l3v1": {
+     "differ": 175,
+     "identical": 591,
+     "equal_up_to_order": 3
+    },
+    "l2v3~l3v2": {
+     "differ": 173,
+     "identical": 591
+    },
+    "l2v4~l3v1": {
+     "identical": 710,
+     "equal_up_to_order": 58,
+     "differ": 1
+    },
+    "l2v4~l3v2": {
+     "identical": 764
+    },
+    "l2v5~l3v1": {
+     "identical": 710,
+     "equal_up_to_order": 58,
+     "differ": 1
+    },
+    "l2v5~l3v2": {
+     "identical": 764
+    },
+    "l3v1~l3v2": {
+     "identical": 781,
+     "differ": 1
+    }
+   }
+  },
+  "benchmarks_v1": {
+   "problems": 35,
+   "imported": 10,
+   "l2_problems": 29,
+   "l2_imported": 8,
+   "by_problem": {
+    "Alkan_SciSignal2018": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: condition _ sets _, which is not a constant of the model"
+    },
+    "Armistead_CellDeathDis2024": {
+     "sbml_level": "3",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: required SBML package 'comp'"
+    },
+    "Bachmann_MSB2011": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: observableParameter: values that differ between measurements and name parameters _ _"
+    },
+    "Beer_MolBioSystems2014": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: MathML element 'apply' _"
+    },
+    "Bertozzi_PNAS2020": {
+     "sbml_level": "3",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: condition _: I0_ = _ names a parameter _"
+    },
+    "Blasi_CellSystems2016": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: placeholders without values _: [_] _"
+    },
+    "Boehm_JProteomeRes2014": {
+     "sbml_level": "2",
+     "imported": true,
+     "reason": null
+    },
+    "Borghans_BiophysChem1997": {
+     "sbml_level": "2",
+     "imported": true,
+     "reason": null
+    },
+    "Brannmark_JBC2010": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: observableParameter: values that differ between measurements and name parameters _ _"
+    },
+    "Bruno_JExpBot2016": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: condition _: init_b10 = _ names a parameter _"
+    },
+    "Chen_MSB2009": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: noiseParameter: values that differ between measurements of one condition _ _"
+    },
+    "Crauste_CellSystems2017": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: noiseParameter: values that differ between measurements of one condition _ _"
+    },
+    "Elowitz_Nature2000": {
+     "sbml_level": "2",
+     "imported": true,
+     "reason": null
+    },
+    "Fiedler_BMCSystBiol2016": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: condition _ sets _, which is not a constant of the model"
+    },
+    "Froehlich_CellSystems2018": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: observableParameter: values that differ between measurements and name parameters _ _"
+    },
+    "Fujita_SciSignal2010": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: noiseParameter: values that differ between measurements of one condition _ _"
+    },
+    "Giordano_Nature2020": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "conditions: no column 'conditionId'"
+    },
+    "Isensee_JCB2018": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: observableParameter: values that differ between measurements and name parameters _ _"
+    },
+    "Lang_PLOSComputBiol2024": {
+     "sbml_level": "3",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: condition _: _Cyt__CCND = _ names a parameter _"
+    },
+    "Laske_PLOSComputBiol2019": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: condition _ sets the initial value of species _ _"
+    },
+    "Liu_IFACPapersOnLine2025": {
+     "sbml_level": "3",
+     "imported": true,
+     "reason": null
+    },
+    "Lucarelli_CellSystems2018": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: condition _: init_S2 = _ names a parameter _"
+    },
+    "Okuonghae_ChaosSolitonsFractals2020": {
+     "sbml_level": "2",
+     "imported": true,
+     "reason": null
+    },
+    "Oliveira_NatCommun2021": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "could not convert string to float: _"
+    },
+    "Perelson_Science1996": {
+     "sbml_level": "2",
+     "imported": true,
+     "reason": null
+    },
+    "Rahman_MBS2016": {
+     "sbml_level": "3",
+     "imported": true,
+     "reason": null
+    },
+    "Raia_CancerResearch2011": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: condition _ sets _, which is not a constant of the model"
+    },
+    "Raimundez_PCB2020": {
+     "sbml_level": "2",
+     "imported": true,
+     "reason": null
+    },
+    "SalazarCavazos_MBoC2020": {
+     "sbml_level": "3",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: noiseParameter: values that differ between measurements of one condition _ _"
+    },
+    "Schwen_PONE2014": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: observableParameter: values that differ between measurements and name parameters _ _"
+    },
+    "Smith_BMCSystBiol2013": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: condition _ sets _, which is not a constant of the model"
+    },
+    "Sneyd_PNAS2002": {
+     "sbml_level": "2",
+     "imported": true,
+     "reason": null
+    },
+    "Weber_BMC2015": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: condition _ sets _, which is not a constant of the model"
+    },
+    "Zhao_QuantBiol2020": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: noiseParameter: values that differ between measurements and name parameters _ _"
+    },
+    "Zheng_PNAS2012": {
+     "sbml_level": "2",
+     "imported": true,
+     "reason": null
+    }
+   }
+  }
+ },
+ "n_not_passed": [],
+ "differ_across_versions": [
+  {
+   "case": "00001",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00004",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00008",
+   "cause": "number_literals",
+   "parts": [
+    "constants",
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00009",
+   "cause": "number_literals",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00033",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00038",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00057",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00058",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00059",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1"
+   ]
+  },
+  {
+   "case": "00079",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00082",
+   "cause": "number_written_as_quotient",
+   "parts": [
+    "rate_rules"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "00087",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00089",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00090",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00091",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00092",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00093",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00094",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00095",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00096",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00107",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00113",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00135",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00137",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00138",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00151",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00152",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00159",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00160",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00161",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "00162",
+   "cause": "operator_nesting",
+   "parts": [
+    "rate_rules"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00162",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "00163",
+   "cause": "operator_nesting",
+   "parts": [
+    "rate_rules"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00163",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "00164",
+   "cause": "operator_nesting",
+   "parts": [
+    "rate_rules"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00164",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "00165",
+   "cause": "operator_nesting",
+   "parts": [
+    "rate_rules"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00165",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "00166",
+   "cause": "operator_nesting",
+   "parts": [
+    "rate_rules"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00166",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "00167",
+   "cause": "operator_nesting",
+   "parts": [
+    "rate_rules"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00167",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "00168",
+   "cause": "operator_nesting",
+   "parts": [
+    "rate_rules"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00168",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "00169",
+   "cause": "operator_nesting",
+   "parts": [
+    "rate_rules"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00169",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "00170",
+   "cause": "non_constant_that_nothing_changes+parameter_only_in_one_file",
+   "parts": [
+    "constants",
+    "discrete"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "00170",
+   "cause": "operator_nesting",
+   "parts": [
+    "rate_rules"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00174",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "00175",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "00176",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00176",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "00177",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00177",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "00178",
+   "cause": "operator_nesting",
+   "parts": [
+    "rate_rules"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00179",
+   "cause": "operator_nesting",
+   "parts": [
+    "rate_rules"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00181",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00181",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "00185",
+   "cause": "number_literals",
+   "parts": [
+    "initial_assignments"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00186",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00187",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00188",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00189",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00205",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00208",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00233",
+   "cause": "number_literals",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00235",
+   "cause": "number_literals",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00237",
+   "cause": "number_literals",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00280",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00281",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00284",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00285",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00295",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00296",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00299",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00300",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00301",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00302",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00303",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00304",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00306",
+   "cause": "number_literals",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00307",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00308",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00322",
+   "cause": "number_literals",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00323",
+   "cause": "number_literals",
+   "parts": [
+    "constants",
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00330",
+   "cause": "number_written_as_quotient",
+   "parts": [
+    "rate_rules"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "00331",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00334",
+   "cause": "number_literals",
+   "parts": [
+    "constants",
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00335",
+   "cause": "number_literals",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00337",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00396",
+   "cause": "operator_nesting",
+   "parts": [
+    "rate_rules"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00397",
+   "cause": "operator_nesting",
+   "parts": [
+    "rate_rules"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00398",
+   "cause": "operator_nesting",
+   "parts": [
+    "rate_rules"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00402",
+   "cause": "operator_nesting",
+   "parts": [
+    "rate_rules"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00403",
+   "cause": "operator_nesting",
+   "parts": [
+    "rate_rules"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00404",
+   "cause": "operator_nesting",
+   "parts": [
+    "rate_rules"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00462",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00463",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00587",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00592",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00596",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00607",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00608",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00612",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00616",
+   "cause": "number_literals",
+   "parts": [
+    "initial_assignments"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00617",
+   "cause": "number_literals",
+   "parts": [
+    "initial_assignments"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00618",
+   "cause": "number_literals",
+   "parts": [
+    "initial_assignments"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00625",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00626",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00627",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00631",
+   "cause": "number_literals",
+   "parts": [
+    "initial_assignments"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00632",
+   "cause": "number_literals",
+   "parts": [
+    "initial_assignments"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00633",
+   "cause": "number_literals",
+   "parts": [
+    "initial_assignments"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00643",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00644",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00645",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00652",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "events",
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00653",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "events",
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00654",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "events",
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00670",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00671",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00672",
+   "cause": "operator_nesting",
+   "parts": [
+    "rate_rules"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00676",
+   "cause": "number_literals",
+   "parts": [
+    "initial_assignments"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00677",
+   "cause": "number_literals",
+   "parts": [
+    "initial_assignments"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00678",
+   "cause": "number_literals",
+   "parts": [
+    "initial_assignments"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00686",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00688",
+   "cause": "number_literals",
+   "parts": [
+    "initial_assignments"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00693",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00694",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00697",
+   "cause": "number_literals",
+   "parts": [
+    "initial_assignments"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00698",
+   "cause": "number_literals",
+   "parts": [
+    "initial_assignments"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00703",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00704",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00706",
+   "cause": "number_literals",
+   "parts": [
+    "initial_assignments"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00711",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00712",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00715",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00716",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00718",
+   "cause": "number_written_as_quotient",
+   "parts": [
+    "rate_rules"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "00721",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00734",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00787",
+   "cause": "number_literals",
+   "parts": [
+    "initial_assignments"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00788",
+   "cause": "number_literals",
+   "parts": [
+    "initial_assignments"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00809",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00810",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00811",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00812",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00813",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00814",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00815",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00816",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00817",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00818",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00819",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00820",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00821",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00822",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00823",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00824",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00825",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00826",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00830",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00831",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00832",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00833",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00835",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00836",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00837",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00838",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00839",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00840",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00841",
+   "cause": "operator_nesting",
+   "parts": [
+    "rate_rules",
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00842",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00843",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00845",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00846",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00847",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00851",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00854",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00857",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00863",
+   "cause": "number_literals",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00866",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00880",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00881",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00889",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00891",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00894",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00923",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "00924",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "00925",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "00949",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "01004",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "01007",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "01014",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "01015",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "01016",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "01115",
+   "cause": "operator_nesting",
+   "parts": [
+    "initial_assignments"
+   ],
+   "pairs": [
+    "l2v2~l3v1",
+    "l2v3~l3v1",
+    "l2v4~l3v1",
+    "l2v5~l3v1",
+    "l3v1~l3v2"
+   ]
+  },
+  {
+   "case": "01232",
+   "cause": "non_constant_that_nothing_changes",
+   "parts": [
+    "constants",
+    "discrete"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "01343",
+   "cause": "no_initial_assignments_at_this_level_the_file_states_values",
+   "parts": [
+    "constants",
+    "initial_assignments"
+   ],
+   "pairs": [
+    "l2v1~l3v1",
+    "l2v1~l3v2"
+   ]
+  },
+  {
+   "case": "01803",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "01810",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "01811",
+   "cause": "no_initial_assignments_at_this_level_the_file_states_values",
+   "parts": [
+    "constants",
+    "initial_assignments"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2",
+    "l2v1~l3v1",
+    "l2v1~l3v2"
+   ]
+  },
+  {
+   "case": "01812",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "01814",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "01815",
+   "cause": "no_initial_assignments_at_this_level_the_file_states_values",
+   "parts": [
+    "constants",
+    "initial_assignments"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2",
+    "l2v1~l3v1",
+    "l2v1~l3v2"
+   ]
+  },
+  {
+   "case": "01816",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "01817",
+   "cause": "no_initial_assignments_at_this_level_the_file_states_values",
+   "parts": [
+    "constants",
+    "initial_assignments"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2",
+    "l2v1~l3v1",
+    "l2v1~l3v2"
+   ]
+  },
+  {
+   "case": "01818",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "01819",
+   "cause": "no_initial_assignments_at_this_level_the_file_states_values",
+   "parts": [
+    "constants",
+    "initial_assignments"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2",
+    "l2v1~l3v1",
+    "l2v1~l3v2"
+   ]
+  }
+ ]
+}

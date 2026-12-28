@@ -66,6 +66,7 @@ impl Loaded {
         let sbml_error = |e: pkt_sbml::Error| match e {
             pkt_sbml::Error::Unsupported { feature, at } => CoreError::unsupported(&feature, &at),
             pkt_sbml::Error::Invalid(m) => CoreError::Invalid(m),
+            e @ pkt_sbml::Error::NotValid { .. } => CoreError::Invalid(e.to_string()),
         };
         let mut doc = pkt_sbml::from_sbml(text).map_err(sbml_error)?;
         if let Some((i, v)) = breakpoints.iter().enumerate().find(|(_, v)| !v.is_finite()) {

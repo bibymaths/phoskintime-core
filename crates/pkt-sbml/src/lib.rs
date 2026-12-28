@@ -47,6 +47,8 @@ pub enum Error {
     Unsupported { feature: String, at: String },
     /// A document or table that cannot be read.
     Invalid(String),
+    /// A document the writer made that [`validate::validate`] finds an error in; every issue of it.
+    NotValid { issues: Vec<validate::Issue> },
 }
 
 impl std::fmt::Display for Error {
@@ -55,6 +57,13 @@ impl std::fmt::Display for Error {
             Error::Unsupported { feature, at } if at.is_empty() => write!(f, "unsupported by {FORMAT}: {feature}"),
             Error::Unsupported { feature, at } => write!(f, "unsupported by {FORMAT}: {feature} ({at})"),
             Error::Invalid(m) => write!(f, "{m}"),
+            Error::NotValid { issues } => {
+                write!(f, "SBML writer: the written document does not validate")?;
+                for i in issues.iter().filter(|i| i.severity >= validate::Severity::Error) {
+                    write!(f, "; {} at line {} column {}: {}", i.id, i.line, i.column, i.message)?;
+                }
+                Ok(())
+            }
         }
     }
 }

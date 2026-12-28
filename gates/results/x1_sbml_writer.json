@@ -207,5 +207,17 @@
     }
    ]
   }
+ },
+ "rerun_writer_validates": {
+  "what": "the writer validates its output (ACCEPTANCE X3) and refuses it on any error",
+  "status": "pass",
+  "E_round_trip": "Test Suite 804 of 804; core exports under runs/ 36943 of 36943; 127 of 127 gate exports; fixtures identical",
+  "validity": "files with libSBML errors outside units: 0",
+  "N_trajectories": {
+   "testsuite": "804 of 804 pass",
+   "exports": "127 of 127 pass",
+   "fixtures": "5 of 5 pass",
+   "constructed": "1, no source"
+  }
  }
 }

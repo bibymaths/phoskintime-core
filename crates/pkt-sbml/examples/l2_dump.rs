@@ -27,6 +27,7 @@ fn main() {
                 line.set("at", J::s(&at));
             }
             Err(Error::Invalid(m)) => line.set("invalid", J::s(&m)),
+            Err(e @ Error::NotValid { .. }) => line.set("invalid", J::s(&e.to_string())),
         }
         manifest.push_str(&dumps(&line));
         manifest.push('\n');

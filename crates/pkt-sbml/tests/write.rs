@@ -418,3 +418,28 @@ fn refused_by_the_target() {
     refused(&rate(r#"["*", "time", "k"]"#), 1, 2, "the model time");
     to_sbml_level(&rate(r#"["*", "time", "k"]"#), 2, 1).expect("Level 2 has the time");
 }
+
+/// ACCEPTANCE X3: the writer validates what it writes and refuses it on any error, with the issues; warnings come
+/// with the document. The invented model reads back the same but its initial assignments depend on each other
+/// (rule 20906).
+#[test]
+fn what_does_not_validate_is_refused() {
+    let base = r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"><model id="m">
+<listOfParameters><parameter id="p" value="1" constant="true"/><parameter id="q" value="2" constant="true"/></listOfParameters></model></sbml>"#;
+    let mut doc = from_sbml(base).expect("base");
+    let written = to_sbml_document(&doc).expect("valid");
+    // no units are written, which libSBML's rules warn about
+    assert!(!written.warnings.is_empty());
+    assert!(written.warnings.iter().all(|i| i.severity < pkt_sbml::validate::Severity::Error));
+    doc.set("initial_assignments", parse(r#"[{"target": "p", "math": "q"}, {"target": "q", "math": "p"}]"#).expect("JSON"));
+    for (level, version) in [(3, 2), (3, 1), (2, 5)] {
+        match to_sbml_level(&doc, level, version) {
+            Err(e @ pkt_sbml::Error::NotValid { .. }) => {
+                assert!(e.to_string().contains("20906"), "{e}");
+                let pkt_sbml::Error::NotValid { issues } = e else { unreachable!() };
+                assert!(issues.iter().any(|i| i.id == 20906 && i.severity >= pkt_sbml::validate::Severity::Error));
+            }
+            other => panic!("L{level}V{version}: {other:?}"),
+        }
+    }
+}

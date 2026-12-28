@@ -6,7 +6,8 @@
 //! (assignment rules into evaluation order, reactants before products). What follows describes Level 3 Version 2,
 //! the inverse of the reader: [`crate::from_sbml`] of
 //! the written text gives the same document in everything SBML holds. A document the writer cannot express that way
-//! is an error, never an approximation (every result is read back before it is returned).
+//! is an error, never an approximation (every result is read back before it is returned, then validated: see
+//! [`Written::warnings`]).
 //!
 //! SBML has no place for `source`, `observables`, `state_order`, `steady_state` and breakpoints that the math does
 //! not imply. They are not written (no annotation): [`Written::left_out`] names the ones the model had otherwise
@@ -33,6 +34,7 @@ use pkt_model::Model;
 
 use crate::json::{dumps, J};
 use crate::mathml::MATHML;
+use crate::validate::{validate, Issue, Options, Severity};
 use crate::{infix, unsupported, Error};
 
 /// The fields SBML has no place for, in the order [`Written::left_out`] lists them.
@@ -45,6 +47,8 @@ pub struct Written {
     pub text: String,
     /// The fields of the model that the document does not hold.
     pub left_out: Vec<String>,
+    /// What [`validate`](crate::validate::validate) says about the document below an error (all categories).
+    pub warnings: Vec<Issue>,
 }
 
 /// A model as an SBML Level 3 Version 2 document.
@@ -72,7 +76,7 @@ pub fn to_sbml(model: &Model) -> Result<Written, Error> {
 /// # Errors
 ///
 /// An id that is no SBML `SId`, states that need a compartment in a model without a usable constant, an event
-/// assignment to a constant, or any document whose written form reads back differently in a field SBML holds (for example `+` of one
+/// assignment to a constant, a written form that does not validate ([`Error::NotValid`]), or any document whose written form reads back differently in a field SBML holds (for example `+` of one
 /// argument, a zero or repeated stoichiometry entry, an unknown symbol).
 pub fn to_sbml_document(doc: &J) -> Result<Written, Error> {
     let text = Writer::new(doc, DEFAULT)?.write()?;
@@ -120,7 +124,12 @@ fn read_back(doc: &J, text: String, any_order: bool) -> Result<Written, Error> {
         }
     }
     let left_out = NOT_HELD.iter().filter(|k| a.get(k).map(dumps) != b.get(k).map(dumps)).map(|k| k.to_string()).collect();
-    Ok(Written { text, left_out })
+    // ACCEPTANCE X3: the writer validates its output and refuses it on any error. Not an option.
+    let warnings = validate(&text, &Options::default());
+    if warnings.iter().any(|i| i.severity >= Severity::Error) {
+        return Err(Error::NotValid { issues: warnings });
+    }
+    Ok(Written { text, left_out, warnings })
 }
 
 /// Orders what has no meaning: assignment rules by target, each reaction's stoichiometry by species.

@@ -113,6 +113,22 @@ fn zero_dimensional_compartment() {
     );
 }
 
+/// Without a size, a 0-dimensional compartment is refused as that: the model format has no compartment without a
+/// value (its Level 3 form is refused too, as a value not set).
+#[test]
+fn zero_dimensional_compartment_without_size() {
+    let body = r#"<listOfCompartments><compartment id="c" spatialDimensions="0"/></listOfCompartments>
+<listOfSpecies><species id="A" compartment="c" initialAmount="3"/></listOfSpecies>"#;
+    for v in 1..=5 {
+        refused(&l2(v, body), "compartment with spatialDimensions 0 (no size) (c)");
+    }
+    // another missing value keeps its own name, also beside a 0-dimensional compartment with a size
+    let other = r#"<listOfCompartments><compartment id="c" spatialDimensions="0" size="1"/></listOfCompartments>
+<listOfSpecies><species id="A" compartment="c" initialAmount="3"/></listOfSpecies>
+<listOfParameters><parameter id="p"/></listOfParameters>"#;
+    refused(&l2(4, other), "value not set and no initial assignment (p)");
+}
+
 #[test]
 fn what_level_2_does_not_have_is_refused() {
     let math = |x: &str| format!("<math {M}>{x}</math>");

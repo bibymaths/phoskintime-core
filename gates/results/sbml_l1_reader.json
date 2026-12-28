@@ -1,5 +1,5 @@
 {
- "command": "gates/sbml_reader.py --level 1",
+ "command": "gates/sbml_reader.py --level 1 --libsbml-tests <libSBML>",
  "rule": {
   "rtol": 1e-06,
   "atol": 1e-10
@@ -43,6 +43,9 @@
    }
   },
   "N": {
+   "files": 293,
+   "read": 226,
+   "not_writable": 0,
    "compared": 226,
    "results": {
     "pass": 226
@@ -50,23 +53,165 @@
    "worst_fraction_of_limit": 3.4464533623504705e-05,
    "worst_at": "00022 l1v2"
   },
-  "against_L3": {
-   "identical": 191,
-   "differ": 33,
-   "differ_by_cause": {
-    "number_written_as_quotient": 3,
-    "parameter_only_in_one_file": 24,
-    "non_constant_that_nothing_changes+parameter_only_in_one_file": 1,
-    "non_constant_that_nothing_changes": 1,
-    "no_initial_assignments_at_this_level_the_file_states_values": 4
+  "l1v1_written_by_this_writer": {
+   "files": 405,
+   "read": 405,
+   "not_writable": 0,
+   "compared": 405,
+   "results": {
+    "pass": 405
    },
-   "one_level_only_refusals": {}
+   "worst_fraction_of_limit": 3.4464533623504705e-05,
+   "refused_by_feature": {}
+  },
+  "l1v1_of_libsbml_tests": {
+   "files": 231,
+   "read": 48,
+   "not_writable": 0,
+   "compared": 48,
+   "results": {
+    "pass": 35,
+    "reference_failed": 13
+   },
+   "worst_fraction_of_limit": 0.0,
+   "refused_by_feature": {
+    "reaction without kinetic law": 102,
+    "algebraic rule": 18,
+    "compartment size set by an assignment rule": 4,
+    "<speciesReference> in <listOfReactants> (not in SBML Level 1 Version 1)": 3,
+    "compartment of changing size": 3,
+    "invalid: \"\" is no SBML name": 3,
+    "species changed by a reaction and a rule": 2,
+    "invalid: a _ the compartment _, which the model does not define": 2,
+    "invalid: a _ the species _, which the model does not define": 2,
+    "invalid: a _ the parameter _, which the model does not define": 2,
+    "attribute 'spatialDimensions' on <compartment> (not in SBML Level 1 Version 1)": 2,
+    "attribute 'spatialSizeUnits' on <specie> (not in SBML Level 1 Version 1)": 2,
+    "invalid: missing attribute _ on <specie>": 2,
+    "attribute 'constant' on <specie> (not in SBML Level 1 Version 1)": 2,
+    "invalid: a number: not a number: \"foobar\"": 1,
+    "function 'sum' in a Level 1 Version 1 formula": 1,
+    "function 'acos' in a Level 1 Version 1 formula": 1,
+    "function 'asin' in a Level 1 Version 1 formula": 1,
+    "function 'atan' in a Level 1 Version 1 formula": 1,
+    "invalid: sbml: level 1 version 1 in the namespace of Level 2 Version 1": 1,
+    "invalid: cannot read the SBML document: no model": 1,
+    "concentration species in a compartment without size": 1,
+    "invalid: missing attribute _ on <kineticLaw>": 1,
+    "<specie> in <listOfProducts> (not in SBML Level 1 Version 1)": 1,
+    "<specie> in <listOfReactants> (not in SBML Level 1 Version 1)": 1,
+    "invalid: two rules for _": 1,
+    "invalid: \"^r\" is no SBML name": 1,
+    "invalid: \"3r\" is no SBML name": 1,
+    "<sarah> in <model> (not in SBML Level 1 Version 1)": 1,
+    "<listOfFunctionDefinitions> in <model> (not in SBML Level 1 Version 1)": 1,
+    "<listOfSpeciesTypes> in <model> (not in SBML Level 1 Version 1)": 1,
+    "<listOfInitialAssignments> in <model> (not in SBML Level 1 Version 1)": 1,
+    "<listOfConstraints> in <model> (not in SBML Level 1 Version 1)": 1,
+    "<listOfModifiers> in <reaction> (not in SBML Level 1 Version 1)": 1,
+    "<stoichiometryMath> in <specieReference> (not in SBML Level 1 Version 1)": 1,
+    "<listOfEvents> in <model> (not in SBML Level 1 Version 1)": 1,
+    "attribute 'constant' on <compartment> (not in SBML Level 1 Version 1)": 1,
+    "attribute 'constant' on <parameter> (not in SBML Level 1 Version 1)": 1,
+    "attribute 'sboTerm' on <model> (not in SBML Level 1 Version 1)": 1,
+    "attribute 'sboTerm' on <parameter> (not in SBML Level 1 Version 1)": 1,
+    "attribute 'sboTerm' on <parameterRule> (not in SBML Level 1 Version 1)": 1,
+    "attribute 'sboTerm' on <reaction> (not in SBML Level 1 Version 1)": 1,
+    "attribute 'sboTerm' on <specieReference> (not in SBML Level 1 Version 1)": 1,
+    "attribute 'sboTerm' on <kineticLaw> (not in SBML Level 1 Version 1)": 1,
+    "attribute 'sboTerm' on <compartment> (not in SBML Level 1 Version 1)": 1,
+    "attribute 'sboTerm' on <specie> (not in SBML Level 1 Version 1)": 1,
+    "attribute 'stoichiometryMath' on <specieReference> (not in SBML Level 1 Version 1)": 1,
+    "attribute 'initialConcentration' on <specie> (not in SBML Level 1 Version 1)": 1
+   }
+  },
+  "across_versions": {
+   "pairs_compared": 4534,
+   "identical": 3937,
+   "differ": 406,
+   "equal_up_to_order": 191,
+   "differ_by_cause": {
+    "parameter_only_in_one_file": 161,
+    "number_literals": 95,
+    "operator_nesting": 52,
+    "number_literals+operator_nesting": 25,
+    "number_written_as_quotient": 24,
+    "no_initial_assignments_at_this_level_the_file_states_values": 24,
+    "operator_nesting+parameter_only_in_one_file": 8,
+    "non_constant_that_nothing_changes": 7,
+    "non_constant_that_nothing_changes+parameter_only_in_one_file": 6,
+    "number_literals+parameter_only_in_one_file": 3,
+    "operator_nesting+non_constant_that_nothing_changes+parameter_only_in_one_file": 1
+   },
+   "by_pair": {
+    "l1v1~l1v2": {
+     "identical": 173,
+     "differ": 3
+    },
+    "l1v1~l2v1": {
+     "identical": 394,
+     "equal_up_to_order": 3
+    },
+    "l1v1~l2v2": {
+     "identical": 397,
+     "equal_up_to_order": 4
+    },
+    "l1v1~l2v3": {
+     "differ": 108,
+     "identical": 289,
+     "equal_up_to_order": 4
+    },
+    "l1v1~l2v4": {
+     "identical": 356,
+     "equal_up_to_order": 45
+    },
+    "l1v1~l2v5": {
+     "identical": 357,
+     "equal_up_to_order": 45
+    },
+    "l1v1~l3v1": {
+     "identical": 348,
+     "equal_up_to_order": 45
+    },
+    "l1v1~l3v2": {
+     "identical": 343,
+     "equal_up_to_order": 45
+    },
+    "l1v2~l2v1": {
+     "identical": 193,
+     "differ": 33
+    },
+    "l1v2~l2v2": {
+     "identical": 193,
+     "differ": 33
+    },
+    "l1v2~l2v3": {
+     "differ": 97,
+     "identical": 129
+    },
+    "l1v2~l2v4": {
+     "identical": 193,
+     "differ": 33
+    },
+    "l1v2~l2v5": {
+     "identical": 193,
+     "differ": 33
+    },
+    "l1v2~l3v1": {
+     "identical": 191,
+     "differ": 33
+    },
+    "l1v2~l3v2": {
+     "identical": 188,
+     "differ": 33
+    }
+   }
   },
   "benchmarks_v1": {
    "problems": 35,
-   "imported": 9,
+   "imported": 10,
    "l2_problems": 29,
-   "l2_imported": 7,
+   "l2_imported": 8,
    "by_problem": {
     "Alkan_SciSignal2018": {
      "sbml_level": "2",
@@ -205,8 +350,8 @@
     },
     "Raimundez_PCB2020": {
      "sbml_level": "2",
-     "imported": false,
-     "reason": "unsupported by phoskintime-core-model/1: objective prior _ _"
+     "imported": true,
+     "reason": null
     },
     "SalazarCavazos_MBoC2020": {
      "sbml_level": "3",
@@ -246,278 +391,1935 @@
    }
   }
  },
- "n_not_passed": [],
- "differ_from_l3": [
+ "n_not_passed": [
+  {
+   "file": "99127-fail-01-02.xml",
+   "n": "reference_failed"
+  },
+  {
+   "file": "99127-fail-01-04.xml",
+   "n": "reference_failed"
+  },
+  {
+   "file": "99127-pass-00-11.xml",
+   "n": "reference_failed"
+  },
+  {
+   "file": "99127-pass-00-12.xml",
+   "n": "reference_failed"
+  },
+  {
+   "file": "99127-pass-00-13.xml",
+   "n": "reference_failed"
+  },
+  {
+   "file": "99127-pass-00-14.xml",
+   "n": "reference_failed"
+  },
+  {
+   "file": "99127-pass-00-15.xml",
+   "n": "reference_failed"
+  },
+  {
+   "file": "99128-fail-01-05.xml",
+   "n": "reference_failed"
+  },
+  {
+   "file": "99128-fail-01-06.xml",
+   "n": "reference_failed"
+  },
+  {
+   "file": "99128-pass-00-07.xml",
+   "n": "reference_failed"
+  },
+  {
+   "file": "99128-pass-00-08.xml",
+   "n": "reference_failed"
+  },
+  {
+   "file": "99128-pass-00-09.xml",
+   "n": "reference_failed"
+  },
+  {
+   "file": "10541-fail-01-05.xml",
+   "n": "reference_failed"
+  }
+ ],
+ "differ_across_versions": [
+  {
+   "case": "00001",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00004",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00008",
+   "cause": "number_literals",
+   "parts": [
+    "constants",
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00009",
+   "cause": "number_literals",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00033",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00038",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00057",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00058",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00059",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00079",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
   {
    "case": "00082",
-   "version": "l1v2",
    "cause": "number_written_as_quotient",
    "parts": [
     "rate_rules"
+   ],
+   "pairs": [
+    "l1v1~l1v2",
+    "l1v2~l2v1",
+    "l1v2~l2v2",
+    "l1v2~l2v3",
+    "l1v2~l2v4",
+    "l1v2~l2v5",
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "00087",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00089",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00090",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00091",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00092",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00093",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00094",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00095",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00096",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00107",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00113",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00137",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00138",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00151",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00152",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00159",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00160",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
    ]
   },
   {
    "case": "00161",
-   "version": "l1v2",
    "cause": "parameter_only_in_one_file",
    "parts": [
     "constants"
+   ],
+   "pairs": [
+    "l1v2~l2v1",
+    "l1v2~l2v2",
+    "l1v2~l2v3",
+    "l1v2~l2v4",
+    "l1v2~l2v5",
+    "l1v2~l3v1",
+    "l1v2~l3v2"
    ]
   },
   {
    "case": "00162",
-   "version": "l1v2",
+   "cause": "operator_nesting+parameter_only_in_one_file",
+   "parts": [
+    "constants",
+    "rate_rules"
+   ],
+   "pairs": [
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00162",
    "cause": "parameter_only_in_one_file",
    "parts": [
     "constants"
+   ],
+   "pairs": [
+    "l1v2~l2v1",
+    "l1v2~l2v2",
+    "l1v2~l2v4",
+    "l1v2~l2v5",
+    "l1v2~l3v1",
+    "l1v2~l3v2"
    ]
   },
   {
    "case": "00163",
-   "version": "l1v2",
+   "cause": "operator_nesting+parameter_only_in_one_file",
+   "parts": [
+    "constants",
+    "rate_rules"
+   ],
+   "pairs": [
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00163",
    "cause": "parameter_only_in_one_file",
    "parts": [
     "constants"
+   ],
+   "pairs": [
+    "l1v2~l2v1",
+    "l1v2~l2v2",
+    "l1v2~l2v4",
+    "l1v2~l2v5",
+    "l1v2~l3v1",
+    "l1v2~l3v2"
    ]
   },
   {
    "case": "00164",
-   "version": "l1v2",
+   "cause": "operator_nesting+parameter_only_in_one_file",
+   "parts": [
+    "constants",
+    "rate_rules"
+   ],
+   "pairs": [
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00164",
    "cause": "parameter_only_in_one_file",
    "parts": [
     "constants"
+   ],
+   "pairs": [
+    "l1v2~l2v1",
+    "l1v2~l2v2",
+    "l1v2~l2v4",
+    "l1v2~l2v5",
+    "l1v2~l3v1",
+    "l1v2~l3v2"
    ]
   },
   {
    "case": "00165",
-   "version": "l1v2",
+   "cause": "operator_nesting+parameter_only_in_one_file",
+   "parts": [
+    "constants",
+    "rate_rules"
+   ],
+   "pairs": [
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00165",
    "cause": "parameter_only_in_one_file",
    "parts": [
     "constants"
+   ],
+   "pairs": [
+    "l1v2~l2v1",
+    "l1v2~l2v2",
+    "l1v2~l2v4",
+    "l1v2~l2v5",
+    "l1v2~l3v1",
+    "l1v2~l3v2"
    ]
   },
   {
    "case": "00166",
-   "version": "l1v2",
+   "cause": "operator_nesting+parameter_only_in_one_file",
+   "parts": [
+    "constants",
+    "rate_rules"
+   ],
+   "pairs": [
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00166",
    "cause": "parameter_only_in_one_file",
    "parts": [
     "constants"
+   ],
+   "pairs": [
+    "l1v2~l2v1",
+    "l1v2~l2v2",
+    "l1v2~l2v4",
+    "l1v2~l2v5",
+    "l1v2~l3v1",
+    "l1v2~l3v2"
    ]
   },
   {
    "case": "00167",
-   "version": "l1v2",
+   "cause": "operator_nesting+parameter_only_in_one_file",
+   "parts": [
+    "constants",
+    "rate_rules"
+   ],
+   "pairs": [
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00167",
    "cause": "parameter_only_in_one_file",
    "parts": [
     "constants"
+   ],
+   "pairs": [
+    "l1v2~l2v1",
+    "l1v2~l2v2",
+    "l1v2~l2v4",
+    "l1v2~l2v5",
+    "l1v2~l3v1",
+    "l1v2~l3v2"
    ]
   },
   {
    "case": "00168",
-   "version": "l1v2",
+   "cause": "operator_nesting+parameter_only_in_one_file",
+   "parts": [
+    "constants",
+    "rate_rules"
+   ],
+   "pairs": [
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00168",
    "cause": "parameter_only_in_one_file",
    "parts": [
     "constants"
+   ],
+   "pairs": [
+    "l1v2~l2v1",
+    "l1v2~l2v2",
+    "l1v2~l2v4",
+    "l1v2~l2v5",
+    "l1v2~l3v1",
+    "l1v2~l3v2"
    ]
   },
   {
    "case": "00169",
-   "version": "l1v2",
+   "cause": "operator_nesting+parameter_only_in_one_file",
+   "parts": [
+    "constants",
+    "rate_rules"
+   ],
+   "pairs": [
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00169",
    "cause": "parameter_only_in_one_file",
    "parts": [
     "constants"
+   ],
+   "pairs": [
+    "l1v2~l2v1",
+    "l1v2~l2v2",
+    "l1v2~l2v4",
+    "l1v2~l2v5",
+    "l1v2~l3v1",
+    "l1v2~l3v2"
    ]
   },
   {
    "case": "00170",
-   "version": "l1v2",
    "cause": "non_constant_that_nothing_changes+parameter_only_in_one_file",
    "parts": [
     "constants",
     "discrete"
+   ],
+   "pairs": [
+    "l1v2~l2v1",
+    "l1v2~l2v2",
+    "l1v2~l2v4",
+    "l1v2~l2v5",
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "00170",
+   "cause": "operator_nesting+non_constant_that_nothing_changes+parameter_only_in_one_file",
+   "parts": [
+    "constants",
+    "discrete",
+    "rate_rules"
+   ],
+   "pairs": [
+    "l1v2~l2v3"
    ]
   },
   {
    "case": "00174",
-   "version": "l1v2",
    "cause": "parameter_only_in_one_file",
    "parts": [
     "constants"
+   ],
+   "pairs": [
+    "l1v2~l2v1",
+    "l1v2~l2v2",
+    "l1v2~l2v3",
+    "l1v2~l2v4",
+    "l1v2~l2v5",
+    "l1v2~l3v1",
+    "l1v2~l3v2"
    ]
   },
   {
    "case": "00175",
-   "version": "l1v2",
    "cause": "parameter_only_in_one_file",
    "parts": [
     "constants"
+   ],
+   "pairs": [
+    "l1v2~l2v1",
+    "l1v2~l2v2",
+    "l1v2~l2v3",
+    "l1v2~l2v4",
+    "l1v2~l2v5",
+    "l1v2~l3v1",
+    "l1v2~l3v2"
    ]
   },
   {
    "case": "00176",
-   "version": "l1v2",
+   "cause": "number_literals+parameter_only_in_one_file",
+   "parts": [
+    "constants",
+    "states"
+   ],
+   "pairs": [
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00176",
    "cause": "parameter_only_in_one_file",
    "parts": [
     "constants"
+   ],
+   "pairs": [
+    "l1v2~l2v1",
+    "l1v2~l2v2",
+    "l1v2~l2v4",
+    "l1v2~l2v5",
+    "l1v2~l3v1",
+    "l1v2~l3v2"
    ]
   },
   {
    "case": "00177",
-   "version": "l1v2",
+   "cause": "number_literals+parameter_only_in_one_file",
+   "parts": [
+    "constants",
+    "states"
+   ],
+   "pairs": [
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00177",
    "cause": "parameter_only_in_one_file",
    "parts": [
     "constants"
+   ],
+   "pairs": [
+    "l1v2~l2v1",
+    "l1v2~l2v2",
+    "l1v2~l2v4",
+    "l1v2~l2v5",
+    "l1v2~l3v1",
+    "l1v2~l3v2"
    ]
   },
   {
    "case": "00181",
-   "version": "l1v2",
+   "cause": "number_literals+parameter_only_in_one_file",
+   "parts": [
+    "constants",
+    "states"
+   ],
+   "pairs": [
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00181",
    "cause": "parameter_only_in_one_file",
    "parts": [
     "constants"
+   ],
+   "pairs": [
+    "l1v2~l2v1",
+    "l1v2~l2v2",
+    "l1v2~l2v4",
+    "l1v2~l2v5",
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "00186",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00187",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00188",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00189",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00205",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00208",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00233",
+   "cause": "number_literals",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00235",
+   "cause": "number_literals",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00237",
+   "cause": "number_literals",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00280",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00281",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00284",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00285",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00295",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00296",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00299",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00300",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00301",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00302",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00303",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00304",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00306",
+   "cause": "number_literals",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00307",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00308",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00322",
+   "cause": "number_literals",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00323",
+   "cause": "number_literals",
+   "parts": [
+    "constants",
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
    ]
   },
   {
    "case": "00330",
-   "version": "l1v2",
    "cause": "number_written_as_quotient",
    "parts": [
     "rate_rules"
+   ],
+   "pairs": [
+    "l1v1~l1v2",
+    "l1v2~l2v1",
+    "l1v2~l2v2",
+    "l1v2~l2v3",
+    "l1v2~l2v4",
+    "l1v2~l2v5",
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "00331",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00334",
+   "cause": "number_literals",
+   "parts": [
+    "constants",
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00335",
+   "cause": "number_literals",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00337",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00462",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00463",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00592",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00596",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00607",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00608",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00612",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00625",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00626",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00627",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00670",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00671",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00672",
+   "cause": "operator_nesting",
+   "parts": [
+    "rate_rules"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00693",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00694",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00703",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00704",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00711",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00715",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00716",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
    ]
   },
   {
    "case": "00718",
-   "version": "l1v2",
    "cause": "number_written_as_quotient",
    "parts": [
     "rate_rules"
+   ],
+   "pairs": [
+    "l1v1~l1v2",
+    "l1v2~l2v1",
+    "l1v2~l2v2",
+    "l1v2~l2v3",
+    "l1v2~l2v4",
+    "l1v2~l2v5",
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "00721",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00734",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00809",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00810",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00811",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00812",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00813",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00814",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00815",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00816",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00817",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00818",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00819",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00820",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00821",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00822",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00823",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00824",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00825",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00826",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00830",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00831",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00832",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00838",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00839",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00840",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00841",
+   "cause": "operator_nesting",
+   "parts": [
+    "rate_rules",
+    "reactions"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00842",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
+   ]
+  },
+  {
+   "case": "00843",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l1v1~l2v3",
+    "l1v2~l2v3"
    ]
   },
   {
    "case": "00923",
-   "version": "l1v2",
    "cause": "parameter_only_in_one_file",
    "parts": [
     "constants"
+   ],
+   "pairs": [
+    "l1v2~l2v1",
+    "l1v2~l2v2",
+    "l1v2~l2v3",
+    "l1v2~l2v4",
+    "l1v2~l2v5",
+    "l1v2~l3v1",
+    "l1v2~l3v2"
    ]
   },
   {
    "case": "00924",
-   "version": "l1v2",
    "cause": "parameter_only_in_one_file",
    "parts": [
     "constants"
+   ],
+   "pairs": [
+    "l1v2~l2v1",
+    "l1v2~l2v2",
+    "l1v2~l2v3",
+    "l1v2~l2v4",
+    "l1v2~l2v5",
+    "l1v2~l3v1",
+    "l1v2~l3v2"
    ]
   },
   {
    "case": "00925",
-   "version": "l1v2",
    "cause": "parameter_only_in_one_file",
    "parts": [
     "constants"
+   ],
+   "pairs": [
+    "l1v2~l2v1",
+    "l1v2~l2v2",
+    "l1v2~l2v3",
+    "l1v2~l2v4",
+    "l1v2~l2v5",
+    "l1v2~l3v1",
+    "l1v2~l3v2"
    ]
   },
   {
    "case": "00949",
-   "version": "l1v2",
    "cause": "parameter_only_in_one_file",
    "parts": [
     "constants"
+   ],
+   "pairs": [
+    "l1v2~l2v1",
+    "l1v2~l2v2",
+    "l1v2~l2v3",
+    "l1v2~l2v4",
+    "l1v2~l2v5",
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "01004",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "01007",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "01014",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "01016",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
    ]
   },
   {
    "case": "01232",
-   "version": "l1v2",
    "cause": "non_constant_that_nothing_changes",
    "parts": [
     "constants",
     "discrete"
+   ],
+   "pairs": [
+    "l1v2~l2v1",
+    "l1v2~l2v2",
+    "l1v2~l2v3",
+    "l1v2~l2v4",
+    "l1v2~l2v5",
+    "l1v2~l3v1",
+    "l1v2~l3v2"
    ]
   },
   {
    "case": "01803",
-   "version": "l1v2",
    "cause": "parameter_only_in_one_file",
    "parts": [
     "constants"
+   ],
+   "pairs": [
+    "l1v2~l2v1",
+    "l1v2~l2v2",
+    "l1v2~l2v3",
+    "l1v2~l2v4",
+    "l1v2~l2v5",
+    "l1v2~l3v1",
+    "l1v2~l3v2"
    ]
   },
   {
    "case": "01810",
-   "version": "l1v2",
    "cause": "parameter_only_in_one_file",
    "parts": [
     "constants"
+   ],
+   "pairs": [
+    "l1v2~l2v1",
+    "l1v2~l2v2",
+    "l1v2~l2v3",
+    "l1v2~l2v4",
+    "l1v2~l2v5",
+    "l1v2~l3v1",
+    "l1v2~l3v2"
    ]
   },
   {
    "case": "01811",
-   "version": "l1v2",
    "cause": "no_initial_assignments_at_this_level_the_file_states_values",
    "parts": [
     "constants",
     "initial_assignments"
+   ],
+   "pairs": [
+    "l1v2~l2v2",
+    "l1v2~l2v3",
+    "l1v2~l2v4",
+    "l1v2~l2v5",
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "01811",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v2~l2v1"
    ]
   },
   {
    "case": "01812",
-   "version": "l1v2",
    "cause": "parameter_only_in_one_file",
    "parts": [
     "constants"
+   ],
+   "pairs": [
+    "l1v2~l2v1",
+    "l1v2~l2v2",
+    "l1v2~l2v3",
+    "l1v2~l2v4",
+    "l1v2~l2v5",
+    "l1v2~l3v1",
+    "l1v2~l3v2"
    ]
   },
   {
    "case": "01814",
-   "version": "l1v2",
    "cause": "parameter_only_in_one_file",
    "parts": [
     "constants"
+   ],
+   "pairs": [
+    "l1v2~l2v1",
+    "l1v2~l2v2",
+    "l1v2~l2v3",
+    "l1v2~l2v4",
+    "l1v2~l2v5",
+    "l1v2~l3v1",
+    "l1v2~l3v2"
    ]
   },
   {
    "case": "01815",
-   "version": "l1v2",
    "cause": "no_initial_assignments_at_this_level_the_file_states_values",
    "parts": [
     "constants",
     "initial_assignments"
+   ],
+   "pairs": [
+    "l1v2~l2v2",
+    "l1v2~l2v3",
+    "l1v2~l2v4",
+    "l1v2~l2v5",
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "01815",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v2~l2v1"
    ]
   },
   {
    "case": "01816",
-   "version": "l1v2",
    "cause": "parameter_only_in_one_file",
    "parts": [
     "constants"
+   ],
+   "pairs": [
+    "l1v2~l2v1",
+    "l1v2~l2v2",
+    "l1v2~l2v3",
+    "l1v2~l2v4",
+    "l1v2~l2v5",
+    "l1v2~l3v1",
+    "l1v2~l3v2"
    ]
   },
   {
    "case": "01817",
-   "version": "l1v2",
    "cause": "no_initial_assignments_at_this_level_the_file_states_values",
    "parts": [
     "constants",
     "initial_assignments"
+   ],
+   "pairs": [
+    "l1v2~l2v2",
+    "l1v2~l2v3",
+    "l1v2~l2v4",
+    "l1v2~l2v5",
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "01817",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v2~l2v1"
    ]
   },
   {
    "case": "01818",
-   "version": "l1v2",
    "cause": "parameter_only_in_one_file",
    "parts": [
     "constants"
+   ],
+   "pairs": [
+    "l1v2~l2v1",
+    "l1v2~l2v2",
+    "l1v2~l2v3",
+    "l1v2~l2v4",
+    "l1v2~l2v5",
+    "l1v2~l3v1",
+    "l1v2~l3v2"
    ]
   },
   {
    "case": "01819",
-   "version": "l1v2",
    "cause": "no_initial_assignments_at_this_level_the_file_states_values",
    "parts": [
     "constants",
     "initial_assignments"
+   ],
+   "pairs": [
+    "l1v2~l2v2",
+    "l1v2~l2v3",
+    "l1v2~l2v4",
+    "l1v2~l2v5",
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "01819",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v2~l2v1"
    ]
   }
- ],
- "one_level_only": []
+ ]
 }
