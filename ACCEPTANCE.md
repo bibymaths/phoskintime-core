@@ -832,3 +832,7 @@ problem's nominal parameters.
   parameter's column that is not exactly 0 too. N6 leaves the structurally-zero columns out of the parameters the rows
   depend on. The result counts `structural_zero` and `fd_judged` columns and lists the structural ones by column index.
   Trajectory columns (N1), tolerances and everything else are unchanged.
+- 2026-12-28, B4, finite-difference protocol of the design-row columns (*provisional* until the owner confirms;
+  written before the full run): the first step in ln θ is `1e-3 max(|ln θ|, 1)` instead of
+  `1e-3 max(|ln θ|, 1e-3)`, which started at 1e-6 for θ near 1 (step noise above the agreement from the first
+  halving, found on a two-mechanism trial). Halvings, agreement, noise limit and the bound are unchanged.

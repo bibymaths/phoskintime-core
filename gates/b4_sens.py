@@ -87,7 +87,8 @@ def converged_column(f, theta: float, log: bool):
     """Central differences of f at theta with G2's halving rule: (column, status) where status is "converged",
     "noise" (the owner's FD-noise rule) or "not converged"."""
     x0 = math.log(theta) if log else theta
-    h = 1e-3 * max(abs(x0), 1e-3)
+    # in ln θ the step is relative already: |ln θ| near 0 (θ near 1) must not shrink it (amendment 2026-12-28)
+    h = 1e-3 * max(abs(x0), 1.0 if log else 1e-3)
     to = (lambda x: math.exp(x)) if log else (lambda x: x)
 
     def col(h):
