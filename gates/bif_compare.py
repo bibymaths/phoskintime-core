@@ -231,7 +231,13 @@ def compare(name, ref_case, core_out):
             worst = max(worst, pair["fraction"])
             pairs.append(pair)
     ok = rc == cc and all(p["fraction"] is not None and p["fraction"] <= 1.0 for p in pairs)
+    paired = [p["core"] for p in pairs if p["core"] is not None]
     why = []
+    for c in cp:  # reporting only: pkt-bif's points BifurcationKit has no partner for, against the printed values
+        if c["loc"] not in paired:
+            known = KNOWN.get(name, {}).get(c["kind"], [])
+            near = f", {min(dist(c['loc'], k) for k in known):.3e} from a published/closed-form value" if known else ""
+            why.append(f"{c['kind']}: pkt-bif has a point BifurcationKit does not, at {[round(x, 6) for x in c['loc']]}{near}")
     if rc != cc:
         why.append(f"numbers of special points differ: BifurcationKit {rc}, pkt-bif {cc}")
     for p in pairs:
