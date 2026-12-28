@@ -265,7 +265,8 @@ pub fn validate_with(text: &str, options: &Options, sbo: &Sbo) -> Vec<Issue> {
     };
     // The checks recurse over the math (as libSBML's do), so a deeply nested or very wide expression needs a deep
     // stack: such a document is checked on a thread whose stack fits its depth (sbmlteam/libsbml#522: libSBML
-    // overflows its stack and kills the process there). Beyond MAX_DEPTH it is refused.
+    // overflows its stack and kills the process there). Beyond MAX_DEPTH it is refused with 1008, an id libSBML
+    // (with expat) never logs.
     let depth = read::depth(&parsed.xml);
     if depth > MAX_DEPTH {
         return vec![Issue {

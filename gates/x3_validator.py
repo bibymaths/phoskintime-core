@@ -58,7 +58,11 @@ _PKG = "only for SBML Level 3 package namespaces or elements (documents with a p
 # sortReportedErrors removes every non-critical error, these included (seen on invented documents, tests/fixtures)
 _XML_FIRST = ("logged only after the critical XML error 1023 / 1006, which makes the reader remove every "
               "non-critical error (sortReportedErrors)")
-NOT_LOGGED_HERE = {99950: "only when a registered callback interrupts reading (the reference registers none)",
+NOT_LOGGED_HERE = {1008: "InvalidXMLConstruct: libSBML maps it only from expat's external-entity-handling, "
+                         "feature-requires-DTD and change-feature errors (ExpatParser.cpp), which need an external "
+                         "entity handler or XML_UseForeignDTD that ExpatHandler.cpp never sets (its LibXML front end "
+                         "is not built); the core logs it only when it refuses a document nested beyond its depth limit",
+                   99950: "only when a registered callback interrupts reading (the reference registers none)",
                    20109: _PKG, 99102: _PKG, 99109: _PKG, 99994: _PKG, 99995: _PKG,
                    99502: "logged as 10501 (libSBML's SBMLError renames it)",
                    99503: "logged as 10501 (libSBML's SBMLError renames it)",
