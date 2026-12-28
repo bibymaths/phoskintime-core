@@ -928,27 +928,26 @@
    "conversions": 10885,
    "documents": 10885,
    "verdicts": {
-    "equal": 10654,
-    "differing": 211,
+    "equal": 10665,
+    "differing": 200,
     "refused both": 16,
     "not run": 4
    },
    "equal_by": {
     "core model": 5788,
-    "canonical XML": 4289,
+    "canonical XML": 4300,
     "canonical XML after libSBML serialisation": 577
    },
    "differing_by_cause": {
     "libSBML writes 15 digits": 132,
     "differing (unconfirmed libSBML difference): libSBML does not rename references inside stoichiometryMath (SpeciesReference::getAllElements omits it; no upstream report)": 48,
-    "canonical XML differs": 15,
     "core refused: the document does not read without errors; libSBML converts what it could read": 8,
+    "canonical XML differs": 5,
     "the core's reader takes only libSBML's output": 2,
     "the source breaks layout rules; libSBML's reader drops what its package plugins cannot store, the core keeps the source's content": 2,
     "numbers differ in the last digits only (at most 4 ulp)": 1,
     "core models differ": 1,
-    "the source breaks comp/layout rules; libSBML's reader drops what its package plugins cannot store, the core keeps the source's content": 1,
-    "the source breaks comp rules; libSBML's reader drops what its package plugins cannot store, the core keeps the source's content": 1
+    "the source breaks comp/layout rules; libSBML's reader drops what its package plugins cannot store, the core keeps the source's content": 1
    },
    "refused_both_same_class": 16,
    "refused_both_by_class": {
@@ -958,7 +957,7 @@
     "libSBML failed (crash)": 4
    },
    "E_outputs_with_libsbml_errors": {
-    "core": 907,
+    "core": 897,
     "libsbml": 657,
     "of": 10857
    },
@@ -970,7 +969,6 @@
     "10307": 27,
     "1020702": 21,
     "2020303": 17,
-    "1020701": 16,
     "6020813": 16,
     "1510210": 16,
     "6010301": 15,
@@ -982,21 +980,20 @@
     "2010301": 9,
     "1021102": 9,
     "2020606": 8,
-    "2020208": 8
+    "2020208": 8,
+    "1020703": 8
    },
    "E_core_outputs_with_source_errors_libsbml_output_lacks": 308,
-   "E_core_outputs_with_errors_libsbml_output_lacks": 13,
+   "E_core_outputs_with_errors_libsbml_output_lacks": 3,
    "E_those_error_ids": {
-    "1020701": 10,
     "6020608": 3,
     "6021008": 1
    },
    "N": {
-    "pass": 8681,
+    "pass": 8683,
     "not run": 451,
     "core_pass_libsbml_fail": 43,
-    "both_fail": 18,
-    "libsbml_pass_core_fail": 2
+    "both_fail": 18
    },
    "N_both_fail_with_equal_outputs": 18,
    "N_not_run_by_cause": {
@@ -16010,66 +16007,6 @@
   ],
   "renameSIds E": [
    {
-    "doc": "suite:01390-l3v1",
-    "errors": [
-     1020701
-    ]
-   },
-   {
-    "doc": "suite:01390-l3v2",
-    "errors": [
-     1020701
-    ]
-   },
-   {
-    "doc": "suite:01391-l3v1",
-    "errors": [
-     1020701
-    ]
-   },
-   {
-    "doc": "suite:01391-l3v2",
-    "errors": [
-     1020701
-    ]
-   },
-   {
-    "doc": "suite:01392-l3v1",
-    "errors": [
-     1020701
-    ]
-   },
-   {
-    "doc": "suite:01392-l3v2",
-    "errors": [
-     1020701
-    ]
-   },
-   {
-    "doc": "suite:01393-l3v1",
-    "errors": [
-     1020701
-    ]
-   },
-   {
-    "doc": "suite:01393-l3v2",
-    "errors": [
-     1020701
-    ]
-   },
-   {
-    "doc": "suite:01394-l3v1",
-    "errors": [
-     1020701
-    ]
-   },
-   {
-    "doc": "suite:01394-l3v2",
-    "errors": [
-     1020701
-    ]
-   },
-   {
     "doc": "libsbml-layout:sbml/test/test-data/l2-with-render",
     "errors": [
      6020608
@@ -16719,46 +16656,6 @@
     "cause": "libSBML writes 15 digits"
    },
    {
-    "doc": "suite:01390-l3v1",
-    "cause": "canonical XML differs"
-   },
-   {
-    "doc": "suite:01390-l3v2",
-    "cause": "canonical XML differs"
-   },
-   {
-    "doc": "suite:01391-l3v1",
-    "cause": "canonical XML differs"
-   },
-   {
-    "doc": "suite:01391-l3v2",
-    "cause": "canonical XML differs"
-   },
-   {
-    "doc": "suite:01392-l3v1",
-    "cause": "canonical XML differs"
-   },
-   {
-    "doc": "suite:01392-l3v2",
-    "cause": "canonical XML differs"
-   },
-   {
-    "doc": "suite:01393-l3v1",
-    "cause": "canonical XML differs"
-   },
-   {
-    "doc": "suite:01393-l3v2",
-    "cause": "canonical XML differs"
-   },
-   {
-    "doc": "suite:01394-l3v1",
-    "cause": "canonical XML differs"
-   },
-   {
-    "doc": "suite:01394-l3v2",
-    "cause": "canonical XML differs"
-   },
-   {
     "doc": "suite:01481-l2v1",
     "cause": "differing (unconfirmed libSBML difference): libSBML does not rename references inside stoichiometryMath (SpeciesReference::getAllElements omits it; no upstream report)"
    },
@@ -16929,10 +16826,6 @@
    {
     "doc": "libsbml-comp:util/test/test-data/unknown25_flat_stay",
     "cause": "canonical XML differs"
-   },
-   {
-    "doc": "libsbml-comp:validator/test/test-data/general-constraints/1020703-fail-01-07",
-    "cause": "the source breaks comp rules; libSBML's reader drops what its package plugins cannot store, the core keeps the source's content"
    }
   ],
   "renameSIds N": [
@@ -17051,14 +16944,6 @@
    {
     "doc": "suite:01165-l3v2",
     "n": "both_fail"
-   },
-   {
-    "doc": "suite:01393-l3v1",
-    "n": "libsbml_pass_core_fail"
-   },
-   {
-    "doc": "suite:01393-l3v2",
-    "n": "libsbml_pass_core_fail"
    },
    {
     "doc": "suite:01471-l3v1",
