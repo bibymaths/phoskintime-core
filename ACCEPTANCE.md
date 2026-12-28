@@ -769,3 +769,19 @@ problem's nominal parameters.
     a mechanism without a plain constant to change is not run with the reason.
   - Cancel and progress: cancel before batch 0/1/middle/last raises `Cancelled` with no partial result (threads 1
     and 4, also `run_scenarios`); progress once per batch, strictly increasing, last = total; callbacks change no bits.
+- 2026-12-28, B4 trajectory sensitivities, design rows, bands (`Model.sensitivities`, `Model.design_rows`,
+  `delta_band`, `percentile_band`, `Problem.laplace_draws`), fixed before any B4 measurement; full text in
+  `docs/B4_ACCEPTANCE_PROPOSAL.md` at `3bebb9c` (accepted as written). Script `gates/b4_sens.py`, result
+  `gates/results/b4_sens.json`. Cases: the 25 G1 mechanisms at their start set, every estimated constant
+  (methylation_chain: the first 8 in id order, fixed now for run time and stated in the result), each without and
+  with one timed change at output index 7.
+  - N1/N2: trajectory and design-row columns (log parameters, fold change, log values) under G2's rule
+    `||J_core[:,j] - J_fd[:,j]||_2 <= 1e-5 max(||J_fd[:,j]||_2, 1e-12)` against converged central differences of
+    `Model.simulate` at rtol 1e-13 / atol 1e-16 (halving to 1e-7 agreement, owner's FD-noise rule); not converged = fail.
+  - E3: `sensitivities` values = `Model.simulate` bit for bit; `design_rows` values within 1e-12 rel of NumPy's.
+  - E4: without timed changes the existing derivative bits are unchanged (workspace tests, `Problem.jacobian`).
+  - N5: bands against PhosKinTime v0.7.4 `sim/bands.py` on the same inputs, levels 0.68/0.9/0.95, log and linear:
+    1e-6 rel, NaN at the same places.
+  - N6: `fisher_summary` scores against the current roadrunner central differences (h = 1e-4 and h/2, rtol 1e-12):
+    rank equal and each score within max(2 |S_h - S_{h/2}| score difference, 1e-6 rel).
+  - E7: `laplace_draws` same seed same bits for every thread count, bounded draws inside bounds, `tried >= n`.
