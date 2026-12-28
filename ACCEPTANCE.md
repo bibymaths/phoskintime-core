@@ -713,3 +713,19 @@ problem's nominal parameters.
   decisive; "no farther" beyond 0.01 of the bound) on the 301 models; the same timing grid (100/900 targets, weak
   and strong, 1 and 8 lanes, plus a 1060-state repeat) not slower than fixed_point beyond the spread where
   fixed_point succeeds. Then fixed_point and anderson are removed and G1 is rerun.
+- 2026-12-28, **bifurcation analysis (`pkt-bif`, generic core)**, owner decisions on `docs/BIFURCATION_DESIGN.md`:
+  own crate on the core's tapes, conservation reduction and faer; bifurcata-rs (MIT) a reading reference for phases
+  1-2 (porting decided at phase 3); BifurcationKit.jl ("bifurcation.jl") 0.5.6 pinned in a gates Julia environment
+  as the external reference; **models with events are allowed** (equilibria per event regime with trigger crossings
+  located as special points and the event assignments applied; periodic orbits through events as multi-segment
+  hybrid boundary-value problems); all phases 0-3 built now in parallel. Defaults chosen with the design's
+  "better mathematically, one method" rule (owner may change): exact nested tangents for every normal-form
+  coefficient (no finite differences); Floquet multipliers from the periodic Schur form; collocation only for
+  periodic orbits; the structural multistationarity pre-check (deficiency, injectivity) included in phase 2. Checks
+  fixed before code (design section 7.2): the analytic model suite with closed forms (special-point location 1e-8
+  relative to the parameter scale; normal-form coefficients 1e-6 relative with the same sign, after the convention
+  is fixed per coefficient; branch points on a closed-form curve 1e-8; cycle radius and period 1e-8 on the Hopf
+  normal form; Floquet multipliers 1e-8); against BifurcationKit 1e-6 relative on located points with both located
+  at their tightest setting, and equal kinds and number of special points; event models: trigger-crossing points
+  against closed forms at 1e-8 and hybrid cycles against an analytic piecewise-linear oscillator at 1e-8; every
+  check with a deliberately broken control that must fail.

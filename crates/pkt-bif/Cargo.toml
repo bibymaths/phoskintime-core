@@ -1,0 +1,14 @@
+[package]
+name = "pkt-bif"
+description = "Bifurcation analysis of ODE models: continuation, special points, normal forms, periodic orbits"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pkt-model = { path = "../pkt-model" }
+pkt-linalg = { path = "../pkt-linalg" }
+pkt-kernels = { path = "../pkt-kernels" }
+pkt-sim = { path = "../pkt-sim" }
+faer = { version = "0.24", default-features = false, features = ["std", "linalg"] }
