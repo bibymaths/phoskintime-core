@@ -339,10 +339,11 @@ def number(text: str, digits: int | None):
     return repr(float(f"{v:.{digits}g}") if digits else v)
 
 
-def canonical_xml(path: Path, digits: int | None = None):
+def canonical_xml(path: Path, digits: int | None = None, unit_defaults: bool = False):
     """The document as a comparable tree: namespaces resolved, prefixes dropped, attributes sorted, whitespace-only
     text dropped, text trimmed, comments dropped, a package element's unprefixed attributes in the package's namespace,
-    numbers (attribute values, text) compared as f64, MathML n-ary
+    numbers (attribute values, text) compared as f64, (``unit_defaults``: a Level 1 or 2 unit's default attributes
+    and MathML's cn type="real" dropped), MathML n-ary
     sums and products flattened (``<apply><plus/>a<apply><plus/>b c</apply></apply>`` as ``a + b + c``)."""
     from lxml import etree
 
@@ -367,6 +368,11 @@ def canonical_xml(path: Path, digits: int | None = None):
         pkg = "/level3/" in ns and not ns.endswith("/core")
         attrs = tuple(sorted(("{" + ns + "}" + k if pkg and not k.startswith("{") else k, number(v, digits))
                              for k, v in e.attrib.items()))
+        if unit_defaults and ("/sbml/level1" in ns or "/sbml/level2" in ns) and e.tag.endswith("}unit"):
+            defaults = {"exponent": 1.0, "scale": 0.0, "multiplier": 1.0, "offset": 0.0}
+            attrs = tuple((k, v) for k, v in attrs if k not in defaults or v != repr(defaults[k]))
+        if unit_defaults and e.tag == MATHML + "cn":
+            attrs = tuple((k, v) for k, v in attrs if (k, v) != ("type", "real"))
         return (e.tag, attrs, text, tuple(kids), tuple(t for t in tails if t))
 
     parser = etree.XMLParser(remove_comments=True, resolve_entities=False, huge_tree=True)
@@ -553,6 +559,10 @@ def verdict(job: dict, core: dict, lib: dict, work: Path, models: dict[str, dict
     z = work / "core" / f"{key}.lib.xml"
     if z.exists() and canonical_xml(z) == y:
         return {**out, "v": "equal", "by": "canonical XML after libSBML serialisation"}
+    core_path, lib_path = work / "core" / f"{key}.xml", work / "lib" / f"{key}.xml"
+    for digits, extra in ((None, ""), (15, " and libSBML writes 15 digits")):
+        if canonical_xml(core_path, digits, True) == canonical_xml(lib_path, digits, True):
+            return {**out, "v": "differing", "cause": "default attributes written or left out (Level 1/2 unit defaults, cn type real; same content)" + extra}
     return {**out, "v": "differing", "cause": unconfirmed(job, work, key) or invalid_source_kept(lib) or "canonical XML differs"}
 
 
@@ -585,6 +595,10 @@ def core_refused_cause(job: dict, core: dict, lib: dict) -> str | None:
     """Why the core refused a source libSBML converted, where the core's refusal names a rule."""
     if core.get("refusal") == "invalid output":
         new = sorted(set(lib.get("errors", [])) - set(lib.get("source_errors", [])))
+        if new and job["converter"] == "inferUnits":
+            return (f"the inferred units break rules {new} (the source's math is unit-inconsistent: the units one "
+                    "formula gives a parameter contradict another); libSBML writes the invalid document, the core "
+                    "refuses it (reproducer: Test Suite 00083 l2v1, parameter k1)")
         if new:
             return ("differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid "
                     f"document (errors {new} its source lacks); the core refuses it (reproducers: Test Suite 01419 "
@@ -594,6 +608,9 @@ def core_refused_cause(job: dict, core: dict, lib: dict) -> str | None:
         return None
     m = re.search(r": (\d+) \(", core.get("message", ""))
     rule = int(m[1]) if m else None
+    if rule == 10601:
+        return ("core refused: overdetermined (10601), found by the core's maximum matching where libSBML's matching "
+                "misses it (docs/UPSTREAM_SBML_ISSUES.md; reproducer: fixture validate/10601-fail-04-l3v2)")
     if rule == 99107:
         return ("core refused: the source requires a package the core cannot interpret (99107); libSBML converts "
                 "it anyway")
@@ -745,10 +762,45 @@ def zero_d_concentration(path: Path) -> bool:
     return False
 
 
+def hidden_global(path: str) -> bool:
+    """A global parameter without units that a kinetic law's local parameter hides: libSBML's inferUnits takes the
+    law's name for the global one."""
+    import libsbml
+
+    m = libsbml.readSBMLFromFile(path).getModel()
+    if m is None:
+        return False
+    open_ids = {p.getId() for p in m.getListOfParameters() if not p.isSetUnits()}
+    return any(p.getId() in open_ids for r in m.getListOfReactions() if r.isSetKineticLaw()
+               for p in r.getKineticLaw().getListOfParameters())
+
+
+LIBSBML_INCORRECT_INFER_HIDDEN = (
+    "differing: libSBML incorrect (unconfirmed unless reported upstream): inferUnits gives a global parameter units "
+    "from a kinetic law whose local parameter hides it; the core infers nothing from that law (reproducer: Test Suite "
+    "00565 l2v3, parameter k)")
+
+
+LIBSBML_INCORRECT_INFER_FRACTION = (
+    "differing: libSBML incorrect (unconfirmed unless reported upstream): inferUnits truncates a fractional exponent "
+    "to an integer in Level 2 (root(2, time) declared as second^0); the core leaves the parameter without units "
+    "(reproducer: Test Suite 00955 l2v4, parameter P29)")
+
+
+def zero_exponent(path: Path) -> int:
+    """Units with exponent 0 in a document."""
+    return len(re.findall(r'<unit\b[^>]*\sexponent="0"', path.read_text(errors="replace")))
+
+
 def unconfirmed(job: dict, work: Path, key: str) -> str | None:
     if job["converter"] in ("replaceReactions", "expandInitialAssignments") \
             and zero_d_concentration(work / "lib" / f"{key}.xml") and not zero_d_concentration(Path(job["path"])):
         return LIBSBML_INCORRECT_ZERO_D
+    if job["converter"] == "inferUnits" and hidden_global(job["path"]):
+        return LIBSBML_INCORRECT_INFER_HIDDEN
+    if job["converter"] == "inferUnits" \
+            and zero_exponent(work / "lib" / f"{key}.xml") > zero_exponent(Path(job["path"])):
+        return LIBSBML_INCORRECT_INFER_FRACTION
     if job["converter"] == "units" and amount_in_sized_compartment(job["path"]):
         return LIBSBML_INCORRECT_UNITS_AMOUNT
     if job["converter"] == "convert fbc v2 to fbc v1" and fbc_version(job["path"]) == 3:

@@ -893,6 +893,8 @@ pub fn infer_units(s: &mut Sbml, text: &str) -> Result<bool, Refused> {
         crate::validate::units::infer_parameter_units(d, |id, ud| {
             let existing = defs.iter().find(|(_, u)| identical(Some(u), Some(ud), lv)).map(|(k, _)| k.clone());
             let base = || match ud {
+                // a power of dimensionless without a factor is dimensionless
+                [u] if kind_name(u) == "dimensionless" && u.mult == 1.0 && u.scale == 0 && u.offset == 0.0 => Some("dimensionless".to_string()),
                 [u] if plain(u, lv) && valid_kind(kind_name(u), level, version).is_some() => Some(kind_name(u).to_string()),
                 _ => None,
             };
@@ -923,7 +925,23 @@ pub fn infer_units(s: &mut Sbml, text: &str) -> Result<bool, Refused> {
     if !new.is_empty() {
         let list = model.child_or_insert(&ns, "listOfUnitDefinitions", MODEL_ORDER);
         for (id, ud) in &new {
-            list.children.push(Node::El(ud_element(id, ud, &ns, level)));
+            let mut e = ud_element(id, ud, &ns, level);
+            if level == 2 {
+                // libSBML's layout of a new definition: defaults left out, Level 2 Version 1's offset written
+                e.walk_mut(&mut |u| {
+                    if u.is(&ns, "unit") {
+                        for (k, default) in [("scale", "0"), ("multiplier", "1")] {
+                            if u.attr(k) == Some(default) {
+                                u.remove_attr(k);
+                            }
+                        }
+                        if version == 1 {
+                            u.set_attr("offset", "0");
+                        }
+                    }
+                });
+            }
+            list.children.push(Node::El(e));
         }
     }
     if let Some(l) = model.child_mut(&ns, "listOfParameters") {
