@@ -836,6 +836,9 @@ COBRA_DEPARTURES = {
     "comp or layout refused by name": lambda cause: bool(re.fullmatch(
         r"core refused: libSBML writes the Level 3 (comp|layout) elements into the Level 2 document; "
         r"the core refuses by name \(flatten or strip the package first\)", cause)),
+    "core refuses where libSBML's output is invalid": lambda cause: bool(re.fullmatch(
+        r"differing: libSBML incorrect \(unconfirmed unless reported upstream\): libSBML writes an invalid document "
+        r"\(errors \[[0-9, ]+\] its source lacks\); the core refuses it \(reproducers: .*\)", cause)),
 }
 
 
@@ -856,25 +859,38 @@ def cobra_departure(job: dict, work: Path, key: str) -> str | None:
     if fbc_version(job["path"]) == 3 and "/fbc/version3" in lib.read_text(errors="replace") \
             and "/fbc/version" not in core.read_text(errors="replace"):
         return LIBSBML_INCORRECT_FBC3_LEFT
-    lost = bool(re.search(r'<parameter id="UPPER_BOUND" units="dimensionless"/>', lib.read_text(errors="replace")))
+    lost = False
 
-    def strip(t):
+    def same(t, c) -> bool:
+        """libSBML's element ``t`` against the core's ``c``, the departures apart."""
+        nonlocal lost
         tag, attrs, text, kids, tails = t
-        attrs = tuple(a for a in attrs if a[0] != "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}parseType")
-        if tag.endswith("}parameter") and ("id", "FLUX_VALUE") in attrs:
-            attrs = tuple(a for a in attrs if a[0] != "units")
-        if lost and tag.endswith("}parameter") and (("id", "LOWER_BOUND") in attrs or ("id", "UPPER_BOUND") in attrs):
-            attrs = tuple(a for a in attrs if a[0] != "value")
+        ctag, cattrs, ctext, ckids, ctails = c
+        parse_type = "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}parseType"
+        a, b = (dict(x for x in pairs if x[0] != parse_type) for pairs in (attrs, cattrs))
+        if tag.endswith("}parameter") and a.get("id") == "FLUX_VALUE":
+            a.pop("units", None)
+            b.pop("units", None)
+        # where libSBML is left at its defaults: LOWER_BOUND INF, UPPER_BOUND without a value
+        if tag.endswith("}parameter") and a != b and (
+                (a.get("id") == "LOWER_BOUND" and str(a.get("value")).lower() == "inf")
+                or (a.get("id") == "UPPER_BOUND" and "value" not in a)):
+            a.pop("value", None)
+            b.pop("value", None)
+            lost = True
         if tag.endswith("}species"):
-            kids = tuple(k for k in kids if not k[0].endswith("}notes"))
-        return (tag, attrs, text, tuple(strip(k) for k in kids), tails)
+            kids, ckids = (tuple(k for k in x if not k[0].endswith("}notes")) for x in (kids, ckids))
+        return (tag, a, text, tails) == (ctag, b, ctext, ctails) and len(kids) == len(ckids) \
+            and all(same(x, y) for x, y in zip(kids, ckids))
 
-    theirs = strip(canonical_xml(lib, 15, True))
+    theirs = canonical_xml(lib, 15, True)
     # or as libSBML writes the core's output (its rewriting of the model history annotation)
     rewritten = work / "core" / f"{key}.lib.xml"
-    if all(strip(canonical_xml(x, 15, True)) != theirs for x in (core, rewritten) if x.exists()):
-        return None
-    return LIBSBML_INCORRECT_FBC2_BOUNDS if lost else COBRA_FLUX_VALUE
+    for x in (core, rewritten):
+        lost = False
+        if x.exists() and same(theirs, canonical_xml(x, 15, True)):
+            return LIBSBML_INCORRECT_FBC2_BOUNDS if lost else COBRA_FLUX_VALUE
+    return None
 
 
 def layout_content(path: Path) -> collections.Counter:

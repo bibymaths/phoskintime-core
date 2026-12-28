@@ -818,6 +818,8 @@ problem's nominal parameters.
   - `FLUX_VALUE without units, species notes added to`: libSBML declares FLUX_VALUE dimensionless (every Level 2 law
     then breaks 10541) and writes over a species' notes.
   - `comp or layout refused by name`: libSBML writes the Level 3 comp or layout elements into the Level 2 document.
+  - `core refuses where libSBML's output is invalid` (added by the owner the same day): libSBML's conversion has
+    errors its source lacks, and the core refuses the document.
 - 2026-12-28, B4, **owner decision**: the design rows of checks N2, E3 and N6 come from the first 5 state selections
   whose value at t = 0 in the start set is positive (where the fold change to t = 0 is defined); tolerances
   unchanged. The run with the rows as first written is kept and recorded as superseded.

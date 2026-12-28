@@ -111,11 +111,31 @@ pub fn strip_package(s: &mut Sbml, p: &Properties) -> Result<bool, Refused> {
 /// libSBML reads an objective's fluxes from `listOfFluxes` or `listOfFluxObjectives` and writes
 /// `listOfFluxObjectives` (every fbc version): the converters write that name.
 pub(super) fn flux_objectives_name(m: &mut Element, uri: &str) {
+    merge_fbc_lists(m, uri);
     if let Some(objs) = m.child_mut(uri, "listOfObjectives") {
         for o in objs.elements_mut().filter(|o| o.is(uri, "objective")) {
             for l in o.elements_mut().filter(|l| l.is(uri, "listOfFluxes")) {
                 l.name = "listOfFluxObjectives".into();
             }
+        }
+    }
+}
+
+/// Gives a model one list of each kind: a document with several (fbc rule 2020201) has them read into one, as
+/// libSBML does; reading only the first would lose the others' content without saying so.
+pub(super) fn merge_fbc_lists(m: &mut Element, uri: &str) {
+    for name in FBC_ORDER {
+        let mut extra = vec![];
+        let mut seen = false;
+        m.children.retain_mut(|c| match c {
+            Node::El(e) if e.is(uri, name) && std::mem::replace(&mut seen, true) => {
+                extra.append(&mut e.children);
+                false
+            }
+            _ => true,
+        });
+        if let Some(first) = m.child_mut(uri, name) {
+            first.children.append(&mut extra);
         }
     }
 }
@@ -469,6 +489,7 @@ pub fn fbc_v1_to_v2(s: &mut Sbml, p: &Properties) -> Result<bool, Refused> {
     let strict = p.flag("strict", true);
     let core = s.core.clone();
     let m = s.model_mut().expect("model");
+    merge_fbc_lists(m, &uri);
     let reactions: Vec<(String, bool)> = super::doc::items(m, &core, "listOfReactions", "reaction")
         .iter()
         .map(|r| (r.attr("id").unwrap_or("").to_string(), r.attr("reversible").map(str::trim) != Some("false")))

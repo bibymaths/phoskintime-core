@@ -766,3 +766,28 @@ fn flatten_comp_prefixes_replaces_converts_and_deletes() {
     let flat: String = out.split_whitespace().collect();
     assert!(flat.contains("<divide/><cntype=\"integer\">1</cn><ci>tc</ci>") && flat.contains("<ci>a__k</ci><ci>Y</ci>"), "{out}");
 }
+
+/// Two `listOfFluxBounds` in one model (fbc rule 2020201): both are read, so no bound is lost.
+#[test]
+fn a_second_list_of_flux_bounds_is_read_too() {
+    let text = format!(
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" xmlns:fbc="{FBC1}" level="3" version="1" fbc:required="false">
+  <model>
+    <listOfCompartments><compartment id="c" constant="true" size="1"/></listOfCompartments>
+    <listOfSpecies><species id="A" compartment="c" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/></listOfSpecies>
+    <listOfReactions>
+      <reaction id="R1" reversible="false" fast="false"><listOfReactants><speciesReference species="A" constant="true" stoichiometry="1"/></listOfReactants></reaction>
+      <reaction id="R2" reversible="false" fast="false"><listOfProducts><speciesReference species="A" constant="true" stoichiometry="1"/></listOfProducts></reaction>
+    </listOfReactions>
+    <fbc:listOfFluxBounds><fbc:fluxBound fbc:reaction="R1" fbc:operation="lessEqual" fbc:value="10"/></fbc:listOfFluxBounds>
+    <fbc:listOfFluxBounds><fbc:fluxBound fbc:reaction="R2" fbc:operation="lessEqual" fbc:value="23"/></fbc:listOfFluxBounds>
+  </model>
+</sbml>"#
+    );
+    let cobra = ok(&text, "convert fbc to cobra", r#"{"convert fbc to cobra": "true"}"#);
+    for bound in [r#"id="UPPER_BOUND" value="10""#, r#"id="UPPER_BOUND" value="23""#] {
+        assert!(cobra.contains(bound), "{bound}\n{cobra}");
+    }
+    let v2 = ok(&text, "convert fbc v1 to fbc v2", r#"{"convert fbc v1 to fbc v2": "true"}"#);
+    assert!(v2.contains("fb_R1_lessEqual") && v2.contains("fb_R2_lessEqual"), "{v2}");
+}
