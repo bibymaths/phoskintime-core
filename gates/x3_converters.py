@@ -826,6 +826,22 @@ def cobra_departure(job: dict, work: Path, key: str) -> str | None:
     return COBRA_FLUX_VALUE if strip(canonical_xml(core, None, True)) == strip(canonical_xml(lib, None, True)) else None
 
 
+def layout_content(path: Path) -> collections.Counter:
+    """The elements under a document's listOfLayouts: (name, attributes without namespaces, numbers as f64),
+    annotation wrappers and empty lists left out."""
+    from lxml import etree
+
+    out = collections.Counter()
+    root = etree.parse(str(path), etree.XMLParser(remove_comments=True, huge_tree=True)).getroot()
+    for top in root.iter("{*}listOfLayouts"):
+        for e in top.iter(tag=etree.Element):
+            name = etree.QName(e).localname
+            if name != "annotation" and not (name.startswith("listOf") and not len(e) and not e.attrib):
+                attrs = tuple(sorted((k.split("}")[-1], number(v, None)) for k, v in e.attrib.items()))
+                out[(name, attrs, (e.text or "").strip())] += 1
+    return out
+
+
 def unconfirmed(job: dict, work: Path, key: str) -> str | None:
     if job["converter"] in ("replaceReactions", "expandInitialAssignments") \
             and zero_d_concentration(work / "lib" / f"{key}.xml") and not zero_d_concentration(Path(job["path"])):
@@ -836,6 +852,11 @@ def unconfirmed(job: dict, work: Path, key: str) -> str | None:
                 "core declares the units the math gives (reproducer: Test Suite 00051 l1v2)")
     if job["converter"] == "inferUnits" and hidden_global(job["path"]):
         return LIBSBML_INCORRECT_INFER_HIDDEN
+    if job["converter"] == "convert layout":
+        kept = layout_content(work / "core" / f"{key}.xml") == layout_content(Path(job["path"]))
+        return ("differing (unconfirmed libSBML difference): the core keeps the source's layout and render content "
+                "unchanged; libSBML rewrites it (defaults added or left out, attributes and elements dropped or "
+                "reordered) (reproducer: libsbml render test-data/general-constraints/1320303-pass-00-01)") if kept else None
     if job["converter"] == "convert fbc to cobra":
         return cobra_departure(job, work, key)
     if job["converter"] == "inferUnits" \

@@ -85,6 +85,19 @@ fn species_references(m: &mut Element, core: &str, mut f: impl FnMut(&mut Elemen
     }
 }
 
+/// Removes empty lists (Level 3's packages refuse them; libSBML leaves them out) and refuses a render curve written
+/// with `curveSegment`s, which render does not have (libSBML rewrites it as curve elements).
+fn level3_shape(e: &mut Element) -> Result<(), Refused> {
+    if e.name == "curve" && e.ns.as_deref() == Some(RENDER2) && e.elements().any(|c| c.name == "listOfCurveSegments") {
+        return Err(refuse(Refusal::Unsupported, "convert layout: a render curve written with curveSegments, which render does not have"));
+    }
+    e.remove_children(|c| c.name.starts_with("listOf") && c.elements().next().is_none() && c.attrs.is_empty());
+    for c in e.elements_mut() {
+        level3_shape(c)?;
+    }
+    Ok(())
+}
+
 /// Level 2's annotations to the Level 3 packages.
 fn to_packages(s: &mut Sbml) -> Result<bool, Refused> {
     let core = s.core.clone();
@@ -117,6 +130,7 @@ fn to_packages(s: &mut Sbml) -> Result<bool, Refused> {
     }
     // render's attributes on layout elements (objectRole) count as well
     list.walk(&mut |e| render |= e.attrs.iter().any(|a| a.ns.as_deref() == Some(RENDER2)));
+    level3_shape(&mut list)?;
     rename(&mut list, [LAYOUT2, RENDER2], [LAYOUT3, RENDER3]);
     declare(&mut list, "layout", LAYOUT3);
     s.model_mut().expect("model").children.push(Node::El(list));
