@@ -242,7 +242,8 @@ fn referenced(inst: &Instance, r: &Element, depth: usize) -> Result<(u32, u32), 
     } else {
         return Err(failed(format!("a {} that names nothing", r.name)));
     };
-    if let Some(nested) = r.elements().find(|e| e.name == "sBaseRef") {
+    // libSBML reads the spelling `sbaseRef` too
+    if let Some(nested) = r.elements().find(|e| e.name == "sBaseRef" || e.name == "sbaseRef") {
         let sub = inst.subs.iter().find(|s| s.1 == target).ok_or_else(|| failed("an sBaseRef under a reference that is not to a submodel"))?;
         (target, direct) = referenced(&sub.2, nested, depth + 1)?;
     }
@@ -769,9 +770,17 @@ fn replacements(flat: &mut Flattener, inst: &mut Instance, refs: &References, re
         let t = find_mut(&mut model.model, &|e| uid(e) == target).expect("held");
         for (name, value) in [("id", id), ("metaid", metaid)] {
             if let Some(v) = value {
-                match t.attrs.iter_mut().find(|a| a.name == name) {
-                    Some(a) => a.value = v,
-                    None => t.set_attr(name, &v),
+                let old = match t.attrs.iter_mut().find(|a| a.name == name) {
+                    Some(a) => Some(std::mem::replace(&mut a.value, v.clone())),
+                    None => {
+                        t.set_attr(name, &v);
+                        None
+                    }
+                };
+                if let Some(old) = old.filter(|_| name == "metaid") {
+                    for c in t.elements_mut().filter(|c| c.name == "annotation") {
+                        rename_about(c, &old, &v);
+                    }
                 }
             }
         }
@@ -783,7 +792,8 @@ fn replacements(flat: &mut Flattener, inst: &mut Instance, refs: &References, re
 /// What the submodels' deletions name.
 fn deletions(inst: &Instance, refs: &References, remove: &mut HashSet<u32>) {
     walk_sbml(&inst.model, &mut |e| {
-        if e.name == "deletion" {
+        // a deletion that an outer one deletes is not performed
+        if e.name == "deletion" && !remove.contains(&uid(e)) {
             remove.extend(refs.target.get(&uid(e)));
         }
     });
@@ -945,6 +955,12 @@ pub fn flatten(s: &mut Sbml, text: &str, p: &Properties) -> Result<bool, Refused
         }
     }
     let core = flat.core.clone();
+    // as libSBML, fbc version 2's strict is required
+    if let Some(fbc) = flat.packages.keys().find(|u| package_name(u) == Some("fbc") && u.ends_with("/version2")) {
+        if model.attr_ns(fbc, "strict").is_none() && root.decls.iter().any(|d| d.1 == *fbc) {
+            model.set_attr_ns(fbc, &flat.packages[fbc].0, "strict", "false");
+        }
+    }
     // Level 3 Version 2 has no `fast`
     if s.l3v2() {
         if let Some(l) = model.child_mut(&core, "listOfReactions") {

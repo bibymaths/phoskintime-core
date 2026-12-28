@@ -880,6 +880,14 @@ def unconfirmed(job: dict, work: Path, key: str) -> str | None:
                 "core declares the units the math gives (reproducer: Test Suite 00051 l1v2)")
     if job["converter"] == "inferUnits" and hidden_global(job["path"]):
         return LIBSBML_INCORRECT_INFER_HIDDEN
+    if job["converter"] == "flatten comp":
+        core_text = (work / "core" / f"{key}.xml").read_text(errors="replace")
+        lib_text = (work / "lib" / f"{key}.xml").read_text(errors="replace")
+        for uri, name in re.findall(r'xmlns:\w+="(http://www\.sbml\.org/sbml/level3/version\d/(\w+)/version\d)"', core_text):
+            if name not in PACKAGE_OF_ERROR.values() and uri not in lib_text:
+                return ("core keeps the content of a package libSBML does not know, which is not required; libSBML "
+                        "strips it from the flattened model")
+        return None
     if job["converter"] == "convert layout":
         kept = layout_content(work / "core" / f"{key}.xml") == layout_content(Path(job["path"]))
         return ("differing (unconfirmed libSBML difference): the core keeps the source's layout and render content "
