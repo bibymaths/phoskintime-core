@@ -223,7 +223,9 @@ def sbmlsim_scan(job: Job, states: list, variant: str):
     sim = Simulator(n_workers=8)
     sim.set_integrator_settings(**REF_TOLERANCES)
     model = str(job.dir / "draws" / "start" / "model.xml")
-    base = dict(job.base)
+    # the constants that are no draw column keep the model's values: none is set (sbmlsim's preinit value of a
+    # constant would replace its initial assignment, the core's constants never do)
+    base = {}
 
     def simulation(changes, pre):
         return Simulation(end=t[-1], start=0.0, times=t, preinit_changes=pre or None,
@@ -259,10 +261,10 @@ def part_n(job: Job) -> dict:
         tol = dict(rtol=REF_TOLERANCES["relative_tolerance"], atol=REF_TOLERANCES["absolute_tolerance"])
         if variant == "a":
             cols = [i for i, k in enumerate(job.names) if k != job.changed]
-            r = job.model.scan(job.samples[:, cols], [job.names[i] for i in cols], job.times, constants=job.base,
-                               selections=job.selections, lanes=4, threads=8, **tol, **kw)
         else:
-            r = job.scan(lanes=4, threads=8, **tol, **kw)
+            cols = list(range(len(job.names)))
+        r = job.model.scan(job.samples[:, cols], [job.names[i] for i in cols], job.times,
+                           selections=job.selections, lanes=4, threads=8, **tol, **kw)
         core = r["values"][:, :, [job.selections.index(s) for s in states]]
         passed = failed_one = failed_both = 0
         worst = 0.0
@@ -359,7 +361,11 @@ def main() -> int:
                 "jit": _core.jit_enabled()})
     rec["superseded"] = ("2026-12-28 one-model trial of part n (dirichlet_tf_weights, before the owner decision: the "
                          "changed constant was also a draw column in (a)): fail, worst fraction 6.71e6; superseded "
-                         "by the protocol with the changed constant out of (a)'s draw columns")
+                         "by the protocol with the changed constant out of (a)'s draw columns. A first full run of part n (4 mechanisms "
+                         "done, 2 failing at worst 9.99e5) set the constants that are no draw column on both sides; "
+                         "sbmlsim's preinit value replaces a constant's initial assignment, the core's never does "
+                         "(activator_repressor, _n2: 16 such constants); stopped, superseded by the harness that "
+                         "sets none (the proposal: the others keep the model's values)")
     rec.setdefault("parts", {})
     rec.setdefault("commands", {})
     t0 = time.time()
