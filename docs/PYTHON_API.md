@@ -391,6 +391,30 @@ The states at `t0` before any integration: initial values and initial assignment
 
 Defined in `crates/pkt-py/src/model.rs`.
 
+#### `Model.steady_state`
+
+```rust
+fn steady_state<'py>(&self, py: Python<'py>, t0: f64, guess: Option<Real1>, constants: Option<Values>, tol: f64, max_time: Option<f64>, wall_time: Option<f64>, cancel: Option<Py<PyAny>>) -> PyResult<Bound<'py, PyDict>>
+```
+
+Python signature: `(t0, guess=None, *, constants=None, tol=1e-8, max_time=None, wall_time=None, cancel=None)`
+
+The rest state under the model held at `t0`, from `guess` (default: the initial values and initial assignments). Returns a dict: `y` (None unless accepted), `accepted`, `status` (`converged`, `max_time`, `wall_time`, `failed`), `max_abs_rate`, `min_state`, `max_real_eigenvalue`, `stability_checked`, `rounding_floor`, `reason`, `wall_time_s`, `tolerance`, `time_reached`, `steps`, `conservation_laws`. `max_time` limits the search's accepted pseudo-time (not a simulated time), `wall_time` its seconds; `cancel()` returning true raises `Cancelled`.
+
+Defined in `crates/pkt-py/src/model.rs`.
+
+#### `Model.rest_report`
+
+```rust
+fn rest_report<'py>(&self, py: Python<'py>, t: f64, y: Real1, constants: Option<Values>) -> PyResult<Bound<'py, PyDict>>
+```
+
+Python signature: `(t, y, *, constants=None)`
+
+How close `y` is to rest at `t`: `max_abs_rate`, `min_state`, `max_real_eigenvalue` (conservation-reduced; None where not computed) and `eigenvalues` (which system, or why skipped). Initial assignments that set constants are evaluated from `y`.
+
+Defined in `crates/pkt-py/src/model.rs`.
+
 #### `Problem`
 
 A loaded estimation problem (`phoskintime-core-problem/1`): the compiled model, the parameter table, the experiments and the measurements.

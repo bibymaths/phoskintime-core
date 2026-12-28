@@ -157,7 +157,7 @@ impl Compiled {
             .ok_or_else(|| CoreError::Input("the model has no steady_state start".into()))?;
         let mut w = self.take_work::<W>();
         self.start(&mut w, consts, t0)?;
-        let info = self.rest_state_settled(&mut w, spec.t_hold, spec.tol, t0, settle);
+        let info = self.rest_state_settled(&mut w, spec.t_hold, spec.tol, t0, settle, &mut crate::steady::Budget::none());
         Ok((self.state_regs.iter().map(|&r| w.r[r as usize]).collect(), info))
     }
 
