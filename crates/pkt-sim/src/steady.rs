@@ -51,7 +51,7 @@
 //! assignments. `rest_settle` ([`RestSettle`], ACCEPTANCE.md 2026-12-27) changes only where a round starts from;
 //! the rounds, the settling rule and the acceptance are the same. `anderson`: Anderson acceleration (memory
 //! `ANDERSON_MEMORY`) of the map from a round's start to its rest state. `newton`: damped Newton on
-//! f(y; c(y)) = 0 from the last rest state (`rest_newton`; matrix J_y + J_c dc/dy), then a round from its result.
+//! f(y; c(y)) = 0 from the last rest state (`rest_newton`; matrix J_y + J_c dc/dy, its low-rank part by GMRES without forming it), then a round from its result.
 //! A start that gives no rest state the acceptance would take, or a larger change than the round before, is replaced by the plain step
 //! (`next_start`). Where the combined system has several roots, `newton` and `anderson` can reach another one than
 //! the fixed point (a root the fixed point moves away from); it passes the same acceptance.
@@ -814,7 +814,7 @@ impl Compiled {
     ) -> Vec<[f64; W]> {
         let debug = std::env::var_os("PKTCORE_DEBUG_STEADY").is_some();
         let mut y = g.to_vec();
-        let (mut d, ok) = self.rest_newton_at(w, &y, t_hold, t0);
+        let (mut d, ok) = self.rest_newton_at(w, &y, t_hold, t0, tol);
         let norm = |d: &[[f64; W]], y: &[[f64; W]], q: usize| {
             d.iter().zip(y).fold(0.0f64, |m, (d, y)| {
                 let v = d[q].abs() / (1.0 + y[q].abs());
@@ -843,7 +843,7 @@ impl Compiled {
                 .zip(&d)
                 .map(|(y, d)| std::array::from_fn(|q| if done[q] { y[q] } else { y[q] + lambda[q] * d[q] }))
                 .collect();
-            let (dz, okz) = self.rest_newton_at(w, &z, t_hold, t0);
+            let (dz, okz) = self.rest_newton_at(w, &z, t_hold, t0, tol);
             for q in 0..W {
                 if done[q] {
                     continue;
@@ -865,7 +865,7 @@ impl Compiled {
     }
 
     /// `rest_newton_step` at `y`, the initial assignments evaluated from it.
-    fn rest_newton_at<const W: usize>(&self, w: &mut Work<W>, y: &[[f64; W]], t_hold: f64, t0: f64) -> (Vec<[f64; W]>, [bool; W]) {
+    fn rest_newton_at<const W: usize>(&self, w: &mut Work<W>, y: &[[f64; W]], t_hold: f64, t0: f64, tol: f64) -> (Vec<[f64; W]>, [bool; W]) {
         for (i, &reg) in self.state_regs.iter().enumerate() {
             w.r[reg as usize] = y[i];
         }
@@ -875,7 +875,7 @@ impl Compiled {
         lanes::run::<W>(&self.const_tape, &mut w.r);
         w.r[0] = [t_hold; W];
         let f = self.rates_frozen(w);
-        let out = self.rest_newton_step(w, t0, t_hold, y, &f);
+        let out = self.rest_newton_step(w, t0, t_hold, y, &f, tol);
         w.r[0] = t_save;
         self.refresh(w);
         out
