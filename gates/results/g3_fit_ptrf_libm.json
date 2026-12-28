@@ -1,0 +1,82 @@
+{
+ "gate": "G3 fits with --optimizer ptrf (ptrf is the fit default: the same code path as the default rerun)",
+ "optimizer": "ptrf (pkt-trf, structure Auto)",
+ "core_commit": "ad033e2 (develop, libm merge 8dffbd0 included)",
+ "core_binary_sha256": "744790b8cb38a169d5af833f851c2b984ae29eef47c90e3173812e08d9cefd55",
+ "command": "runs/g3_libm.sh: PKTCORE_FIT=runs/pktcore-fit-ad033e2 PKTCORE_FIT_ARGS='--optimizer ptrf' G23_SKIP_JAC=1 G23_WORK=runs/g3ptrf_libm/<name> gates/g23_dataset.sh <baselines>/<name>-v0.7.4 <name> 16",
+ "status": "fail",
+ "fits_identical_to_default_rerun": true,
+ "fit_seconds_summed_per_start": {
+  "tgfb_net_small_k1s10": 9.0,
+  "tgfb_net_small_k1s10_sequential": 8.3,
+  "tgfb_net_small_k1s10_combinatorial": 8.1,
+  "tgfb_net_small_k1s10_saturation": 6.9,
+  "tgfb_net_small_k1": 23.5,
+  "tgfb_net_small_k1_sequential": 52.5,
+  "tgfb_net_small_k1_combinatorial": 28.0,
+  "tgfb_net_small_k1_saturation": 252.2
+ },
+ "not_a_timing_claim": "shared host (load 20-31), two data sets at a time, 16 threads each",
+ "failing": {
+  "tgfb_net_small_k1_combinatorial": {
+   "starts_reaching_best": [
+    3,
+    7,
+    10,
+    17,
+    18,
+    19
+   ]
+  }
+ },
+ "summary": {
+  "tgfb_net_small_k1s10": {
+   "status": "pass",
+   "best_rel": -7.542775237734389e-08,
+   "rate_core": 1.0,
+   "rate_ref": 0.9
+  },
+  "tgfb_net_small_k1s10_sequential": {
+   "status": "pass",
+   "best_rel": -7.542775237734389e-08,
+   "rate_core": 1.0,
+   "rate_ref": 0.9
+  },
+  "tgfb_net_small_k1s10_combinatorial": {
+   "status": "pass",
+   "best_rel": -7.658687295464262e-08,
+   "rate_core": 1.0,
+   "rate_ref": 0.85
+  },
+  "tgfb_net_small_k1s10_saturation": {
+   "status": "pass",
+   "best_rel": -4.419501824504124e-07,
+   "rate_core": 1.0,
+   "rate_ref": 0.15
+  },
+  "tgfb_net_small_k1": {
+   "status": "pass",
+   "best_rel": -5.896307497810227e-08,
+   "rate_core": 0.45,
+   "rate_ref": 0.35
+  },
+  "tgfb_net_small_k1_sequential": {
+   "status": "pass",
+   "best_rel": -4.327790559255362e-08,
+   "rate_core": 0.3,
+   "rate_ref": 0.25
+  },
+  "tgfb_net_small_k1_combinatorial": {
+   "status": "fail",
+   "best_rel": -7.872829099753176e-08,
+   "rate_core": 0.3,
+   "rate_ref": 0.35
+  },
+  "tgfb_net_small_k1_saturation": {
+   "status": "pass",
+   "best_rel": -9.66869737717424e-07,
+   "rate_core": 0.9,
+   "rate_ref": 0.1
+  }
+ }
+}
