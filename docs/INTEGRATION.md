@@ -67,10 +67,10 @@ PhosKinTime change would do. The call sites come from reading PhosKinTime v0.7.4
     `simulate(x, selections=, times=, experiments=)`, `fit(starts, threads=, optimizer=, ptrf_structure=,
     ptrf_secant=, ptrf_tr_solver=, ftol=, xtol=, gtol=, max_nfev=, max_iter=)`, `fit_start(x0, held=)`, `laplace(x, rank_tolerance=, noise="exact")`,
     `posterior_json(x, covariance=, noise="exact")` (`covariance`: the document of a covariance given in place of the
-    core's own), `log_density(xs, value="nll", bounds=True, threads=0, lanes=0, step_control="per_lane",
+    core's own), `log_density(xs, value="nll", bounds=True, threads=0, lanes=0, step_control="shared",
     progress=None, cancel=None, rtol=, atol=, method=, max_steps=, newton_tol=)` (B7: rows of xs in batches of
-    lanes on threads; each value equals `-evaluate(x)["nll"]` of its row alone, bit for bit, for every thread count
-    and lane width; `-inf` where a row fails, is outside the bounds or not finite). `evaluate` also returns `sigma`.
+    lanes on threads; with `step_control="per_lane"` each value equals `-evaluate(x)["nll"]` of its row alone, bit
+    for bit, for every thread count and lane width, with `"shared"` it depends on its batch; `-inf` where a row fails, is outside the bounds or not finite). `evaluate` also returns `sigma`.
     `phoskintime_core.posterior.LogDensity(problem, **options)` is the sampler's callable (a row: a float; rows: an
     array, zeus `vectorize=True`; pickles).
   - An experiment is a (condition, pre-equilibration condition) pair; a measurement naming no condition is in the
