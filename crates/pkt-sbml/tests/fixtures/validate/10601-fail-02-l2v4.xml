@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Invented test document for the core's validator (Level 2 Version 4): two algebraic rules and an assignment rule
+     for two variables; more equations than variables (10601). -->
+<sbml xmlns="http://www.sbml.org/sbml/level2/version4" level="2" version="4">
+  <model id="m">
+    <listOfCompartments>
+      <compartment id="cell" size="1"/>
+    </listOfCompartments>
+    <listOfParameters>
+      <parameter id="x" value="1" units="dimensionless" constant="false"/>
+      <parameter id="y" value="1" units="dimensionless" constant="false"/>
+    </listOfParameters>
+    <listOfRules>
+      <algebraicRule><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><minus/><ci> x </ci><ci> y </ci></apply></math></algebraicRule>
+      <algebraicRule><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><plus/><ci> x </ci><ci> y </ci></apply></math></algebraicRule>
+      <assignmentRule variable="y"><math xmlns="http://www.w3.org/1998/Math/MathML"><cn> 2 </cn></math></assignmentRule>
+    </listOfRules>
+  </model>
+</sbml>

@@ -17,6 +17,7 @@
 //! whose module docs state how v2 is read and what is refused).
 
 pub mod json;
+pub mod validate;
 pub mod write;
 
 mod expr;

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Invented test document for the core's validator (Level 2 Version 4, identifier checks off): parameter p has no
+     value; its first rule is a rate rule, so the assignment rule listed after it does not count as setting it
+     (80702, as libSBML looks the rule up). -->
+<sbml xmlns="http://www.sbml.org/sbml/level2/version4" level="2" version="4">
+  <model id="m">
+    <listOfParameters>
+      <parameter id="p" units="dimensionless" constant="false"/>
+    </listOfParameters>
+    <listOfRules>
+      <rateRule variable="p"><math xmlns="http://www.w3.org/1998/Math/MathML"><cn> 0 </cn></math></rateRule>
+      <assignmentRule variable="p"><math xmlns="http://www.w3.org/1998/Math/MathML"><cn> 1 </cn></math></assignmentRule>
+    </listOfRules>
+  </model>
+</sbml>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Invented test document for the core's validator (XML entities). -->
+<!DOCTYPE sbml [<!ENTITY a0 "aaaaaaaaaa">]>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <model id="m" name="&a0;" substanceUnits="mole" timeUnits="second" volumeUnits="litre" extentUnits="mole">
+    <listOfParameters><parameter id="k" value="1" units="mole" constant="true"/></listOfParameters>
+  </model>
+</sbml>
