@@ -1,7 +1,7 @@
 //! The core in WebAssembly: [`instantiate`] a `phoskintime-core-model/1` document and run requests on the
 //! [`Engine`]. Built for `wasm32-unknown-unknown` with wasm-bindgen (`build.sh`), in two builds: `simd128`
-//! (pkt-kernels' f64x2 kernels serve 2 lanes) and scalar. The logic is in [`engine`], plain Rust that also builds
-//! and is tested natively.
+//! (pkt-kernels' f64x2 kernels serve 2 lanes; with the feature `simd128-wide` also 4 and 8) and scalar. The logic is in [`engine`], plain Rust that also
+//! builds and is tested natively.
 
 pub mod engine;
 

@@ -34,6 +34,7 @@ import subprocess
 import sys
 import tarfile
 import time
+import tomllib
 import unicodedata
 import zipfile
 from pathlib import Path
@@ -518,14 +519,26 @@ def main() -> None:
         built[backend] = {**covering_documents(d, refs), "compilable": compilable_document(d, refs),
                           **error_documents(d),
                           **{f"random{i}": random_document(d, rng) for i in range(args.documents)}}
-    compared, unequal, errors = 0, [], {}
+    compared, unequal, errors, preceded, excused = 0, [], {}, 0, []
     for name, document in built["ref"].items():
         a, b = outputs("ref", document), outputs("core", built["core"][name])
         for key in a:
             left, right = a[key], b[key]
-            compared += len(left) if isinstance(a[key], list) else 1
-            if left != right:
-                unequal.append(f"{name}:{key}")
+            compared += len(left) if isinstance(left, list) else 1
+            if not key.endswith("_after_render"):
+                if left != right:
+                    unequal.append(f"{name}:{key}")
+                continue
+            # one renderer: its render() and then every block(); what follows a raised error is listed, not judged
+            raised = a[key.removesuffix("_block_after_render")][0] != "ok"
+            for i, (x, y) in enumerate(zip(left, right, strict=True)):
+                if raised:
+                    preceded += 1
+                    if x != y:
+                        excused.append(f"{name}:{key}[{i}]")
+                elif x != y:
+                    unequal.append(f"{name}:{key}[{i}]")
+                raised = raised or x[0] != "ok" or y[0] != "ok"
         if name in error_documents(build_modules("ref")[0]):
             errors[name] = a["typst"][0]
     made = [construction_errors(build_modules(s)[0]) for s in ("ref", "core")]
@@ -536,16 +549,23 @@ def main() -> None:
     result["invented_documents"] = {"documents": len(built["ref"]), "seeded_random": args.documents,
                                     "outputs_compared": compared, "unequal": unequal[:40],
                                     "unequal_count": len(unequal), "errors": errors,
+                                    "preceded_by_an_error": {"outputs": preceded, "differing": excused},
                                     "status": "pass" if not unequal else "fail"}
     print("scalar values", flush=True)
     scalars = scalar_values()
     bad = {k: v for k, v in scalars.items() if k != "code_points" and v}
+    # assignment is never withdrawn: assigned in the reference's Unicode means assigned in the core's newer one too
     assigned = {k: sum(unicodedata.category(chr(int(x[2:], 16))) != "Cn" for x in v) for k, v in bad.items()}
+    lock = tomllib.loads((ROOT / "crates" / "pkt-py" / "Cargo.lock").read_text(encoding="utf-8"))
+    crates = {p["name"]: p["version"] for p in lock["package"]
+              if p["name"] in ("unicode-normalization", "unicode-ident")}
     result["unicode"] = {"code_points": scalars["code_points"],
                          "unequal": {k: {"count": len(v), "assigned_in_reference": assigned[k], "first": v[:20]}
                                      for k, v in bad.items()},
                          "reference_unicode": unicodedata.unidata_version,
-                         "status": "pass" if not bad else "fail"}
+                         "core_crates": crates,
+                         "judged": "code points assigned in the reference's Unicode (and so in the core's)",
+                         "status": "fail" if any(assigned.values()) else "pass"}
 
     # 3. pdflatex and the PDFs
     invented = WORK / "invented"
@@ -616,15 +636,14 @@ def main() -> None:
     result["module"] = {"bytes": lib.stat().st_size, "sha256": hashlib.sha256(lib.read_bytes()).hexdigest()}
     result["differences"] = differences[:60]
     causes = {}
-    if any(x.startswith("duplicate") and x.endswith("_after_render") for x in differences):
-        causes["duplicate*:*_after_render"] = (
-            "block() on a renderer whose render() has just raised: sbmlsim.report keeps the part of the labels it had "
-            "indexed, the core keeps nothing of a failed render and indexes the block alone. No file is written "
-            "either way.")
+    if excused:
+        causes["invented_documents.preceded_by_an_error"] = (
+            "block() on a renderer which has just raised: sbmlsim.report keeps the part of the labels it had indexed, "
+            "the core resets the renderer on error (owner 2026-12-28). No file is written either way.")
     if bad:
         causes["unicode"] = (
             "code points unassigned in the reference's Unicode (its Python) and assigned in the newer tables of the "
-            "Rust crates (unicode-normalization, unicode-ident); 'assigned_in_reference' counts the others.")
+            "Rust crates (unicode-normalization, unicode-ident), which the core keeps (owner 2026-12-28).")
     result["causes"] = causes
     out = ROOT / "gates" / "results" / "r1_report.json"
     out.write_text(json.dumps(result, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")

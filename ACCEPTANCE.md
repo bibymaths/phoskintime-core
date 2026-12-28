@@ -679,3 +679,59 @@ problem's nominal parameters.
   executable on PATH; an option names which), and refuses with a clear error when none is found. Checks unchanged
   otherwise: the PDF text check runs with the external Typst (recorded with its version); `cargo deny` and a scan of
   the built wheel for licence texts of GPL/LGPL/MPL/LPPL/CC BY-SA data are clean.
+- 2026-12-28, Laplace covariance comparison (G3 and B7), **owner decision** after the B7 run (the entrywise
+  relative rule failed on 8 of 9 G3 sets against the independent reference, every failing entry an off-diagonal
+  covariance with |correlation| ≤ 1e-5; that result is recorded as fail under the old rule): diagonal entries
+  within 1e-4 relative of the reference; off-diagonal entries `|ΔC_ij| ≤ 1e-4·sqrt(C_ii·C_jj)` (the correlation
+  scale), both at the same θ. Applies to every Laplace covariance comparison (G3's "Laplace" clause, B7 N against
+  sbmlsim and against the independent implementation). Tolerance values unchanged.
+- 2026-12-28, X3 SBO rules, **owner decision**: the core ships the SBO term hierarchy as a separate data file
+  generated from the official SBO release (Artistic License 2.0), unmodified in content, with its licence text,
+  source URL, release version/date and the generation command recorded in `docs/LICENCES.md` and next to the file;
+  nothing from libSBML's compiled table (LGPL). The validator can also take a newer SBO file at run time (option).
+  Checks: the generated file's is-a relations equal those of the SBO release it names (a test regenerates and
+  compares); SBO rules 10701-10718, 99701, 99702 then follow the X3 rule (libSBML-equal verdicts per document).
+- 2026-12-28, G3 Laplace clause and B7 N, **owner decision** after the B7 run: the reference is the **independent
+  exact implementation** (NumPy, Richardson-converged central differences of the residuals and σ, exact prior
+  Hessian, its simulations at rtol = atol = 1e-12), at the same θ, under the correlation-scale rule above. The
+  comparison with sbmlsim's `posterior_laplace` stays recorded as fail, with its cause (its central-difference
+  prior Hessian, 0.9-31 % off 1/sd²) and the diagnostic with the exact prior Hessian substituted (9/9 within the
+  rule) beside it.
+- 2026-12-28, rest_settle reference rule and the one method, **owner decision** after the reference run (301
+  models): (a) the clause "no farther than fixed_point" counts only differences beyond rounding noise: a method
+  fails it when its distance to the reference exceeds fixed_point's by more than 0.01 of the bound
+  (1e-4 tol + 1e-12|y|); the bound against the reference is unchanged and decisive. (b) `newton` becomes the single
+  rest_settle method once its cost is measured on an invented large model with many initial-assignment targets
+  (at least as large as methylation_chain: ≥ 1000 states, ≥ 100 targets) against fixed_point, median of 5 on a
+  pinned CPU; if it is slower beyond the measurement's spread the owner decides. Then fixed_point and anderson are
+  removed and G1 is rerun on newton (pass/fail/not run as usual).
+- 2026-12-28, rest_settle, **owner decision** after the large-model timing (invented 1000-state model, arthur,
+  median of 5, spread < 1 %: newton 1.8-3.6x slower than fixed_point with 900 weakly coupled targets, 3x faster with
+  strong coupling, fixed_point failing with 900 strongly coupled targets): `newton` stays the one method; its linear
+  step becomes Jacobian-free Krylov (GMRES on directional derivatives, one sensitivity solve per Krylov iteration,
+  no dense targets x targets LU). Checks before the other methods are removed: the reference rule above (bound
+  decisive; "no farther" beyond 0.01 of the bound) on the 301 models; the same timing grid (100/900 targets, weak
+  and strong, 1 and 8 lanes, plus a 1060-state repeat) not slower than fixed_point beyond the spread where
+  fixed_point succeeds. Then fixed_point and anderson are removed and G1 is rerun.
+- 2026-12-28, **bifurcation analysis (`pkt-bif`, generic core)**, owner decisions on `docs/BIFURCATION_DESIGN.md`:
+  own crate on the core's tapes, conservation reduction and faer; bifurcata-rs (MIT) a reading reference for phases
+  1-2 (porting decided at phase 3); BifurcationKit.jl ("bifurcation.jl") 0.5.6 pinned in a gates Julia environment
+  as the external reference; **models with events are allowed** (equilibria per event regime with trigger crossings
+  located as special points and the event assignments applied; periodic orbits through events as multi-segment
+  hybrid boundary-value problems); all phases 0-3 built now in parallel. Defaults chosen with the design's
+  "better mathematically, one method" rule (owner may change): exact nested tangents for every normal-form
+  coefficient (no finite differences); Floquet multipliers from the periodic Schur form; collocation only for
+  periodic orbits; the structural multistationarity pre-check (deficiency, injectivity) included in phase 2. Checks
+  fixed before code (design section 7.2): the analytic model suite with closed forms (special-point location 1e-8
+  relative to the parameter scale; normal-form coefficients 1e-6 relative with the same sign, after the convention
+  is fixed per coefficient; branch points on a closed-form curve 1e-8; cycle radius and period 1e-8 on the Hopf
+  normal form; Floquet multipliers 1e-8); against BifurcationKit 1e-6 relative on located points with both located
+  at their tightest setting, and equal kinds and number of special points; event models: trigger-crossing points
+  against closed forms at 1e-8 and hybrid cycles against an analytic piecewise-linear oscillator at 1e-8; every
+  check with a deliberately broken control that must fail.
+- 2026-12-28, R1, **owner decisions** after the R1 run: (a) the core keeps its newer Unicode tables; the unicode check
+  compares escaping only on code points assigned in both the reference's Unicode version (16.0.0) and the core's,
+  and lists the rest as differing with the cause (unassigned in the reference), not as fail; (b) a render that
+  raises leaves no partial renderer state (the core resets on error); the invented-documents check judges
+  byte-equality on every output not preceded by a raised error in the same renderer, and lists those that are
+  (2 of 39449 in the first run) as differing with the cause. Both runs of the first rule stay recorded as fail.

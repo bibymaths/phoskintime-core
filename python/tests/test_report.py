@@ -44,6 +44,21 @@ def test_errors():
         LaTeXRenderer().render(Document("t", ("text",)))
 
 
+def test_a_raising_render_resets_the_renderer():
+    good = Equation("x", "x", label="eq:x")
+    renderer = LaTeXRenderer()
+    renderer.render(Document("t", (good,)))
+    refers = Table((Ref("eq:x"),), ("h",), (), label="tab")
+    bad = Document("t", (good, refers, Equation("y", "y", label="eq:x")))
+    for fail in (lambda: renderer.render(bad), lambda: renderer.render_standalone(bad),
+                 lambda: renderer.block(Table((Ref("nowhere"),), ("h",), (), label="u"))):
+        renderer.render(Document("t", (good, refers)))
+        with pytest.raises(ValueError):
+            fail()
+        assert renderer._blocks == ()
+        assert renderer.block(good) == LaTeXRenderer().block(good)
+
+
 def test_compile_pdf(tmp_path):
     pytest.importorskip("typst")
     source = tmp_path / "a.typ"

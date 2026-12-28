@@ -155,3 +155,24 @@ Reading:
   bounded LM) and "line search failed" (TNC). Both are failures to progress at the optimum. They are kept as
   `failed`, as SciPy's TNC reports its own line-search stop.
 - **L-BFGS-B** passes, but needs about 12× the TRF iterations.
+
+## Batched log density: lane width (B7, 2026-12-28)
+
+- **Command:** `taskset -c 20 python bench/b7_density_lanes.py --problems runs/problems --out runs/b7/lanes_1thread.json`;
+  results `bench/results/b7_density_lanes.json`.
+- **What each cell is:** one `Problem.log_density` call on 256 points around the reference's best start (seed 0), one
+  pinned thread, the fit's default simulation (KenCarp5, rtol 1e-8, atol 1e-10, per-lane step control), JIT on;
+  median of 5 runs (the range is within 1 % of the median).
+- **Machine:** erekose (AMD EPYC, 96 threads), shared (load 1.4). Not G4.
+
+| data set | 1 lane | 2 lanes | 4 lanes | 8 lanes |
+|---|---|---|---|---|
+| k1s10 | 0.249 s | 0.413 s | 0.285 s | **0.238 s** |
+| tgfb_net_small_k1 | 0.821 s | 1.304 s | 0.926 s | **0.758 s** |
+| tgfb_net_small_tf | 0.542 s | 1.125 s | 0.684 s | **0.488 s** |
+
+Reading: 8 lanes are 4-10 % faster than one point at a time; 2 and 4 lanes are slower (the one-lane path runs native
+code). `lanes = 0` (the default, `pkt_fit::density::AUTO_LANES`) takes batches of 8 when every thread gets at least
+one and runs the rest one by one. In the zeus S gate (`gates/results/b7_zeus.json`, 8 threads, same chains bit for
+bit) the batched density took 121 s against 285 s per point on k1s10 and 145 s against 448 s on tgfb_net_small_tf
+(one run each, shared machine).

@@ -8,8 +8,9 @@
 //! `residuals(x)`, `jacobian(x)`, `residuals_and_jacobian(x)` (forward sensitivities), `evaluate(x)` (residuals
 //! and the objective terms: data cost, prior cost, cost, nll), `simulate(x)` (trajectories per experiment),
 //! `fit(starts)` (multistart: optimizer `ptrf` by default, every [`pktcore::fit::FitOptions`] field),
-//! `fit_start(x0, held=...)` (one fit, some parameters held: a profile refit) and `laplace(x)` (Fisher information
-//! and the Laplace approximation). x is on the parameter scales of the problem (lin, ln, log10), as the optimizer
+//! `fit_start(x0, held=...)` (one fit, some parameters held: a profile refit), `laplace(x)` (Fisher information
+//! and the Laplace approximation) and `log_density(xs)` (the log posterior density of many points in lanes and
+//! threads, e.g. zeus's walkers). x is on the parameter scales of the problem (lin, ln, log10), as the optimizer
 //! sees it. Arrays come in as anything `numpy.asarray` takes (copied to f64) and go out as new NumPy arrays
 //! (row-major `(n_residuals, n_x)` for the Jacobian); the numbers are the core's, bit for bit.
 //!
@@ -40,8 +41,8 @@
 //! (`SolveFailed`), `InputError` (`Input`, and the bindings' own argument checks: lengths, non-finite values,
 //! unknown names). A file that cannot be read raises `OSError` (`FileNotFoundError`, ...). A fit does not raise for a
 //! start that fails: its status is `failed` and its `termination` the reason, as in `pktcore fit`.
-//! `phoskintime_core.Cancelled` (not a `CoreError`) is what a long call with a `cancel` callable raises ([`Control`]);
-//! no call takes one yet.
+//! `phoskintime_core.Cancelled` (not a `CoreError`) is what a long call with a `cancel` callable raises ([`Control`]:
+//! `profile`, `log_density`).
 //!
 //! # The GIL and threads
 //!

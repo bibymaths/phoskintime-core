@@ -110,15 +110,24 @@ class _Renderer:
 
     def render(self, document: Document) -> str:
         """The document as text."""
-        text = _core.report_render(document, self._LANGUAGE, False)
+        return self._render(document, False)
+
+    def _render(self, document: Document, standalone: bool) -> str:
+        """Render and keep the document's blocks for ``block``; a render which raises leaves the renderer empty."""
+        self._blocks = ()
+        text = _core.report_render(document, self._LANGUAGE, standalone)
         self._blocks = tuple(document.blocks)
         return text
 
     def block(self, block: Block) -> str:
         """One block; a numbered block of the document rendered before may refer to its labels."""
-        if isinstance(block, Paragraph) or not _holds(self._blocks, block):
-            self._blocks = (block,)
-        return _core.report_block(block, self._blocks, self._LANGUAGE)
+        context = self._blocks
+        if isinstance(block, Paragraph) or not _holds(context, block):
+            context = (block,)
+        self._blocks = ()
+        text = _core.report_block(block, context, self._LANGUAGE)
+        self._blocks = context
+        return text
 
 
 class TypstRenderer(_Renderer):
@@ -134,6 +143,4 @@ class LaTeXRenderer(_Renderer):
 
     def render_standalone(self, document: Document) -> str:
         """The document as a LaTeX document with preamble."""
-        text = _core.report_render(document, self._LANGUAGE, True)
-        self._blocks = tuple(document.blocks)
-        return text
+        return self._render(document, True)

@@ -7,7 +7,9 @@
 //! - [`optima`]: the converged starts grouped into distinct optima ([`optima::distinct_optima`]);
 //! - [`profile`](mod@profile): profile likelihoods ([`profile::profile`](fn@profile::profile));
 //! - [`laplace`](mod@laplace): Fisher information and the Laplace approximation at a point
-//!   ([`laplace::laplace`](fn@laplace::laplace));
+//!   ([`laplace::laplace`](fn@laplace::laplace), [`laplace::laplace_with`]);
+//! - [`density`]: the log density of the posterior at many points in one call, in lanes and on threads
+//!   ([`density::log_density`]);
 //! - [`starts`]: start designs of a multistart (log-uniform, uniform, Latin hypercubes);
 //! - [`bands`]: bands of a fitted model's curves, from Laplace draws or the delta method;
 //! - [`gsa`]: Sobol and Morris designs and their index estimators.
@@ -18,6 +20,7 @@
 //! by the facade `phoskintime-core` (library `pktcore`), which re-exports every public module. No cargo features.
 
 pub mod bands;
+pub mod density;
 pub mod fit;
 pub mod gsa;
 pub mod laplace;

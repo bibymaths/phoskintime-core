@@ -19,8 +19,8 @@
 //! - An estimation problem `phoskintime-core-problem/1` ([`problem::Problem`]) adds parameters, measurements and
 //!   priors and gives residuals and their Jacobian.
 //! - On a problem: least-squares fits ([`fit`]), distinct optima of a multistart ([`optima`]), profile likelihoods
-//!   ([`profile`]), the Laplace approximation ([`laplace`]) and bands of curves ([`bands`]). Global sensitivity
-//!   designs and estimators are in [`gsa`].
+//!   ([`profile`]), the Laplace approximation ([`laplace`]), the log density at many points ([`density`]) and bands
+//!   of curves ([`bands`]). Global sensitivity designs and estimators are in [`gsa`].
 //!
 //! The crate knows no model family: what the format cannot express is refused by name at load time
 //! ([`CoreError::Unsupported`]).
@@ -37,6 +37,7 @@
 
 pub use pkt_sim::adjoint;
 pub use pkt_fit::bands;
+pub use pkt_fit::density;
 pub use pkt_model::error;
 pub use pkt_model::expr;
 pub use pkt_fit::fit;
