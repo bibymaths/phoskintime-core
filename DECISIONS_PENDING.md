@@ -39,4 +39,7 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
   the core moves 0.011 of the bound between 1e-10 and 1e-12, so the gap looks to be on the reference side. Recorded as
   fail; a tighter reference tolerance would be a protocol change, so it waits for the owner.\n- 2026-12-28 SBML reader gate N: it runs the rewritten L3v2 file in libroadrunner, while the ACCEPTANCE bullet says
   "trajectories of the core model". Either accept libroadrunner for N, or rerun N with the core engine. Until then the
-  reader N verdicts carry this note. (After merging the validating writer, gates/x3_converters.py needs a rerun.)
+  reader N verdicts carry this note. (After merging the validating writer, gates/x3_converters.py needs a rerun.)\n- 2026-12-28 G1 default start on the libm binary: kinase_complex fails 3 of 101 draws (worst 1.73 of the bound). Cause
+  (worker, checked): per-lane step control (cd95469), not libm; the same draws run alone on 9a30169 fail identically.
+  So the per-lane default makes G1 default start fail. Options: keep per-lane and record G1 as fail, tighten the core's
+  default tolerance for G1, or revert the default to shared step control. Waits for the owner.
