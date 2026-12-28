@@ -15,8 +15,10 @@ Below, "L2" is the level given.
   highest level and version read; this project's writer, so not an independent input) and, with
   ``--libsbml-tests``, the Level 1 Version 1 files of libSBML's own tests (read in place; no settings file, so every
   id both files share is compared);
-- N: every Test Suite L2 file the reader takes: its core model, written by ``pkt_sbml::write``, against the L2 file
-  itself, both in libroadrunner, by the rule and on the listed variables of ``x1_sbml_writer.py``;
+- N: every Test Suite L2 file the reader takes: the trajectories of its core model in the core engine
+  (``pktcore-run``, KenCarp5, one lane) against libroadrunner on the L2 file itself, by the rule and on the listed
+  variables of ``x1_sbml_writer.py``. A model the core engine refuses to run is ``not_run`` (with its refusal), never a
+  pass; a run that fails is ``fail``;
 - the core models of every two of a case's files (every level and version, one of them of this level) are equal
   where both are read (all but ``source``; canonical: lists ordered by id); differences are listed; the generated
   Level 1 Version 1 documents are such files;
@@ -25,13 +27,14 @@ Below, "L2" is the level given.
 - refusals of L2 files counted by feature and version; with ``--benchmarks``, what ``pktcore-fit import`` does with each v1
   problem (read in place).
 
-Result: ids, counts and fractions only. libSBML and libroadrunner are test-only references.
+Result: ids, counts, fractions and error classes only. libSBML and libroadrunner are test-only references.
 """
 from __future__ import annotations
 
 import argparse
 import collections
 import glob
+import importlib.util
 import itertools
 import json
 import os
@@ -149,17 +152,96 @@ def cause(low: dict, three: dict, version: str) -> str:
     return "other"
 
 
-def simulate_job(job: tuple[str, str]) -> dict:
-    """``x1_sbml_writer.py``'s comparison of one written file with its source, in its own process."""
-    written, source = job
+def core_trajectories(core: dict, names: list[str], grid, work: Path, runner: str):
+    """(values, None, None) of ``names`` in the core engine, or (None, status, error). A reaction id is its rate."""
+    import numpy as np
+
+    core = json.loads(json.dumps(core))
+    rates = {r["id"]: r["rate"] for r in core["reactions"]}
+    core["assignments"] += [{"target": n, "math": rates[n]} for n in names if n in rates]
+    model, job = work.with_suffix(".sim.json"), work.with_suffix(".job.json")
+    model.write_text(json.dumps(core))
+    start, end, steps = grid
+    times = [start + (end - start) * k / steps for k in range(steps + 1)]
+    job.write_text(json.dumps({"model": str(model), "rtol": 1e-12, "atol": 1e-16, "lanes": 1, "method": "kencarp5",
+                               "cases": [{"name": "n", "times": times, "selections": names}]}))
     try:
-        r = subprocess.run([sys.executable, "-I", str(X1), "--one", written, source], capture_output=True, text=True,
+        r = subprocess.run([runner, str(job)], capture_output=True, text=True, timeout=600)
+        out = json.loads(r.stdout)
+    except subprocess.TimeoutExpired:
+        return None, "fail", "core engine: timeout"
+    except json.JSONDecodeError:
+        return None, "fail", "core engine: " + (r.stderr.strip().splitlines() or ["no output"])[-1]
+    if "compile_error" in out:
+        return None, "not_run", "core engine refuses the model: " + out["compile_error"]
+    result = out["results"][0]
+    if not result["ok"]:
+        return None, "fail", "core engine: " + result["error"]
+    return np.array([[np.nan if v is None else v for v in row] for row in result["values"]]), None, None
+
+
+def one(core_file: str, source: str, runner: str) -> dict:
+    """The core engine on the core model against libroadrunner on the file it was read from."""
+    import libsbml
+
+    x1 = load("x1", X1)
+    writer = load("levels", ROOT / "gates" / "sbml_writer_levels.py")
+    core = json.loads(Path(core_file).read_text())
+    model = libsbml.readSBMLFromFile(source).getModel()
+    symbols = {x["id"] for part in ("constants", "discrete", "states") for x in core[part]}
+    symbols |= {a["target"] for a in core["assignments"]} | {r["id"] for r in core["reactions"]}
+    kv = x1.case_settings(Path(source))
+
+    def in_source(n):
+        return any(get(n) is not None for get in (model.getSpecies, model.getParameter, model.getCompartment,
+                                                  model.getReaction))
+
+    if kv is None:
+        # no settings file: every species, parameter and compartment both have
+        names = [x.getId() for part in (model.getListOfSpecies(), model.getListOfParameters(),
+                                        model.getListOfCompartments()) for x in part]
+        names = [n for n in names if n in symbols]
+        grid = (0.0, max([k for k in core["breakpoints"] if k > 0], default=10.0), 100)
+        if not names:
+            return {"n": "nothing_to_compare"}
+    else:
+        names = [v.strip() for v in kv.get("variables", "").split(",") if v.strip()]
+        start = float(kv["start"])
+        grid = (start, start + float(kv["duration"]), int(kv["steps"]))
+        missing = [n for n in names if not (in_source(n) and n in symbols)]
+        if missing or not names:
+            return {"n": "fail", "n_error": f"listed variables not in both: {missing or 'none listed'}"}
+    try:
+        ref = x1.simulate(source, [writer.selection(model, n) for n in names], grid)[:, 1:]
+    except Exception as e:  # noqa: BLE001 - recorded
+        return {"n": "reference_failed", "n_error": str(e)[:300]}
+    values, status, error = core_trajectories(core, names, grid, Path(core_file).with_suffix(""), runner)
+    if values is None:
+        return {"n": status, "n_error": error[:300]}
+    if values.shape != ref.shape:
+        return {"n": "fail", "n_error": f"shape {values.shape} against {ref.shape}"}
+    ok, worst = writer.judge(values, ref)
+    return {"n": "pass", "n_worst": worst} if ok else {"n": "fail", "n_error": "trajectories differ"}
+
+
+def load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def simulate_job(job: tuple[str, str, str]) -> dict:
+    """``one`` in its own process."""
+    try:
+        r = subprocess.run([sys.executable, "-I", __file__, "--one", *job], capture_output=True, text=True,
                            timeout=1800)
         rec = json.loads(r.stdout.strip().splitlines()[-1])
+        if "n_error" in rec:  # results carry no local paths
+            rec["n_error"] = re.sub(r"(/[\w.+-]+){2,}/?", "<path>", rec["n_error"])
+        return rec
     except (IndexError, json.JSONDecodeError, subprocess.TimeoutExpired) as e:
-        rec = {"n": "fail", "n_error": f"check process failed: {type(e).__name__}"}
-    rec.pop("errors", None)  # libSBML validity of the writer's files is X1's check, not this one's
-    return rec
+        return {"n": "fail", "n_error": f"check process failed: {type(e).__name__}"}
 
 
 def refusal(r: dict) -> str:
@@ -209,13 +291,16 @@ def l1v1_files(tree: str) -> list[str]:
     return out
 
 
-def compare_read(records: list[dict], jobs: int) -> tuple[dict, list[tuple[dict, dict]]]:
+def compare_read(records: list[dict], jobs: int, runner: str) -> tuple[dict, list[tuple[dict, dict]]]:
     """N on every record read: the counts, and each compared record with its result."""
-    todo = [r for r in records if r["read"] and "write_error" not in r]
+    todo = [r for r in records if r["read"]]
     with ThreadPoolExecutor(jobs) as pool:
-        results = list(pool.map(simulate_job, [(str(r["dump"] / f"{r['n']}.written.xml"), r["file"]) for r in todo]))
+        results = list(pool.map(simulate_job, [(str(r["dump"] / f"{r['n']}.core.json"), r["file"], runner)
+                                               for r in todo]))
     summary = {"files": len(records), "read": sum(r["read"] for r in records),
                "not_writable": sum("write_error" in r for r in records), "compared": len(todo),
+               "not_run_by_reason": dict(collections.Counter(
+                   re.sub(r"'[^']*'", "_", x["n_error"]) for x in results if x["n"] == "not_run").most_common()),
                "results": dict(collections.Counter(x["n"] for x in results)),
                "worst_fraction_of_limit": max((x.get("n_worst", 0.0) for x in results), default=0.0)}
     return summary, list(zip(todo, results))
@@ -295,7 +380,11 @@ def main(argv=None) -> int:
     before = Path(args.e_baseline).read_text().splitlines()
     changed = sorted(set(before) ^ set(hashes))
     e = {"inputs": len(hashes), "baseline_inputs": len(before), "identical": before == hashes,
-         "refused_before_and_after": sum(h.startswith("ERR[") for h in hashes), "changed": changed[:20]}
+         "refused_before_and_after": sum(h.startswith("ERR[") for h in hashes),
+         "changed": [re.sub(r"(/[\w.+-]+){2,}/?", "<path>/", h) for h in changed[:20]]}
+
+    cargo("build", "--release", "-q", "-p", "pkt-cli", "--bin", "pktcore-run")
+    runner = str(Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) / "release" / "pktcore-run")
 
     files = sorted(glob.glob(f"{args.suite}/*/*-sbml-l*.xml"))
     cases: dict[str, dict[str, dict]] = collections.defaultdict(dict)
@@ -319,10 +408,10 @@ def main(argv=None) -> int:
     here_cases = sorted({c for c, _, _ in here})
     read_cases = sorted({c for c, _, r in here if r["read"]})
 
-    n_summary, compared = compare_read([r for _, _, r in here], args.jobs)
+    n_summary, compared = compare_read([r for _, _, r in here], args.jobs, runner)
     results = [x for _, x in compared]
     worst = max(((x.get("n_worst", 0.0), named(r)) for r, x in compared), default=(0.0, ""))
-    not_passed = [{"file": named(r), "n": x["n"]} for r, x in compared if x["n"] != "pass"]
+    not_passed = [{"file": named(r), "n": x["n"], "n_error": x.get("n_error", "")} for r, x in compared if x["n"] != "pass"]
     not_writable = [named(r) for _, _, r in here if "write_error" in r]
 
     extra = {}
@@ -335,11 +424,12 @@ def main(argv=None) -> int:
             inputs.append(("l1v1_of_libsbml_tests", dump_files(l1v1_files(tree), work / "libsbml-dump"),
                            lambda r: Path(r["file"]).name))
         for name, records, ident in inputs:
-            counts, pairs = compare_read(records, args.jobs)
+            counts, pairs = compare_read(records, args.jobs, runner)
             refused = collections.Counter(refusal(r) for r in records if not r["read"])
             extra[name] = {**counts, "refused_by_feature": dict(refused.most_common())}
             results += [x for _, x in pairs]
-            not_passed += [{"file": ident(r), "n": x["n"]} for r, x in pairs if x["n"] != "pass"]
+            not_passed += [{"file": ident(r), "n": x["n"], "n_error": x.get("n_error", "")}
+                           for r, x in pairs if x["n"] != "pass"]
             not_writable += [ident(r) for r in records if "write_error" in r]
 
     across, differs = across_versions(cases, low)
@@ -370,4 +460,7 @@ def main(argv=None) -> int:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "--one":
+        print(json.dumps(one(*sys.argv[2:5])))
+        sys.exit(0)
     sys.exit(main())

@@ -47,21 +47,26 @@
    "read": 226,
    "not_writable": 0,
    "compared": 226,
-   "results": {
-    "pass": 226
+   "not_run_by_reason": {
+    "core engine refuses the model: invalid model: JSON: expected value at line 1 column 433": 1
    },
-   "worst_fraction_of_limit": 3.4464533623504705e-05,
-   "worst_at": "00022 l1v2"
+   "results": {
+    "pass": 225,
+    "not_run": 1
+   },
+   "worst_fraction_of_limit": 8.827523200508956e-05,
+   "worst_at": "00168 l1v2"
   },
   "l1v1_written_by_this_writer": {
-   "files": 405,
-   "read": 405,
+   "files": 419,
+   "read": 419,
    "not_writable": 0,
-   "compared": 405,
+   "compared": 419,
+   "not_run_by_reason": {},
    "results": {
-    "pass": 405
+    "pass": 419
    },
-   "worst_fraction_of_limit": 3.4464533623504705e-05,
+   "worst_fraction_of_limit": 0.00010410948344177324,
    "refused_by_feature": {}
   },
   "l1v1_of_libsbml_tests": {
@@ -69,11 +74,12 @@
    "read": 48,
    "not_writable": 0,
    "compared": 48,
+   "not_run_by_reason": {},
    "results": {
     "pass": 35,
     "reference_failed": 13
    },
-   "worst_fraction_of_limit": 0.0,
+   "worst_fraction_of_limit": 2.3597831742147735e-05,
    "refused_by_feature": {
     "reaction without kinetic law": 102,
     "algebraic rule": 18,
@@ -126,13 +132,13 @@
    }
   },
   "across_versions": {
-   "pairs_compared": 4534,
-   "identical": 3937,
-   "differ": 406,
+   "pairs_compared": 4637,
+   "identical": 4038,
+   "differ": 408,
    "equal_up_to_order": 191,
    "differ_by_cause": {
     "parameter_only_in_one_file": 161,
-    "number_literals": 95,
+    "number_literals": 97,
     "operator_nesting": 52,
     "number_literals+operator_nesting": 25,
     "number_written_as_quotient": 24,
@@ -145,36 +151,36 @@
    },
    "by_pair": {
     "l1v1~l1v2": {
-     "identical": 173,
+     "identical": 178,
      "differ": 3
     },
     "l1v1~l2v1": {
-     "identical": 394,
+     "identical": 408,
      "equal_up_to_order": 3
     },
     "l1v1~l2v2": {
-     "identical": 397,
+     "identical": 411,
      "equal_up_to_order": 4
     },
     "l1v1~l2v3": {
-     "differ": 108,
-     "identical": 289,
+     "differ": 110,
+     "identical": 301,
      "equal_up_to_order": 4
     },
     "l1v1~l2v4": {
-     "identical": 356,
+     "identical": 370,
      "equal_up_to_order": 45
     },
     "l1v1~l2v5": {
-     "identical": 357,
+     "identical": 371,
      "equal_up_to_order": 45
     },
     "l1v1~l3v1": {
-     "identical": 348,
+     "identical": 362,
      "equal_up_to_order": 45
     },
     "l1v1~l3v2": {
-     "identical": 343,
+     "identical": 357,
      "equal_up_to_order": 45
     },
     "l1v2~l2v1": {
@@ -393,56 +399,74 @@
  },
  "n_not_passed": [
   {
+   "file": "01811 l1v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: invalid model: JSON: expected value at line 1 column 433"
+  },
+  {
    "file": "99127-fail-01-02.xml",
-   "n": "reference_failed"
+   "n": "reference_failed",
+   "n_error": "CVODE Error: CV_CONV_FAILURE: Convergence test failures occurred too many times (= MXNCF = 10) during one internal timestep or occurred with |h| = hmin.; In virtual double rr::CVODEIntegrator::integrate(double, double)"
   },
   {
    "file": "99127-fail-01-04.xml",
-   "n": "reference_failed"
+   "n": "reference_failed",
+   "n_error": "CVODE Error: CV_CONV_FAILURE: Convergence test failures occurred too many times (= MXNCF = 10) during one internal timestep or occurred with |h| = hmin.; In virtual double rr::CVODEIntegrator::integrate(double, double)"
   },
   {
    "file": "99127-pass-00-11.xml",
-   "n": "reference_failed"
+   "n": "reference_failed",
+   "n_error": "CVODE Error: CV_CONV_FAILURE: Convergence test failures occurred too many times (= MXNCF = 10) during one internal timestep or occurred with |h| = hmin.; In virtual double rr::CVODEIntegrator::integrate(double, double)"
   },
   {
    "file": "99127-pass-00-12.xml",
-   "n": "reference_failed"
+   "n": "reference_failed",
+   "n_error": "CVODE Error: CV_CONV_FAILURE: Convergence test failures occurred too many times (= MXNCF = 10) during one internal timestep or occurred with |h| = hmin.; In virtual double rr::CVODEIntegrator::integrate(double, double)"
   },
   {
    "file": "99127-pass-00-13.xml",
-   "n": "reference_failed"
+   "n": "reference_failed",
+   "n_error": "CVODE Error: CV_CONV_FAILURE: Convergence test failures occurred too many times (= MXNCF = 10) during one internal timestep or occurred with |h| = hmin.; In virtual double rr::CVODEIntegrator::integrate(double, double)"
   },
   {
    "file": "99127-pass-00-14.xml",
-   "n": "reference_failed"
+   "n": "reference_failed",
+   "n_error": "CVODE Error: CV_CONV_FAILURE: Convergence test failures occurred too many times (= MXNCF = 10) during one internal timestep or occurred with |h| = hmin.; In virtual double rr::CVODEIntegrator::integrate(double, double)"
   },
   {
    "file": "99127-pass-00-15.xml",
-   "n": "reference_failed"
+   "n": "reference_failed",
+   "n_error": "CVODE Error: CV_CONV_FAILURE: Convergence test failures occurred too many times (= MXNCF = 10) during one internal timestep or occurred with |h| = hmin.; In virtual double rr::CVODEIntegrator::integrate(double, double)"
   },
   {
    "file": "99128-fail-01-05.xml",
-   "n": "reference_failed"
+   "n": "reference_failed",
+   "n_error": "CVODE Error: CV_CONV_FAILURE: Convergence test failures occurred too many times (= MXNCF = 10) during one internal timestep or occurred with |h| = hmin.; In virtual double rr::CVODEIntegrator::integrate(double, double)"
   },
   {
    "file": "99128-fail-01-06.xml",
-   "n": "reference_failed"
+   "n": "reference_failed",
+   "n_error": "CVODE Error: CV_CONV_FAILURE: Convergence test failures occurred too many times (= MXNCF = 10) during one internal timestep or occurred with |h| = hmin.; In virtual double rr::CVODEIntegrator::integrate(double, double)"
   },
   {
    "file": "99128-pass-00-07.xml",
-   "n": "reference_failed"
+   "n": "reference_failed",
+   "n_error": "CVODE Error: CV_CONV_FAILURE: Convergence test failures occurred too many times (= MXNCF = 10) during one internal timestep or occurred with |h| = hmin.; In virtual double rr::CVODEIntegrator::integrate(double, double)"
   },
   {
    "file": "99128-pass-00-08.xml",
-   "n": "reference_failed"
+   "n": "reference_failed",
+   "n_error": "CVODE Error: CV_CONV_FAILURE: Convergence test failures occurred too many times (= MXNCF = 10) during one internal timestep or occurred with |h| = hmin.; In virtual double rr::CVODEIntegrator::integrate(double, double)"
   },
   {
    "file": "99128-pass-00-09.xml",
-   "n": "reference_failed"
+   "n": "reference_failed",
+   "n_error": "CVODE Error: CV_CONV_FAILURE: Convergence test failures occurred too many times (= MXNCF = 10) during one internal timestep or occurred with |h| = hmin.; In virtual double rr::CVODEIntegrator::integrate(double, double)"
   },
   {
    "file": "10541-fail-01-05.xml",
-   "n": "reference_failed"
+   "n": "reference_failed",
+   "n_error": "CVODE Error: CV_CONV_FAILURE: Convergence test failures occurred too many times (= MXNCF = 10) during one internal timestep or occurred with |h| = hmin.; In virtual double rr::CVODEIntegrator::integrate(double, double)"
   }
  ],
  "differ_across_versions": [
@@ -497,6 +521,7 @@
     "states"
    ],
    "pairs": [
+    "l1v1~l2v3",
     "l1v2~l2v3"
    ]
   },
@@ -1635,6 +1660,16 @@
   },
   {
    "case": "00711",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v1~l2v3"
+   ]
+  },
+  {
+   "case": "00712",
    "cause": "number_literals",
    "parts": [
     "states"
