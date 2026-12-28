@@ -932,6 +932,8 @@ def clean(text, d, ids):
     if m:
         text = f"{m.group(1).lower()}: " + m.group(2).replace('\\"', "'").replace("\\'", "'")
     text = text.replace(str(d), "<problem>")
+    # a placeholder names its observable: `observableParameter1_<id>`
+    text = re.sub(r"\b(observable|noise)Parameter(\d+)_\w+", r"\1Parameter\2_<id>", text)
     text = re.sub(r'Some\(Str\(("[\d.]+")\)\)', r"\1", text)
     text = re.sub(r"(/[\w.\-]+){2,}/?", "<path>", text)
     long = sorted((i for i in ids if len(i) >= 4 and ("_" in i or any(c.isdigit() for c in i))), key=len, reverse=True)
