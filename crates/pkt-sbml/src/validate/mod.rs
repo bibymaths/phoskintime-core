@@ -27,6 +27,7 @@ mod overdetermined;
 mod practice;
 mod read;
 mod sbo;
+mod mathml_read;
 mod schema;
 mod xmlwf;
 pub use sbo::Sbo;
@@ -420,6 +421,7 @@ pub fn implemented(level: u32, version: u32) -> Vec<u32> {
         read::RULES,
         schema::RULES,
         xmlwf::RULES,
+        mathml_read::RULES,
         ident::RULES,
         general::RULES,
         sbo::RULES,

@@ -247,7 +247,7 @@ fn start_tag<'a>(n: N<'a>) -> (Vec<Attr<'a>>, Vec<(&'a str, &'a str)>) {
 }
 
 /// libSBML's `SyntaxChecker::isValidInternalSId` (the empty string is valid).
-fn internal_sid(s: &str) -> bool {
+pub(super) fn internal_sid(s: &str) -> bool {
     let b = s.as_bytes();
     b.is_empty() || ((b[0].is_ascii_alphabetic() || b[0] == b'_') && b[1..].iter().all(|c| c.is_ascii_alphanumeric() || *c == b'_'))
 }
@@ -819,9 +819,15 @@ impl<'a> Reader<'a, '_> {
                     self.add(21002, at, "");
                 }
                 let (_, cdecl) = start_tag(c);
-                if !cdecl.iter().any(|(_, u)| *u == MATHML) && !self.top.iter().any(|(_, u)| *u == MATHML) {
-                    self.add(10201, at, "The MathML namespace 'http://www.w3.org/1998/Math/MathML' was not found.");
+                // SBase::checkMathMLNamespace: the prefix the math's elements must have
+                let mut prefix = "";
+                if !cdecl.iter().any(|(_, u)| *u == MATHML) {
+                    match self.top.iter().find(|(_, u)| *u == MATHML) {
+                        Some((p, _)) => prefix = p,
+                        None => self.add(10201, at, "The MathML namespace 'http://www.w3.org/1998/Math/MathML' was not found."),
+                    }
                 }
+                super::mathml_read::read(c, prefix, l, v, self.log);
                 math = true;
                 continue;
             }

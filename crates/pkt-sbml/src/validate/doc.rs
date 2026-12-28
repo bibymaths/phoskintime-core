@@ -70,7 +70,12 @@ pub fn reset_positions() {
 /// 1-based line and column of a node's start (libSBML's column: the number of characters before the '<').
 pub fn pos(n: N) -> (u32, u32) {
     let t = n.document().input_text();
-    let at = n.range().start.min(t.len());
+    pos_at(t, n.range().start)
+}
+
+/// 1-based line and column (characters before it on its line) of a byte offset of the document's text.
+pub fn pos_at(t: &str, at: usize) -> (u32, u32) {
+    let at = at.min(t.len());
     INDEX.with(|ix| {
         let mut ix = ix.borrow_mut();
         if ix.as_ref().is_none_or(|i| i.ptr != t.as_ptr() as usize || i.len != t.len()) {
