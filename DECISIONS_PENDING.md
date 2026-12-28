@@ -63,6 +63,10 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
     algebra**. Prove the cause first; route the steady-state Newton and the fit's dense solves through a fixed-order
     path on every target; keep only if the speed cost is under 2% wall. Tolerance unchanged (bit for bit).
 
+23. (20:45) B8 N5 **rule change (owner)**: an output whose spread over the design is within the G1 agreement bound
+    (1e-6 x max|output over its trajectory| + 1e-10) is excluded as noise, and listed in the result. Prompted by
+    drug_inhibitor's decayed last-time state (spread 1.4e-11 = core-reference difference).
+
 ## Provisional
 
 - 2026-12-28 `libm` (merge `8dffbd0`): `hypot` was also routed through `libm` and banned by the lint test,
