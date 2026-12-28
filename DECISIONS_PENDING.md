@@ -30,6 +30,11 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
     vendor coi-serviceworker (MIT), fit in the browser.
 12. Provisional calls **confirmed**: hypot through libm; G1 floor row from marvin's run.
 
+13. (14:55) Writer units: **accepted** the worker's form in place of "emit units". At L1 to L2v3, where a species form
+    breaks a unit rule, rate-rule-only states are written as parameters; the file reads back identically.
+14. (14:55) fbc to cobra: **add** "core refuses where libSBML's output is invalid" (21 cases) to the accepted
+    departures; the other 6 (3 broken fbc sources, 3 XML differences) stay differing and are looked at.
+
 ## Provisional
 
 - 2026-12-28 `libm` (merge `8dffbd0`): `hypot` was also routed through `libm` and banned by the lint test,
