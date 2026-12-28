@@ -143,7 +143,7 @@ impl Default for SimOptions {
             legacy_sdirk4: false,
             preequilibration: None,
             step_control: StepControl::PerLane,
-            rest_settle: crate::steady::RestSettle::FixedPoint,
+            rest_settle: crate::steady::RestSettle::Newton,
         }
     }
 }

@@ -125,7 +125,7 @@ impl Compiled {
         consts: Option<&[[f64; W]]>,
         t0: f64,
     ) -> Result<(Vec<[f64; W]>, SteadyInfo<W>), CoreError> {
-        self.rest_state_with(consts, t0, RestSettle::FixedPoint)
+        self.rest_state_with(consts, t0, RestSettle::default())
     }
 
     /// [`Compiled::rest_state_at`] with the initial assignments settled by `settle` (`SimOptions::rest_settle`).

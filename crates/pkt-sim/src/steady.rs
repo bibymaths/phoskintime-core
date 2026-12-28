@@ -48,13 +48,12 @@
 //! `REST_ITERATIONS` times. A pre-equilibration keeps them from the start (PEtab).
 //!
 //! That iteration converges linearly, and slowly where the rest state depends strongly on its own initial
-//! assignments. `rest_settle` ([`RestSettle`], ACCEPTANCE.md 2026-12-27) changes only where a round starts from;
-//! the rounds, the settling rule and the acceptance are the same. `anderson`: Anderson acceleration (memory
-//! `ANDERSON_MEMORY`) of the map from a round's start to its rest state. `newton`: damped Newton on
-//! f(y; c(y)) = 0 from the last rest state (`rest_newton`; matrix J_y + J_c dc/dy), then a round from its result.
-//! A start that gives no rest state the acceptance would take, or a larger change than the round before, is replaced by the plain step
-//! (`next_start`). Where the combined system has several roots, `newton` and `anderson` can reach another one than
-//! the fixed point (a root the fixed point moves away from); it passes the same acceptance.
+//! assignments. `rest_settle` ([`RestSettle`], its one value `newton`; ACCEPTANCE.md 2026-12-28) changes only where a
+//! round starts from; the rounds, the settling rule and the acceptance are those above. The start is damped Newton on
+//! f(y; c(y)) = 0 from the last rest state (`rest_newton`; matrix J_y + J_c dc/dy). A start that gives no rest state
+//! the acceptance would take, or a larger change than the round before, is replaced by the plain step (`next_start`).
+//! Where the combined system has several roots, the one reached can be one that plain rounds move away from; it passes
+//! the same acceptance.
 
 use pkt_kernels::lanes;
 use crate::solver::{Compiled, Work};
@@ -79,27 +78,21 @@ pub const ROUNDING_FLOOR: f64 = 10.0;
 pub const REST_ITERATIONS: usize = 50;
 
 /// How the rest state of a model whose initial assignments set constants is settled (`rest_state_settled`): what the
-/// next round starts from. The rounds, the settling rule and the acceptance are the same for every value.
+/// next round starts from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum RestSettle {
-    /// The last round's rest state (PhosKinTime's rule).
-    #[default]
-    FixedPoint,
-    /// Anderson acceleration of the same fixed point.
-    Anderson,
     /// Newton on the combined system f(y; c(y)) = 0, `c` the initial assignments evaluated from `y`.
+    #[default]
     Newton,
 }
 
 impl RestSettle {
-    /// Every value, in the order of [`RestSettle::name`].
-    pub const ALL: [RestSettle; 3] = [RestSettle::FixedPoint, RestSettle::Anderson, RestSettle::Newton];
+    /// Every value.
+    pub const ALL: [RestSettle; 1] = [RestSettle::Newton];
 
-    /// The value's name: `fixed_point`, `anderson` or `newton`.
+    /// The value's name: `newton`.
     pub fn name(self) -> &'static str {
         match self {
-            RestSettle::FixedPoint => "fixed_point",
-            RestSettle::Anderson => "anderson",
             RestSettle::Newton => "newton",
         }
     }
@@ -110,13 +103,7 @@ impl RestSettle {
     }
 }
 
-/// `rest_settle` "anderson": the differences kept.
-const ANDERSON_MEMORY: usize = 3;
-/// `rest_settle` "anderson": the longest step from a round's start, in units of that round's plain step, at first;
-/// quartered after a rejected start.
-const ANDERSON_REACH: f64 = 100.0;
-/// `rest_settle` "anderson" and "newton": rejected accelerated starts after which a lane takes plain steps only.
-const ANDERSON_REJECTIONS: usize = 8;
+/// `rest_settle` "newton": rejected accelerated starts after which a lane takes plain steps only.
 const NEWTON_REJECTIONS: usize = 3;
 /// `rest_settle` "newton": the trial steps of one solve, and the smallest damping factor.
 const NEWTON_TRIALS: usize = 40;
@@ -573,6 +560,8 @@ impl Compiled {
         t0: f64,
         settle: RestSettle,
     ) -> SteadyInfo<W> {
+        // one value: the match stops compiling when another is added
+        let RestSettle::Newton = settle;
         if self.rest_ia_tape.is_empty() {
             return self.rest_state(w, t_hold, tol);
         }
@@ -588,8 +577,8 @@ impl Compiled {
         let mut iters = 0;
         // per state and lane: the residual bound of the lane's last round (tol, or its rounding floor)
         let mut bound = vec![[tol; W]; ns];
-        // `rest_settle` other than the fixed point: where the next round starts from
-        let mut fast = (settle != RestSettle::FixedPoint).then(|| Fast::<W>::new(settle));
+        // where the next round starts from
+        let mut fast = Fast::<W>::new();
         for k in 0..REST_ITERATIONS {
             let y_prev = w.y.clone();
             if k > 0 {
@@ -651,14 +640,12 @@ impl Compiled {
                     b[q] = rb[q];
                 }
                 let last = k + 1 == REST_ITERATIONS;
-                if let Some(a) = fast.as_ref() {
-                    // no rest state from an accelerated start, or one the acceptance would refuse (another root):
-                    // the plain step of the round before it
-                    let stable = !info.stability_checked || info.max_real_eigenvalue[q] < 0.0;
-                    if a.moved[q] && !(converged && stable && info.min_state[q] >= -tol) && !last {
-                        back[q] = true;
-                        continue;
-                    }
+                // no rest state from an accelerated start, or one the acceptance would refuse (another root): the
+                // plain step of the round before it
+                let stable = !info.stability_checked || info.max_real_eigenvalue[q] < 0.0;
+                if fast.moved[q] && !(converged && stable && info.min_state[q] >= -tol) && !last {
+                    back[q] = true;
+                    continue;
                 }
                 if converged && !(fine && delta <= tol) && !last {
                     // (the last two rounds are plain, so that the last change is one of the fixed point)
@@ -685,9 +672,7 @@ impl Compiled {
             if frozen.iter().all(|&f| f) {
                 break;
             }
-            if let Some(a) = fast.as_mut() {
-                self.next_start(w, a, &y_prev, open, back, t_hold, tol, t0);
-            }
+            self.next_start(w, &mut fast, &y_prev, open, back, t_hold, tol, t0);
         }
         // every lane at the round it settled; the constants of its own initial assignments; accepted there (as
         // PhosKinTime checks the accepted state at its own initial assignments)
@@ -712,11 +697,11 @@ impl Compiled {
         o
     }
 
-    /// `rest_settle` "anderson" or "newton", after a round that started at `x` and reached the rest state in `w`:
-    /// put into `w` where the next round starts from, per lane. `open` lanes may be accelerated; `back` lanes (their
-    /// accelerated start gave no rest state) take the plain step of the round before; every other lane keeps its
-    /// rest state. An accelerated start whose round changes the state more than the round before it did is rejected
-    /// the same way; after `REJECTIONS` of them a lane goes on by plain steps.
+    /// After a round that started at `x` and reached the rest state in `w`: put into `w` where the next round starts
+    /// from, per lane. `open` lanes start at the Newton point; `back` lanes (their accelerated start gave no rest
+    /// state) take the plain step of the round before; every other lane keeps its rest state. An accelerated start
+    /// whose round changes the state more than the round before it did is rejected the same way; after
+    /// `NEWTON_REJECTIONS` of them a lane goes on by plain steps.
     #[allow(clippy::too_many_arguments)]
     fn next_start<const W: usize>(
         &self,
@@ -735,48 +720,20 @@ impl Compiled {
         let mut newton = [false; W];
         let mut write = false;
         for q in 0..W {
-            let gq: Vec<f64> = (0..ns).map(|i| g[i][q]).collect();
-            let rq: Vec<f64> = (0..ns).map(|i| g[i][q] - x[i][q]).collect();
-            let norm = rq.iter().zip(&gq).fold(0.0f64, |m, (r, g)| m.max(r.abs() / (1.0 + g.abs())));
+            let norm = (0..ns).fold(0.0f64, |m, i| m.max((g[i][q] - x[i][q]).abs() / (1.0 + g[i][q].abs())));
             let moved = std::mem::take(&mut a.moved[q]);
             let lane = &mut a.lane[q];
             if back[q] || (moved && open[q] && !(norm <= lane.norm)) {
                 for (i, v) in next.iter_mut().enumerate() {
                     v[q] = lane.plain[i];
                 }
-                lane.history.clear();
-                lane.reach *= 0.25;
                 lane.rejections += 1;
                 write = true;
                 continue;
             }
-            lane.plain = gq.clone();
+            lane.plain = (0..ns).map(|i| g[i][q]).collect();
             lane.norm = norm;
-            if a.method == RestSettle::Anderson {
-                lane.history.push((gq, rq));
-                if lane.history.len() > ANDERSON_MEMORY + 1 {
-                    lane.history.remove(0);
-                }
-            }
-            let limit = if a.method == RestSettle::Newton { NEWTON_REJECTIONS } else { ANDERSON_REJECTIONS };
-            if !open[q] || lane.rejections >= limit {
-                continue;
-            }
-            if a.method == RestSettle::Newton {
-                newton[q] = true;
-            } else if let Some(c) = anderson(&lane.history).and_then(|c| {
-                let (g, r) = lane.history.last().expect("a round");
-                reach_of(c, g, r, lane.reach)
-            }) {
-                // the physical region, as the rest search keeps it
-                if c.iter().zip(&lane.plain).all(|(&c, &g)| c.is_finite() && (c >= -tol || g < -tol)) {
-                    for (i, v) in next.iter_mut().enumerate() {
-                        v[q] = c[i];
-                    }
-                    a.moved[q] = true;
-                    write = true;
-                }
-            }
+            newton[q] = open[q] && lane.rejections < NEWTON_REJECTIONS;
         }
         if newton.iter().any(|&n| n) {
             let y = self.rest_newton(w, &g, newton, t_hold, tol, t0);
@@ -1130,9 +1087,8 @@ impl Compiled {
     }
 }
 
-/// The lanes' record of `rest_settle` "anderson" and "newton" (`Compiled::next_start`).
+/// The lanes' record of the accelerated starts (`Compiled::next_start`).
 struct Fast<const W: usize> {
-    method: RestSettle,
     /// the lane's last round started at an accelerated point
     moved: [bool; W],
     lane: [FastLane; W],
@@ -1143,83 +1099,13 @@ struct FastLane {
     /// the rest state and the change `|F(x) - x|` (scaled max norm) of the last round not rejected
     plain: Vec<f64>,
     norm: f64,
-    /// Anderson: (F(x), F(x) - x) of the last rounds, the oldest first
-    history: Vec<(Vec<f64>, Vec<f64>)>,
-    /// Anderson: the longest step, in plain steps (`ANDERSON_REACH`)
-    reach: f64,
     rejections: usize,
 }
 
 impl<const W: usize> Fast<W> {
-    fn new(method: RestSettle) -> Fast<W> {
-        Fast { method, moved: [false; W], lane: std::array::from_fn(|_| FastLane { reach: ANDERSON_REACH, ..FastLane::default() }) }
+    fn new() -> Fast<W> {
+        Fast { moved: [false; W], lane: std::array::from_fn(|_| FastLane::default()) }
     }
-}
-
-/// The Anderson point of a history of (g = F(x), r = g - x): `g_k - dG gamma`, `gamma` the least-squares solution
-/// of `dR gamma = r_k` (differences of consecutive entries; rows scaled by 1 / (1 + |g_k|); modified Gram-Schmidt,
-/// the newest difference first, a column that adds nothing left out). None: nothing to extrapolate from.
-fn anderson(history: &[(Vec<f64>, Vec<f64>)]) -> Option<Vec<f64>> {
-    let (g, r) = history.last()?;
-    let weight: Vec<f64> = g.iter().map(|g| 1.0 / (1.0 + g.abs())).collect();
-    let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(a, b)| a * b).sum::<f64>();
-    // the QR of the scaled residual differences: q, the columns of R, the difference of g of each column
-    let mut q: Vec<Vec<f64>> = vec![];
-    let mut upper: Vec<Vec<f64>> = vec![];
-    let mut dg: Vec<Vec<f64>> = vec![];
-    for k in (1..history.len()).rev() {
-        let ((g1, r1), (g0, r0)) = (&history[k], &history[k - 1]);
-        let mut v: Vec<f64> = (0..g.len()).map(|i| (r1[i] - r0[i]) * weight[i]).collect();
-        let before = dot(&v, &v).sqrt();
-        let mut col = vec![];
-        for qj in &q {
-            let c = dot(qj, &v);
-            for (v, qj) in v.iter_mut().zip(qj) {
-                *v -= c * qj;
-            }
-            col.push(c);
-        }
-        let after = dot(&v, &v).sqrt();
-        if !(after > 1e-8 * before && after.is_finite()) {
-            continue;
-        }
-        v.iter_mut().for_each(|v| *v /= after);
-        col.push(after);
-        q.push(v);
-        upper.push(col);
-        dg.push(g1.iter().zip(g0).map(|(a, b)| a - b).collect());
-    }
-    if q.is_empty() {
-        return None;
-    }
-    let scaled: Vec<f64> = r.iter().zip(&weight).map(|(r, w)| r * w).collect();
-    let mut gamma: Vec<f64> = q.iter().map(|q| dot(q, &scaled)).collect();
-    for j in (0..gamma.len()).rev() {
-        for k in j + 1..gamma.len() {
-            gamma[j] -= upper[k][j] * gamma[k];
-        }
-        gamma[j] /= upper[j][j];
-    }
-    Some((0..g.len()).map(|i| g[i] - gamma.iter().zip(&dg).map(|(c, d)| c * d[i]).sum::<f64>()).collect())
-}
-
-/// The Anderson point `c` for a round from `x = g - r` to `g`: None where it lies against the plain step (the map
-/// expands there and the extrapolation heads for a point it moves away from), else no further from `x` than `reach`
-/// plain steps.
-fn reach_of(c: Vec<f64>, g: &[f64], r: &[f64], reach: f64) -> Option<Vec<f64>> {
-    let (mut along, mut length, mut step) = (0.0f64, 0.0f64, 0.0f64);
-    for i in 0..g.len() {
-        let w = 1.0 / (1.0 + g[i].abs());
-        let (d, r) = ((c[i] - (g[i] - r[i])) * w, r[i] * w);
-        along += d * r;
-        length += d * d;
-        step += r * r;
-    }
-    if !(along > 0.0) {
-        return None;
-    }
-    let t = (reach * step.sqrt() / length.sqrt()).min(1.0);
-    Some(if t < 1.0 { (0..g.len()).map(|i| (g[i] - r[i]) + t * (c[i] - (g[i] - r[i]))).collect() } else { c })
 }
 
 /// Largest real part of the eigenvalues of a dense matrix (row-major n x n, balanced in place), accurate for small
