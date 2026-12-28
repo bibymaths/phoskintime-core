@@ -7,7 +7,8 @@
 //! simulation the point belongs to (`SimOptions::t0`): initial assignments, of constants and discrete variables
 //! too, are evaluated there, as `simulate` does, and the point's own `t` only enters the time-dependent
 //! assignments and rates. Reaction rates (registers named by the reaction ids, [`Compiled::flux_regs`]) are
-//! outputs here and in `simulate`. Discrete variables take their initial values; events are not fired, not even those due
+//! outputs here and in `simulate`. So are the states' rates (`__d_<state>`): at every output time, t0 too, they are
+//! those of the states and constants there. Discrete variables take their initial values; events are not fired, not even those due
 //! at `t0` (a point evaluation has no history).
 
 use crate::steady::RestSettle;
@@ -23,7 +24,18 @@ impl Compiled {
         }
     }
 
-    /// The reaction rates among `selections`: the run records the states, discrete variables and constants (after
+    /// The register is a state's rate (`__d_<state>`), whose value is the last evaluation's, not the output time's.
+    fn is_state_rate(&self, r: u32) -> bool {
+        self.blocks.iter().any(|b| b.freg.contains(&r))
+    }
+
+    /// The selection is computed from the recorded states at each output time (a reaction rate or a state's rate),
+    /// not read from the run's registers.
+    pub(crate) fn is_derived(&self, r: u32) -> bool {
+        self.is_flux(r) || self.is_state_rate(r)
+    }
+
+    /// The reaction rates and state rates among `selections`: the run records the states, discrete variables and constants (after
     /// timed changes and events, as at every output) besides the other selections, and the rates are evaluated from
     /// them at each output time. The run itself is the one without rate outputs. Memory:
     /// `(n_states + n_discrete + n_constants) × times × W` values on top of the selections. `run`: the simulation
@@ -40,7 +52,7 @@ impl Compiled {
         let pos: Vec<Option<usize>> = selections
             .iter()
             .map(|&r| {
-                (!self.is_flux(r)).then(|| {
+                (!self.is_derived(r)).then(|| {
                     inner.push(r);
                     inner.len() - 1
                 })
@@ -71,10 +83,14 @@ impl Compiled {
         Ok(res)
     }
 
-    /// Refuse reaction-rate selections where derivatives are asked for (their tangents and adjoints are not built).
-    pub(crate) fn refuse_flux_derivatives(&self, selections: &[u32], what: &str) -> Result<(), CoreError> {
-        match selections.iter().position(|&r| self.is_flux(r)) {
-            Some(j) => Err(CoreError::unsupported(&format!("{what} of a reaction rate"), &format!("selection {j}"))),
+    /// Refuse reaction-rate and state-rate selections where derivatives are asked for (their tangents and adjoints
+    /// are not built).
+    pub(crate) fn refuse_rate_derivatives(&self, selections: &[u32], what: &str) -> Result<(), CoreError> {
+        match selections.iter().position(|&r| self.is_derived(r)) {
+            Some(j) => {
+                let kind = if self.is_flux(selections[j]) { "reaction rate" } else { "state rate" };
+                Err(CoreError::unsupported(&format!("{what} of a {kind}"), &format!("selection {j}")))
+            }
             None => Ok(()),
         }
     }

@@ -135,7 +135,7 @@ impl Loaded {
             return Err(input(format!("output time times[{i}] = {v} is not finite")));
         }
         let o = args.over(SimOptions { t0: finite(t0, "t0")?, step_control, ..SimOptions::default() })?;
-        // a run does not record the rates' registers: at an output time they are not the rates there
+        // `Model.simulate` does not offer the states' rates as selections (`rhs` gives them)
         if let Some(n) = sel.iter().find(|n| n.starts_with("__d_")) {
             return Err(input(format!("unknown selection '{n}': a simulation does not give rates (use rhs)")));
         }

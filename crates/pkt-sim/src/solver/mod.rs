@@ -576,8 +576,8 @@ impl Compiled {
 
     /// The register of a named symbol: a state, constant, discrete variable, assignment, `time`, an observable
     /// (`__obs<i>`, `__noise<i>`), a state's rate (`__d_<state>`), or a reaction id. A reaction's register holds its
-    /// kinetic law (the rate as written, without stoichiometry or compartment factors); it is an output of
-    /// `simulate` and `values_at`, without derivatives (sensitivities and gradients refuse it).
+    /// kinetic law (the rate as written, without stoichiometry or compartment factors); it and a state's rate are
+    /// outputs of `simulate` and `values_at`, without derivatives (sensitivities and gradients refuse them).
     pub fn reg_of(&self, name: &str) -> Option<u32> {
         self.regs.get(name)
     }
