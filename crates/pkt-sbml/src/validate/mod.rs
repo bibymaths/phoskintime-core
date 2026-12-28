@@ -166,6 +166,19 @@ pub struct Issue {
 
 /// The rule's category and its severity in a level/version (`None`: the rule does not apply there).
 pub fn rule_info(id: u32, level: u32, version: u32) -> Option<(Category, Severity)> {
+    let (cat, code) = table_entry(id, level, version)?;
+    let s = match code {
+        b'I' => Severity::Info,
+        b'W' => Severity::Warning,
+        b'E' | b'S' => Severity::Error,
+        b'F' => Severity::Fatal,
+        _ => return None,
+    };
+    Some((cat, s))
+}
+
+/// The rule's table entry: its category and severity code in a level/version.
+fn table_entry(id: u32, level: u32, version: u32) -> Option<(Category, u8)> {
     let i = table::RULES.binary_search_by_key(&id, |r| r.0).ok()?;
     let (_, cat, sev) = table::RULES[i];
     let slot = match (level, version) {
@@ -175,14 +188,7 @@ pub fn rule_info(id: u32, level: u32, version: u32) -> Option<(Category, Severit
         (3, 1) => 7,
         _ => 8,
     };
-    let s = match sev[slot] {
-        b'I' => Severity::Info,
-        b'W' => Severity::Warning,
-        b'E' => Severity::Error,
-        b'F' => Severity::Fatal,
-        _ => return None,
-    };
-    Some((cat, s))
+    Some((cat, sev[slot]))
 }
 
 /// Collects issues for one document.
@@ -199,9 +205,12 @@ impl Log {
 
     /// Logs rule `id` at `pos` (line, column) with the rule's severity of the document's level/version; a rule that
     /// does not apply there is not logged.
+    /// Where libSBML's table marks the rule a schema error in this level/version (before L2V3 many rules were left
+    /// to XML Schema validation), it is reported as 10103 (NotSchemaConformant), keeping the rule's category.
     pub fn add(&mut self, id: u32, pos: (u32, u32), message: impl Into<String>) {
         if let Some((category, severity)) = rule_info(id, self.level, self.version) {
-            self.push(id, severity, category, pos, message);
+            let schema = table_entry(id, self.level, self.version).is_some_and(|e| e.1 == b'S');
+            self.push(if schema { 10103 } else { id }, severity, category, pos, message);
         }
     }
 
