@@ -55,6 +55,10 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
     nanobind module wraps it (scikit-build-core/CMake). pkt-py's surface and tests are ported; PyO3/maturin are
     removed once nanobind passes the same tests and gates. Queued after the current gate runs.
 
+21. (20:05) B4 N2 **tolerance change (owner)**: a column also passes if |core - reference| <= 64 eps x the row's
+    largest |sensitivity| (double roundoff allowance; the old bound 1e-5 x 1e-12 = 1e-17 lies below eps). Applies to
+    every column. Prompted by 10 exact-zero columns in activator_repressor(_n2) (core ~1e-16, mpmath ~1e-32).
+
 ## Provisional
 
 - 2026-12-28 `libm` (merge `8dffbd0`): `hypot` was also routed through `libm` and banned by the lint test,
