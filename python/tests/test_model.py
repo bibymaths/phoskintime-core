@@ -278,6 +278,28 @@ def test_from_sbml_extras():
         )
 
 
+def test_defaults_are_the_cli_defaults(cli, tmp_path):
+    """``Model.simulate`` and ``simulate_batch`` without solver settings give the bits of a ``pktcore run`` job
+    without any (both take the core's ``SimOptions`` defaults); naming the settings the job reports gives them
+    too, another method or tolerance does not."""
+    name, doc, cases = next(c for c in _cases() if c[0] == "chain")
+    (tmp_path / "m.json").write_text(json.dumps(doc))
+    job = tmp_path / "job.json"
+    job.write_text(json.dumps({"model": str(tmp_path / "m.json"), "cases": cases}))
+    out = run_json(cli, "run", job)
+    results = {r["name"]: r for r in out["results"]}
+    m = Model.from_json(json.dumps(doc))
+    named = {"method": out["method"].lower(), "rtol": out["rtol"], "atol": out["atol"]}
+    for c in cases:
+        kw = {"changes": c["changes"], "selections": c["selections"]}
+        want = hexes(results[c["name"]]["values"])
+        assert hexes(m.simulate(c["times"], constants=c["constants"], **kw)) == want, c["name"]
+        assert hexes(m.simulate(c["times"], constants=c["constants"], **named, **kw)) == want, c["name"]
+        assert hexes(m.simulate_batch(c["times"], [c["constants"]], **kw)[0]) == want, c["name"]
+        for other in ({"method": "kencarp5"}, {"rtol": 1e-7}, {"atol": 1e-6}):
+            assert hexes(m.simulate(c["times"], constants=c["constants"], **other, **kw)) != want, other
+
+
 def test_step_control(cli, tmp_path):
     """One set: both step controls give its bits. A ``per_lane`` batch of different sets: every lane is its set
     alone; a ``shared`` batch of four equal sets is that set too (a batch of different sets is not: its lanes share

@@ -96,7 +96,7 @@ pub fn main(args: Vec<String>) {
     let model_text = std::fs::read_to_string(model_path).expect("model file");
     let lanes = job["lanes"].as_u64().unwrap_or(4) as usize;
     let method = match job["method"].as_str() {
-        None => Method::Sdirk4,
+        None => SimOptions::default().method,
         Some(n) => match Method::from_name(n) {
             Some(m) => m,
             None => {
@@ -128,8 +128,8 @@ pub fn main(args: Vec<String>) {
     let o = SimOptions {
         step_control,
         rest_settle,
-        rtol: job["rtol"].as_f64().unwrap_or(1e-8),
-        atol: job["atol"].as_f64().unwrap_or(1e-10),
+        rtol: job["rtol"].as_f64().unwrap_or(SimOptions::default().rtol),
+        atol: job["atol"].as_f64().unwrap_or(SimOptions::default().atol),
         method,
         controller: controller(&job["controller"]),
         ..Default::default()

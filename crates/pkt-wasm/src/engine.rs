@@ -11,7 +11,7 @@
 //! portable one at the same width; left out, the switch stays as it is, which by default is the automatic choice).
 //!
 //! Everything but `cases`, and in a case `times` and `selections`, is optional. `lanes` defaults to 2 (the width of
-//! the simd128 kernels), `method` to sdirk4, `rtol` to 1e-8, `atol` to 1e-10. Cases with the same times, change
+//! the simd128 kernels), `method`, `rtol` and `atol` to the core's (`SimOptions::default()`). Cases with the same times, change
 //! times and selections share a batch of lanes (a batch of constant sets); a lane past the last case of a batch
 //! repeats the batch's first case and its result is dropped.
 
@@ -74,12 +74,12 @@ impl Engine {
             Some(v) => pkt_kernels::lanes::force_portable(v.as_bool().ok_or("portable must be true or false")?),
         }
         let method = match req["method"].as_str() {
-            None => Method::Sdirk4,
+            None => SimOptions::default().method,
             Some(n) => Method::from_name(n).ok_or_else(|| format!("unknown method {n:?}"))?,
         };
         let o = SimOptions {
-            rtol: req["rtol"].as_f64().unwrap_or(1e-8),
-            atol: req["atol"].as_f64().unwrap_or(1e-10),
+            rtol: req["rtol"].as_f64().unwrap_or(SimOptions::default().rtol),
+            atol: req["atol"].as_f64().unwrap_or(SimOptions::default().atol),
             method,
             controller: controller(&req["controller"]),
             ..Default::default()
