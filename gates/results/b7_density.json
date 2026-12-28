@@ -1,7 +1,7 @@
 {
  "gate": "B7 E (batched log density, bits of evaluate alone)",
  "status": "pass",
- "command": "python gates/b7_density.py --problems /home/abhinav/Documents/phoskintime-core/runs/problems --out gates/results/b7_density.json",
+ "command": "python gates/b7_density.py --problems runs/problems --out gates/results/b7_density.json",
  "commit": "d8efa75 (dirty)",
  "jit": true,
  "simulation": "the fit's default (KenCarp5, rtol 1e-8, atol 1e-10, step_control per_lane)",

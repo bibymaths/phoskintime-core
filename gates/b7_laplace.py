@@ -280,7 +280,7 @@ def main(argv=None) -> int:
         "invented": rows, "g3": g3,
         "versions": {"python": platform.python_version(), "numpy": np.__version__, "core": _core.__version__},
     }
-    Path(a.out).write_text(json.dumps(out, indent=1) + "\n")
+    Path(a.out).write_text((json.dumps(out, indent=1) + "\n").replace(str(ROOT) + "/", ""))
     print(status)
     return 0
 

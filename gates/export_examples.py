@@ -113,7 +113,8 @@ def main(argv=None) -> int:
         out.append(rec)
     summary = {k: sum(r["outcome"] == k for r in out) for k in sorted({r["outcome"] for r in out})}
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.out).write_text(json.dumps({"summary": summary, "results": out}, indent=1) + "\n")
+    text = json.dumps({"summary": summary, "results": out}, indent=1) + "\n"
+    Path(args.out).write_text(text.replace(str(ROOT / ".ref-env") + "/", "<ref-env>/").replace(str(ROOT) + "/", ""))
     print(summary)
     return 0
 

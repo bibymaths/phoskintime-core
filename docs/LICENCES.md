@@ -16,6 +16,8 @@ phoskintime-core is BSD-3-Clause. Its Rust dependencies (normal and build, all f
 | bytemuck | 1.25.2 | Zlib OR Apache-2.0 OR MIT |
 | bytemuck_derive | 1.12.1 | Zlib OR Apache-2.0 OR MIT |
 | byteorder | 1.5.1 | Unlicense OR MIT |
+| cast | 0.3.0 | MIT OR Apache-2.0 |
+| cc | 1.16.0 | MIT OR Apache-2.0 |
 | cfg-if | 1.0.5 | MIT OR Apache-2.0 |
 | cranelift-assembler-x64 | 0.139.1 | Apache-2.0 WITH LLVM-exception |
 | cranelift-assembler-x64-meta | 0.139.1 | Apache-2.0 WITH LLVM-exception |
@@ -44,6 +46,7 @@ phoskintime-core is BSD-3-Clause. Its Rust dependencies (normal and build, all f
 | equivalent | 1.0.3 | Apache-2.0 OR MIT |
 | faer | 0.24.4 | MIT |
 | faer-traits | 0.24.0 | MIT |
+| find-msvc-tools | 0.1.18 | MIT OR Apache-2.0 |
 | fnv | 1.0.7 | Apache-2.0 / MIT |
 | foldhash | 0.2.0 | Zlib |
 | futures-core | 0.3.34 | MIT OR Apache-2.0 |
@@ -74,6 +77,7 @@ phoskintime-core is BSD-3-Clause. Its Rust dependencies (normal and build, all f
 | mach2 | 0.6.0 | BSD-2-Clause OR MIT OR Apache-2.0 |
 | memchr | 2.8.4 | Unlicense OR MIT |
 | memmap2 | 0.9.12 | MIT OR Apache-2.0 |
+| minicov | 0.3.8 | Apache-2.0/MIT |
 | nano-gemm | 0.2.2 | MIT |
 | nano-gemm-c32 | 0.2.1 | MIT |
 | nano-gemm-c64 | 0.2.1 | MIT |
@@ -81,10 +85,12 @@ phoskintime-core is BSD-3-Clause. Its Rust dependencies (normal and build, all f
 | nano-gemm-core | 0.2.1 | MIT |
 | nano-gemm-f32 | 0.2.1 | MIT |
 | nano-gemm-f64 | 0.2.1 | MIT |
+| nu-ansi-term | 0.50.3 | MIT |
 | num-complex | 0.4.6 | MIT OR Apache-2.0 |
 | num-traits | 0.2.19 | MIT OR Apache-2.0 |
 | num_cpus | 1.17.0 | MIT OR Apache-2.0 |
 | once_cell | 1.21.4 | MIT OR Apache-2.0 |
+| oorandom | 11.1.5 | MIT |
 | paste | 1.0.15 | MIT OR Apache-2.0 |
 | pin-project-lite | 0.2.19 | Apache-2.0 OR MIT |
 | ppv-lite86 | 0.2.21 | MIT OR Apache-2.0 |
@@ -111,6 +117,7 @@ phoskintime-core is BSD-3-Clause. Its Rust dependencies (normal and build, all f
 | serde_core | 1.0.230 | MIT OR Apache-2.0 |
 | serde_derive | 1.0.230 | MIT OR Apache-2.0 |
 | serde_json | 1.0.157 | MIT OR Apache-2.0 |
+| shlex | 2.0.1 | MIT OR Apache-2.0 |
 | slab | 0.4.12 | MIT |
 | smallvec | 1.16.7 | MIT OR Apache-2.0 |
 | stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 |
@@ -121,13 +128,20 @@ phoskintime-core is BSD-3-Clause. Its Rust dependencies (normal and build, all f
 | target-lexicon | 0.13.6 | Apache-2.0 WITH LLVM-exception |
 | thiserror | 1.0.69 | MIT OR Apache-2.0 |
 | thiserror-impl | 1.0.69 | MIT OR Apache-2.0 |
+| tinyvec | 1.13.3 | Zlib OR Apache-2.0 OR MIT |
+| tokio | 1.55.0 | MIT |
 | unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 |
+| unicode-normalization | 0.1.26 | (MIT OR Apache-2.0) AND Unicode-3.0 |
 | version_check | 0.9.5 | MIT/Apache-2.0 |
 | walkdir | 2.5.1 | Unlicense/MIT |
 | wasm-bindgen | 0.2.130 | MIT OR Apache-2.0 |
+| wasm-bindgen-futures | 0.4.80 | MIT OR Apache-2.0 |
 | wasm-bindgen-macro | 0.2.130 | MIT OR Apache-2.0 |
 | wasm-bindgen-macro-support | 0.2.130 | MIT OR Apache-2.0 |
 | wasm-bindgen-shared | 0.2.130 | MIT OR Apache-2.0 |
+| wasm-bindgen-test | 0.3.80 | MIT OR Apache-2.0 |
+| wasm-bindgen-test-macro | 0.3.80 | MIT OR Apache-2.0 |
+| wasm-bindgen-test-shared | 0.2.130 | MIT OR Apache-2.0 |
 | wasmtime-internal-core | 52.0.1 | Apache-2.0 WITH LLVM-exception |
 | wasmtime-internal-jit-icache-coherence | 52.0.1 | Apache-2.0 WITH LLVM-exception |
 | web-time | 1.1.0 | MIT OR Apache-2.0 |

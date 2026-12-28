@@ -1,7 +1,7 @@
 {
  "gate": "B7 S (zeus means, batched vs per-point density)",
  "status": "pass",
- "command": "python gates/b7_zeus.py --threads 8 --g3 k1s10 tgfb_net_small_tf --problems /home/abhinav/Documents/phoskintime-core/runs/problems --out gates/results/b7_zeus.json",
+ "command": "python gates/b7_zeus.py --threads 8 --g3 k1s10 tgfb_net_small_tf --problems runs/problems --out gates/results/b7_zeus.json",
  "commit": "d8efa75 (dirty)",
  "rule": "every component: |mean_batched - mean_per_point| <= 2 MCSE of the per-point chain",
  "versions": {
