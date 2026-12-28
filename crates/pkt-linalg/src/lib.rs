@@ -14,7 +14,7 @@
 //! # In the workspace
 //!
 //! Uses no other crate. Used by `pkt-kernels` (whose `lanes::factor` and `lanes::lu_solve` dispatch to it by
-//! instruction set), `pkt-sim` and the facade `phoskintime-core` (library `pktcore`), which re-exports the module.
+//! instruction set), `pkt-sim`, `pkt-bif` and the facade `phoskintime-core` (library `pktcore`), which re-exports the module.
 //! No cargo features.
 
 pub mod linalg;

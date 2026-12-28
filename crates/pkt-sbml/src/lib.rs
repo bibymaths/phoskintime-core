@@ -15,6 +15,10 @@
 //! `l3` (PEtab formulas: SBML's Level 3 infix syntax as libsbml parses it), `sbml` (Levels 2 and 3), `l2` (where Level 2
 //! differs), `l1` (Level 1, read through Level 3), `infix` (Level 1's formulas), `petab` (v1; v2 in `petab::v2`,
 //! whose module docs state how v2 is read and what is refused).
+//!
+//! # In the workspace
+//!
+//! Uses `pkt-model`. Used by `pkt-bif`, `pkt-cli` and `pkt-py`; the facade `phoskintime-core` does not re-export it.
 
 pub mod json;
 pub mod validate;

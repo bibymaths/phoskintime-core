@@ -2,6 +2,11 @@
 //! [`Engine`]. Built for `wasm32-unknown-unknown` with wasm-bindgen (`build.sh`), in two builds: `simd128`
 //! (pkt-kernels' f64x2 kernels serve 2 lanes; with the feature `simd128-wide` also 4 and 8) and scalar. The logic is in [`engine`], plain Rust that also
 //! builds and is tested natively.
+//!
+//! # In the workspace
+//!
+//! Uses `pkt-kernels` and `pkt-sim`. No other workspace crate uses it. The feature `simd128-wide` enables the 4- and
+//! 8-lane simd128 kernels of `pkt-kernels`; `PKT_WASM_FEATURES` in `build.sh` passes it to both builds.
 
 pub mod engine;
 

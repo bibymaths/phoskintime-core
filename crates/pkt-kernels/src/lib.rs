@@ -15,13 +15,15 @@
 //!
 //! # In the workspace
 //!
-//! Uses `pkt-model` (expressions, errors) and `pkt-linalg`. Used by `pkt-sim`, `pkt-problem`, `pkt-fit` and the
+//! Uses `pkt-model` (expressions, errors) and `pkt-linalg`. Used by `pkt-sim`, `pkt-problem`, `pkt-fit`, `pkt-bif`, `pkt-wasm` and the
 //! facade `phoskintime-core` (library `pktcore`), which re-exports every module.
 //!
 //! # Cargo features
 //!
 //! - `jit` (off by default): builds the Cranelift dependencies and the native code; x86-64 only. Without it, or on
 //!   another architecture, [`jit::AVAILABLE`] is false and tapes are interpreted.
+//! - `simd128-wide` (off by default): the 4- and 8-lane simd128 kernels on wasm32, the feature of `pkt-wasm` of the
+//!   same name. Without it the portable kernels serve those lane counts.
 
 pub mod tape;
 pub mod lanes;
