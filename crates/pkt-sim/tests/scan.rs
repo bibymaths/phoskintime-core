@@ -47,6 +47,7 @@ fn opts(threads: usize, method: Method) -> ScanOptions {
         keep_trajectories: true,
         reductions: vec![Reduce::Mean, Reduce::Max, Reduce::Min, Reduce::Last, Reduce::Integral],
         pooled: vec![Pool::Total, Pool::AbsTotal, Pool::Mean, Pool::AbsMean, Pool::Variance, Pool::L2, Pool::MaxAbs],
+        ..ScanOptions::default()
     }
 }
 

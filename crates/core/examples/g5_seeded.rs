@@ -67,7 +67,7 @@ fn main() {
     // the observables compile as assignments `__obs<i>` of the problem's model (pkt-problem)
     let sels: Vec<u32> =
         (0..p.observable_ids().len()).map(|i| p.compiled.reg_of(&format!("__obs{i}")).expect("observable register")).collect();
-    let scan_opts = ScanOptions { sim: SimOptions { t0: p.t0, ..sim.clone() }, threads, keep_trajectories: true, reductions: vec![], pooled: vec![Pool::L2] };
+    let scan_opts = ScanOptions { sim: SimOptions { t0: p.t0, ..sim.clone() }, threads, keep_trajectories: true, reductions: vec![], pooled: vec![Pool::L2], ..ScanOptions::default() };
     let scan_xs = |xs: &[Vec<f64>]| -> Result<ScanResult, String> {
         let s = scan_samples(&p, xs).map_err(|e| e.to_string())?;
         p.compiled.scan::<4>(Some(&s.base), &s.which, &s.samples, &[], &times, &sels, &scan_opts).map_err(|e| e.to_string())
