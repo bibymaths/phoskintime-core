@@ -1,0 +1,543 @@
+{
+  "checks": [
+    {
+      "control": {
+        "fails": true,
+        "fraction": 100.0,
+        "what": "residual shifted by 1e-6"
+      },
+      "exact": 0.0,
+      "fraction": 0.0,
+      "id": "saddle_node.fold_location",
+      "result": "pass",
+      "tolerance": 1e-08,
+      "value": 0.0,
+      "what": "fold of u' = λ - u² at λ = 0"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": 99.99999999998899,
+        "what": "second derivative scaled by 1 + 1e-4"
+      },
+      "exact": -1.0,
+      "fraction": 0.0,
+      "id": "saddle_node.fold_coefficient",
+      "result": "pass",
+      "tolerance": 1e-06,
+      "value": -1.0,
+      "what": "a = -1"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": 99.99999999732445,
+        "what": "residual shifted by 1e-6"
+      },
+      "exact": 0.3849001794597505,
+      "fraction": 0.0,
+      "id": "cubic.fold_plus_location",
+      "result": "pass",
+      "tolerance": 1e-08,
+      "value": 0.3849001794597505,
+      "what": "folds of u' = λ + u - u³ at λ = ±2/(3√3), labelled fold"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": 99.99999999994918,
+        "what": "second derivative scaled by 1 + 1e-4"
+      },
+      "exact": 1.7320508075688776,
+      "fraction": 0.0,
+      "id": "cubic.fold_plus_coefficient",
+      "result": "pass",
+      "tolerance": 1e-06,
+      "value": 1.7320508075688776,
+      "what": "a = -3u at the fold"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": 99.99999999732445,
+        "what": "residual shifted by 1e-6"
+      },
+      "exact": -0.3849001794597505,
+      "fraction": 5.551115123125783e-09,
+      "id": "cubic.fold_minus_location",
+      "result": "pass",
+      "tolerance": 1e-08,
+      "value": -0.38490017945975047,
+      "what": "folds of u' = λ + u - u³ at λ = ±2/(3√3), labelled fold"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": 99.99999999994918,
+        "what": "second derivative scaled by 1 + 1e-4"
+      },
+      "exact": -1.7320508075688776,
+      "fraction": 0.0,
+      "id": "cubic.fold_minus_coefficient",
+      "result": "pass",
+      "tolerance": 1e-06,
+      "value": -1.7320508075688776,
+      "what": "a = -3u at the fold"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": 4.0,
+        "what": "count of folds instead (2)"
+      },
+      "exact": 0.0,
+      "fraction": 0.0,
+      "id": "cubic.no_branch_point",
+      "result": "pass",
+      "tolerance": 0.5,
+      "value": 0.0,
+      "what": "folds are not labelled branch points (count of BP)"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": null,
+        "what": "residual shifted by 1e-6"
+      },
+      "exact": 0.0,
+      "fraction": 2.3672775165909515e-07,
+      "id": "transcritical.bp_location",
+      "result": "pass",
+      "tolerance": 1e-08,
+      "value": 2.3672775165909515e-15,
+      "what": "branch point at λ = 0"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": 6538.383303161463,
+        "what": "residual shifted by 1e-6"
+      },
+      "exact": 0.0,
+      "fraction": 7.813194535799539e-07,
+      "id": "transcritical.switched_branch_on_curve",
+      "result": "pass",
+      "tolerance": 1e-08,
+      "value": 7.813194535799539e-15,
+      "what": "switched branch on its closed form, points with |u| >= 1e-3 (max abs)"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": 101288.25111889647,
+        "what": "residual shifted by 1e-6"
+      },
+      "exact": 0.0,
+      "fraction": 2.3672775165909515e-07,
+      "id": "pitchfork.bp_location",
+      "result": "pass",
+      "tolerance": 1e-08,
+      "value": 2.3672775165909515e-15,
+      "what": "branch point at λ = 0"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": 60370.84005203296,
+        "what": "residual shifted by 1e-6"
+      },
+      "exact": 0.0,
+      "fraction": 6.501229947181858e-06,
+      "id": "pitchfork.switched_branch_on_curve",
+      "result": "pass",
+      "tolerance": 1e-08,
+      "value": 6.501229947181858e-14,
+      "what": "switched branch on its closed form, points with |u| >= 1e-3 (max abs)"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": 99.99999998219779,
+        "what": "μ shifted by 1e-6"
+      },
+      "exact": 0.0,
+      "fraction": 2.200744062897178e-07,
+      "id": "hopf_nf.hopf_location",
+      "result": "pass",
+      "tolerance": 1e-08,
+      "value": 2.200744062897178e-15,
+      "what": "Hopf at μ = 0"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": 99.99999999998899,
+        "what": "derivatives scaled by 1 + 1e-4"
+      },
+      "exact": -1.3333333333333333,
+      "fraction": 1.6653345369377348e-10,
+      "id": "hopf_nf.l1",
+      "result": "pass",
+      "tolerance": 1e-06,
+      "value": -1.3333333333333335,
+      "what": "l1 = 2L/ω, L = -1"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": null,
+        "what": "3 intervals, degree 1"
+      },
+      "exact": 0.0,
+      "fraction": 0.22253752174350439,
+      "id": "hopf_nf.cycle_radius",
+      "result": "pass",
+      "tolerance": 1e-08,
+      "value": 2.225375217435044e-09,
+      "what": "cycle radius √μ at every node (max rel)"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": null,
+        "what": "3 intervals, degree 1"
+      },
+      "exact": 0.0,
+      "fraction": 0.00037248536059513067,
+      "id": "hopf_nf.cycle_period",
+      "result": "pass",
+      "tolerance": 1e-08,
+      "value": 3.724853605951307e-12,
+      "what": "period 2π/ω (max rel)"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": null,
+        "what": "3 intervals, degree 1"
+      },
+      "exact": 0.0,
+      "fraction": 0.05369347189088103,
+      "id": "hopf_nf.floquet",
+      "result": "pass",
+      "tolerance": 1e-08,
+      "value": 5.369347189088103e-10,
+      "what": "multipliers 1 and exp(-4πμ/ω) (max abs)"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": 100.00004984078714,
+        "what": "residual shifted by 1e-6"
+      },
+      "exact": 2.0,
+      "fraction": 3.552713678800501e-07,
+      "id": "brusselator.hopf_location",
+      "result": "pass",
+      "tolerance": 1e-08,
+      "value": 2.000000000000007,
+      "what": "Hopf at B = 1 + A² = 2"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": 99.99999999998899,
+        "what": "derivatives scaled by 1 + 1e-4"
+      },
+      "exact": -0.5,
+      "fraction": 0.0,
+      "id": "brusselator.l1",
+      "result": "pass",
+      "tolerance": 1e-06,
+      "value": -0.5,
+      "what": "l1 = -1/2 at A = 1"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": 99.99999996956888,
+        "what": "ω at the Hopf of the residual shifted by 1e-6"
+      },
+      "exact": 1.0,
+      "fraction": 2.220446049250313e-08,
+      "id": "brusselator.omega",
+      "result": "pass",
+      "tolerance": 1e-08,
+      "value": 1.0000000000000002,
+      "what": "ω = A = 1 at the located Hopf"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": 100.00000013055121,
+        "what": "residual shifted by 1e-6"
+      },
+      "exact": -0.3849001794597493,
+      "fraction": 8.881784197001252e-08,
+      "id": "schlogl.fold_upper",
+      "result": "pass",
+      "tolerance": 1e-08,
+      "value": -0.3849001794597502,
+      "what": "fold from the cubic's critical points"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": 99.99999999732445,
+        "what": "residual shifted by 1e-6"
+      },
+      "exact": 0.3849001794597505,
+      "fraction": 5.551115123125783e-09,
+      "id": "schlogl.fold_lower",
+      "result": "pass",
+      "tolerance": 1e-08,
+      "value": 0.3849001794597506,
+      "what": "fold from the cubic's critical points"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": 4402.175191631219,
+        "what": "residual shifted by 1e-6"
+      },
+      "exact": 2.0,
+      "fraction": 0.006820644049554403,
+      "id": "toggle.pitchfork_location",
+      "result": "pass",
+      "tolerance": 1e-08,
+      "value": 1.9999999998635871,
+      "what": "symmetric pitchfork at a = 2, u = v = 1"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": 5451.273034395854,
+        "what": "residual shifted by 1e-6"
+      },
+      "exact": 0.0,
+      "fraction": 1.668608827498641e-06,
+      "id": "cusp.curve_points",
+      "result": "pass",
+      "tolerance": 1e-08,
+      "value": 1.668608827498641e-14,
+      "what": "fold curve 27 λ1² = 4 λ2³ (abs)"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": 99.99999999999983,
+        "what": "residual shifted by 1e-6"
+      },
+      "exact": 0.0,
+      "fraction": 1.5438917945115464e-13,
+      "id": "cusp.CP_location",
+      "result": "pass",
+      "tolerance": 1e-08,
+      "value": 1.5438917945115464e-21,
+      "what": "codimension-2 point on the curve"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": 99.99999999998899,
+        "what": "derivatives scaled by 1 + 1e-4"
+      },
+      "exact": -1.0,
+      "fraction": 0.0,
+      "id": "cusp.coefficient",
+      "result": "pass",
+      "tolerance": 1e-06,
+      "value": -1.0,
+      "what": "c = ⅙ C(q,q,q) = -1"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": 845.9900122495947,
+        "what": "residual shifted by 1e-6"
+      },
+      "exact": 0.0,
+      "fraction": 9.716615675650458e-22,
+      "id": "bt.curve_points",
+      "result": "pass",
+      "tolerance": 1e-08,
+      "value": 9.716615675650458e-30,
+      "what": "fold curve β1 = 0 (abs)"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": 24.499999908402046,
+        "what": "residual shifted by 1e-6"
+      },
+      "exact": 0.0,
+      "fraction": 2.3672775165909515e-07,
+      "id": "bt.BT_location",
+      "result": "pass",
+      "tolerance": 1e-08,
+      "value": 2.3672775165909515e-15,
+      "what": "codimension-2 point on the curve"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": 99.99999999998899,
+        "what": "derivatives scaled by 1 + 1e-4"
+      },
+      "exact": 1.0,
+      "fraction": 0.0,
+      "id": "bt.a",
+      "result": "pass",
+      "tolerance": 1e-06,
+      "value": 1.0,
+      "what": "a = 1"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": 100.00000000002072,
+        "what": "derivatives scaled by 1 + 1e-4"
+      },
+      "exact": 0.7,
+      "fraction": 0.0,
+      "id": "bt.b",
+      "result": "pass",
+      "tolerance": 1e-06,
+      "value": 0.7,
+      "what": "b = s"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": 1008.485345893595,
+        "what": "residual shifted by 1e-6"
+      },
+      "exact": 0.0,
+      "fraction": 1.942890293094024e-07,
+      "id": "selkov.curve_points",
+      "result": "pass",
+      "tolerance": 1e-08,
+      "value": 1.942890293094024e-15,
+      "what": "Hopf curve b⁴ + (2a - 1)b² + a + a² = 0 (abs)"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": 345.84678207938424,
+        "what": "residual shifted by 1e-6"
+      },
+      "exact": -0.5742796420192533,
+      "fraction": 8.245626403891038e-05,
+      "id": "edelstein.fold_in_total",
+      "result": "pass",
+      "tolerance": 1e-08,
+      "value": -0.5742796420184287,
+      "what": "fold in the conserved total (E + C), reduced system"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": 100.0000503736942,
+        "what": "residual shifted by 1e-6"
+      },
+      "exact": 2.0,
+      "fraction": 2.220446049250313e-08,
+      "id": "stiff.hopf_location",
+      "result": "pass",
+      "tolerance": 1e-08,
+      "value": 2.0000000000000004,
+      "what": "Hopf at B = 2 with eigenvalues spanning 1e10..1e-5"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": 100.79065494481779,
+        "what": "slow residual shifted by 1e-11 (c by 1e-6)"
+      },
+      "exact": 0.0,
+      "fraction": 0.7877561163035125,
+      "id": "stiff.fold_location",
+      "result": "pass",
+      "tolerance": 1e-08,
+      "value": -7.877561163035125e-09,
+      "what": "slow fold at c = 0"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": 59.761409121339426,
+        "what": "threshold shifted by 1e-6"
+      },
+      "exact": 0.8366600265340756,
+      "fraction": 1.1102230246251565e-08,
+      "id": "events.trigger_crossing",
+      "result": "pass",
+      "tolerance": 1e-08,
+      "value": 0.8366600265340755,
+      "what": "crossing of x > th on x = a² at a = √th"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": 9553677.670004196,
+        "what": "1 interval, degree 1"
+      },
+      "exact": 0.0,
+      "fraction": 3.777634478623828e-07,
+      "id": "events.hybrid_period",
+      "result": "pass",
+      "tolerance": 1e-08,
+      "value": 3.777634478623828e-15,
+      "what": "relay oscillator period ln((1-lo)/(1-hi)) + ln(hi/lo) (rel)"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": 11307155.539119102,
+        "what": "1 interval, degree 1"
+      },
+      "exact": 0.0,
+      "fraction": 1.0280146691372633e-06,
+      "id": "events.hybrid_segments",
+      "result": "pass",
+      "tolerance": 1e-08,
+      "value": 1.0280146691372632e-14,
+      "what": "segment durations and start states (max)"
+    },
+    {
+      "control": {
+        "fails": true,
+        "fraction": 2855078.13931935,
+        "what": "1 interval, degree 1"
+      },
+      "exact": 0.0,
+      "fraction": 5.2735593669694936e-06,
+      "id": "events.hybrid_floquet",
+      "result": "pass",
+      "tolerance": 1e-08,
+      "value": 5.2735593669694936e-14,
+      "what": "multipliers 1 and exp(-cT) (max abs)"
+    }
+  ],
+  "checks_total": 37,
+  "command": "BIF_GATE_OUT=<path> cargo test --release -p pkt-bif --test analytic",
+  "controls_all_fail": true,
+  "fail": 0,
+  "gate": "bif_analytic",
+  "not_run": [
+    {
+      "id": "bautin",
+      "why": "l2 and the fold of cycles need fourth and fifth derivatives; bifurcata detects GH by the sign change of l1 only and has no l2"
+    },
+    {
+      "id": "deficiency_zero",
+      "why": "the structural pre-check (deficiency, injectivity) is not implemented in pkt-bif"
+    }
+  ],
+  "pass": 37,
+  "result": "pass",
+  "tolerances": "ACCEPTANCE.md bifurcation bullets 2026-12-28",
+  "worst_fraction": 0.7877561163035125,
+  "commit": "24d6d5c",
+  "tree": "clean"
+}
