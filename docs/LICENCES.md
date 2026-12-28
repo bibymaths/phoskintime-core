@@ -322,3 +322,12 @@ Kinase Library data (CC BY-NC-SA), DoRothEA (GPL-3).
 
 The vendored file is the npm package's (copied from the alignwave repository, its comment about that app replaced).
 The browsers Playwright downloads stay in the user's cache (`~/.cache/ms-playwright`) and are never packaged.
+
+## nanobind port (docs/NANOBIND_PLAN.md)
+
+| what | version | licence | linked / shipped? |
+|---|---|---|---|
+| nanobind | 3.1.0 | BSD-3-Clause | yes: compiled into the extension module |
+| tsl::robin_map (bundled with nanobind) | as in nanobind 3.1.0 | MIT | yes: headers compiled in |
+| scikit-build-core | 1.2.1 | Apache-2.0 | no: build backend |
+| cbindgen | 0.29.2 | MPL-2.0 | no: **build tool only** (a system binary that writes `pkt_capi.h`); not a Cargo dependency, never linked or packaged |
