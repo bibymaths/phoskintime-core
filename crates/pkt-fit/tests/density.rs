@@ -129,7 +129,7 @@ fn a_failing_point_is_minus_infinity_and_leaves_the_others() {
     // k1 in [0.05, 1.2]: c_bad fails above 0.5
     let xs = points(&[0.05, -0.5], &[1.2, 0.5], 11);
     let failed = check_every_width_and_thread_count(&p, &xs, &sim);
-    assert!(failed >= 3 && failed <= 8, "{failed} of 11 failed");
+    assert!((3..=8).contains(&failed), "{failed} of 11 failed");
     // a batch whose every point fails: all -inf
     let bad: Vec<Vec<f64>> = (0..5).map(|i| vec![2.0 + 0.3 * i as f64, 0.1]).collect();
     for lanes in [1, 4, 8] {

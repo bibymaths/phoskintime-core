@@ -1,0 +1,88 @@
+{
+ "gate": "B7 S (zeus means, batched vs per-point density)",
+ "status": "pass",
+ "command": "python gates/b7_zeus.py --threads 8 --g3 k1s10 tgfb_net_small_tf --problems /home/abhinav/Documents/phoskintime-core/runs/problems --out gates/results/b7_zeus.json",
+ "commit": "d8efa75 (dirty)",
+ "rule": "every component: |mean_batched - mean_per_point| <= 2 MCSE of the per-point chain",
+ "versions": {
+  "zeus": "2.5.4",
+  "numpy": "2.5.5",
+  "python": "3.14.4",
+  "core": "0.1.0"
+ },
+ "machine": {
+  "host": "erekose",
+  "cpus": 96,
+  "load": [
+   5.7958984375,
+   5.666015625,
+   5.4638671875
+  ]
+ },
+ "rows": [
+  {
+   "problem": "state_noise",
+   "n_x": 3,
+   "walkers": 16,
+   "steps": 3000,
+   "burn": 1000,
+   "identical_chains": true,
+   "worst_fraction_of_2_mcse": 0.0,
+   "n_fail": 0,
+   "tau_min": 4.977266666126902,
+   "tau_max": 8.37444389054375,
+   "seconds_per_point": 29.29,
+   "seconds_batched": 22.68,
+   "threads": 8,
+   "outcome": "pass"
+  },
+  {
+   "problem": "pair_log_lin",
+   "n_x": 3,
+   "walkers": 16,
+   "steps": 3000,
+   "burn": 1000,
+   "identical_chains": true,
+   "worst_fraction_of_2_mcse": 0.0,
+   "n_fail": 0,
+   "tau_min": 5.304390001088045,
+   "tau_max": 5.5922413014294525,
+   "seconds_per_point": 28.87,
+   "seconds_batched": 23.28,
+   "threads": 8,
+   "outcome": "pass"
+  },
+  {
+   "problem": "k1s10",
+   "n_x": 61,
+   "walkers": 124,
+   "steps": 600,
+   "burn": 200,
+   "identical_chains": true,
+   "worst_fraction_of_2_mcse": 0.0,
+   "n_fail": 0,
+   "tau_min": 147.5749305269025,
+   "tau_max": 419.97503488597994,
+   "seconds_per_point": 284.98,
+   "seconds_batched": 121.11,
+   "threads": 8,
+   "outcome": "pass"
+  },
+  {
+   "problem": "tgfb_net_small_tf",
+   "n_x": 59,
+   "walkers": 120,
+   "steps": 600,
+   "burn": 200,
+   "identical_chains": true,
+   "worst_fraction_of_2_mcse": 0.0,
+   "n_fail": 0,
+   "tau_min": 132.18782811072927,
+   "tau_max": 595.9977264667701,
+   "seconds_per_point": 448.37,
+   "seconds_batched": 144.92,
+   "threads": 8,
+   "outcome": "pass"
+  }
+ ]
+}

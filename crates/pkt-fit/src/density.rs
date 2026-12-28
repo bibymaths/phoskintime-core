@@ -191,7 +191,8 @@ fn run_batches(
     let stop = AtomicBool::new(false);
     let cancelled = AtomicBool::new(false);
     let done = Mutex::new(known);
-    let slots: Mutex<Vec<Option<Result<Vec<f64>, CoreError>>>> = Mutex::new((0..count).map(|_| None).collect());
+    type Slot = Option<Result<Vec<f64>, CoreError>>;
+    let slots: Mutex<Vec<Slot>> = Mutex::new((0..count).map(|_| None).collect());
     let work = || loop {
         if stop.load(Ordering::SeqCst) {
             break;
