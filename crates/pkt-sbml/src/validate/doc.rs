@@ -363,7 +363,7 @@ impl<'a> Doc<'a> {
                     "parameterRule" => n.attribute("name"),
                     _ => n.attribute("variable"),
                 };
-                let math = if l1 { None } else { self.math(n, log) };
+                let math = if l1 { super::formula::math(n.attribute("formula"), pos(n)) } else { self.math(n, log) };
                 Rule { el: El { node: n, id: n.attribute("id") }, kind, variable, math }
             })
             .collect();
@@ -389,7 +389,7 @@ impl<'a> Doc<'a> {
                 };
                 KineticLaw {
                     el: El { node: k, id: None },
-                    math: if l1 { None } else { self.math(k, log) },
+                    math: if l1 { super::formula::math(k.attribute("formula"), pos(k)) } else { self.math(k, log) },
                     parameters: parameters.into_iter().map(el).collect(),
                 }
             });
