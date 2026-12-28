@@ -705,3 +705,11 @@ problem's nominal parameters.
   (at least as large as methylation_chain: ≥ 1000 states, ≥ 100 targets) against fixed_point, median of 5 on a
   pinned CPU; if it is slower beyond the measurement's spread the owner decides. Then fixed_point and anderson are
   removed and G1 is rerun on newton (pass/fail/not run as usual).
+- 2026-12-28, rest_settle, **owner decision** after the large-model timing (invented 1000-state model, arthur,
+  median of 5, spread < 1 %: newton 1.8-3.6x slower than fixed_point with 900 weakly coupled targets, 3x faster with
+  strong coupling, fixed_point failing with 900 strongly coupled targets): `newton` stays the one method; its linear
+  step becomes Jacobian-free Krylov (GMRES on directional derivatives, one sensitivity solve per Krylov iteration,
+  no dense targets x targets LU). Checks before the other methods are removed: the reference rule above (bound
+  decisive; "no farther" beyond 0.01 of the bound) on the 301 models; the same timing grid (100/900 targets, weak
+  and strong, 1 and 8 lanes, plus a 1060-state repeat) not slower than fixed_point beyond the spread where
+  fixed_point succeeds. Then fixed_point and anderson are removed and G1 is rerun.
