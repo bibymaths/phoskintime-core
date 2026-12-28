@@ -19,6 +19,7 @@
 
 #[allow(dead_code)]
 pub(crate) mod doc;
+mod entities;
 mod formula;
 mod general;
 mod ident;
@@ -257,7 +258,8 @@ pub fn validate_with(text: &str, options: &Options, sbo: &Sbo) -> Vec<Issue> {
         prefixed = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n{text}");
         prefixed.as_str()
     };
-    let parsed = match read::parse(text) {
+    let mut buf = None;
+    let parsed = match read::parse(text, &mut buf) {
         Ok(p) => p,
         Err(issues) => return issues,
     };
@@ -279,10 +281,14 @@ pub fn validate_with(text: &str, options: &Options, sbo: &Sbo) -> Vec<Issue> {
     if depth <= INLINE_DEPTH || cfg!(target_arch = "wasm32") {
         return checks(parsed, options, sbo);
     }
+    let source = doc::take_source();
     std::thread::scope(|s| {
         std::thread::Builder::new()
             .stack_size(STACK_BASE + depth * STACK_PER_LEVEL)
-            .spawn_scoped(s, || checks(parsed, options, sbo))
+            .spawn_scoped(s, || {
+                doc::put_source(source);
+                checks(parsed, options, sbo)
+            })
             .expect("validation thread")
             .join()
             .expect("validation thread")
@@ -301,7 +307,8 @@ pub(crate) fn with_doc<R>(text: &str, f: impl FnOnce(&doc::Doc) -> R) -> Option<
         prefixed = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n{text}");
         prefixed.as_str()
     };
-    let mut parsed = read::parse(text).ok()?;
+    let mut buf = None;
+    let mut parsed = read::parse(text, &mut buf).ok()?;
     doc::reset_positions();
     let d = doc::Doc::build(&parsed.xml, &mut parsed.log)?;
     Some(f(&d))

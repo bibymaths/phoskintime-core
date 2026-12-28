@@ -7,43 +7,42 @@ use super::doc::Doc;
 use super::{Category, Issue, Log, Severity};
 
 /// The read-time rules this module checks.
-pub const RULES: &[u32] = &[1008];
+pub const RULES: &[u32] = &[];
 
 pub struct Parsed<'a> {
     pub xml: Document<'a>,
     pub log: Log,
 }
 
-/// A DOCTYPE whose internal subset declares an entity: (line, column) of the declaration. Such a document is
-/// refused, not expanded (an entity that expands to entities grows exponentially: sbmlteam/libsbml#213).
-fn entity_declaration(text: &str) -> Option<(u32, u32)> {
-    let start = text.find("<!DOCTYPE")?;
-    let rest = &text[start..];
-    let open = rest.find('[')?;
-    if rest.find('>').is_some_and(|gt| gt < open) {
-        return None;
-    }
-    let subset = &rest[open..rest.find("]").map_or(rest.len(), |e| e + 1).max(open)];
-    let at = start + open + subset.find("<!ENTITY")?;
-    let line = text[..at].matches('\n').count() as u32 + 1;
-    // libSBML's column: the characters before the '<'
-    let col = text[text[..at].rfind('\n').map_or(0, |i| i + 1)..at].chars().count() as u32;
-    Some((line, col))
-}
-
 fn xml_issue(id: u32, (line, column): (u32, u32), message: String) -> Issue {
     Issue { id, severity: Severity::Error, category: Category::Xml, package: "core".into(), line, column, message }
 }
 
-/// Parses the text; an XML error is the only issue of a document that is not well-formed XML. A document that
-/// declares an entity is refused with 1008 (XML construct not permitted).
-pub fn parse(text: &str) -> Result<Parsed<'_>, Vec<Issue>> {
-    if let Some(at) = entity_declaration(text) {
-        return Err(vec![xml_issue(1008, at, "entity declarations are not permitted (they are not expanded)".into())]);
+/// Parses the text; an XML error is the only issue of a document that is not well-formed XML. The entities of
+/// the internal subset are expanded as expat expands them (external ones never fetched), within expat's limit on
+/// their amplification (beyond it the error libSBML reports, id 0); `buf` holds the copy the tree is built from.
+pub fn parse<'a>(text: &'a str, buf: &'a mut Option<String>) -> Result<Parsed<'a>, Vec<Issue>> {
+    let dtd = super::entities::parse(text);
+    let (e, _skipped) = super::xmlwf::check_with(text, dtd.as_ref());
+    if let Some(e) = e {
+        let (id, category, severity) = if e.id == 0 { (0, Category::Internal, Severity::Fatal) } else { (e.id, Category::Xml, Severity::Error) };
+        let mut issue = xml_issue(id, super::xmlwf::position(text, e.at), format!("the document is not well-formed XML: {}", e.message));
+        issue.category = category;
+        issue.severity = severity;
+        return Err(vec![issue]);
     }
-    if let Some(e) = super::xmlwf::check(text) {
-        return Err(vec![xml_issue(e.id, super::xmlwf::position(text, e.at), format!("the document is not well-formed XML: {}", e.message))]);
-    }
+    let text: &'a str = match &dtd {
+        Some(d) => {
+            let x = d.expand(text);
+            let t = buf.insert(x.text).as_str();
+            super::doc::set_source(Some((t, text, x.map)));
+            t
+        }
+        None => {
+            super::doc::set_source(None);
+            text
+        }
+    };
     let opts = roxmltree::ParsingOptions { allow_dtd: true, ..Default::default() };
     let xml = match Document::parse_with_options(text, opts) {
         Ok(x) => x,

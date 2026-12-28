@@ -2000,7 +2000,7 @@ pub fn check(xml: &Document, log: &mut Log) {
     };
     // (a document without an XML declaration is read as UTF-8 XML 1.0); logged at the parser's position, the end
     // of the document
-    let end = super::xmlwf::position(text, text.len());
+    let end = super::doc::end_pos(text);
     if decl.is_some() {
         match pseudo("encoding") {
             None => r.add(1002, end, "Missing encoding attribute in XML declaration."),

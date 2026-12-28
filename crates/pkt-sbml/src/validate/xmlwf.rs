@@ -5,7 +5,9 @@
 use super::schema::{is_name_char, is_name_start};
 
 /// The rules this check reports.
-pub const RULES: &[u32] = &[1003, 1004, 1005, 1006, 1007, 1009, 1010, 1011, 1013, 1014, 1023];
+use super::entities::{is_predefined, Acct, Dtd, Ent};
+
+pub const RULES: &[u32] = &[0, 1003, 1004, 1005, 1006, 1007, 1009, 1010, 1011, 1013, 1014, 1023];
 
 const XML_NS: &str = "http://www.w3.org/XML/1998/namespace";
 const XMLNS_NS: &str = "http://www.w3.org/2000/xmlns/";
@@ -69,6 +71,13 @@ struct Scanner<'a> {
     stack: Vec<&'a str>,
     /// namespace bindings: (prefix, uri, depth)
     ns: Vec<(&'a str, String, usize)>,
+    /// the internal subset's entities
+    dtd: Option<&'a Dtd>,
+    acct: Acct,
+    /// entities open around this text (a scan of an entity's replacement text): no accounting there
+    open: Vec<String>,
+    /// undeclared entities referenced in content and skipped
+    skipped: Vec<String>,
 }
 
 impl<'a> Scanner<'a> {
@@ -300,13 +309,6 @@ impl<'a> Scanner<'a> {
         }
     }
 
-    /// A reference in content at `i`: its end.
-    fn reference(&self, i: usize) -> Result<usize, XmlError> {
-        let end = self.ref_syntax(i)?;
-        self.ref_value(i, end)?;
-        Ok(end)
-    }
-
     /// A qualified name at `i` as expat's namespace-aware tokenizer reads it (at most one colon, between names):
     /// its end, or the offset of the offending character.
     fn qname(&self, i: usize) -> Result<usize, usize> {
@@ -399,9 +401,17 @@ impl<'a> Scanner<'a> {
                 match self.b[p] {
                     b'&' => {
                         let e = self.ref_syntax(p)?;
-                        // expat reports an undefined entity in a value at the start tag
-                        let c = self.ref_value(p, e).map_err(|e| if e.id == 1011 { XmlError { at: i, ..e } } else { e })?;
-                        value.push(c);
+                        let name = &self.t[p + 1..e - 1];
+                        if !name.starts_with('#') && !is_predefined(name) && self.dtd.is_some() {
+                            self.attr_ref(name, i, Some(p), &mut value, &mut vec![])?;
+                            if self.open.is_empty() {
+                                self.acct.indirect = self.acct.indirect.saturating_add(self.dtd.map_or(0, |d| d.cost(name)));
+                            }
+                        } else {
+                            // expat reports an undefined entity in a value at the start tag
+                            let c = self.ref_value(p, e).map_err(|e| if e.id == 1011 { XmlError { at: i, ..e } } else { e })?;
+                            value.push(c);
+                        }
                         p = e;
                     }
                     b'\r' if self.b.get(p + 1) == Some(&b'\n') => {
@@ -466,12 +476,120 @@ impl<'a> Scanner<'a> {
                 return err(1013, i, "an undeclared namespace prefix on an element");
             }
         }
+        if self.open.is_empty() && !self.acct.tolerated(end as u64) {
+            return err(0, i, "expat's limit on entity amplification exceeded");
+        }
         if empty {
             self.ns.retain(|n| n.2 < depth);
         } else {
             self.stack.push(qname);
         }
         Ok((end, empty))
+    }
+
+    /// A named entity's replacement text in an attribute value of the start tag at `tag`, appended to `value`
+    /// (expat's appendAttributeValue): `at` the reference's offset when it is in the document itself (an error
+    /// there is reported at it, in an entity's text at the start tag).
+    fn attr_ref(&self, name: &str, tag: usize, at: Option<usize>, value: &mut String, open: &mut Vec<String>) -> Result<(), XmlError> {
+        let pos = at.unwrap_or(tag);
+        match self.dtd.and_then(|d| d.ents.get(name)) {
+            None if self.dtd.is_some_and(|d| d.skip_undeclared) => Ok(()),
+            None => err(1011, tag, "an undefined entity"),
+            Some(Ent::External) => err(1011, pos, "a reference to an external entity in an attribute value"),
+            Some(Ent::Unparsed) => err(1005, pos, "a reference to an unparsed entity"),
+            Some(Ent::Internal(_)) if open.iter().any(|o| o == name) || self.open.iter().any(|o| o == name) => {
+                err(1011, tag, "a recursive entity reference")
+            }
+            Some(Ent::Internal(v)) => {
+                open.push(name.to_string());
+                let b = v.as_bytes();
+                let mut p = 0;
+                while p < b.len() {
+                    match b[p] {
+                        b'<' => return err(1006, tag, "'<' in an attribute value (through an entity)"),
+                        b'&' => {
+                            let Some(e) = v[p..].find(';').map(|k| p + k + 1) else {
+                                return err(1006, tag, "a bad reference in an entity");
+                            };
+                            let r = &v[p + 1..e - 1];
+                            if let Some(num) = r.strip_prefix('#') {
+                                let n = match num.strip_prefix('x') {
+                                    Some(h) => u32::from_str_radix(h, 16).ok(),
+                                    None => num.parse::<u32>().ok(),
+                                };
+                                match n.and_then(char::from_u32).filter(|c| xml_char(*c)) {
+                                    Some(c) => value.push(c),
+                                    None => return err(1005, tag, "a bad character reference in an entity"),
+                                }
+                            } else if is_predefined(r) {
+                                value.push(match r { "lt" => '<', "gt" => '>', "amp" => '&', "apos" => '\'', _ => '"' });
+                            } else {
+                                self.attr_ref(r, tag, None, value, open)?;
+                            }
+                            p = e;
+                        }
+                        b'\t' | b'\n' | b'\r' => {
+                            value.push(' ');
+                            p += 1;
+                        }
+                        _ => {
+                            let c = v[p..].chars().next().unwrap_or(' ');
+                            value.push(c);
+                            p += c.len_utf8();
+                        }
+                    }
+                }
+                open.pop();
+                Ok(())
+            }
+        }
+    }
+
+    /// A reference in content at `i` (an entity's replacement text is read as content where it stands): its end.
+    fn content_ref(&mut self, i: usize) -> Result<usize, XmlError> {
+        let end = self.ref_syntax(i)?;
+        let name = &self.t[i + 1..end - 1];
+        let Some(d) = self.dtd.filter(|_| !name.starts_with('#') && !is_predefined(name)) else {
+            self.ref_value(i, end)?;
+            return Ok(end);
+        };
+        match d.ents.get(name) {
+            None if d.skip_undeclared => {
+                if !self.skipped.iter().any(|s| s == name) {
+                    self.skipped.push(name.to_string());
+                }
+            }
+            None => return err(1011, i, "an undefined entity"),
+            Some(Ent::External) => {}
+            Some(Ent::Unparsed) => return err(1005, i, "a reference to an unparsed entity"),
+            Some(Ent::Internal(_)) if self.open.iter().any(|o| o == name) => return err(1011, i, "a recursive entity reference"),
+            Some(Ent::Internal(v)) => {
+                // the replacement text as content, in a scan of its own (errors reported at this reference)
+                let text = format!("<_>{v}");
+                let mut open = self.open.clone();
+                open.push(name.to_string());
+                let ns = self.ns.iter().map(|n| (n.0, n.1.clone(), 0)).collect();
+                let mut s = Scanner { t: &text, b: text.as_bytes(), i: 0, stack: vec![], ns, dtd: self.dtd, acct: Acct::default(), open, skipped: vec![] };
+                match s.run() {
+                    // the replacement text ends inside the wrapper: complete
+                    Err(e) if e.at >= text.len() && s.stack.len() == 1 && e.id == 1006 => {}
+                    Err(e) => return err(e.id, i, e.message),
+                    Ok(()) => {}
+                }
+                for n in s.skipped {
+                    if !self.skipped.contains(&n) {
+                        self.skipped.push(n);
+                    }
+                }
+                if self.open.is_empty() {
+                    self.acct.indirect = self.acct.indirect.saturating_add(d.cost(name));
+                    if !self.acct.tolerated(end as u64) {
+                        return err(0, i, "expat's limit on entity amplification exceeded");
+                    }
+                }
+            }
+        }
+        Ok(end)
     }
 
     fn run(&mut self) -> Result<(), XmlError> {
@@ -566,7 +684,7 @@ impl<'a> Scanner<'a> {
                     }
                 }
             } else if self.b[i] == b'&' {
-                self.i = self.reference(i)?;
+                self.i = self.content_ref(i)?;
             } else {
                 // character data up to the next markup
                 let end = self.t[i..].find(['<', '&']).map_or(self.b.len(), |k| i + k);
@@ -631,8 +749,10 @@ impl<'a> Scanner<'a> {
     }
 }
 
-/// The first XML error of the text, if any.
-pub fn check(text: &str) -> Option<XmlError> {
-    let mut s = Scanner { t: text, b: text.as_bytes(), i: 0, stack: vec![], ns: vec![] };
-    s.run().err()
+/// The first XML error of the text with the entities of its internal subset, and the undeclared entities
+/// referenced in content that expat skips.
+pub fn check_with(text: &str, dtd: Option<&Dtd>) -> (Option<XmlError>, Vec<String>) {
+    let mut s = Scanner { t: text, b: text.as_bytes(), i: 0, stack: vec![], ns: vec![], dtd, acct: Acct::default(), open: vec![], skipped: vec![] };
+    let e = s.run().err();
+    (e, s.skipped)
 }
