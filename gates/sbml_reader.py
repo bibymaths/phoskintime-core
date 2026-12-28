@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import collections
 import glob
+import itertools
 import json
 import os
 import re
@@ -97,12 +98,44 @@ def normal(x, flat: bool, digits: bool):
     return float(f"{x:.12g}") if digits and isinstance(x, float) else x
 
 
+def quotients(x):
+    """``x`` with a quotient of two numbers evaluated."""
+    if isinstance(x, dict):
+        return {k: quotients(v) for k, v in x.items()}
+    if isinstance(x, list):
+        y = [quotients(v) for v in x]
+        if len(y) == 3 and y[0] == "/" and all(isinstance(v, float) for v in y[1:]) and y[2] != 0.0:
+            return y[1] / y[2]
+        return y
+    return x
+
+
+def unchanged_as_constant(m: dict) -> dict:
+    """``m`` with the variables nothing changes (``constant="false"`` without rule or event) among the constants."""
+    changed = {a["target"] for e in m.get("events", []) for a in e["assignments"]}
+    moved = [x for x in m["discrete"] if x["id"] not in changed]
+    return {**m, "discrete": [x for x in m["discrete"] if x["id"] in changed],
+            "constants": sorted(m["constants"] + moved, key=lambda x: x["id"])}
+
+
 def cause(low: dict, three: dict, version: str) -> str:
-    """Why two canonical models of one case differ."""
-    for name, flat, digits in (("number_literals", False, True), ("operator_nesting", True, False),
-                               ("number_literals_and_operator_nesting", True, True)):
-        if canonical(normal(low, flat, digits)) == canonical(normal(three, flat, digits)):
-            return name
+    """Why two canonical models of one case differ: the fewest of these rewrites that make them equal."""
+    rewrites = {
+        "number_literals": lambda m: normal(m, False, True),
+        "operator_nesting": lambda m: normal(m, True, False),
+        "number_written_as_quotient": quotients,
+        "non_constant_that_nothing_changes": unchanged_as_constant,
+        "parameter_only_in_one_file": lambda m: {**m, "constants": [
+            x for x in m["constants"] if x["id"] in shared]},
+    }
+    shared = {x["id"] for x in low["constants"] + low["discrete"]} & {x["id"] for x in three["constants"] + three["discrete"]}
+    for count in range(1, len(rewrites) + 1):
+        for names in itertools.combinations(rewrites, count):
+            a, b = low, three
+            for name in names:
+                a, b = rewrites[name](a), rewrites[name](b)
+            if canonical(a) == canonical(b):
+                return "+".join(names)
     if version in ("l1v1", "l1v2", "l2v1") and three["initial_assignments"] and not low["initial_assignments"]:
         return "no_initial_assignments_at_this_level_the_file_states_values"
     return "other"

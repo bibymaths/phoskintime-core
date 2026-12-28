@@ -1,0 +1,523 @@
+{
+ "command": "gates/sbml_reader.py --level 1",
+ "rule": {
+  "rtol": 1e-06,
+  "atol": 1e-10
+ },
+ "summary": {
+  "E": {
+   "inputs": 3320,
+   "baseline_inputs": 3320,
+   "identical": true,
+   "refused_before_and_after": 1724,
+   "changed": []
+  },
+  "level": 1,
+  "files": 293,
+  "cases": 293,
+  "files_read": 226,
+  "cases_read": 226,
+  "files_not_writable": [],
+  "refused_files_by_feature": {
+   "algebraic rule": 24,
+   "compartment size set by an assignment rule": 15,
+   "compartment of changing size": 13,
+   "fast reaction": 11,
+   "invalid: _ is reserved": 2,
+   "value not set and no initial assignment": 1,
+   "function 'acos' in a Level 1 Version 2 formula": 1
+  },
+  "by_version": {
+   "l1v2": {
+    "files": 293,
+    "read": 226,
+    "refused_by_feature": {
+     "algebraic rule": 24,
+     "compartment size set by an assignment rule": 15,
+     "compartment of changing size": 13,
+     "fast reaction": 11,
+     "invalid: _ is reserved": 2,
+     "value not set and no initial assignment": 1,
+     "function 'acos' in a Level 1 Version 2 formula": 1
+    }
+   }
+  },
+  "N": {
+   "compared": 226,
+   "results": {
+    "pass": 226
+   },
+   "worst_fraction_of_limit": 3.4464533623504705e-05,
+   "worst_at": "00022 l1v2"
+  },
+  "against_L3": {
+   "identical": 191,
+   "differ": 33,
+   "differ_by_cause": {
+    "number_written_as_quotient": 3,
+    "parameter_only_in_one_file": 24,
+    "non_constant_that_nothing_changes+parameter_only_in_one_file": 1,
+    "non_constant_that_nothing_changes": 1,
+    "no_initial_assignments_at_this_level_the_file_states_values": 4
+   },
+   "one_level_only_refusals": {}
+  },
+  "benchmarks_v1": {
+   "problems": 35,
+   "imported": 9,
+   "l2_problems": 29,
+   "l2_imported": 7,
+   "by_problem": {
+    "Alkan_SciSignal2018": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: condition _ sets _, which is not a constant of the model"
+    },
+    "Armistead_CellDeathDis2024": {
+     "sbml_level": "3",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: required SBML package 'comp'"
+    },
+    "Bachmann_MSB2011": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: observableParameter: values that differ between measurements and name parameters _ _"
+    },
+    "Beer_MolBioSystems2014": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: MathML element 'apply' _"
+    },
+    "Bertozzi_PNAS2020": {
+     "sbml_level": "3",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: condition _: I0_ = _ names a parameter _"
+    },
+    "Blasi_CellSystems2016": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: placeholders without values _: [_] _"
+    },
+    "Boehm_JProteomeRes2014": {
+     "sbml_level": "2",
+     "imported": true,
+     "reason": null
+    },
+    "Borghans_BiophysChem1997": {
+     "sbml_level": "2",
+     "imported": true,
+     "reason": null
+    },
+    "Brannmark_JBC2010": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: observableParameter: values that differ between measurements and name parameters _ _"
+    },
+    "Bruno_JExpBot2016": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: condition _: init_b10 = _ names a parameter _"
+    },
+    "Chen_MSB2009": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: noiseParameter: values that differ between measurements of one condition _ _"
+    },
+    "Crauste_CellSystems2017": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: noiseParameter: values that differ between measurements of one condition _ _"
+    },
+    "Elowitz_Nature2000": {
+     "sbml_level": "2",
+     "imported": true,
+     "reason": null
+    },
+    "Fiedler_BMCSystBiol2016": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: condition _ sets _, which is not a constant of the model"
+    },
+    "Froehlich_CellSystems2018": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: observableParameter: values that differ between measurements and name parameters _ _"
+    },
+    "Fujita_SciSignal2010": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: noiseParameter: values that differ between measurements of one condition _ _"
+    },
+    "Giordano_Nature2020": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "conditions: no column 'conditionId'"
+    },
+    "Isensee_JCB2018": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: observableParameter: values that differ between measurements and name parameters _ _"
+    },
+    "Lang_PLOSComputBiol2024": {
+     "sbml_level": "3",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: condition _: _Cyt__CCND = _ names a parameter _"
+    },
+    "Laske_PLOSComputBiol2019": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: condition _ sets the initial value of species _ _"
+    },
+    "Liu_IFACPapersOnLine2025": {
+     "sbml_level": "3",
+     "imported": true,
+     "reason": null
+    },
+    "Lucarelli_CellSystems2018": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: condition _: init_S2 = _ names a parameter _"
+    },
+    "Okuonghae_ChaosSolitonsFractals2020": {
+     "sbml_level": "2",
+     "imported": true,
+     "reason": null
+    },
+    "Oliveira_NatCommun2021": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "could not convert string to float: _"
+    },
+    "Perelson_Science1996": {
+     "sbml_level": "2",
+     "imported": true,
+     "reason": null
+    },
+    "Rahman_MBS2016": {
+     "sbml_level": "3",
+     "imported": true,
+     "reason": null
+    },
+    "Raia_CancerResearch2011": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: condition _ sets _, which is not a constant of the model"
+    },
+    "Raimundez_PCB2020": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: objective prior _ _"
+    },
+    "SalazarCavazos_MBoC2020": {
+     "sbml_level": "3",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: noiseParameter: values that differ between measurements of one condition _ _"
+    },
+    "Schwen_PONE2014": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: observableParameter: values that differ between measurements and name parameters _ _"
+    },
+    "Smith_BMCSystBiol2013": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: condition _ sets _, which is not a constant of the model"
+    },
+    "Sneyd_PNAS2002": {
+     "sbml_level": "2",
+     "imported": true,
+     "reason": null
+    },
+    "Weber_BMC2015": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: condition _ sets _, which is not a constant of the model"
+    },
+    "Zhao_QuantBiol2020": {
+     "sbml_level": "2",
+     "imported": false,
+     "reason": "unsupported by phoskintime-core-model/1: noiseParameter: values that differ between measurements and name parameters _ _"
+    },
+    "Zheng_PNAS2012": {
+     "sbml_level": "2",
+     "imported": true,
+     "reason": null
+    }
+   }
+  }
+ },
+ "n_not_passed": [],
+ "differ_from_l3": [
+  {
+   "case": "00082",
+   "version": "l1v2",
+   "cause": "number_written_as_quotient",
+   "parts": [
+    "rate_rules"
+   ]
+  },
+  {
+   "case": "00161",
+   "version": "l1v2",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ]
+  },
+  {
+   "case": "00162",
+   "version": "l1v2",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ]
+  },
+  {
+   "case": "00163",
+   "version": "l1v2",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ]
+  },
+  {
+   "case": "00164",
+   "version": "l1v2",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ]
+  },
+  {
+   "case": "00165",
+   "version": "l1v2",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ]
+  },
+  {
+   "case": "00166",
+   "version": "l1v2",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ]
+  },
+  {
+   "case": "00167",
+   "version": "l1v2",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ]
+  },
+  {
+   "case": "00168",
+   "version": "l1v2",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ]
+  },
+  {
+   "case": "00169",
+   "version": "l1v2",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ]
+  },
+  {
+   "case": "00170",
+   "version": "l1v2",
+   "cause": "non_constant_that_nothing_changes+parameter_only_in_one_file",
+   "parts": [
+    "constants",
+    "discrete"
+   ]
+  },
+  {
+   "case": "00174",
+   "version": "l1v2",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ]
+  },
+  {
+   "case": "00175",
+   "version": "l1v2",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ]
+  },
+  {
+   "case": "00176",
+   "version": "l1v2",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ]
+  },
+  {
+   "case": "00177",
+   "version": "l1v2",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ]
+  },
+  {
+   "case": "00181",
+   "version": "l1v2",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ]
+  },
+  {
+   "case": "00330",
+   "version": "l1v2",
+   "cause": "number_written_as_quotient",
+   "parts": [
+    "rate_rules"
+   ]
+  },
+  {
+   "case": "00718",
+   "version": "l1v2",
+   "cause": "number_written_as_quotient",
+   "parts": [
+    "rate_rules"
+   ]
+  },
+  {
+   "case": "00923",
+   "version": "l1v2",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ]
+  },
+  {
+   "case": "00924",
+   "version": "l1v2",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ]
+  },
+  {
+   "case": "00925",
+   "version": "l1v2",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ]
+  },
+  {
+   "case": "00949",
+   "version": "l1v2",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ]
+  },
+  {
+   "case": "01232",
+   "version": "l1v2",
+   "cause": "non_constant_that_nothing_changes",
+   "parts": [
+    "constants",
+    "discrete"
+   ]
+  },
+  {
+   "case": "01803",
+   "version": "l1v2",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ]
+  },
+  {
+   "case": "01810",
+   "version": "l1v2",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ]
+  },
+  {
+   "case": "01811",
+   "version": "l1v2",
+   "cause": "no_initial_assignments_at_this_level_the_file_states_values",
+   "parts": [
+    "constants",
+    "initial_assignments"
+   ]
+  },
+  {
+   "case": "01812",
+   "version": "l1v2",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ]
+  },
+  {
+   "case": "01814",
+   "version": "l1v2",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ]
+  },
+  {
+   "case": "01815",
+   "version": "l1v2",
+   "cause": "no_initial_assignments_at_this_level_the_file_states_values",
+   "parts": [
+    "constants",
+    "initial_assignments"
+   ]
+  },
+  {
+   "case": "01816",
+   "version": "l1v2",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ]
+  },
+  {
+   "case": "01817",
+   "version": "l1v2",
+   "cause": "no_initial_assignments_at_this_level_the_file_states_values",
+   "parts": [
+    "constants",
+    "initial_assignments"
+   ]
+  },
+  {
+   "case": "01818",
+   "version": "l1v2",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ]
+  },
+  {
+   "case": "01819",
+   "version": "l1v2",
+   "cause": "no_initial_assignments_at_this_level_the_file_states_values",
+   "parts": [
+    "constants",
+    "initial_assignments"
+   ]
+  }
+ ],
+ "one_level_only": []
+}
