@@ -2,16 +2,18 @@
 //! state `y0`) and evaluations at one point (rates, values, the state Jacobian, the start state). The numbers are
 //! [`Compiled`]'s own, bit for bit; only the state order of the arrays is the model's `state_order` when it has one.
 
-use crate::common::{exceptions, matrix, py_err, Real1, Real2, SimArgs};
+use crate::common::{exceptions, matrix, py_err, Cancelled, Control, Real1, Real2, SimArgs};
 use numpy::ndarray::Array3;
 use numpy::{IntoPyArray, PyArray1, PyArray2, PyArray3};
 use pkt_sbml::json::{dumps, J};
+use pktcore::steady::{RestLimits, RestStatus};
 use pktcore::{Compiled, CoreError, Model, SimOptions, StepControl};
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
 
 /// The constants and states of one point, one lane.
 type Point = (Option<Vec<[f64; 1]>>, Vec<[f64; 1]>);
@@ -662,6 +664,114 @@ impl PyModel {
             .map_err(py_err)?;
         let n = m.order.len();
         matrix(py, n, n, j)
+    }
+
+    /// The rest state under the model held at `t0`, from `guess` (default: the initial values and initial
+    /// assignments), with the constants of `constants`; initial assignments that set constants are settled as at a
+    /// steady-state start. Returns a dict: `y` (None unless accepted), `accepted`, `status` (`converged`,
+    /// `max_time`, `wall_time`, `failed`), `max_abs_rate`, `min_state`, `max_real_eigenvalue` (None: not computed),
+    /// `stability_checked`, `rounding_floor`, `reason` (None for a plain acceptance), `wall_time_s`, `tolerance`,
+    /// `time_reached`, `steps`, `conservation_laws`.
+    ///
+    /// Accepted: every rate within `max(tol, rounding floor)`, no state below `-tol`, every eigenvalue of the
+    /// conservation-reduced Jacobian negative. `max_time` limits the search's accepted pseudo-time (not a simulated
+    /// time), `wall_time` its seconds; both are tested between iterations. `cancel()` returning true raises
+    /// `Cancelled`.
+    #[pyo3(signature = (t0, guess=None, *, constants=None, tol=1e-8, max_time=None, wall_time=None, cancel=None))]
+    #[allow(clippy::too_many_arguments)]
+    fn steady_state<'py>(
+        &self,
+        py: Python<'py>,
+        t0: f64,
+        guess: Option<Real1>,
+        constants: Option<Values>,
+        tol: f64,
+        max_time: Option<f64>,
+        wall_time: Option<f64>,
+        cancel: Option<Py<PyAny>>,
+    ) -> PyResult<Bound<'py, PyDict>> {
+        let control = Control::new(py, None, cancel)?;
+        let (m, guess, constants) = (&self.loaded, guess.map(|v| v.0), constants.map(|v| v.0));
+        // the first exception of `cancel`
+        let raised: Mutex<Option<PyErr>> = Mutex::new(None);
+        let (out, y, laws, seconds) = py
+            .detach(|| {
+                let start = std::time::Instant::now();
+                let t0 = finite(t0, "t0")?;
+                let c = m.consts(constants.as_deref())?;
+                let guess: Option<Vec<[f64; 1]>> =
+                    guess.as_deref().map(|g| Ok::<_, CoreError>(m.states_in(g, "guess")?.into_iter().map(|v| [v]).collect())).transpose()?;
+                let stop = || match control.check() {
+                    Ok(()) => false,
+                    Err(e) => {
+                        raised.lock().unwrap().get_or_insert(e);
+                        true
+                    }
+                };
+                let limits = RestLimits { max_time, wall_time, cancel: Some(&stop) };
+                let out = m.compiled.steady_state_at::<1>(c.as_deref(), t0, guess.as_deref(), tol, &limits)?;
+                let y = m.states_out(&out.y);
+                let laws = m.compiled.conservation_laws().len();
+                Ok((out, y, laws, start.elapsed().as_secs_f64()))
+            })
+            .map_err(py_err)?;
+        if let Some(e) = raised.into_inner().unwrap() {
+            return Err(e);
+        }
+        if out.cancelled {
+            return Err(Cancelled::new_err("cancelled"));
+        }
+        let (info, status) = (&out.info, out.status[0]);
+        let accepted = info.accepted[0];
+        let mut reason = info.reason[0].clone();
+        if let RestStatus::MaxTime | RestStatus::WallTime = status {
+            let why = reason.map_or_else(String::new, |r| format!(": {r}"));
+            reason = Some(format!("stopped at the {} limit{why}", status.name()));
+        } else if accepted && !info.stability_checked {
+            reason = Some("stability not checked (a large block, or past the wall-time limit)".into());
+        }
+        let d = PyDict::new(py);
+        d.set_item("y", if accepted { Some(y.into_pyarray(py)) } else { None })?;
+        d.set_item("accepted", accepted)?;
+        d.set_item("status", status.name())?;
+        d.set_item("max_abs_rate", info.max_abs_rate[0])?;
+        d.set_item("min_state", info.min_state[0])?;
+        let lam = info.max_real_eigenvalue[0];
+        d.set_item("max_real_eigenvalue", (info.stability_checked && !lam.is_nan()).then_some(lam))?;
+        d.set_item("stability_checked", info.stability_checked)?;
+        d.set_item("rounding_floor", info.rounding_floor[0])?;
+        d.set_item("reason", reason)?;
+        d.set_item("wall_time_s", seconds)?;
+        d.set_item("tolerance", tol)?;
+        d.set_item("time_reached", out.time[0])?;
+        d.set_item("steps", info.iterations)?;
+        d.set_item("conservation_laws", laws)?;
+        Ok(d)
+    }
+
+    /// How close `y` is to rest at time `t`: a dict with `max_abs_rate`, `min_state`, `max_real_eigenvalue`
+    /// (conservation-reduced; None where not computed) and `eigenvalues` (of which system, or why skipped).
+    /// Initial assignments that set constants are evaluated from `y`.
+    #[pyo3(signature = (t, y, *, constants=None))]
+    fn rest_report<'py>(&self, py: Python<'py>, t: f64, y: Real1, constants: Option<Values>) -> PyResult<Bound<'py, PyDict>> {
+        let (m, y, constants) = (&self.loaded, y.0, constants.map(|v| v.0));
+        let r = py
+            .detach(|| {
+                let (c, y) = m.point(t, &y, constants.as_deref())?;
+                m.compiled.rest_report::<1>(c.as_deref(), 0.0, t, &y)
+            })
+            .map_err(py_err)?;
+        let of = match (&r.skipped[0], r.conservation_laws) {
+            (Some(why), _) => format!("skipped: {why}"),
+            (None, 0) => "full system".to_string(),
+            (None, n) => format!("conservation-reduced system ({n} laws)"),
+        };
+        let d = PyDict::new(py);
+        d.set_item("max_abs_rate", r.max_abs_rate[0])?;
+        d.set_item("min_state", r.min_state[0])?;
+        d.set_item("max_real_eigenvalue", r.max_real_eigenvalue[0])?;
+        d.set_item("eigenvalues", of)?;
+        Ok(d)
     }
 
     /// The states at `t0` before any integration: initial values and initial assignments (with a steady-state
