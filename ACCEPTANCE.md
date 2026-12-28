@@ -663,3 +663,12 @@ problem's nominal parameters.
     AMICI cannot run it. Which cases hit a defect is decided by the defect's stated conditions, written into the
     harness before the run, never by the outcome. Where AMICI itself has a known open defect in that area
     (AMICI-dev/AMICI issue cited), the case is `not tested`.
+- 2026-12-28, **owner decision**: per-lane step control stays the default; its overhead is cut. Measured before
+  (marvin, quiet, one binary at `fdde4e7`, both settings, 3 alternating rounds, `runs/perlane_keep_marvin/keep.json`):
+  total median 965 s per-lane against 934 s shared (+3.3 %); per job median +25 %, 24 of 25 jobs more than 2 %
+  slower (the total is 85 % `methylation_chain`, equal in both). Fixed before code:
+  - E: per-lane bits unchanged (golden hashes, `lane_independence`, B1's `simulate_batch` per-lane check: each set
+    equals its own one-lane run); shared bits unchanged.
+  - Speed: the same 25 G1 default-start jobs, same protocol and host, judged per job and in total; a change is kept
+    only if the total and the median per-job time improve by at least 2 % each (perf-target rule) and no job gets
+    more than 2 % slower; each kept change measured on its own.
