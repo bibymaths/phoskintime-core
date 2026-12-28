@@ -355,6 +355,12 @@ def part_n4(case: Case, ref) -> dict:
     return {"worst_fraction": float(worst), "pass": worst <= 1.0}
 
 
+def overall(verdicts: dict) -> str:
+    """the record's top-level status: fail if any part fails, else not run if any part is not run"""
+    found = verdicts.values()
+    return "fail" if "fail" in found else "not run" if "not run" in found else "pass"
+
+
 def rejudge_n5(g1: Path, out_path: Path, names: list[str]) -> int:
     rec = json.loads(out_path.read_text())
     before = rec.setdefault("n5_before_rule_change", {"verdict": rec["verdicts"]["n5"], "mechanisms": {}})
@@ -367,6 +373,7 @@ def rejudge_n5(g1: Path, out_path: Path, names: list[str]) -> int:
         rec["n5_rule"] = {"changed": "owner 2026-12-28 (ACCEPTANCE.md B8)",
                           "rejudged": sorted(before["mechanisms"]),
                           "command": "python -I gates/b8_gsa.py --g1 <g1 default start> --rejudge-n5 <mechanisms>"}
+        rec["status"] = overall(rec["verdicts"])
         out_path.write_text(json.dumps(rec, indent=1) + "\n")
         print(f"n5   {name:32} {'pass' if n5['pass'] else 'FAIL'} excluded "
               f"{ {k: len(v['excluded_within_g1_bound']) for k, v in n5.items() if k != 'pass'} }", flush=True)
@@ -388,6 +395,7 @@ def rerun_n3(g1: Path, out_path: Path, names: list[str]) -> int:
                                "rtol": 1e-12, "atol": 1e-14, "rerun": sorted(before["mechanisms"]),
                                "others": "rtol 1e-10 / atol 1e-12",
                                "command": "python -I gates/b8_gsa.py --g1 <g1 default start> --rerun-n3 <mechanisms>"}
+        rec["status"] = overall(rec["verdicts"])
         out_path.write_text(json.dumps(rec, indent=1) + "\n")
         worst = max(v["worst_fraction"] for k, v in n3.items() if k != "pass")
         print(f"n3   {name:32} {'pass' if n3['pass'] else 'FAIL'} worst {worst:.3g}; n5 "
@@ -440,6 +448,7 @@ def main() -> int:
         for p, found in rec["parts"].items():
             verdicts = [r["pass"] for r in found.values() if "not_run" not in r]
             rec["verdicts"][p] = "not run" if not verdicts else "pass" if all(verdicts) else "fail"
+        rec["status"] = overall(rec["verdicts"])
         out_path.write_text(json.dumps(rec, indent=1) + "\n")
     print(rec.get("verdicts"))
     return 0

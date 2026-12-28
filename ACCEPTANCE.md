@@ -957,3 +957,5 @@ so 1e-6 would test its differencing error.
   core and the bounds are unchanged. N3 is rerun on two_site_groups only (1 Morris point 3.45x and 1 FAST point 2.9x the
   bound at the old reference; the first verdict stays on record); the mechanisms that passed keep their records, made at
   the old reference.
+  Superseded the same day, before the gate was recorded: N3 and N5 were rerun on all 25 mechanisms at rtol 1e-12 /
+  atol 1e-14, so the record carries one reference setting. First verdicts: `gates/results/b8_gsa_first_run.json`.

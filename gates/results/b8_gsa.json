@@ -1,6 +1,7 @@
 {
  "gate": "B8 global sensitivity",
  "protocol": "ACCEPTANCE.md, B8 global sensitivity",
+ "status": "pass",
  "seed": 20261228,
  "core_module_sha256": "52a3e33ec57874812dd2289150573f2b83c7ce970724d74c2d092ba1d576dd7f",
  "jit": true,
