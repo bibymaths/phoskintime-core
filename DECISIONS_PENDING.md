@@ -59,6 +59,10 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
     largest |sensitivity| (double roundoff allowance; the old bound 1e-5 x 1e-12 = 1e-17 lies below eps). Applies to
     every column. Prompted by 10 exact-zero columns in activator_repressor(_n2) (core ~1e-16, mpmath ~1e-32).
 
+22. (20:30) B9 E1/E7 (steady states and fit not bit-equal wasm vs native): **fix with fixed-order linear
+    algebra**. Prove the cause first; route the steady-state Newton and the fit's dense solves through a fixed-order
+    path on every target; keep only if the speed cost is under 2% wall. Tolerance unchanged (bit for bit).
+
 ## Provisional
 
 - 2026-12-28 `libm` (merge `8dffbd0`): `hypot` was also routed through `libm` and banned by the lint test,
@@ -73,6 +77,9 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
 
 - 2026-12-28 B4 N6 reference (worker commit df9f15a): the roadrunner reference kept stale initial assignments;
   fixed in the reference protocol, tolerances unchanged.
+
+- 2026-12-28 B9 gate (worker): the first run's 1e7 pseudo-time limit left 600 of 624 rest states unaccepted; the
+  limit was removed and the reference and the scan/steady part rerun (same verdict). Protocol fix, tolerance unchanged.
 
 ## Stacked
 
