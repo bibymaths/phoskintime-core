@@ -73,7 +73,7 @@ MODEL_CONVERTERS = ["expandFunctionDefinitions", "expandInitialAssignments", "pr
 DOCUMENT_CONVERTERS = ["stripPackage", "flatten comp", "convert distrib to annotations", "convert fbc v1 to fbc v2",
                        "convert fbc v2 to fbc v1", "convert cobra", "convert fbc to cobra", "convert layout"]
 # the mathematics stays: trajectories against the source's
-KEEPS_MATH = {"expandFunctionDefinitions", "expandInitialAssignments", "promoteLocalParameters", "sortRules",
+KEEPS_MATH = {"flatten comp", "expandFunctionDefinitions", "expandInitialAssignments", "promoteLocalParameters", "sortRules",
               "replaceReactions", "renameSIds", "inferUnits"}
 # values change by design: the two outputs against each other
 CHANGES_VALUES = {"replaceRateOf", "units"}
@@ -593,6 +593,13 @@ def invalid_source_cause(ids: list[int], warnings: list[int], path: str) -> str:
 
 def core_refused_cause(job: dict, core: dict, lib: dict) -> str | None:
     """Why the core refused a source libSBML converted, where the core's refusal names a rule."""
+    if job["converter"] == "flatten comp" and core.get("refusal") in ("unsupported", "LIBSBML_OPERATION_FAILED"):
+        why = re.sub(r"'[^']*'", "'X'", core.get("message", "")).split(": ", 2)[-1]
+        return f"core refused by name: {why}"
+    if core.get("refusal") == "invalid output" and "10205" in core.get("message", "") \
+            and "/distrib/" in Path(job["path"]).read_text(errors="replace"):
+        return ("core refused: the core's validator has no distrib rules and reports 10205 on distrib's csymbols; "
+                "libSBML converts the document")
     if core.get("refusal") == "invalid output":
         new = sorted(set(lib.get("errors", [])) - set(lib.get("source_errors", [])))
         if new and job["converter"] == "inferUnits":
@@ -604,6 +611,10 @@ def core_refused_cause(job: dict, core: dict, lib: dict) -> str | None:
                     f"document (errors {new} its source lacks); the core refuses it (reproducers: Test Suite 01419 "
                     "l3v1 for species reference ids, a rule's variable once its reaction is gone)")
         return None
+    if job["converter"] == "convert fbc to cobra" and "package content" in core.get("message", ""):
+        pkg = re.search(r"/(\w+)/version\d\)", core["message"])
+        return (f"core refused: libSBML writes the Level 3 {pkg[1] if pkg else ''} elements into the Level 2 document; "
+                "the core refuses by name (flatten or strip the package first)")
     if core.get("refusal") == "unsupported" and job["converter"] in ("convert cobra", "convert fbc to cobra", "convert layout"):
         why = re.sub(r"'[^']*'", "'X'", core.get("message", "")).split(": ", 1)[-1]
         return f"core refused by name what libSBML drops: {why}"
@@ -806,24 +817,41 @@ LIBSBML_INCORRECT_FBC2_BOUNDS = (
     "are lost; the core writes the bounds, -INF and INF where there are none (reproducer: libsbml fbc "
     "extension/test/test-data/fbc_example1.xml)")
 COBRA_FLUX_VALUE = ("FLUX_VALUE without units and notes added to, not replaced: libSBML declares FLUX_VALUE "
-                    "dimensionless (every Level 2 law then breaks 10541) and writes over a species' notes")
+                    "dimensionless (every Level 2 law then breaks 10541) and writes over a species' notes (it also "
+                    "rewrites the model history annotation's rdf:parseType, the core keeps the source's)")
+
+
+LIBSBML_INCORRECT_FBC3_LEFT = (
+    "differing: libSBML incorrect (unconfirmed unless reported upstream): convert fbc to cobra disables only fbc "
+    "versions 1 and 2, so a version 3 model keeps its fbc content in the Level 2 document; the core converts it "
+    "(reproducer: libsbml fbc extension/test/test-data/fbc_examplev3.xml)")
 
 
 def cobra_departure(job: dict, work: Path, key: str) -> str | None:
-    """convert fbc to cobra: the outputs equal but for the core's deliberate departures."""
+    """convert fbc to cobra: the outputs equal but for the core's departures, and nothing else: bounds libSBML
+    leaves at its INF / no value defaults, FLUX_VALUE's units, notes of a species the core adds to."""
     core, lib = work / "core" / f"{key}.xml", work / "lib" / f"{key}.xml"
-    if re.search(r'<parameter id="UPPER_BOUND" units="dimensionless"/>', lib.read_text(errors="replace")):
-        return LIBSBML_INCORRECT_FBC2_BOUNDS
+    if fbc_version(job["path"]) == 3 and "/fbc/version3" in lib.read_text(errors="replace"):
+        return LIBSBML_INCORRECT_FBC3_LEFT
+    lost = bool(re.search(r'<parameter id="UPPER_BOUND" units="dimensionless"/>', lib.read_text(errors="replace")))
 
     def strip(t):
-        out = []
-        for tag, attrs, text, kids, tails in [t]:
-            if tag.endswith("}parameter") and ("id", "FLUX_VALUE") in attrs:
-                attrs = tuple(a for a in attrs if a[0] != "units")
-            if tag.endswith("}species"):
-                kids = tuple(k for k in kids if not k[0].endswith("}notes"))
-            return (tag, attrs, text, tuple(strip(k) for k in kids), tails)
-    return COBRA_FLUX_VALUE if strip(canonical_xml(core, None, True)) == strip(canonical_xml(lib, None, True)) else None
+        tag, attrs, text, kids, tails = t
+        attrs = tuple(a for a in attrs if a[0] != "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}parseType")
+        if tag.endswith("}parameter") and ("id", "FLUX_VALUE") in attrs:
+            attrs = tuple(a for a in attrs if a[0] != "units")
+        if lost and tag.endswith("}parameter") and (("id", "LOWER_BOUND") in attrs or ("id", "UPPER_BOUND") in attrs):
+            attrs = tuple(a for a in attrs if a[0] != "value")
+        if tag.endswith("}species"):
+            kids = tuple(k for k in kids if not k[0].endswith("}notes"))
+        return (tag, attrs, text, tuple(strip(k) for k in kids), tails)
+
+    theirs = strip(canonical_xml(lib, 15, True))
+    # or as libSBML writes the core's output (its rewriting of the model history annotation)
+    rewritten = work / "core" / f"{key}.lib.xml"
+    if all(strip(canonical_xml(x, 15, True)) != theirs for x in (core, rewritten) if x.exists()):
+        return None
+    return LIBSBML_INCORRECT_FBC2_BOUNDS if lost else COBRA_FLUX_VALUE
 
 
 def layout_content(path: Path) -> collections.Counter:
@@ -852,6 +880,14 @@ def unconfirmed(job: dict, work: Path, key: str) -> str | None:
                 "core declares the units the math gives (reproducer: Test Suite 00051 l1v2)")
     if job["converter"] == "inferUnits" and hidden_global(job["path"]):
         return LIBSBML_INCORRECT_INFER_HIDDEN
+    if job["converter"] == "flatten comp":
+        core_text = (work / "core" / f"{key}.xml").read_text(errors="replace")
+        lib_text = (work / "lib" / f"{key}.xml").read_text(errors="replace")
+        for uri, name in re.findall(r'xmlns:\w+="(http://www\.sbml\.org/sbml/level3/version\d/(\w+)/version\d)"', core_text):
+            if name not in PACKAGE_OF_ERROR.values() and uri not in lib_text:
+                return ("core keeps the content of a package libSBML does not know, which is not required; libSBML "
+                        "strips it from the flattened model")
+        return None
     if job["converter"] == "convert layout":
         kept = layout_content(work / "core" / f"{key}.xml") == layout_content(Path(job["path"]))
         return ("differing (unconfirmed libSBML difference): the core keeps the source's layout and render content "

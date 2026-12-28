@@ -296,6 +296,134 @@ pub(super) fn to_l3v1(s: &mut Sbml) -> Result<(), Refused> {
     Ok(())
 }
 
+/// Brings a Level 3 model into what [`to_l2`] takes (which refuses the rest), as libSBML's level converter without
+/// `strict` does, and names in `dropped` what is lost: what Level 2 Version `version` cannot say and libSBML's writer
+/// leaves out; a unit definition of a built-in unit's id that is not the model's unit (renamed `<id>FromOriginal`)
+/// or that the model does not name (kept, so Level 2 reads it as the built-in unit); a stoichiometry that is not set
+/// (1 in Level 2); elements without math (libSBML writes them, which is invalid in Level 2). Only
+/// `convert fbc to cobra` uses it.
+pub(super) fn drop_for_l2(s: &mut Sbml, version: u32, dropped: &mut Vec<String>) {
+    let ns = s.core.clone();
+    let l3v2 = s.l3v2();
+    let Some(m) = s.model_mut() else { return };
+    let name = |e: &Element| e.attr("id").or(e.attr("species")).or(e.attr("variable")).or(e.attr("symbol")).unwrap_or("").to_string();
+    let math_less = |e: &Element| {
+        l3v2
+            && e.ns.as_deref() == Some(ns.as_str())
+            && matches!(e.name.as_str(), "functionDefinition" | "assignmentRule" | "rateRule" | "algebraicRule" | "eventAssignment" | "delay")
+            && e.child(MATHML, "math").is_none()
+    };
+    m.walk_mut(&mut |e| {
+        if e.ns.as_deref() == Some(MATHML) {
+            if e.name == "cn" && e.attrs.iter().any(|a| a.name == "units") {
+                dropped.push(format!("the units of the number '{}' in the math", e.text().trim()));
+                e.attrs.retain(|a| a.name != "units");
+            }
+            return;
+        }
+        if e.ns.as_deref() != Some(ns.as_str()) {
+            return;
+        }
+        let id = name(e);
+        let mut attrs: Vec<&str> = match e.name.as_str() {
+            "model" | "species" => vec!["conversionFactor"],
+            "reaction" => vec!["compartment"],
+            _ => vec![],
+        };
+        if version == 1 {
+            attrs.push("sboTerm");
+            if e.name == "speciesReference" {
+                attrs.push("name");
+            }
+        }
+        if l3v2 && matches!(e.name.as_str(), "assignmentRule" | "rateRule" | "algebraicRule" | "kineticLaw" | "eventAssignment" | "delay" | "trigger") {
+            attrs.extend(["id", "name"]);
+        }
+        for k in attrs {
+            if e.remove_attr(k) {
+                dropped.push(format!("the {k} of the {} '{id}'", e.name));
+            }
+        }
+        for (element, k) in [("trigger", "persistent"), ("trigger", "initialValue"), ("event", "useValuesFromTriggerTime")] {
+            if e.name == element && (element == "trigger" || version == 1) && e.attr(k).is_some_and(|v| matches!(v.trim(), "false" | "0")) {
+                e.remove_attr(k);
+                dropped.push(format!("{k}=false of the {element} '{id}'"));
+            }
+        }
+        for c in e.elements() {
+            let gone = math_less(c)
+                || (c.name == "priority" && c.ns.as_deref() == Some(ns.as_str()))
+                || (version == 1 && c.ns.as_deref() == Some(ns.as_str()) && matches!(c.name.as_str(), "initialAssignment" | "constraint"));
+            if gone {
+                dropped.push(format!("the {} '{}'", c.name, name(c)));
+            }
+        }
+        e.remove_children(|c| {
+            math_less(c)
+                || (c.ns.as_deref() == Some(ns.as_str())
+                    && (c.name == "priority" || (version == 1 && matches!(c.name.as_str(), "initialAssignment" | "constraint"))))
+        });
+    });
+    // a stoichiometry that is not set (and no rule's): libSBML gives it a parameter without value, `parameterId_<n>`,
+    // as its stoichiometryMath
+    let ruled: BTreeSet<String> = list(m, &ns, "listOfRules").iter().filter_map(|r| r.attr("variable").map(str::to_string)).collect();
+    let mut parameters = vec![];
+    each_reference(m, &ns, |sr| {
+        if sr.attr("stoichiometry").is_some() || sr.attr("id").is_some_and(|i| ruled.contains(i)) {
+            return;
+        }
+        let id = format!("parameterId_{}", parameters.len());
+        let mut sm = Element::new(&ns, "stoichiometryMath");
+        sm.children.push(Node::El(math::math(math::ci(&id))));
+        sr.children.push(Node::El(sm));
+        dropped.push(format!("that the stoichiometry of '{}' is not set (now the parameter '{id}', without value)", sr.attr("species").unwrap_or("")));
+        parameters.push(id);
+    });
+    for id in parameters {
+        let mut p = Element::new(&ns, "parameter");
+        p.set_attr("id", &id);
+        p.set_attr("constant", "false");
+        add(m, &ns, "listOfParameters", p);
+    }
+    // a list this emptied goes
+    for l in ["listOfInitialAssignments", "listOfConstraints", "listOfRules", "listOfFunctionDefinitions"] {
+        m.remove_children(|e| e.is(&ns, l) && e.elements().next().is_none());
+    }
+
+    let substance = m.attr("substanceUnits").map(|v| v.trim().to_string());
+    if m.attr("extentUnits").is_some_and(|x| Some(x.trim()) != substance.as_deref()) {
+        dropped.push("the extentUnits of the model".into());
+    }
+    m.remove_attr("extentUnits");
+    for (id, _, _) in BUILTIN {
+        let attr = format!("{id}Units");
+        let defined = has_definition(m, &ns, id);
+        match m.attr(&attr).map(str::trim) {
+            Some(v) if v != id && defined => {
+                let new = format!("{id}FromOriginal");
+                m.walk_mut(&mut |e| {
+                    for k in ["units", "substanceUnits"] {
+                        if e.attr(k).is_some_and(|u| u.trim() == id) {
+                            e.set_attr(k, &new);
+                        }
+                    }
+                });
+                if let Some(l) = m.child_mut(&ns, "listOfUnitDefinitions") {
+                    for d in l.elements_mut().filter(|d| d.attr("id") == Some(id)) {
+                        d.set_attr("id", &new);
+                        dropped.push(format!("the id of the unit definition '{id}', renamed '{new}'"));
+                    }
+                }
+            }
+            None if defined => {
+                m.set_attr(&attr, id);
+                dropped.push(format!("the meaning of the unit definition '{id}' (a built-in unit of Level 2)"));
+            }
+            _ => {}
+        }
+    }
+}
+
 /// Level 3 to Level 2 Version `version` (1 or 4): the model's units as Level 2's built-in ones, local parameters as
 /// kinetic-law parameters, assignment rules of stoichiometries as `stoichiometryMath`, Level 2's defaults left out.
 /// Package content has to be converted or removed by the caller first; any left is refused.

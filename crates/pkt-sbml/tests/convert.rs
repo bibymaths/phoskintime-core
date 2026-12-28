@@ -679,3 +679,65 @@ fn infer_units_takes_nothing_from_time_without_units() {
     let timed = src.replace(r#"<model id="m" >"#, r#"<model id="m" timeUnits="second">"#);
     assert_eq!(units_of(&ok(&timed, "inferUnits", ""), "k"), Some("unitSid_0"));
 }
+
+#[test]
+fn fbc_to_cobra_names_what_it_drops() {
+    let fbc = "http://www.sbml.org/sbml/level3/version1/fbc/version2";
+    let src = format!(
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" xmlns:fbc="{fbc}" level="3" version="1" fbc:required="false">
+<model id="m" fbc:strict="false">
+<listOfCompartments><compartment id="c" size="1" constant="true"/></listOfCompartments>
+<listOfSpecies><species id="S" compartment="c" initialAmount="1" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/></listOfSpecies>
+<listOfParameters><parameter id="lo" value="-3" constant="true"/><parameter id="hi" value="7" constant="true"/></listOfParameters>
+<listOfReactions><reaction id="r" reversible="true" fast="false" fbc:lowerFluxBound="lo" fbc:upperFluxBound="hi">
+<listOfReactants><speciesReference species="S" constant="true"/></listOfReactants>
+<kineticLaw>{law}</kineticLaw></reaction></listOfReactions>
+<fbc:listOfObjectives fbc:activeObjective="o"><fbc:objective fbc:id="o" fbc:type="minimize" fbc:name="n">
+<fbc:listOfFluxObjectives><fbc:fluxObjective fbc:reaction="r" fbc:coefficient="2"/></fbc:listOfFluxObjectives></fbc:objective></fbc:listOfObjectives>
+</model></sbml>"#,
+        law = math("<cn>5</cn>")
+    );
+    let out = convert(&src, "convert fbc to cobra", "").unwrap_or_else(|e| panic!("{e}"));
+    let all = out.dropped.join("; ");
+    for what in ["kinetic law of reaction 'r'", "name of the fbc objective 'o'", "objective 'o' is minimised", "stoichiometry of 'S' is not set"] {
+        assert!(all.contains(what), "{what}: {all}");
+    }
+    assert!(out.text.contains(r#"id="LOWER_BOUND" value="-3""#) && out.text.contains(r#"id="UPPER_BOUND" value="7""#), "{}", out.text);
+    assert!(out.text.contains("parameterId_0") && !out.text.contains("fbc"), "{}", out.text);
+}
+
+#[test]
+fn flatten_comp_prefixes_replaces_converts_and_deletes() {
+    let comp = "http://www.sbml.org/sbml/level3/version1/comp/version1";
+    let species = |id: &str, extra: &str| {
+        format!(r#"<species id="{id}" compartment="c" initialAmount="1" hasOnlySubstanceUnits="true" boundaryCondition="false" constant="false">{extra}</species>"#)
+    };
+    let compartment = r#"<listOfCompartments><compartment id="c" size="1" constant="true" spatialDimensions="3"/></listOfCompartments>"#;
+    let src = format!(
+        r#"<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" xmlns:comp="{comp}" level="3" version="1" comp:required="true">
+<model id="top">{compartment}
+<listOfSpecies>{top_species}</listOfSpecies>
+<listOfParameters><parameter id="tc" value="2" constant="true"/></listOfParameters>
+<comp:listOfSubmodels><comp:submodel comp:id="a" comp:modelRef="sub" comp:timeConversionFactor="tc">
+<comp:listOfDeletions><comp:deletion comp:idRef="gone"/></comp:listOfDeletions></comp:submodel></comp:listOfSubmodels>
+</model>
+<comp:listOfModelDefinitions><comp:modelDefinition id="sub">{compartment}
+<listOfSpecies>{sub_species}</listOfSpecies>
+<listOfParameters><parameter id="k" value="3" constant="true"/><parameter id="gone" value="1" constant="true"/></listOfParameters>
+<listOfReactions><reaction id="r" reversible="false" fast="false">
+<listOfReactants><speciesReference species="X" stoichiometry="1" constant="true"/></listOfReactants>
+<kineticLaw>{law}</kineticLaw></reaction></listOfReactions>
+</comp:modelDefinition></comp:listOfModelDefinitions></sbml>"#,
+        top_species = species("Y", r#"<comp:listOfReplacedElements><comp:replacedElement comp:idRef="X" comp:submodelRef="a"/></comp:listOfReplacedElements>"#),
+        sub_species = species("X", ""),
+        law = math("<apply><times/><ci>k</ci><ci>X</ci></apply>")
+    );
+    let out = convert(&src, "flatten comp", "").unwrap_or_else(|e| panic!("{e}")).text;
+    assert!(!out.contains("comp:") && !out.contains("gone") && !out.contains("a__X"), "{out}");
+    for what in [r#"id="a__r""#, r#"id="a__k""#, r#"species="Y""#, r#"id="a__c""#] {
+        assert!(out.contains(what), "{what}: {out}");
+    }
+    // the law over the time factor, in the flattened names
+    let flat: String = out.split_whitespace().collect();
+    assert!(flat.contains("<divide/><cntype=\"integer\">1</cn><ci>tc</ci>") && flat.contains("<ci>a__k</ci><ci>Y</ci>"), "{out}");
+}

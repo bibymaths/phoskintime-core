@@ -40,3 +40,19 @@ Planned crates, with status in `PROGRESS.md`:
 - `pkt-wasm` with `web/`: OPFS storage, cross-origin isolation, parallel Web Workers, following alignwave.
 - `pkt-serve`: serves the web app with the isolation headers and runs long fits natively.
 - `pkt-sbml` (#1) and `pkt-petab` (#11).
+
+## SBML converters (X3)
+
+`pkt_sbml::convert(text, converter, options)` (`crates/pkt-sbml/src/convert/`) runs the converters libSBML
+names, without libsbml. Rules (`ACCEPTANCE.md`, X3):
+
+- An output with errors its source did not have is refused; content that cannot be kept is refused by name.
+- One exception, `convert fbc to cobra`: what COBRA (SBML Level 2 Version 1) cannot hold is dropped as libSBML
+  drops it, and `Converted::dropped` lists it.
+- `flatten comp` follows libSBML's flattening (submodel prefixes, ports, deletions, replacements and conversion
+  factors, time and extent factors, external model definitions under `basePath`). Not done: `leavePorts`;
+  content of packages whose identifier references are not renamed, inside a submodel, is refused.
+- The core's validator has no comp, layout or distrib rules, so the core flattens some sources libSBML refuses
+  and refuses distrib documents libSBML converts.
+
+`gates/x3_converters.py` compares every converter with libSBML; results in `gates/results/x3_converters.json`.

@@ -970,7 +970,7 @@ pub fn replace_rate_of(s: &mut Sbml, text: &str, p: &Properties) -> Result<bool,
 // ---------------------------------------------------------------------------------------------------- renameSIds
 
 /// Attributes that refer to an SId: (element, attribute), core and the packages' (attributes in any namespace).
-const SIDREFS: &[(&str, &str)] = &[
+pub(super) const SIDREFS: &[(&str, &str)] = &[
     ("species", "compartment"),
     ("species", "speciesType"),
     ("species", "conversionFactor"),

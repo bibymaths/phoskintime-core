@@ -121,6 +121,8 @@ pub struct Converted {
     pub text: String,
     /// The warnings and infos of the converted document's validation.
     pub issues: Vec<Issue>,
+    /// What the conversion dropped, one entry each (only `convert fbc to cobra` drops content).
+    pub dropped: Vec<String>,
 }
 
 /// The options of a conversion (libSBML's `ConversionProperties`): key -> value as text, and a target.
@@ -479,6 +481,7 @@ pub fn convert(text: &str, converter: &str, options: &str) -> Result<Converted, 
         return level_version(text, &props);
     }
     let mut sbml = Sbml::read(text).map_err(|m| refuse(Refusal::InvalidObject, m))?;
+    let mut dropped = vec![];
     let changed = match spec.main {
         "expandFunctionDefinitions" => model::expand_function_definitions(&mut sbml, text, &props)?,
         "expandInitialAssignments" => model::expand_initial_assignments(&mut sbml, text)?,
@@ -493,7 +496,7 @@ pub fn convert(text: &str, converter: &str, options: &str) -> Result<Converted, 
         "convert fbc v1 to fbc v2" => packages::fbc_v1_to_v2(&mut sbml, &props)?,
         "convert fbc v2 to fbc v1" => packages::fbc_v2_to_v1(&mut sbml, &props)?,
         "convert cobra" => cobra::cobra_to_fbc(&mut sbml, &props)?,
-        "convert fbc to cobra" => cobra::fbc_to_cobra(&mut sbml, &props)?,
+        "convert fbc to cobra" => cobra::fbc_to_cobra(&mut sbml, text, &props, &mut dropped)?,
         "convert layout" => layout::layout(&mut sbml, &props)?,
         "units" => units::units(&mut sbml, text, &props)?,
         "inferUnits" => units::infer_units(&mut sbml, text)?,
@@ -502,9 +505,9 @@ pub fn convert(text: &str, converter: &str, options: &str) -> Result<Converted, 
     // a document the converter did not change is returned as it was given
     if !changed {
         let issues = validate::validate(text, &validate::Options::default());
-        return Ok(Converted { text: text.to_string(), issues });
+        return Ok(Converted { text: text.to_string(), issues, dropped });
     }
-    checked(sbml.write(), Some(text))
+    checked(sbml.write(), Some(text)).map(|c| Converted { dropped, ..c })
 }
 
 /// The written document if the conversion added no validation error (every error of the output is one the source
@@ -531,7 +534,7 @@ fn checked(text: String, source: Option<&str>) -> Result<Converted, Refused> {
         }
     }
     match added {
-        None => Ok(Converted { text, issues }),
+        None => Ok(Converted { text, issues, dropped: vec![] }),
         Some(first) => Err(Refused { refusal: Refusal::InvalidOutput, message: format!("the converted document is invalid: {first}"), issues }),
     }
 }
