@@ -80,16 +80,34 @@ fn deep_and_wide_math_do_not_overflow() {
     }
 }
 
-/// sbmlteam/libsbml#213: entity declarations are refused (1008), never expanded.
+/// sbmlteam/libsbml#213: internal entities are expanded as libSBML's expat does, within its limit on their
+/// amplification; external ones are never fetched (values from libSBML 5.22).
 #[test]
-fn entities_are_refused() {
-    let doc = r#"<?xml version="1.0"?>
-<!DOCTYPE sbml [<!ENTITY a "aaaaaaaaaa"><!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;"><!ENTITY c "&b;&b;&b;&b;&b;&b;&b;&b;&b;&b;">]>
-<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"><model id="m" name="&c;"/></sbml>"#;
-    let issues = validate(doc, &Options::default());
+fn entities_expand_as_libsbml_does() {
+    let doc = |levels: usize, model: &str| {
+        let mut dtd = String::from(r#"<!ENTITY a0 "aaaaaaaaaa">"#);
+        for i in 1..levels {
+            let refs = format!("&a{};", i - 1).repeat(10);
+            dtd.push_str(&format!(r#"<!ENTITY a{i} "{refs}">"#));
+        }
+        format!(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE sbml [{dtd}]>\n<sbml xmlns=\"http://www.sbml.org/sbml/level3/version2/core\" level=\"3\" version=\"2\">{model}</sbml>"
+        )
+    };
+    let issues = validate(&doc(3, r#"<model id="m" name="&a2;"/>"#), &Options::default());
+    assert!(issues.is_empty(), "{}", issues_json(&issues));
+    // 10^7 characters: past expat's limit, id 0 at expat's position
+    let issues = validate(&doc(7, r#"<model id="m" name="&a6;"/>"#), &Options::default());
     assert_eq!(issues.len(), 1, "{}", issues_json(&issues));
-    assert_eq!(issues[0].id, 1008);
-    assert_eq!((issues[0].line, issues[0].column), (2, 16));
+    assert_eq!((issues[0].id, issues[0].severity), (0, Severity::Fatal));
+    assert_eq!((issues[0].line, issues[0].column), (3, 82));
+    // an external entity in an attribute value is refused
+    let external = r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE sbml [<!ENTITY e SYSTEM "x.xml">]>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"><model id="m" name="&e;"/></sbml>"#;
+    let issues = validate(external, &Options::default());
+    assert_eq!(issues.len(), 1, "{}", issues_json(&issues));
+    assert_eq!((issues[0].id, issues[0].line, issues[0].column), (1011, 3, 102));
 }
 
 fn kinetic_law_model(units: &str, extra_params: &str, fds: &str, local: &str, kl: &str) -> String {
