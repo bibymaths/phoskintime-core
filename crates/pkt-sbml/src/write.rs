@@ -25,7 +25,11 @@
 //! - `+` or `*` whose first argument is the same operator (the reader would merge them) is written as a call of
 //!   a function definition, which the reader inlines without merging.
 //!
-//! No units are written. Numbers are the shortest digits that read back to the same value.
+//! No units are written. A document at Level 1 or 2 gives a species the built-in unit substance, so a variable that
+//! only a rate rule changes, written as a species beside the others, can make a kinetic law or a rule fail the unit
+//! rules (Levels 1 to 2 Version 3 count that as an error; no unit definition can repair it, as substance stays mole or item
+//! and time stays second). Only then, the states that lead the state list and that no reaction changes are written
+//! as parameters, whose units are undeclared (the order of the states reads back unchanged). Numbers are the shortest digits that read back to the same value.
 
 use std::collections::{BTreeMap, HashSet};
 use std::fmt::Write as _;
@@ -79,8 +83,27 @@ pub fn to_sbml(model: &Model) -> Result<Written, Error> {
 /// assignment to a constant, a written form that does not validate ([`Error::NotValid`]), or any document whose written form reads back differently in a field SBML holds (for example `+` of one
 /// argument, a zero or repeated stoichiometry entry, an unknown symbol).
 pub fn to_sbml_document(doc: &J) -> Result<Written, Error> {
-    let text = Writer::new(doc, DEFAULT)?.write()?;
-    read_back(doc, text, false)
+    write_at(doc, DEFAULT)
+}
+
+/// The document at `target`. If it breaks only unit rules, it is written again with the leading rule-only states as
+/// parameters (see the module); the first refusal stands if that does not validate either.
+fn write_at(doc: &J, target: (u8, u8)) -> Result<Written, Error> {
+    let attempt = |rule_parameters: bool| -> Result<Written, Error> {
+        let mut writer = Writer::new(doc, target)?;
+        writer.rule_parameters = rule_parameters;
+        let text = if target.0 == 1 { writer.write_level1()? } else { writer.write()? };
+        read_back(doc, text, target != DEFAULT)
+    };
+    match attempt(false) {
+        Err(Error::NotValid { issues }) if only_units(&issues) => attempt(true).map_err(|_| Error::NotValid { issues }),
+        other => other,
+    }
+}
+
+/// Whether every error is one of the unit consistency rules (105xx).
+fn only_units(issues: &[Issue]) -> bool {
+    issues.iter().filter(|i| i.severity >= Severity::Error).all(|i| (10500..10600).contains(&i.id))
 }
 
 /// The default target of the writer.
@@ -100,12 +123,7 @@ pub fn to_sbml_level(doc: &J, level: u8, version: u8) -> Result<Written, Error> 
     if !TARGETS.contains(&target) {
         return Err(unsupported(&format!("SBML level {level} version {version}"), ""));
     }
-    if target == DEFAULT {
-        return to_sbml_document(doc);
-    }
-    let writer = Writer::new(doc, target)?;
-    let text = if level == 1 { writer.write_level1()? } else { writer.write()? };
-    read_back(doc, text, true)
+    write_at(doc, target)
 }
 
 /// The written text, if it reads back as `doc` in every field SBML holds. `any_order`: assignment rules and a
@@ -272,7 +290,7 @@ fn list_of(out: &mut String, name: &str, items: &str) {
 
 /// An expression as a MathML `<math>` element (one the reader made: no nested left operand of its own operator).
 pub(crate) fn mathml(e: &J) -> Result<String, Error> {
-    let mut w = Writer { doc: &J::Null, target: DEFAULT, ids: HashSet::new(), functions: BTreeMap::new() };
+    let mut w = Writer { doc: &J::Null, target: DEFAULT, ids: HashSet::new(), functions: BTreeMap::new(), rule_parameters: false };
     let mut out = String::new();
     w.math(e, &mut out)?;
     Ok(out)
@@ -285,6 +303,8 @@ struct Writer<'a> {
     ids: HashSet<String>,
     /// (operator, arguments) -> the function definition that keeps a nested left operand apart
     functions: BTreeMap<(String, usize), String>,
+    /// write the leading states that only rate rules change as parameters
+    rule_parameters: bool,
 }
 
 impl<'a> Writer<'a> {
@@ -298,7 +318,35 @@ impl<'a> Writer<'a> {
                 ids.insert(text_of(x, k)?.to_string());
             }
         }
-        Ok(Writer { doc, target, ids, functions: BTreeMap::new() })
+        Ok(Writer { doc, target, ids, functions: BTreeMap::new(), rule_parameters: false })
+    }
+
+    /// How many states at the head of the list are written as parameters: the leading ones that a rate rule sets and
+    /// no reaction changes, if asked for. Only leading ones keep the order: the reader lists such parameters before
+    /// the species.
+    fn leading_rule_states(&self) -> Result<usize, Error> {
+        if !self.rule_parameters {
+            return Ok(0);
+        }
+        let mut ruled = HashSet::new();
+        for r in list(self.doc, "rate_rules")? {
+            ruled.insert(text_of(r, "target")?);
+        }
+        let mut changed = HashSet::new();
+        for r in list(self.doc, "reactions")? {
+            for t in list(r, "stoichiometry")? {
+                changed.insert(t.as_arr().and_then(|t| t.first()).and_then(J::as_str).ok_or_else(|| invalid("bad stoichiometry"))?);
+            }
+        }
+        let mut n = 0;
+        for s in list(self.doc, "states")? {
+            let id = text_of(s, "id")?;
+            if !ruled.contains(id) || changed.contains(id) {
+                break;
+            }
+            n += 1;
+        }
+        Ok(n)
     }
 
     /// The function definition of `op` over `n` arguments, under an id the model does not use.
@@ -487,6 +535,7 @@ impl<'a> Writer<'a> {
             return Err(no("a model without compartment, species and reaction", ""));
         }
         let spelling = if version == 1 { "specie" } else { "species" };
+        let head = self.leading_rule_states()?;
         // Level 1 requires a compartment: the first constant, which is one in a model with species
         let (compartment, constants) = constants
             .split_first()
@@ -500,11 +549,12 @@ impl<'a> Writer<'a> {
         let mut compartments = String::new();
         let mut species = String::new();
         let mut species_ids = HashSet::new();
+        let (as_parameters, as_species_states) = states.split_at(head);
         let id = name(text_of(compartment, "id")?)?;
         let volume = field(compartment, "value")?.as_f64().ok_or_else(|| invalid("a compartment without value"))?;
         let _ = writeln!(compartments, "<compartment name=\"{id}\" volume=\"{}\"/>", double(volume));
         if as_species {
-            for s in states {
+            for s in as_species_states {
                 let sp = name(text_of(s, "id")?)?;
                 species_ids.insert(sp);
                 let x = field(s, "initial")?.as_f64().ok_or_else(|| no("a species without initial amount", sp))?;
@@ -534,10 +584,8 @@ impl<'a> Writer<'a> {
         for c in constants {
             parameter(text_of(c, "id")?, Some(field(c, "value")?))?;
         }
-        if !as_species {
-            for s in states {
-                parameter(text_of(s, "id")?, Some(field(s, "initial")?))?;
-            }
+        for s in if as_species { as_parameters } else { states } {
+            parameter(text_of(s, "id")?, Some(field(s, "initial")?))?;
         }
         for a in &assignments {
             parameter(text_of(a, "target")?, None)?;
@@ -656,6 +704,9 @@ impl<'a> Writer<'a> {
             let id = text_of(s, "id")?;
             as_species |= !ruled.contains(id) || changed.contains(id);
         }
+        let head = self.leading_rule_states()?;
+        as_species &= head < states.len();
+        let (as_parameters, as_species_states) = states.split_at(head);
         let (compartment, constants) = if as_species {
             let (first, rest) = constants.split_first().ok_or_else(|| invalid("states need a compartment, and there is no constant to be it"))?;
             (Some(first), rest)
@@ -672,7 +723,7 @@ impl<'a> Writer<'a> {
             let _ = write!(compartments, "<compartment id=\"{id}\"");
             optional(&mut compartments, "size", field(c, "value")?)?;
             compartments.push_str(" constant=\"true\"/>\n");
-            for s in states {
+            for s in as_species_states {
                 let id = sid(text_of(s, "id")?)?;
                 species_ids.insert(id);
                 let cid = text_of(c, "id")?;
@@ -693,10 +744,8 @@ impl<'a> Writer<'a> {
         for d in list(doc, "discrete")? {
             parameter(text_of(d, "id")?, field(d, "value")?, false)?;
         }
-        if !as_species {
-            for s in states {
-                parameter(text_of(s, "id")?, field(s, "initial")?, false)?;
-            }
+        for s in if as_species { as_parameters } else { states } {
+            parameter(text_of(s, "id")?, field(s, "initial")?, false)?;
         }
         for a in list(doc, "assignments")? {
             parameter(text_of(a, "target")?, &J::Null, false)?;

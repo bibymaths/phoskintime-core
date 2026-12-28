@@ -827,11 +827,34 @@ LIBSBML_INCORRECT_FBC3_LEFT = (
     "(reproducer: libsbml fbc extension/test/test-data/fbc_examplev3.xml)")
 
 
+# ACCEPTANCE X3 (owner 2026-12-28): the departures of ``convert fbc to cobra`` from libSBML that are intended, by name.
+# A conversion with one of them counts as "known departure"; anything else that differs stays "differing".
+COBRA_DEPARTURES = {
+    "fbc version 2 bounds kept": lambda cause: cause == LIBSBML_INCORRECT_FBC2_BOUNDS,
+    "fbc version 3 content converted (integer charges)": lambda cause: cause == LIBSBML_INCORRECT_FBC3_LEFT,
+    "FLUX_VALUE without units, species notes added to": lambda cause: cause == COBRA_FLUX_VALUE,
+    "comp or layout refused by name": lambda cause: bool(re.fullmatch(
+        r"core refused: libSBML writes the Level 3 (comp|layout) elements into the Level 2 document; "
+        r"the core refuses by name \(flatten or strip the package first\)", cause)),
+}
+
+
+def known_departure(job: dict, r: dict) -> dict:
+    """``r`` as a known departure where it is one; a converted output must add no libSBML error to the source's."""
+    if job["converter"] != "convert fbc to cobra" or r["v"] != "differing":
+        return r
+    if set(r.get("errors_core", [])) - set(r.get("errors_source", [])):
+        return r
+    name = next((n for n, holds in COBRA_DEPARTURES.items() if holds(r["cause"])), None)
+    return r if name is None else {**r, "v": "known departure", "departure": name}
+
+
 def cobra_departure(job: dict, work: Path, key: str) -> str | None:
     """convert fbc to cobra: the outputs equal but for the core's departures, and nothing else: bounds libSBML
     leaves at its INF / no value defaults, FLUX_VALUE's units, notes of a species the core adds to."""
     core, lib = work / "core" / f"{key}.xml", work / "lib" / f"{key}.xml"
-    if fbc_version(job["path"]) == 3 and "/fbc/version3" in lib.read_text(errors="replace"):
+    if fbc_version(job["path"]) == 3 and "/fbc/version3" in lib.read_text(errors="replace") \
+            and "/fbc/version" not in core.read_text(errors="replace"):
         return LIBSBML_INCORRECT_FBC3_LEFT
     lost = bool(re.search(r'<parameter id="UPPER_BOUND" units="dimensionless"/>', lib.read_text(errors="replace")))
 
@@ -973,7 +996,7 @@ def main(argv=None) -> int:
     results = {}
     for j in jobs:
         k = job_key(j)
-        results[k] = verdict(j, core.get(k, {"ok": False, "refusal": "no result"}), lib.get(k, {"code": "reference_failed", "message": "no result"}), work, models)
+        results[k] = known_departure(j, verdict(j, core.get(k, {"ok": False, "refusal": "no result"}), lib.get(k, {"code": "reference_failed", "message": "no result"}), work, models))
 
     # N
     sims = {}
@@ -992,6 +1015,7 @@ def main(argv=None) -> int:
         s = {"conversions": len(js), "documents": len({j["doc"] for j in js}), "verdicts": dict(counts)}
         s["equal_by"] = dict(collections.Counter(r["by"] for _, r in rs if r["v"] == "equal"))
         s["differing_by_cause"] = dict(collections.Counter(r["cause"] for _, r in rs if r["v"] == "differing").most_common())
+        s["known_departures_by_name"] = dict(collections.Counter(r["departure"] for _, r in rs if r["v"] == "known departure").most_common())
         s["refused_both_same_class"] = sum(1 for _, r in rs if r["v"] == "refused both" and r["same_class"])
         s["refused_both_by_class"] = dict(collections.Counter(f"{r['core']} / {r['libsbml']}" for _, r in rs if r["v"] == "refused both").most_common())
         s["not_run_by_cause"] = dict(collections.Counter(r["cause"] for _, r in rs if r["v"] == "not run").most_common())
@@ -1022,6 +1046,8 @@ def main(argv=None) -> int:
         for j, r in rs:
             if r["v"] == "differing":
                 listing[conv].append({"doc": j["doc"], "cause": r["cause"]})
+            elif r["v"] == "known departure":
+                listing[f"{conv} known departure"].append({"doc": j["doc"], "departure": r["departure"]})
         for j in js:
             x = sims.get(job_key(j))
             if x and x["n"] not in ("pass", "pass_each_other", "not run"):

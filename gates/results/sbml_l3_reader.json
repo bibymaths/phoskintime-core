@@ -124,11 +124,20 @@
    "read": 1586,
    "not_writable": 0,
    "compared": 1586,
-   "results": {
-    "pass": 1586
+   "not_run_by_reason": {
+    "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)": 206,
+    "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (E0)": 23,
+    "core engine refuses the model: invalid model: JSON: expected value at line 1 column 384": 2,
+    "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (Qinc)": 2,
+    "core engine refuses the model: invalid model: JSON: expected value at line 1 column 598": 2,
+    "core engine refuses the model: invalid model: JSON: expected value at line 1 column 600": 2
    },
-   "worst_fraction_of_limit": 3.4464533623504705e-05,
-   "worst_at": "00022 l3v2"
+   "results": {
+    "pass": 1349,
+    "not_run": 237
+   },
+   "worst_fraction_of_limit": 0.00010410948344177324,
+   "worst_at": "01013 l3v2"
   },
   "across_versions": {
    "pairs_compared": 8618,
@@ -386,7 +395,1193 @@
    }
   }
  },
- "n_not_passed": [],
+ "n_not_passed": [
+  {
+   "file": "00026 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00026 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00041 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00041 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00074 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00074 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00172 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00172 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00348 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00348 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00349 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00349 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00350 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00350 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00351 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00351 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00352 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00352 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00353 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00353 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00354 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00354 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00355 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00355 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00356 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00356 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00357 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00357 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00358 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00358 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00359 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00359 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00360 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00360 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00361 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00361 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00363 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00363 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00364 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00364 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00366 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00366 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00367 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00367 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00369 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00369 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00370 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00370 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00371 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00371 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00372 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00372 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00373 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00373 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00374 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00374 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00375 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00375 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00376 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00376 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00377 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00377 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00378 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00378 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00379 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00379 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00380 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00380 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00381 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00381 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00382 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00382 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00383 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00383 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00384 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00384 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00385 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00385 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00386 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00386 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00387 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00387 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00389 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00389 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00390 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00390 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00392 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00392 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00393 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00393 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00395 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00395 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00396 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00396 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00397 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00397 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00398 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00398 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00399 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00399 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00400 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00400 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00401 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00401 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00402 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00402 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00403 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00403 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00404 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00404 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00619 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00619 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00620 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00620 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00621 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00621 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00634 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00634 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00635 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00635 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00636 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00636 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00646 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00646 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00647 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00647 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00648 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00648 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00652 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00652 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00653 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00653 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00654 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00654 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00679 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00679 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00680 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00680 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00681 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00681 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00689 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00689 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00699 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00699 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00700 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00700 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00707 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00707 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00723 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00723 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00736 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00736 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00743 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00743 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00744 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00744 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00745 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00745 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00746 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00746 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00747 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00747 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00748 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00748 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00749 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00749 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00750 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00750 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00751 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00751 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00752 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00752 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00753 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00753 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00754 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00754 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00755 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00755 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00756 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00756 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00789 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00789 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00790 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00790 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00791 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00791 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00845 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00845 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00846 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00846 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00847 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00847 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00883 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00883 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00884 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00884 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00885 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00885 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00944 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00944 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "00950 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: invalid model: JSON: expected value at line 1 column 384"
+  },
+  {
+   "file": "00950 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: invalid model: JSON: expected value at line 1 column 384"
+  },
+  {
+   "file": "00953 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (Qinc)"
+  },
+  {
+   "file": "00953 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (Qinc)"
+  },
+  {
+   "file": "00995 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (E0)"
+  },
+  {
+   "file": "00995 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (E0)"
+  },
+  {
+   "file": "00996 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (E0)"
+  },
+  {
+   "file": "00996 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (E0)"
+  },
+  {
+   "file": "01045 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "01045 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "01046 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "01046 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "01047 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "01047 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (event1)"
+  },
+  {
+   "file": "01284 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (E0)"
+  },
+  {
+   "file": "01596 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (E0)"
+  },
+  {
+   "file": "01596 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (E0)"
+  },
+  {
+   "file": "01693 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (E0)"
+  },
+  {
+   "file": "01693 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (E0)"
+  },
+  {
+   "file": "01694 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (E0)"
+  },
+  {
+   "file": "01694 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (E0)"
+  },
+  {
+   "file": "01695 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (E0)"
+  },
+  {
+   "file": "01695 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (E0)"
+  },
+  {
+   "file": "01696 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (E0)"
+  },
+  {
+   "file": "01696 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (E0)"
+  },
+  {
+   "file": "01697 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (E0)"
+  },
+  {
+   "file": "01697 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (E0)"
+  },
+  {
+   "file": "01698 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (E0)"
+  },
+  {
+   "file": "01698 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (E0)"
+  },
+  {
+   "file": "01699 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (E0)"
+  },
+  {
+   "file": "01699 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (E0)"
+  },
+  {
+   "file": "01700 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (E0)"
+  },
+  {
+   "file": "01700 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger other than a comparison of time with a constant expression (E0)"
+  },
+  {
+   "file": "01811 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: invalid model: JSON: expected value at line 1 column 598"
+  },
+  {
+   "file": "01811 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: invalid model: JSON: expected value at line 1 column 598"
+  },
+  {
+   "file": "01813 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: invalid model: JSON: expected value at line 1 column 600"
+  },
+  {
+   "file": "01813 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: invalid model: JSON: expected value at line 1 column 600"
+  }
+ ],
  "differ_across_versions": [
   {
    "case": "00001",

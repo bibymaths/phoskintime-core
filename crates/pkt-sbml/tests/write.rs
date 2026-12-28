@@ -443,3 +443,34 @@ fn what_does_not_validate_is_refused() {
         }
     }
 }
+
+/// A rule-only variable beside species in a kinetic law: as a species it would be in moles, which fails the unit
+/// rules below Level 3 (10541; 10532 for the rule-only model). It is written as a parameter there, at no other target.
+#[test]
+fn a_rule_only_state_is_a_parameter_where_the_unit_rules_need_it() {
+    let with_reaction = r#"{"format":"phoskintime-core-model/1","id":"m","constants":[{"id":"C","value":2.0}],
+        "discrete":[],"states":[{"id":"k","initial":1.0},{"id":"A","initial":0.5},{"id":"B","initial":0.0}],
+        "assignments":[],"initial_assignments":[],
+        "reactions":[{"id":"r","rate":["*","C","k","A"],"stoichiometry":[["A",-1.0],["B",1.0]]}],
+        "rate_rules":[{"target":"k","math":0.5}],"events":[],"observables":[],"breakpoints":[]}"#;
+    let rules_only = r#"{"format":"phoskintime-core-model/1","id":"m","constants":[{"id":"k","value":1.0}],
+        "discrete":[],"states":[{"id":"A","initial":0.5},{"id":"B","initial":0.0}],
+        "assignments":[],"initial_assignments":[],"reactions":[],
+        "rate_rules":[{"target":"A","math":["*",-1.0,"k","A"]},{"target":"B","math":["*","k","A"]}],
+        "events":[],"observables":[],"breakpoints":[]}"#;
+    for (json, rule_only) in [(with_reaction, "k"), (rules_only, "B")] {
+        let doc = parse(json).expect("JSON");
+        for (level, version) in TARGETS {
+            let written = match to_sbml_level(&doc, level, version) {
+                Ok(w) => w,
+                Err(pkt_sbml::Error::Unsupported { .. }) if (level, version) == (1, 1) && rule_only == "B" => continue,
+                Err(e) => panic!("{rule_only} l{level}v{version}: {e}"),
+            };
+            let back = from_sbml(&written.text).expect("read back");
+            assert_eq!(back.get("states").map(dumps), doc.get("states").map(dumps), "l{level}v{version}");
+            // from Level 2 Version 4 on units are warnings: written as before
+            let species = written.text.contains(&format!("<species id=\"{rule_only}\""));
+            assert_eq!(species, (level, version) >= (2, 4) && rule_only == "k", "{rule_only} l{level}v{version}: {}", written.text);
+        }
+    }
+}
