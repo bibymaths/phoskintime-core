@@ -177,7 +177,8 @@ impl PyProblem {
     /// normalising constant; `"cost"` is `-cost` (minus `½ Σ r²`, PhosKinTime's objective; `-nll` plus a constant).
     /// A row is `-inf` where a value is not finite, where it is outside the bounds (unless `bounds=False`), where
     /// a simulation fails or where the value is not finite; the other rows are unaffected. The rows run in batches
-    /// of `lanes` (1, 2, 4, 8; 0: the default, 4) on `threads` threads (0: every core). With `step_control
+    /// of `lanes` (1, 2, 4, 8; 0, the default: batches of 8 when every thread gets one, the rest one by one,
+    /// `pktcore::density::AUTO_LANES`) on `threads` threads (0: every core). With `step_control
     /// ="per_lane"` (the default) every row is `evaluate` of that row alone, bit for bit, for any lanes and threads;
     /// `"shared"` gives a batch one step size (a row then depends on its batch). `progress(done, total)` is called
     /// after each batch (from the threads, one at a time, `done` increasing), `cancel()` before each: a true value

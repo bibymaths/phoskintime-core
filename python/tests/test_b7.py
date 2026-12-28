@@ -52,13 +52,13 @@ def rows(lo, hi, n, seed=3):
 def test_log_density_is_evaluate_of_each_row_alone(which):
     if which == "blowup":
         p = problem(blowup_document())
-        xs = rows([0.05, -0.5], [1.2, 0.5], 13)  # k1 above 0.5: the c_bad experiment fails
+        xs = rows([0.05, -0.5], [1.2, 0.5], 21)  # k1 above 0.5: the c_bad experiment fails
     else:
         p = problem(conditions_document())
-        xs = rows([np.log(0.05)] * 2, [np.log(5.0)] * 2, 13)
+        xs = rows([np.log(0.05)] * 2, [np.log(5.0)] * 2, 21)  # lanes 0: batches of 8 up to 2 threads, the rest alone
     want = alone(p, xs)
     if which == "blowup":
-        assert 2 <= want.count(hexes([-np.inf])[0]) <= 11
+        assert 2 <= want.count(hexes([-np.inf])[0]) <= 19
     for lanes in (0, 1, 2, 4, 8):
         for threads in (1, 2, 3, 4):
             assert hexes(p.log_density(xs, lanes=lanes, threads=threads)) == want, (lanes, threads)

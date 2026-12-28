@@ -14,7 +14,8 @@
 //!   [`Problem::evaluate`] of that point alone, for every lane width, thread count, batch composition and order
 //!   (`tests/density.rs`). With [`pkt_sim::solver::StepControl::Shared`] (an option) a value depends on the other
 //!   points of its batch (the batches are the points in order, `lanes` at a time, after the `-inf` points are taken
-//!   out, the last batch padded with copies of its last point), but not on the thread count.
+//!   out, the last batch padded with copies of its last point; with `lanes = 0` see [`AUTO_LANES`], which then
+//!   depends on the thread count), but not on the thread count when `lanes` is given.
 //! - Threads take the batches in order; the result does not depend on their number. Errors other than a failed
 //!   simulation (an input of the wrong length, an invalid option) are returned, the one of the first batch in point
 //!   order.
@@ -52,12 +53,16 @@ impl DensityValue {
     }
 }
 
-/// The lane widths [`DensityOptions::lanes`] takes (0 picks [`DEFAULT_LANES`]).
+/// The lane widths [`DensityOptions::lanes`] takes (0: the automatic choice, [`AUTO_LANES`]).
 pub const LANE_WIDTHS: [usize; 4] = [1, 2, 4, 8];
 
-/// The lane width of `lanes = 0`.
-// Measured (B7, erekose, one thread, KenCarp5 at the fit defaults): see docs/BENCHMARKS.md "Batched log density".
-pub const DEFAULT_LANES: usize = 4;
+/// The width of `lanes = 0`: batches of 8 when every thread gets at least one (the points left over run one by
+/// one), else one point at a time. Measured (B7, `bench/b7_density_lanes.py`, one pinned thread, 256 points, the
+/// fit's default simulation, JIT on; docs/BENCHMARKS.md "Batched log density"): k1s10 1 / 2 / 4 / 8 lanes 0.249 /
+/// 0.413 / 0.285 / 0.238 s, tgfb_net_small_k1 0.821 / 1.304 / 0.926 / 0.758 s, tgfb_net_small_tf 0.542 / 1.125 /
+/// 0.684 / 0.488 s: 8 lanes 4-10 % faster than one, 2 and 4 slower (the one-lane path runs native code); a batch of
+/// 8 costs about 8 single points, so a partial batch or too few batches for the threads is run one by one.
+pub const AUTO_LANES: usize = 8;
 
 /// Options of [`log_density`].
 #[derive(Debug, Clone)]
@@ -65,7 +70,7 @@ pub struct DensityOptions {
     /// the simulation (default: the fit's, `FitOptions::default().sim`, so that the density is minus the fit's
     /// objective; its `step_control` decides whether the lanes are independent)
     pub sim: SimOptions,
-    /// points per batch: one of [`LANE_WIDTHS`], or 0 for [`DEFAULT_LANES`]
+    /// points per batch: one of [`LANE_WIDTHS`], or 0 for the automatic choice ([`AUTO_LANES`])
     pub lanes: usize,
     /// threads (0: every available core), at most one per batch
     pub threads: usize,
@@ -108,11 +113,9 @@ pub fn log_density(p: &Problem, xs: &[Vec<f64>], o: &DensityOptions) -> Result<V
 
 /// [`log_density`] with callbacks: None when cancelled.
 pub fn log_density_with(p: &Problem, xs: &[Vec<f64>], o: &DensityOptions, hook: &dyn DensityHook) -> Result<Option<Vec<f64>>, CoreError> {
-    let lanes = match o.lanes {
-        0 => DEFAULT_LANES,
-        w if LANE_WIDTHS.contains(&w) => w,
-        w => return Err(CoreError::Input(format!("lanes must be one of 1, 2, 4, 8 (or 0 for {DEFAULT_LANES}), not {w}"))),
-    };
+    if o.lanes != 0 && !LANE_WIDTHS.contains(&o.lanes) {
+        return Err(CoreError::Input(format!("lanes must be one of 1, 2, 4, 8 (or 0: automatic), not {}", o.lanes)));
+    }
     let n = p.n_x();
     if let Some(i) = xs.iter().position(|x| x.len() != n) {
         return Err(CoreError::Input(format!("point {i} has {} values, the problem estimates {n}", xs[i].len())));
@@ -126,29 +129,51 @@ pub fn log_density_with(p: &Problem, xs: &[Vec<f64>], o: &DensityOptions, hook: 
             x.iter().all(|v| v.is_finite()) && (!o.bounds || (0..n).all(|k| x[k] >= lo[k] && x[k] <= hi[k]))
         })
         .collect();
-    let batches: Vec<&[usize]> = live.chunks(lanes).collect();
+    let threads = thread_count(o.threads);
+    // (points, width): `lanes` at a time, the last batch padded; automatic: see AUTO_LANES
+    let batches: Vec<(&[usize], usize)> = if o.lanes == 0 {
+        let full = if live.len() >= AUTO_LANES * threads { live.len() / AUTO_LANES * AUTO_LANES } else { 0 };
+        let (wide, rest) = live.split_at(full);
+        wide.chunks(AUTO_LANES).map(|b| (b, AUTO_LANES)).chain(rest.chunks(1).map(|b| (b, 1))).collect()
+    } else {
+        live.chunks(o.lanes).map(|b| (b, o.lanes)).collect()
+    };
     let total = xs.len();
     let known = total - live.len();
     let run = |b: usize| -> Result<Vec<f64>, CoreError> {
-        let pts: Vec<&[f64]> = batches[b].iter().map(|&i| xs[i].as_slice()).collect();
-        match lanes {
+        let (idx, width) = batches[b];
+        let pts: Vec<&[f64]> = idx.iter().map(|&i| xs[i].as_slice()).collect();
+        match width {
             1 => one(p, pts[0], o).map(|v| vec![v]),
             2 => batch::<2>(p, &pts, o),
             4 => batch::<4>(p, &pts, o),
             _ => batch::<8>(p, &pts, o),
         }
     };
-    let results = run_batches(batches.len(), o.threads, known, total, &|b| batches[b].len(), &run, hook);
+    let results = run_batches(batches.len(), threads, known, total, &|b| batches[b].0.len(), &run, hook);
     let Some(results) = results else { return Ok(None) };
     for (b, r) in results.into_iter().enumerate() {
-        for (&i, v) in batches[b].iter().zip(r?) {
+        for (&i, v) in batches[b].0.iter().zip(r?) {
             out[i] = v;
         }
     }
     Ok(Some(out))
 }
 
-/// The batches `0..count` on `threads` threads (0: every core), in order; None when cancelled. The results of the
+/// `threads`, or every available core for 0 (1 on wasm32).
+fn thread_count(threads: usize) -> usize {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = threads;
+        1
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        if threads == 0 { std::thread::available_parallelism().map_or(1, |n| n.get()) } else { threads }
+    }
+}
+
+/// The batches `0..count` on `threads` threads (at least 1), in order; None when cancelled. The results of the
 /// batches from the first failed one on may be missing (Err in their place); the first Err in batch order is the
 /// same for every thread count (every batch before it was started, and so finished).
 fn run_batches(
@@ -202,8 +227,7 @@ fn run_batches(
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        let t = if threads == 0 { std::thread::available_parallelism().map_or(1, |n| n.get()) } else { threads };
-        let t = t.max(1).min(count.max(1));
+        let t = threads.max(1).min(count.max(1));
         if t == 1 {
             work();
         } else {

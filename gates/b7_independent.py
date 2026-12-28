@@ -161,6 +161,36 @@ def compare(core: np.ndarray, ref: np.ndarray, tol: float) -> dict:
             "n": int(frac.size), "tolerance": tol}
 
 
+def compare_correlation_scale(core: np.ndarray, ref: np.ndarray, tol: float) -> dict:
+    """The rule of every Laplace covariance comparison (ACCEPTANCE.md, owner decision 2026-12-28): diagonal
+    entries within ``tol`` relative of the reference, off-diagonal ones ``|ΔC_ij| <= tol sqrt(C_ii C_jj)`` of the
+    reference (the correlation scale). Worst fractions of the tolerance and failures, for each kind."""
+    core, ref = np.asarray(core, dtype=float), np.asarray(ref, dtype=float)
+    d = np.abs(core - ref)
+    dg = np.diag(ref)
+    scale = np.sqrt(np.abs(np.outer(dg, dg)))
+    off = ~np.eye(ref.shape[0], dtype=bool)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        frac_diag = np.where(np.diag(d) == 0.0, 0.0, np.diag(d) / (tol * np.abs(dg)))
+        frac_off = np.where(d == 0.0, 0.0, d / (tol * scale))[off]
+    frac_diag = np.nan_to_num(frac_diag, nan=np.inf)
+    frac_off = np.nan_to_num(frac_off, nan=np.inf)
+    return {"tolerance": tol,
+            "worst_diagonal": float(frac_diag.max()) if frac_diag.size else 0.0,
+            "worst_off_diagonal": float(frac_off.max()) if frac_off.size else 0.0,
+            "n_fail_diagonal": int(np.sum(frac_diag > 1.0)), "n_fail_off_diagonal": int(np.sum(frac_off > 1.0)),
+            "n_diagonal": int(frac_diag.size), "n_off_diagonal": int(frac_off.size),
+            "outcome": "pass" if not (np.any(frac_diag > 1.0) or np.any(frac_off > 1.0)) else "fail"}
+
+
+def old_rule(core: np.ndarray, ref: np.ndarray, tol: float) -> dict:
+    """The entrywise rule before 2026-12-28 (``compare``), recorded next to the rule in force."""
+    c = compare(core, ref, tol)
+    return {"rule": "entrywise |core - ref| <= tol |ref| (before 2026-12-28)", "tolerance": tol,
+            "worst_fraction": c["worst"], "n_fail": c["n_fail"], "n": c["n"],
+            "outcome": "pass" if c["n_fail"] == 0 else "fail under the old rule"}
+
+
 # --- invented problems (nothing from data/) -------------------------------------------------------------------------
 
 def _decay_model(noise_a: Any, noise_b: Any) -> dict:

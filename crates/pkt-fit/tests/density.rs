@@ -1,6 +1,6 @@
 //! The batched log density (`pkt_fit::density`) on invented problems: every point the bits of `Problem::evaluate`
 //! of that point alone (ACCEPTANCE.md B7 E), for lane widths 1, 2, 4, 8, thread counts 1..4, point counts that are
-//! not a multiple of the width, several experiments with pre-equilibration, and failing points (-inf, the others
+//! not a multiple of the width, the automatic width (lanes 0), several experiments with pre-equilibration, and failing points (-inf, the others
 //! unaffected); outside the bounds and non-finite points -inf; the value `cost`; shared step control as an option;
 //! progress and cancellation.
 //!
@@ -95,7 +95,7 @@ fn bits(v: &[f64]) -> Vec<u64> {
 
 fn check_every_width_and_thread_count(p: &Problem, xs: &[Vec<f64>], sim: &SimOptions) -> usize {
     let want: Vec<f64> = xs.iter().map(|x| alone(p, x, sim, false)).collect();
-    for lanes in [1, 2, 4, 8] {
+    for lanes in [0, 1, 2, 4, 8] {
         for threads in [1, 2, 3, 4] {
             let o = DensityOptions { sim: sim.clone(), lanes, threads, ..Default::default() };
             let got = log_density(p, xs, &o).unwrap();
@@ -114,7 +114,8 @@ fn every_point_is_its_evaluation_alone() {
         // a box well inside the bounds (ln 0.05 .. ln 5): every point simulates
         let lo2: Vec<f64> = lo.iter().map(|_| 0.05f64.ln()).collect();
         let hi2: Vec<f64> = hi.iter().map(|_| 5.0f64.ln()).collect();
-        for n in [1, 7, 13] {
+        // 33: the automatic width takes batches of 8 for up to 4 threads, the 1 left alone
+        for n in [1, 7, 13, 33] {
             let failed = check_every_width_and_thread_count(&p, &points(&lo2, &hi2, n), &sim);
             assert_eq!(failed, 0, "{}", m.name());
         }
