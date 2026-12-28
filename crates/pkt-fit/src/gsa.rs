@@ -8,7 +8,11 @@
 //!   second-order Sobol indices of `SALib.analyze.sobol` (outputs centred and scaled per element, bootstrap
 //!   intervals over resamples of the base points);
 //! - [`morris_sample`] and [`morris_effects`]: the trajectories of `SALib.sample.morris.sample` and the elementary
-//!   effects, `mu`, `mu_star`, `sigma` and the bootstrap interval of `mu_star` of `SALib.analyze.morris`.
+//!   effects, `mu`, `mu_star`, `sigma` and the bootstrap interval of `mu_star` of `SALib.analyze.morris`;
+//!   [`morris_select`] is its local optimisation; [`saltelli_grouped`], [`morris_sample_grouped`] and
+//!   [`morris_effects_grouped`] take parameter groups;
+//! - [`fast_sample`] and [`fast_indices`] (extended FAST, `SALib.sample.fast_sampler` / `analyze.fast`), [`lhs`]
+//!   and [`random`].
 //!
 //! A design is a matrix of a row per point and a column per parameter on `[0, 1]`; the caller maps it through its
 //! parameters' ranges (on the parameter scale) and simulates it, e.g. with [`pkt_sim::solver::Compiled::scan`]. An
@@ -156,14 +160,43 @@ pub fn sobol_sequence(d: usize, n: usize, seed: Option<u64>, skip: usize) -> Res
     Ok(out)
 }
 
+/// Parameter groups: `groups[j]` is the group of parameter j; group ids are `0..g`, each used. Returns `g`.
+pub fn group_count(groups: &[usize]) -> Result<usize, CoreError> {
+    let g = groups.iter().max().map_or(0, |&m| m.saturating_add(1));
+    if g == 0 || g > groups.len() || (0..g).any(|k| !groups.contains(&k)) {
+        return Err(CoreError::Input("groups must be the ids 0..g, each used by at least one parameter".into()));
+    }
+    Ok(g)
+}
+
 /// The design of `SALib.sample.sobol.sample` for `d` parameters on the Sobol' sequence of `2d` dimensions: per base
 /// point `A`, then `AB_1 .. AB_d` (`A` with column j from `B`), with `second_order` `BA_1 .. BA_d`, then `B`:
 /// `n (d + 2)` rows, `n (2d + 2)` with the second order (row-major, `d` columns).
 pub fn saltelli(d: usize, n: usize, seed: Option<u64>, second_order: bool, skip: usize) -> Result<Vec<f64>, CoreError> {
+    check_saltelli_dim(d)?;
+    saltelli_grouped(&(0..d).collect::<Vec<_>>(), n, seed, second_order, skip)
+}
+
+fn check_saltelli_dim(d: usize) -> Result<(), CoreError> {
     if d == 0 || 2 * d > SOBOL_MAX_DIM {
         return Err(CoreError::Input(format!("a Saltelli design of 1 to {} parameters, not {d}", SOBOL_MAX_DIM / 2)));
     }
-    let step = if second_order { 2 * d + 2 } else { d + 2 };
+    Ok(())
+}
+
+/// [`saltelli`] with parameter groups ([`group_count`]): `AB_k` takes every column of group k from `B`, so a base
+/// point has `g + 2` rows (`2g + 2` with the second order), and the indices are those of the groups.
+pub fn saltelli_grouped(
+    groups: &[usize],
+    n: usize,
+    seed: Option<u64>,
+    second_order: bool,
+    skip: usize,
+) -> Result<Vec<f64>, CoreError> {
+    let d = groups.len();
+    check_saltelli_dim(d)?;
+    let g = group_count(groups)?;
+    let step = if second_order { 2 * g + 2 } else { g + 2 };
     entries(&[n, step, d])?;
     let base = sobol_sequence(2 * d, n, seed, skip)?;
     let mut out = Vec::with_capacity(n * step * d);
@@ -171,12 +204,12 @@ pub fn saltelli(d: usize, n: usize, seed: Option<u64>, second_order: bool, skip:
         let a = &base[i * 2 * d..i * 2 * d + d];
         let b = &base[i * 2 * d + d..(i + 1) * 2 * d];
         out.extend_from_slice(a);
-        for k in 0..d {
-            out.extend((0..d).map(|j| if j == k { b[j] } else { a[j] }));
+        for k in 0..g {
+            out.extend((0..d).map(|j| if groups[j] == k { b[j] } else { a[j] }));
         }
         if second_order {
-            for k in 0..d {
-                out.extend((0..d).map(|j| if j == k { a[j] } else { b[j] }));
+            for k in 0..g {
+                out.extend((0..d).map(|j| if groups[j] == k { a[j] } else { b[j] }));
             }
         }
         out.extend_from_slice(b);
@@ -194,35 +227,45 @@ pub fn morris_delta(levels: usize) -> f64 {
 /// grid; SALib warns and sbmlsim-core accepts it); [`morris_effects`] takes any. A trajectory starts at a random point of the grid
 /// `{0, .., 1 − Δ}` and moves every parameter once, in a random order, by `±Δ`.
 pub fn morris_sample(d: usize, trajectories: usize, levels: usize, seed: u64) -> Result<Vec<f64>, CoreError> {
+    // sizes checked before anything of length d is made
+    entries(&[trajectories.max(1), d.saturating_add(1), d])?;
+    morris_sample_grouped(&(0..d).collect::<Vec<_>>(), trajectories, levels, seed)
+}
+
+/// [`morris_sample`] with parameter groups ([`group_count`]): `g + 1` points per trajectory, a step moves every
+/// parameter of one group, each by `±Δ` in its own direction.
+pub fn morris_sample_grouped(groups: &[usize], trajectories: usize, levels: usize, seed: u64) -> Result<Vec<f64>, CoreError> {
+    let d = groups.len();
     if d == 0 || trajectories == 0 || levels < 2 || !levels.is_multiple_of(2) {
         return Err(CoreError::Input(format!(
             "a Morris design needs parameters, trajectories and an even number of levels (at least 2); got d {d}, \
              {trajectories} trajectories, {levels} levels"
         )));
     }
-    entries(&[trajectories, d + 1, d])?;
+    let g = group_count(groups)?;
+    entries(&[trajectories, g + 1, d])?;
     let delta = morris_delta(levels);
     let mut rng = SplitMix::new(seed, [0x6d6f_7272, d as u64, levels as u64, 0]);
     let starts = levels / 2;
     let start_grid: Vec<f64> =
         (0..starts).map(|k| if starts == 1 { 0.0 } else { k as f64 * (1.0 - delta) / (starts - 1) as f64 }).collect();
-    let mut out = Vec::with_capacity(trajectories * (d + 1) * d);
+    let mut out = Vec::with_capacity(trajectories * (g + 1) * d);
     for _ in 0..trajectories {
         let x_star: Vec<f64> = (0..d).map(|_| start_grid[(rng.next() % starts as u64) as usize]).collect();
         let dir: Vec<f64> = (0..d).map(|_| if rng.next() >> 63 == 1 { 1.0 } else { -1.0 }).collect();
-        let mut order: Vec<usize> = (0..d).collect();
-        for i in (1..d).rev() {
+        let mut order: Vec<usize> = (0..g).collect();
+        for i in (1..g).rev() {
             let j = (rng.next() % (i as u64 + 1)) as usize;
             order.swap(i, j);
         }
         // B* = x* + Δ/2 ((2B − J) D* + J) P*: a parameter is at x* + Δ(1 − d)/2 before its step, x* + Δ(1 + d)/2 after
-        let mut moved = vec![false; d];
-        for row in 0..=d {
+        let mut moved = vec![false; g];
+        for row in 0..=g {
             if row > 0 {
                 moved[order[row - 1]] = true;
             }
             out.extend((0..d).map(|j| {
-                let s = if moved[j] { 1.0 } else { -1.0 };
+                let s = if moved[groups[j]] { 1.0 } else { -1.0 };
                 x_star[j] + 0.5 * delta * (s * dir[j] + 1.0)
             }));
         }
@@ -430,33 +473,62 @@ pub fn morris_effects(
     conf_level: f64,
     resamples: Resamples,
 ) -> Result<MorrisEffects, CoreError> {
-    let z = conf_z(conf_level)?;
-    if d == 0 || !cube.len().is_multiple_of(d * (d + 1)) || cube.is_empty() || levels < 2 {
-        return Err(CoreError::Input(format!("{} values are not trajectories of {} points of {d} parameters", cube.len(), d + 1)));
+    if d > cube.len() {
+        return Err(CoreError::Input(format!("{} values are not trajectories of {d} parameters", cube.len())));
     }
-    let nt = cube.len() / (d * (d + 1));
-    if elements == 0 || y.len() != nt * (d + 1) * elements {
-        return Err(CoreError::Input(format!("{} values for {} points × {elements} elements", y.len(), nt * (d + 1))));
+    morris_effects_grouped(cube, &(0..d).collect::<Vec<_>>(), y, elements, levels, conf_level, resamples)
+}
+
+/// [`morris_effects`] with parameter groups (a [`morris_sample_grouped`] design): the effects are taken per
+/// parameter (on a step of its group, with the sign of its own move), and a group's `mu`, `mu_star` and
+/// `mu_star_conf` are the means over its parameters, `sigma` NaN for a group of more than one (SALib's rules).
+/// Rows are groups (`g × elements`); given resamples stay per parameter (`d × resamples × trajectories`).
+pub fn morris_effects_grouped(
+    cube: &[f64],
+    groups: &[usize],
+    y: &[f64],
+    elements: usize,
+    levels: usize,
+    conf_level: f64,
+    resamples: Resamples,
+) -> Result<MorrisEffects, CoreError> {
+    let z = conf_z(conf_level)?;
+    let d = groups.len();
+    if d == 0 || cube.is_empty() || levels < 2 {
+        return Err(CoreError::Input("a Morris analysis needs parameters, points and at least 2 levels".into()));
+    }
+    let g = group_count(groups)?;
+    if !cube.len().is_multiple_of(d * (g + 1)) {
+        return Err(CoreError::Input(format!("{} values are not trajectories of {} points of {d} parameters", cube.len(), g + 1)));
+    }
+    let nt = cube.len() / (d * (g + 1));
+    if elements == 0 || y.len() != nt * (g + 1) * elements {
+        return Err(CoreError::Input(format!("{} values for {} points × {elements} elements", y.len(), nt * (g + 1))));
     }
     let delta = morris_delta(levels);
-    // per trajectory and step: (parameter, sign)
-    let mut moves = vec![(0usize, 0.0f64); nt * d];
+    // per parameter and trajectory: (step it moves on, sign)
+    let mut moves = vec![(0usize, 0.0f64); d * nt];
+    let size: Vec<usize> = (0..g).map(|k| groups.iter().filter(|&&x| x == k).count()).collect();
     for t in 0..nt {
-        let mut seen = vec![false; d];
-        for s in 0..d {
-            let r0 = (t * (d + 1) + s) * d;
+        let mut seen = vec![false; g];
+        for s in 0..g {
+            let r0 = (t * (g + 1) + s) * d;
             let r1 = r0 + d;
             let changed: Vec<usize> = (0..d).filter(|&j| cube[r1 + j] != cube[r0 + j]).collect();
-            if changed.len() != 1 || seen[changed[0]] {
-                return Err(CoreError::Input(if changed.len() == 1 {
-                    format!("trajectory {t}, step {s}: parameter {} moves a second time", changed[0])
-                } else {
-                    format!("trajectory {t}, step {s}: {} parameters move (one expected)", changed.len())
-                }));
+            let k = changed.first().map_or(0, |&j| groups[j]);
+            if changed.len() != size[k] || changed.iter().any(|&j| groups[j] != k) {
+                return Err(CoreError::Input(format!(
+                    "trajectory {t}, step {s}: {} parameters move (one expected, or one whole group)",
+                    changed.len()
+                )));
             }
-            let j = changed[0];
-            seen[j] = true;
-            moves[t * d + s] = (j, (cube[r1 + j] - cube[r0 + j]).signum());
+            if seen[k] {
+                return Err(CoreError::Input(format!("trajectory {t}, step {s}: group {k} moves a second time")));
+            }
+            seen[k] = true;
+            for &j in &changed {
+                moves[j * nt + t] = (s, (cube[r1 + j] - cube[r0 + j]).signum());
+            }
         }
     }
     let (rs, nres) = match resamples {
@@ -476,34 +548,36 @@ pub fn morris_effects(
         }
     };
     let mut out = MorrisEffects {
-        mu: vec![0.0; d * elements],
-        mu_star: vec![0.0; d * elements],
-        sigma: vec![0.0; d * elements],
-        mu_star_conf: vec![0.0; d * elements],
+        mu: vec![0.0; g * elements],
+        mu_star: vec![0.0; g * elements],
+        sigma: vec![0.0; g * elements],
+        mu_star_conf: vec![0.0; g * elements],
     };
     let mut ee = vec![0.0; d * nt]; // [parameter][trajectory]
     for e in 0..elements {
-        for t in 0..nt {
-            for s in 0..d {
-                let (j, sign) = moves[t * d + s];
-                let y0 = y[(t * (d + 1) + s) * elements + e];
-                let y1 = y[(t * (d + 1) + s + 1) * elements + e];
+        for j in 0..d {
+            for t in 0..nt {
+                let (s, sign) = moves[j * nt + t];
+                let y0 = y[(t * (g + 1) + s) * elements + e];
+                let y1 = y[(t * (g + 1) + s + 1) * elements + e];
                 ee[j * nt + t] = sign * (y1 - y0) / delta;
             }
         }
         for j in 0..d {
             let row = &ee[j * nt..(j + 1) * nt];
-            let at = j * elements + e;
-            out.mu[at] = row.iter().sum::<f64>() / nt as f64;
-            out.mu_star[at] = row.iter().map(|v| v.abs()).sum::<f64>() / nt as f64;
-            out.sigma[at] = std_ddof1(row);
+            let k = groups[j];
+            let at = k * elements + e;
+            let w = size[k] as f64;
+            out.mu[at] += row.iter().sum::<f64>() / nt as f64 / w;
+            out.mu_star[at] += row.iter().map(|v| v.abs()).sum::<f64>() / nt as f64 / w;
+            out.sigma[at] = if size[k] == 1 { std_ddof1(row) } else { f64::NAN };
             let ms: Vec<f64> = (0..nres)
                 .map(|r| {
                     let idx = &rs[(j * nres + r) * nt..(j * nres + r + 1) * nt];
                     idx.iter().map(|&i| row[i].abs()).sum::<f64>() / nt as f64
                 })
                 .collect();
-            out.mu_star_conf[at] = z * std_ddof1(&ms);
+            out.mu_star_conf[at] += z * std_ddof1(&ms) / w;
         }
     }
     Ok(out)
@@ -520,4 +594,282 @@ pub fn unit_to_box(cube: &[f64], lo: &[f64], hi: &[f64]) -> Result<Vec<Vec<f64>>
         return Err(CoreError::Input("a box needs finite bounds, lower ≤ upper".into()));
     }
     Ok(cube.chunks(d).map(|p| (0..d).map(|j| lo[j] + p[j] * (hi[j] - lo[j])).collect()).collect())
+}
+
+/// The trajectories SALib's local optimisation (Ruano et al. 2012) keeps: of the `cube` (`points × d`, trajectories
+/// of `points` rows each) the `k` (at least 2, fewer than there are) with a large summed pairwise distance, as
+/// ascending indices. The distance of two trajectories is the sum of the Euclidean distances of all their point
+/// pairs (single precision, as SALib); ties take the last of the equal candidates.
+pub fn morris_select(cube: &[f64], d: usize, points: usize, k: usize) -> Result<Vec<usize>, CoreError> {
+    let len = d.checked_mul(points).filter(|&l| l > 0);
+    let Some(len) = len.filter(|&l| !cube.is_empty() && cube.len().is_multiple_of(l)) else {
+        return Err(CoreError::Input(format!("{} values are not trajectories of {points} points of {d} parameters", cube.len())));
+    };
+    let n = cube.len() / len;
+    if k < 2 || k >= n {
+        return Err(CoreError::Input(format!("the trajectories kept must be at least 2 and fewer than the {n} given; got {k}")));
+    }
+    entries(&[n, n])?;
+    let mut dist = vec![0.0f32; n * n];
+    for a in 0..n {
+        for b in a + 1..n {
+            let (ta, tb) = (&cube[a * len..(a + 1) * len], &cube[b * len..(b + 1) * len]);
+            let v = if ta == tb {
+                0.0
+            } else {
+                ta.chunks(d)
+                    .flat_map(|p| tb.chunks(d).map(move |q| p.iter().zip(q).map(|(x, y)| (x - y) * (x - y)).sum::<f64>().sqrt()))
+                    .sum::<f64>() as f32
+            };
+            dist[a * n + b] = v;
+            dist[b * n + a] = v;
+        }
+    }
+    let total = |idx: &[usize]| {
+        let mut s = 0.0f64;
+        for (i, &a) in idx.iter().enumerate() {
+            for &b in &idx[i + 1..] {
+                let v = f64::from(dist[a * n + b]);
+                s += v * v;
+            }
+        }
+        s.sqrt()
+    };
+    // the last of the largest
+    let best = |sets: &[Vec<usize>]| {
+        let mut at = (0, f64::NEG_INFINITY);
+        for (i, set) in sets.iter().enumerate() {
+            let v = total(set);
+            if v >= at.1 {
+                at = (i, v);
+            }
+        }
+        sets[at.0].clone()
+    };
+    let mut finals = Vec::with_capacity(k - 1);
+    for i in 1..k {
+        let start: Vec<Vec<usize>> = (0..n)
+            .map(|row| {
+                let mut order: Vec<usize> = (0..n).collect();
+                order.sort_by(|&a, &b| dist[row * n + a].total_cmp(&dist[row * n + b]));
+                let mut set: Vec<usize> = order.iter().rev().take(i).copied().collect();
+                set.push(row);
+                set
+            })
+            .collect();
+        let mut set = best(&start);
+        for _ in 0..k - i - 1 {
+            let next: Vec<Vec<usize>> = (0..n)
+                .filter(|c| !set.contains(c))
+                .map(|c| {
+                    let mut s = set.clone();
+                    s.push(c);
+                    s
+                })
+                .collect();
+            set = best(&next);
+        }
+        finals.push(set);
+    }
+    let mut out = best(&finals);
+    out.sort_unstable();
+    Ok(out)
+}
+
+/// A Latin hypercube of `n` points in `[0, 1)^d` (row-major): per parameter one uniform point in each of the `n`
+/// strata, in a random order (`SALib.sample.latin`, from this crate's random stream).
+pub fn lhs(d: usize, n: usize, seed: u64) -> Result<Vec<f64>, CoreError> {
+    if d == 0 || n == 0 {
+        return Err(CoreError::Input("a design needs parameters and points".into()));
+    }
+    entries(&[n, d])?;
+    let mut rng = SplitMix::new(seed, [0x6c68_73, d as u64, n as u64, 0]);
+    let mut out = vec![0.0; n * d];
+    for j in 0..d {
+        let mut col: Vec<f64> = (0..n).map(|i| (i as f64 + rng.uniform()) / n as f64).collect();
+        for i in (1..n).rev() {
+            col.swap(i, (rng.next() % (i as u64 + 1)) as usize);
+        }
+        for i in 0..n {
+            out[i * d + j] = col[i];
+        }
+    }
+    Ok(out)
+}
+
+/// `n` independent uniform points in `(0, 1)^d` (row-major).
+pub fn random(d: usize, n: usize, seed: u64) -> Result<Vec<f64>, CoreError> {
+    if d == 0 || n == 0 {
+        return Err(CoreError::Input("a design needs parameters and points".into()));
+    }
+    let len = entries(&[n, d])?;
+    let mut rng = SplitMix::new(seed, [0x7261_6e64, d as u64, 0, 0]);
+    Ok((0..len).map(|_| rng.uniform()).collect())
+}
+
+fn check_fast(d: usize, n: usize, m: usize) -> Result<(), CoreError> {
+    if d == 0 || m == 0 || m.checked_mul(m).and_then(|v| v.checked_mul(4)).is_none_or(|v| n <= v) {
+        return Err(CoreError::Input(format!("FAST needs parameters, M >= 1 and more than 4 M^2 points; got d {d}, M {m}, {n} points")));
+    }
+    Ok(())
+}
+
+/// The design of `SALib.sample.fast_sampler` (extended FAST): `d` blocks of `n` points (`n d` rows, row-major);
+/// in block i parameter i runs at the frequency `floor((n − 1) / 2M)`, the others at low frequencies, all on the
+/// search curve `0.5 + asin(sin(ω s + φ_i)) / π`. `phases` are the `d` shifts φ_i; None draws them from `seed`.
+pub fn fast_sample(d: usize, n: usize, m: usize, seed: u64, phases: Option<&[f64]>) -> Result<Vec<f64>, CoreError> {
+    use std::f64::consts::PI;
+    check_fast(d, n, m)?;
+    let len = entries(&[d, n, d])?;
+    let phases = match phases {
+        Some(p) if p.len() == d && p.iter().all(|v| v.is_finite()) => p.to_vec(),
+        Some(_) => return Err(CoreError::Input(format!("{d} finite phases expected"))),
+        None => {
+            let mut rng = SplitMix::new(seed, [0x6661_7374, d as u64, n as u64, 0]);
+            (0..d).map(|_| 2.0 * PI * rng.uniform()).collect()
+        }
+    };
+    let high = (n - 1) / (2 * m);
+    let top = high / (2 * m);
+    let others = d - 1;
+    // NumPy's floor(linspace(1, top, others)), or the frequencies 1..top in turn
+    let low: Vec<usize> = (0..others)
+        .map(|i| {
+            if top < others {
+                i % top + 1
+            } else if others == 1 {
+                1
+            } else if i == others - 1 {
+                top
+            } else {
+                (1.0 + i as f64 * ((top as f64 - 1.0) / (others as f64 - 1.0))).floor() as usize
+            }
+        })
+        .collect();
+    let mut out = Vec::with_capacity(len);
+    for i in 0..d {
+        let mut omega = low.clone();
+        omega.insert(i, high);
+        for t in 0..n {
+            let s = (2.0 * PI / n as f64) * t as f64;
+            out.extend(omega.iter().map(|&w| 0.5 + (1.0 / PI) * libm::asin(libm::sin(w as f64 * s + phases[i]))));
+        }
+    }
+    Ok(out)
+}
+
+/// First-order and total indices of FAST, row-major `d × elements`.
+#[derive(Debug, Clone)]
+pub struct FastIndices {
+    /// first-order indices
+    pub s1: Vec<f64>,
+    /// half-widths of the confidence intervals of `s1`
+    pub s1_conf: Vec<f64>,
+    /// total-order indices
+    pub st: Vec<f64>,
+    /// half-widths of the confidence intervals of `st`
+    pub st_conf: Vec<f64>,
+}
+
+/// `(S1, ST)` of one search curve `y` with interference factor `m`; `cs` holds room for `y.len()` twiddles.
+fn fast_orders(y: &[f64], m: usize, cs: &mut Vec<(f64, f64)>) -> (f64, f64) {
+    let n = y.len();
+    if y.iter().all(|&v| v == y[0]) {
+        return (f64::NAN, f64::NAN);
+    }
+    let mean = y.iter().sum::<f64>() / n as f64;
+    cs.clear();
+    cs.extend((0..n).map(|t| {
+        let a = 2.0 * std::f64::consts::PI * t as f64 / n as f64;
+        (libm::cos(a), libm::sin(a))
+    }));
+    // |DFT_k|^2 of the centred values
+    let power = |k: usize| {
+        let (mut re, mut im, mut at) = (0.0, 0.0, 0);
+        for &v in y {
+            re += (v - mean) * cs[at].0;
+            im += (v - mean) * cs[at].1;
+            at += k;
+            if at >= n {
+                at -= n;
+            }
+        }
+        re * re + im * im
+    };
+    // 2 Σ_{0<k<n/2} |f_k|^2 by Parseval (the Nyquist term of an even n left out)
+    let mut twice = n as f64 * y.iter().map(|v| (v - mean) * (v - mean)).sum::<f64>();
+    if n.is_multiple_of(2) {
+        twice -= power(n / 2);
+    }
+    let omega = (n - 1) / (2 * m);
+    let first: f64 = (1..=m).map(|p| power(p * omega)).sum();
+    let rest: f64 = (1..=omega / 2).map(power).sum();
+    (2.0 * first / twice, 1.0 - 2.0 * rest / twice)
+}
+
+/// The indices of the values `y` (`n d × elements`, row-major) of a [`fast_sample`] design of `d` parameters, as
+/// `SALib.analyze.fast`: per parameter's block the power spectrum at the multiples `1..M` of the high frequency
+/// (`S1`) and below half of it (`1 − ST`); intervals from resamples of half a block, a window from a random start
+/// that wraps round (`Resamples::Given`: `d × resamples` starts below `n`). NaN for a constant block or a value
+/// that is not finite.
+pub fn fast_indices(
+    y: &[f64],
+    elements: usize,
+    d: usize,
+    m: usize,
+    conf_level: f64,
+    resamples: Resamples,
+) -> Result<FastIndices, CoreError> {
+    let z = conf_z(conf_level)?;
+    if d == 0 || elements == 0 || y.is_empty() || !y.len().is_multiple_of(elements * d) {
+        return Err(CoreError::Input(format!("{} values are not {d} blocks of points × {elements} elements", y.len())));
+    }
+    let n = y.len() / (elements * d);
+    check_fast(d, n, m)?;
+    let (rs, nres) = match resamples {
+        Resamples::Seed(_, 0) | Resamples::Given(_, 0) => {
+            return Err(CoreError::Input("at least one resample".into()));
+        }
+        Resamples::Seed(seed, k) => {
+            entries(&[d, k])?;
+            let mut rng = SplitMix::new(seed, [0x6662_6f6f, n as u64, 0, 0]);
+            ((0..d * k).map(|_| (rng.next() % n as u64) as usize).collect::<Vec<_>>(), k)
+        }
+        Resamples::Given(r, k) => {
+            if Some(r.len()) != d.checked_mul(k) || r.iter().any(|&i| i >= n) {
+                return Err(CoreError::Input(format!("resamples must be {d} × {k} starts below {n}")));
+            }
+            (r.to_vec(), k)
+        }
+    };
+    let mut out = FastIndices {
+        s1: vec![f64::NAN; d * elements],
+        s1_conf: vec![f64::NAN; d * elements],
+        st: vec![f64::NAN; d * elements],
+        st_conf: vec![f64::NAN; d * elements],
+    };
+    let half = n.div_ceil(2);
+    let (mut col, mut window, mut cs) = (vec![0.0; n], vec![0.0; half], Vec::new());
+    let (mut b1, mut bt) = (vec![0.0; nres], vec![0.0; nres]);
+    for e in 0..elements {
+        for j in 0..d {
+            for (t, c) in col.iter_mut().enumerate() {
+                *c = y[(j * n + t) * elements + e];
+            }
+            if col.iter().any(|v| !v.is_finite()) {
+                continue;
+            }
+            let at = j * elements + e;
+            (out.s1[at], out.st[at]) = fast_orders(&col, m, &mut cs);
+            for r in 0..nres {
+                for (t, w) in window.iter_mut().enumerate() {
+                    *w = col[(rs[j * nres + r] + t) % n];
+                }
+                (b1[r], bt[r]) = fast_orders(&window, m, &mut cs);
+            }
+            out.s1_conf[at] = z * std_ddof1(&b1);
+            out.st_conf[at] = z * std_ddof1(&bt);
+        }
+    }
+    Ok(out)
 }
