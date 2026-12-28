@@ -85,11 +85,27 @@ fn species_references(m: &mut Element, core: &str, mut f: impl FnMut(&mut Elemen
     }
 }
 
+fn into_layout(e: &mut Element) {
+    if e.ns.as_deref() == Some(RENDER2) {
+        e.ns = Some(LAYOUT2.into());
+        e.attrs.retain(|a| !(a.name == "xmlns" && a.value == RENDER2));
+    }
+    for c in e.elements_mut() {
+        into_layout(c);
+    }
+}
+
 /// Removes empty lists (Level 3's packages refuse them; libSBML leaves them out) and refuses a render curve written
 /// with `curveSegment`s, which render does not have (libSBML rewrites it as curve elements).
 fn level3_shape(e: &mut Element) -> Result<(), Refused> {
-    if e.name == "curve" && e.ns.as_deref() == Some(RENDER2) && e.elements().any(|c| c.name == "listOfCurveSegments") {
+    if matches!(e.name.as_str(), "curve" | "polygon") && e.ns.as_deref() == Some(RENDER2) && e.elements().any(|c| c.name == "listOfCurveSegments") {
         return Err(refuse(Refusal::Unsupported, "convert layout: a render curve written with curveSegments, which render does not have"));
+    }
+    // A line ending's bounding box is layout's in Level 3; Level 2 files may leave it in render's namespace.
+    if e.name == "lineEnding" {
+        for c in e.elements_mut().filter(|c| c.name == "boundingBox") {
+            into_layout(c);
+        }
     }
     e.remove_children(|c| c.name.starts_with("listOf") && c.elements().next().is_none() && c.attrs.is_empty());
     for c in e.elements_mut() {
