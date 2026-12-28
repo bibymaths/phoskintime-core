@@ -165,13 +165,13 @@ def steady_cases(jobs: list[dict]) -> list[dict]:
         text = Path(job["model"]).read_text()
         doc = json.loads(text)
         given = job["job"]["cases"][0].get("constants", {})
-        out.append({"name": f"{mech}/default", "model": text, "request": {"constants": given, "max_time": 1e7}})
+        out.append({"name": f"{mech}/default", "model": text, "request": {"constants": given}})
         for k in range(2):
             pert = {c["id"]: float(given.get(c["id"], c["value"]) * math.exp(rng.uniform(-0.2, 0.2)))
                     for c in doc["constants"] if given.get(c["id"], c["value"]) > 0}
             out.append({"name": f"{mech}/perturbed{k}", "model": text,
-                        "request": {"constants": {**given, **pert}, "max_time": 1e7}})
-        out.append({"name": f"{mech}/guess", "model": text, "request": {"constants": given, "max_time": 1e7},
+                        "request": {"constants": {**given, **pert}}})
+        out.append({"name": f"{mech}/guess", "model": text, "request": {"constants": given},
                     "guess_from": f"{mech}/default"})
     return out
 
