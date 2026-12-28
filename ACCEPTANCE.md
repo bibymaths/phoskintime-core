@@ -648,3 +648,60 @@ problem's nominal parameters.
   first wording said "or", which the owner did not approve). Reported per method: count within, worst, and the models where
   it is farther than `fixed_point`. `fixed_point` stays bit for bit. One method is chosen after the G1 rerun with
   each (owner: one method in the long run), with its cost on the largest G1/G4 models measured first.
+- 2026-12-28, **owner decisions** after the upstream survey (`docs/UPSTREAM_SBML_ISSUES.md`), written before any
+  run they apply to:
+  - X3 validator and converters: where libSBML 5.22 has a confirmed open upstream bug (an issue in
+    sbmlteam/libsbml whose thread or a maintainer reply confirms it, cited by number) and the core follows the
+    specification text, the rule counts as **pass, recorded as a known libSBML difference** (rule id, document,
+    issue number, the specification section followed). Every such difference is listed in the result file and in
+    `docs/UPSTREAM_SBML_ISSUES.md`; no other difference passes. When libSBML releases a fix, the rule is rechecked
+    against the fixed release.
+  - Simulation reference (G1, R-PB, X1/X3 trajectory checks): a case that hits a known open libroadrunner 2.12
+    defect (cited by sys-bio/roadrunner issue or PR number; e.g. equality triggers, floor/ceil/rem/quotient roots,
+    close roots, chattering, very short intervals) is judged against **AMICI** (test-only `.ref-env-amici`, its
+    own simulation at rtol = atol = 1e-12) under the same rule; pass if the core agrees with AMICI; `not tested` if
+    AMICI cannot run it. Which cases hit a defect is decided by the defect's stated conditions, written into the
+    harness before the run, never by the outcome. Where AMICI itself has a known open defect in that area
+    (AMICI-dev/AMICI issue cited), the case is `not tested`.
+- 2026-12-28, **owner decision**: per-lane step control stays the default; its overhead is cut. Measured before
+  (marvin, quiet, one binary at `fdde4e7`, both settings, 3 alternating rounds, `runs/perlane_keep_marvin/keep.json`):
+  total median 965 s per-lane against 934 s shared (+3.3 %); per job median +25 %, 24 of 25 jobs more than 2 %
+  slower (the total is 85 % `methylation_chain`, equal in both). Fixed before code:
+  - E: per-lane bits unchanged (golden hashes, `lane_independence`, B1's `simulate_batch` per-lane check: each set
+    equals its own one-lane run); shared bits unchanged.
+  - Speed: the same 25 G1 default-start jobs, same protocol and host, judged per job and in total; a change is kept
+    only if the total and the median per-job time improve by at least 2 % each (perf-target rule) and no job gets
+    more than 2 % slower; each kept change measured on its own.
+- 2026-12-28, R1, **owner decision** (after the licence finding: the Typst crates compile in GPL-2+-only Slovak
+  hyphenation patterns, MPL/LPPL hyphenation data and CC BY-SA citation styles, none removable by a feature): the
+  core bundles **no Typst compiler**. `pkt-report` renders `.tex` and `.typ` (the byte-equal part of the R1 checks,
+  unchanged); `compile_pdf` runs an external Typst found at run time (the `typst` Python package or a `typst`
+  executable on PATH; an option names which), and refuses with a clear error when none is found. Checks unchanged
+  otherwise: the PDF text check runs with the external Typst (recorded with its version); `cargo deny` and a scan of
+  the built wheel for licence texts of GPL/LGPL/MPL/LPPL/CC BY-SA data are clean.
+- 2026-12-28, Laplace covariance comparison (G3 and B7), **owner decision** after the B7 run (the entrywise
+  relative rule failed on 8 of 9 G3 sets against the independent reference, every failing entry an off-diagonal
+  covariance with |correlation| ≤ 1e-5; that result is recorded as fail under the old rule): diagonal entries
+  within 1e-4 relative of the reference; off-diagonal entries `|ΔC_ij| ≤ 1e-4·sqrt(C_ii·C_jj)` (the correlation
+  scale), both at the same θ. Applies to every Laplace covariance comparison (G3's "Laplace" clause, B7 N against
+  sbmlsim and against the independent implementation). Tolerance values unchanged.
+- 2026-12-28, X3 SBO rules, **owner decision**: the core ships the SBO term hierarchy as a separate data file
+  generated from the official SBO release (Artistic License 2.0), unmodified in content, with its licence text,
+  source URL, release version/date and the generation command recorded in `docs/LICENCES.md` and next to the file;
+  nothing from libSBML's compiled table (LGPL). The validator can also take a newer SBO file at run time (option).
+  Checks: the generated file's is-a relations equal those of the SBO release it names (a test regenerates and
+  compares); SBO rules 10701-10718, 99701, 99702 then follow the X3 rule (libSBML-equal verdicts per document).
+- 2026-12-28, G3 Laplace clause and B7 N, **owner decision** after the B7 run: the reference is the **independent
+  exact implementation** (NumPy, Richardson-converged central differences of the residuals and σ, exact prior
+  Hessian, its simulations at rtol = atol = 1e-12), at the same θ, under the correlation-scale rule above. The
+  comparison with sbmlsim's `posterior_laplace` stays recorded as fail, with its cause (its central-difference
+  prior Hessian, 0.9-31 % off 1/sd²) and the diagnostic with the exact prior Hessian substituted (9/9 within the
+  rule) beside it.
+- 2026-12-28, rest_settle reference rule and the one method, **owner decision** after the reference run (301
+  models): (a) the clause "no farther than fixed_point" counts only differences beyond rounding noise: a method
+  fails it when its distance to the reference exceeds fixed_point's by more than 0.01 of the bound
+  (1e-4 tol + 1e-12|y|); the bound against the reference is unchanged and decisive. (b) `newton` becomes the single
+  rest_settle method once its cost is measured on an invented large model with many initial-assignment targets
+  (at least as large as methylation_chain: ≥ 1000 states, ≥ 100 targets) against fixed_point, median of 5 on a
+  pinned CPU; if it is slower beyond the measurement's spread the owner decides. Then fixed_point and anderson are
+  removed and G1 is rerun on newton (pass/fail/not run as usual).

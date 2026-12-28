@@ -23,17 +23,16 @@ impl Compiled {
         }
     }
 
-    /// `simulate_changes` with reaction rates among the selections: the run records the states, discrete variables
-    /// and constants (after timed changes and events, as at every output) besides the other selections, and the
-    /// rates are evaluated from them at each output time. The run itself is the one without rate outputs. Memory:
-    /// `(n_states + n_discrete + n_constants) × times × W` values on top of the selections.
-    pub(crate) fn simulate_fluxes<const W: usize>(
+    /// The reaction rates among `selections`: the run records the states, discrete variables and constants (after
+    /// timed changes and events, as at every output) besides the other selections, and the rates are evaluated from
+    /// them at each output time. The run itself is the one without rate outputs. Memory:
+    /// `(n_states + n_discrete + n_constants) × times × W` values on top of the selections. `run`: the simulation
+    /// (at the output `times`) of the selections it is given.
+    pub(crate) fn fluxes_of<const W: usize>(
         &self,
-        consts: Option<&[[f64; W]]>,
-        changes: &[(f64, Vec<(usize, [f64; W])>)],
         times: &[f64],
         selections: &[u32],
-        o: &SimOptions,
+        run: impl FnOnce(&[u32]) -> Result<SimResult<W>, CoreError>,
     ) -> Result<SimResult<W>, CoreError> {
         let (ns, nd) = (self.state_regs.len(), self.discrete_regs.len());
         let mut inner: Vec<u32> =
@@ -47,7 +46,7 @@ impl Compiled {
                 })
             })
             .collect();
-        let mut res = self.simulate_changes::<W>(consts, changes, times, &inner, o)?;
+        let mut res = run(&inner)?;
         let mut w = self.take_work::<W>();
         for (k, row) in res.values.iter_mut().enumerate() {
             for (i, &reg) in self.discrete_regs.iter().enumerate() {

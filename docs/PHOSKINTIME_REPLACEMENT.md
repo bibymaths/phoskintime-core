@@ -6,6 +6,9 @@ listed as "should never move to the core" (equations and model generation, objec
 θ order, independent verifiers, data loading and ID mapping, standards writing, UI, plots, reports, orchestration,
 `rust/cpdust`) move into the core as well.
 
+**Owner decision (2026-12-28):** that last part is narrowed by a boundary (Part 3.0). Generic parts of the list move
+into the core; PhosKinTime's domain stays with PhosKinTime, as Python or as its own domain crates on top of the core.
+
 Basis: PhosKinTime HEAD `4dca548` (`v0.8.0-2`), phoskintime-core `08a070d`. Two rounds of read-only surveys (four,
 then three agents); main claims checked against the code (pins, imports, the binding surface, gate rows, cited lines,
 the tolerances quoted from `ACCEPTANCE.md`). Nothing was run or measured; sizes (S, M, L, XL) are relative effort
@@ -40,12 +43,13 @@ the engine key is `fit_engine = "sbmlsim"` in `configs/config.toml`.
 
 ## Owner decisions needed before work starts
 
-1. **Repository boundary.** `CLAUDE.md` rule 1 forbids changing PhosKinTime from this repository, so every
-   PhosKinTime call-site change below is today a request in `docs/INTEGRATION.md`. Either allow a working branch in
-   PhosKinTime (who commits where), or the core delivers patches the owner applies.
+1. **Repository boundary.** Decided (owner 2026-12-27): PhosKinTime is changed only on its pushed working branch
+   `core-replacement` (from `4dca548`), kept in sync with this repository and agreed with the owner step by step; no
+   PR, no change to `main` and no tag until phoskintime-core is released (`CLAUDE.md` rule 1). Needs are recorded in
+   `docs/INTEGRATION.md`.
 2. **Scope documents.** `ARCHITECTURE.md` and `CLAUDE.md` describe the core as the block solver and optimizer and
-   `phoskintime-core-model/1` as carrying no family names; moving model generation, data, UI and reports needs an
-   owner-approved edit of both.
+   `phoskintime-core-model/1` as carrying no family names; moving the generic exchange, app, plot and report parts in
+   needs an owner-approved edit of both.
 3. **Rule 4 is kept by porting, not redesigning**: equations, objective, likelihood, priors, bounds and orders are
    reproduced exactly behind parity checks fixed in `ACCEPTANCE.md` before measuring (Part 3.1).
 4. **Reference versions**: a v0.8.x reference environment beside v0.7.4, and the sbmlsim 0.84.0 / sbmlsim-core
@@ -68,9 +72,9 @@ the engine key is `fit_engine = "sbmlsim"` in `configs/config.toml`.
 - **Tunable and standalone (owner, 2026-12-27).** Every method, tolerance and strategy is an option with a default,
   never hard-wired; an old behaviour that is replaced stays selectable where it is still useful (for example
   `StepControl::{PerLane, Shared}`). The core is usable without PhosKinTime: the generic crates (model, kernels,
-  solver, sensitivities, fit, SBML/PEtab) take no PhosKinTime names or files, and PhosKinTime-specific parts moved in
-  by Part 3 (model generation, data loading, reports, app) live in their own crates on top, which the generic crates
-  never depend on.
+  solver, sensitivities, fit, SBML/PEtab) take no PhosKinTime names or files, and PhosKinTime-specific parts (model
+  generation, its data loaders, its reports and panel content) are PhosKinTime's, in domain crates on top (Part 3.0),
+  which the generic crates never depend on.
 - Comparisons with a reference: values 1e-6 relative (owner), solver 1e-10, Jacobian and sensitivities 1e-5,
   Laplace covariance 1e-4, MCMC means within 2 Monte-Carlo standard errors (`ACCEPTANCE.md`); file schemas exact
   (keys, columns, dtypes, order). A new check is written into `ACCEPTANCE.md` and fails before code is written.
@@ -137,7 +141,7 @@ Sizes: S, M, L, XL (relative effort, not time). "Binding" is what PhosKinTime ca
 |---|---|---|---|---|---|---|
 | X1 SBML writer | `exchange/sbml_model.py:196-560` | factory `Model, Compartment, Species, Parameter, Reaction, AssignmentRule, RateRule, InitialAssignment, Event, Function, UnitDefinition, ModelUnits, Units`; units in formulas; event `trigger_persistent, initialValue, useValuesFromTriggerTime`; SBO, notes, MIRIAM annotations, creators; L3v2; shortest round-trip numbers (goldens) | new writer in `pkt-sbml` (`write.rs`); coverage reference: the spec matrix and Test Suite 3.5.0 harness of ode2sbml (MIT) | `sbml.write(model_dict, path)` | XL / none | reference libSBML: 0 errors in all categories incl. units once; canonical model equality with the reference file; libroadrunner and AMICI trajectories equal; goldens unchanged or re-recorded by owner decision |
 | X2 distrib and model editing | `sim/bands.py:295-345`, `exchange/panels_sbml.py:36-70` (libsbml today, output consumed by the sbmlsim family) | distrib `uncertainty` on parameters; knob parameters added | `pkt-sbml` distrib read/write | `sbml.set_uncertainty`, `sbml.add_parameters` | M / X1 | reference `model_distributions` reads the same distributions |
-| X3 validation | `app/explorer.py:2011-2025` | `validate_doc(backend="libsbml", units off)`: `is_valid()`, `error_count` | interim (drops the sbmlutils pin early): PhosKinTime's own libsbml check `exchange/sbml_model.py` `validate_sbml`; final (owner: all moves): a core validator in `pkt-sbml` (`validate.rs`, consistency and units rules), libSBML kept as the test reference in `gates/` (Part 3, E) | `sbml.validate(text) -> list[issue]` | S interim, XL final / X1 | same accept/reject as libSBML on valid and deliberately broken documents, every SBML Test Suite case and fixture |
+| X3 validation | `app/explorer.py:2011-2025` | `validate_doc(backend="libsbml", units off)`: `is_valid()`, `error_count` | interim (drops the sbmlutils pin early): PhosKinTime's own libsbml check `exchange/sbml_model.py` `validate_sbml`; final (validation is generic, Part 3.0): a core validator in `pkt-sbml` (`validate.rs`, consistency and units rules), libSBML kept as the test reference in `gates/` (Part 3, E) | `sbml.validate(text) -> list[issue]` | S interim, XL final / X1 | same accept/reject as libSBML on valid and deliberately broken documents, every SBML Test Suite case and fixture |
 | R1 equation report | `analysis/posterior_ensemble.py:605-690` | `Document, Section, Table, Equation, p`; `LaTeXRenderer.render_standalone`, `TypstRenderer.render`, `compile_pdf`; pdflatex first | text templates for `.tex`/`.typ` (in the Python package or PhosKinTime); PDF through the Typst Rust library in a new `pkt-report` crate (or the `typst` wheel declared directly) | `report.render`, `report.compile_typst` | M / none | `.tex` compiles; same equations and table cells; PDF produced without pdflatex |
 | P1 progress and events | all `activity` sites, `config/progress.py`, `run/runner.py:35,1366,1909,1935,2341,2361` | `auto|bar|log|none` or bool; `resolve(setting, console)`, `reporter`, `activity(kind,label,total,workers).advance()`; `events.recording(path)` file format; logger lines | progress and cancel callbacks in every long core call (new `pkt-model::progress` trait); Python `phoskintime_core.progress` with reporters | same names; `PHOSKINTIME_PROGRESS`, `SBMLSIM_PROGRESS` as alias | M / none | same settings accepted; event file has the same kinds and counts; cancel stops a scan and a fit |
 
@@ -159,7 +163,7 @@ Contract to preserve or to replace on both sides in one step:
 | A3 front end | `web/`: panel element with `drawn()`, inline endpoint, plot drawing (uPlot, already shipped, or wasm renderer), figures, variants, export; OPFS and isolation as planned | `app.web_assets(out)` (replaces `panels_bundle.py:853-881`) | XL / A1, A2 | browser tests (`tests/test_app_browser.py`, `test_webapp_browser.py`, `test_panels.py`) pass with no sbmlsim installed; exported folder opens from a static server |
 | A4 server headers | `app/server.py` sends COOP/COEP; optional `pkt-serve` | none | S / A2 | `crossOriginIsolated` true; single-threaded fallback works |
 
-Outside the family, and moved by Part 3 (E) under the owner's decision to move everything: `pymetadata` (OMEX, MIRIAM, `exchange/combine.py:72-189`, `exchange/uniprot.py:70-145`) and `python-libsedml` (`exchange/sedml.py:175-350`) are separate pins; Part 3 replaces them with `pkt-standards` (SED-ML, OMEX, annotations). X1 must accept annotations and creators without pymetadata objects. `python-libsbml` (used directly in many places) goes with Part 3 (A, E): plan edits without an XML round trip and the core writer.
+Outside the family, and generic, so moved to the core by Part 3 (E): `pymetadata` (OMEX, MIRIAM, `exchange/combine.py:72-189`, `exchange/uniprot.py:70-145`) and `python-libsedml` (`exchange/sedml.py:175-350`) are separate pins; Part 3 replaces them with `pkt-standards` (SED-ML, OMEX, annotations). X1 must accept annotations and creators without pymetadata objects. `python-libsbml` (used directly in many places) goes with Part 3 (A, E): plan edits without an XML round trip and the core writer.
 
 ### 1.3 Keeping independence after the replacement
 
@@ -414,21 +418,50 @@ Shared files to assign to one owner:
 - `pkt-problem/src/problem.rs`: B7 worker; B5 asks for changes there.
 - `pkt-sim/src/scan.rs`: B3 worker (also serves B8).
 
-## Part 3 — The core as the single source (the former "never move" list)
+## Part 3 — The core and the domain (the former "never move" list)
 
-Owner decision: everything the first survey listed under "should never move to the core" moves into the core too. Design only; nothing was run or measured.
+Owner decision (2026-12-28): the former "never move" list is divided by one boundary, not moved into the core as a
+whole. Generic parts go to the core; PhosKinTime's domain stays PhosKinTime's. Design only; no parity or timing was run
+or measured.
 PhosKinTime paths are relative to `phoskintime/networkmodel/` unless they start with another top-level folder
 (`study/`, `common/`, `networkpruning/`, `config/`, `tools/`, `validation/`, `rust/` sit beside or above it).
 
+### 3.0 The boundary
+
+- **Core (generic).** Anything useful to any SBML or PEtab user, with no PhosKinTime concept in it: SBML, PEtab,
+  SED-ML, OMEX and CellML exchange, validation and conversion; simulation; fitting; profiles; Laplace and MCMC;
+  sensitivity and GSA; plotting and report primitives; the wasm and web engine and the generic app and bundle
+  machinery; generic data formats (CSV, TSV, xlsx and netCDF readers and writers); the independent-verifier gates.
+  These are phoskintime-core crates.
+- **PhosKinTime domain.** The mechanism catalogue and model builder (mechanism TOML, skeletons, edges, inputs,
+  templates and forms, network index, latent TF, `make_plan` and the emitters as far as they encode PhosKinTime's model
+  families); bound and θ-order rules; PhosKinTime's observable and prior policies (the machinery they use is core: the
+  priors, noise and coordinates of `pkt-problem`; PhosKinTime's prior TOML defaults and rules are domain); studies;
+  the config schema; run orchestration; biological analyses; network pruning policies; loaders for PhosKinTime's own
+  inputs (study folders, ID mapping, TF orphans); the content of the app's panels; adapters with restricted licences
+  (Kinase Library, DoRothEA), which never enter the core.
+- **Domain crates.** Domain parts may still be fast Rust: `pkt-mech`, `pkt-plan`, `pkt-param`, `pkt-study`,
+  `pkt-prune`, `pkt-config`, `pkt-run` and `pkt-analysis`, owned by PhosKinTime. They depend on the core, never the
+  other way round. They live in a Rust workspace in PhosKinTime's repository or, if kept here, in a separate folder
+  (for example `domain/`) excluded from the core's published crates.
+- **Reason.** The owner's principle that the core is tunable and standalone: it must build, publish and be useful
+  without PhosKinTime. Domain knowledge stays with its owner, who can change a model family or a rule without a core
+  release.
+
 ### 3.1 Rules for every move
 
-1. **A move is a port, not a redesign.** Equations, objective, likelihood, priors, bounds and state, parameter and
+1. **The boundary rule.** A part goes to the core only if it is useful without PhosKinTime and names no PhosKinTime
+   concept. Where one file holds both, it is split: the generic part to a core crate, the rest to a domain crate or to
+   PhosKinTime's Python.
+2. **Generic crates never depend on domain crates**, not as a build, optional or test dependency. Domain crates may
+   live in PhosKinTime's repository.
+3. **A move is a port, not a redesign.** Equations, objective, likelihood, priors, bounds and state, parameter and
    observable order do not change. Known oddities are ported as they are; fixes come later, as separate decisions.
-2. **Freeze the oracle first** (step P0): record PhosKinTime's outputs before porting, on invented fixtures (in git)
+4. **Freeze the oracle first** (step P0): record PhosKinTime's outputs before porting, on invented fixtures (in git)
    and on the G2/G3 data sets (under `runs/`, never in git).
-3. **One switch per item.** The Python path stays as the oracle until parity passes, then is deleted. No period in
+5. **One switch per item.** The Python path stays as the oracle until parity passes, then is deleted. No period in
    which both are edited. An upstream change to a ported module reopens its parity check.
-4. **Parity classes**, to be written into `ACCEPTANCE.md` before any measurement:
+6. **Parity classes**, to be written into `ACCEPTANCE.md` before any measurement:
 
 | class | applies to | pass |
 |---|---|---|
@@ -438,74 +471,84 @@ PhosKinTime paths are relative to `phoskintime/networkmodel/` unless they start 
 | S statistical | GP draws, sampled sensitivity, MCMC, anything with a new random stream | the G3 rule (own Monte Carlo error) |
 | V visual | plots, UI | plotted data equal (class E or N); looks are reviewed, not gated |
 
-5. **Reference versions.** The gates use v0.7.4. Latent TFs and declared TF drives need a v0.8.x reference
+7. **Reference versions.** The gates use v0.7.4. Latent TFs and declared TF drives need a v0.8.x reference
    environment; adding it is an owner decision recorded in `ACCEPTANCE.md`.
-6. **Repository boundary.** `CLAUDE.md` rule 1 forbids changing PhosKinTime from this repository. Every "PhosKinTime
-   keeps" entry below is a change request in `docs/INTEGRATION.md` unless the owner changes that rule.
-7. **No data.** Loader and study fixtures are invented. Kinase Library (CC BY-NC-SA) and DoRothEA (GPL-3) data never
-   enter the package: the core takes user-supplied tables only. No LGPL or GPL dependency (`deny.toml`), so libSBML
+8. **Repository boundary.** PhosKinTime is changed only on its working branch `core-replacement`, step by step with
+   the owner (`CLAUDE.md` rule 1); the needs are recorded in `docs/INTEGRATION.md`.
+9. **No data.** Loader and study fixtures are invented. Kinase Library (CC BY-NC-SA) and DoRothEA (GPL-3) data never
+   enter a package: the core takes user-supplied tables only. No LGPL or GPL dependency (`deny.toml`), so libSBML
    (LGPL-2.1-or-later) can be a test reference only.
 
-### 3.2 What moves where
+### 3.2 What goes where
 
 Sizes (relative, from line counts, not time estimates): S under 500 Python lines, M 500-1500, L 1500-4000,
-XL over 4000 or high semantic risk. Crate names marked * are new.
+XL over 4000 or high semantic risk; a split row's size covers its own part and is judgement. Crate names marked * are
+new. "Stays" in "PhosKinTime keeps" means PhosKinTime owns it, as Python or in the named domain crate.
 
 #### A. Equations and model generation
 
 | item (PhosKinTime) | core source of truth | format | PhosKinTime keeps | parity | size |
 |---|---|---|---|---|---|
-| mechanism TOML, skeletons (`model/mechanism.py:177-430`), edge sets (`model/edges.py:118-416`), inputs (`model/inputs.py:121-600`), assignments (`model/assignments.py:82-351`) | `pkt-mech`* | mechanism TOML unchanged; shipped presets move as package files with the same sha256 | nothing (path lookup through `pkt-py`) | E on parsed records and every refusal message | L |
-| formula language, expressions (`model/formula.py:64-300`) | `pkt-mech`, on `pkt-model::expr` | same text syntax | nothing | E on syntax trees and errors; N on values at seeded points | M |
-| templates, forms (`model/templates.py:71-374`, `model/form_table.py:60-764`, `model/forms.py`, `families.py`) | `pkt-mech` | same | nothing | E on species, form codes and order for every preset and cap case | L |
-| network index, System, build_matrix, kinase input (`model/network.py:23-468`, `model/build_matrix.py:23-149`), latent TF (`model/latent_tf.py:48-285`), initial conditions, conservation, symbolic | `pkt-mech` (`index`, `latent`, `initial`) | arrays in memory; sparse layout as today | `System` as a read-only view over `pkt-py` | E on indices and matrix pattern, N on values | L |
-| `make_plan` and emitters (`exchange/sbml.py:312-1260`, plan RHS `1261-1374`, `plan_at:1506`, `1686-1800`) | `pkt-plan`* | `ExportPlan` as versioned JSON, the one hand-over between model, problem, SBML and standards | `plan_at` as a thin call | B on plan JSON and `phoskintime-core-model/1`; N on RHS. **Highest risk item** | XL |
-| `apply_structure` and experiments (`sim/experiments.py:116-507`) | `pkt-plan` module `perturb`: edits the plan or model graph, no XML round trip | experiments JSON unchanged | nothing | B on the edited SBML; N on G1 trajectories of every preset | M |
+| mechanism TOML, skeletons (`model/mechanism.py:177-430`), edge sets (`model/edges.py:118-416`), inputs (`model/inputs.py:121-600`), assignments (`model/assignments.py:82-351`) | PhosKinTime domain crate: `pkt-mech`* | mechanism TOML unchanged; shipped presets stay package files with the same sha256 | stays | E on parsed records and every refusal message | L |
+| expression trees and their evaluation | core: `pkt-model::expr` | as today | nothing | N on values at seeded points | S |
+| PhosKinTime's formula syntax and its names (`model/formula.py:64-300`) | PhosKinTime domain crate: `pkt-mech`, on `pkt-model::expr` | same text syntax | stays | E on syntax trees and errors | M |
+| templates, forms (`model/templates.py:71-374`, `model/form_table.py:60-764`, `model/forms.py`, `families.py`) | PhosKinTime domain crate: `pkt-mech` | same | stays | E on species, form codes and order for every preset and cap case | L |
+| network index, System, build_matrix, kinase input (`model/network.py:23-468`, `model/build_matrix.py:23-149`), latent TF (`model/latent_tf.py:48-285`), initial conditions, conservation, symbolic | PhosKinTime domain crate: `pkt-mech` (`index`, `latent`, `initial`) | arrays in memory; sparse layout as today | stays; `System` as a read-only view over the crate | E on indices and matrix pattern, N on values | L |
+| `make_plan` and the model-family emitters (`exchange/sbml.py:312-1260`, plan RHS `1261-1374`, `plan_at:1506`, `1686-1800`) | PhosKinTime domain crate: `pkt-plan`* | `ExportPlan` as versioned JSON | stays. **Highest risk item** | B on plan JSON; N on RHS | XL |
+| the model the plan emits | core: `pkt-model`, `pkt-sbml` | `phoskintime-core-model/1`, the one hand-over from the domain to the core | nothing | B | M |
+| `apply_structure` and experiments (`sim/experiments.py:116-507`) | PhosKinTime domain crate: `pkt-plan` module `perturb`: edits the plan or model graph, no XML round trip | experiments JSON unchanged | stays | B on the edited SBML; N on G1 trajectories of every preset | M |
 
 #### B. Objective, likelihood, priors, bounds, θ, observables, noise
 
 | item | core source of truth | format | PhosKinTime keeps | parity | size |
 |---|---|---|---|---|---|
-| objective, row plan (`fit/objective_np.py:107-376`), run system assembly (`fit/posterior_objective.py:75-799`) | `pkt-problem` (assembly in `pkt-run`) | `phoskintime-core-problem/1`, extended (format version bump) | `evaluate` wrapper | E on rows; N on objective, each term and Jacobian at seeded θ | L |
-| likelihood and noise (`fit/noise.py:76-473`) | `pkt-problem::noise` | problem JSON; x-dependent noise added | nothing | N, including estimated σ | M |
-| priors (`fit/priors.py:83-1463`), Dirichlet (`fit/dirichlet.py:78-239`), graph prior (`fit/graph_prior.py:49-167`) | `pkt-problem::{priors,dirichlet,graph}` | priors TOML unchanged; resolved priors in problem JSON; full correlation or precision blocks, so RW2-only correlation is not lost | nothing | N on log density and gradient, E on the resolved table | L |
-| bounds and θ order (`model/bound_rules.py:58-187`, `bound_select.py:157-312`, `params.py:123-257`) | `pkt-param`* | bound tables unchanged | `theta_order` from `pkt-py` | E on order and names; bounds bit-equal | M |
-| coordinates softplus/logit/log (`model/parameterisation.py:51-306`) | `pkt-param::coords`; `pkt-problem` gains softplus and logit beside lin/log/log10 | per-parameter coordinate in problem JSON | nothing | N on transforms, both softplus forms | S |
-| observables (`model/observables.py:107-429`, PEtab formulas `exchange/petab.py:134-320`) | `pkt-param::observables` | same TOML entries | nothing | E on state sets, N on values | M |
+| residuals, objective terms and Jacobian (`fit/objective_np.py:107-376`) | core: `pkt-problem` | `phoskintime-core-problem/1`, extended (format version bump) | `evaluate` wrapper | E on rows; N on objective, each term and Jacobian at seeded θ | M |
+| run system assembly: row plan and terms of a PhosKinTime run (`fit/posterior_objective.py:75-799`) | PhosKinTime domain crate: `pkt-run` | emits the problem JSON | stays | E on rows | L |
+| likelihood and noise models (`fit/noise.py:76-473`) | core: `pkt-problem::noise` | problem JSON; x-dependent noise added | nothing; the choice of model is config | N, including estimated σ | M |
+| prior densities, correlation and precision blocks, Dirichlet (`fit/priors.py`, `fit/dirichlet.py:78-239`, `fit/graph_prior.py`) | core: `pkt-problem::{priors,dirichlet,graph}` | resolved priors in problem JSON; full blocks, so RW2-only correlation is not lost | nothing | N on log density and gradient | L |
+| prior TOML, defaults, rules, graph built from the network (`fit/priors.py:83-1463`, `fit/graph_prior.py:49-167`) | PhosKinTime domain crate: `pkt-param`* | priors TOML unchanged; output is the resolved table | stays | E on the resolved table | M |
+| bounds and θ order (`model/bound_rules.py:58-187`, `bound_select.py:157-312`, `params.py:123-257`) | PhosKinTime domain crate: `pkt-param` | bound tables unchanged | stays | E on order and names; bounds bit-equal | M |
+| coordinate transforms softplus/logit/log (`model/parameterisation.py:51-306`) | core: `pkt-problem::coords`, beside lin/log/log10 | per-parameter coordinate in problem JSON | nothing | N on transforms, both softplus forms | S |
+| which coordinate and bound each parameter gets (same file, the rules) | PhosKinTime domain crate: `pkt-param` | written into the problem JSON | stays | E | S |
+| observable formulas and their evaluation | core: `pkt-model::expr`, `pkt-problem` | problem JSON | nothing | N on values | S |
+| which observables exist and their state sets (`model/observables.py:107-429`, mapping in `exchange/petab.py:134-320`) | PhosKinTime domain crate: `pkt-param::observables` | same TOML entries | stays | E on state sets | M |
 
 #### C. Independent verifiers
 
-The core owns the workflow (`pktcore verify`, `gates/`). libroadrunner (Apache-2.0), AMICI (BSD-3-Clause), libSBML
-and libCellML stay **test references installed only in `gates/` and CI environments**, never runtime or package
-dependencies. They read files the core writes and import no core code.
+The core owns the generic verification workflow (`pktcore verify`, `gates/`). libroadrunner (Apache-2.0), AMICI
+(BSD-3-Clause), libSBML and libCellML stay **test references installed only in `gates/` and CI environments**, never
+runtime or package dependencies. They read files the core writes and import no core code. Checks of PhosKinTime's own
+model families run the same gates from the domain side.
 
-| item | becomes | independent reference | size |
-|---|---|---|---|
-| `verify_rhs` (`exchange/sbml.py:1375`) | gate: core plan RHS against roadrunner rates on the core-written SBML (rtol 1e-8, atol 1e-9 as today) | roadrunner | S |
-| `check_merged` (`exchange/petab_conditions.py:291`) | same gate per condition | roadrunner | S |
-| rebuild check (`fit/problem.py:1231`) | `pkt-run` runtime check: reload and re-score within 1e-8; it needs no third party | none; it is self-consistency, not validation | S |
-| conformance (`sim/conformance.py:34-131`) | `gates/g_conformance.py`; runtimes roadrunner, core native, core wasm; the sbmlsim runtime is dropped | roadrunner plus frozen golden CSVs | M |
-| AMICI cross-check (`validation/petab/compare_amici.py`, `smoke_test.py`), pyPESTO engine (`fit/fit_pypesto.py:80`) | `validation/` in the core with its own lock file; the pyPESTO engine is not ported, only the comparison | AMICI, pyPESTO, Fides | S |
-| `tools/build_sim_golden.py` | `gates/build_sim_golden.py`; goldens regenerated only on a deliberate change of the mathematics, by roadrunner | roadrunner | S |
+| item | core source of truth | becomes | independent reference | PhosKinTime keeps | size |
+|---|---|---|---|---|---|
+| `verify_rhs` (`exchange/sbml.py:1375`) | core: `gates/` | gate: core RHS against roadrunner rates on the core-written SBML (rtol 1e-8, atol 1e-9 as today) | roadrunner | the preset cases fed to it | S |
+| `check_merged` (`exchange/petab_conditions.py:291`) | PhosKinTime domain crate: `pkt-plan` | the same gate per condition | roadrunner | stays | S |
+| rebuild check (`fit/problem.py:1231`) | PhosKinTime domain crate: `pkt-run` | runtime check: reload and re-score within 1e-8 | none; it is self-consistency, not validation | stays | S |
+| conformance (`sim/conformance.py:34-131`) | core: `gates/g_conformance.py` | runtimes roadrunner, core native, core wasm; the sbmlsim runtime is dropped | roadrunner plus frozen golden CSVs | nothing | M |
+| AMICI cross-check (`validation/petab/compare_amici.py`, `smoke_test.py`), pyPESTO engine (`fit/fit_pypesto.py:80`) | core: `validation/` with its own lock file | the pyPESTO engine is not ported, only the comparison | AMICI, pyPESTO, Fides | nothing | S |
+| `tools/build_sim_golden.py` (goldens of PhosKinTime's model families) | PhosKinTime domain crate: `pkt-plan` | goldens regenerated only on a deliberate change of the mathematics, by roadrunner | roadrunner | stays | S |
 
 **The risk, plainly.** Today the generator (PhosKinTime) and the solver under test (core) are separate code bases.
-After the move one code base writes the equations, the SBML and the runtime. roadrunner on the core's SBML then checks
-the solver and the writer, **not whether the generated equations are right**: a porting error present in both the plan
-and the SBML passes. Mitigations, none complete: (a) goldens and plan dumps frozen from PhosKinTime before deletion,
-for every preset and feature (the main oracle; it only covers what was recorded); (b) the existing former-JAX
-reference fixtures (`tests/fixtures/gate1/`) carried over; (c) hand-derived small mechanisms with analytic or
-conservation checks; (d) a tagged, installable last Python PhosKinTime kept for differential runs on random
-mechanisms. A new feature added after the move has no second implementation unless one is written on purpose.
+The boundary keeps the generator of the equations (domain crates) apart from the SBML writer and the runtime (core).
+Once both are Rust ports, roadrunner on the core's SBML checks the solver and the writer, **not whether the generated
+equations are right**: a porting error present in both the plan and the SBML passes. Mitigations, none complete:
+(a) goldens and plan dumps frozen from PhosKinTime before deletion, for every preset and feature (the main oracle; it
+only covers what was recorded); (b) the existing former-JAX reference fixtures (`tests/fixtures/gate1/`) carried over;
+(c) hand-derived small mechanisms with analytic or conservation checks; (d) a tagged, installable last Python
+PhosKinTime kept for differential runs on random mechanisms. A new feature added after the port has no second
+implementation unless one is written on purpose.
 
 #### D. Data loading, ID mapping, model construction
 
 | item | core source of truth | format | PhosKinTime keeps | parity | size |
 |---|---|---|---|---|---|
-| `data/{io,dataset,time_columns,replicates,noise_weights,weight_adapter,baselines,conditions,cache}.py` (`data/io.py:137-251`, `data/dataset.py:228-465`) | `pkt-data`* | inputs unchanged (CSV, TSV, xlsx, Parquet); crates `csv`, `calamine`, `arrow`/`parquet` | DataFrame adaptors | E on tables, dropped rows and findings; numbers bit-equal (float parsing and tie ordering are where pandas differs) | L |
-| TF orphans (`data/tf_orphans.py:76-349`) | `pkt-data::orphans` | same | nothing | E and N per policy | M |
-| `study/` (`folder.py:86-376`, `ids.py:55-123`, `sources.py:85-200`, `materialize.py:41-162`, `mapping.py`, `ptmweave.py:52-78`) | `pkt-study`* | study TOML unchanged; ptmweave and mapping stay external programs or files | nothing | B on materialised inputs and run config | L |
-| unfitted and drawn models (`model/unfitted.py:247-513`) | `pkt-study::unfitted` | same bundle | nothing | B; draws need the NumPy stream ported, else class S | M |
-| `networkpruning/` (`api.py:42-66`, `kernels.py`) | `pkt-prune`* (SIMD) | same triplet tables | nothing | E on kept edges, N on scores | M |
+| format readers and writers (CSV, TSV, xlsx, Parquet, netCDF; the generic part of `data/io.py:137-251`) | core: `pkt-io`* | inputs unchanged; crates `csv`, `calamine`, `arrow`/`parquet` | nothing | E on tables; numbers bit-equal (float parsing and tie ordering are where pandas differs) | M |
+| `data/{io,dataset,time_columns,replicates,noise_weights,weight_adapter,baselines,conditions,cache}.py` (`data/dataset.py:228-465`) | PhosKinTime domain crate: `pkt-study`*, on `pkt-io` | same | stays; DataFrame adaptors | E on tables, dropped rows and findings | L |
+| TF orphans (`data/tf_orphans.py:76-349`) | PhosKinTime domain crate: `pkt-study::orphans` | same | stays | E and N per policy | M |
+| `study/` (`folder.py:86-376`, `ids.py:55-123`, `sources.py:85-200`, `materialize.py:41-162`, `mapping.py`, `ptmweave.py:52-78`) | PhosKinTime domain crate: `pkt-study` | study TOML unchanged; ptmweave and mapping stay external programs or files | stays | B on materialised inputs and run config | L |
+| unfitted and drawn models (`model/unfitted.py:247-513`) | PhosKinTime domain crate: `pkt-study::unfitted` | same bundle | stays | B; draws need the NumPy stream ported, else class S | M |
+| `networkpruning/` (`api.py:42-66`, `kernels.py`) | PhosKinTime domain crate: `pkt-prune`* (SIMD) | same triplet tables | stays | E on kept edges, N on scores | M |
 
 Kinase and TF networks remain user inputs; no third-party interaction database is shipped.
 
@@ -513,98 +556,120 @@ Kinase and TF networks remain user inputs; no third-party interaction database i
 
 | item | core source of truth | crate or licence | PhosKinTime keeps | parity | size |
 |---|---|---|---|---|---|
-| SBML (`exchange/sbml_model.py:176-607`), validation (`:560`), `panels_sbml.py`, `rest_start.py:82` | `pkt-sbml::write` (XML by `quick-xml`, MIT) | replaces sbmlutils and libSBML writing | nothing | B (element order, number formatting); libSBML consistency check on every fixture in gates; SBML Test Suite for the reader | XL |
-| PEtab export (`exchange/petab.py:321-700`, `petab_conditions.py:119-589`) | `pkt-petab`* | TSV and YAML; needs a permissive YAML crate (pick by `cargo deny`) | nothing | B on tables; official PEtab linter in gates | L |
-| SED-ML (`exchange/sedml.py:94-447`), OMEX (`combine.py:143`) | `pkt-standards`* | own XML writer; `zip` (MIT) | nothing | B for XML, entry list and hashes for archives; libSEDML read-back in gates | M |
-| CellML (`cellml.py:43`) | `pkt-standards::cellml`, from the plan | own XML | nothing | canonical XML against sbml2cellml output; libCellML validation in gates | M |
-| SBGN (`sbgn.py:94-494`, `sbgn_rules.py`, `app/sbgn.py:115-215`) | `pkt-standards::sbgn` | own XML; keep the MIT notice if any libsbgnpy logic is ported | nothing | B; libsbgnpy validation in gates | M |
-| annotations (`uniprot.py:49-139`, `gene_ontology.py:129-204`, `credits.py:95`) | `pkt-standards::annotate` | cache-first; optional HTTP (`ureq`, MIT or Apache-2.0; its TLS stack needs a licence check, ISC is not in the allow list) | nothing | E from a recorded invented cache | M |
-| ODE documents (`standards.py:94-681`; sbmlode) | `pkt-standards::ode_doc` (Markdown, LaTeX, Typst from the expression tree) | no new dependency | nothing | equations compared as parsed expressions; layout reviewed | M |
+| SBML writing and validation (`exchange/sbml_model.py:176-607`, `panels_sbml.py`, `rest_start.py:82`) | core: `pkt-sbml::write` (XML by `quick-xml`, MIT) | replaces sbmlutils and libSBML writing | nothing | B (element order, number formatting); libSBML consistency check on every fixture in gates; SBML Test Suite for the reader | XL |
+| PEtab tables and YAML from a model and problem | core: `pkt-petab`* | TSV and YAML; needs a permissive YAML crate (pick by `cargo deny`) | nothing | B on tables; official PEtab linter in gates | M |
+| PhosKinTime's export mapping and conditions (`exchange/petab.py:321-700`, `petab_conditions.py:119-589`) | PhosKinTime domain crate: `pkt-plan` | builds the input of `pkt-petab` | stays | B on tables | M |
+| SED-ML (`exchange/sedml.py:94-447`), OMEX (`combine.py:143`) | core: `pkt-standards`* | own XML writer; `zip` (MIT) | nothing | B for XML, entry list and hashes for archives; libSEDML read-back in gates | M |
+| CellML (`cellml.py:43`) | core: `pkt-standards::cellml`, from the model | own XML | nothing | canonical XML against sbml2cellml output; libCellML validation in gates | M |
+| SBGN writing (`sbgn.py:94-494`, `app/sbgn.py:115-215`) | core: `pkt-standards::sbgn` | own XML; keep the MIT notice if any libsbgnpy logic is ported | nothing | B; libsbgnpy validation in gates | M |
+| SBGN glyph rules for PhosKinTime's species and reactions (`sbgn_rules.py`) | PhosKinTime domain crate: `pkt-plan` | a mapping handed to the writer | stays | E | S |
+| annotation writing and cache-first lookup (`uniprot.py:49-139`, `gene_ontology.py:129-204`) | core: `pkt-standards::annotate` | optional HTTP (`ureq`, MIT or Apache-2.0; its TLS stack needs a licence check, ISC is not in the allow list) | nothing | E from a recorded invented cache | M |
+| ID mapping of PhosKinTime's entities and its credits (`credits.py:95`) | PhosKinTime domain crate: `pkt-study` | annotation records for the writer | stays | E | S |
+| ODE documents (`standards.py:94-681`; sbmlode) | core: `pkt-standards::ode_doc` (Markdown, LaTeX, Typst from the expression tree) | no new dependency | PhosKinTime's section text | equations compared as parsed expressions; layout reviewed | M |
 
 Writing SBML without libSBML moves the whole burden of standard conformance to the gates; a file that only the core's
 reader accepts is a defect the core cannot see by itself.
 
 #### F. UI, plots, reports, orchestration, config, progress
 
-| item | replacement | licences | parity | size |
-|---|---|---|---|---|
-| server and session (`app/server.py:99-407`, `backend.py:96-353`) | `pkt-serve` (sends COOP/COEP; long fits native) | `axum` MIT, `tokio` MIT | E on routes and JSON | M |
-| Explorer logic (`app/explorer.py:59-2294`, `panels.py`, `figure.py:88`, `extrapolation.py:38-409`) | logic in `pkt-explore`*, view in `web/` with `pkt-wasm` workers | uPlot MIT, KaTeX MIT (fonts partly OFL 1.1; keep notices); `wasm-bindgen` MIT/Apache-2.0 | E on payloads, N on runs, S on GP draws (own GP on `faer`, MIT) | XL |
-| sbmlsim-web run app (`sim/panels_bundle.py:35-949`, `sim/web.py:48-162`, `app/static/webapp.js`, `exchange/webapp.py`) | the same `web/` panels; no sbmlsim-web assets | own code | V, data E/N; wasm vs native within G1 | L |
-| LaTeX of formulas (`app/latex.py`, SBML2LaTeX) | emitted from the core expression tree; removes the external Java program | none new | V | S |
-| plots (matplotlib, seaborn, plotly in `run/export.py:93-311`, `insights.py`, `analysis/*`, `uncertainty/{sensitivity,steady_state_analysis,posterior_zeus}.py`, `networkpruning/plotting.py`) | `pkt-plot`*: static SVG/PNG with `plotters` (MIT); interactive with uPlot; heat maps and graphs as own SVG. `resvg` for PNG only if the chosen release is Apache-2.0 OR MIT | verify with `cargo deny` | V: each figure also writes its data table, compared E/N | L |
-| reports, bundle and contracts (`common/bundle/build.py:795,1226`, `contract.py`, `common/results.py:242-363`, `external_results.py`, `analysis/{design_report,summary_table}.py`, `uncertainty/design_file.py`) | `pkt-report`*; PDF with Typst (Apache-2.0; audit its full dependency tree and fonts, or emit `.typ` and call it externally); xlsx with `rust_xlsxwriter` (MIT/Apache-2.0) | | E on tables, B on manifests apart from time stamps | L |
-| statistics and decisions on results (`utils.py:553-1009`, `uncertainty/empirical_bayes.py`, `analysis/{compare,curve_similarity,posterior_ensemble,milestone_profiles,temporal_sensitivity,mechanistic_insights}.py`, `common/frechet`, `common/posthoc.py`, `insights.py`) | `pkt-analysis`* | `faer` for PCA and linear algebra | E on labels and thresholds, N on statistics | L |
-| orchestration (`run/runner.py:1472`, `run/api.py:80-356`, `facade.py:126`) | `pkt-run`*, exposed by `pkt-cli` and `pkt-py`; stages and run folder layout unchanged | `clap` MIT/Apache-2.0 | E on file names and columns; N on values | XL |
-| config and options (`config_loader.py:214-631`, `run/options.py:58-495`, `run/{config,run_config,sections}.py`, `config/cli.py`) | `pkt-config`*: one option table generating CLI, TOML schema and Python signatures | `toml`, `serde` MIT/Apache-2.0 | E on resolved config for every option and error | L |
-| progress and logging (`config/{progress,logconf}.py`, `common/workers.py`) | `pkt-run::progress` (events, cancel); own threads | `tracing` MIT | E on event kinds; cancel tested | S |
-| `rust/cpdust` | `crates/pkt-cpdust`* (moved as is, later SIMD, built into `pkt-wasm`) | BSD-3-Clause, no dependencies | E: same changepoints and cost | S |
-| `tools/bench_*.py` | `bench/`, core column only | | none | S |
+| item | core source of truth | replacement | PhosKinTime keeps | licences | parity | size |
+|---|---|---|---|---|---|---|
+| server and session (`app/server.py:99-407`, the generic part of `backend.py:96-353`) | core: `pkt-serve` | sends COOP/COEP; long fits native | nothing | `axum` MIT, `tokio` MIT | E on routes and JSON | M |
+| panel, figure and Explorer machinery (generic part of `app/explorer.py`, `panels.py`, `figure.py:88`) | core: `pkt-app`*, `web/`, `pkt-wasm` | panel types, limits and views with workers | nothing | uPlot MIT, KaTeX MIT (fonts partly OFL 1.1; keep notices); `wasm-bindgen` MIT/Apache-2.0 | E on payloads, N on runs | L |
+| panel content, extrapolation (`app/explorer.py:59-2294`, `panels.py`, `extrapolation.py:38-409`) | PhosKinTime domain crate: `pkt-analysis`* | panel declarations over `pkt-app` | stays | GP on `faer` (MIT) | E on payloads, S on GP draws | L |
+| sbmlsim-web run app (`sim/panels_bundle.py:35-949`, `sim/web.py:48-162`, `app/static/webapp.js`, `exchange/webapp.py`) | core: `pkt-app`, `pkt-wasm`, `web/` | the same panels; no sbmlsim-web assets | its panel declarations | own code | V, data E/N; wasm vs native within G1 | L |
+| LaTeX of formulas (`app/latex.py`, SBML2LaTeX) | core: `pkt-report`* | emitted from the core expression tree; removes the external Java program | nothing | none new | V | S |
+| plot and report primitives (static and interactive plots, tables, PDF, xlsx) | core: `pkt-plot`*, `pkt-report` | static SVG/PNG with `plotters` (MIT); interactive with uPlot; heat maps and graphs as own SVG; PDF with Typst; xlsx with `rust_xlsxwriter` | nothing | `resvg` only if the chosen release is Apache-2.0 OR MIT; audit Typst's dependency tree and fonts, or emit `.typ` and call it externally; verify with `cargo deny` | V: each figure also writes its data table, compared E/N | L |
+| PhosKinTime's figures and reports (`run/export.py:93-311`, `insights.py`, `analysis/*`, `uncertainty/{sensitivity,steady_state_analysis,posterior_zeus}.py`, `networkpruning/plotting.py`, `analysis/{design_report,summary_table}.py`, `uncertainty/design_file.py`) | PhosKinTime domain crate: `pkt-analysis` | built on the primitives | stays | | V, data E/N | L |
+| results contract and bundle (`common/bundle/build.py:795,1226`, `contract.py`, `common/results.py:242-363`, `external_results.py`) | PhosKinTime domain crate: `pkt-run`* | manifests and contract as today | stays | | E on tables, B on manifests apart from time stamps | L |
+| statistics and decisions on results (`utils.py:553-1009`, `uncertainty/empirical_bayes.py`, `analysis/{compare,curve_similarity,posterior_ensemble,milestone_profiles,temporal_sensitivity,mechanistic_insights}.py`, `common/posthoc.py`, `insights.py`) | PhosKinTime domain crate: `pkt-analysis` | | stays | `faer` for PCA and linear algebra | E on labels and thresholds, N on statistics | L |
+| generic curve statistics (`common/frechet`) | core: `pkt-fit` | Fréchet distance | nothing | | N | S |
+| orchestration (`run/runner.py:1472`, `run/api.py:80-356`, `facade.py:126`) | PhosKinTime domain crate: `pkt-run` | stages and run folder layout unchanged | stays | `clap` MIT/Apache-2.0 | E on file names and columns; N on values | XL |
+| config schema and options (`config_loader.py:214-631`, `run/options.py:58-495`, `run/{config,run_config,sections}.py`, `config/cli.py`) | PhosKinTime domain crate: `pkt-config`* | one option table generating CLI, TOML schema and Python signatures | stays | `toml`, `serde` MIT/Apache-2.0 | E on resolved config for every option and error | L |
+| progress, cancel and logging (`config/{progress,logconf}.py`, `common/workers.py`) | core: progress trait in `pkt-model::progress` | events, cancel; own threads | its event names and log set-up | `tracing` MIT | E on event kinds; cancel tested | S |
+| `rust/cpdust` | core: `pkt-cpdust`* | moved as is, later SIMD, built into `pkt-wasm` | nothing | BSD-3-Clause, no dependencies | E: same changepoints and cost | S |
+| `tools/bench_*.py`, core column | core: `bench/` | | the PhosKinTime columns | | none | S |
 
-**What PhosKinTime keeps at the end:** the `phoskintime` package name, CLI and Python API as a thin layer over
-`pkt-py`, the documentation and notebooks, and nothing that computes. Whether the thin layer then lives in the
-PhosKinTime repository or under `python/` here is an owner decision.
+**What PhosKinTime keeps at the end:** the `phoskintime` package, CLI and Python API, its domain (as Python or as
+domain crates), the documentation and notebooks. It no longer keeps its own solvers, optimizers, profile and
+posterior machinery, standards writers, app server or plot engine: it is a domain layer on the core.
 
 ### 3.3 Order and parallel work
 
 ```
 P0 freeze oracle + parity rules
- -> C1 pkt-mech -> C2 pkt-param -> pkt-plan -> { pkt-sbml write -> pkt-petab, pkt-standards }
-                                           -> pkt-problem extensions -> pkt-run -> cutover
+ -> generic layer (core): pkt-problem extensions, pkt-sbml write, pkt-petab, pkt-standards, pkt-io,
+    pkt-plot, pkt-report, pkt-app
+ -> domain layer (PhosKinTime): pkt-mech -> pkt-param -> pkt-plan -> pkt-run -> cutover
 ```
 
-P0 (M) comes first and blocks all. Before C1 splits, one person-or-agent fixes the interfaces: `ExportPlan` JSON,
-problem JSON additions, the index and table types.
+P0 (M) comes first and blocks all. Before the work splits, one person-or-agent fixes the interfaces: `ExportPlan` JSON,
+problem JSON additions, the index and table types. The core workers build the generic layer here. The domain crates
+are PhosKinTime's work, done with the owner on its working branch, each after the generic layer it uses.
 
 | worker | owns (only) | items | can start |
 |---|---|---|---|
 | C0 integrator | root `Cargo.toml`, `Cargo.lock`, `deny.toml`, `docs/LICENCES.md`, `schema/`, `crates/pkt-py`, `crates/pkt-cli`, `python/`, `ACCEPTANCE.md` | P0, interfaces, bindings, merges | now |
-| C1 | `pkt-mech` | A, first four rows | after interfaces |
-| C2 | `pkt-param`, then `pkt-plan` | B bounds/coords/observables; `make_plan`, perturb | param after the index type; plan after C1 |
-| C3 | `pkt-problem` | objective, noise, priors | now (against dumped PhosKinTime arrays) |
-| C4 | `pkt-data`, `pkt-prune` | D | now |
-| C5 | `pkt-study` | `study/`, unfitted | after C4 loaders; unfitted after C2 |
-| C6 | `pkt-sbml`, `pkt-petab` | E first two rows | writer against dumped plans now; wiring after C2 |
-| C7 | `pkt-standards` | E rest | after plan JSON |
-| C8 | `pkt-config` | config, options | now |
-| C9 | `pkt-serve`, `pkt-explore`, `pkt-wasm`, `web/`, `pkt-cpdust` | F app and browser | serve, cpdust now; wasm after `pkt-sim` portable build |
-| C10 | `pkt-plot`, `pkt-report`, `pkt-analysis` | F plots, reports, statistics | now (they read finished run files) |
-| C11 | `gates/`, `validation/`, `bench/` | C | now |
-| C12 | `pkt-run` | orchestration, progress | last: needs C2-C8 |
+| C3 | `pkt-problem` | objective terms, noise, prior densities, coordinates | now (against dumped PhosKinTime arrays) |
+| C4 | `pkt-io` | format readers and writers | now |
+| C6 | `pkt-sbml`, `pkt-petab` | E, SBML and PEtab rows | writer against dumped plans now |
+| C7 | `pkt-standards` | E, the other core rows | after plan JSON |
+| C9 | `pkt-serve`, `pkt-app`, `pkt-wasm`, `web/`, `pkt-cpdust` | F app and browser | serve, cpdust now; wasm after `pkt-sim` portable build |
+| C10 | `pkt-plot`, `pkt-report` | F primitives | now (they read finished run files) |
+| C11 | `gates/`, `validation/`, `bench/` | C, core rows | now |
+| C1 (domain) | `pkt-mech` | A, mechanism rows | after interfaces |
+| C2 (domain) | `pkt-param`, then `pkt-plan` | B rules; `make_plan`, perturb, export mapping | param after the index type; plan after C1 |
+| C5 (domain) | `pkt-study`, `pkt-prune` | D domain rows | after `pkt-io`; unfitted after C2 |
+| C8 (domain) | `pkt-config` | config, options | now |
+| C10d (domain) | `pkt-analysis` | F figures, panel content, statistics | after C10 and C9's panel types |
+| C12 (domain) | `pkt-run` | orchestration, run assembly, results contract | last: needs C2, C3, C5, C8 |
 
-No two workers touch one crate or file; requests for a shared file go to C0. New crates enter the workspace through
-C0 before a worker starts. Current crate work in `pkt-sim`, `pkt-fit` and `pkt-trf` (the replacements proper) is
-not part of this table and must not be edited by these workers.
+No two workers touch one crate or file; requests for a shared file go to C0. New core crates enter this workspace
+through C0 before a worker starts. Current crate work in `pkt-sim`, `pkt-fit` and `pkt-trf` (the replacements proper)
+is not part of this table and must not be edited by these workers; the Fréchet row goes to the owner of `pkt-fit`.
 
 ### 3.4 Costs the owner should see
 
-- This is a rewrite of most of PhosKinTime's Python (the folders above), not a wrapper. Until cutover, upstream
-  feature work has to freeze or be ported twice.
+- **PhosKinTime stays most of its own code.** A count of the Python under `phoskintime/` at `4dca548` (read only,
+  `find … -name '*.py' | xargs wc -l`): 67,902 lines, of which `networkmodel/` 57,863 (`model` 10,957, `exchange`
+  7,587, `run` 6,957, `fit` 6,274, `sim` 5,452, `data` 5,078, `app` 4,856, `uncertainty` 4,683, `analysis` 4,060, its
+  two top-level modules 1,959), `common/` 3,817, `study/` 2,281, `config/` 1,287, `networkpruning/` 817, the package
+  root 1,837. Tests, `tools/`, `validation/` and notebooks are not counted.
+- **Estimate of the split**, by assigning whole files to one side from their row above (a judgement, not a
+  measurement): about 33,600 lines (50%) are domain, about 9,800 (14%) are replaced by the core, and about 24,500
+  (36%) are in files that hold both. If half of the mixed lines stay, PhosKinTime keeps about 46,000 lines, roughly
+  two thirds; the range is 34,000 to 58,000. These are today's Python lines counted by ownership. Porting a domain
+  part to a domain crate removes Python but not PhosKinTime's responsibility for it, and the size of the Rust is not
+  estimated.
+- Porting domain parts to Rust is still a large rewrite, but an optional one per item. Until a part is cut over,
+  upstream feature work on it has to freeze or be ported twice.
 - The existing gates G1, G2, G3, G5 are not all passing (`GATES.md`); moving the source of truth on top of them
   stacks unverified layers. Cutover of a layer should wait for its gates.
 - Independent verification gets weaker (section C).
-- `ARCHITECTURE.md` and `CLAUDE.md` (scope: block solver and optimizer; `phoskintime-core-model/1` carries no family
-  names; PhosKinTime read-only) need owner-approved edits before work starts.
+- `ARCHITECTURE.md` and `CLAUDE.md` (scope: block solver and optimizer) need owner-approved edits to cover the generic
+  parts above. `phoskintime-core-model/1` keeps carrying no family names.
 
 ### 3.5 Not verified
 
 Third-party crate and library licences are from general knowledge, not checked with `cargo deny`; `resvg`, Typst's
 dependency tree and the HTTP/TLS stack in particular. Line numbers are definition starts at `4dca548`; module
-internals were read selectively, so sizes and porting risks are judgement. Byte-identical SBML and CellML output
-without libSBML has not been shown to be achievable.
+internals were read selectively, so sizes, the core/domain assignment of mixed files and porting risks are judgement.
+Byte-identical SBML and CellML output without libSBML has not been shown to be achievable.
 
 ## How the three parts fit together
 
 1. Wave 0 (blocks all): the owner decisions above, oracle freeze, parity classes and tolerances in `ACCEPTANCE.md`,
    binding split B0, interface types (`ExportPlan` JSON, problem JSON additions).
 2. Bindings on what exists (B1-B2, B5-B7; Part 1 F, R1, P1), the SBML writer X1 and the wasm engine A2 started in
-   parallel (the long poles), Part 3 crates that read finished files (`pkt-plot`, `pkt-report`, `pkt-analysis`,
-   `pkt-data`, `pkt-config`, `gates/`) started at once.
+   parallel (the long poles), Part 3 parts that need no new interface (`pkt-plot`, `pkt-report`, `pkt-io`, `gates/`;
+   on the PhosKinTime side `pkt-config`) started at once.
 3. Fit and uncertainty on `fit_engine = "core"` (B5-B7): sbmlsim leaves the fit path.
 4. Simulation, sensitivity, Explorer (B3, B4, B8; S rows): sbmlsim leaves simulation.
-5. Writing (X1-X3, Part 3 E), then model generation and the plan (Part 3 A, B): sbmlutils and python-libsbml leave.
+5. Writing (X1-X3, Part 3 E), then model generation and the plan in PhosKinTime's domain crates (Part 3 A, B):
+   sbmlutils and python-libsbml leave.
 6. Browser (A1-A4, B9, Part 3 F app): sbmlsim-core and sbmlsim-web leave; then the pins go together (1.5).
-7. Orchestration `pkt-run` last; PhosKinTime becomes the thin layer.
+7. Orchestration last: `pkt-run` is a PhosKinTime domain crate. PhosKinTime becomes a domain layer on the core, not
+   a thin shell.
 
 One integrator owns the shared files across all three parts (B0 in Part 2 is C0 in Part 3): the root `Cargo.toml`
 and `Cargo.lock`, `deny.toml`, `docs/LICENCES.md`, `schema/`, `crates/pkt-py/src/lib.rs`, `crates/pkt-cli`,
