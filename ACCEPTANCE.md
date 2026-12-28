@@ -691,3 +691,9 @@ problem's nominal parameters.
   nothing from libSBML's compiled table (LGPL). The validator can also take a newer SBO file at run time (option).
   Checks: the generated file's is-a relations equal those of the SBO release it names (a test regenerates and
   compares); SBO rules 10701-10718, 99701, 99702 then follow the X3 rule (libSBML-equal verdicts per document).
+- 2026-12-28, G3 Laplace clause and B7 N, **owner decision** after the B7 run: the reference is the **independent
+  exact implementation** (NumPy, Richardson-converged central differences of the residuals and σ, exact prior
+  Hessian, its simulations at rtol = atol = 1e-12), at the same θ, under the correlation-scale rule above. The
+  comparison with sbmlsim's `posterior_laplace` stays recorded as fail, with its cause (its central-difference
+  prior Hessian, 0.9-31 % off 1/sd²) and the diagnostic with the exact prior Hessian substituted (9/9 within the
+  rule) beside it.
