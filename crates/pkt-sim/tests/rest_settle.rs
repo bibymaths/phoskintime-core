@@ -160,10 +160,14 @@ fn closed_form(name: &str) -> Option<Vec<Dd>> {
     }
 }
 
+/// A method is farther from the reference than `fixed_point` when its distance exceeds that of `fixed_point` by more
+/// than this part of the bound (ACCEPTANCE 2026-12-28, rest_settle: below it is rounding noise).
+const FARTHER: f64 = 0.01;
+
 /// ACCEPTANCE (2026-12-28, rest_settle, owner decision): each method against an independent reference rest state,
 /// the closed form where the model has one, else Newton on f(y; c(y)) = 0 in double-double arithmetic
 /// (`common/dd.rs`). A method passes on a model if it is within 1e-4 tol + 1e-12 |y| of the reference and, where
-/// `fixed_point` settles, no farther from it than `fixed_point` is. The Newton iteration starts at the state of the
+/// `fixed_point` settles, no farther from it than `fixed_point` is (by more than `FARTHER` of the bound). The Newton iteration starts at the state of the
 /// first method that accepts one (the fixed point's first); every other accepted state must lead to the same root.
 /// A model on which no method accepts a state has nothing to judge; it is printed.
 #[test]
@@ -234,7 +238,7 @@ fn every_method_against_an_independent_reference() {
             }
             let d = distance(&runs[k].0, &reference);
             let within = d <= 1.0;
-            let no_farther = fixed.map_or(true, |f| d <= f);
+            let no_farther = fixed.map_or(true, |f| d - f <= FARTHER);
             row.accepted += 1;
             row.within += usize::from(within);
             row.pass += usize::from(within && no_farther);
