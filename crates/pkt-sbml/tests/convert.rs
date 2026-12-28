@@ -267,3 +267,149 @@ fn rename_sids_renames_ids_and_references() {
     let bad = convert(&src, "renameSIds", r#"{"currentIds": "A,k", "newIds": "X"}"#).expect_err("refused");
     assert_eq!(bad.refusal, Refusal::UnexpectedAttribute);
 }
+
+// ----------------------------------------------------------------------------------------------------- packages
+
+const FBC1: &str = "http://www.sbml.org/sbml/level3/version1/fbc/version1";
+const FBC2: &str = "http://www.sbml.org/sbml/level3/version1/fbc/version2";
+const DISTRIB: &str = "http://www.sbml.org/sbml/level3/version1/distrib/version1";
+
+fn fbc2() -> String {
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" xmlns:fbc="{FBC2}" level="3" version="1" fbc:required="false">
+  <model fbc:strict="true">
+    <listOfCompartments><compartment id="c" size="1" constant="true"/></listOfCompartments>
+    <listOfSpecies><species id="A" compartment="c" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false" fbc:charge="1" fbc:chemicalFormula="H2O"/></listOfSpecies>
+    <listOfParameters><parameter id="lb" value="-1000" constant="true"/><parameter id="ub" value="1000.5" constant="true"/><parameter id="z" value="0" constant="true"/></listOfParameters>
+    <listOfReactions>
+      <reaction id="R1" reversible="true" fast="false" fbc:lowerFluxBound="lb" fbc:upperFluxBound="ub">
+        <listOfReactants><speciesReference species="A" stoichiometry="1" constant="true"/></listOfReactants>
+        <fbc:geneProductAssociation fbc:id="ga1">
+          <fbc:or><fbc:and><fbc:geneProductRef fbc:geneProduct="g1"/><fbc:geneProductRef fbc:geneProduct="g2"/></fbc:and><fbc:geneProductRef fbc:geneProduct="g3"/></fbc:or>
+        </fbc:geneProductAssociation>
+      </reaction>
+      <reaction id="R2" reversible="false" fast="false" fbc:lowerFluxBound="z" fbc:upperFluxBound="ub">
+        <listOfProducts><speciesReference species="A" stoichiometry="1" constant="true"/></listOfProducts>
+        <fbc:geneProductAssociation><fbc:geneProductRef fbc:geneProduct="g1"/></fbc:geneProductAssociation>
+      </reaction>
+    </listOfReactions>
+    <fbc:listOfObjectives fbc:activeObjective="o"><fbc:objective fbc:id="o" fbc:type="maximize"><fbc:listOfFluxObjectives><fbc:fluxObjective fbc:reaction="R1" fbc:coefficient="1"/></fbc:listOfFluxObjectives></fbc:objective></fbc:listOfObjectives>
+    <fbc:listOfGeneProducts><fbc:geneProduct fbc:id="g1" fbc:label="b0001.1"/><fbc:geneProduct fbc:id="g2" fbc:label="g-2"/><fbc:geneProduct fbc:id="g3" fbc:label="g3"/></fbc:listOfGeneProducts>
+  </model>
+</sbml>"#
+    )
+}
+
+fn fbc1() -> String {
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" xmlns:fbc="{FBC1}" level="3" version="1" fbc:required="false">
+  <model>
+    <annotation>
+      <listOfGeneAssociations xmlns="{FBC1}">
+        <geneAssociation id="ga1" reaction="J0"><or><gene reference="b111"/><and><gene reference="x-2"/><gene reference="b111"/></and></or></geneAssociation>
+      </listOfGeneAssociations>
+    </annotation>
+    <listOfCompartments><compartment id="c" size="1" constant="true"/></listOfCompartments>
+    <listOfSpecies><species id="A" compartment="c" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/><species id="B" compartment="c" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/></listOfSpecies>
+    <listOfReactions>
+      <reaction id="J0" reversible="false" fast="false">
+        <listOfReactants><speciesReference species="A" constant="true" stoichiometry="1"/></listOfReactants>
+        <listOfProducts><speciesReference species="B" constant="true" stoichiometry="1"/></listOfProducts>
+      </reaction>
+      <reaction id="J1" reversible="true" fast="false">
+        <listOfReactants><speciesReference species="B" constant="true" stoichiometry="1"/></listOfReactants>
+      </reaction>
+    </listOfReactions>
+    <fbc:listOfFluxBounds>
+      <fbc:fluxBound fbc:id="bound1" fbc:reaction="J0" fbc:operation="equal" fbc:value="10"/>
+      <fbc:fluxBound fbc:id="bound2" fbc:reaction="J1" fbc:operation="lessEqual" fbc:value="5"/>
+    </fbc:listOfFluxBounds>
+    <fbc:listOfObjectives fbc:activeObjective="obj1">
+      <fbc:objective fbc:id="obj1" fbc:type="maximize"><fbc:listOfFluxObjectives><fbc:fluxObjective fbc:reaction="J0" fbc:coefficient="1"/></fbc:listOfFluxObjectives></fbc:objective>
+    </fbc:listOfObjectives>
+  </model>
+</sbml>"#
+    )
+}
+
+#[test]
+fn strip_package_removes_its_elements_attributes_and_namespace() {
+    let out = ok(&fbc2(), "stripPackage", r#"{"stripPackage":"true","package":"fbc"}"#);
+    assert!(!out.contains("fbc"), "{out}");
+    assert!(out.contains(r#"<parameter id="ub" value="1000.5" constant="true"/>"#), "{out}");
+    // a package the document does not use: unchanged
+    assert_eq!(ok(&fbc2(), "stripPackage", r#"{"stripPackage":"true","package":"layout"}"#), fbc2());
+}
+
+#[test]
+fn fbc_v2_to_v1_writes_flux_bounds_and_gene_associations() {
+    let out = ok(&fbc2(), "convert fbc v2 to fbc v1", r#"{"convert fbc v2 to fbc v1":"true"}"#);
+    assert!(out.contains(FBC1) && !out.contains(FBC2), "{out}");
+    for b in [
+        r#"<fbc:fluxBound fbc:reaction="R1" fbc:operation="greaterEqual" fbc:value="-1000"/>"#,
+        r#"<fbc:fluxBound fbc:reaction="R1" fbc:operation="lessEqual" fbc:value="1000.5"/>"#,
+        r#"<fbc:fluxBound fbc:reaction="R2" fbc:operation="greaterEqual" fbc:value="0"/>"#,
+    ] {
+        assert!(out.contains(b), "{b}\n{out}");
+    }
+    assert!(out.contains(r#"<geneAssociation reaction="R1">"#) && out.contains(r#"<gene reference="g-2"/>"#), "{out}");
+    assert!(!out.contains("geneProduct") && !out.contains("strict") && !out.contains("FluxBound="), "{out}");
+    assert!(out.find("listOfObjectives").unwrap() < out.find("listOfFluxBounds").unwrap(), "{out}");
+}
+
+#[test]
+fn fbc_v1_to_v2_writes_bound_parameters_and_gene_products() {
+    let out = ok(&fbc1(), "convert fbc v1 to fbc v2", r#"{"convert fbc v1 to fbc v2":"true"}"#);
+    assert!(out.contains(FBC2) && !out.contains(FBC1), "{out}");
+    for p in [
+        r#"<parameter sboTerm="SBO:0000625" id="fb_J0_equal" value="10" constant="true"/>"#,
+        r#"<parameter sboTerm="SBO:0000625" id="fb_J1_lessEqual" value="5" constant="true"/>"#,
+        r#"<parameter sboTerm="SBO:0000626" id="fb_default_lower" value="-INF" constant="true"/>"#,
+        r#"fbc:lowerFluxBound="fb_J0_equal" fbc:upperFluxBound="fb_J0_equal""#,
+        r#"fbc:upperFluxBound="fb_J1_lessEqual" fbc:lowerFluxBound="fb_default_lower""#,
+        r#"<fbc:geneProduct fbc:id="gp_b__ONE____ONE____ONE__" fbc:label="b111"/>"#,
+        r#"<fbc:geneProduct fbc:id="gp_x__MINUS____TWO__" fbc:label="x-2"/>"#,
+        r#"<model fbc:strict="true">"#,
+    ] {
+        assert!(out.contains(p), "{p}\n{out}");
+    }
+    assert!(!out.contains("annotation") && !out.contains("fluxBound"), "{out}");
+    assert_eq!(out.matches("<fbc:geneProduct ").count(), 2, "{out}");
+}
+
+fn with_distrib(call: &str, extra: &str) -> String {
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" xmlns:distrib="{DISTRIB}" level="3" version="1" distrib:required="true">
+  <model>
+    <listOfParameters>{extra}<parameter id="p" constant="false"/><parameter id="q" constant="false"/></listOfParameters>
+    <listOfRules>
+      <assignmentRule variable="p">{}</assignmentRule>
+      <assignmentRule variable="q">{}</assignmentRule>
+    </listOfRules>
+  </model>
+</sbml>"#,
+        math(call),
+        math(r#"<apply><csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/distrib/normal">normal</csymbol><cn>0</cn><cn>1</cn></apply>"#)
+    )
+}
+
+#[test]
+fn distrib_to_annotations_writes_function_definitions() {
+    let call = r#"<apply><csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/distrib/uniform">uniform</csymbol><cn>1</cn><cn>3</cn></apply>"#;
+    let out = ok(&with_distrib(call, r#"<parameter id="uniform" value="1" constant="true"/>"#), "convert distrib to annotations", r#"{"convert distrib to annotations":"true","writeMeans":"true"}"#);
+    assert!(!out.contains(DISTRIB) && !out.contains("distrib:") && !out.contains("csymbol"), "{out}");
+    assert!(out.contains(r#"<functionDefinition id="uniform1">"#) && out.contains(r#"<functionDefinition id="normal">"#), "{out}");
+    assert!(out.contains(r#"definition="http://en.wikipedia.org/wiki/Uniform_distribution_(continuous)""#), "{out}");
+    assert_eq!(out.matches("<functionDefinition ").count(), 2, "{out}");
+    let j = core(&out);
+    // the core reader expands the function: p = (1 + 3) / 2
+    let text = dumps(&j);
+    assert!(text.contains(r#""target": "p", "math": ["/", ["+", 1.0, 3.0], 2.0]"#), "{text}");
+    // a call with the other number of arguments has no annotation form
+    let call = r#"<apply><csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/distrib/normal">normal</csymbol><cn>1</cn><cn>3</cn><cn>0</cn><cn>5</cn></apply>"#;
+    let e = convert(&with_distrib(call, ""), "convert distrib to annotations", r#"{"convert distrib to annotations":"true"}"#).unwrap_err();
+    assert_eq!(e.refusal, Refusal::Failed);
+}

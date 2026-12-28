@@ -17,14 +17,19 @@ properties, after ``clearLog`` as libsbml-utils.js does) are compared:
 - one refuses: ``differing``, cause = the refusal (the core's refusal class, or libSBML's return code);
 - both convert: E, model converters (expandFunctionDefinitions, expandInitialAssignments, promoteLocalParameters,
   sortRules, replaceReactions, replaceRateOf, renameSIds, units, inferUnits): the core models (``from_sbml``, the
-  core's reader) of both outputs equal as canonical JSON (keys sorted, ``source`` dropped). If not, but equal with
+  core's reader) of both outputs equal as canonical JSON (keys sorted, ``source`` dropped, numbers as f64, n-ary
+  sums and products flattened in both: libSBML writes ``a*(b*c)`` as one product, a representation difference
+  judged after canonicalisation). If not, but equal with
   every number rounded to 15 significant digits: ``differing``, cause "libSBML writes doubles with 15 significant
   digits". Where the core's reader takes neither output, the outputs are compared as for document converters.
   Document converters (stripPackage, comp flattening, distrib, fbc, COBRA, layout): canonical XML equality
   (element and attribute namespaces resolved, prefixes dropped, attributes sorted, whitespace-only text dropped,
-  text trimmed, comments dropped); ``equal`` if equal so, else equal after the core's output is read and written
-  once by libSBML (``equal after libSBML serialisation``: the difference is libSBML's way of writing, e.g. 15-digit
-  doubles, default attributes), else ``differing``.
+  text trimmed, comments dropped, numbers compared as f64, MathML n-ary sums and products flattened in both);
+  ``equal`` if equal so; else, if equal with numbers rounded to 15 significant digits, ``differing`` with cause
+  "libSBML writes doubles with 15 significant digits"; else equal after the core's output is read and written once
+  by libSBML (``equal after libSBML serialisation``: e.g. default attributes libSBML writes), else ``differing``.
+  A difference libSBML shows that is not confirmed upstream (maintainer reply or merged fix) is ``differing``
+  with cause "differing (unconfirmed libSBML difference)" and its reproducer (``UNCONFIRMED``).
 - E: libSBML's ``checkConsistency`` (every category) on both outputs: error counts.
 - N (Test Suite, model converters that keep the mathematics, both converted and changed): libroadrunner on both
   outputs against the core's own trajectories of the source (``pktcore-run``, KenCarp5) at G1's rule on the case's
@@ -255,12 +260,30 @@ def run_core(binary: str, lines: list[str], n: int) -> list[dict]:
 
 # ----------------------------------------------------------------------------------------------------- comparisons
 
-def canonical_json(j):
+def flat(j):
+    """n-ary sums and products flattened: ['+', a, ['+', b, c]] -> ['+', a, b, c] (libSBML writes them flat)."""
     if isinstance(j, dict):
-        return {k: canonical_json(v) for k, v in sorted(j.items()) if k != "source"}
+        return {k: flat(v) for k, v in j.items()}
     if isinstance(j, list):
-        return [canonical_json(v) for v in j]
+        if j and j[0] in ("+", "*"):
+            out = [j[0]]
+            for x in j[1:]:
+                x = flat(x)
+                out += x[1:] if isinstance(x, list) and x and x[0] == j[0] else [x]
+            return out
+        return [flat(v) for v in j]
     return j
+
+
+def canonical_json(j):
+    """A core model as compared: keys sorted, ``source`` dropped, sums and products flattened (numbers are f64)."""
+    def walk(j):
+        if isinstance(j, dict):
+            return {k: walk(v) for k, v in sorted(j.items()) if k != "source"}
+        if isinstance(j, list):
+            return [walk(v) for v in j]
+        return j
+    return flat(walk(j))
 
 
 def rounded(j):
@@ -273,21 +296,54 @@ def rounded(j):
     return j
 
 
-def canonical_xml(path: Path):
+MATHML = "{http://www.w3.org/1998/Math/MathML}"
+
+
+def number(text: str, digits: int | None):
+    """A number's text as compared: its f64 value (``digits``: rounded to that many significant digits)."""
+    try:
+        v = float(text)
+    except ValueError:
+        return text
+    if v != v:
+        return "NaN"
+    return repr(float(f"{v:.{digits}g}") if digits else v)
+
+
+def canonical_xml(path: Path, digits: int | None = None):
     """The document as a comparable tree: namespaces resolved, prefixes dropped, attributes sorted, whitespace-only
-    text dropped, text trimmed, comments dropped."""
+    text dropped, text trimmed, comments dropped, numbers (attribute values, text) compared as f64, MathML n-ary
+    sums and products flattened (``<apply><plus/>a<apply><plus/>b c</apply></apply>`` as ``a + b + c``)."""
     from lxml import etree
 
     def walk(e):
         if not isinstance(e.tag, str):
             return None
         kids = [k for k in (walk(c) for c in e) if k is not None]
-        text = (e.text or "").strip()
+        if e.tag == MATHML + "apply" and kids and kids[0][0] in (MATHML + "plus", MATHML + "times"):
+            op, merged = kids[0], [kids[0]]
+            for k in kids[1:]:
+                if k[0] == MATHML + "apply" and k[1] == () and k[3] and k[3][0] == op:
+                    merged += list(k[3][1:])
+                else:
+                    merged.append(k)
+            kids = merged
+        text = number((e.text or "").strip(), digits)
         tails = [(c.tail or "").strip() for c in e]
-        return (e.tag, tuple(sorted(e.attrib.items())), text, tuple(kids), tuple(t for t in tails if t))
+        attrs = tuple(sorted((k, number(v, digits)) for k, v in e.attrib.items()))
+        return (e.tag, attrs, text, tuple(kids), tuple(t for t in tails if t))
 
     parser = etree.XMLParser(remove_comments=True, resolve_entities=False, huge_tree=True)
     return walk(etree.parse(str(path), parser).getroot())
+
+
+# differences libSBML shows that are not confirmed upstream (no maintainer reply, no merged fix): reported as
+# "differing (unconfirmed)" with the reproducer, never as a known libSBML difference
+UNCONFIRMED = {
+    ("replaceReactions", "libsbml-conversion:issue-316"):
+        "libSBML's ASTNode::exactlyEqual compares only the first node's children: the stoichiometry -1 matches the "
+        "assignment rule FVre = 1 - (...) and is replaced by FVre (reproducer: test-data/issue-316.xml, species Car_dxm)",
+}
 
 
 # ---------------------------------------------------------------------------------------------------- trajectories
@@ -425,9 +481,7 @@ def verdict(job: dict, core: dict, lib: dict, work: Path, models: dict[str, dict
                 return {**out, "v": "equal", "by": "core model"}
             if rounded(a) == rounded(b):
                 return {**out, "v": "differing", "cause": "libSBML writes doubles with 15 significant digits"}
-            if models.get(f"corelib-{key}") == b:
-                return {**out, "v": "equal", "by": "core model after libSBML serialisation"}
-            return {**out, "v": "differing", "cause": "core models differ"}
+            return {**out, "v": "differing", "cause": unconfirmed(job) or "core models differ"}
         if (a is None) != (b is None):
             return {**out, "v": "differing", "cause": "the core's reader takes only " + ("libSBML's" if a is None else "the core's") + " output"}
     try:
@@ -436,10 +490,17 @@ def verdict(job: dict, core: dict, lib: dict, work: Path, models: dict[str, dict
         return {**out, "v": "not run", "cause": f"canonical XML: {type(e).__name__}"}
     if x == y:
         return {**out, "v": "equal", "by": "canonical XML"}
+    if canonical_xml(work / "core" / f"{key}.xml", 15) == canonical_xml(work / "lib" / f"{key}.xml", 15):
+        return {**out, "v": "differing", "cause": "libSBML writes doubles with 15 significant digits"}
     z = work / "core" / f"{key}.lib.xml"
     if z.exists() and canonical_xml(z) == y:
         return {**out, "v": "equal", "by": "canonical XML after libSBML serialisation"}
-    return {**out, "v": "differing", "cause": "canonical XML differs"}
+    return {**out, "v": "differing", "cause": unconfirmed(job) or "canonical XML differs"}
+
+
+def unconfirmed(job: dict) -> str | None:
+    why = UNCONFIRMED.get((job["converter"], job["doc"]))
+    return f"differing (unconfirmed libSBML difference): {why}" if why else None
 
 
 def main(argv=None) -> int:
@@ -477,8 +538,6 @@ def main(argv=None) -> int:
         k = job_key(j)
         if core.get(k, {}).get("ok"):
             model_lines.append("\t".join(["model", f"core-{k}", str(work / "core" / f"{k}.xml"), str(work / "models" / f"core-{k}.json")]))
-            if (work / "core" / f"{k}.lib.xml").exists():
-                model_lines.append("\t".join(["model", f"corelib-{k}", str(work / "core" / f"{k}.lib.xml"), str(work / "models" / f"corelib-{k}.json")]))
         if lib.get(k, {}).get("code") == 0:
             model_lines.append("\t".join(["model", f"lib-{k}", str(work / "lib" / f"{k}.xml"), str(work / "models" / f"lib-{k}.json")]))
     for p in sorted({j["path"] for j in jobs}):
