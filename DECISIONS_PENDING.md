@@ -58,6 +58,8 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
 21. (20:05) B4 N2 **tolerance change (owner)**: a column also passes if |core - reference| <= 64 eps x the row's
     largest |sensitivity| (double roundoff allowance; the old bound 1e-5 x 1e-12 = 1e-17 lies below eps). Applies to
     every column. Prompted by 10 exact-zero columns in activator_repressor(_n2) (core ~1e-16, mpmath ~1e-32).
+    (20:55) Scale changed by the owner from the row's largest |sensitivity| to the **whole design matrix's** largest
+    |sensitivity| (rows constant in time have only roundoff entries, row max ~1e-18).
 
 22. (20:30) B9 E1/E7 (steady states and fit not bit-equal wasm vs native): **fix with fixed-order linear
     algebra**. Prove the cause first; route the steady-state Newton and the fit's dense solves through a fixed-order
