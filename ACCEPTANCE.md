@@ -648,3 +648,18 @@ problem's nominal parameters.
   first wording said "or", which the owner did not approve). Reported per method: count within, worst, and the models where
   it is farther than `fixed_point`. `fixed_point` stays bit for bit. One method is chosen after the G1 rerun with
   each (owner: one method in the long run), with its cost on the largest G1/G4 models measured first.
+- 2026-12-28, **owner decisions** after the upstream survey (`docs/UPSTREAM_SBML_ISSUES.md`), written before any
+  run they apply to:
+  - X3 validator and converters: where libSBML 5.22 has a confirmed open upstream bug (an issue in
+    sbmlteam/libsbml whose thread or a maintainer reply confirms it, cited by number) and the core follows the
+    specification text, the rule counts as **pass, recorded as a known libSBML difference** (rule id, document,
+    issue number, the specification section followed). Every such difference is listed in the result file and in
+    `docs/UPSTREAM_SBML_ISSUES.md`; no other difference passes. When libSBML releases a fix, the rule is rechecked
+    against the fixed release.
+  - Simulation reference (G1, R-PB, X1/X3 trajectory checks): a case that hits a known open libroadrunner 2.12
+    defect (cited by sys-bio/roadrunner issue or PR number; e.g. equality triggers, floor/ceil/rem/quotient roots,
+    close roots, chattering, very short intervals) is judged against **AMICI** (test-only `.ref-env-amici`, its
+    own simulation at rtol = atol = 1e-12) under the same rule; pass if the core agrees with AMICI; `not tested` if
+    AMICI cannot run it. Which cases hit a defect is decided by the defect's stated conditions, written into the
+    harness before the run, never by the outcome. Where AMICI itself has a known open defect in that area
+    (AMICI-dev/AMICI issue cited), the case is `not tested`.
