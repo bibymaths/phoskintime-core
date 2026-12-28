@@ -42,4 +42,9 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
   reader N verdicts carry this note. (After merging the validating writer, gates/x3_converters.py needs a rerun.)\n- 2026-12-28 G1 default start on the libm binary: kinase_complex fails 3 of 101 draws (worst 1.73 of the bound). Cause
   (worker, checked): per-lane step control (cd95469), not libm; the same draws run alone on 9a30169 fail identically.
   So the per-lane default makes G1 default start fail. Options: keep per-lane and record G1 as fail, tighten the core's
-  default tolerance for G1, or revert the default to shared step control. Waits for the owner.
+  default tolerance for G1, or revert the default to shared step control. Waits for the owner.\n- 2026-12-28 B8 global sensitivity: (1) approve the tolerances in docs/B8_ACCEPTANCE_PROPOSAL.md (estimators and
+  scan outputs 1e-6; new: end-to-end Sobol/FAST indices 1e-4 absolute, Morris mu_star within the propagated output
+  difference); (2) PhosKinTime passes local_optimization=True without optimal_trajectories, so SALib does no
+  optimisation; the core matches by default and optimises only with candidates= (keep?); (3) a failed sample gives NaN,
+  PhosKinTime aborts Morris: its call site should check failed and keep aborting (right?); (4) the gate caps each
+  mechanism at its first 8 varying constants (enough?). Full gate not run until approved.
