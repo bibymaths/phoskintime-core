@@ -1,0 +1,644 @@
+{
+  "gate": "bif_bk",
+  "command": "python3 gates/bif_compare.py",
+  "reference": "BifurcationKit 0.5.6",
+  "julia": "1.13.5",
+  "tolerance": 1e-06,
+  "rules": "for reading BifurcationKit's output, fixed before any comparison was made (design section 7.3):\n  R1  :endpoint entries are the branch's ends, not special points.\n  R2  a :bp where the branch's parameter turns is a fold (BifurcationKit 0.5.6 labels folds :bp).\n  R3  codimension-2 points within 1e-8 of the curve's seed are discarded (the spurious cusp at the start point).\n  R4  pkt-bif's NS0 (a bialternate zero that is not a Hopf) has no BifurcationKit label and is listed, not compared.\n  R5  the reference location is BifurcationKit's own Newton refinement (newton_fold / newton_hopf, and newton_bt on\n      the two-parameter curves) where it converged, else its bisection location.\n  R6  where an exact or published value exists (EXACT: the cusp at (0,0); the catalytic cusp point as MatCont\n      publishes it) both BifurcationKit and pkt-bif are judged against it at 1e-6 instead of against each other,\n      and both distances are listed (owner decision of 2026-12-28).",
+  "commit": "e241c15",
+  "tree": "clean",
+  "result": "fail",
+  "cases_total": 11,
+  "pass": 9,
+  "fail": 1,
+  "not_run": 1,
+  "worst_fraction": 0.32757918964306565,
+  "cases": [
+    {
+      "case": "cubic",
+      "result": "pass",
+      "why": "",
+      "reference_counts": {
+        "LP": 2
+      },
+      "core_counts": {
+        "LP": 2
+      },
+      "worst_fraction": 5.551115123125783e-11,
+      "pairs": [
+        {
+          "kind": "LP",
+          "reference": [
+            0.38490017945975047
+          ],
+          "reference_refined": true,
+          "core": [
+            0.3849001794597505
+          ],
+          "fraction": 5.551115123125783e-11
+        },
+        {
+          "kind": "LP",
+          "reference": [
+            -0.3849001794597505
+          ],
+          "reference_refined": true,
+          "core": [
+            -0.38490017945975047
+          ],
+          "fraction": 5.551115123125783e-11
+        }
+      ],
+      "listed_reference": [],
+      "listed_core": [],
+      "independent": {
+        "reference": [
+          {
+            "kind": "LP",
+            "loc": [
+              0.38490017945975047
+            ],
+            "distance": 5.551115123125783e-17
+          },
+          {
+            "kind": "LP",
+            "loc": [
+              -0.3849001794597505
+            ],
+            "distance": 0.0
+          }
+        ],
+        "core": [
+          {
+            "kind": "LP",
+            "loc": [
+              0.3849001794597505
+            ],
+            "distance": 0.0
+          },
+          {
+            "kind": "LP",
+            "loc": [
+              -0.38490017945975047
+            ],
+            "distance": 5.551115123125783e-17
+          }
+        ]
+      }
+    },
+    {
+      "case": "schlogl",
+      "result": "pass",
+      "why": "",
+      "reference_counts": {
+        "LP": 2
+      },
+      "core_counts": {
+        "LP": 2
+      },
+      "worst_fraction": 4.440892098500626e-10,
+      "pairs": [
+        {
+          "kind": "LP",
+          "reference": [
+            0.384900179459751
+          ],
+          "reference_refined": true,
+          "core": [
+            0.3849001794597506
+          ],
+          "fraction": 4.440892098500626e-10
+        },
+        {
+          "kind": "LP",
+          "reference": [
+            -0.38490017945975064
+          ],
+          "reference_refined": true,
+          "core": [
+            -0.3849001794597502
+          ],
+          "fraction": 4.440892098500626e-10
+        }
+      ],
+      "listed_reference": [],
+      "listed_core": [],
+      "independent": {
+        "reference": [
+          {
+            "kind": "LP",
+            "loc": [
+              0.384900179459751
+            ],
+            "distance": 4.996003610813204e-16
+          },
+          {
+            "kind": "LP",
+            "loc": [
+              -0.38490017945975064
+            ],
+            "distance": 8.881784197001252e-16
+          }
+        ],
+        "core": [
+          {
+            "kind": "LP",
+            "loc": [
+              0.3849001794597506
+            ],
+            "distance": 5.551115123125783e-17
+          },
+          {
+            "kind": "LP",
+            "loc": [
+              -0.3849001794597502
+            ],
+            "distance": 4.440892098500626e-16
+          }
+        ]
+      }
+    },
+    {
+      "case": "bruss",
+      "result": "pass",
+      "why": "",
+      "reference_counts": {
+        "H": 1
+      },
+      "core_counts": {
+        "H": 1
+      },
+      "worst_fraction": 3.552713678800501e-09,
+      "pairs": [
+        {
+          "kind": "H",
+          "reference": [
+            2.0
+          ],
+          "reference_refined": true,
+          "core": [
+            2.000000000000007
+          ],
+          "fraction": 3.552713678800501e-09
+        }
+      ],
+      "listed_reference": [],
+      "listed_core": [],
+      "independent": {
+        "reference": [
+          {
+            "kind": "H",
+            "loc": [
+              2.0
+            ],
+            "distance": 0.0
+          }
+        ],
+        "core": [
+          {
+            "kind": "H",
+            "loc": [
+              2.000000000000007
+            ],
+            "distance": 3.552713678800501e-15
+          }
+        ]
+      }
+    },
+    {
+      "case": "toggle",
+      "result": "pass",
+      "why": "",
+      "reference_counts": {
+        "BP": 1
+      },
+      "core_counts": {
+        "BP": 1
+      },
+      "worst_fraction": 6.820632947324158e-05,
+      "pairs": [
+        {
+          "kind": "BP",
+          "reference": [
+            1.9999999999999998
+          ],
+          "reference_refined": true,
+          "core": [
+            1.9999999998635871
+          ],
+          "fraction": 6.820632947324158e-05
+        }
+      ],
+      "listed_reference": [],
+      "listed_core": [],
+      "independent": {
+        "reference": [
+          {
+            "kind": "BP",
+            "loc": [
+              1.9999999999999998
+            ],
+            "distance": 1.1102230246251565e-16
+          }
+        ],
+        "core": [
+          {
+            "kind": "BP",
+            "loc": [
+              1.9999999998635871
+            ],
+            "distance": 6.820644049554403e-11
+          }
+        ]
+      }
+    },
+    {
+      "case": "selkov",
+      "result": "pass",
+      "why": "",
+      "reference_counts": {
+        "H": 2
+      },
+      "core_counts": {
+        "H": 2
+      },
+      "worst_fraction": 4.218847493575595e-09,
+      "pairs": [
+        {
+          "kind": "H",
+          "reference": [
+            0.34641016151377546
+          ],
+          "reference_refined": true,
+          "core": [
+            0.3464101615137728
+          ],
+          "fraction": 2.6645352591003757e-09
+        },
+        {
+          "kind": "H",
+          "reference": [
+            0.8485281374238569
+          ],
+          "reference_refined": true,
+          "core": [
+            0.8485281374238527
+          ],
+          "fraction": 4.218847493575595e-09
+        }
+      ],
+      "listed_reference": [],
+      "listed_core": [],
+      "independent": {
+        "reference": [
+          {
+            "kind": "H",
+            "loc": [
+              0.34641016151377546
+            ],
+            "distance": 0.0
+          },
+          {
+            "kind": "H",
+            "loc": [
+              0.8485281374238569
+            ],
+            "distance": 1.1102230246251565e-16
+          }
+        ],
+        "core": [
+          {
+            "kind": "H",
+            "loc": [
+              0.3464101615137728
+            ],
+            "distance": 2.6645352591003757e-15
+          },
+          {
+            "kind": "H",
+            "loc": [
+              0.8485281374238527
+            ],
+            "distance": 4.3298697960381105e-15
+          }
+        ]
+      }
+    },
+    {
+      "case": "catalytic",
+      "result": "pass",
+      "why": "",
+      "reference_counts": {
+        "H": 2,
+        "LP": 2
+      },
+      "core_counts": {
+        "H": 2,
+        "LP": 2
+      },
+      "worst_fraction": 1.4931074179333394e-09,
+      "pairs": [
+        {
+          "kind": "H",
+          "reference": [
+            1.0515574624577322
+          ],
+          "reference_refined": true,
+          "core": [
+            1.051557462457731
+          ],
+          "fraction": 1.055789211965944e-09
+        },
+        {
+          "kind": "H",
+          "reference": [
+            1.0409915695326164
+          ],
+          "reference_refined": true,
+          "core": [
+            1.0409915695326148
+          ],
+          "fraction": 1.4931074179333394e-09
+        },
+        {
+          "kind": "LP",
+          "reference": [
+            1.0420485053785267
+          ],
+          "reference_refined": true,
+          "core": [
+            1.0420485053785267
+          ],
+          "fraction": 0.0
+        },
+        {
+          "kind": "LP",
+          "reference": [
+            1.0522002878699546
+          ],
+          "reference_refined": true,
+          "core": [
+            1.0522002878699548
+          ],
+          "fraction": 2.1102883879126503e-10
+        }
+      ],
+      "listed_reference": [],
+      "listed_core": [],
+      "independent": {
+        "reference": [],
+        "core": []
+      }
+    },
+    {
+      "case": "edelstein",
+      "result": "pass",
+      "why": "",
+      "reference_counts": {
+        "LP": 1
+      },
+      "core_counts": {
+        "LP": 1
+      },
+      "worst_fraction": 1.1661782650662644e-06,
+      "pairs": [
+        {
+          "kind": "LP",
+          "reference": [
+            0.8121540583383939
+          ],
+          "reference_refined": true,
+          "core": [
+            0.8121540583372278
+          ],
+          "fraction": 1.1661782650662644e-06
+        }
+      ],
+      "listed_reference": [],
+      "listed_core": [],
+      "independent": {
+        "reference": [],
+        "core": []
+      }
+    },
+    {
+      "case": "cusp",
+      "result": "pass",
+      "why": "",
+      "reference_counts": {
+        "CP": 1
+      },
+      "core_counts": {
+        "CP": 1
+      },
+      "worst_fraction": 5.809207314757224e-09,
+      "pairs": [
+        {
+          "kind": "CP",
+          "reference": [
+            3.632137366630905e-22,
+            -5.8092073147572234e-15
+          ],
+          "reference_refined": false,
+          "core": [
+            1.5438917945115464e-21,
+            -8.271806125530277e-25
+          ],
+          "fraction": 5.809207314757224e-09,
+          "judged_against": [
+            0.0,
+            0.0
+          ],
+          "reference_distance": 5.8092073147572234e-15,
+          "core_distance": 1.5438917945115464e-21
+        }
+      ],
+      "listed_reference": [],
+      "listed_core": [],
+      "independent": {
+        "reference": [
+          {
+            "kind": "CP",
+            "loc": [
+              3.632137366630905e-22,
+              -5.8092073147572234e-15
+            ],
+            "distance": 5.8092073147572234e-15
+          }
+        ],
+        "core": [
+          {
+            "kind": "CP",
+            "loc": [
+              1.5438917945115464e-21,
+              -8.271806125530277e-25
+            ],
+            "distance": 1.5438917945115464e-21
+          }
+        ]
+      }
+    },
+    {
+      "case": "bt",
+      "result": "pass",
+      "why": "",
+      "reference_counts": {
+        "BT": 1
+      },
+      "core_counts": {
+        "BT": 1
+      },
+      "worst_fraction": 2.2002604617380326e-09,
+      "pairs": [
+        {
+          "kind": "BT",
+          "reference": [
+            1.389372310803075e-18,
+            -1.670170548529193e-16
+          ],
+          "reference_refined": true,
+          "core": [
+            3.881934262763696e-32,
+            -2.3672775165909515e-15
+          ],
+          "fraction": 2.2002604617380326e-09
+        }
+      ],
+      "listed_reference": [],
+      "listed_core": [],
+      "independent": {
+        "reference": [
+          {
+            "kind": "BT",
+            "loc": [
+              1.389372310803075e-18,
+              -1.670170548529193e-16
+            ],
+            "distance": 1.670170548529193e-16
+          }
+        ],
+        "core": [
+          {
+            "kind": "BT",
+            "loc": [
+              3.881934262763696e-32,
+              -2.3672775165909515e-15
+            ],
+            "distance": 2.3672775165909515e-15
+          }
+        ]
+      }
+    },
+    {
+      "case": "cat_fold",
+      "result": "fail",
+      "why": "BT: pkt-bif has a point BifurcationKit does not, at [1.417628, 0.971398], 5.735e-07 from a published/closed-form value; numbers of special points differ: BifurcationKit {'BT': 1, 'CP': 1, 'ZH': 1}, pkt-bif {'BT': 2, 'CP': 1}; ZH: pkt-bif has no point to pair with BifurcationKit's",
+      "reference_counts": {
+        "BT": 1,
+        "CP": 1,
+        "ZH": 1
+      },
+      "core_counts": {
+        "BT": 2,
+        "CP": 1
+      },
+      "worst_fraction": 0.32757918964306565,
+      "pairs": [
+        {
+          "kind": "BT",
+          "reference": [
+            1.1611987088217388,
+            0.7223390725222302
+          ],
+          "reference_refined": true,
+          "core": [
+            1.1611987088217377,
+            0.7223390725222227
+          ],
+          "fraction": 7.438494264988549e-09
+        },
+        {
+          "kind": "CP",
+          "reference": [
+            1.006408329678298,
+            0.3559912732086567
+          ],
+          "reference_refined": false,
+          "core": [
+            1.006408329678317,
+            0.3559912732086761
+          ],
+          "fraction": 0.32757918964306565,
+          "judged_against": [
+            1.006408,
+            0.355991
+          ],
+          "reference_distance": 3.275791706688166e-07,
+          "core_distance": 3.275791896430656e-07
+        },
+        {
+          "kind": "ZH",
+          "reference": [
+            -36.18937048698493,
+            -0.24433294085387772
+          ],
+          "core": null,
+          "fraction": null
+        }
+      ],
+      "listed_reference": [],
+      "listed_core": [],
+      "independent": {
+        "reference": [
+          {
+            "kind": "CP",
+            "loc": [
+              1.006408329678298,
+              0.3559912732086567
+            ],
+            "distance": 3.275791706688166e-07
+          },
+          {
+            "kind": "BT",
+            "loc": [
+              1.1611987088217388,
+              0.7223390725222302
+            ],
+            "distance": 9.274777698076164e-07
+          }
+        ],
+        "core": [
+          {
+            "kind": "BT",
+            "loc": [
+              1.1611987088217377,
+              0.7223390725222227
+            ],
+            "distance": 9.274777772461107e-07
+          },
+          {
+            "kind": "CP",
+            "loc": [
+              1.006408329678317,
+              0.3559912732086761
+            ],
+            "distance": 3.275791896430656e-07
+          },
+          {
+            "kind": "BT",
+            "loc": [
+              1.4176276376006423,
+              0.9713975734853026
+            ],
+            "distance": 5.73485302690635e-07
+          }
+        ]
+      }
+    },
+    {
+      "case": "cat_hopf",
+      "result": "not run",
+      "why": "the reference errored: SingularException: matrix is singular; factorization failed. Zero pivot found at index 3"
+    }
+  ]
+}
