@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Invented test document for the core's validator. -->
+<sbml xmlns="http://www.sbml.org/sbml/level2/version4" level="2" version="4">
+  <model id="m">
+    <listOfCompartments><compartment id="c" size="1"/></listOfCompartments>
+    <listOfSpecies><species id="s" compartment="c" initialAmount="1"/></listOfSpecies>
+    <listOfParameters><parameter id="p" value="1" units="dimensionless" constant="false"/><parameter id="k" value="1" units="dimensionless"/></listOfParameters>
+    <listOfRules><assignmentRule variable="p"><math xmlns="http://www.w3.org/1998/Math/MathML"><ci> kl </ci></math></assignmentRule></listOfRules>
+    <listOfReactions><reaction id="r"><listOfReactants><speciesReference species="s"/></listOfReactants><kineticLaw><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><times/><ci> kl </ci><ci> s </ci></apply></math><listOfParameters><parameter id="kl" value="1"/></listOfParameters></kineticLaw></reaction></listOfReactions>
+  </model>
+</sbml>

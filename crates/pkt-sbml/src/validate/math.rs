@@ -2,18 +2,24 @@
 //! libSBML's rules see: a `<logbase>` or `<degree>` is a child where it stands; `<log/>` or `<root/>` with one
 //! argument gets the base 10 or the degree 2, with units `dimensionless`, as its first child; a unary `<minus/>` is a
 //! minus with one child; an n-ary `<plus/>` or `<times/>` is binary nodes nested to the left; `<infinity/>` and
-//! `<notanumber/>` are reals), and the MathML consistency rules (102xx) on it.
+//! `<notanumber/>` are reals), and the MathML consistency rules (102xx) on it ([`check`], in `math_rules.rs`).
 
 use roxmltree::Node;
 
 use super::doc::{Doc, N};
+
+#[path = "math_rules.rs"]
+mod rules;
+pub use rules::{check, check_packages};
 use super::Log;
 
 pub const MATHML: &str = "http://www.w3.org/1998/Math/MathML";
 const SYMBOLS: &str = "http://www.sbml.org/sbml/symbols/";
 
-/// The rules of this module.
-pub const RULES: &[u32] = &[];
+/// The rules of this module (libSBML's MathML consistency validator; 10220 is raised while reading).
+pub const RULES: &[u32] = &[
+    10208, 10209, 10210, 10211, 10212, 10213, 10214, 10215, 10216, 10217, 10218, 10219, 10221, 10222, 10223, 10224, 10225,
+];
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Ty {
@@ -243,6 +249,25 @@ impl Reader<'_, '_, '_> {
             "apply" => {
                 let mut it = elements(n);
                 let head = it.next()?;
+                // `<apply><apply>...</apply> args</apply>`: libSBML reads the inner apply into the node and adds the
+                // outer arguments to it (an n-ary plus or times again nested to the left)
+                if head.tag_name().name() == "apply" {
+                    let mut x = self.node(head)?;
+                    for c in it {
+                        let k = match c.tag_name().name() {
+                            "degree" | "logbase" => elements(c).next().and_then(|e| self.node(e)),
+                            _ => self.node(c),
+                        };
+                        let Some(k) = k else { continue };
+                        if matches!(x.ty, Ty::Op("plus" | "times")) && x.kids.len() == 2 {
+                            let mut up = Node2::new(x.ty.clone(), x.pos);
+                            up.kids = std::mem::take(&mut x.kids);
+                            x.kids.push(up);
+                        }
+                        x.kids.push(k);
+                    }
+                    return Some(x);
+                }
                 // a `<degree>` or `<logbase>` is a child in its place (libSBML reads it so)
                 let mut kids = vec![];
                 for c in it {
@@ -343,5 +368,3 @@ impl Reader<'_, '_, '_> {
     }
 }
 
-/// The MathML consistency checks (none yet).
-pub fn check(_d: &Doc, _log: &mut Log) {}
