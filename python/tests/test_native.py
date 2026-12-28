@@ -210,7 +210,9 @@ def test_simulate_gives_the_predictions_behind_the_residuals(decay, decay_doc):
     for row, m in enumerate(decay_doc["measurements"]):
         i = at[m["time"]]
         y = m["value"]
-        r = (y - v[i, 0]) / 0.05 if m["observable"] == "oa" else (math.log(y) - math.log(v[i, 1])) / 0.1
+        # the core's ln is libm's, which can differ from the platform's (``math.log``) by an ulp
+        ln_y, ln_v = _core.libm_to_scale([y, v[i, 1]], ["log", "log"])
+        r = (y - v[i, 0]) / 0.05 if m["observable"] == "oa" else (ln_y - ln_v) / 0.1
         assert float(r).hex() == float(res[row]).hex(), row
     k1, s0 = math.exp(x[0]), 10.0 ** x[2]
     assert v[0, 2] == s0  # A(0) = s0, the initial assignment
