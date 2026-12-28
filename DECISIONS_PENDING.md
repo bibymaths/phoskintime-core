@@ -27,3 +27,14 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
   rows' outputs (proved from the tapes) or the FD successive changes show noise only. This is a new pass condition,
   so it waits for the owner. Until then N2/E3/N6 stay not run; check 1 is recorded by its rule (one FD-noise column on
   dirichlet_tf_weights = fail), bands are judged as written.
+- 2026-12-28 SBML writer validation (X1/X3): with the writer now validating its output (X3: refuse on any error),
+  79 model-target pairs that were written before are refused for unit errors (10541 at L1v1, L1v2, L2v1-v3; 10532 at
+  L1v2; libSBML reports them as errors too). sbml_writer_levels is recorded as fail. Options: keep refusing (current),
+  have the writer emit units, or exempt unit rules. Waits for the owner (changes a pass condition).
+- 2026-12-28 fbc to cobra: the owner chose "match libSBML", but the branch departs where libSBML loses data or writes
+  invalid output (keeps fbc v2 bounds, integer v3 charges; adds to notes; refuses comp/layout by name; converts v3
+  content). So 4 equal / 373 differing. Either make it match libSBML literally, or accept these departures. Waits for
+  the owner.
+- 2026-12-28 B3 part n: two_site_groups has 1 of 101 samples at 1.22 of the bound against sbmlsim Scan at rtol 1e-10;
+  the core moves 0.011 of the bound between 1e-10 and 1e-12, so the gap looks to be on the reference side. Recorded as
+  fail; a tighter reference tolerance would be a protocol change, so it waits for the owner.
