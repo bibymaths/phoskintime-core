@@ -18,8 +18,8 @@
    "conversions": 379,
    "documents": 379,
    "verdicts": {
-    "known departure": 346,
-    "differing": 27,
+    "known departure": 369,
+    "differing": 4,
     "equal": 4,
     "not run": 2
    },
@@ -27,16 +27,15 @@
     "canonical XML": 4
    },
    "differing_by_cause": {
-    "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)": 20,
-    "canonical XML differs": 3,
-    "the source breaks fbc rules; libSBML's reader drops what its package plugins cannot store, the core keeps the source's content": 3,
-    "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [1016, 10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)": 1
+    "canonical XML differs": 2,
+    "the source breaks fbc rules; libSBML's reader drops what its package plugins cannot store, the core keeps the source's content": 2
    },
    "known_departures_by_name": {
-    "fbc version 2 bounds kept": 210,
+    "fbc version 2 bounds kept": 212,
     "fbc version 3 content converted (integer charges)": 60,
     "FLUX_VALUE without units, species notes added to": 51,
-    "comp or layout refused by name": 25
+    "comp or layout refused by name": 25,
+    "core refuses where libSBML's output is invalid": 21
    },
    "refused_both_same_class": 0,
    "refused_both_by_class": {},
@@ -323,6 +322,10 @@
     "departure": "fbc version 2 bounds kept"
    },
    {
+    "doc": "libsbml-fbc:extension/test/test-data/fbc_example2_v3",
+    "departure": "core refuses where libSBML's output is invalid"
+   },
+   {
     "doc": "libsbml-fbc:extension/test/test-data/fbc_examplev3",
     "departure": "fbc version 3 content converted (integer charges)"
    },
@@ -365,6 +368,10 @@
    {
     "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020103-pass-00-03",
     "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020201-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
    },
    {
     "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020201-fail-01-02",
@@ -419,6 +426,10 @@
     "departure": "fbc version 2 bounds kept"
    },
    {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020206-fail-01-05",
+    "departure": "core refuses where libSBML's output is invalid"
+   },
+   {
     "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020207-fail-01-01-2020208",
     "departure": "fbc version 2 bounds kept"
    },
@@ -457,6 +468,18 @@
    {
     "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020210-fail-01-02",
     "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020213-pass-00-01",
+    "departure": "core refuses where libSBML's output is invalid"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020214-fail-01-01",
+    "departure": "core refuses where libSBML's output is invalid"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020214-pass-00-01",
+    "departure": "core refuses where libSBML's output is invalid"
    },
    {
     "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020301-fail-01-01",
@@ -568,6 +591,10 @@
    },
    {
     "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020401-fail-01-01",
+    "departure": "fbc version 2 bounds kept"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020401-pass-00-01",
     "departure": "fbc version 2 bounds kept"
    },
    {
@@ -1219,8 +1246,72 @@
     "departure": "fbc version 2 bounds kept"
    },
    {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021301-pass-00-01",
+    "departure": "core refuses where libSBML's output is invalid"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021302-pass-00-01",
+    "departure": "core refuses where libSBML's output is invalid"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021303-fail-01-01",
+    "departure": "core refuses where libSBML's output is invalid"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021303-fail-01-02",
+    "departure": "core refuses where libSBML's output is invalid"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021303-pass-00-01",
+    "departure": "core refuses where libSBML's output is invalid"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021305-fail-01-01",
+    "departure": "core refuses where libSBML's output is invalid"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021305-pass-00-01",
+    "departure": "core refuses where libSBML's output is invalid"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021305-pass-00-02",
+    "departure": "core refuses where libSBML's output is invalid"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021306-fail-01-01",
+    "departure": "core refuses where libSBML's output is invalid"
+   },
+   {
     "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021306-pass-00-01",
     "departure": "fbc version 3 content converted (integer charges)"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021401-pass-00-01",
+    "departure": "core refuses where libSBML's output is invalid"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021403-fail-01-01",
+    "departure": "core refuses where libSBML's output is invalid"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021403-fail-01-02",
+    "departure": "core refuses where libSBML's output is invalid"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021405-fail-01-01",
+    "departure": "core refuses where libSBML's output is invalid"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021406-fail-01-01",
+    "departure": "core refuses where libSBML's output is invalid"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021408-pass-00-01",
+    "departure": "core refuses where libSBML's output is invalid"
+   },
+   {
+    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021409-fail-01-01",
+    "departure": "core refuses where libSBML's output is invalid"
    },
    {
     "doc": "libsbml-fbc:validator/test/test-data/identifier-constraints/2010301-fail-01-01",
@@ -1449,104 +1540,12 @@
     "cause": "canonical XML differs"
    },
    {
-    "doc": "libsbml-fbc:extension/test/test-data/fbc_example2_v3",
-    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [1016, 10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
-   },
-   {
-    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020201-fail-01-01",
-    "cause": "the source breaks fbc rules; libSBML's reader drops what its package plugins cannot store, the core keeps the source's content"
-   },
-   {
-    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020206-fail-01-05",
-    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
-   },
-   {
-    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020213-pass-00-01",
-    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
-   },
-   {
-    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020214-fail-01-01",
-    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
-   },
-   {
-    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020214-pass-00-01",
-    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
-   },
-   {
-    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020401-pass-00-01",
-    "cause": "canonical XML differs"
-   },
-   {
     "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2020903-fail-01-01",
     "cause": "the source breaks fbc rules; libSBML's reader drops what its package plugins cannot store, the core keeps the source's content"
    },
    {
     "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021203-fail-01-01",
     "cause": "the source breaks fbc rules; libSBML's reader drops what its package plugins cannot store, the core keeps the source's content"
-   },
-   {
-    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021301-pass-00-01",
-    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
-   },
-   {
-    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021302-pass-00-01",
-    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
-   },
-   {
-    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021303-fail-01-01",
-    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
-   },
-   {
-    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021303-fail-01-02",
-    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
-   },
-   {
-    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021303-pass-00-01",
-    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
-   },
-   {
-    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021305-fail-01-01",
-    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
-   },
-   {
-    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021305-pass-00-01",
-    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
-   },
-   {
-    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021305-pass-00-02",
-    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
-   },
-   {
-    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021306-fail-01-01",
-    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
-   },
-   {
-    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021401-pass-00-01",
-    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
-   },
-   {
-    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021403-fail-01-01",
-    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
-   },
-   {
-    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021403-fail-01-02",
-    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
-   },
-   {
-    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021405-fail-01-01",
-    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
-   },
-   {
-    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021406-fail-01-01",
-    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
-   },
-   {
-    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021408-pass-00-01",
-    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
-   },
-   {
-    "doc": "libsbml-fbc:validator/test/test-data/general-constraints/2021409-fail-01-01",
-    "cause": "differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid document (errors [10103] its source lacks); the core refuses it (reproducers: Test Suite 01419 l3v1 for species reference ids, a rule's variable once its reaction is gone)"
    },
    {
     "doc": "libsbml-comp:util/test/test-data/test_external_flat_strip/external_with_fbc",

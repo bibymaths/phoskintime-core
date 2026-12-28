@@ -423,7 +423,10 @@ pub fn fbc_to_cobra(s: &mut Sbml, text: &str, p: &Properties, dropped: &mut Vec<
                 continue;
             }
         };
-        if (lower && e.0.replace(v).is_some()) || (upper && e.1.replace(v).is_some()) {
+        // both sides are set before judging: `||` would leave the upper bound of an `equal` unset
+        let earlier_lower = lower && e.0.replace(v).is_some();
+        let earlier_upper = upper && e.1.replace(v).is_some();
+        if earlier_lower || earlier_upper {
             dropped.push(format!("an earlier flux bound of one side of reaction '{r}'"));
         }
     }
