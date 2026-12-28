@@ -1,4 +1,4 @@
-"""Gate B8 (proposal docs/B8_ACCEPTANCE_PROPOSAL.md; not yet in ACCEPTANCE.md): ``phoskintime_core.gsa``.
+"""Gate B8 (ACCEPTANCE.md, "B8 global sensitivity"): ``phoskintime_core.gsa``.
 
 Parts, per G1 default-start job (read in place): ``e1`` designs and estimators give the same bits at a seed, also in
 another process; ``e2`` the Morris design through ``Model.scan`` gives the same bits for lanes and threads 1/2/4/8;
@@ -350,7 +350,7 @@ def main() -> int:
     out_path = Path(a.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     ref = reference_metric(Path(a.phoskintime)) if a.phoskintime else None
-    rec = {"gate": "B8 global sensitivity", "proposal": "docs/B8_ACCEPTANCE_PROPOSAL.md", "seed": SEED,
+    rec = {"gate": "B8 global sensitivity", "protocol": "ACCEPTANCE.md, B8 global sensitivity", "seed": SEED,
            "core_module_sha256": hashlib.sha256(Path(_core.__file__).read_bytes()).hexdigest(),
            "jit": _core.jit_enabled(), "parts": {"e1": {"all": part_e1()}}}
     for path in paths:

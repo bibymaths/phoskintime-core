@@ -9,8 +9,8 @@ its case's; the draw columns are the constants whose value differs between the s
 - ``g5``: G5's batch-composition protocol through the scan: 4 lanes in G1's order, 4 reversed, 2 and 8 in one
   shuffled order (seed 20261225); ``per_lane`` bitwise against the set alone (pass/fail), ``shared`` recorded at
   G1's rule (count over the bound, worst fraction);
-- ``n``: against sbmlsim's ``Scan`` (the reference environment's sbmlsim, PhosKinTime's) on the export's SBML, both
-  at PhosKinTime's ``sim.run.TOLERANCES`` (rtol 1e-10, atol 1e-12), the job's state selections on its times:
+- ``n``: against sbmlsim's ``Scan`` (the reference environment's sbmlsim, PhosKinTime's) on the export's SBML, the
+  core at PhosKinTime's ``sim.run.TOLERANCES`` (rtol 1e-10, atol 1e-12), the reference at rtol 1e-12, the job's state selections on its times:
   (a) a common timed change (the first plain constant takes 2x its model value at the output time nearest a third
   of the span) and the draws as ``Dimension(values=...)``, the changed constant left out of the draw columns on
   both sides (owner decision 2026-12-28: sbmlsim's values replace a target's timed change too); (b) (a) plus a per-sample change (the same constant takes
@@ -211,6 +211,10 @@ def part_g5(job: Job) -> dict:
 
 # ---------------------------------------------------------------------------------------------------------------- N
 
+#: the reference of part n (ACCEPTANCE.md, owner 2026-12-28); the core stays at REF_TOLERANCES
+N_REF_TOLERANCES = {"relative_tolerance": 1e-12, "absolute_tolerance": 1e-12}
+
+
 def sbmlsim_scan(job: Job, states: list, variant: str):
     """sbmlsim's values ``(n, T, S)`` and per point whether it failed."""
     from sbmlsim.simulation import Change, Dimension, Scan, Simulation
@@ -221,7 +225,7 @@ def sbmlsim_scan(job: Job, states: list, variant: str):
     common = job.common()
     own = job.own()
     sim = Simulator(n_workers=8)
-    sim.set_integrator_settings(**REF_TOLERANCES)
+    sim.set_integrator_settings(**N_REF_TOLERANCES)
     model = str(job.dir / "draws" / "start" / "model.xml")
     # the constants that are no draw column keep the model's values: none is set (sbmlsim's preinit value of a
     # constant would replace its initial assignment, the core's constants never do)
@@ -356,7 +360,8 @@ def main() -> int:
                 "tolerance": {"e_and_g5_per_lane": "bitwise", "g5_shared_g1_rule": {"rel_of_max": TOL_REL,
                                                                                      "abs": TOL_ABS_G1},
                               "n_g1_rule": {"rel_of_max": TOL_REL, "abs": TOL_ABS_N}},
-                "reference_n": {"engine": "sbmlsim Scan (reference environment)", "rtol": 1e-10, "atol": 1e-12},
+                "reference_n": {"engine": "sbmlsim Scan (reference environment)", "rtol": N_REF_TOLERANCES["relative_tolerance"],
+                                "atol": N_REF_TOLERANCES["absolute_tolerance"], "core_rtol": 1e-10},
                 "core_module_sha256": hashlib.sha256(Path(_core.__file__).read_bytes()).hexdigest(),
                 "jit": _core.jit_enabled()})
     rec["superseded"] = ("2026-12-28 one-model trial of part n (dirichlet_tf_weights, before the owner decision: the "
