@@ -27,9 +27,8 @@ pub(crate) fn range_of(cols: &[Vec<(usize, f64)>], comp: &[usize]) -> (Vec<f64>,
             at[i * m + j] += v;
         }
     }
-    let norm2: f64 = dot(&at, &at);
     let mut v = vec![0.0; n * n];
-    if !jacobi_svd(m, n, &mut at, &mut v, (n as f64 * f64::EPSILON).powi(2) * norm2, dot, rot) {
+    if !jacobi_svd(m, n, &mut at, &mut v, dot, rot) {
         return (identity(n), n, vec![]);
     }
     let sv: Vec<f64> = at.chunks_exact(m).map(|c| dot(c, c).sqrt()).collect();

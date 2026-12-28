@@ -1,6 +1,6 @@
-//! The AVX2 kernels against the portable ones, bit for bit: the build's portable kernels (`FUSED = false`, a multiply
-//! and an add, as the AVX2 kernels do). On a CPU without AVX2 the dispatching kernels are the portable ones. Also the
-//! portable kernels with fused multiply-adds, within a few roundings.
+//! The AVX2 + FMA kernels against the portable ones: bit for bit against the portable kernels with fused
+//! multiply-adds (`FUSED = true`, the ones the build uses where the CPU has no AVX2 + FMA, wasm32 included), and
+//! within a few roundings of the unfused ones (`FUSED = false`).
 
 use pkt_trf::kernels::{self, portable};
 
@@ -26,13 +26,13 @@ fn bits(v: &[f64]) -> Vec<u64> {
 }
 
 #[test]
-fn simd_equals_portable_bit_for_bit() {
+fn simd_equals_fused_portable_bit_for_bit() {
     println!("kernels: {}", kernels::isa_name());
     let mut r = Rng(1);
     for len in (0..40).chain([63, 64, 65, 127, 271, 332, 1001]) {
         let (a, b) = (r.vec(len), r.vec(len));
         let d = kernels::dot(&a, &b);
-        let dp = portable::dot::<false>(&a, &b);
+        let dp = portable::dot::<true>(&a, &b);
         assert_eq!(d.to_bits(), dp.to_bits(), "dot len {len}");
 
         let c: Vec<Vec<f64>> = (0..4).map(|_| r.vec(len + 3)).collect();
@@ -45,7 +45,7 @@ fn simd_equals_portable_bit_for_bit() {
         let mut y1 = b.clone();
         let mut y2 = b.clone();
         kernels::axpy(alpha, &a, &mut y1);
-        portable::axpy::<false>(alpha, &a, &mut y2);
+        portable::axpy::<true>(alpha, &a, &mut y2);
         assert_eq!(bits(&y1), bits(&y2), "axpy len {len}");
 
         let al = [r.next(), r.next(), r.next(), r.next()];
@@ -63,7 +63,7 @@ fn simd_equals_portable_bit_for_bit() {
         let (cs, sn) = (0.6, 0.8);
         let (mut x1, mut z1, mut x2, mut z2) = (a.clone(), b.clone(), a.clone(), b.clone());
         kernels::rot(cs, sn, &mut x1, &mut z1);
-        portable::rot::<false>(cs, sn, &mut x2, &mut z2);
+        portable::rot::<true>(cs, sn, &mut x2, &mut z2);
         assert_eq!((bits(&x1), bits(&z1)), (bits(&x2), bits(&z2)), "rot len {len}");
     }
 }

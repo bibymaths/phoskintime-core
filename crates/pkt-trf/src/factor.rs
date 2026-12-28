@@ -487,10 +487,7 @@ impl AugFactor {
             }
         }
         let (ua, vv) = (&mut self.ua[..kk * cols], &mut self.vv[..cols * cols]);
-        // a column of rounding noise (a dependent direction) is not rotated: without an FMA such columns can keep the
-        // sweeps from converging
-        let floor = (cols as f64 * f64::EPSILON * kernels::nrm2(ua)).powi(2);
-        if !jacobi_svd(kk, cols, ua, vv, floor, kernels::dot, kernels::rot) {
+        if !jacobi_svd(kk, cols, ua, vv, kernels::dot, kernels::rot) {
             return Err(FactorError::NoConvergence);
         }
         for j in 0..cols {

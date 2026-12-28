@@ -1,5 +1,5 @@
 //! The batched one-sided Jacobi SVD ([`pkt_trf::jacobi`]): a matrix's result is bit for bit the same alone and in any
-//! lane of a batch with other matrices (larger, needing more sweeps); the AVX2 kernel equals the portable one
+//! lane of a batch with other matrices (larger, needing more sweeps); the AVX2 + FMA kernel equals the portable one
 //! with fused multiply-adds bit for bit (on a CPU without them the dispatching kernel is the portable one); the
 //! build's portable kernel is close; and the decomposition is accurate (reconstruction, orthogonality, singular
 //! values against faer's SVD).
@@ -70,7 +70,7 @@ fn batched_equals_alone_bit_for_bit() {
 }
 
 #[test]
-fn simd_equals_portable_bit_for_bit() {
+fn simd_equals_fused_portable_bit_for_bit() {
     println!("kernels: {}", pkt_trf::kernels::isa_name());
     let mut r = Rng(5);
     for case in 0..200 {
@@ -78,7 +78,7 @@ fn simd_equals_portable_bit_for_bit() {
             (0..LANES).map(|l| matrix(&mut r, 1 + (case + 5 * l) % 16, l % 2 == 0, (case % 5) as f64 * 3.0, false)).collect();
         let refs: Vec<&[f64]> = mats.iter().map(|m| &m[..]).collect();
         let a = svd_batch(&refs, None);
-        let p = svd_batch(&refs, Some(false));
+        let p = svd_batch(&refs, Some(true));
         for l in 0..LANES {
             assert_eq!(bits(&a[l]), bits(&p[l]), "case {case} lane {l}");
         }

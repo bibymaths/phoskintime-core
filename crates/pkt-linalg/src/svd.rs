@@ -22,14 +22,13 @@ pub fn rot(c: f64, s: f64, x: &mut [f64], y: &mut [f64]) {
 /// Rotate the columns of `a` (`rows x cols`, column-major) until they are orthogonal to each other, accumulating the
 /// rotations in `v` (`cols x cols`, column-major, overwritten): on return `a_in = a v^T`, so that the column norms of
 /// `a` are the singular values (in no particular order), its normalised columns the left and the columns of `v` the
-/// right singular vectors. A column whose squared norm is at most `floor` counts as zero and is not rotated. The
-/// entries of `a` must be of a size whose squares neither overflow nor underflow. False: not converged.
+/// right singular vectors. The entries of `a` must be of a size whose squares neither
+/// overflow nor underflow. False: not converged.
 pub fn jacobi_svd(
     rows: usize,
     cols: usize,
     a: &mut [f64],
     v: &mut [f64],
-    floor: f64,
     dot: impl Fn(&[f64], &[f64]) -> f64,
     rot: impl Fn(f64, f64, &mut [f64], &mut [f64]),
 ) -> bool {
@@ -51,7 +50,7 @@ pub fn jacobi_svd(
         for p in 0..cols {
             for q in p + 1..cols {
                 let (al, be) = (norm2[p], norm2[q]);
-                if al <= floor || be <= floor {
+                if al == 0.0 || be == 0.0 {
                     continue;
                 }
                 let (head, tail) = a.split_at_mut(q * rows);
@@ -94,7 +93,7 @@ mod tests {
         }
         let orig = a.clone();
         let mut v = vec![0.0; cols * cols];
-        assert!(jacobi_svd(rows, cols, &mut a, &mut v, 0.0, dot, rot));
+        assert!(jacobi_svd(rows, cols, &mut a, &mut v, dot, rot));
         for i in 0..rows {
             for j in 0..cols {
                 let r: f64 = (0..cols).map(|k| a[k * rows + i] * v[k * cols + j]).sum();

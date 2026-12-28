@@ -2,31 +2,31 @@
 //!
 //! Every kernel has one canonical order of operations, written twice:
 //!
-//! - an AVX2 version (`__m256d`, x86-64, used when `is_x86_feature_detected!` finds it);
-//! - a portable version over `[f64; 4]` that follows the same order.
-//!
-//! Both do every multiply-add as a multiply and an add (two roundings, no FMA), so the two give the same bits on every
-//! target, wasm32 included (owner decision 2026-12-28: fixed-order linear algebra, ACCEPTANCE B9). The portable
-//! `FUSED = true` forms (`f64::mul_add`) are for comparisons only; the build does not use them.
+//! - an AVX2 + FMA version (`__m256d`, x86-64, used when `is_x86_feature_detected!` finds both);
+//! - a portable version over `[f64; 4]` that follows the same order. `FUSED = true` makes it use `f64::mul_add`
+//!   where the AVX2 version uses a fused multiply-add, and it then reproduces the AVX2 kernel bit for bit
+//!   (`tests/kernels.rs` checks this). The build uses `FUSED = true`: an FMA is correctly rounded, so the software
+//!   `fma` of a target without the instruction (wasm32) gives the hardware's bits (owner decision 2026-12-28, the same
+//!   bits on every target, ACCEPTANCE B9). `FUSED = false` is for comparisons only.
 //!
 //! The canonical dot product of `a` and `b` (length `L`, `L4 = 4 * (L / 4)`): four partial sums, the `l`-th over the
-//! elements `i < L4` with `i % 4 == l`, each accumulated in increasing `i` (`acc = a[i] * b[i] + acc`), combined as
-//! `(acc0 + acc1) + (acc2 + acc3)`; then the tail `i >= L4` in order (`s = a[i] * b[i] + s`). The dot of several
+//! elements `i < L4` with `i % 4 == l`, each accumulated in increasing `i` (`acc = fma(a[i], b[i], acc)`), combined as
+//! `(acc0 + acc1) + (acc2 + acc3)`; then the tail `i >= L4` in order (`s = fma(a[i], b[i], s)`). The dot of several
 //! columns at once ([`dot4`]) is four such dot products: its results equal [`dot`]'s.
 
 use std::sync::atomic::{AtomicU8, Ordering};
 
-static ISA: AtomicU8 = AtomicU8::new(0); // 0 unknown, 1 portable, 2 avx2
+static ISA: AtomicU8 = AtomicU8::new(0); // 0 unknown, 1 portable, 2 avx2 + fma
 static FORCE_PORTABLE: AtomicU8 = AtomicU8::new(0);
 
-/// Use the portable kernels even where AVX2 is available (benchmarks and tests).
+/// Use the portable kernels even where AVX2 + FMA is available (benchmarks and tests).
 pub fn force_portable(on: bool) {
     FORCE_PORTABLE.store(on as u8, Ordering::Relaxed);
 }
 
-/// Whether the AVX2 kernels are used: the CPU has AVX2 (detected once) and [`force_portable`] is off.
+/// Whether the AVX2 + FMA kernels are used: the CPU has both (detected once) and [`force_portable`] is off.
 #[inline]
-pub fn has_avx2() -> bool {
+pub fn has_avx2_fma() -> bool {
     if FORCE_PORTABLE.load(Ordering::Relaxed) == 1 {
         return false;
     }
@@ -35,7 +35,7 @@ pub fn has_avx2() -> bool {
         2 => true,
         _ => {
             #[cfg(target_arch = "x86_64")]
-            let v = std::is_x86_feature_detected!("avx2");
+            let v = std::is_x86_feature_detected!("avx2") && std::is_x86_feature_detected!("fma");
             #[cfg(not(target_arch = "x86_64"))]
             let v = false;
             ISA.store(if v { 2 } else { 1 }, Ordering::Relaxed);
@@ -46,8 +46,8 @@ pub fn has_avx2() -> bool {
 
 /// Name of the kernels in use.
 pub fn isa_name() -> &'static str {
-    if has_avx2() {
-        "avx2 (f64x4)"
+    if has_avx2_fma() {
+        "avx2+fma (f64x4)"
     } else {
         "portable"
     }
@@ -145,8 +145,8 @@ mod avx2 {
         _mm_cvtsd_f64(_mm_add_sd(a01, a23))
     }
 
-    /// SAFETY: AVX2 available; `a.len() <= b.len()` not required (the shorter length is used).
-    #[target_feature(enable = "avx2")]
+    /// SAFETY: AVX2 and FMA available; `a.len() <= b.len()` not required (the shorter length is used).
+    #[target_feature(enable = "avx2,fma")]
     pub unsafe fn dot(a: &[f64], b: &[f64]) -> f64 {
         let n = a.len().min(b.len());
         let n4 = n & !3;
@@ -154,19 +154,19 @@ mod avx2 {
         let mut acc = _mm256_setzero_pd();
         let mut i = 0;
         while i < n4 {
-            acc = _mm256_add_pd(_mm256_mul_pd(_mm256_loadu_pd(pa.add(i)), _mm256_loadu_pd(pb.add(i))), acc);
+            acc = _mm256_fmadd_pd(_mm256_loadu_pd(pa.add(i)), _mm256_loadu_pd(pb.add(i)), acc);
             i += 4;
         }
         let mut s = hsum(acc);
         while i < n {
-            s = *pa.add(i) * *pb.add(i) + s;
+            s = (*pa.add(i)).mul_add(*pb.add(i), s);
             i += 1;
         }
         s
     }
 
-    /// SAFETY: AVX2 available; every `c[q]` at least as long as `v`.
-    #[target_feature(enable = "avx2")]
+    /// SAFETY: AVX2 and FMA available; every `c[q]` at least as long as `v`.
+    #[target_feature(enable = "avx2,fma")]
     pub unsafe fn dot4(v: &[f64], c: [&[f64]; 4]) -> [f64; 4] {
         let n = v.len();
         debug_assert!(c.iter().all(|x| x.len() >= n));
@@ -178,26 +178,26 @@ mod avx2 {
         let mut i = 0;
         while i < n4 {
             let x = _mm256_loadu_pd(pv.add(i));
-            a0 = _mm256_add_pd(_mm256_mul_pd(x, _mm256_loadu_pd(p0.add(i))), a0);
-            a1 = _mm256_add_pd(_mm256_mul_pd(x, _mm256_loadu_pd(p1.add(i))), a1);
-            a2 = _mm256_add_pd(_mm256_mul_pd(x, _mm256_loadu_pd(p2.add(i))), a2);
-            a3 = _mm256_add_pd(_mm256_mul_pd(x, _mm256_loadu_pd(p3.add(i))), a3);
+            a0 = _mm256_fmadd_pd(x, _mm256_loadu_pd(p0.add(i)), a0);
+            a1 = _mm256_fmadd_pd(x, _mm256_loadu_pd(p1.add(i)), a1);
+            a2 = _mm256_fmadd_pd(x, _mm256_loadu_pd(p2.add(i)), a2);
+            a3 = _mm256_fmadd_pd(x, _mm256_loadu_pd(p3.add(i)), a3);
             i += 4;
         }
         let mut s = [hsum(a0), hsum(a1), hsum(a2), hsum(a3)];
         while i < n {
             let x = *pv.add(i);
-            s[0] = x * *p0.add(i) + s[0];
-            s[1] = x * *p1.add(i) + s[1];
-            s[2] = x * *p2.add(i) + s[2];
-            s[3] = x * *p3.add(i) + s[3];
+            s[0] = x.mul_add(*p0.add(i), s[0]);
+            s[1] = x.mul_add(*p1.add(i), s[1]);
+            s[2] = x.mul_add(*p2.add(i), s[2]);
+            s[3] = x.mul_add(*p3.add(i), s[3]);
             i += 1;
         }
         s
     }
 
-    /// SAFETY: AVX2 available.
-    #[target_feature(enable = "avx2")]
+    /// SAFETY: AVX2 and FMA available.
+    #[target_feature(enable = "avx2,fma")]
     pub unsafe fn axpy(alpha: f64, x: &[f64], y: &mut [f64]) {
         let n = x.len().min(y.len());
         let n4 = n & !3;
@@ -205,18 +205,18 @@ mod avx2 {
         let a = _mm256_set1_pd(alpha);
         let mut i = 0;
         while i < n4 {
-            let r = _mm256_add_pd(_mm256_mul_pd(a, _mm256_loadu_pd(px.add(i))), _mm256_loadu_pd(py.add(i)));
+            let r = _mm256_fmadd_pd(a, _mm256_loadu_pd(px.add(i)), _mm256_loadu_pd(py.add(i)));
             _mm256_storeu_pd(py.add(i), r);
             i += 4;
         }
         while i < n {
-            *py.add(i) = alpha * *px.add(i) + *py.add(i);
+            *py.add(i) = alpha.mul_add(*px.add(i), *py.add(i));
             i += 1;
         }
     }
 
-    /// SAFETY: AVX2 available; every `c[q]` at least as long as `v`.
-    #[target_feature(enable = "avx2")]
+    /// SAFETY: AVX2 and FMA available; every `c[q]` at least as long as `v`.
+    #[target_feature(enable = "avx2,fma")]
     pub unsafe fn axpy4(alpha: [f64; 4], v: &[f64], c: [&mut [f64]; 4]) {
         let n = v.len();
         debug_assert!(c.iter().all(|x| x.len() >= n));
@@ -229,24 +229,24 @@ mod avx2 {
         let mut i = 0;
         while i < n4 {
             let x = _mm256_loadu_pd(pv.add(i));
-            _mm256_storeu_pd(p0.add(i), _mm256_add_pd(_mm256_mul_pd(b0, x), _mm256_loadu_pd(p0.add(i))));
-            _mm256_storeu_pd(p1.add(i), _mm256_add_pd(_mm256_mul_pd(b1, x), _mm256_loadu_pd(p1.add(i))));
-            _mm256_storeu_pd(p2.add(i), _mm256_add_pd(_mm256_mul_pd(b2, x), _mm256_loadu_pd(p2.add(i))));
-            _mm256_storeu_pd(p3.add(i), _mm256_add_pd(_mm256_mul_pd(b3, x), _mm256_loadu_pd(p3.add(i))));
+            _mm256_storeu_pd(p0.add(i), _mm256_fmadd_pd(b0, x, _mm256_loadu_pd(p0.add(i))));
+            _mm256_storeu_pd(p1.add(i), _mm256_fmadd_pd(b1, x, _mm256_loadu_pd(p1.add(i))));
+            _mm256_storeu_pd(p2.add(i), _mm256_fmadd_pd(b2, x, _mm256_loadu_pd(p2.add(i))));
+            _mm256_storeu_pd(p3.add(i), _mm256_fmadd_pd(b3, x, _mm256_loadu_pd(p3.add(i))));
             i += 4;
         }
         while i < n {
             let x = *pv.add(i);
-            *p0.add(i) = alpha[0] * x + *p0.add(i);
-            *p1.add(i) = alpha[1] * x + *p1.add(i);
-            *p2.add(i) = alpha[2] * x + *p2.add(i);
-            *p3.add(i) = alpha[3] * x + *p3.add(i);
+            *p0.add(i) = alpha[0].mul_add(x, *p0.add(i));
+            *p1.add(i) = alpha[1].mul_add(x, *p1.add(i));
+            *p2.add(i) = alpha[2].mul_add(x, *p2.add(i));
+            *p3.add(i) = alpha[3].mul_add(x, *p3.add(i));
             i += 1;
         }
     }
 
-    /// SAFETY: AVX2 available.
-    #[target_feature(enable = "avx2")]
+    /// SAFETY: AVX2 and FMA available.
+    #[target_feature(enable = "avx2,fma")]
     pub unsafe fn rot(c: f64, s: f64, x: &mut [f64], y: &mut [f64]) {
         let n = x.len().min(y.len());
         let n4 = n & !3;
@@ -257,14 +257,14 @@ mod avx2 {
         while i < n4 {
             let a = _mm256_loadu_pd(px.add(i));
             let b = _mm256_loadu_pd(py.add(i));
-            _mm256_storeu_pd(px.add(i), _mm256_add_pd(_mm256_mul_pd(vc, a), _mm256_mul_pd(vs, b)));
-            _mm256_storeu_pd(py.add(i), _mm256_add_pd(_mm256_mul_pd(vc, b), _mm256_xor_pd(_mm256_mul_pd(vs, a), neg)));
+            _mm256_storeu_pd(px.add(i), _mm256_fmadd_pd(vc, a, _mm256_mul_pd(vs, b)));
+            _mm256_storeu_pd(py.add(i), _mm256_fmadd_pd(vc, b, _mm256_xor_pd(_mm256_mul_pd(vs, a), neg)));
             i += 4;
         }
         while i < n {
             let (a, b) = (*px.add(i), *py.add(i));
-            *px.add(i) = c * a + s * b;
-            *py.add(i) = c * b + -(s * a);
+            *px.add(i) = c.mul_add(a, s * b);
+            *py.add(i) = c.mul_add(b, -(s * a));
             i += 1;
         }
     }
@@ -274,11 +274,11 @@ mod avx2 {
 #[inline]
 pub fn dot(a: &[f64], b: &[f64]) -> f64 {
     #[cfg(target_arch = "x86_64")]
-    if has_avx2() {
-        // SAFETY: AVX2 was detected at run time
+    if has_avx2_fma() {
+        // SAFETY: AVX2 and FMA were detected at run time
         return unsafe { avx2::dot(a, b) };
     }
-    portable::dot::<false>(a, b)
+    portable::dot::<true>(a, b)
 }
 
 /// Four dot products `v · c_q` (each `c_q` at least as long as `v`), equal to four calls of [`dot`].
@@ -286,23 +286,23 @@ pub fn dot(a: &[f64], b: &[f64]) -> f64 {
 pub fn dot4(v: &[f64], c: [&[f64]; 4]) -> [f64; 4] {
     assert!(c.iter().all(|x| x.len() >= v.len()));
     #[cfg(target_arch = "x86_64")]
-    if has_avx2() {
-        // SAFETY: AVX2 was detected at run time; lengths checked above
+    if has_avx2_fma() {
+        // SAFETY: AVX2 and FMA were detected at run time; lengths checked above
         return unsafe { avx2::dot4(v, c) };
     }
-    portable::dot4::<false>(v, [&c[0][..v.len()], &c[1][..v.len()], &c[2][..v.len()], &c[3][..v.len()]])
+    portable::dot4::<true>(v, [&c[0][..v.len()], &c[1][..v.len()], &c[2][..v.len()], &c[3][..v.len()]])
 }
 
 /// `y += alpha x` (the shorter length).
 #[inline]
 pub fn axpy(alpha: f64, x: &[f64], y: &mut [f64]) {
     #[cfg(target_arch = "x86_64")]
-    if has_avx2() {
-        // SAFETY: AVX2 was detected at run time
+    if has_avx2_fma() {
+        // SAFETY: AVX2 and FMA were detected at run time
         unsafe { avx2::axpy(alpha, x, y) };
         return;
     }
-    portable::axpy::<false>(alpha, x, y)
+    portable::axpy::<true>(alpha, x, y)
 }
 
 /// `c_q += alpha_q v` for four columns (each at least as long as `v`), equal to four calls of [`axpy`].
@@ -310,24 +310,24 @@ pub fn axpy(alpha: f64, x: &[f64], y: &mut [f64]) {
 pub fn axpy4(alpha: [f64; 4], v: &[f64], c: [&mut [f64]; 4]) {
     assert!(c.iter().all(|x| x.len() >= v.len()));
     #[cfg(target_arch = "x86_64")]
-    if has_avx2() {
-        // SAFETY: AVX2 was detected at run time; lengths checked above
+    if has_avx2_fma() {
+        // SAFETY: AVX2 and FMA were detected at run time; lengths checked above
         unsafe { avx2::axpy4(alpha, v, c) };
         return;
     }
-    portable::axpy4::<false>(alpha, v, c)
+    portable::axpy4::<true>(alpha, v, c)
 }
 
 /// Plane rotation of two vectors: `(x, y) <- (c x + s y, c y - s x)` (the shorter length).
 #[inline]
 pub fn rot(c: f64, s: f64, x: &mut [f64], y: &mut [f64]) {
     #[cfg(target_arch = "x86_64")]
-    if has_avx2() {
-        // SAFETY: AVX2 was detected at run time
+    if has_avx2_fma() {
+        // SAFETY: AVX2 and FMA were detected at run time
         unsafe { avx2::rot(c, s, x, y) };
         return;
     }
-    portable::rot::<false>(c, s, x, y)
+    portable::rot::<true>(c, s, x, y)
 }
 
 /// `x *= alpha` (one rounding per element in every build).
