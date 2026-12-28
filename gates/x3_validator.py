@@ -32,6 +32,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -47,7 +48,47 @@ PETAB = MAIN / "data/benchmarks/petab-benchmark-problems/problems"
 FIXTURES = ROOT / "crates/pkt-sbml/tests/fixtures/validate"
 CACHE = MAIN / "runs/x3"
 
+LIBSBML_SRC = MAIN / "data/references/libsbml/src/sbml"
 SEVERITY = {0: "info", 1: "warning", 2: "error", 3: "fatal"}
+
+#: ids the reference logs only for what the gate does not judge, or never under their own id
+_PKG = "only for SBML Level 3 package namespaces or elements (documents with a package are not judged)"
+NOT_LOGGED_HERE = {99950: "only when a registered callback interrupts reading (the reference registers none)",
+                   20109: _PKG, 99102: _PKG, 99109: _PKG, 99994: _PKG, 99995: _PKG,
+                   99502: "logged as 10501 (libSBML's SBMLError renames it)",
+                   99503: "logged as 10501 (libSBML's SBMLError renames it)",
+                   99504: "logged as 10501 (libSBML's SBMLError renames it)",
+                   99999: "the upper bound of libSBML's own codes, not a rule"}
+
+
+def never_logged() -> dict[int, str]:
+    """The rule ids libSBML 5.22's reader and checkConsistency never log, with the reason: every id of its error table
+    that no code outside the table, its level/version compatibility checks (checkL*Compatibility), its internal
+    consistency check (checkInternalConsistency), its converters and its packages names (by enum name or number,
+    comments excluded), read from libSBML's sources; and NOT_LOGGED_HERE. A document is judged without them."""
+    names: dict[int, list[str]] = defaultdict(list)
+    for h in ("SBMLError.h", "xml/XMLError.h"):
+        for m in re.finditer(r"^\s*,?\s*([A-Za-z0-9_]+)\s*=\s*(\d+)", (LIBSBML_SRC / h).read_text(), re.M):
+            names[int(m.group(2))].append(m.group(1))
+    skip_dirs = {"conversion", "packages", "test", "compress", "html2md", "maddy", "bindings"}
+    skip_files = {"SBMLError.cpp", "XMLError.cpp", "SBMLError.h", "XMLError.h", "SBMLConvert.cpp",
+                  "common-sbmlerror-codes.h"}
+    words: set[str] = set()
+    for f in LIBSBML_SRC.rglob("*"):
+        rel = f.relative_to(LIBSBML_SRC).parts
+        if (f.suffix not in (".cpp", ".c", ".cxx", ".h") or skip_dirs & set(rel[:-1]) or f.name in skip_files
+                or "ErrorTable" in f.name or "Compatibility" in f.name or "InternalConsistency" in f.name):
+            continue
+        t = re.sub(r"//[^\n]*", "", re.sub(r"/\*.*?\*/", "", f.read_text(errors="replace"), flags=re.S))
+        # SBMLDocument's checkL*Compatibility bodies (up to the next top-level definition)
+        t = re.sub(r"\nSBMLDocument::checkL\w*Compatibility.*?(?=\n\S[^\n]*\n\S+::)", "", t, flags=re.S)
+        words |= set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*|\b\d{4,7}\b", t))
+    table = ROOT / "crates/pkt-sbml/src/validate/table.rs"
+    ids = [int(x) for x in re.findall(r"^\s*\((\d+),", table.read_text(), re.M)]
+    out = {i: "named by no code of libSBML's reader or checkConsistency" for i in ids
+           if str(i) not in words and not any(n in words for n in names.get(i, []))}
+    out.update(NOT_LOGGED_HERE)
+    return out
 
 # Open libSBML 5.22 bugs (sbmlteam/libsbml issues), written here before any run, from the issues' own statements
 # of when they occur (owner decision 2026-12-28, ACCEPTANCE X3): where a document meets an issue's condition and
@@ -324,6 +365,7 @@ def cmd_compare(args) -> int:
     meta = core.pop("__implemented__", {"rules": {}, "applicable": {}})
     implemented: dict[str, set[int]] = {k: set(v) for k, v in meta["rules"].items()}
     applicable: dict[str, set[int]] = {k: set(v) for k, v in meta["applicable"].items()}
+    unlogged = never_logged()
     per_rule = defaultdict(lambda: {"agree_docs": 0, "differ_docs": [], "ref_count": 0, "core_count": 0, "lv": set(),
                                     "known_docs": 0, "bugs": set()})
     verdicts = Counter()
@@ -396,7 +438,7 @@ def cmd_compare(args) -> int:
                 lc = lst.pop(0)
                 position["line_agree" if lc[0] == i[3] else "line_differ"] += 1
                 position["column_agree" if lc[1] == i[4] else "column_differ"] += 1
-        missing = applicable.get(lv, set()) - impl
+        missing = applicable.get(lv, set()) - impl - set(unlogged)
         if diff_ids:
             v = "fail"
             if len(failed_docs) < 200:
@@ -415,7 +457,7 @@ def cmd_compare(args) -> int:
         pr = per_rule.get(i)
         impl_lv = sorted(lv for lv, s in implemented.items() if i in s)
         if not impl_lv:
-            st = "not implemented"
+            st = f"not logged by the reference ({unlogged[i]})" if i in unlogged else "not implemented"
         elif pr and pr["differ_docs"]:
             st = "implemented, differing"
             confirmed = {b["issue"]: b["confirmed"] for b in KNOWN_LIBSBML_BUGS}
@@ -442,6 +484,9 @@ def cmd_compare(args) -> int:
         "rules": dict(Counter(v["status"] for v in status.values())),
         "positions": dict(position),
         "not_run_reasons": dict(not_run_reason),
+        "missing_per_level_version": {lv: sorted(applicable[lv] - implemented.get(lv, set()) - set(unlogged))
+                                      for lv in sorted(applicable)},
+        "not_logged_by_reference": {str(i): r for i, r in sorted(unlogged.items())},
     }
     out = {"reference": "libSBML 5.22 readSBMLFromString + checkConsistency, all eight categories",
            "categories": CATEGORIES, "summary": summary, "failed_documents": failed_docs,
