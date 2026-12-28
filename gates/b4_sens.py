@@ -45,6 +45,8 @@ BAND_REL = 1e-6
 FLOOR = 1e-12
 N_ROW_STATES = 5
 LIMITED = {"methylation_chain": 8}
+#: design rows: "as_written" (the first 5 state selections) or "positive_t0" (the owner's amendment of 2026-12-28)
+ROWS = {"mode": "positive_t0"}
 SCORE_STEP = 1e-4  # PhosKinTime's JACOBIAN_STEP
 RR_TOL = {"rtol": 1e-12, "atol": 1e-14}  # PhosKinTime's JACOBIAN_TOLERANCES
 
@@ -62,7 +64,12 @@ def load(job_path: Path):
     tc = times[7]
     change = [(tc, {params[0]: 2.0 * consts[params[0]], params[1]: 0.5 * consts[params[1]]})]
     states = set(model.state_ids)
-    row_out = [s for s in sel if s in states][:N_ROW_STATES]
+    cand = [s for s in sel if s in states]
+    if ROWS["mode"] == "positive_t0":
+        # amendment (owner, 2026-12-28): the first states positive at t = 0 in the start set (fold change defined)
+        y_t0 = model.simulate([0.0], constants=consts, selections=cand)[0] if cand else []
+        cand = [s for s, v in zip(cand, y_t0) if v > 0.0]
+    row_out = cand[:N_ROW_STATES]
     rows = [(s, t) for s in row_out for t in times if t > 0.0]
     return job, model, cases, consts, params, times, sel, change, rows
 
@@ -139,7 +146,7 @@ def row_values(y: np.ndarray, times, outs, rows):
 
 # --------------------------------------------------------------------------------------------- n and values
 
-def n_mechanism(job_path: Path) -> tuple:
+def n_mechanism(job_path: Path, trajectory: bool = True) -> tuple:
     name = job_path.parent.name
     _, model, _, consts, params, times, sel, change, rows = load(job_path)
     out = {}
@@ -148,19 +155,20 @@ def n_mechanism(job_path: Path) -> tuple:
     row_outs = list(dict.fromkeys(o for o, _ in rows))
     for label, ch in (("no_change", []), ("change", change)):
         # 1: trajectory columns
-        y, jac = model.sensitivities(times, params, selections=sel, constants=consts, changes=ch, **CORE)
-        ref = model.simulate(times, constants=consts, changes=ch, selections=sel, **CORE)
-        vals["sens_cases"] += 1
-        vals["sens_same_bits"] += int(y.tobytes() == ref.tobytes())
-        w = Worst()
-        for k, p in enumerate(params):
-            def f(v, p=p):
-                c = dict(consts)
-                c[p] = v
-                return model.simulate(times, constants=c, changes=ch, selections=sel, **FD_TOL)
-            fd, status = converged_column(f, consts[p], log=False)
-            column_check(w, jac[:, :, k], fd, status)
-        out[f"trajectory_{label}"] = w
+        if trajectory:
+            y, jac = model.sensitivities(times, params, selections=sel, constants=consts, changes=ch, **CORE)
+            ref = model.simulate(times, constants=consts, changes=ch, selections=sel, **CORE)
+            vals["sens_cases"] += 1
+            vals["sens_same_bits"] += int(y.tobytes() == ref.tobytes())
+            w = Worst()
+            for k, p in enumerate(params):
+                def f(v, p=p):
+                    c = dict(consts)
+                    c[p] = v
+                    return model.simulate(times, constants=c, changes=ch, selections=sel, **FD_TOL)
+                fd, status = converged_column(f, consts[p], log=False)
+                column_check(w, jac[:, :, k], fd, status)
+            out[f"trajectory_{label}"] = w
         # 2: design-row columns
         v, jr = model.design_rows(rows, params, constants=consts, changes=ch, fold_change=0.0, log_values=True,
                                   floor=FLOOR, log_parameters=True, **CORE)
@@ -185,13 +193,13 @@ def n_mechanism(job_path: Path) -> tuple:
     return name, out, vals, len(params)
 
 
-def n_part(g1: Path, jobs: int) -> tuple:
+def n_part(g1: Path, jobs: int, trajectory: bool = True) -> tuple:
     rec, total = {"mechanisms": {}}, {}
     values = {"sens_cases": 0, "sens_same_bits": 0, "rows_cases": 0, "rows_within": 0, "rows_worst_rel": 0.0}
     # the biggest first (the 1060-state mechanism dominates)
     paths = sorted(g1.glob("*/job.json"), key=lambda p: (p.parent.name not in LIMITED, p.parent.name))
     with ThreadPoolExecutor(max_workers=jobs) as pool:
-        for name, out, vals, npar in pool.map(n_mechanism, paths):
+        for name, out, vals, npar in pool.map(lambda p: n_mechanism(p, trajectory), paths):
             rec["mechanisms"][name] = {"parameters": npar, **{k: w.record() for k, w in out.items()}}
             for k, w in out.items():
                 total.setdefault(k, Worst()).merge(w)
@@ -359,8 +367,10 @@ def main() -> None:
     ap.add_argument("--g1", type=Path, required=True)
     ap.add_argument("--parts", default="n,bands,scores")
     ap.add_argument("--jobs", type=int, default=8)
+    ap.add_argument("--rows", choices=("positive_t0", "as_written"), default="positive_t0")
     ap.add_argument("--out", type=Path, default=ROOT / "gates" / "results" / "b4_sens.json")
     a = ap.parse_args()
+    ROWS["mode"] = a.rows
     rec = json.loads(a.out.read_text()) if a.out.is_file() else {}
     rec.update({
         "gate": "B4 trajectory sensitivities, bands, design rows",
@@ -370,6 +380,7 @@ def main() -> None:
                       "values_rel": VALUE_REL, "bands_rel": BAND_REL, "scores": "max(2 |S_h - S_h/2| score, 1e-6 rel); amendment 2026-12-28: parameters the rows depend on, singular values above rank_tol sigma_1, log_det_F and sd_ln at full rank only (else -inf / inf)"},
         "core_settings": CORE, "fd_settings": {k: v for k, v in FD_TOL.items() if k != "max_steps"},
         "score_reference": {"engine": "libroadrunner", **RR_TOL, "step_ln": SCORE_STEP},
+        "design_rows": a.rows,
         "limited_parameters": {"methylation_chain": LIMITED["methylation_chain"]},
     })
     cmd = rec.setdefault("command", [])
@@ -377,6 +388,9 @@ def main() -> None:
         t = time.time()
         if part == "n":
             rec["n"], rec["values"] = n_part(a.g1, a.jobs)
+        elif part == "design":
+            # the design-row columns and values alone (check 2, the rows of check 3), e.g. after a change of the rows
+            rec["design"], rec["values_design"] = n_part(a.g1, a.jobs, trajectory=False)
         elif part == "bands":
             rec["bands"] = bands_part(a.g1, a.jobs)
         elif part == "scores":
@@ -384,7 +398,7 @@ def main() -> None:
         else:
             raise SystemExit(f"unknown part {part}")
         rec.setdefault("wall_s", {})[part] = round(time.time() - t, 1)
-        line = f"python -I gates/b4_sens.py --g1 <runs/g1_12_def> --parts {part} --jobs {a.jobs}"
+        line = f"python -I gates/b4_sens.py --g1 <runs/g1_12_def> --parts {part} --jobs {a.jobs} --rows {a.rows}"
         if line not in cmd:
             cmd.append(line)
         a.out.write_text(json.dumps(rec, indent=1) + "\n")
