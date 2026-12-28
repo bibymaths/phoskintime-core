@@ -612,3 +612,17 @@ fn strip_package_fbc_v1_removes_its_gene_associations() {
     let out = ok(&fbc1(), "stripPackage", r#"{"stripPackage":"true","package":"fbc"}"#);
     assert!(!out.contains("fbc") && !out.contains("geneAssociation") && !out.contains("<annotation"), "{out}");
 }
+
+#[test]
+fn expanded_initial_assignment_of_a_zero_dimensional_species_is_its_amount() {
+    let body = format!(
+        r#"<listOfCompartments><compartment id="z" spatialDimensions="0"/></listOfCompartments>
+<listOfSpecies><species id="S" compartment="z" initialAmount="1"/></listOfSpecies>
+<listOfInitialAssignments><initialAssignment symbol="S">{}</initialAssignment></listOfInitialAssignments>"#,
+        math("<cn>2.5</cn>")
+    );
+    let text = units_doc("http://www.sbml.org/sbml/level2/version4", 2, 4, "", &body);
+    let out = ok(&text, "expandInitialAssignments", "");
+    // libSBML writes initialConcentration="2.5", which a zero-dimensional compartment's species cannot have (20604)
+    assert!(out.contains(r#"<species id="S" compartment="z" initialAmount="2.5"/>"#), "{out}");
+}

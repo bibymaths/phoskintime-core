@@ -302,6 +302,16 @@ fn initial_values(s: &Sbml, model: &Element) -> Initial {
 fn set_initial(s: &mut Sbml, symbol: &str, value: f64) -> bool {
     let ns = s.core.clone();
     let text = math::shortest(value);
+    let level = s.level;
+    // a species of a zero-dimensional compartment denotes its amount (it has no concentration, 20604); libSBML
+    // writes an initial concentration there
+    let zero_dimensional = s.model().is_some_and(|m| {
+        let compartment = items(m, &ns, "listOfSpecies", "species").into_iter().find(|e| e.attr("id") == Some(symbol)).and_then(|e| e.attr("compartment"));
+        items(m, &ns, "listOfCompartments", "compartment").into_iter().find(|c| c.attr("id").is_some() && c.attr("id") == compartment).is_some_and(|c| {
+            let dims = c.attr("spatialDimensions").and_then(|d| d.trim().parse::<f64>().ok());
+            dims.unwrap_or(if level < 3 { 3.0 } else { f64::NAN }) == 0.0
+        })
+    });
     let model = s.model_mut().expect("model");
     for (list, item) in [("listOfCompartments", "compartment"), ("listOfParameters", "parameter"), ("listOfSpecies", "species")] {
         let Some(e) = model.child_mut(&ns, list).and_then(|l| l.elements_mut().find(|e| e.is(&ns, item) && e.attr("id") == Some(symbol)))
@@ -312,7 +322,7 @@ fn set_initial(s: &mut Sbml, symbol: &str, value: f64) -> bool {
             "compartment" => e.set_attr("size", &text),
             "parameter" => e.set_attr("value", &text),
             _ => {
-                if truth(e, "hasOnlySubstanceUnits", false) {
+                if truth(e, "hasOnlySubstanceUnits", false) || zero_dimensional {
                     e.remove_attr("initialConcentration");
                     e.set_attr("initialAmount", &text);
                 } else {

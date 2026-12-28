@@ -583,6 +583,13 @@ def invalid_source_cause(ids: list[int], warnings: list[int], path: str) -> str:
 
 def core_refused_cause(job: dict, core: dict, lib: dict) -> str | None:
     """Why the core refused a source libSBML converted, where the core's refusal names a rule."""
+    if core.get("refusal") == "invalid output":
+        new = sorted(set(lib.get("errors", [])) - set(lib.get("source_errors", [])))
+        if new:
+            return ("differing: libSBML incorrect (unconfirmed unless reported upstream): libSBML writes an invalid "
+                    f"document (errors {new} its source lacks); the core refuses it (reproducers: Test Suite 01419 "
+                    "l3v1 for species reference ids, a rule's variable once its reaction is gone)")
+        return None
     if core.get("refusal") != "LIBSBML_CONV_INVALID_SRC_DOCUMENT":
         return None
     m = re.search(r": (\d+) \(", core.get("message", ""))
@@ -595,7 +602,7 @@ def core_refused_cause(job: dict, core: dict, lib: dict) -> str | None:
                 "where libSBML's distrib plugin derives them")
     if rule is not None and rule in lib.get("source_errors", []):
         return (f"core refused: the source breaks rule {rule}, which libSBML's {job['converter']} converter does not "
-                "count (it clears the reader's errors before checkConsistency)")
+                "count" + (" (it clears the reader's errors before checkConsistency)" if job['converter'] == 'units' else ""))
     return None
 
 
@@ -614,7 +621,7 @@ _DILUTED: dict[str, bool] = {}
 
 def dilutes(path: str) -> bool:
     """Whether a concentration species of a reaction lives in a compartment whose size changes (rate rule,
-    assignment rule or event): replaceReactions' rate rules then need -[S] (dV/dt) / V."""
+    assignment rule, event, or an algebraic rule naming it): replaceReactions' rate rules then need -[S] (dV/dt) / V."""
     if path not in _DILUTED:
         import libsbml
 
@@ -623,7 +630,16 @@ def dilutes(path: str) -> bool:
         if m is not None:
             varying = {r.getVariable() for r in m.getListOfRules() if not r.isAlgebraic()}
             varying |= {a.getVariable() for e in m.getListOfEvents() for a in e.getListOfEventAssignments()}
-            varying = {c for c in varying if m.getCompartment(c) is not None}
+            # a compartment that is not constant and is named in an algebraic rule: the rule may determine it
+            for r in m.getListOfRules():
+                if r.isAlgebraic() and r.isSetMath():
+                    stack = [r.getMath()]
+                    while stack:
+                        n = stack.pop()
+                        if n.isName():
+                            varying.add(n.getName())
+                        stack.extend(n.getChild(i) for i in range(n.getNumChildren()))
+            varying = {c for c in varying if m.getCompartment(c) is not None and not m.getCompartment(c).getConstant()}
             for r in m.getListOfReactions():
                 for sr in list(r.getListOfReactants()) + list(r.getListOfProducts()):
                     sp = m.getSpecies(sr.getSpecies())
@@ -708,7 +724,31 @@ def amount_in_sized_compartment(path: str) -> bool:
     return False
 
 
+LIBSBML_INCORRECT_ZERO_D = (
+    "differing: libSBML incorrect (unconfirmed unless reported upstream): expanding an initial assignment to a "
+    "species of a zero-dimensional compartment, libSBML writes it as an initial concentration (20604: such a "
+    "species has none; its symbol is the amount); the core writes the initial amount (reproducer: Test Suite 00489 "
+    "l2v4, species S1)")
+
+
+def zero_d_concentration(path: Path) -> bool:
+    """A species of a zero-dimensional compartment with an initial concentration in a libSBML output."""
+    import libsbml
+
+    m = libsbml.readSBMLFromFile(str(path)).getModel()
+    if m is None:
+        return False
+    for sp in m.getListOfSpecies():
+        c = m.getCompartment(sp.getCompartment())
+        if sp.isSetInitialConcentration() and c is not None and c.getSpatialDimensionsAsDouble() == 0:
+            return True
+    return False
+
+
 def unconfirmed(job: dict, work: Path, key: str) -> str | None:
+    if job["converter"] in ("replaceReactions", "expandInitialAssignments") \
+            and zero_d_concentration(work / "lib" / f"{key}.xml") and not zero_d_concentration(Path(job["path"])):
+        return LIBSBML_INCORRECT_ZERO_D
     if job["converter"] == "units" and amount_in_sized_compartment(job["path"]):
         return LIBSBML_INCORRECT_UNITS_AMOUNT
     if job["converter"] == "convert fbc v2 to fbc v1" and fbc_version(job["path"]) == 3:
