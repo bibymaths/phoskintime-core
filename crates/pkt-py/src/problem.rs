@@ -212,7 +212,7 @@ impl PyProblem {
         let dir = petab_dir(&yaml_path)?;
         let text = py.detach(|| pkt_sbml::petab_json(&dir)).map_err(|e| match e {
             pkt_sbml::Error::Unsupported { .. } => exceptions::UnsupportedError::new_err(e.to_string()),
-            pkt_sbml::Error::Invalid(_) => exceptions::InvalidError::new_err(e.to_string()),
+            pkt_sbml::Error::Invalid(_) | pkt_sbml::Error::NotValid { .. } => exceptions::InvalidError::new_err(e.to_string()),
         })?;
         Self::from_json(py, text)
     }

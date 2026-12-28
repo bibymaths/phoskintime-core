@@ -135,6 +135,7 @@ impl CoreModel {
         let doc = pkt_sbml::from_sbml(text).map_err(|e| match e {
             pkt_sbml::Error::Unsupported { feature, at } => format!("unsupported SBML: {feature} ({at})"),
             pkt_sbml::Error::Invalid(m) => format!("invalid SBML: {m}"),
+            e @ pkt_sbml::Error::NotValid { .. } => e.to_string(),
         })?;
         CoreModel::from_json(&pkt_sbml::json::dumps(&doc), options)
     }

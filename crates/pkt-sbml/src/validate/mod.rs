@@ -154,7 +154,7 @@ impl Options {
 }
 
 /// One finding.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Issue {
     /// The rule's id (libSBML's error id).
     pub id: u32,
