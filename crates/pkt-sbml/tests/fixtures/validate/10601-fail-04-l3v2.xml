@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Invented test document for the core's validator: three algebraic rules over two variables a and z, and an unused
+     variable y, so the equations do not outnumber the variables. The first rule needs a, the third z, the second a
+     or z: a maximum matching leaves one rule unmatched (10601). libSBML 5.22 does not report it: its search moves a
+     to the second rule and stops with the first unmatched (see the module docs of validate/overdetermined.rs). -->
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <model id="m">
+    <listOfParameters>
+      <parameter id="a" value="1" units="dimensionless" constant="false"/>
+      <parameter id="z" value="1" units="dimensionless" constant="false"/>
+      <parameter id="y" value="1" units="dimensionless" constant="false"/>
+    </listOfParameters>
+    <listOfRules>
+      <algebraicRule><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><minus/><ci> a </ci><cn sbml:units="dimensionless" xmlns:sbml="http://www.sbml.org/sbml/level3/version2/core"> 1 </cn></apply></math></algebraicRule>
+      <algebraicRule><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><plus/><ci> a </ci><ci> z </ci></apply></math></algebraicRule>
+      <algebraicRule><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><minus/><ci> z </ci><cn sbml:units="dimensionless" xmlns:sbml="http://www.sbml.org/sbml/level3/version2/core"> 3 </cn></apply></math></algebraicRule>
+    </listOfRules>
+  </model>
+</sbml>

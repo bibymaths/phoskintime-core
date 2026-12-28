@@ -18,16 +18,20 @@
 //! refuses can still be validated, and the import's coverage does not limit the validation.
 
 #[allow(dead_code)]
-mod doc;
+pub(crate) mod doc;
 mod general;
 mod ident;
 #[allow(dead_code)]
 mod math;
+mod overdetermined;
 mod practice;
 mod read;
 mod sbo;
+mod schema;
+mod xmlwf;
+pub use sbo::Sbo;
 mod table;
-mod units;
+pub(crate) mod units;
 
 use std::fmt::Write as _;
 
@@ -163,6 +167,19 @@ pub struct Issue {
 
 /// The rule's category and its severity in a level/version (`None`: the rule does not apply there).
 pub fn rule_info(id: u32, level: u32, version: u32) -> Option<(Category, Severity)> {
+    let (cat, code) = table_entry(id, level, version)?;
+    let s = match code {
+        b'I' => Severity::Info,
+        b'W' => Severity::Warning,
+        b'E' | b'S' => Severity::Error,
+        b'F' => Severity::Fatal,
+        _ => return None,
+    };
+    Some((cat, s))
+}
+
+/// The rule's table entry: its category and severity code in a level/version.
+fn table_entry(id: u32, level: u32, version: u32) -> Option<(Category, u8)> {
     let i = table::RULES.binary_search_by_key(&id, |r| r.0).ok()?;
     let (_, cat, sev) = table::RULES[i];
     let slot = match (level, version) {
@@ -172,14 +189,7 @@ pub fn rule_info(id: u32, level: u32, version: u32) -> Option<(Category, Severit
         (3, 1) => 7,
         _ => 8,
     };
-    let s = match sev[slot] {
-        b'I' => Severity::Info,
-        b'W' => Severity::Warning,
-        b'E' => Severity::Error,
-        b'F' => Severity::Fatal,
-        _ => return None,
-    };
-    Some((cat, s))
+    Some((cat, sev[slot]))
 }
 
 /// Collects issues for one document.
@@ -196,9 +206,12 @@ impl Log {
 
     /// Logs rule `id` at `pos` (line, column) with the rule's severity of the document's level/version; a rule that
     /// does not apply there is not logged.
+    /// Where libSBML's table marks the rule a schema error in this level/version (before L2V3 many rules were left
+    /// to XML Schema validation), it is reported as 10103 (NotSchemaConformant), keeping the rule's category.
     pub fn add(&mut self, id: u32, pos: (u32, u32), message: impl Into<String>) {
         if let Some((category, severity)) = rule_info(id, self.level, self.version) {
-            self.push(id, severity, category, pos, message);
+            let schema = table_entry(id, self.level, self.version).is_some_and(|e| e.1 == b'S');
+            self.push(if schema { 10103 } else { id }, severity, category, pos, message);
         }
     }
 
@@ -228,6 +241,20 @@ impl Log {
 /// Validates an SBML document's text: the reading problems, then the consistency checks of the categories that
 /// `options` turns on (see the module docs for the order and where it stops).
 pub fn validate(text: &str, options: &Options) -> Vec<Issue> {
+    validate_with(text, options, sbo::Sbo::release())
+}
+
+/// [`validate`] against a given SBO hierarchy (a newer SBO release, read by [`Sbo::parse`]).
+pub fn validate_with(text: &str, options: &Options, sbo: &Sbo) -> Vec<Issue> {
+    // libSBML's readSBMLFromString: a text that does not begin with `<?xml version=` is read with an XML
+    // declaration line put before it (so its lines count from 2, and a declaration of its own is misplaced)
+    let prefixed;
+    let text = if text.starts_with("<?xml version=") {
+        text
+    } else {
+        prefixed = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n{text}");
+        prefixed.as_str()
+    };
     let parsed = match read::parse(text) {
         Ok(p) => p,
         Err(issues) => return issues,
@@ -248,16 +275,34 @@ pub fn validate(text: &str, options: &Options) -> Vec<Issue> {
         }];
     }
     if depth <= INLINE_DEPTH || cfg!(target_arch = "wasm32") {
-        return checks(parsed, options);
+        return checks(parsed, options, sbo);
     }
     std::thread::scope(|s| {
         std::thread::Builder::new()
             .stack_size(STACK_BASE + depth * STACK_PER_LEVEL)
-            .spawn_scoped(s, || checks(parsed, options))
+            .spawn_scoped(s, || checks(parsed, options, sbo))
             .expect("validation thread")
             .join()
             .expect("validation thread")
     })
+}
+
+/// Runs `f` on the checks' model of an SBML text (built as [`validate`] reads it: with readSBMLFromString's XML
+/// declaration line before a text without one); `None` if the text cannot be read (an XML or reading error that
+/// stops the build). For code of this crate that works on the same model (the converters).
+#[allow(dead_code)] // for the converters
+pub(crate) fn with_doc<R>(text: &str, f: impl FnOnce(&doc::Doc) -> R) -> Option<R> {
+    let prefixed;
+    let text = if text.starts_with("<?xml version=") {
+        text
+    } else {
+        prefixed = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n{text}");
+        prefixed.as_str()
+    };
+    let mut parsed = read::parse(text).ok()?;
+    doc::reset_positions();
+    let d = doc::Doc::build(&parsed.xml, &mut parsed.log)?;
+    Some(f(&d))
 }
 
 /// Nesting checked on the caller's stack.
@@ -271,68 +316,78 @@ const MAX_DEPTH: usize = 2_000;
 const STACK_BASE: usize = 4 << 20;
 const STACK_PER_LEVEL: usize = 4 << 10;
 
-fn checks(mut parsed: read::Parsed, options: &Options) -> Vec<Issue> {
+fn checks(mut parsed: read::Parsed, options: &Options, sbo: &Sbo) -> Vec<Issue> {
     doc::reset_positions();
+    schema::check(&parsed.xml, &mut parsed.log);
     let Some(d) = doc::Doc::build(&parsed.xml, &mut parsed.log) else {
         return parsed.log.issues;
     };
-    let log = &mut parsed.log;
-    read::check(&d, log);
+    core_checks(&d, &mut parsed.log, options, sbo);
+    // libSBML's document plugins (the l3v2extendedmath package) validate after the core checks, whatever these found
+    if options.mathml {
+        math::check_packages(&d, &mut parsed.log);
+    }
+    parsed.log.issues
+}
+
+/// The core checks, in libSBML's order, stopping where libSBML's internal validator stops.
+fn core_checks(d: &doc::Doc, log: &mut Log, options: &Options, sbo: &Sbo) {
+    sbo::document(d, log, sbo);
+    read::check(d, log);
     if log.errors() > 0 {
-        return std::mem::take(&mut log.issues);
+        return;
     }
     let stop = |log: &Log| log.errors() > 0;
     if options.identifier {
-        ident::check(&d, log);
+        ident::check(d, log);
         if stop(log) {
-            return std::mem::take(&mut log.issues);
+            return;
         }
     }
     if options.general {
-        general::check(&d, log);
+        general::check(d, log);
         if stop(log) {
-            return std::mem::take(&mut log.issues);
+            return;
         }
     }
     if options.sbo {
-        sbo::check(&d, log);
+        sbo::check_with(d, log, sbo);
         if stop(log) {
-            return std::mem::take(&mut log.issues);
+            return;
         }
     }
     if options.mathml {
         let before = log.issues.len();
-        math::check(&d, log);
+        math::check(d, log);
         if log.issues.len() > before {
-            return std::mem::take(&mut log.issues);
+            return;
         }
     }
     let mut ctx = None;
     if options.units {
-        let c = units::Units::new(&d);
-        c.check(&d, log);
+        let c = units::Units::new(d);
+        c.check(d, log);
         ctx = Some(c);
         if stop(log) {
-            return std::mem::take(&mut log.issues);
+            return;
         }
     }
     if options.strict_units {
-        let c = ctx.get_or_insert_with(|| units::Units::new(&d));
-        c.check_strict(&d, log);
+        let c = ctx.get_or_insert_with(|| units::Units::new(d));
+        c.check_strict(d, log);
         if stop(log) {
-            return std::mem::take(&mut log.issues);
+            return;
         }
     }
     if options.overdetermined {
-        general::overdetermined(&d, log);
+        overdetermined::check(d, log);
         if stop(log) {
-            return std::mem::take(&mut log.issues);
+            return;
         }
     }
     if options.modeling_practice {
-        practice::check(&d, log, options.units);
+        practice::check(d, log, options.units);
     }
-    std::mem::take(&mut log.issues)
 }
 
 /// Every rule id that applies to a level/version (libSBML's error table), sorted.
@@ -361,7 +416,18 @@ pub fn packages(text: &str) -> Vec<String> {
 
 /// The rule ids this crate checks for a level/version (read-time rules included), sorted.
 pub fn implemented(level: u32, version: u32) -> Vec<u32> {
-    let mut v: Vec<u32> = [read::RULES, ident::RULES, general::RULES, sbo::RULES, math::RULES, units::RULES, practice::RULES]
+    let mut v: Vec<u32> = [
+        read::RULES,
+        schema::RULES,
+        xmlwf::RULES,
+        ident::RULES,
+        general::RULES,
+        sbo::RULES,
+        math::RULES,
+        units::RULES,
+        overdetermined::RULES,
+        practice::RULES,
+    ]
         .concat()
         .into_iter()
         .filter(|&id| rule_info(id, level, version).is_some())

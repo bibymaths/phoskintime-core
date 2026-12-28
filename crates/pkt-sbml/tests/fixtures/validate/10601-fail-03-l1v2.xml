@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Invented test document for the core's validator (Level 1 Version 2, infix formulas; unit checks off): the
+     algebraic rule and the parameter rule both need p (q is unused, so the equations do not outnumber the
+     variables); the kinetic law has its reaction and the species its reaction (10601). -->
+<sbml xmlns="http://www.sbml.org/sbml/level1" level="1" version="2">
+  <model name="m">
+    <listOfCompartments>
+      <compartment name="cell" volume="1"/>
+    </listOfCompartments>
+    <listOfSpecies>
+      <species name="A" compartment="cell" initialAmount="1" boundaryCondition="false"/>
+    </listOfSpecies>
+    <listOfParameters>
+      <parameter name="p" value="1"/>
+      <parameter name="q" value="1"/>
+    </listOfParameters>
+    <listOfRules>
+      <algebraicRule formula="p - 2 * A"/>
+      <parameterRule name="p" formula="exp(A) + 1"/>
+      <compartmentVolumeRule compartment="cell" formula="1"/>
+    </listOfRules>
+    <listOfReactions>
+      <reaction name="r">
+        <listOfReactants><speciesReference species="A"/></listOfReactants>
+        <kineticLaw formula="A * cell"/>
+      </reaction>
+    </listOfReactions>
+  </model>
+</sbml>

@@ -32,6 +32,8 @@ import argparse
 import hashlib
 import json
 import os
+import re
+import signal
 import subprocess
 import sys
 from collections import Counter, defaultdict
@@ -46,7 +48,52 @@ PETAB = MAIN / "data/benchmarks/petab-benchmark-problems/problems"
 FIXTURES = ROOT / "crates/pkt-sbml/tests/fixtures/validate"
 CACHE = MAIN / "runs/x3"
 
+LIBSBML_SRC = MAIN / "data/references/libsbml/src/sbml"
 SEVERITY = {0: "info", 1: "warning", 2: "error", 3: "fatal"}
+
+#: ids the reference logs only for what the gate does not judge, or never under their own id
+_PKG = "only for SBML Level 3 package namespaces or elements (documents with a package are not judged)"
+NOT_LOGGED_HERE = {99950: "only when a registered callback interrupts reading (the reference registers none)",
+                   20109: _PKG, 99102: _PKG, 99109: _PKG, 99994: _PKG, 99995: _PKG,
+                   99502: "logged as 10501 (libSBML's SBMLError renames it)",
+                   99503: "logged as 10501 (libSBML's SBMLError renames it)",
+                   99504: "logged as 10501 (libSBML's SBMLError renames it)",
+                   99999: "the upper bound of libSBML's own codes, not a rule"}
+
+
+def never_logged() -> dict[int, str]:
+    """The rule ids libSBML 5.22's reader and checkConsistency never log, with the reason: every id of its error table
+    that no code outside the table, its level/version compatibility checks (checkL*Compatibility), its internal
+    consistency check (checkInternalConsistency), its converters, its packages and its libxml2 and Xerces front ends
+    (the reference is built with expat only) names (by enum name or number; comments and switch labels
+    excluded), read from libSBML's
+    sources; and NOT_LOGGED_HERE. A document is judged without them."""
+    names: dict[int, list[str]] = defaultdict(list)
+    for h in ("SBMLError.h", "xml/XMLError.h"):
+        for m in re.finditer(r"^\s*,?\s*([A-Za-z0-9_]+)\s*=\s*(\d+)", (LIBSBML_SRC / h).read_text(), re.M):
+            names[int(m.group(2))].append(m.group(1))
+    skip_dirs = {"conversion", "packages", "test", "compress", "html2md", "maddy", "bindings"}
+    skip_files = {"SBMLError.cpp", "XMLError.cpp", "SBMLError.h", "XMLError.h", "SBMLConvert.cpp",
+                  "common-sbmlerror-codes.h"}
+    words: set[str] = set()
+    for f in LIBSBML_SRC.rglob("*"):
+        rel = f.relative_to(LIBSBML_SRC).parts
+        if (f.suffix not in (".cpp", ".c", ".cxx", ".h") or skip_dirs & set(rel[:-1]) or f.name in skip_files
+                or "ErrorTable" in f.name or "Compatibility" in f.name or "InternalConsistency" in f.name
+                or f.name.startswith(("LibXML", "Xerces"))):
+            continue
+        t = re.sub(r"//[^\n]*", "", re.sub(r"/\*.*?\*/", "", f.read_text(errors="replace"), flags=re.S))
+        # SBMLDocument's checkL*Compatibility bodies (up to the next top-level definition)
+        t = re.sub(r"\nSBMLDocument::checkL\w*Compatibility.*?(?=\n\S[^\n]*\n\S+::)", "", t, flags=re.S)
+        t = re.sub(r"\bcase\s+\w+\s*:", "", t)  # a switch label tests an id, it does not log it
+        # numbers only from 10000 (below, 4-digit constants such as buffer sizes are common)
+        words |= set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*|\b\d{5,7}\b", t))
+    table = ROOT / "crates/pkt-sbml/src/validate/table.rs"
+    ids = [int(x) for x in re.findall(r"^\s*\((\d+),", table.read_text(), re.M)]
+    out = {i: "named by no code of libSBML's reader or checkConsistency" for i in ids
+           if str(i) not in words and not any(n in words for n in names.get(i, []))}
+    out.update(NOT_LOGGED_HERE)
+    return out
 
 # Open libSBML 5.22 bugs (sbmlteam/libsbml issues), written here before any run, from the issues' own statements
 # of when they occur (owner decision 2026-12-28, ACCEPTANCE X3): where a document meets an issue's condition and
@@ -67,6 +114,14 @@ KNOWN_LIBSBML_BUGS = [
      "condition": "a kinetic law's math has a power whose exponent is a local parameter of that kinetic law",
      "rules": UNIT_RULES,
      "specification": "L3V2 core 4.11.5 (a local parameter shadows model-wide ids in its kinetic law)"},
+    {"issue": "10601-matching", "confirmed": False,
+     "confirmation": "2026-12-28: not reported upstream (owner decision: record only); libSBML 5.22's "
+                     "OverDeterminedCheck search leaves an equation unmatched that a maximum matching (Hopcroft-Karp) "
+                     "matches, so it misses an overdetermined model; seen on 255 of 4000 random models (replayed)",
+     "condition": "the reproducer document fixture:10601-fail-04-l3v2",
+     "documents": ["fixture:10601-fail-04-l3v2"],
+     "rules": [10601],
+     "specification": "L3V2 core 4.11.5 / Appendix B (overdetermined: no complete matching of equations to variables)"},
     {"issue": 522, "confirmed": True,
      "confirmation": "2026-12-28: a maintainer replied and reopened it (stack depth of flat-to-binary math)",
      "condition": "math nested, or n-ary plus/times arguments, more than 10000 deep",
@@ -75,8 +130,16 @@ KNOWN_LIBSBML_BUGS = [
 ]
 
 
-def _bug_condition(issue: int, path: str) -> bool:
-    """Whether the document meets a known bug's stated condition (decided from the XML alone)."""
+def bug_name(issue) -> str:
+    return f"sbmlteam/libsbml#{issue}" if isinstance(issue, int) else f"libSBML {issue} (not reported upstream)"
+
+
+def _bug_condition(issue, path: str, doc: str = "") -> bool:
+    """Whether the document meets a known bug's stated condition (decided from the XML alone, or by the listed
+    reproducer documents)."""
+    listed = next((b.get("documents") for b in KNOWN_LIBSBML_BUGS if b["issue"] == issue), None)
+    if listed is not None:
+        return doc in listed
     import xml.etree.ElementTree as ET
 
     try:
@@ -134,7 +197,8 @@ def documents(sets: list[str]) -> list[tuple[str, str]]:
     if "petab" in sets:
         for p in sorted(PETAB.rglob("*.xml")):
             if "<sbml" in p.read_text(errors="replace")[:4000]:
-                out.append((f"petab:{p.relative_to(PETAB).parts[0]}/{p.stem}", str(p)))
+                # problem/version folder/stem: a problem's v1 and v2 models are different documents
+                out.append((f"petab:{'/'.join(p.relative_to(PETAB).with_suffix('').parts)}", str(p)))
     if "fixtures" in sets:
         for p in sorted(FIXTURES.glob("*.xml")):
             out.append((f"fixture:{p.stem}", str(p)))
@@ -214,8 +278,19 @@ def _worker(jobs) -> list[dict]:
     r = subprocess.run([sys.executable, "-I", __file__, "worker"], input=json.dumps(jobs), capture_output=True,
                        text=True)
     if r.returncode != 0:
-        raise RuntimeError(r.stderr[-500:])
+        raise RuntimeError(crash_cause(r.returncode))
     return [json.loads(x) for x in r.stdout.splitlines()]
+
+
+def crash_cause(returncode: int) -> str:
+    """How the libSBML child process ended: the signal that killed it (libSBML 5.22 segfaults, for instance, on a
+    rateOf csymbol with no argument: RateOfAssignmentMathCheck reads child 0), or its exit status."""
+    if returncode < 0:
+        try:
+            return f"killed by {signal.Signals(-returncode).name}"
+        except ValueError:
+            return f"killed by signal {-returncode}"
+    return f"exit status {returncode}"
 
 
 def _isolated(chunk) -> list[dict]:
@@ -227,9 +302,9 @@ def _isolated(chunk) -> list[dict]:
         for j in chunk:
             try:
                 out += _worker([j])
-            except RuntimeError:
+            except RuntimeError as e:
                 out.append({"doc": j[0], "sha256": doc_sha(j[1]), "level": 0,
-                            "version": 0, "issues": [], "reference_failed": "crash"})
+                            "version": 0, "issues": [], "reference_failed": f"crash: {e}"})
         return out
 
 
@@ -295,6 +370,7 @@ def cmd_compare(args) -> int:
     meta = core.pop("__implemented__", {"rules": {}, "applicable": {}})
     implemented: dict[str, set[int]] = {k: set(v) for k, v in meta["rules"].items()}
     applicable: dict[str, set[int]] = {k: set(v) for k, v in meta["applicable"].items()}
+    unlogged = never_logged()
     per_rule = defaultdict(lambda: {"agree_docs": 0, "differ_docs": [], "ref_count": 0, "core_count": 0, "lv": set(),
                                     "known_docs": 0, "bugs": set()})
     verdicts = Counter()
@@ -312,7 +388,7 @@ def cmd_compare(args) -> int:
             per_set[s]["not run"] += 1
             why = "no result"
             if r is not None and r.get("reference_failed"):
-                why = "libSBML failed on the document"
+                why = f"libSBML failed on the document ({r['reference_failed']})"
                 if _bug_condition(522, path):
                     why += " (sbmlteam/libsbml#522)"
             not_run_reason[why] += 1
@@ -345,13 +421,13 @@ def cmd_compare(args) -> int:
             if ri == ci:
                 pr["agree_docs"] += 1
             elif i in impl or i in {k[0] for k in cm}:
-                bugs = [b for b in KNOWN_LIBSBML_BUGS if i in b["rules"] and _bug_condition(b["issue"], path)]
+                bugs = [b for b in KNOWN_LIBSBML_BUGS if i in b["rules"] and _bug_condition(b["issue"], path, d)]
                 for b in bugs:
                     pr["bugs"].add(b["issue"])
                 confirmed = [b for b in bugs if b["confirmed"]]
                 if confirmed:
                     pr["known_docs"] += 1
-                    known.append({"rule": i, "document": d, "issue": f"sbmlteam/libsbml#{confirmed[0]['issue']}",
+                    known.append({"rule": i, "document": d, "issue": bug_name(confirmed[0]['issue']),
                                   "specification": confirmed[0]["specification"]})
                     continue
                 diff_ids.add(i)
@@ -367,7 +443,7 @@ def cmd_compare(args) -> int:
                 lc = lst.pop(0)
                 position["line_agree" if lc[0] == i[3] else "line_differ"] += 1
                 position["column_agree" if lc[1] == i[4] else "column_differ"] += 1
-        missing = applicable.get(lv, set()) - impl
+        missing = applicable.get(lv, set()) - impl - set(unlogged)
         if diff_ids:
             v = "fail"
             if len(failed_docs) < 200:
@@ -386,13 +462,13 @@ def cmd_compare(args) -> int:
         pr = per_rule.get(i)
         impl_lv = sorted(lv for lv, s in implemented.items() if i in s)
         if not impl_lv:
-            st = "not implemented"
+            st = f"not logged by the reference ({unlogged[i]})" if i in unlogged else "not implemented"
         elif pr and pr["differ_docs"]:
             st = "implemented, differing"
             confirmed = {b["issue"]: b["confirmed"] for b in KNOWN_LIBSBML_BUGS}
-            unconfirmed = sorted(b for b in pr["bugs"] if not confirmed[b])
+            unconfirmed = sorted((b for b in pr["bugs"] if not confirmed[b]), key=str)
             if unconfirmed:
-                st += ": libSBML bug " + ", ".join(f"sbmlteam/libsbml#{b} (unconfirmed)" for b in unconfirmed)
+                st += ": libSBML bug " + ", ".join(f"{bug_name(b)} (unconfirmed)" for b in unconfirmed)
         elif pr and pr["known_docs"]:
             st = "known libSBML difference"
         else:
@@ -413,6 +489,9 @@ def cmd_compare(args) -> int:
         "rules": dict(Counter(v["status"] for v in status.values())),
         "positions": dict(position),
         "not_run_reasons": dict(not_run_reason),
+        "missing_per_level_version": {lv: sorted(applicable[lv] - implemented.get(lv, set()) - set(unlogged))
+                                      for lv in sorted(applicable)},
+        "not_logged_by_reference": {str(i): r for i, r in sorted(unlogged.items())},
     }
     out = {"reference": "libSBML 5.22 readSBMLFromString + checkConsistency, all eight categories",
            "categories": CATEGORIES, "summary": summary, "failed_documents": failed_docs,

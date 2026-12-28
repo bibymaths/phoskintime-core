@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Invented test document for the core's validator: an algebraic rule (x - b = 0) and an assignment rule for b;
+     the first-come matching gives b to the algebraic rule, and the maximum matching moves it to x (not
+     overdetermined, no other issue). -->
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" xmlns:sbml="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <model id="m" substanceUnits="mole" timeUnits="second" extentUnits="mole" volumeUnits="litre">
+    <listOfParameters>
+      <parameter id="b" value="1" units="mole" constant="false"/>
+      <parameter id="x" value="1" units="mole" constant="false"/>
+    </listOfParameters>
+    <listOfRules>
+      <algebraicRule><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><minus/><ci> b </ci><ci> x </ci></apply></math></algebraicRule>
+      <assignmentRule variable="b"><math xmlns="http://www.w3.org/1998/Math/MathML"><cn sbml:units="mole"> 2 </cn></math></assignmentRule>
+    </listOfRules>
+  </model>
+</sbml>

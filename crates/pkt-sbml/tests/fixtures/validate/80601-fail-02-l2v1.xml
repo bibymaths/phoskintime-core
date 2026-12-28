@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Invented test document for the core's validator (Level 2 Version 1): species A has no initial amount or
+     concentration; B gets one from an assignment rule (80601 for A only). -->
+<sbml xmlns="http://www.sbml.org/sbml/level2" level="2" version="1">
+  <model id="m">
+    <listOfCompartments>
+      <compartment id="cell" size="1"/>
+    </listOfCompartments>
+    <listOfSpecies>
+      <species id="A" compartment="cell"/>
+      <species id="B" compartment="cell"/>
+    </listOfSpecies>
+    <listOfRules>
+      <assignmentRule variable="B"><math xmlns="http://www.w3.org/1998/Math/MathML"><cn> 1 </cn></math></assignmentRule>
+    </listOfRules>
+  </model>
+</sbml>
