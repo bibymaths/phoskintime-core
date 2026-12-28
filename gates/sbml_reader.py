@@ -166,7 +166,7 @@ def benchmarks_import(benchmarks: str, work: Path, target: Path) -> dict:
     for d in sorted(glob.glob(f"{benchmarks}/problems/*/v1")):
         name = Path(d).parent.name
         levels = sorted({level(f) or "?" for f in glob.glob(f"{d}/*.xml")})
-        r = subprocess.run([str(target / "release" / "pktcore-fit"), "import", d, "--out",
+        r = subprocess.run([str(target / "release" / "pktcore-fit"), "import", d,
                             str(work / f"{name}.problem.json")], capture_output=True, text=True, timeout=600)
         out[name] = {"sbml_level": "".join(levels), "imported": r.returncode == 0,
                      "reason": None if r.returncode == 0 else reason_class((r.stderr.strip().splitlines() or ["?"])[-1])}
