@@ -58,3 +58,7 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
   math.log). Options: (a) the backend reproduces sbmlsim's platform-math box with Python math and clips into the core
   box (fixes 1208 without changing it); 1627 and 214 restated to libm; or (b) accept the one-ulp difference and restate
   all three. Tests stay failing until decided.
+  Also test_b7.py:158: since libm the Laplace covariance is symmetric only to 2.4e-14 relative; the document holds
+  (c + cT)/2, so the check at rtol 1e-14 fails. A worker restated it as exact equality with (c + cT)/2, which drops the
+  bound on the asymmetry; not merged (that would weaken the check). Options: accept the larger asymmetry (a new bound),
+  or symmetrise c in the core as well.
