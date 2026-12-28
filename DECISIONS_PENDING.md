@@ -18,6 +18,8 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
   bullet). `crates/pkt-sbml/src/mathml.rs` keeps std `powf` for number parsing (pkt-sbml is outside the bullet's
   crate list).
 
+- **G1 floor row source (provisional, 12-28 13:40):** recorded from marvin's run, which passes 25/25. It uses the same command, binary and tolerance as arthur's run. On arthur all 101 methylation_chain reference solves hit PhosKinTime's 60 s wall limit under host load, so that mechanism is "reference timed out" there, neither pass nor fail. Both result files are kept.
+
 ## Stacked
 
 - 2026-12-28 B4 design rows (checks N2, E3, N6) [note: the unattended full B4 run was stopped at 11:25 after its worktree was removed under it; no result file; the whole B4 gate reruns after this decision]: even with rows from states positive at t = 0, many row
