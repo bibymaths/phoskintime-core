@@ -68,6 +68,14 @@ KNOWN_LIBSBML_BUGS = [
      "condition": "a kinetic law's math has a power whose exponent is a local parameter of that kinetic law",
      "rules": UNIT_RULES,
      "specification": "L3V2 core 4.11.5 (a local parameter shadows model-wide ids in its kinetic law)"},
+    {"issue": "10601-matching", "confirmed": False,
+     "confirmation": "2026-12-28: not reported upstream (owner decision: record only); libSBML 5.22's "
+                     "OverDeterminedCheck search leaves an equation unmatched that a maximum matching (Hopcroft-Karp) "
+                     "matches, so it misses an overdetermined model; seen on 255 of 4000 random models (replayed)",
+     "condition": "the reproducer document fixture:10601-fail-04-l3v2",
+     "documents": ["fixture:10601-fail-04-l3v2"],
+     "rules": [10601],
+     "specification": "L3V2 core 4.11.5 / Appendix B (overdetermined: no complete matching of equations to variables)"},
     {"issue": 522, "confirmed": True,
      "confirmation": "2026-12-28: a maintainer replied and reopened it (stack depth of flat-to-binary math)",
      "condition": "math nested, or n-ary plus/times arguments, more than 10000 deep",
@@ -76,8 +84,16 @@ KNOWN_LIBSBML_BUGS = [
 ]
 
 
-def _bug_condition(issue: int, path: str) -> bool:
-    """Whether the document meets a known bug's stated condition (decided from the XML alone)."""
+def bug_name(issue) -> str:
+    return f"sbmlteam/libsbml#{issue}" if isinstance(issue, int) else f"libSBML {issue} (not reported upstream)"
+
+
+def _bug_condition(issue, path: str, doc: str = "") -> bool:
+    """Whether the document meets a known bug's stated condition (decided from the XML alone, or by the listed
+    reproducer documents)."""
+    listed = next((b.get("documents") for b in KNOWN_LIBSBML_BUGS if b["issue"] == issue), None)
+    if listed is not None:
+        return doc in listed
     import xml.etree.ElementTree as ET
 
     try:
@@ -358,13 +374,13 @@ def cmd_compare(args) -> int:
             if ri == ci:
                 pr["agree_docs"] += 1
             elif i in impl or i in {k[0] for k in cm}:
-                bugs = [b for b in KNOWN_LIBSBML_BUGS if i in b["rules"] and _bug_condition(b["issue"], path)]
+                bugs = [b for b in KNOWN_LIBSBML_BUGS if i in b["rules"] and _bug_condition(b["issue"], path, d)]
                 for b in bugs:
                     pr["bugs"].add(b["issue"])
                 confirmed = [b for b in bugs if b["confirmed"]]
                 if confirmed:
                     pr["known_docs"] += 1
-                    known.append({"rule": i, "document": d, "issue": f"sbmlteam/libsbml#{confirmed[0]['issue']}",
+                    known.append({"rule": i, "document": d, "issue": bug_name(confirmed[0]['issue']),
                                   "specification": confirmed[0]["specification"]})
                     continue
                 diff_ids.add(i)
@@ -403,9 +419,9 @@ def cmd_compare(args) -> int:
         elif pr and pr["differ_docs"]:
             st = "implemented, differing"
             confirmed = {b["issue"]: b["confirmed"] for b in KNOWN_LIBSBML_BUGS}
-            unconfirmed = sorted(b for b in pr["bugs"] if not confirmed[b])
+            unconfirmed = sorted((b for b in pr["bugs"] if not confirmed[b]), key=str)
             if unconfirmed:
-                st += ": libSBML bug " + ", ".join(f"sbmlteam/libsbml#{b} (unconfirmed)" for b in unconfirmed)
+                st += ": libSBML bug " + ", ".join(f"{bug_name(b)} (unconfirmed)" for b in unconfirmed)
         elif pr and pr["known_docs"]:
             st = "known libSBML difference"
         else:
