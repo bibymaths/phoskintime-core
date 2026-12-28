@@ -1,5 +1,15 @@
 # PROGRESS
 
+## 2026-12-28: B9 browser engine (worker branch, not merged)
+
+- `web/`: vendored `coi-serviceworker`; test-only Playwright in `web/test`; `web/` and the Node runner are package
+  data of the wheel (`phoskintime_core/_web`, links into the repository); fit in the browser
+  (`runtime.instantiateProblem(json).fit`, one job per start).
+- Gate `gates/b9_browser.py`: E2-E6 and N pass; E1 fails (kinase_complex rest states only) and E7 fails (fit, last
+  bits), both put down to faer's run-time SIMD (inferred). Owner decision needed on both (GATES.md rows B9).
+- Speed (2000 samples, 8 workers): native 3.1 s, Chromium 4.6 s, Node 5.0 s, Firefox 5.9 s (simd128).
+- wasm size grew from about 4.2 MB to 7.8 MB with the fit (simd128).
+
 ## 2026-12-28 (later): gate results on develop
 
 - **Merges since `466f50f`** (develop `cb32d23`): B3 batched scan (`586b375`); B4 code (`83d74e5`, gate not run);
