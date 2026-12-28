@@ -1,5 +1,48 @@
 # PROGRESS
 
+## 2026-12-28 merges on develop (develop `6c35804`)
+
+- Checks: develop `904d8b2` passed 325 Rust and 167 Python tests. CI workflow disabled by the owner until release.
+- **Part 3 rewrite** (`6929546`): core/domain boundary (owner); domain crates depend on the core, never the reverse.
+- **SBML every level and version** (`0f7f013`): readers L1v1-2 and L2v1-5 (L2 3769/3769, L1v2 226/226 at G1's rule;
+  L3 hashes unchanged); writer to all 9 targets (820 models, 0 libSBML errors, 0 N failures; L3v2 default
+  byte-identical); Infinity/NaN in problem documents; depth limits.
+  - Gaps (GATES.md): L3 per-file N not run; L1v1 N not run; cross-version comparison only against L3; L2 0-D
+    compartment refused with the wrong name.
+- **Priors, one method** (`5df3020`): PEtab spec as petab 0.11; values 569/569; gradients 439 of 456 pass, 17 not
+  tested. PhosKinTime fixtures bit-identical except nll by Σ ln Z. G2 goldens script updated with a self-check (G2 not
+  rerun).
+- **wasm simd128 at 4 and 8 lanes** (`b0712c3`): behind the off-by-default `simd128-wide` feature; bits equal to
+  portable; A2 parity pass at 4 and 8 lanes; 1.79 % faster at 4 lanes, below the 2 % rule, so not default.
+- **B1 `Model` and `simulate_batch`** (`1c0dfa8`): compile, simulate with y0, rhs/values/Jacobian; batch per lane
+  bit for bit with one-lane runs. Gate pass on all four parts.
+- **B7 Laplace, log density, batched density** (`b3f5f7a`): `Problem.laplace(noise=exact|mean)`,
+  `Problem.log_density` (lanes, threads; bit-equal to evaluate), LogDensity for zeus. Gates E, N and S pass on the
+  branch; N against the independent implementation under the 2026-12-28 correlation-scale rule; the sbmlsim
+  comparison stays fail with its cause. B7 N to be rerun on develop.
+- **Bifurcation design** (`b6434db`): `docs/BIFURCATION_DESIGN.md`; the same day the owner chose bifurcata-rs (MIT,
+  derived code) as the one core crate.
+- **`pkt-bif`** (`47a8d7f`): bifurcata-rs adapted to the core (exact tape derivatives, conserved totals, events and
+  hybrid cycles, JSON API, Python and CLI). Analytic gate pass 37/37. BifurcationKit gate fail: 9 pass, cat_fold
+  point counts differ, cat_hopf not run (BifurcationKit stops). Owner: recorded as fail, no further reference tuning.
+- **X3 validator** (`7dcb597`): 16000 documents agree with libSBML 5.22 (Test Suite 9306, libSBML validator tests
+  6358, PEtab 40, fixtures 296); 1 fail (the recorded 10601 reproducer); 337 not run (packages, 2 libSBML crashes).
+  XML entities expanded as expat does under its limit (owner), bounded at 13 MB; about 7x faster than libSBML.
+- **R-PB rerun** (`1de5513`): AMICI gradients, libroadrunner-defect routing, priors judged; 8 verified, 3 differ,
+  26 not tested of 37. The three differing problems are listed in the result file. Gate recorded as fail (GATES.md).
+- **R1 report** (`3cf7b80`, `08a8774`, `3332ab8`): `phoskintime_core.report` with LaTeX and Typst renderers in
+  `pkt-report`; no bundled Typst compiler (an external Typst at run time, owner); a render that raises resets the
+  renderer. Gate pass on all six checks under the owner's 2026-12-28 rules; first-rule results kept as fail.
+- **rest_settle** (`904d8b2`, `3c43bad`): `newton` the one method, with a Jacobian-free Krylov step (owner);
+  `fixed_point` and `anderson` removed. Reference rule 296/296 within bound, 0 farther; timing grid faster than
+  `fixed_point` in every row (median of 5). No G1 rerun on the new method is recorded yet.
+- **Owner decisions recorded in ACCEPTANCE.md (2026-12-28)**: X3 known libSBML upstream differences pass only when
+  cited (`docs/UPSTREAM_SBML_ISSUES.md`); libroadrunner defect cases judged against AMICI; SBO term hierarchy as a
+  generated data file; Laplace comparison on the correlation scale; per-lane step control stays the default;
+  codimension-2 refinement of the BifurcationKit reference (its fail stands).
+- **Open after these merges**: B7 N rerun on develop; G1 rerun on `newton`; SBML gaps above; R-PB differing
+  problems; BifurcationKit `cat_fold` and `cat_hopf`.
+
 ## G2: noise that varies with x, PEtab placeholders (2026-12-27, branch `g2-estimated-noise`, not merged)
 
 - The 5 cases G2 order / goldens refused are loaded. Reference: PhosKinTime v0.7.4 exports `noise_sigma =
