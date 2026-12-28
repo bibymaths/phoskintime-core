@@ -4,12 +4,14 @@
 //! "method": name (Method::from_name; default sdirk4), "controller": {"preset": "classic"|"diffrax"|"scipy",
 //! "pcoeff", "icoeff", "dcoeff", "safety", "factormin", "factormax", "dtmax", "constant"} (all optional),
 //! "step_control": "per_lane"|"shared" (default per_lane; StepControl::from_name),
+//! "rest_settle": "newton" (the one value and the default; RestSettle::from_name),
 //! "cases": [{"name": s, "constants": {id: v}, "changes": [[t, {id: v}], ...], "times": [...],
 //! "selections": [id, ...]}]}`. Cases with the same times, change times and selections share a batch of lanes;
 //! a lane past the last case of a batch repeats the batch's first case and its result is dropped.
 //! Output (stdout): `{"isa": s, "portable": b (portable kernels forced: `PKTCORE_PORTABLE=1`), "jit": b (native one-lane tapes), "method": s, "controller": s, "lanes": n, "rtol": f, "atol": f, "results": [{"name": s,
 //! "ok": bool, "error": s|null, "values": [[...per selection] per time], "steps": n, "rejected": n}]}`.
 use pktcore::rk::{Controller, Method};
+use pktcore::steady::RestSettle;
 use pktcore::{Compiled, SimOptions, StepControl};
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
@@ -113,8 +115,19 @@ pub fn main(args: Vec<String>) {
             }
         },
     };
+    let rest_settle = match job["rest_settle"].as_str() {
+        None => RestSettle::default(),
+        Some(n) => match RestSettle::from_name(n) {
+            Some(s) => s,
+            None => {
+                println!("{}", json!({"compile_error": format!("unknown rest_settle {n:?}")}));
+                return;
+            }
+        },
+    };
     let o = SimOptions {
         step_control,
+        rest_settle,
         rtol: job["rtol"].as_f64().unwrap_or(1e-8),
         atol: job["atol"].as_f64().unwrap_or(1e-10),
         method,
@@ -192,7 +205,7 @@ pub fn main(args: Vec<String>) {
     println!(
         "{}",
         json!({"isa": pktcore::lanes::isa_name(lanes), "portable": pktcore::lanes::portable_forced(), "jit": pktcore::jit::enabled(), "lanes": lanes, "rtol": o.rtol, "atol": o.atol,
-               "method": o.method.name(), "controller": format!("{:?}", o.controller), "step_control": o.step_control.name(),
+               "method": o.method.name(), "controller": format!("{:?}", o.controller), "step_control": o.step_control.name(), "rest_settle": o.rest_settle.name(),
                "core_version": pktcore::VERSION, "results": results})
     );
 }

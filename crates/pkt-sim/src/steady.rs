@@ -46,6 +46,14 @@
 //! assignments are evaluated again from each rest state and the rest state solved again, until a solve changes no
 //! state by more than `tol` and the residual at the state's own initial assignments is within `tol`, at most
 //! `REST_ITERATIONS` times. A pre-equilibration keeps them from the start (PEtab).
+//!
+//! That iteration converges linearly, and slowly where the rest state depends strongly on its own initial
+//! assignments. `rest_settle` ([`RestSettle`], its one value `newton`; ACCEPTANCE.md 2026-12-28) changes only where a
+//! round starts from; the rounds, the settling rule and the acceptance are those above. The start is damped Newton on
+//! f(y; c(y)) = 0 from the last rest state (`rest_newton`; matrix J_y + J_c dc/dy, its low-rank part by GMRES without
+//! forming it). A start that gives no rest state the acceptance would take, or a larger change than the round before, is replaced by the plain step (`next_start`).
+//! Where the combined system has several roots, the one reached can be one that plain rounds move away from; it passes
+//! the same acceptance.
 
 use pkt_kernels::lanes;
 use crate::solver::{Compiled, Work};
@@ -68,6 +76,38 @@ const INT_RTOL: f64 = 1e-3;
 pub const ROUNDING_FLOOR: f64 = 10.0;
 /// As PhosKinTime's `SbmlModel.REST_ITERATIONS`: the rest solves of a model whose initial assignments set constants.
 pub const REST_ITERATIONS: usize = 50;
+
+/// How the rest state of a model whose initial assignments set constants is settled (`rest_state_settled`): what the
+/// next round starts from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RestSettle {
+    /// Newton on the combined system f(y; c(y)) = 0, `c` the initial assignments evaluated from `y`.
+    #[default]
+    Newton,
+}
+
+impl RestSettle {
+    /// Every value.
+    pub const ALL: [RestSettle; 1] = [RestSettle::Newton];
+
+    /// The value's name: `newton`.
+    pub fn name(self) -> &'static str {
+        match self {
+            RestSettle::Newton => "newton",
+        }
+    }
+
+    /// The value of a name ([`RestSettle::name`]).
+    pub fn from_name(s: &str) -> Option<RestSettle> {
+        RestSettle::ALL.into_iter().find(|v| v.name() == s)
+    }
+}
+
+/// `rest_settle` "newton": rejected accelerated starts after which a lane takes plain steps only.
+const NEWTON_REJECTIONS: usize = 3;
+/// `rest_settle` "newton": the trial steps of one solve, and the smallest damping factor.
+const NEWTON_TRIALS: usize = 40;
+const NEWTON_MIN_DAMPING: f64 = 1.0 / 1024.0;
 
 /// Record of a rest-state computation, per lane; see the module documentation.
 #[derive(Debug, Clone)]
@@ -518,7 +558,10 @@ impl Compiled {
         t_hold: f64,
         tol: f64,
         t0: f64,
+        settle: RestSettle,
     ) -> SteadyInfo<W> {
+        // one value: the match stops compiling when another is added
+        let RestSettle::Newton = settle;
         if self.rest_ia_tape.is_empty() {
             return self.rest_state(w, t_hold, tol);
         }
@@ -534,6 +577,8 @@ impl Compiled {
         let mut iters = 0;
         // per state and lane: the residual bound of the lane's last round (tol, or its rounding floor)
         let mut bound = vec![[tol; W]; ns];
+        // where the next round starts from
+        let mut fast = Fast::<W>::new();
         for k in 0..REST_ITERATIONS {
             let y_prev = w.y.clone();
             if k > 0 {
@@ -572,6 +617,9 @@ impl Compiled {
             }
             let info = self.rest_state(w, t_hold, tol);
             iters += info.iterations;
+            // the lanes whose next round may start elsewhere than at this round's rest state
+            let mut open = [false; W];
+            let mut back = [false; W];
             for q in 0..W {
                 if frozen[q] {
                     continue;
@@ -592,7 +640,16 @@ impl Compiled {
                     b[q] = rb[q];
                 }
                 let last = k + 1 == REST_ITERATIONS;
+                // no rest state from an accelerated start, or one the acceptance would refuse (another root): the
+                // plain step of the round before it
+                let stable = !info.stability_checked || info.max_real_eigenvalue[q] < 0.0;
+                if fast.moved[q] && !(converged && stable && info.min_state[q] >= -tol) && !last {
+                    back[q] = true;
+                    continue;
+                }
                 if converged && !(fine && delta <= tol) && !last {
+                    // (the last two rounds are plain, so that the last change is one of the fixed point)
+                    open[q] = k + 3 < REST_ITERATIONS;
                     continue;
                 }
                 if converged && !last {
@@ -615,6 +672,7 @@ impl Compiled {
             if frozen.iter().all(|&f| f) {
                 break;
             }
+            self.next_start(w, &mut fast, &y_prev, open, back, t_hold, tol, t0);
         }
         // every lane at the round it settled; the constants of its own initial assignments; accepted there (as
         // PhosKinTime checks the accepted state at its own initial assignments)
@@ -639,6 +697,147 @@ impl Compiled {
         o
     }
 
+    /// After a round that started at `x` and reached the rest state in `w`: put into `w` where the next round starts
+    /// from, per lane. `open` lanes start at the Newton point; `back` lanes (their accelerated start gave no rest
+    /// state) take the plain step of the round before; every other lane keeps its rest state. An accelerated start
+    /// whose round changes the state more than the round before it did is rejected the same way; after
+    /// `NEWTON_REJECTIONS` of them a lane goes on by plain steps.
+    #[allow(clippy::too_many_arguments)]
+    fn next_start<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        a: &mut Fast<W>,
+        x: &[[f64; W]],
+        open: [bool; W],
+        back: [bool; W],
+        t_hold: f64,
+        tol: f64,
+        t0: f64,
+    ) {
+        let ns = self.n_states();
+        let g = w.y.clone();
+        let mut next = g.clone();
+        let mut newton = [false; W];
+        let mut write = false;
+        for q in 0..W {
+            let norm = (0..ns).fold(0.0f64, |m, i| m.max((g[i][q] - x[i][q]).abs() / (1.0 + g[i][q].abs())));
+            let moved = std::mem::take(&mut a.moved[q]);
+            let lane = &mut a.lane[q];
+            if back[q] || (moved && open[q] && !(norm <= lane.norm)) {
+                for (i, v) in next.iter_mut().enumerate() {
+                    v[q] = lane.plain[i];
+                }
+                lane.rejections += 1;
+                write = true;
+                continue;
+            }
+            lane.plain = (0..ns).map(|i| g[i][q]).collect();
+            lane.norm = norm;
+            newton[q] = open[q] && lane.rejections < NEWTON_REJECTIONS;
+        }
+        if newton.iter().any(|&n| n) {
+            let y = self.rest_newton(w, &g, newton, t_hold, tol, t0);
+            for q in 0..W {
+                if newton[q] && (0..ns).any(|i| y[i][q] != g[i][q]) {
+                    for (v, y) in next.iter_mut().zip(&y) {
+                        v[q] = y[q];
+                    }
+                    a.moved[q] = true;
+                }
+            }
+            // the evaluations moved the states: write them back in every case
+            write = true;
+        }
+        if write {
+            for (i, &reg) in self.state_regs.iter().enumerate() {
+                w.r[reg as usize] = next[i];
+                w.y[i] = next[i];
+            }
+        }
+    }
+
+    /// Damped Newton on `f(y; c(y)) = 0` (`c` the initial assignments evaluated from `y`; `rest_newton_step`) from
+    /// `g`, per lane in `run`; the other lanes and a lane without progress return `g`. A step is damped until the
+    /// Newton step at the new point is shorter (the natural monotonicity test) and no state leaves the physical
+    /// region; it stops when the step is at the rest state's precision (`1e-4 tol + 1e-12 |y|`).
+    fn rest_newton<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        g: &[[f64; W]],
+        run: [bool; W],
+        t_hold: f64,
+        tol: f64,
+        t0: f64,
+    ) -> Vec<[f64; W]> {
+        let debug = std::env::var_os("PKTCORE_DEBUG_STEADY").is_some();
+        let mut y = g.to_vec();
+        let (mut d, ok) = self.rest_newton_at(w, &y, t_hold, t0, tol);
+        let norm = |d: &[[f64; W]], y: &[[f64; W]], q: usize| {
+            d.iter().zip(y).fold(0.0f64, |m, (d, y)| {
+                let v = d[q].abs() / (1.0 + y[q].abs());
+                if v.is_nan() { f64::INFINITY } else { m.max(v) }
+            })
+        };
+        let mut done: [bool; W] = std::array::from_fn(|q| !run[q] || !ok[q] || !norm(&d, &y, q).is_finite());
+        let mut lambda = [1.0f64; W];
+        for it in 0..NEWTON_TRIALS {
+            for q in 0..W {
+                if !done[q] && d.iter().zip(&y).all(|(d, y)| d[q].abs() <= 1e-4 * tol + 1e-12 * y[q].abs()) {
+                    for (y, d) in y.iter_mut().zip(&d) {
+                        y[q] += d[q];
+                    }
+                    done[q] = true;
+                }
+                if debug && run[q] {
+                    eprintln!("rest newton {it} lane {q}: step {:.3e}, damping {}, done {}", norm(&d, &y, q), lambda[q], done[q]);
+                }
+            }
+            if done.iter().all(|&d| d) {
+                break;
+            }
+            let z: Vec<[f64; W]> = y
+                .iter()
+                .zip(&d)
+                .map(|(y, d)| std::array::from_fn(|q| if done[q] { y[q] } else { y[q] + lambda[q] * d[q] }))
+                .collect();
+            let (dz, okz) = self.rest_newton_at(w, &z, t_hold, t0, tol);
+            for q in 0..W {
+                if done[q] {
+                    continue;
+                }
+                let inside = z.iter().zip(g).all(|(z, g)| z[q].is_finite() && (z[q] >= -tol || g[q] < -tol));
+                if okz[q] && inside && norm(&dz, &z, q) < (1.0 - 0.25 * lambda[q]) * norm(&d, &y, q) {
+                    for i in 0..y.len() {
+                        y[i][q] = z[i][q];
+                        d[i][q] = dz[i][q];
+                    }
+                    lambda[q] = (2.0 * lambda[q]).min(1.0);
+                } else {
+                    lambda[q] *= 0.5;
+                    done[q] = lambda[q] < NEWTON_MIN_DAMPING;
+                }
+            }
+        }
+        y
+    }
+
+    /// `rest_newton_step` at `y`, the initial assignments evaluated from it.
+    fn rest_newton_at<const W: usize>(&self, w: &mut Work<W>, y: &[[f64; W]], t_hold: f64, t0: f64, tol: f64) -> (Vec<[f64; W]>, [bool; W]) {
+        for (i, &reg) in self.state_regs.iter().enumerate() {
+            w.r[reg as usize] = y[i];
+        }
+        let t_save = w.r[0];
+        w.r[0] = [t0; W];
+        lanes::run::<W>(&self.rest_ia_tape, &mut w.r);
+        lanes::run::<W>(&self.const_tape, &mut w.r);
+        w.r[0] = [t_hold; W];
+        let f = self.rates_frozen(w);
+        let out = self.rest_newton_step(w, t0, t_hold, y, &f, tol);
+        w.r[0] = t_save;
+        self.refresh(w);
+        out
+    }
+
     /// Rates of every state with time held (the time register as set); block by block.
     fn rates_frozen<const W: usize>(&self, w: &mut Work<W>) -> Vec<[f64; W]> {
         lanes::run::<W>(&self.time_tape, &mut w.r);
@@ -654,7 +853,7 @@ impl Compiled {
     }
 
     /// Factor `diag(1/h) - J` (the block's Jacobian registers as evaluated) per lane into the work's block factors.
-    fn factor_shifted<const W: usize>(&self, w: &mut Work<W>, bi: usize, h: &[f64; W]) -> [bool; W] {
+    pub(crate) fn factor_shifted<const W: usize>(&self, w: &mut Work<W>, bi: usize, h: &[f64; W]) -> [bool; W] {
         let blk = &self.blocks[bi];
         let n = blk.states.len();
         match &blk.sparse {
@@ -703,7 +902,7 @@ impl Compiled {
         }
     }
 
-    fn solve_shifted<const W: usize>(&self, w: &mut Work<W>, bi: usize) {
+    pub(crate) fn solve_shifted<const W: usize>(&self, w: &mut Work<W>, bi: usize) {
         let blk = &self.blocks[bi];
         let n = blk.states.len();
         match &blk.sparse {
@@ -736,7 +935,7 @@ impl Compiled {
     /// its solve amplifies the rounding of f along W by h and, through the factorization's own rounding, spoils the
     /// step in the range as well (a projection of that step afterwards stalls). `s = max(1/h, max |J|)` scales the
     /// border to the matrix. False: the lane's matrix could not be factored.
-    fn bordered_factor<const W: usize>(&self, w: &Work<W>, bi: usize, h: &[f64; W], b: &mut Border<W>) -> [bool; W] {
+    pub(crate) fn bordered_factor<const W: usize>(&self, w: &Work<W>, bi: usize, h: &[f64; W], b: &mut Border<W>) -> [bool; W] {
         let blk = &self.blocks[bi];
         let n = blk.states.len();
         let m = b.m;
@@ -808,7 +1007,7 @@ impl Compiled {
 
     /// The solve with `bordered_factor`'s factors: `w.rhs[..n]` (in the range) replaced by the step `dy`; 0 in a
     /// lane whose matrix could not be factored.
-    fn bordered_solve<const W: usize>(&self, w: &mut Work<W>, bi: usize, b: &mut Border<W>) {
+    pub(crate) fn bordered_solve<const W: usize>(&self, w: &mut Work<W>, bi: usize, b: &mut Border<W>) {
         let blk = &self.blocks[bi];
         let n = blk.states.len();
         let nb = n + b.m;
@@ -888,6 +1087,27 @@ impl Compiled {
     }
 }
 
+/// The lanes' record of the accelerated starts (`Compiled::next_start`).
+struct Fast<const W: usize> {
+    /// the lane's last round started at an accelerated point
+    moved: [bool; W],
+    lane: [FastLane; W],
+}
+
+#[derive(Default)]
+struct FastLane {
+    /// the rest state and the change `|F(x) - x|` (scaled max norm) of the last round not rejected
+    plain: Vec<f64>,
+    norm: f64,
+    rejections: usize,
+}
+
+impl<const W: usize> Fast<W> {
+    fn new() -> Fast<W> {
+        Fast { moved: [false; W], lane: std::array::from_fn(|_| FastLane::default()) }
+    }
+}
+
 /// Largest real part of the eigenvalues of a dense matrix (row-major n x n, balanced in place), accurate for small
 /// eigenvalues next to large ones: the QR algorithm places an eigenvalue to about eps |A| (absolute), so beside
 /// rates of 1e12 a slow mode of -1e-3 can come out positive (balancing alone does not cure it). The eigenvalues
@@ -918,7 +1138,7 @@ fn max_real_eig(n: usize, a: &mut [f64]) -> Option<f64> {
 
 /// The rest search on a block with conservation laws (`range_rank < n`): the scratch and the factors of its
 /// bordered solve (`Compiled::bordered_factor`).
-struct Border<const W: usize> {
+pub(crate) struct Border<const W: usize> {
     /// conservation laws (n - r)
     m: usize,
     /// dense blocks: the bordered matrix (row-major, (n + m)^2, then its factors), its pivots and right-hand side
@@ -932,7 +1152,7 @@ struct Border<const W: usize> {
 }
 
 impl<const W: usize> Border<W> {
-    fn new(c: &Compiled, bi: usize) -> Border<W> {
+    pub(crate) fn new(c: &Compiled, bi: usize) -> Border<W> {
         let blk = &c.blocks[bi];
         let n = blk.states.len();
         let m = n - blk.range_rank;
