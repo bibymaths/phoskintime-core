@@ -283,6 +283,10 @@ impl Compiled {
                         vals[slot] -= g[q] * w.r[blk.jreg[e] as usize][q];
                     }
                     let mat = faer::sparse::SparseColMatRef::new(sp.pattern.as_ref(), vals);
+                    if let Some(ss) = &sp.simplicial {
+                        bad[q] = !splu::factor(ss, &mut w.spf[bi][q], mat, &mut w.spmem);
+                        continue;
+                    }
                     match faer::sparse::linalg::solvers::Lu::try_new_with_symbolic(sp.symbolic.clone(), mat) {
                         Ok(lu) => w.splu[bi][q] = Some(lu),
                         Err(_) => {
@@ -307,9 +311,23 @@ impl Compiled {
         let n = blk.states.len();
         match &blk.sparse {
             None => lanes::lu_solve::<W>(n, &w.lu[bi], &w.piv[bi], &mut w.rhs[..n]),
-            Some(_) => {
+            Some(sp) => {
                 use faer::linalg::solvers::Solve;
                 for q in 0..W {
+                    if let Some(ss) = &sp.simplicial {
+                        // a lane without factors (failed or never made) is skipped, as without them below
+                        if !w.spf[bi][q].ok {
+                            continue;
+                        }
+                        for i in 0..n {
+                            w.col[i] = w.rhs[i][q];
+                        }
+                        splu::solve(ss, &w.spf[bi][q], &mut w.col[..n], &mut w.col2);
+                        for i in 0..n {
+                            w.rhs[i][q] = w.col[i];
+                        }
+                        continue;
+                    }
                     let Some(lu) = w.splu[bi][q].as_ref() else { continue };
                     for i in 0..n {
                         w.col[i] = w.rhs[i][q];
