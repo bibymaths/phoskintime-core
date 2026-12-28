@@ -47,6 +47,10 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
 18. (17:55) Bit-for-bit set-independence checks (B1 E, B3 E, G5 per-lane, B7 E, B8 E2, B9 E2) run with
     `step_control="per_lane"` explicitly under the shared default (ACCEPTANCE amendment): **accepted**.
 
+19. (18:55) B4 N6 (A): the reference is rerun at a **tighter tolerance plus a third level** for its error estimate;
+    bound and rule unchanged. (B): at deficient rank **only the rank is compared**; log_det and sd_ln are not compared
+    (replaces the reading "core must give -inf/inf"); the core output is unchanged.
+
 ## Provisional
 
 - 2026-12-28 `libm` (merge `8dffbd0`): `hypot` was also routed through `libm` and banned by the lint test,
