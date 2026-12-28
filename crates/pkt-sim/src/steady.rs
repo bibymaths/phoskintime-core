@@ -35,6 +35,7 @@
 //! every state >= -`tol`, and every eigenvalue of the Jacobian, conservation-reduced, with a negative real part. The
 //! Jacobian of the whole system is block triangular in the block order, so its eigenvalues are those of the blocks'
 //! Jacobians, which are exact here; above `EIGEN_MAX_STATES` states in one block the check is skipped and reported.
+//! A pre-equilibration leaves out the eigenvalue of a neutral state alone in its block ([`Compiled::neutral_state`]).
 //! The reduction eliminates states (`J_ii - J_ip L`, see `block_max_real_eig`), the reduced Jacobian is balanced,
 //! and its small eigenvalues are taken from its inverse (`max_real_eig`): the rotated `Z^T J Z` mixed scales of 1e10
 //! into every entry, and its eigenvalues came out 1e-3 off, which made stable rest states look unstable
@@ -56,6 +57,7 @@
 //! the same acceptance.
 
 use pkt_kernels::lanes;
+use pkt_kernels::tape::TOp;
 use crate::solver::{Compiled, Work};
 
 /// As PhosKinTime's `sim.steady.EIGEN_MAX_STATES`.
@@ -137,7 +139,11 @@ pub struct SteadyInfo<const W: usize> {
 impl Compiled {
     /// Replace the states in `w` (the guess) by the rest state at `t_hold`, per lane; the registers then hold the
     /// states at the (clamped) rest state with every assignment evaluated at `t_hold`.
-    pub(crate) fn rest_state<const W: usize>(&self, w: &mut Work<W>, t_hold: f64, tol: f64) -> SteadyInfo<W> {
+    ///
+    /// `neutral`: a pre-equilibration, whose eigenvalue check leaves out neutral states ([`Compiled::neutral_state`])
+    /// judged from the states on entry.
+    pub(crate) fn rest_state<const W: usize>(&self, w: &mut Work<W>, t_hold: f64, tol: f64, neutral: bool) -> SteadyInfo<W> {
+        let start = neutral.then(|| w.y.clone());
         let t_save = w.r[0];
         w.r[0] = [t_hold; W];
         lanes::run::<W>(&self.time_tape, &mut w.r);
@@ -381,7 +387,7 @@ impl Compiled {
                 lanes::run::<W>(&blk.inner_jac, &mut w.r);
                 self.add_rounding_scale(w, bi, &mut scale);
                 for q in 0..W {
-                    match self.block_max_real_eig::<W>(w, bi, q) {
+                    match self.block_max_real_eig::<W>(w, bi, q, start.as_deref()) {
                         Some(l) => eig[q] = eig[q].max(l),
                         None => {
                             eig[q] = f64::NAN;
@@ -524,7 +530,7 @@ impl Compiled {
                 lanes::run::<W>(&blk.inner_jac, &mut w.r);
                 self.add_rounding_scale(w, bi, &mut scale);
                 for q in 0..W {
-                    match self.block_max_real_eig::<W>(w, bi, q) {
+                    match self.block_max_real_eig::<W>(w, bi, q, None) {
                         Some(l) => eig[q] = eig[q].max(l),
                         None => {
                             eig[q] = f64::NAN;
@@ -563,7 +569,7 @@ impl Compiled {
         // one value: the match stops compiling when another is added
         let RestSettle::Newton = settle;
         if self.rest_ia_tape.is_empty() {
-            return self.rest_state(w, t_hold, tol);
+            return self.rest_state(w, t_hold, tol, false);
         }
         let debug = std::env::var_os("PKTCORE_DEBUG_STEADY").is_some();
         let ns = self.n_states();
@@ -615,7 +621,7 @@ impl Compiled {
                     }
                 }
             }
-            let info = self.rest_state(w, t_hold, tol);
+            let info = self.rest_state(w, t_hold, tol, false);
             iters += info.iterations;
             // the lanes whose next round may start elsewhere than at this round's rest state
             let mut open = [false; W];
@@ -1053,7 +1059,10 @@ impl Compiled {
     /// of 2, exact) evens out rows and columns as it does on `J` itself. The rotated `Z^T J Z` mixes the scales of
     /// every state into every coordinate: with |J| up to 1e10 its eigenvalues are off by 1e-3, which made stable
     /// rest states look unstable (kinase_complex). Its eigenvalues are those of `Z^T J Z` in exact arithmetic.
-    fn block_max_real_eig<const W: usize>(&self, w: &Work<W>, bi: usize, q: usize) -> Option<f64> {
+    ///
+    /// With `start` (a pre-equilibration's initial states): a neutral state alone in its block has no eigenvalue to
+    /// judge ([`Compiled::neutral_state`]).
+    fn block_max_real_eig<const W: usize>(&self, w: &Work<W>, bi: usize, q: usize, start: Option<&[[f64; W]]>) -> Option<f64> {
         let blk = &self.blocks[bi];
         let n = blk.states.len();
         let r = blk.range_rank;
@@ -1063,6 +1072,9 @@ impl Compiled {
         let mut j = vec![0.0f64; n * n];
         for (e, &(a, b)) in blk.jent.iter().enumerate() {
             j[a as usize * n + b as usize] = w.r[blk.jreg[e] as usize][q];
+        }
+        if n == 1 && j[0] == 0.0 && start.is_some_and(|y0| self.neutral_state(w, q, blk.states[0], |i| y0[i][q] == 0.0, &[])) {
+            return Some(f64::NEG_INFINITY);
         }
         let mut red = if r == n {
             j
@@ -1084,6 +1096,74 @@ impl Compiled {
         };
         let nr = r;
         max_real_eig(nr, &mut red)
+    }
+}
+
+impl Compiled {
+    /// Whether state `s` is neutral in lane `q`: its rate is identically zero, whatever its own value, on the
+    /// trajectory from the initial states, so it keeps its initial value and no rest state can be wrong about it
+    /// (e.g. the accumulator of a complex whose drug is absent; a zero eigenvalue that is not a conservation law).
+    ///
+    /// Proved by zero propagation through the value tapes (a product with a zero factor, a sum of zeros), at the
+    /// constants and time-driven values in the registers. First the largest set of states whose rates are
+    /// identically zero given that those of them starting at 0 (`zero_start`) stay 0 (an invariant set of the ODE);
+    /// then `s`'s rate with `s` itself free. A state whose rate vanishes only because a decaying state has reached
+    /// 0 is not neutral (its value depends on the path). `free`: constant registers not to be taken as fixed (the
+    /// ones differentiated).
+    pub(crate) fn neutral_state<const W: usize>(
+        &self,
+        w: &Work<W>,
+        q: usize,
+        s: usize,
+        zero_start: impl Fn(usize) -> bool,
+        free: &[u32],
+    ) -> bool {
+        let mut base: Vec<bool> = w.r.iter().map(|v| v[q] == 0.0).collect();
+        for &r in free {
+            base[r as usize] = false;
+        }
+        let ns = self.n_states();
+        let mut rate = vec![0u32; ns];
+        for blk in &self.blocks {
+            for (k, &st) in blk.states.iter().enumerate() {
+                rate[st] = blk.freg[k];
+            }
+        }
+        // which rates are identically zero when the states flagged by `zero` are 0
+        let propagate = |zero: &dyn Fn(usize) -> bool| {
+            let mut z = base.clone();
+            for (i, &reg) in self.state_regs.iter().enumerate() {
+                z[reg as usize] = zero(i);
+            }
+            for ins in self.const_tape.ins().iter().chain(self.eval_tape.ins()) {
+                let (a, b, c) = (z[ins.a as usize], z[ins.b as usize], z[ins.c as usize]);
+                z[ins.d as usize] = match ins.op {
+                    TOp::Copy | TOp::Neg | TOp::Abs | TOp::Sign | TOp::Sqrt | TOp::Floor | TOp::Ceil => a,
+                    TOp::Sin | TOp::Tan | TOp::Sinh | TOp::Tanh | TOp::Div => a,
+                    TOp::Add | TOp::Sub | TOp::Min | TOp::Max => a && b,
+                    TOp::Mul => a || b,
+                    TOp::Pow => a && self.regs.literal_value(ins.b).is_some_and(|e| e > 0.0),
+                    TOp::Select => b && c,
+                    _ => false,
+                };
+            }
+            z
+        };
+        let mut set = vec![true; ns];
+        loop {
+            let z = propagate(&|i| set[i] && zero_start(i));
+            let mut shrunk = false;
+            for i in 0..ns {
+                if set[i] && !z[rate[i] as usize] {
+                    set[i] = false;
+                    shrunk = true;
+                }
+            }
+            if !shrunk {
+                break;
+            }
+        }
+        set[s] && propagate(&|i| i != s && set[i] && zero_start(i))[rate[s] as usize]
     }
 }
 
