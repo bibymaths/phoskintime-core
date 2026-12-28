@@ -149,7 +149,8 @@ impl PyProblem {
     ) -> PyResult<Bound<'py, PyDict>> {
         let x_ref = x_ref.0;
         let args = FitArgs {
-            optimizer, ptrf_structure, ptrf_secant, ptrf_tr_solver, ftol, xtol, gtol, max_nfev, max_iter, sim: SimArgs { rtol, atol, method, max_steps, newton_tol },
+            optimizer, ptrf_structure, ptrf_secant, ptrf_tr_solver, ftol, xtol, gtol, max_nfev, max_iter, loss: None, loss_scale: None,
+            sim: SimArgs { rtol, atol, method, max_steps, newton_tol },
         };
         let mut fit = args.options().map_err(py_err)?;
         let defaults = ProfileSettings::default();

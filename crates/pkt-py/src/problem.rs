@@ -398,7 +398,8 @@ impl PyProblem {
 
     /// The residuals and the objective terms at x: a dict with `residuals`, `data_cost` (½ Σ r² of the
     /// measurements), `prior_cost` (of the prior rows), `cost` (their sum), `nll` (the PEtab negative
-    /// log-likelihood / posterior) and `data_by_observable` (½ Σ r² per observable id).
+    /// log-likelihood / posterior), `data_by_observable` (½ Σ r² per observable id) and `sigma` (the noise of
+    /// each measurement, in measurement order).
     #[pyo3(signature = (x, *, rtol=None, atol=None, method=None, max_steps=None, newton_tol=None))]
     fn evaluate<'py>(
         &self,
@@ -431,6 +432,7 @@ impl PyProblem {
         }
         d.set_item("data_by_observable", by)?;
         d.set_item("residuals", e.residuals.into_pyarray(py))?;
+        d.set_item("sigma", e.sigma.into_pyarray(py))?;
         Ok(d)
     }
 
