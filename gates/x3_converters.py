@@ -178,6 +178,23 @@ def lib_errors(text_or_doc) -> list[int]:
                    if doc.getError(i).getSeverity() >= libsbml.LIBSBML_SEV_ERROR})
 
 
+_SOURCE_ERRORS: dict[str, tuple[list[int], list[int]]] = {}
+
+
+def source_errors(path: str) -> tuple[list[int], list[int]]:
+    """libSBML's error ids on the source document (every category): (errors, warnings), once per document and
+    worker."""
+    if path not in _SOURCE_ERRORS:
+        import libsbml
+
+        doc = libsbml.readSBMLFromFile(path)
+        errors = lib_errors(doc)
+        warnings = sorted({doc.getError(i).getErrorId() for i in range(doc.getNumErrors())
+                           if doc.getError(i).getSeverity() == libsbml.LIBSBML_SEV_WARNING})
+        _SOURCE_ERRORS[path] = (errors, warnings)
+    return _SOURCE_ERRORS[path]
+
+
 def lib_convert(job: dict, work: Path) -> dict:
     import libsbml
 
@@ -192,7 +209,8 @@ def lib_convert(job: dict, work: Path) -> dict:
             props.addOption(k, str(v))
     code = doc.convert(props)
     key = job_key(job)
-    out = {"key": key, "code": code}
+    errors, warnings = source_errors(job["path"])
+    out = {"key": key, "code": code, "source_errors": errors, "source_warnings": warnings}
     if code == libsbml.LIBSBML_OPERATION_SUCCESS:
         written = libsbml.writeSBMLToString(doc)
         (work / "lib" / f"{key}.xml").write_text(written)
@@ -323,7 +341,8 @@ def number(text: str, digits: int | None):
 
 def canonical_xml(path: Path, digits: int | None = None):
     """The document as a comparable tree: namespaces resolved, prefixes dropped, attributes sorted, whitespace-only
-    text dropped, text trimmed, comments dropped, numbers (attribute values, text) compared as f64, MathML n-ary
+    text dropped, text trimmed, comments dropped, a package element's unprefixed attributes in the package's namespace,
+    numbers (attribute values, text) compared as f64, MathML n-ary
     sums and products flattened (``<apply><plus/>a<apply><plus/>b c</apply></apply>`` as ``a + b + c``)."""
     from lxml import etree
 
@@ -341,7 +360,13 @@ def canonical_xml(path: Path, digits: int | None = None):
             kids = merged
         text = number((e.text or "").strip(), digits)
         tails = [(c.tail or "").strip() for c in e]
-        attrs = tuple(sorted((k, number(v, digits)) for k, v in e.attrib.items()))
+        # an unprefixed attribute of a package element is the package's attribute (libSBML's package plugins read
+        # both spellings as the same attribute; SBML Level 3 Version 2 core, introduction: "allow attributes to be
+        # defined either with no namespace prefix, or ... with that package's namespace as a prefix")
+        ns = e.tag[1:].split("}")[0] if e.tag.startswith("{") else ""
+        pkg = "/level3/" in ns and not ns.endswith("/core")
+        attrs = tuple(sorted(("{" + ns + "}" + k if pkg and not k.startswith("{") else k, number(v, digits))
+                             for k, v in e.attrib.items()))
         return (e.tag, attrs, text, tuple(kids), tuple(t for t in tails if t))
 
     parser = etree.XMLParser(remove_comments=True, resolve_entities=False, huge_tree=True)
@@ -490,10 +515,18 @@ def verdict(job: dict, core: dict, lib: dict, work: Path, models: dict[str, dict
     if not core.get("ok"):
         if lib_ok and job["converter"] == "replaceReactions" and dilutes(job["path"]):
             return {"v": "differing", "cause": LIBSBML_INCORRECT_DILUTION + "; core refused"}
-        return {"v": "differing", "cause": f"core refused: {core.get('refusal')}", "message": core.get("message", "")[:200]}
+        if lib_ok and job["converter"] == "convert fbc v2 to fbc v1" and fbc_version(job["path"]) == 3 \
+                and "fbc version 1" in core.get("message", ""):
+            return {"v": "differing", "cause": LIBSBML_INCORRECT_FBC3_CONTENT, "message": core.get("message", "")[:200]}
+        return {"v": "differing", "cause": core_refused_cause(job, core, lib) or f"core refused: {core.get('refusal')}",
+                "message": core.get("message", "")[:200]}
     if not lib_ok:
+        if lib.get("code") == -32:
+            return {"v": "differing", "cause": invalid_source_cause(lib.get("source_errors", []), lib.get("source_warnings", []),
+                                                                    job["path"])}
         return {"v": "differing", "cause": f"libSBML refused: {lib.get('code')}"}
-    out = {"errors_core": lib.get("core_errors", []), "errors_libsbml": lib.get("errors", [])}
+    out = {"errors_core": lib.get("core_errors", []), "errors_libsbml": lib.get("errors", []),
+           "errors_source": lib.get("source_errors", [])}
     if job["converter"] in MODEL_CONVERTERS:
         a, b = models.get(f"core-{key}"), models.get(f"lib-{key}")
         if a is not None and b is not None:
@@ -505,7 +538,7 @@ def verdict(job: dict, core: dict, lib: dict, work: Path, models: dict[str, dict
                 return {**out, "v": "differing", "cause": "numbers differ in the last digits only (at most 4 ulp)"}
             return {**out, "v": "differing", "cause": unconfirmed(job, work, key) or "core models differ"}
         if (a is None) != (b is None):
-            return {**out, "v": "differing", "cause": unconfirmed(job, work, key) or "the core's reader takes only " + ("libSBML's" if a is None else "the core's") + " output"}
+            return {**out, "v": "differing", "cause": unconfirmed(job, work, key) or invalid_source_kept(lib) or "the core's reader takes only " + ("libSBML's" if a is None else "the core's") + " output"}
     try:
         x, y = canonical_xml(work / "core" / f"{key}.xml"), canonical_xml(work / "lib" / f"{key}.xml")
     except Exception as e:  # noqa: BLE001
@@ -514,10 +547,66 @@ def verdict(job: dict, core: dict, lib: dict, work: Path, models: dict[str, dict
         return {**out, "v": "equal", "by": "canonical XML"}
     if canonical_xml(work / "core" / f"{key}.xml", 15) == canonical_xml(work / "lib" / f"{key}.xml", 15):
         return {**out, "v": "differing", "cause": "libSBML writes 15 digits"}
+    if job["converter"] == "units" and canonical_xml(work / "core" / f"{key}.xml", 14) == canonical_xml(work / "lib" / f"{key}.xml", 14):
+        return {**out, "v": "differing", "cause": ("libSBML writes 15 digits of values its unit arithmetic rounds "
+                                                   "(equal at 14 digits; the core converts with one rounding)")}
     z = work / "core" / f"{key}.lib.xml"
     if z.exists() and canonical_xml(z) == y:
         return {**out, "v": "equal", "by": "canonical XML after libSBML serialisation"}
-    return {**out, "v": "differing", "cause": unconfirmed(job, work, key) or "canonical XML differs"}
+    return {**out, "v": "differing", "cause": unconfirmed(job, work, key) or invalid_source_kept(lib) or "canonical XML differs"}
+
+
+# libSBML's package error ids: the package's offset (id // 100000; CompUnknown 1010100, FbcUnknown 2010100, ...),
+# then the rule
+PACKAGE_OF_ERROR = {10: "comp", 11: "req", 12: "spatial", 13: "render", 15: "distrib", 20: "fbc", 30: "qual", 40: "groups",
+                    60: "layout", 70: "multi", 80: "arrays", 90: "dyn"}
+
+
+def invalid_source_cause(ids: list[int], warnings: list[int], path: str) -> str:
+    """libSBML refused the source as invalid while the core converted it: by the packages whose rules libSBML
+    reports (the core's validator has no package rules), else by the core rule ids the core's validator does not
+    report, else by the warnings libSBML's units converter refuses on (99505 undeclared units, 105xx unit
+    consistency)."""
+    core = sorted(i for i in ids if i < 1000000)
+    if ids and not core:
+        pkgs = sorted({PACKAGE_OF_ERROR.get(i // 100000, str(i // 100000)) for i in ids})
+        return f"libSBML refused the source for {'/'.join(pkgs)} rules, which the core's validator does not check"
+    if not ids:
+        units = sorted(i for i in warnings if i in (80701, 99505, 99506, 99507) or 10500 < i < 10599 or i == 80501)
+        head = Path(path).read_text(errors="replace")[:4000]
+        pkgs = sorted(set(re.findall(r"/level3/version\d/(\w+)/version\d", head)) - {"core"})
+        where = (f" (libSBML checks the {'/'.join(pkgs)} model, which the core's validator does not)" if pkgs else
+                 " (Level 1 formulas)" if 'level="1"' in head else "")
+        return f"libSBML refused the source for unit warnings the core's validator does not report: {units}{where}"
+    return f"libSBML refused the source for core rules the core's validator does not report: {core}"
+
+
+def core_refused_cause(job: dict, core: dict, lib: dict) -> str | None:
+    """Why the core refused a source libSBML converted, where the core's refusal names a rule."""
+    if core.get("refusal") != "LIBSBML_CONV_INVALID_SRC_DOCUMENT":
+        return None
+    m = re.search(r": (\d+) \(", core.get("message", ""))
+    rule = int(m[1]) if m else None
+    if rule == 99107:
+        return ("core refused: the source requires a package the core cannot interpret (99107); libSBML converts "
+                "it anyway")
+    if rule == 99505 and "distrib" in Path(job["path"]).read_text(errors="replace")[:4000]:
+        return ("core refused: the core's validator has no distrib unit rules, so it finds undeclared units (99505) "
+                "where libSBML's distrib plugin derives them")
+    if rule is not None and rule in lib.get("source_errors", []):
+        return (f"core refused: the source breaks rule {rule}, which libSBML's {job['converter']} converter does not "
+                "count (it clears the reader's errors before checkConsistency)")
+    return None
+
+
+def invalid_source_kept(lib: dict) -> str | None:
+    """The outputs differ on a source libSBML finds package errors in: libSBML's reader drops what its package
+    plugins cannot store (unknown attributes, values of the wrong type), the core keeps the source's content."""
+    pkg = sorted({PACKAGE_OF_ERROR.get(i // 100000, str(i // 100000)) for i in lib.get("source_errors", []) if i >= 1000000})
+    if pkg:
+        return (f"the source breaks {'/'.join(pkg)} rules; libSBML's reader drops what its package plugins cannot "
+                "store, the core keeps the source's content")
+    return None
 
 
 _DILUTED: dict[str, bool] = {}
@@ -579,7 +668,55 @@ LIBSBML_INCORRECT_L1_DENOMINATOR = (
     "00022 l1v2, stoichiometry 3/10 written as 3)")
 
 
+LIBSBML_INCORRECT_FBC3_CHARGE = (
+    "differing: libSBML incorrect (unconfirmed unless reported upstream): convert fbc v2 to fbc v1 on an fbc "
+    "version 3 model writes every species charge as 0 (FbcSpeciesPlugin keeps version 3's double charge apart from "
+    "the integer one it writes) and keeps version 3's variableType; the core writes the charge (reproducer: "
+    "libsbml fbc extension/test/test-data/fbc_examplev3.xml, charge 2 written as 0)")
+LIBSBML_INCORRECT_FBC3_CONTENT = (
+    "differing: libSBML incorrect (unconfirmed unless reported upstream): convert fbc v2 to fbc v1 on an fbc "
+    "version 3 model writes what fbc version 1 has no element for (user-defined constraints, quadratic objectives, "
+    "non-integer charges written as 0) under the version 1 namespace; the core refuses it by name (reproducer: "
+    "libsbml fbc extension/test/test-data/fbc_example2_v3.xml)")
+
+
+def fbc_version(path: str) -> int:
+    m = re.search(r"/fbc/version(\d)", Path(path).read_text(errors="replace")[:4000])
+    return int(m[1]) if m else 0
+
+
+LIBSBML_INCORRECT_UNITS_AMOUNT = (
+    "differing: libSBML incorrect (unconfirmed unless reported upstream): units multiplies the initial amount of a "
+    "species that is not hasOnlySubstanceUnits by its compartment's size (it converts the amount with the "
+    "concentration's factor, then multiplies by the converted size); the core converts the amount with the "
+    "substance's factor (reproducer: Test Suite 01342 l2v4, initialAmount 2 mole in size 2 litre written as 4)")
+
+
+def amount_in_sized_compartment(path: str) -> bool:
+    """A species that is not hasOnlySubstanceUnits, with an initial amount, in a compartment of spatial dimensions
+    other than 0 with a size other than 1: where libSBML's units converter scales the amount by the size."""
+    import libsbml
+
+    m = libsbml.readSBMLFromFile(path).getModel()
+    if m is None:
+        return False
+    for sp in m.getListOfSpecies():
+        c = m.getCompartment(sp.getCompartment())
+        if (sp.isSetInitialAmount() and not sp.getHasOnlySubstanceUnits() and c is not None and c.isSetSize()
+                and c.getSpatialDimensionsAsDouble() != 0 and c.getSize() != 1):
+            return True
+    return False
+
+
 def unconfirmed(job: dict, work: Path, key: str) -> str | None:
+    if job["converter"] == "units" and amount_in_sized_compartment(job["path"]):
+        return LIBSBML_INCORRECT_UNITS_AMOUNT
+    if job["converter"] == "convert fbc v2 to fbc v1" and fbc_version(job["path"]) == 3:
+        lib = (work / "lib" / f"{key}.xml").read_text(errors="replace")
+        src = Path(job["path"]).read_text(errors="replace")
+        charged = any(float(c) != 0 for c in re.findall(r'fbc:charge="\s*(-?[0-9.eE+-]+)\s*"', src))
+        if charged and not re.search(r'fbc:charge="\s*-?[1-9]', lib):
+            return LIBSBML_INCORRECT_FBC3_CHARGE
     if job["converter"] == "replaceReactions" and dilutes(job["path"]):
         return LIBSBML_INCORRECT_DILUTION
     if job["converter"] == "promoteLocalParameters" and level1(job["path"])["locals"]:
@@ -675,7 +812,11 @@ def main(argv=None) -> int:
                                               "of": len(both)}
         s["E_libsbml_error_ids_on_core_outputs"] = dict(collections.Counter(i for _, r in both for i in r["errors_core"]).most_common(20))
         # errors libSBML finds on the core's output but not on its own output of the same conversion
-        extra = [(j, sorted(set(r["errors_core"]) - set(r["errors_libsbml"]))) for j, r in both]
+        # errors libSBML finds on the core's output and not on its own output: those the source already has (the
+        # core keeps the source's content; libSBML's reader drops what it cannot store), and the others
+        kept = [(j, sorted((set(r["errors_core"]) - set(r["errors_libsbml"])) & set(r.get("errors_source", [])))) for j, r in both]
+        extra = [(j, sorted(set(r["errors_core"]) - set(r["errors_libsbml"]) - set(r.get("errors_source", [])))) for j, r in both]
+        s["E_core_outputs_with_source_errors_libsbml_output_lacks"] = sum(1 for _, e in kept if e)
         s["E_core_outputs_with_errors_libsbml_output_lacks"] = sum(1 for _, e in extra if e)
         s["E_those_error_ids"] = dict(collections.Counter(i for _, e in extra for i in e).most_common(20))
         for j, e in extra:

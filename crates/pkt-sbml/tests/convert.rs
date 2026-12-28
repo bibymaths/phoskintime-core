@@ -348,7 +348,8 @@ fn fbc_v2_to_v1_writes_flux_bounds_and_gene_associations() {
     let out = ok(&fbc2(), "convert fbc v2 to fbc v1", r#"{"convert fbc v2 to fbc v1":"true"}"#);
     assert!(out.contains(FBC1) && !out.contains(FBC2), "{out}");
     for b in [
-        r#"<fbc:fluxBound fbc:reaction="R1" fbc:operation="greaterEqual" fbc:value="-1000"/>"#,
+        // every digit kept, in the shortest form that reads back as the same double (libSBML writes %.15g)
+        r#"<fbc:fluxBound fbc:reaction="R1" fbc:operation="greaterEqual" fbc:value="-1e3"/>"#,
         r#"<fbc:fluxBound fbc:reaction="R1" fbc:operation="lessEqual" fbc:value="1000.5"/>"#,
         r#"<fbc:fluxBound fbc:reaction="R2" fbc:operation="greaterEqual" fbc:value="0"/>"#,
     ] {
@@ -493,4 +494,121 @@ fn level_1_formulas_follow_libsbml_layout() {
 <kineticLaw formula="(p - (A - c)) / (c * A) ^ 2 * -(A + p) + log10(A) + sqrt(c) + log(p)"/></reaction>"#;
     let out = ok(&level1(2, r, ""), "replaceReactions", "");
     assert!(out.contains(r#"formula="-1 * (((p - (A - c)) / (c * A)^2 * -(A + p) + log10(A) + sqrt(c) + log(p)) / c)""#), "{out}");
+}
+
+// ---------------------------------------------------------------------------------------------------- units
+
+fn units_doc(ns: &str, level: u32, version: u32, model_attrs: &str, body: &str) -> String {
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="{ns}" level="{level}" version="{version}">
+  <model id="m"{model_attrs}>
+{body}
+  </model>
+</sbml>"#
+    )
+}
+
+#[test]
+fn units_converts_values_to_si_base_units() {
+    let body = r#"<listOfUnitDefinitions>
+  <unitDefinition id="mmol"><listOfUnits><unit kind="mole" exponent="1" scale="-3" multiplier="1"/></listOfUnits></unitDefinition>
+  <unitDefinition id="per_s"><listOfUnits><unit kind="second" exponent="-1" scale="0" multiplier="1"/></listOfUnits></unitDefinition>
+</listOfUnitDefinitions>
+<listOfCompartments><compartment id="c" size="2" units="litre" spatialDimensions="3" constant="true"/></listOfCompartments>
+<listOfSpecies>
+  <species id="S" compartment="c" initialAmount="1" substanceUnits="mmol" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/>
+  <species id="T" compartment="c" initialConcentration="1" substanceUnits="mmol" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false"/>
+</listOfSpecies>
+<listOfParameters><parameter id="k" value="1" units="per_s" constant="true"/></listOfParameters>"#;
+    let text = units_doc("http://www.sbml.org/sbml/level3/version1/core", 3, 1, r#" timeUnits="second" extentUnits="mole" substanceUnits="mole" volumeUnits="litre""#, body);
+    let out = ok(&text, "units", "");
+    // 2 litre = 2e-3 m^3, with a new definition for the model's volume units
+    assert!(out.contains(r#"<compartment id="c" size="2e-3" units="unitSid_0""#), "{out}");
+    assert!(out.contains(r#"volumeUnits="unitSid_0""#), "{out}");
+    assert!(out.contains(r#"<unitDefinition id="unitSid_0">"#) && out.contains(r#"<unit kind="metre" exponent="3" scale="0" multiplier="1"/>"#), "{out}");
+    // 1 mmol is 1e-3 mole (libSBML writes 2e-3: it multiplies an amount by its compartment's size)
+    assert!(out.contains(r#"<species id="S" compartment="c" initialAmount="1e-3" substanceUnits="mole""#), "{out}");
+    // 1 mmol/litre is 1 mole/m^3
+    assert!(out.contains(r#"<species id="T" compartment="c" initialConcentration="1" substanceUnits="mole""#), "{out}");
+    // the definition no longer used goes; one already in SI stays
+    assert!(!out.contains(r#"id="mmol""#), "{out}");
+    assert!(out.contains(r#"<parameter id="k" value="1" units="per_s""#), "{out}");
+    // without removeUnusedUnits the old definition stays
+    let kept = ok(&text, "units", r#"{"units": "true", "removeUnusedUnits": "false"}"#);
+    assert!(kept.contains(r#"id="mmol""#), "{kept}");
+}
+
+#[test]
+fn units_converts_with_one_rounding() {
+    // 0.0171 l/kg is 1.71e-5 m^3/kg exactly (litre 1e-3, kg as gram x 1000: powers of ten, shifted); 70 /min is
+    // 70/60 per second (one division)
+    let body = r#"<listOfUnitDefinitions>
+  <unitDefinition id="l_per_kg"><listOfUnits><unit kind="litre" exponent="1" scale="0" multiplier="1"/><unit kind="gram" exponent="-1" scale="0" multiplier="1000"/></listOfUnits></unitDefinition>
+  <unitDefinition id="per_min"><listOfUnits><unit kind="second" exponent="-1" scale="0" multiplier="60"/></listOfUnits></unitDefinition>
+</listOfUnitDefinitions>
+<listOfParameters>
+  <parameter id="f" value="0.0171" units="l_per_kg" constant="true"/>
+  <parameter id="hr" value="70" units="per_min" constant="true"/>
+</listOfParameters>"#;
+    let out = ok(&units_doc("http://www.sbml.org/sbml/level2/version4", 2, 4, "", body), "units", "");
+    assert!(out.contains(r#"<parameter id="f" value="1.71e-5" units="unitSid_0""#), "{out}");
+    assert!(out.contains(&format!(r#"<parameter id="hr" value="{}" units="unitSid_1""#, 70.0f64 / 60.0)), "{out}");
+}
+
+#[test]
+fn units_refuses_offsets_and_undeclared_units() {
+    let body = r#"<listOfUnitDefinitions>
+  <unitDefinition id="degC"><listOfUnits><unit kind="kelvin" exponent="1" scale="0" multiplier="1" offset="273.15"/></listOfUnits></unitDefinition>
+</listOfUnitDefinitions>
+<listOfParameters><parameter id="t" value="20" units="degC" constant="true"/></listOfParameters>"#;
+    let e = convert(&units_doc("http://www.sbml.org/sbml/level2", 2, 1, "", body), "units", "").expect_err("refused");
+    assert_eq!(e.refusal, Refusal::Unsupported, "{e}");
+    // a parameter without units: its value cannot be converted (libSBML's 80701)
+    let body = r#"<listOfParameters><parameter id="p" value="2" constant="true"/></listOfParameters>"#;
+    let e = convert(&units_doc("http://www.sbml.org/sbml/level3/version2/core", 3, 2, "", body), "units", "").expect_err("refused");
+    assert_eq!(e.refusal, Refusal::InvalidSource, "{e}");
+}
+
+const FBC3: &str = "http://www.sbml.org/sbml/level3/version1/fbc/version3";
+
+fn fbc3(species_charge: &str, objective: &str, extra: &str) -> String {
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" xmlns:fbc="{FBC3}" level="3" version="1" fbc:required="false">
+  <model fbc:strict="false">
+    <listOfCompartments><compartment id="c" size="1" constant="true"/></listOfCompartments>
+    <listOfSpecies><species id="A" compartment="c" hasOnlySubstanceUnits="false" boundaryCondition="false" constant="false" fbc:charge="{species_charge}"/></listOfSpecies>
+    <listOfReactions><reaction id="J0" reversible="false" fast="false"><listOfReactants><speciesReference species="A" constant="true" stoichiometry="1"/></listOfReactants></reaction></listOfReactions>
+    <fbc:listOfObjectives fbc:activeObjective="o">
+      <fbc:objective fbc:id="o" fbc:type="maximize"><fbc:listOfFluxes>{objective}</fbc:listOfFluxes></fbc:objective>
+    </fbc:listOfObjectives>{extra}
+  </model>
+</sbml>"#
+    )
+}
+
+#[test]
+fn fbc_v3_to_v1_keeps_charges_and_refuses_what_version_1_cannot_say() {
+    let opts = r#"{"convert fbc v2 to fbc v1":"true"}"#;
+    let linear = r#"<fbc:fluxObjective fbc:reaction="J0" fbc:coefficient="1" fbc:variableType="linear"/>"#;
+    let out = ok(&fbc3("2", linear, ""), "convert fbc v2 to fbc v1", opts);
+    // the charge kept (libSBML writes 0), version 3's variableType gone, the list named as libSBML writes it
+    assert!(out.contains(r#"fbc:charge="2""#) && !out.contains("variableType"), "{out}");
+    assert!(out.contains("<fbc:listOfFluxObjectives>") && !out.contains("listOfFluxes"), "{out}");
+    for (charge, objective, extra, what) in [
+        ("2.5", linear, "", "not an integer"),
+        ("2", r#"<fbc:fluxObjective fbc:reaction="J0" fbc:coefficient="1" fbc:variableType="quadratic" fbc:reaction2="J0"/>"#, "", "quadratic"),
+        ("2", linear, r#"<fbc:listOfUserDefinedConstraints><fbc:userDefinedConstraint fbc:id="u" fbc:lowerBound="l" fbc:upperBound="h"/></fbc:listOfUserDefinedConstraints>"#, "user-defined"),
+    ] {
+        let e = convert(&fbc3(charge, objective, extra), "convert fbc v2 to fbc v1", opts).expect_err("refused");
+        assert_eq!(e.refusal, Refusal::Unsupported, "{e}");
+        assert!(e.to_string().contains(what), "{e}");
+    }
+}
+
+#[test]
+fn strip_package_fbc_v1_removes_its_gene_associations() {
+    let out = ok(&fbc1(), "stripPackage", r#"{"stripPackage":"true","package":"fbc"}"#);
+    assert!(!out.contains("fbc") && !out.contains("geneAssociation") && !out.contains("<annotation"), "{out}");
 }

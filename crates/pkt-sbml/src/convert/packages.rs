@@ -95,8 +95,32 @@ pub fn strip_package(s: &mut Sbml, p: &Properties) -> Result<bool, Refused> {
     let mut changed = false;
     for u in uris {
         changed |= strip_uri(&mut s.xml.root, &u);
+        // fbc version 1 keeps its gene associations in the model's annotation (libSBML reads them as fbc content)
+        if u == FBC1 {
+            let core = s.core.clone();
+            if let Some(m) = s.model_mut() {
+                if let Some(a) = m.child_mut(&core, "annotation") {
+                    changed |= a.remove_children(|e| e.is(FBC1, "listOfGeneAssociations")) > 0;
+                    if a.elements().next().is_none() {
+                        m.remove_children(|e| e.is(&core, "annotation"));
+                    }
+                }
+            }
+        }
     }
     Ok(changed)
+}
+
+/// libSBML reads an objective's fluxes from `listOfFluxes` or `listOfFluxObjectives` and writes
+/// `listOfFluxObjectives` (every fbc version): the converters write that name.
+fn flux_objectives_name(m: &mut Element, uri: &str) {
+    if let Some(objs) = m.child_mut(uri, "listOfObjectives") {
+        for o in objs.elements_mut().filter(|o| o.is(uri, "objective")) {
+            for l in o.elements_mut().filter(|l| l.is(uri, "listOfFluxes")) {
+                l.name = "listOfFluxObjectives".into();
+            }
+        }
+    }
 }
 
 /// An element from XML text (a fragment with its namespaces declared).
@@ -275,7 +299,9 @@ const FBC1: &str = "http://www.sbml.org/sbml/level3/version1/fbc/version1";
 const FBC2: &str = "http://www.sbml.org/sbml/level3/version1/fbc/version2";
 const FBC_ORDER: &[&str] = &["listOfObjectives", "listOfFluxBounds", "listOfGeneProducts", "listOfUserDefinedConstraints"];
 
-/// A double as libSBML writes it: C's `%.15g` (INF, -INF, NaN spelled out).
+/// A double as libSBML writes it: C's `%.15g` (INF, -INF, NaN spelled out). Not used for values the converters
+/// write (they keep every digit, [`super::math::shortest`]); kept for the comparison of libSBML's layout.
+#[cfg(test)]
 pub(crate) fn double(v: f64) -> String {
     if v.is_nan() {
         return "NaN".into();
@@ -422,7 +448,7 @@ fn parameter(core: &str, sbo: Option<&str>, id: &str, value: f64) -> Element {
         p.set_attr("sboTerm", sbo);
     }
     p.set_attr("id", id);
-    p.set_attr("value", &double(value));
+    p.set_attr("value", &super::math::shortest(value));
     p.set_attr("constant", "true");
     p
 }
@@ -430,7 +456,8 @@ fn parameter(core: &str, sbo: Option<&str>, id: &str, value: f64) -> Element {
 /// convert fbc v1 to fbc v2: flux bounds become bound parameters (`fb_<reaction>_<operation>`, SBO:0000625) named
 /// by the reactions' lower and upper flux bounds; with `strict` (default), reactions without a bound get default
 /// parameters (SBO:0000626: `fb_default_lower` -INF for reversible, `fb_default_zero` 0 otherwise, `default_upper`
-/// INF); gene associations of the model's annotation become gene product associations with gene products
+/// INF), also where the model has no flux bounds (libSBML returns before filling them then, leaving a strict model
+/// whose reactions have no bounds, fbc-20707); gene associations of the model's annotation become gene product associations with gene products
 /// `gp_<name>` (libSBML's substitutions in the name) labelled by the gene name. Level 3 with fbc only.
 pub fn fbc_v1_to_v2(s: &mut Sbml, p: &Properties) -> Result<bool, Refused> {
     if s.model().is_none() {
@@ -589,6 +616,7 @@ pub fn fbc_v1_to_v2(s: &mut Sbml, p: &Properties) -> Result<bool, Refused> {
     rename_uri(&mut s.xml.root, &uri, FBC2);
     let m = s.model_mut().expect("model");
     m.set_attr_ns(FBC2, "fbc", "strict", if strict { "true" } else { "false" });
+    flux_objectives_name(m, FBC2);
     if !new_params.is_empty() {
         m.child_or_insert(&core, "listOfParameters", MODEL_ORDER).children.extend(new_params.into_iter().map(Node::El));
     }
@@ -632,7 +660,11 @@ pub fn fbc_v2_to_v1(s: &mut Sbml, _p: &Properties) -> Result<bool, Refused> {
         return Ok(false);
     }
     let core = s.core.clone();
+    if version >= 3 {
+        fbc3_to_v1(s, &uri)?;
+    }
     let m = s.model_mut().expect("model");
+    flux_objectives_name(m, &uri);
     let values: BTreeMap<String, f64> =
         super::doc::items(m, &core, "listOfParameters", "parameter").iter().filter_map(|p| Some((p.attr("id")?.to_string(), number(p.attr("value"))))).collect();
     let labels: BTreeMap<String, String> = m
@@ -682,7 +714,7 @@ pub fn fbc_v2_to_v1(s: &mut Sbml, _p: &Properties) -> Result<bool, Refused> {
                     let mut fb = Element::new(&uri, "fluxBound");
                     fb.set_attr_ns(&uri, "fbc", "reaction", &rid);
                     fb.set_attr_ns(&uri, "fbc", "operation", op);
-                    fb.set_attr_ns(&uri, "fbc", "value", &double(*v));
+                    fb.set_attr_ns(&uri, "fbc", "value", &super::math::shortest(*v));
                     fbs.push(fb);
                 }
             }
@@ -707,6 +739,51 @@ pub fn fbc_v2_to_v1(s: &mut Sbml, _p: &Properties) -> Result<bool, Refused> {
     let m = s.model_mut().expect("model");
     order_fbc(m, FBC1);
     Ok(true)
+}
+
+/// An fbc version 3 model written for version 1: species charges are integers there (a whole charge is written as
+/// an integer, any other refused by name, as libSBML writes 0 for every charge); a flux objective's `variableType`
+/// "linear" is version 1's meaning and goes; what version 1 cannot say is refused by name (quadratic objectives,
+/// user-defined constraints, key-value pairs).
+fn fbc3_to_v1(s: &mut Sbml, uri: &str) -> Result<(), Refused> {
+    let core = s.core.clone();
+    let m = s.model_mut().expect("model");
+    let mut why = None;
+    m.walk(&mut |e| {
+        if why.is_some() {
+            return;
+        }
+        if e.is(uri, "listOfUserDefinedConstraints") && e.elements().next().is_some() {
+            why = Some("user-defined constraints".to_string());
+        } else if e.is(uri, "listOfKeyValuePairs") {
+            why = Some("key-value pairs".to_string());
+        } else if e.is(uri, "fluxObjective") {
+            let t = pattr(e, uri, "variableType").map(str::trim);
+            if t.is_some_and(|t| t != "linear") || pattr(e, uri, "reaction2").is_some() {
+                why = Some(format!("{} flux objectives (reaction '{}')", t.unwrap_or("quadratic"), pattr(e, uri, "reaction").unwrap_or("")));
+            }
+        }
+    });
+    if let Some(w) = why {
+        return Err(refuse(Refusal::Unsupported, format!("convert fbc v2 to fbc v1: fbc version 1 has no {w}")));
+    }
+    if let Some(l) = m.child_mut(&core, "listOfSpecies") {
+        for sp in l.elements_mut().filter(|e| e.is(&core, "species")) {
+            let Some(a) = sp.attrs.iter_mut().find(|a| a.ns.as_deref() == Some(uri) && a.name == "charge") else { continue };
+            let v: f64 = a.value.trim().parse().map_err(|_| refuse(Refusal::Unsupported, format!("convert fbc v2 to fbc v1: the charge '{}' is no number (fbc version 1's charges are integers)", a.value)))?;
+            if v.fract() != 0.0 || v.abs() > f64::from(i32::MAX) {
+                return Err(refuse(Refusal::Unsupported, format!("convert fbc v2 to fbc v1: the charge {} is not an integer (fbc version 1's charges are)", a.value.trim())));
+            }
+            a.value = format!("{}", v as i64);
+        }
+    }
+    m.walk_mut(&mut |e| {
+        if e.is(uri, "fluxObjective") {
+            e.attrs.retain(|a| !(a.name == "variableType" && (a.ns.as_deref() == Some(uri) || a.ns.is_none())));
+        }
+    });
+    m.remove_children(|e| e.is(uri, "listOfUserDefinedConstraints"));
+    Ok(())
 }
 
 pub fn cobra_to_fbc(_s: &mut Sbml, _p: &Properties) -> Result<bool, Refused> {
