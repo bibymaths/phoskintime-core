@@ -729,3 +729,9 @@ problem's nominal parameters.
   at their tightest setting, and equal kinds and number of special points; event models: trigger-crossing points
   against closed forms at 1e-8 and hybrid cycles against an analytic piecewise-linear oscillator at 1e-8; every
   check with a deliberately broken control that must fail.
+- 2026-12-28, R1, **owner decisions** after the R1 run: (a) the core keeps its newer Unicode tables; the unicode check
+  compares escaping only on code points assigned in both the reference's Unicode version (16.0.0) and the core's,
+  and lists the rest as differing with the cause (unassigned in the reference), not as fail; (b) a render that
+  raises leaves no partial renderer state (the core resets on error); the invented-documents check judges
+  byte-equality on every output not preceded by a raised error in the same renderer, and lists those that are
+  (2 of 39449 in the first run) as differing with the cause. Both runs of the first rule stay recorded as fail.
