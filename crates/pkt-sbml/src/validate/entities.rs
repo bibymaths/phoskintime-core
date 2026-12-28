@@ -24,7 +24,6 @@ pub struct Dtd {
     pub skip_undeclared: bool,
     /// The document type declaration's byte span.
     pub span: (usize, usize),
-    cost: std::cell::RefCell<HashMap<String, u64>>,
 }
 
 fn skip_ws(b: &[u8], mut i: usize) -> usize {
@@ -179,30 +178,6 @@ pub fn parse(t: &str) -> Option<Dtd> {
         }
     }
     Some(d)
-}
-
-impl Dtd {
-    /// Bytes expat accounts as indirect when it expands entity `name` (every token of its text, one more per
-    /// predefined entity, and each entity it references, expanded).
-    pub fn cost(&self, name: &str) -> u64 {
-        if let Some(c) = self.cost.borrow().get(name) {
-            return *c;
-        }
-        let c = match self.ents.get(name) {
-            Some(Ent::Internal(v)) => {
-                // (no recursion here: a recursive entity is refused before it is accounted)
-                self.cost.borrow_mut().insert(name.to_string(), 0);
-                let mut c = v.len() as u64;
-                for r in refs(v) {
-                    c = c.saturating_add(if is_predefined(r) { 1 } else { self.cost(r) });
-                }
-                c
-            }
-            _ => 0,
-        };
-        self.cost.borrow_mut().insert(name.to_string(), c);
-        c
-    }
 }
 
 pub fn is_predefined(n: &str) -> bool {

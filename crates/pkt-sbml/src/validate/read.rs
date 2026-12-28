@@ -4,6 +4,8 @@
 use roxmltree::Document;
 
 use super::doc::Doc;
+use super::entities::{Dtd, Expanded};
+use super::xmlwf::XmlError;
 use super::{Category, Issue, Log, Severity};
 
 /// The read-time rules this module checks.
@@ -23,7 +25,7 @@ fn xml_issue(id: u32, (line, column): (u32, u32), message: String) -> Issue {
 /// their amplification (beyond it the error libSBML reports, id 0); `buf` holds the copy the tree is built from.
 pub fn parse<'a>(text: &'a str, buf: &'a mut Option<String>) -> Result<Parsed<'a>, Vec<Issue>> {
     let dtd = super::entities::parse(text);
-    let (e, _skipped) = super::xmlwf::check_with(text, dtd.as_ref());
+    let (e, expanded) = scan(text, dtd.as_ref());
     if let Some(e) = e {
         let (id, category, severity) = if e.id == 0 { (0, Category::Internal, Severity::Fatal) } else { (e.id, Category::Xml, Severity::Error) };
         let mut issue = xml_issue(id, super::xmlwf::position(text, e.at), format!("the document is not well-formed XML: {}", e.message));
@@ -31,9 +33,8 @@ pub fn parse<'a>(text: &'a str, buf: &'a mut Option<String>) -> Result<Parsed<'a
         issue.severity = severity;
         return Err(vec![issue]);
     }
-    let text: &'a str = match &dtd {
-        Some(d) => {
-            let x = d.expand(text);
+    let text: &'a str = match expanded {
+        Some(x) => {
             let t = buf.insert(x.text).as_str();
             super::doc::set_source(Some((t, text, x.map)));
             t
@@ -58,6 +59,28 @@ pub fn parse<'a>(text: &'a str, buf: &'a mut Option<String>) -> Result<Parsed<'a
     // libSBML's defaults when an attribute is missing or unreadable: Level 3 Version 2
     let version = num("version").unwrap_or(2);
     Ok(Parsed { xml, log: Log::new(level, version) })
+}
+
+/// The well-formedness check and, for a well-formed document with a DTD, its expansion. Both recurse once per
+/// entity nested in another, so a document that declares many entities is read on a thread whose stack fits them.
+fn scan(text: &str, dtd: Option<&Dtd>) -> (Option<XmlError>, Option<Expanded>) {
+    let run = || {
+        let (e, _skipped) = super::xmlwf::check_with(text, dtd);
+        let x = dtd.filter(|_| e.is_none()).map(|d| d.expand(text));
+        (e, x)
+    };
+    let n = dtd.map_or(0, |d| d.ents.len());
+    if n <= 64 || cfg!(target_arch = "wasm32") {
+        return run();
+    }
+    std::thread::scope(|s| {
+        std::thread::Builder::new()
+            .stack_size((4 << 20) + n * (8 << 10))
+            .spawn_scoped(s, run)
+            .expect("parsing thread")
+            .join()
+            .expect("parsing thread")
+    })
 }
 
 /// The read-time checks on the built document (none yet beyond the parse).

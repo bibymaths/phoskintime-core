@@ -110,6 +110,36 @@ fn entities_expand_as_libsbml_does() {
     assert_eq!((issues[0].id, issues[0].line, issues[0].column), (1011, 3, 102));
 }
 
+/// The limit is found while expanding (10^9 characters are never built), and a chain of 10^5 entities, each the one
+/// before, is expanded without overflowing the stack (libSBML reports nothing for it).
+#[test]
+fn entity_expansion_is_bounded() {
+    let doc = |dtd: &str, model: &str| {
+        format!(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE sbml [{dtd}]>\n<sbml xmlns=\"http://www.sbml.org/sbml/level3/version2/core\" level=\"3\" version=\"2\">{model}</sbml>"
+        )
+    };
+    let mut nested = String::from(r#"<!ENTITY a0 "aaaaaaaaaa">"#);
+    for i in 1..9 {
+        nested.push_str(&format!(r#"<!ENTITY a{i} "{}">"#, format!("&a{};", i - 1).repeat(10)));
+    }
+    let mut chain = String::from(r#"<!ENTITY a0 "x">"#);
+    for i in 1..100_000 {
+        chain.push_str(&format!(r#"<!ENTITY a{i} "&a{};">"#, i - 1));
+    }
+    let notes = |e: &str| format!(r#"<model id="m"><notes><p xmlns="http://www.w3.org/1999/xhtml">&{e};</p></notes></model>"#);
+    for model in [r#"<model id="m" name="&a8;"/>"#.to_string(), notes("a8")] {
+        let t = std::time::Instant::now();
+        let issues = validate(&doc(&nested, &model), &Options::default());
+        assert_eq!(issues.iter().map(|i| i.id).collect::<Vec<_>>(), [0], "{}", issues_json(&issues));
+        assert!(t.elapsed().as_secs() < 30, "{:?}", t.elapsed());
+    }
+    for model in [r#"<model id="m" name="&a99999;"/>"#.to_string(), notes("a99999")] {
+        let issues = validate(&doc(&chain, &model), &Options::default());
+        assert!(issues.is_empty(), "{}", issues_json(&issues));
+    }
+}
+
 fn kinetic_law_model(units: &str, extra_params: &str, fds: &str, local: &str, kl: &str) -> String {
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>

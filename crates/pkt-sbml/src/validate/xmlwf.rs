@@ -2,10 +2,12 @@
 //! error translated to libSBML's code (libSBML's `expatErrorTable`) and expat's position (line from 1, column from 0
 //! in characters).
 
+use std::collections::HashSet;
+
 use super::schema::{is_name_char, is_name_start};
 
 /// The rules this check reports.
-use super::entities::{is_predefined, Acct, Dtd, Ent};
+use super::entities::{is_predefined, refs, Acct, Dtd, Ent};
 
 pub const RULES: &[u32] = &[0, 1003, 1004, 1005, 1006, 1007, 1009, 1010, 1011, 1013, 1014, 1023];
 
@@ -74,8 +76,10 @@ struct Scanner<'a> {
     /// the internal subset's entities
     dtd: Option<&'a Dtd>,
     acct: Acct,
-    /// entities open around this text (a scan of an entity's replacement text): no accounting there
-    open: Vec<String>,
+    /// a scan of an entity's replacement text: the document bytes read at the outermost reference
+    outer: Option<u64>,
+    /// entities being expanded
+    open: HashSet<String>,
     /// undeclared entities referenced in content and skipped
     skipped: Vec<String>,
 }
@@ -403,10 +407,8 @@ impl<'a> Scanner<'a> {
                         let e = self.ref_syntax(p)?;
                         let name = &self.t[p + 1..e - 1];
                         if !name.starts_with('#') && !is_predefined(name) && self.dtd.is_some() {
-                            self.attr_ref(name, i, Some(p), &mut value, &mut vec![])?;
-                            if self.open.is_empty() {
-                                self.acct.indirect = self.acct.indirect.saturating_add(self.dtd.map_or(0, |d| d.cost(name)));
-                            }
+                            let direct = self.outer.unwrap_or(end as u64);
+                            self.attr_ref(name, i, Some(p), &mut value, direct)?;
                         } else {
                             // expat reports an undefined entity in a value at the start tag
                             let c = self.ref_value(p, e).map_err(|e| if e.id == 1011 { XmlError { at: i, ..e } } else { e })?;
@@ -476,7 +478,7 @@ impl<'a> Scanner<'a> {
                 return err(1013, i, "an undeclared namespace prefix on an element");
             }
         }
-        if self.open.is_empty() && !self.acct.tolerated(end as u64) {
+        if self.outer.is_none() && !self.acct.tolerated(end as u64) {
             return err(0, i, "expat's limit on entity amplification exceeded");
         }
         if empty {
@@ -487,21 +489,34 @@ impl<'a> Scanner<'a> {
         Ok((end, empty))
     }
 
+    /// Accounts the replacement text `v` as expat does (its bytes, one more per predefined entity; the entities it
+    /// references are accounted as they are expanded), with `direct` bytes of the document read: the breach is
+    /// found as soon as the limit is passed, before anything larger is built.
+    fn charge(&mut self, v: &str, direct: u64, at: usize) -> Result<(), XmlError> {
+        let n = v.len() + refs(v).filter(|r| is_predefined(r)).count();
+        self.acct.indirect = self.acct.indirect.saturating_add(n as u64);
+        if !self.acct.tolerated(direct) {
+            return err(0, at, "expat's limit on entity amplification exceeded");
+        }
+        Ok(())
+    }
+
     /// A named entity's replacement text in an attribute value of the start tag at `tag`, appended to `value`
     /// (expat's appendAttributeValue): `at` the reference's offset when it is in the document itself (an error
     /// there is reported at it, in an entity's text at the start tag).
-    fn attr_ref(&self, name: &str, tag: usize, at: Option<usize>, value: &mut String, open: &mut Vec<String>) -> Result<(), XmlError> {
+    fn attr_ref(&mut self, name: &str, tag: usize, at: Option<usize>, value: &mut String, direct: u64) -> Result<(), XmlError> {
         let pos = at.unwrap_or(tag);
         match self.dtd.and_then(|d| d.ents.get(name)) {
             None if self.dtd.is_some_and(|d| d.skip_undeclared) => Ok(()),
             None => err(1011, tag, "an undefined entity"),
             Some(Ent::External) => err(1011, pos, "a reference to an external entity in an attribute value"),
             Some(Ent::Unparsed) => err(1005, pos, "a reference to an unparsed entity"),
-            Some(Ent::Internal(_)) if open.iter().any(|o| o == name) || self.open.iter().any(|o| o == name) => {
+            Some(Ent::Internal(_)) if self.open.contains(name) => {
                 err(1011, tag, "a recursive entity reference")
             }
             Some(Ent::Internal(v)) => {
-                open.push(name.to_string());
+                self.charge(v, direct, tag)?;
+                self.open.insert(name.to_string());
                 let b = v.as_bytes();
                 let mut p = 0;
                 while p < b.len() {
@@ -524,7 +539,7 @@ impl<'a> Scanner<'a> {
                             } else if is_predefined(r) {
                                 value.push(match r { "lt" => '<', "gt" => '>', "amp" => '&', "apos" => '\'', _ => '"' });
                             } else {
-                                self.attr_ref(r, tag, None, value, open)?;
+                                self.attr_ref(r, tag, None, value, direct)?;
                             }
                             p = e;
                         }
@@ -539,7 +554,7 @@ impl<'a> Scanner<'a> {
                         }
                     }
                 }
-                open.pop();
+                self.open.remove(name);
                 Ok(())
             }
         }
@@ -562,30 +577,37 @@ impl<'a> Scanner<'a> {
             None => return err(1011, i, "an undefined entity"),
             Some(Ent::External) => {}
             Some(Ent::Unparsed) => return err(1005, i, "a reference to an unparsed entity"),
-            Some(Ent::Internal(_)) if self.open.iter().any(|o| o == name) => return err(1011, i, "a recursive entity reference"),
+            Some(Ent::Internal(_)) if self.open.contains(name) => return err(1011, i, "a recursive entity reference"),
             Some(Ent::Internal(v)) => {
                 // the replacement text as content, in a scan of its own (errors reported at this reference)
+                let direct = self.outer.unwrap_or(end as u64);
+                self.charge(v, direct, i)?;
                 let text = format!("<_>{v}");
-                let mut open = self.open.clone();
-                open.push(name.to_string());
+                self.open.insert(name.to_string());
                 let ns = self.ns.iter().map(|n| (n.0, n.1.clone(), 0)).collect();
-                let mut s = Scanner { t: &text, b: text.as_bytes(), i: 0, stack: vec![], ns, dtd: self.dtd, acct: Acct::default(), open, skipped: vec![] };
-                match s.run() {
+                let mut s = Scanner {
+                    t: &text,
+                    b: text.as_bytes(),
+                    i: 0,
+                    stack: vec![],
+                    ns,
+                    dtd: self.dtd,
+                    acct: std::mem::take(&mut self.acct),
+                    outer: Some(direct),
+                    open: std::mem::take(&mut self.open),
+                    skipped: std::mem::take(&mut self.skipped),
+                };
+                let r = s.run();
+                let complete = s.stack.len() == 1;
+                self.acct = std::mem::take(&mut s.acct);
+                self.open = std::mem::take(&mut s.open);
+                self.skipped = std::mem::take(&mut s.skipped);
+                self.open.remove(name);
+                match r {
                     // the replacement text ends inside the wrapper: complete
-                    Err(e) if e.at >= text.len() && s.stack.len() == 1 && e.id == 1006 => {}
+                    Err(e) if e.at >= text.len() && complete && e.id == 1006 => {}
                     Err(e) => return err(e.id, i, e.message),
                     Ok(()) => {}
-                }
-                for n in s.skipped {
-                    if !self.skipped.contains(&n) {
-                        self.skipped.push(n);
-                    }
-                }
-                if self.open.is_empty() {
-                    self.acct.indirect = self.acct.indirect.saturating_add(d.cost(name));
-                    if !self.acct.tolerated(end as u64) {
-                        return err(0, i, "expat's limit on entity amplification exceeded");
-                    }
                 }
             }
         }
@@ -752,7 +774,7 @@ impl<'a> Scanner<'a> {
 /// The first XML error of the text with the entities of its internal subset, and the undeclared entities
 /// referenced in content that expat skips.
 pub fn check_with(text: &str, dtd: Option<&Dtd>) -> (Option<XmlError>, Vec<String>) {
-    let mut s = Scanner { t: text, b: text.as_bytes(), i: 0, stack: vec![], ns: vec![], dtd, acct: Acct::default(), open: vec![], skipped: vec![] };
+    let mut s = Scanner { t: text, b: text.as_bytes(), i: 0, stack: vec![], ns: vec![], dtd, acct: Acct::default(), outer: None, open: HashSet::new(), skipped: vec![] };
     let e = s.run().err();
     (e, s.skipped)
 }
