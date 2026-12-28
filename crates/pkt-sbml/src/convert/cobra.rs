@@ -1,11 +1,9 @@
 //! COBRA (flux bounds and objective as kinetic-law parameters, SBML Level 2) <-> fbc, libSBML's
 //! `CobraToFbcConverter` and `FbcToCobraConverter` on the XML tree.
 //!
-//! Where libSBML loses or changes content, the conversion is refused by name or keeps it: a kinetic law other than
-//! COBRA's placeholder, fbc content COBRA cannot say (names, annotations, a minimised or a second objective),
-//! existing notes (the formula and the gene association are added to them, not written over them), and the bounds of
-//! fbc version 2 (libSBML writes `LOWER_BOUND` INF and no `UPPER_BOUND` value). `FLUX_VALUE` has no units, so that
-//! the output is valid (libSBML declares it dimensionless, which rule 10541 refuses in Level 2).
+//! `convert cobra` refuses by name where libSBML loses or changes content (a kinetic law other than COBRA's
+//! placeholder); `fbc to cobra` drops what libSBML drops and returns the list ([`fbc_to_cobra`]). `FLUX_VALUE` has no
+//! units, so that the output is valid (libSBML declares it dimensionless, which rule 10541 refuses in Level 2).
 
 use std::collections::BTreeMap;
 
@@ -329,8 +327,13 @@ pub fn cobra_to_fbc(s: &mut Sbml, p: &Properties) -> Result<bool, Refused> {
 /// convert fbc to cobra: a Level 3 fbc model becomes Level 2 Version 1 with a COBRA kinetic law per reaction
 /// (`FLUX_VALUE`, its bounds and objective coefficient), gene associations and formulas in the notes and charges as
 /// Level 2's.
-pub fn fbc_to_cobra(s: &mut Sbml, p: &Properties) -> Result<bool, Refused> {
-    const NAME: &str = "convert fbc to cobra";
+///
+/// As libSBML's converter (an exception to this crate's "refuse, never lose", for this converter only): what COBRA
+/// or Level 2 Version 1 cannot hold is dropped, and named in `dropped`. Departures from libSBML, which keep what
+/// COBRA can hold: fbc version 2 bounds are written (libSBML writes `LOWER_BOUND` INF and an `UPPER_BOUND` without
+/// value), a formula is added to a species' notes rather than written over them, an integer charge of fbc version 3
+/// is kept, and `FLUX_VALUE` has no units (libSBML's `dimensionless` breaks rule 10541).
+pub fn fbc_to_cobra(s: &mut Sbml, text: &str, p: &Properties, dropped: &mut Vec<String>) -> Result<bool, Refused> {
     let ns = s.core.clone();
     if s.model().is_none() {
         return Err(refuse(Refusal::InvalidObject, "the document has no model"));
@@ -338,30 +341,35 @@ pub fn fbc_to_cobra(s: &mut Sbml, p: &Properties) -> Result<bool, Refused> {
     let Some((uri, _)) = fbc_of(s).filter(|_| s.level == 3) else {
         return Err(refuse(Refusal::Failed, "the document is not Level 3 with fbc"));
     };
+    let l3v2 = s.l3v2();
+    // Level 2 Version 1 has no initial assignments: as libSBML's level converter, they are given to their symbols
+    // first. What cannot be evaluated stays, and is dropped (and named) below; an invalid document is left as it is
+    let _ = super::model::expand_initial_assignments(s, text);
     let m = s.model_mut().expect("model");
     flux_objectives_name(m, &uri);
     let v1_genes = m.child(&ns, "annotation").and_then(|a| a.child(FBC1, "listOfGeneAssociations")).cloned();
 
-    // what COBRA cannot say
-    let mut why: Option<String> = None;
+    // what COBRA cannot say of fbc's own elements
     m.walk(&mut |e| {
-        if why.is_some() || e.ns.as_deref() != Some(uri.as_str()) {
+        if e.ns.as_deref() != Some(uri.as_str()) {
             return;
         }
         let id = pattr(e, &uri, "id").or_else(|| pattr(e, &uri, "reaction")).unwrap_or("").to_string();
-        if let Some(a) = ["sboTerm", "metaid", "name", "associatedSpecies"].iter().find(|a| pattr(e, &uri, a).is_some()) {
-            why = Some(format!("the {a} of the fbc {} '{id}' has no place in COBRA", e.name));
-        } else if e.elements().any(|c| matches!(c.name.as_str(), "notes" | "annotation")) {
-            why = Some(format!("the notes or annotation of the fbc {} '{id}' have no place in COBRA", e.name));
-        } else if matches!(e.name.as_str(), "userDefinedConstraint" | "listOfKeyValuePairs") {
-            why = Some(format!("{} has no place in COBRA", e.name));
-        } else if e.name == "fluxObjective" && (pattr(e, &uri, "variableType").is_some_and(|t| t.trim() != "linear") || pattr(e, &uri, "reaction2").is_some()) {
-            why = Some("a quadratic flux objective has no place in COBRA".into());
+        for a in ["sboTerm", "metaid", "name", "associatedSpecies"] {
+            if pattr(e, &uri, a).is_some() {
+                dropped.push(format!("the {a} of the fbc {} '{id}'", e.name));
+            }
+        }
+        for c in e.elements().filter(|c| matches!(c.name.as_str(), "notes" | "annotation")) {
+            dropped.push(format!("the {} of the fbc {} '{id}'", c.name, e.name));
+        }
+        if matches!(e.name.as_str(), "userDefinedConstraint" | "listOfKeyValuePairs") {
+            dropped.push(format!("the {} '{id}'", e.name));
+        }
+        if e.name == "fluxObjective" && (pattr(e, &uri, "variableType").is_some_and(|t| t.trim() != "linear") || pattr(e, &uri, "reaction2").is_some()) {
+            dropped.push(format!("that the flux objective of '{id}' is quadratic"));
         }
     });
-    if let Some(w) = why {
-        return Err(unsupported(NAME, w));
-    }
 
     let values: BTreeMap<String, f64> = super::doc::items(m, &ns, "listOfParameters", "parameter")
         .iter()
@@ -370,38 +378,37 @@ pub fn fbc_to_cobra(s: &mut Sbml, p: &Properties) -> Result<bool, Refused> {
     let mut labels = BTreeMap::new();
     for g in m.child(&uri, "listOfGeneProducts").into_iter().flat_map(Element::elements) {
         let id = pattr(g, &uri, "id").unwrap_or("").to_string();
-        let label = pattr(g, &uri, "label").unwrap_or("").to_string();
-        if label.is_empty() || label.contains(|c: char| c.is_whitespace() || "()&|".contains(c)) {
-            return Err(unsupported(NAME, format!("the label '{label}' of gene product '{id}' cannot be written in a gene association")));
+        if let Some(label) = pattr(g, &uri, "label").filter(|l| !l.is_empty()) {
+            labels.insert(id, label.to_string());
         }
-        labels.insert(id, label);
     }
 
-    // the active objective
+    // the active objective; COBRA's is maximised
     let mut coefficients: BTreeMap<String, f64> = BTreeMap::new();
     if let Some(l) = m.child(&uri, "listOfObjectives") {
         let active = pattr(l, &uri, "activeObjective").map(str::trim);
         for o in l.elements().filter(|o| o.name == "objective") {
+            let id = pattr(o, &uri, "id").map(str::trim).unwrap_or("");
             let fluxes: Vec<&Element> = o.elements().flat_map(Element::elements).filter(|f| f.name == "fluxObjective").collect();
-            if pattr(o, &uri, "id").map(str::trim) != active {
+            if Some(id) != active {
                 if !fluxes.is_empty() {
-                    return Err(unsupported(NAME, "COBRA holds one objective, and the model has another besides the active one"));
+                    dropped.push(format!("the objective '{id}', which is not the active one"));
                 }
                 continue;
             }
             if pattr(o, &uri, "type").map(str::trim) != Some("maximize") {
-                return Err(unsupported(NAME, "COBRA's objective is maximised, and the active objective is not"));
+                dropped.push(format!("that the objective '{id}' is minimised (its coefficients are written as COBRA's maximised ones)"));
             }
             for f in fluxes {
                 let r = pattr(f, &uri, "reaction").unwrap_or("").trim().to_string();
                 if coefficients.insert(r.clone(), number(pattr(f, &uri, "coefficient"))).is_some() {
-                    return Err(unsupported(NAME, format!("reaction '{r}' is twice in the objective")));
+                    dropped.push(format!("a second flux objective of reaction '{r}'"));
                 }
             }
         }
     }
 
-    // fbc version 1's flux bounds: (lower, upper) per reaction
+    // fbc version 1's flux bounds: (lower, upper) per reaction, the last of a side holds
     let mut bounds: BTreeMap<String, (Option<f64>, Option<f64>)> = BTreeMap::new();
     for b in m.child(&uri, "listOfFluxBounds").into_iter().flat_map(Element::elements) {
         let r = pattr(b, &uri, "reaction").unwrap_or("").trim().to_string();
@@ -411,32 +418,33 @@ pub fn fbc_to_cobra(s: &mut Sbml, p: &Properties) -> Result<bool, Refused> {
             Some("greaterEqual" | "greater") => (true, false),
             Some("lessEqual" | "less") => (false, true),
             Some("equal") => (true, true),
-            o => return Err(unsupported(NAME, format!("the flux bound operation '{}'", o.unwrap_or("")))),
+            o => {
+                dropped.push(format!("a flux bound of reaction '{r}' with operation '{}'", o.unwrap_or("")));
+                continue;
+            }
         };
         if (lower && e.0.replace(v).is_some()) || (upper && e.1.replace(v).is_some()) {
-            return Err(unsupported(NAME, format!("reaction '{r}' has two flux bounds of one side")));
+            dropped.push(format!("an earlier flux bound of one side of reaction '{r}'"));
         }
     }
 
     let overwrite = p.flag("overwriteReactionNotes", false);
     let reactions: Vec<String> = super::doc::items(m, &ns, "listOfReactions", "reaction").iter().filter_map(|r| r.attr("id").map(str::to_string)).collect();
-    if let Some(r) = bounds.keys().chain(coefficients.keys()).find(|r| !reactions.contains(r)) {
-        return Err(unsupported(NAME, format!("a flux bound or objective names no reaction ('{r}')")));
+    for r in bounds.keys().chain(coefficients.keys()).filter(|r| !reactions.contains(r)) {
+        dropped.push(format!("a flux bound or objective of '{r}', which is no reaction"));
     }
-    let mut fail = None;
     if let Some(list) = m.child_mut(&ns, "listOfReactions") {
         for r in list.elements_mut().filter(|r| r.is(&ns, "reaction")) {
             let id = r.attr("id").unwrap_or("").to_string();
-            if r.child(&ns, "kineticLaw").is_some_and(|kl| !placeholder(kl, &ns)) {
-                fail = Some(format!("the kinetic law of reaction '{id}' would be replaced by COBRA's"));
-                break;
+            if r.child(&ns, "kineticLaw").is_some_and(|kl| !placeholder(kl, &ns) || has_parameters(kl)) {
+                dropped.push(format!("the kinetic law of reaction '{id}', replaced by COBRA's"));
             }
             let (mut lower, mut upper) = bounds.get(&id).copied().unwrap_or_default();
             for (k, side) in [("lowerFluxBound", &mut lower), ("upperFluxBound", &mut upper)] {
                 if let Some(b) = pattr(r, &uri, k) {
                     match values.get(b.trim()).filter(|v| !v.is_nan()) {
                         Some(v) => *side = Some(*v),
-                        None => fail = Some(format!("the {k} '{b}' of reaction '{id}' has no value")),
+                        None => dropped.push(format!("the {k} '{b}' of reaction '{id}', which has no value")),
                     }
                 }
             }
@@ -448,19 +456,26 @@ pub fn fbc_to_cobra(s: &mut Sbml, p: &Properties) -> Result<bool, Refused> {
                 .as_ref()
                 .and_then(|l| l.elements().find(|g| g.attr("reaction") == Some(id.as_str())))
                 .or_else(|| r.child(&uri, "geneProductAssociation"))
-                .and_then(|g| g.elements().find(|e| !matches!(e.name.as_str(), "notes" | "annotation")))
-                .and_then(|a| Assoc::read(a, &gene));
+                // of several (invalid), the last read holds
+                .and_then(|g| g.elements().filter(|e| !matches!(e.name.as_str(), "notes" | "annotation")).last())
+                .and_then(|a| Assoc::read(a, &gene))
+                .and_then(without_empty_groups);
             r.attrs.retain(|a| a.ns.as_deref() != Some(uri.as_str()));
             r.remove_children(|e| e.is(&uri, "geneProductAssociation") || e.is(&ns, "kineticLaw"));
             if let Some(a) = genes {
-                if overwrite {
-                    r.remove_children(|e| e.is(&ns, "notes"));
+                if overwrite && r.remove_children(|e| e.is(&ns, "notes")) > 0 {
+                    dropped.push(format!("the notes of reaction '{id}' (overwriteReactionNotes)"));
                 }
                 let text = to_infix(&a);
-                match noted(r, &ns, "ASSOCIATION :").or_else(|| noted(r, &ns, "ASSOCIATION:")) {
-                    None => add_note(r, &ns, &format!("GENE_ASSOCIATION : {text}")),
-                    Some(t) if infix(&t) == a.clone().reparsed() => {}
-                    Some(t) => fail = Some(format!("the notes of reaction '{id}' give another gene association ('{t}')")),
+                if r.child(&ns, "notes").is_none() {
+                    // libSBML builds the note as XML text: a label that is not XML text leaves no note
+                    if text.contains(['<', '&']) {
+                        dropped.push(format!("the gene association of reaction '{id}', whose labels are not XML text"));
+                    } else {
+                        add_note(r, &ns, &format!("GENE_ASSOCIATION : {text}"));
+                    }
+                } else if noted(r, &ns, "ASSOCIATION :").or_else(|| noted(r, &ns, "ASSOCIATION:")).is_none_or(|t| infix(&t) != a.clone().reparsed()) {
+                    dropped.push(format!("the gene association of reaction '{id}', which has notes"));
                 }
             }
             r.children.push(Node::El(law(
@@ -470,9 +485,6 @@ pub fn fbc_to_cobra(s: &mut Sbml, p: &Properties) -> Result<bool, Refused> {
                 coefficients.get(&id).copied().unwrap_or(0.0),
             )));
         }
-    }
-    if let Some(w) = fail {
-        return Err(unsupported(NAME, w));
     }
 
     // species: charge and formula leave fbc
@@ -485,14 +497,24 @@ pub fn fbc_to_cobra(s: &mut Sbml, p: &Properties) -> Result<bool, Refused> {
                     Ok(v) if v.fract() == 0.0 && v.abs() <= f64::from(i32::MAX) => {
                         charges.insert(id.clone(), v as i64);
                     }
-                    _ => return Err(unsupported(NAME, format!("the charge '{c}' of species '{id}' is not an integer"))),
+                    _ => dropped.push(format!("the charge '{c}' of species '{id}', which is not an integer")),
                 }
             }
             if let Some(f) = pattr_owned(sp, &uri, "chemicalFormula").filter(|f| !f.is_empty()) {
                 match noted(sp, &ns, "FORMULA:") {
-                    None => add_note(sp, &ns, &format!("FORMULA: {f}")),
                     Some(n) if n == f => {}
-                    Some(n) => return Err(unsupported(NAME, format!("the notes of species '{id}' give another formula ('{n}')"))),
+                    other => {
+                        if other.is_some() {
+                            // as libSBML, the notes are written over
+                            sp.remove_children(|e| e.is(&ns, "notes"));
+                            dropped.push(format!("the notes of species '{id}', which give another formula"));
+                        }
+                        if sp.child(&ns, "notes").is_none() {
+                            sp.children.insert(0, Node::El(formula_notes(&ns, &f)));
+                        } else {
+                            add_note(sp, &ns, &format!("FORMULA: {f}"));
+                        }
+                    }
                 }
             }
             sp.attrs.retain(|a| a.ns.as_deref() != Some(uri.as_str()));
@@ -506,6 +528,7 @@ pub fn fbc_to_cobra(s: &mut Sbml, p: &Properties) -> Result<bool, Refused> {
         }
     }
     m.attrs.retain(|a| a.ns.as_deref() != Some(uri.as_str()));
+    level::drop_for_l2(s, 1, dropped);
     level::to_l2(s, 1)?;
     let ns = s.core.clone();
     let m = s.model_mut().expect("model");
@@ -516,7 +539,39 @@ pub fn fbc_to_cobra(s: &mut Sbml, p: &Properties) -> Result<bool, Refused> {
             }
         }
     }
+    // as libSBML's level converter from Level 3 Version 2, every reaction says whether it is fast
+    if let Some(l) = m.child_mut(&ns, "listOfReactions").filter(|_| l3v2) {
+        for r in l.elements_mut().filter(|r| r.is(&ns, "reaction") && r.attr("fast").is_none()) {
+            r.set_attr("fast", "false");
+        }
+    }
     Ok(true)
+}
+
+/// The association without its empty `and` / `or` groups, as libSBML writes it; `None`: no gene at all.
+fn without_empty_groups(a: Assoc) -> Option<Assoc> {
+    let keep = |xs: Vec<Assoc>| Some(xs.into_iter().filter_map(without_empty_groups).collect::<Vec<_>>()).filter(|v| !v.is_empty());
+    match a {
+        Assoc::Gene(g) => Some(Assoc::Gene(g)),
+        Assoc::And(xs) => keep(xs).map(Assoc::And),
+        Assoc::Or(xs) => keep(xs).map(Assoc::Or),
+    }
+}
+
+fn has_parameters(kl: &Element) -> bool {
+    kl.elements().filter(|e| e.name == "listOfParameters" || e.name == "listOfLocalParameters").any(|l| l.elements().next().is_some())
+}
+
+/// libSBML's notes of a formula: `<html><p>FORMULA: f</p></html>`.
+fn formula_notes(ns: &str, f: &str) -> Element {
+    let mut p = Element::new(XHTML, "p");
+    p.set_text(&format!("FORMULA: {f}"));
+    let mut html = Element::new(XHTML, "html");
+    html.decls.push((None, XHTML.to_string()));
+    html.children.push(Node::El(p));
+    let mut notes = Element::new(ns, "notes");
+    notes.children.push(Node::El(html));
+    notes
 }
 
 fn pattr_owned(e: &Element, ns: &str, k: &str) -> Option<String> {

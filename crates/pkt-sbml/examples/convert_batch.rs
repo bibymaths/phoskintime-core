@@ -1,7 +1,7 @@
 //! For `gates/x3_converters.py`: reads jobs on stdin, one per line, tab-separated, and writes one JSON line per job:
 //!
 //! - `convert <id> <path> <converter> <options JSON> <out path>`: `pkt_sbml::convert::convert`; the converted text is
-//!   written to `<out path>`; `{"id", "ok", "refusal", "message", "issues": [[id, severity]], "changed"}`;
+//!   written to `<out path>`; `{"id", "ok", "refusal", "message", "issues": [[id, severity]], "changed", "dropped"}`;
 //! - `model <id> <path> <out path>`: the core model of a document (`from_sbml`), written as JSON to `<out path>`;
 //!   `{"id", "ok", "message"}`.
 //!
@@ -32,10 +32,11 @@ fn main() {
                         std::fs::write(dest, &c.text).expect("write");
                         let issues: Vec<String> = c.issues.iter().map(|i| format!("[{},{}]", i.id, esc(i.severity.as_str()))).collect();
                         format!(
-                            "{{\"id\":{},\"ok\":true,\"changed\":{},\"issues\":[{}]}}",
+                            "{{\"id\":{},\"ok\":true,\"changed\":{},\"issues\":[{}],\"dropped\":{}}}",
                             esc(id),
                             c.text != text,
-                            issues.join(",")
+                            issues.join(","),
+                            serde_json::to_string(&c.dropped).expect("strings")
                         )
                     }
                     Ok(Err(e)) => {
