@@ -17,10 +17,9 @@
 //! The rotation of a pair (Rutishauser): `ζ = (β - α) / (2 γ)`, `t = sign(ζ) / (|ζ| + √(1 + ζ²))` (`t = 0.5 / ζ` for
 //! `|ζ| > 1e150`), `c = 1 / √(1 + t²)`, `s = c t`; `a_p <- c a_p - s a_q`, `a_q <- s a_p + c a_q`, the same on `V`.
 //!
-//! The kernel follows [`crate::kernels`]' convention: an AVX2 + FMA version (one block per lane of an `__m256d`)
-//! when the CPU has both, and a portable version over `[f64; 4]` in the same order whose `FUSED = true` form uses
-//! `f64::mul_add` where the AVX2 version fuses and reproduces it bit for bit; the build's portable version
-//! (`FUSED = false`, wasm32 included) differs from it by the rounding of the fused operations only.
+//! The kernel follows [`crate::kernels`]' convention: an AVX2 version (one block per lane of an `__m256d`) when the
+//! CPU has it, and a portable version over `[f64; 4]` in the same order, the same bits (no FMA in either; the portable
+//! `FUSED = true` form is for comparisons only).
 
 /// Matrices per batch (the `f64` lanes of an AVX2 register).
 pub const LANES: usize = 4;
@@ -48,6 +47,17 @@ pub mod portable {
     pub fn sweeps<const FUSED: bool>(b: usize, a: &mut [f64], v: &mut [f64]) -> [u32; LANES] {
         assert!(a.len() >= b * b * LANES && v.len() >= b * b * LANES);
         let mut conv = [0u32; LANES];
+        // a column whose squared norm is at most `(b eps)^2` of the matrix's is rounding noise (a dependent direction):
+        // it is not rotated (without an FMA such columns can keep the sweeps from converging)
+        let mut floor = [0.0f64; LANES];
+        for col in a[..b * b * LANES].chunks_exact(LANES) {
+            for l in 0..LANES {
+                floor[l] += col[l] * col[l];
+            }
+        }
+        for f in &mut floor {
+            *f *= (b as f64 * f64::EPSILON) * (b as f64 * f64::EPSILON);
+        }
         for sweep in 1..=MAX_SWEEPS {
             let mut rotated = [false; LANES];
             for p in 0..b {
@@ -67,7 +77,7 @@ pub mod portable {
                     let (mut c, mut s) = ([0.0f64; LANES], [0.0f64; LANES]);
                     for l in 0..LANES {
                         let thr = (TOL * al[l].sqrt()) * be[l].sqrt();
-                        mask[l] = ga[l].abs() > thr;
+                        mask[l] = ga[l].abs() > thr && al[l] > floor[l] && be[l] > floor[l];
                         let zeta = (be[l] - al[l]) / (2.0 * ga[l]);
                         let az = zeta.abs();
                         let t = if az > 1e150 {
@@ -117,8 +127,8 @@ mod avx2 {
     use super::{LANES, MAX_SWEEPS, TOL};
     use std::arch::x86_64::*;
 
-    /// SAFETY: AVX2 and FMA available; `a` and `v` hold `b * b * LANES` entries.
-    #[target_feature(enable = "avx2,fma")]
+    /// SAFETY: AVX2 available; `a` and `v` hold `b * b * LANES` entries.
+    #[target_feature(enable = "avx2")]
     pub unsafe fn sweeps(b: usize, a: *mut f64, v: *mut f64) -> [u32; LANES] {
         let one = _mm256_set1_pd(1.0);
         let two = _mm256_set1_pd(2.0);
@@ -127,6 +137,14 @@ mod avx2 {
         let tol = _mm256_set1_pd(TOL);
         let sign = _mm256_set1_pd(-0.0);
         let mut conv = [0u32; LANES];
+        // the portable kernel's floor, lane by lane in the same order
+        let mut floor = _mm256_setzero_pd();
+        for i in 0..b * b {
+            let x = _mm256_loadu_pd(a.add(i * LANES));
+            floor = _mm256_add_pd(floor, _mm256_mul_pd(x, x));
+        }
+        let be_eps = b as f64 * f64::EPSILON;
+        let floor = _mm256_mul_pd(floor, _mm256_set1_pd(be_eps * be_eps));
         for sweep in 1..=MAX_SWEEPS {
             let mut rotated = 0i32;
             for p in 0..b {
@@ -136,12 +154,13 @@ mod avx2 {
                     for r in 0..b {
                         let x = _mm256_loadu_pd(pp.add(r * LANES));
                         let y = _mm256_loadu_pd(pq.add(r * LANES));
-                        al = _mm256_fmadd_pd(x, x, al);
-                        be = _mm256_fmadd_pd(y, y, be);
-                        ga = _mm256_fmadd_pd(x, y, ga);
+                        al = _mm256_add_pd(_mm256_mul_pd(x, x), al);
+                        be = _mm256_add_pd(_mm256_mul_pd(y, y), be);
+                        ga = _mm256_add_pd(_mm256_mul_pd(x, y), ga);
                     }
                     let thr = _mm256_mul_pd(_mm256_mul_pd(tol, _mm256_sqrt_pd(al)), _mm256_sqrt_pd(be));
-                    let mask = _mm256_cmp_pd::<_CMP_GT_OQ>(_mm256_andnot_pd(sign, ga), thr);
+                    let above = _mm256_and_pd(_mm256_cmp_pd::<_CMP_GT_OQ>(al, floor), _mm256_cmp_pd::<_CMP_GT_OQ>(be, floor));
+                    let mask = _mm256_and_pd(_mm256_cmp_pd::<_CMP_GT_OQ>(_mm256_andnot_pd(sign, ga), thr), above);
                     let bits = _mm256_movemask_pd(mask);
                     if bits == 0 {
                         continue;
@@ -149,18 +168,18 @@ mod avx2 {
                     let zeta = _mm256_div_pd(_mm256_sub_pd(be, al), _mm256_mul_pd(two, ga));
                     let az = _mm256_andnot_pd(sign, zeta);
                     let sg = _mm256_or_pd(_mm256_and_pd(zeta, sign), one);
-                    let t1 = _mm256_div_pd(sg, _mm256_add_pd(az, _mm256_sqrt_pd(_mm256_fmadd_pd(zeta, zeta, one))));
+                    let t1 = _mm256_div_pd(sg, _mm256_add_pd(az, _mm256_sqrt_pd(_mm256_add_pd(_mm256_mul_pd(zeta, zeta), one))));
                     let t2 = _mm256_div_pd(half, zeta);
                     let t = _mm256_blendv_pd(t1, t2, _mm256_cmp_pd::<_CMP_GT_OQ>(az, big));
-                    let c = _mm256_div_pd(one, _mm256_sqrt_pd(_mm256_fmadd_pd(t, t, one)));
+                    let c = _mm256_div_pd(one, _mm256_sqrt_pd(_mm256_add_pd(_mm256_mul_pd(t, t), one)));
                     let s = _mm256_mul_pd(c, t);
                     for buf in [a, v] {
                         let (bp, bq) = (buf.add(p * b * LANES), buf.add(q * b * LANES));
                         for r in 0..b {
                             let x = _mm256_loadu_pd(bp.add(r * LANES));
                             let y = _mm256_loadu_pd(bq.add(r * LANES));
-                            let np = _mm256_fmadd_pd(c, x, _mm256_xor_pd(_mm256_mul_pd(s, y), sign));
-                            let nq = _mm256_fmadd_pd(s, x, _mm256_mul_pd(c, y));
+                            let np = _mm256_add_pd(_mm256_mul_pd(c, x), _mm256_xor_pd(_mm256_mul_pd(s, y), sign));
+                            let nq = _mm256_add_pd(_mm256_mul_pd(s, x), _mm256_mul_pd(c, y));
                             _mm256_storeu_pd(bp.add(r * LANES), _mm256_blendv_pd(x, np, mask));
                             _mm256_storeu_pd(bq.add(r * LANES), _mm256_blendv_pd(y, nq, mask));
                         }
@@ -181,13 +200,13 @@ mod avx2 {
     }
 }
 
-/// [`portable::sweeps`] with the build's kernels: AVX2 + FMA when available (see [`crate::kernels`]), else the
-/// portable version without fused multiply-adds.
+/// [`portable::sweeps`] with the build's kernels: AVX2 when available (see [`crate::kernels`]), else the
+/// portable version; the same bits.
 pub fn sweeps(b: usize, a: &mut [f64], v: &mut [f64]) -> [u32; LANES] {
     assert!(a.len() >= b * b * LANES && v.len() >= b * b * LANES);
     #[cfg(target_arch = "x86_64")]
-    if crate::kernels::has_avx2_fma() {
-        // SAFETY: AVX2 and FMA were detected at run time; lengths checked above
+    if crate::kernels::has_avx2() {
+        // SAFETY: AVX2 was detected at run time; lengths checked above
         return unsafe { avx2::sweeps(b, a.as_mut_ptr(), v.as_mut_ptr()) };
     }
     portable::sweeps::<false>(b, a, v)

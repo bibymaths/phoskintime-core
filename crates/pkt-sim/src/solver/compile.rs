@@ -1,6 +1,7 @@
 //! Compiling a model: tapes, blocks (strongly connected components), events, sensitivity tapes.
 
 use super::*;
+use pkt_linalg::svd::{dot, jacobi_svd, rot};
 
 /// Orthonormal basis of the range of the block's stoichiometry (rows: the block's states, columns: every reaction or
 /// rate rule that changes one of them), column-major n x r, its rank r, and an orthonormal basis of the orthogonal
@@ -17,44 +18,38 @@ pub(crate) fn range_of(cols: &[Vec<(usize, f64)>], comp: &[usize]) -> (Vec<f64>,
         return (vec![], 0, identity(n));
     }
     let m = local.len();
-    let mut a = faer::Mat::<f64>::zeros(n, m);
+    // a^T (m x n, column-major): the left singular vectors of the n x m stoichiometry `a` are the right ones of a^T,
+    // all n of them, the complement's included. The fixed-order Jacobi SVD gives the same basis on every target (the
+    // rest search's bits, ACCEPTANCE B9)
+    let mut at = vec![0.0f64; m * n];
     for (j, c) in local.iter().enumerate() {
         for &(i, v) in c {
-            a[(i, j)] += v;
+            at[i * m + j] += v;
         }
     }
-    let svd = match a.thin_svd() {
-        Ok(s) => s,
-        Err(_) => return (identity(n), n, vec![]),
-    };
-    let sv = svd.S().column_vector();
-    let smax = (0..sv.nrows()).map(|i| sv[i]).fold(0.0f64, f64::max);
+    let norm2: f64 = dot(&at, &at);
+    let mut v = vec![0.0; n * n];
+    if !jacobi_svd(m, n, &mut at, &mut v, (n as f64 * f64::EPSILON).powi(2) * norm2, dot, rot) {
+        return (identity(n), n, vec![]);
+    }
+    let sv: Vec<f64> = at.chunks_exact(m).map(|c| dot(c, c).sqrt()).collect();
+    let mut order: Vec<usize> = (0..n).collect();
+    order.sort_by(|&a, &b| sv[b].total_cmp(&sv[a]).then(a.cmp(&b)));
+    let smax = sv.iter().fold(0.0f64, |a, &b| a.max(b));
     let tol = smax * (n.max(m) as f64) * f64::EPSILON * 16.0;
-    let r = (0..sv.nrows()).filter(|&i| sv[i] > tol).count();
+    let r = sv.iter().filter(|&&s| s > tol).count();
     if r == n {
         return (identity(n), n, vec![]);
     }
-    let u = svd.U();
     let mut basis = vec![0.0; n * r];
     for j in 0..r {
-        for i in 0..n {
-            basis[j * n + i] = u[(i, j)];
-        }
+        basis[j * n..(j + 1) * n].copy_from_slice(&v[order[j] * n..(order[j] + 1) * n]);
     }
-    // the complement: the last n - r left singular vectors of the full decomposition (the thin one has only
-    // min(n, m) of them)
-    let full = match a.svd() {
-        Ok(s) => s,
-        Err(_) => return (identity(n), n, vec![]),
-    };
-    let uf = full.U();
-    let m = n - r;
-    let mut null = vec![0.0; n * m];
+    let mut null = vec![0.0; n * (n - r)];
     for j in r..n {
-        for i in 0..n {
-            null[(j - r) * n + i] = uf[(i, j)];
-        }
+        null[(j - r) * n..(j - r + 1) * n].copy_from_slice(&v[order[j] * n..(order[j] + 1) * n]);
     }
+    let m = n - r;
     // the laws' supports exact: an entry at the rounding of the decomposition (1e-16 on a state outside every law)
     // is set to 0, then the basis orthonormalised again (modified Gram-Schmidt, twice; it keeps the zeros). Without
     // that, W^T y reads states the laws do not hold, and keeping it constant moves the true totals by 1e-16 times
