@@ -552,7 +552,7 @@ pub fn fbc_to_cobra(s: &mut Sbml, text: &str, p: &Properties, dropped: &mut Vec<
 fn without_empty_groups(a: Assoc) -> Option<Assoc> {
     let keep = |xs: Vec<Assoc>| Some(xs.into_iter().filter_map(without_empty_groups).collect::<Vec<_>>()).filter(|v| !v.is_empty());
     match a {
-        Assoc::Gene(g) => Some(Assoc::Gene(g)),
+        Assoc::Gene(g) => (!g.is_empty()).then_some(Assoc::Gene(g)),
         Assoc::And(xs) => keep(xs).map(Assoc::And),
         Assoc::Or(xs) => keep(xs).map(Assoc::Or),
     }

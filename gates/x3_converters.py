@@ -73,7 +73,7 @@ MODEL_CONVERTERS = ["expandFunctionDefinitions", "expandInitialAssignments", "pr
 DOCUMENT_CONVERTERS = ["stripPackage", "flatten comp", "convert distrib to annotations", "convert fbc v1 to fbc v2",
                        "convert fbc v2 to fbc v1", "convert cobra", "convert fbc to cobra", "convert layout"]
 # the mathematics stays: trajectories against the source's
-KEEPS_MATH = {"expandFunctionDefinitions", "expandInitialAssignments", "promoteLocalParameters", "sortRules",
+KEEPS_MATH = {"flatten comp", "expandFunctionDefinitions", "expandInitialAssignments", "promoteLocalParameters", "sortRules",
               "replaceReactions", "renameSIds", "inferUnits"}
 # values change by design: the two outputs against each other
 CHANGES_VALUES = {"replaceRateOf", "units"}
@@ -593,6 +593,13 @@ def invalid_source_cause(ids: list[int], warnings: list[int], path: str) -> str:
 
 def core_refused_cause(job: dict, core: dict, lib: dict) -> str | None:
     """Why the core refused a source libSBML converted, where the core's refusal names a rule."""
+    if job["converter"] == "flatten comp" and core.get("refusal") in ("unsupported", "LIBSBML_OPERATION_FAILED"):
+        why = re.sub(r"'[^']*'", "'X'", core.get("message", "")).split(": ", 2)[-1]
+        return f"core refused by name: {why}"
+    if core.get("refusal") == "invalid output" and "10205" in core.get("message", "") \
+            and "/distrib/" in Path(job["path"]).read_text(errors="replace"):
+        return ("core refused: the core's validator has no distrib rules and reports 10205 on distrib's csymbols; "
+                "libSBML converts the document")
     if core.get("refusal") == "invalid output":
         new = sorted(set(lib.get("errors", [])) - set(lib.get("source_errors", [])))
         if new and job["converter"] == "inferUnits":
@@ -810,7 +817,8 @@ LIBSBML_INCORRECT_FBC2_BOUNDS = (
     "are lost; the core writes the bounds, -INF and INF where there are none (reproducer: libsbml fbc "
     "extension/test/test-data/fbc_example1.xml)")
 COBRA_FLUX_VALUE = ("FLUX_VALUE without units and notes added to, not replaced: libSBML declares FLUX_VALUE "
-                    "dimensionless (every Level 2 law then breaks 10541) and writes over a species' notes")
+                    "dimensionless (every Level 2 law then breaks 10541) and writes over a species' notes (it also "
+                    "rewrites the model history annotation's rdf:parseType, the core keeps the source's)")
 
 
 LIBSBML_INCORRECT_FBC3_LEFT = (
@@ -829,6 +837,7 @@ def cobra_departure(job: dict, work: Path, key: str) -> str | None:
 
     def strip(t):
         tag, attrs, text, kids, tails = t
+        attrs = tuple(a for a in attrs if a[0] != "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}parseType")
         if tag.endswith("}parameter") and ("id", "FLUX_VALUE") in attrs:
             attrs = tuple(a for a in attrs if a[0] != "units")
         if lost and tag.endswith("}parameter") and (("id", "LOWER_BOUND") in attrs or ("id", "UPPER_BOUND") in attrs):
