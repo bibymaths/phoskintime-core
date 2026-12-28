@@ -147,6 +147,13 @@ def against_source(written: str, source: str, listed: list[str], grid, model) ->
     return {"n": "pass_source", "worst": worst} if ok else {"n": "fail"}
 
 
+def refusal(record: dict) -> str:
+    """A refusal's name: the feature the target lacks, or the rules the written document breaks (the writer validates
+    what it writes), else the read back."""
+    ids = sorted(set(re.findall(r"; (\d+) at line", record.get("invalid", ""))))
+    return record.get("feature") or ("validation errors " + " ".join(ids) if ids else "read back differs or invalid")
+
+
 def run(job: tuple[Path, dict, str]) -> dict:
     dump, record, runner = job
     try:
@@ -201,8 +208,7 @@ def main(argv=None) -> int:
 
     summary, failed = {}, []
     for t in TARGETS:
-        refused = collections.Counter(
-            r[t].get("feature", "read back differs or invalid") for r in records if r[t] is not True)
+        refused = collections.Counter(refusal(r[t]) for r in records if r[t] is not True)
         rs = [(r["key"], x[t]) for r, x in zip(records, results) if t in x]
         worst = {k: max(((x["worst"], key) for key, x in rs if x["n"] == k), default=None)
                  for k in ("pass_core", "pass_source", "core_differs")}
