@@ -606,11 +606,17 @@ struct F<'d, 'a> {
     /// The reaction whose kinetic law is analysed (its local parameters come first).
     kl: Option<usize>,
     values: Option<HashMap<String, (f64, bool)>>,
+    /// `values` with the local parameters of the kinetic law of reaction `.0`.
+    values_kl: Option<(usize, HashMap<String, (f64, bool)>)>,
+    /// The units of a document node and the flags after it, by (node, kinetic law, flags before): the analysis is
+    /// a function of these, and remembering it keeps the checks linear in the size of a sum (libSBML's checks
+    /// re-derive every operand of a long sum for every operator, which is quadratic).
+    memo: HashMap<(u64, Option<usize>, bool, bool, u8), (Ud, bool, bool, u8)>,
 }
 
 impl<'d, 'a> F<'d, 'a> {
     fn new(d: &'d Doc<'a>) -> F<'d, 'a> {
-        F { d, l: d.level, v: d.version, undeclared: false, inconsistent: false, ignore: 2, kl: None, values: None }
+        F { d, l: d.level, v: d.version, undeclared: false, inconsistent: false, ignore: 2, kl: None, values: None, values_kl: None, memo: HashMap::new() }
     }
     fn lv(&self) -> Lv {
         Lv(self.l)
@@ -889,6 +895,20 @@ impl<'d, 'a> F<'d, 'a> {
 
     /// The units of an expression (libSBML's `getUnitDefinition`).
     fn ud(&mut self, n: &Node2) -> Ud {
+        if n.uid == 0 {
+            return self.ud_of(n);
+        }
+        let key = (n.uid, self.kl, self.undeclared, self.inconsistent, self.ignore);
+        if let Some((ud, u, i, g)) = self.memo.get(&key) {
+            (self.undeclared, self.inconsistent, self.ignore) = (*u, *i, *g);
+            return ud.clone();
+        }
+        let ud = self.ud_of(n);
+        self.memo.insert(key, (ud.clone(), self.undeclared, self.inconsistent, self.ignore));
+        ud
+    }
+
+    fn ud_of(&mut self, n: &Node2) -> Ud {
         let mut ud = match &n.ty {
             Ty::True | Ty::False => self.dimensionless_return(n),
             Ty::Op(o) => match *o {
@@ -1257,11 +1277,28 @@ impl<'d, 'a> F<'d, 'a> {
 
     /// libSBML's evaluation of an exponent with the model's initial values (`follow`: a value set by a rule, an
     /// initial assignment or a kinetic law is evaluated from that math, as libSBML does when given the model).
+    /// The value of `n` at the start (libSBML's `evaluateASTNode`). In a kinetic law its local parameters shadow
+    /// the model's components, as the specification has it (libSBML 5.22 looks up the model's only, and so derives
+    /// an exponent NaN for `S^n` with `n` local: sbmlteam/libsbml#530).
     fn eval(&mut self, n: &Node2, follow: bool) -> f64 {
         if self.values.is_none() {
             self.values = Some(initial_values(self.d));
         }
-        eval(n, self.values.as_ref().expect("values"), self.d, follow, 0)
+        let local = self.kl.and_then(|r| self.d.model.as_ref()?.reactions.get(r)?.kinetic_law.as_ref());
+        match local.filter(|k| !k.parameters.is_empty()) {
+            Some(k) => {
+                if self.values_kl.as_ref().is_none_or(|(r, _)| Some(*r) != self.kl) {
+                    let mut v = self.values.clone().expect("values");
+                    for p in &k.parameters {
+                        let x = p.attr("value").and_then(double);
+                        v.insert(p.id().to_string(), x.map_or((f64::NAN, false), |x| (x, true)));
+                    }
+                    self.values_kl = Some((self.kl.expect("kl"), v));
+                }
+                eval(n, &self.values_kl.as_ref().expect("values").1, self.d, follow, 0)
+            }
+            None => eval(n, self.values.as_ref().expect("values"), self.d, follow, 0),
+        }
     }
 }
 

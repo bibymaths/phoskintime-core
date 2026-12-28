@@ -49,11 +49,16 @@ pub struct Node2 {
     /// A lambda's `<bvar>` (an argument name).
     pub bvar: bool,
     pub pos: (u32, u32),
+    /// A number unique to a node read from the document (0 for a node made by [`Node2::replace_args`]), so that
+    /// analyses can remember results per node without keying them by address.
+    pub uid: u64,
 }
 
 impl Node2 {
     fn new(ty: Ty, pos: (u32, u32)) -> Node2 {
-        Node2 { ty, kids: vec![], units: None, bvar: false, pos }
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        let uid = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed).max(1);
+        Node2 { ty, kids: vec![], units: None, bvar: false, pos, uid }
     }
 
     pub fn is_number(&self) -> bool {
@@ -128,9 +133,15 @@ impl Node2 {
                 }
             }
         }
-        let mut c = self.clone();
+        let mut c = Node2 { kids: vec![], ..self.clone_top() };
+        c.uid = 0;
         c.kids = self.kids.iter().map(|k| k.replace_args(args, with)).collect();
         c
+    }
+
+    /// The node without its children.
+    fn clone_top(&self) -> Node2 {
+        Node2 { ty: self.ty.clone(), kids: vec![], units: self.units.clone(), bvar: self.bvar, pos: self.pos, uid: self.uid }
     }
 }
 

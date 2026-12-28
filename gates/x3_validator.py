@@ -18,7 +18,11 @@ SHA-256.
 Verdict per document: ``not run`` if libSBML reports a rule the core does not implement or the document declares an
 SBML package (the core checks core rules only); else ``fail`` if the multisets of (error id, severity) differ;
 else ``pass`` if every rule that applies to the document's level/version (libSBML's error table) is implemented,
-``not run`` if not (a rule not implemented never passes). Per rule id: implemented and agreeing, implemented and differing (with the documents), not implemented.
+``not run`` if not (a rule not implemented never passes). A difference on a rule of a confirmed open libSBML bug
+(``KNOWN_LIBSBML_BUGS``, fixed before any run) in a document meeting the bug's stated condition is a known libSBML
+difference, listed with the issue and the specification section, and does not fail the document. Per rule id:
+implemented and agreeing, implemented and differing (with the documents; an unconfirmed bug is named), known
+libSBML difference, not implemented.
 Line/column agreement is reported for the pairs that match. The result file holds ids, counts and rule ids only: no
 paths, no model content.
 """
@@ -43,6 +47,77 @@ FIXTURES = ROOT / "crates/pkt-sbml/tests/fixtures/validate"
 CACHE = MAIN / "runs/x3"
 
 SEVERITY = {0: "info", 1: "warning", 2: "error", 3: "fatal"}
+
+# Open libSBML 5.22 bugs (sbmlteam/libsbml issues), written here before any run, from the issues' own statements
+# of when they occur (owner decision 2026-12-28, ACCEPTANCE X3): where a document meets an issue's condition and
+# the core, following the specification, differs from libSBML on one of the issue's rules, the difference is a
+# "known libSBML difference": a pass if the issue is confirmed (a maintainer reply confirms it, or a fix for it
+# is merged into libSBML's development branch), else it stays a difference, marked with the issue. Never edited
+# after seeing an outcome; "confirmation" records the evidence as checked on the date given.
+UNIT_RULES = [10501, 10503, 10511, 10512, 10513, 10514, 10521, 10522, 10523, 10524, 10531, 10532, 10533, 10534,
+              10541, 10542, 10551, 10561, 10562, 10563, 10564, 10565, 99505]
+KNOWN_LIBSBML_BUGS = [
+    {"issue": 529, "confirmed": False,
+     "confirmation": "2026-12-28: no maintainer reply; fix PR sbmlteam/libsbml#541 open, not merged",
+     "condition": "a math element calls one function definition two or more times",
+     "rules": UNIT_RULES,
+     "specification": "L3V2 core 3.4.10 / 4.3 (a call's units are those of the body with the arguments' units)"},
+    {"issue": 530, "confirmed": False,
+     "confirmation": "2026-12-28: no maintainer reply; fix PR sbmlteam/libsbml#540 open, not merged",
+     "condition": "a kinetic law's math has a power whose exponent is a local parameter of that kinetic law",
+     "rules": UNIT_RULES,
+     "specification": "L3V2 core 4.11.5 (a local parameter shadows model-wide ids in its kinetic law)"},
+    {"issue": 522, "confirmed": True,
+     "confirmation": "2026-12-28: a maintainer replied and reopened it (stack depth of flat-to-binary math)",
+     "condition": "math nested, or n-ary plus/times arguments, more than 10000 deep",
+     "rules": [],
+     "specification": "no depth limit in L3V2 core 3.4"},
+]
+
+
+def _bug_condition(issue: int, path: str) -> bool:
+    """Whether the document meets a known bug's stated condition (decided from the XML alone)."""
+    import xml.etree.ElementTree as ET
+
+    try:
+        root = ET.parse(path).getroot()
+    except Exception:  # noqa: BLE001 - not XML: no condition holds
+        return False
+    mml = "{http://www.w3.org/1998/Math/MathML}"
+
+    def local(t):
+        return t.rsplit("}", 1)[-1] if isinstance(t, str) else ""
+
+    if issue == 529:
+        fds = {e.get("id") for e in root.iter() if local(e.tag) == "functionDefinition"}
+        for m in root.iter(mml + "math"):
+            calls = Counter()
+            for a in m.iter(mml + "apply"):
+                head = next(iter(a), None)
+                if head is not None and head.tag == mml + "ci" and (head.text or "").strip() in fds:
+                    calls[(head.text or "").strip()] += 1
+            if any(n >= 2 for n in calls.values()):
+                return True
+        return False
+    if issue == 530:
+        for kl in (e for e in root.iter() if local(e.tag) == "kineticLaw"):
+            lps = {e.get("id") or e.get("name") for e in kl.iter() if local(e.tag) in ("localParameter", "parameter")}
+            for a in kl.iter(mml + "apply"):
+                kids = list(a)
+                if len(kids) == 3 and kids[0].tag == mml + "power" and kids[2].tag == mml + "ci" \
+                        and (kids[2].text or "").strip() in lps:
+                    return True
+        return False
+    if issue == 522:
+        best = 0
+        stack = [(root, 0)]
+        while stack:
+            e, dd = stack.pop()
+            dd += 1 + (len(list(e)) if e.tag == mml + "apply" else 0)
+            best = max(best, dd)
+            stack.extend((c, dd) for c in e)
+        return best > 10000
+    return False
 #: the core's option names, libSBML's categories (checkConsistency's order)
 CATEGORIES = ["identifier", "general", "sbo", "mathml", "units", "strict_units", "overdetermined", "modeling_practice"]
 
@@ -220,21 +295,27 @@ def cmd_compare(args) -> int:
     meta = core.pop("__implemented__", {"rules": {}, "applicable": {}})
     implemented: dict[str, set[int]] = {k: set(v) for k, v in meta["rules"].items()}
     applicable: dict[str, set[int]] = {k: set(v) for k, v in meta["applicable"].items()}
-    per_rule = defaultdict(lambda: {"agree_docs": 0, "differ_docs": [], "ref_count": 0, "core_count": 0, "lv": set()})
+    per_rule = defaultdict(lambda: {"agree_docs": 0, "differ_docs": [], "ref_count": 0, "core_count": 0, "lv": set(),
+                                    "known_docs": 0, "bugs": set()})
     verdicts = Counter()
     per_set = defaultdict(Counter)
     position = Counter()
     failed_docs = []
     not_run_reason = Counter()
-    for d, _ in docs:
+    known = []
+    for d, path in docs:
         r = ref.get(d)
         c = core.get(d)
         s = d.split(":", 1)[0]
         if r is None or c is None or r.get("reference_failed"):
             verdicts["not run"] += 1
             per_set[s]["not run"] += 1
-            not_run_reason["libSBML failed on the document" if r is not None and r.get("reference_failed") else
-                           "no result"] += 1
+            why = "no result"
+            if r is not None and r.get("reference_failed"):
+                why = "libSBML failed on the document"
+                if _bug_condition(522, path):
+                    why += " (sbmlteam/libsbml#522)"
+            not_run_reason[why] += 1
             continue
         lv = f"l{r['level']}v{r['version']}"
         impl = implemented.get(lv, set())
@@ -264,6 +345,15 @@ def cmd_compare(args) -> int:
             if ri == ci:
                 pr["agree_docs"] += 1
             elif i in impl or i in {k[0] for k in cm}:
+                bugs = [b for b in KNOWN_LIBSBML_BUGS if i in b["rules"] and _bug_condition(b["issue"], path)]
+                for b in bugs:
+                    pr["bugs"].add(b["issue"])
+                confirmed = [b for b in bugs if b["confirmed"]]
+                if confirmed:
+                    pr["known_docs"] += 1
+                    known.append({"rule": i, "document": d, "issue": f"sbmlteam/libsbml#{confirmed[0]['issue']}",
+                                  "specification": confirmed[0]["specification"]})
+                    continue
                 diff_ids.add(i)
                 if len(pr["differ_docs"]) < 20:
                     pr["differ_docs"].append(d)
@@ -299,6 +389,12 @@ def cmd_compare(args) -> int:
             st = "not implemented"
         elif pr and pr["differ_docs"]:
             st = "implemented, differing"
+            confirmed = {b["issue"]: b["confirmed"] for b in KNOWN_LIBSBML_BUGS}
+            unconfirmed = sorted(b for b in pr["bugs"] if not confirmed[b])
+            if unconfirmed:
+                st += ": libSBML bug " + ", ".join(f"sbmlteam/libsbml#{b} (unconfirmed)" for b in unconfirmed)
+        elif pr and pr["known_docs"]:
+            st = "known libSBML difference"
         else:
             st = "implemented, agreeing"
         status[str(i)] = {
@@ -309,6 +405,7 @@ def cmd_compare(args) -> int:
             "core_count": pr["core_count"] if pr else 0,
             "documents_agreeing": pr["agree_docs"] if pr else 0,
             "documents_differing": pr["differ_docs"] if pr else [],
+            "documents_known_libsbml_difference": pr["known_docs"] if pr else 0,
         }
     summary = {
         "documents": dict(verdicts),
@@ -318,7 +415,8 @@ def cmd_compare(args) -> int:
         "not_run_reasons": dict(not_run_reason),
     }
     out = {"reference": "libSBML 5.22 readSBMLFromString + checkConsistency, all eight categories",
-           "categories": CATEGORIES, "summary": summary, "failed_documents": failed_docs, "rules": status}
+           "categories": CATEGORIES, "summary": summary, "failed_documents": failed_docs,
+           "known_libsbml_bugs": KNOWN_LIBSBML_BUGS, "known_libsbml_differences": known, "rules": status}
     Path(args.out).write_text(json.dumps(out, indent=1, sort_keys=False) + "\n")
     print(json.dumps(summary, indent=1))
     return 0 if verdicts.get("fail", 0) == 0 else 1

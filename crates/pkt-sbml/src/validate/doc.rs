@@ -26,11 +26,62 @@ pub fn core_ns(level: u32, version: u32) -> Option<&'static str> {
     })
 }
 
-/// 1-based line and column of a node's start.
+/// Line starts and UTF-8 continuation-byte counts of a text, to turn byte offsets into line and column in
+/// logarithmic time (roxmltree's `text_pos_at` scans from the start, which makes positions quadratic).
+struct TextIndex {
+    ptr: usize,
+    len: usize,
+    lines: Vec<usize>,
+    /// Continuation bytes before each 64-byte block.
+    cont: Vec<u32>,
+}
+
+impl TextIndex {
+    fn new(t: &str) -> TextIndex {
+        let b = t.as_bytes();
+        let mut lines = vec![0];
+        lines.extend(b.iter().enumerate().filter(|(_, c)| **c == b'\n').map(|(i, _)| i + 1));
+        let mut cont = Vec::with_capacity(b.len() / 64 + 1);
+        let mut n = 0u32;
+        for block in b.chunks(64) {
+            cont.push(n);
+            n += block.iter().filter(|c| (**c & 0xC0) == 0x80).count() as u32;
+        }
+        cont.push(n);
+        TextIndex { ptr: t.as_ptr() as usize, len: t.len(), lines, cont }
+    }
+
+    /// Characters before byte `at`.
+    fn chars(&self, t: &[u8], at: usize) -> usize {
+        let blk = at / 64;
+        at - self.cont[blk] as usize - t[blk * 64..at].iter().filter(|c| (**c & 0xC0) == 0x80).count()
+    }
+}
+
+thread_local! {
+    static INDEX: std::cell::RefCell<Option<TextIndex>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Forgets the position index (called before each document: another text can reuse the address and length).
+pub fn reset_positions() {
+    INDEX.with(|ix| *ix.borrow_mut() = None);
+}
+
+/// 1-based line and column of a node's start (libSBML's column: the number of characters before the '<').
 pub fn pos(n: N) -> (u32, u32) {
-    let p = n.document().text_pos_at(n.range().start);
-    // libSBML's column is the number of characters before the element's '<'
-    (p.row, p.col.saturating_sub(1))
+    let t = n.document().input_text();
+    let at = n.range().start.min(t.len());
+    INDEX.with(|ix| {
+        let mut ix = ix.borrow_mut();
+        if ix.as_ref().is_none_or(|i| i.ptr != t.as_ptr() as usize || i.len != t.len()) {
+            *ix = Some(TextIndex::new(t));
+        }
+        let i = ix.as_ref().expect("index");
+        let line = i.lines.partition_point(|&s| s <= at);
+        let start = i.lines[line - 1];
+        let b = t.as_bytes();
+        (line as u32, (i.chars(b, at) - i.chars(b, start)) as u32)
+    })
 }
 
 /// A component: its node, and its `id` (or for Level 1 and a few others, its `name`, which is the identifier).

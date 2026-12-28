@@ -228,10 +228,51 @@ impl Log {
 /// Validates an SBML document's text: the reading problems, then the consistency checks of the categories that
 /// `options` turns on (see the module docs for the order and where it stops).
 pub fn validate(text: &str, options: &Options) -> Vec<Issue> {
-    let mut parsed = match read::parse(text) {
+    let parsed = match read::parse(text) {
         Ok(p) => p,
         Err(issues) => return issues,
     };
+    // The checks recurse over the math (as libSBML's do), so a deeply nested or very wide expression needs a deep
+    // stack: such a document is checked on a thread whose stack fits its depth (sbmlteam/libsbml#522: libSBML
+    // overflows its stack and kills the process there). Beyond MAX_DEPTH it is refused.
+    let depth = read::depth(&parsed.xml);
+    if depth > MAX_DEPTH {
+        return vec![Issue {
+            id: 1008,
+            severity: Severity::Error,
+            category: Category::Xml,
+            package: "core".into(),
+            line: 1,
+            column: 1,
+            message: format!("the document nests {depth} levels deep (math arguments included); at most {MAX_DEPTH} are read"),
+        }];
+    }
+    if depth <= INLINE_DEPTH || cfg!(target_arch = "wasm32") {
+        return checks(parsed, options);
+    }
+    std::thread::scope(|s| {
+        std::thread::Builder::new()
+            .stack_size(STACK_BASE + depth * STACK_PER_LEVEL)
+            .spawn_scoped(s, || checks(parsed, options))
+            .expect("validation thread")
+            .join()
+            .expect("validation thread")
+    })
+}
+
+/// Nesting checked on the caller's stack.
+const INLINE_DEPTH: usize = 128;
+/// The deepest document read (the stack it needs is reserved, not used, until the checks go that deep).
+#[cfg(not(target_arch = "wasm32"))]
+const MAX_DEPTH: usize = 1_000_000;
+/// On wasm the checks run on the caller's stack (no threads), whose size the host sets.
+#[cfg(target_arch = "wasm32")]
+const MAX_DEPTH: usize = 2_000;
+const STACK_BASE: usize = 4 << 20;
+const STACK_PER_LEVEL: usize = 4 << 10;
+
+fn checks(mut parsed: read::Parsed, options: &Options) -> Vec<Issue> {
+    doc::reset_positions();
     let Some(d) = doc::Doc::build(&parsed.xml, &mut parsed.log) else {
         return parsed.log.issues;
     };

@@ -60,3 +60,77 @@ fn json_shape() {
     assert_eq!(j[0]["category"], "Modeling practice");
     assert_eq!(j[0]["package"], "core");
 }
+
+const HEAD: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"><model id="m" timeUnits="second" extentUnits="mole" substanceUnits="mole"><listOfParameters><parameter id="x" value="1" units="dimensionless" constant="false"/><parameter id="y" value="1" units="dimensionless" constant="true"/></listOfParameters><listOfRules><assignmentRule variable="x"><math xmlns="http://www.w3.org/1998/Math/MathML">"#;
+const TAIL: &str = "</math></assignmentRule></listOfRules></model></sbml>\n";
+
+/// sbmlteam/libsbml#522: a sum of 10^5 terms (libSBML reads it as a tree 10^5 deep) and a math nested 10^5 levels
+/// are checked without overflowing the stack, in about linear time.
+#[test]
+fn deep_and_wide_math_do_not_overflow() {
+    let n = 100_000;
+    let wide = format!("{HEAD}<apply><plus/>{}</apply>{TAIL}", "<ci>y</ci>".repeat(n));
+    let deep = format!("{HEAD}{}<ci>y</ci>{}{TAIL}", "<apply><plus/><ci>y</ci>".repeat(n), "</apply>".repeat(n));
+    for doc in [wide, deep] {
+        let t = std::time::Instant::now();
+        let issues = validate(&doc, &Options::default());
+        assert!(issues.is_empty(), "{}", issues_json(&issues));
+        assert!(t.elapsed().as_secs() < 60, "{:?}", t.elapsed());
+    }
+}
+
+/// sbmlteam/libsbml#213: entity declarations are refused (1008), never expanded.
+#[test]
+fn entities_are_refused() {
+    let doc = r#"<?xml version="1.0"?>
+<!DOCTYPE sbml [<!ENTITY a "aaaaaaaaaa"><!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;"><!ENTITY c "&b;&b;&b;&b;&b;&b;&b;&b;&b;&b;">]>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"><model id="m" name="&c;"/></sbml>"#;
+    let issues = validate(doc, &Options::default());
+    assert_eq!(issues.len(), 1, "{}", issues_json(&issues));
+    assert_eq!(issues[0].id, 1008);
+    assert_eq!((issues[0].line, issues[0].column), (2, 16));
+}
+
+fn kinetic_law_model(units: &str, extra_params: &str, fds: &str, local: &str, kl: &str) -> String {
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"><model id="m" timeUnits="second" extentUnits="mole" substanceUnits="mole" volumeUnits="litre">
+<listOfFunctionDefinitions>{fds}</listOfFunctionDefinitions>
+<listOfUnitDefinitions>{units}</listOfUnitDefinitions>
+<listOfCompartments><compartment id="C" spatialDimensions="3" size="1" units="litre" constant="true"/></listOfCompartments>
+<listOfSpecies><species id="S" compartment="C" initialAmount="1" substanceUnits="mole" hasOnlySubstanceUnits="true" boundaryCondition="false" constant="false"/></listOfSpecies>
+<listOfParameters>{extra_params}</listOfParameters>
+<listOfReactions><reaction id="r" reversible="false"><listOfReactants><speciesReference species="S" stoichiometry="1" constant="true"/></listOfReactants>
+<kineticLaw><math xmlns="http://www.w3.org/1998/Math/MathML">{kl}</math><listOfLocalParameters>{local}</listOfLocalParameters></kineticLaw></reaction></listOfReactions>
+</model></sbml>"#
+    )
+}
+
+/// sbmlteam/libsbml#530: in `k * S^n` with `n` a local parameter (value 2), `n` is the local value (libSBML 5.22
+/// derives the exponent NaN): units mole/s, as the reaction's extent per time, so no 10541.
+#[test]
+fn a_local_parameter_exponent_is_its_value() {
+    let units = r#"<unitDefinition id="per_mole_s"><listOfUnits><unit kind="mole" exponent="-1" scale="0" multiplier="1"/><unit kind="second" exponent="-1" scale="0" multiplier="1"/></listOfUnits></unitDefinition>"#;
+    let local = r#"<localParameter id="k" value="1" units="per_mole_s"/><localParameter id="n" value="2" units="dimensionless"/>"#;
+    let kl = "<apply><times/><ci>k</ci><apply><power/><ci>S</ci><ci>n</ci></apply></apply>";
+    let issues = validate(&kinetic_law_model(units, "", "", local, kl), &Options::default());
+    assert!(!issues.iter().any(|i| i.id == 10541 || i.id == 10501), "{}", issues_json(&issues));
+}
+
+/// sbmlteam/libsbml#529: `k * f(S, S) * f(C, C)` with `f(x, y) = x * y` has the units of k mole^2 litre^2 every
+/// time (libSBML 5.22's result depends on its heap): k in 1/(mole litre^2 s) gives mole/s, so no 10541; with k in
+/// 1/s it is reported.
+#[test]
+fn repeated_function_calls_have_their_units() {
+    let fd = r#"<functionDefinition id="f"><math xmlns="http://www.w3.org/1998/Math/MathML"><lambda><bvar><ci>x</ci></bvar><bvar><ci>y</ci></bvar><apply><times/><ci>x</ci><ci>y</ci></apply></lambda></math></functionDefinition>"#;
+    let units = r#"<unitDefinition id="ku"><listOfUnits><unit kind="mole" exponent="-1" scale="0" multiplier="1"/><unit kind="litre" exponent="-2" scale="0" multiplier="1"/><unit kind="second" exponent="-1" scale="0" multiplier="1"/></listOfUnits></unitDefinition><unitDefinition id="per_s"><listOfUnits><unit kind="second" exponent="-1" scale="0" multiplier="1"/></listOfUnits></unitDefinition>"#;
+    let kl = "<apply><times/><ci>k</ci><apply><ci>f</ci><ci>S</ci><ci>S</ci></apply><apply><ci>f</ci><ci>C</ci><ci>C</ci></apply></apply>";
+    for _ in 0..20 {
+        let ok = kinetic_law_model(units, r#"<parameter id="k" value="1" units="ku" constant="true"/>"#, fd, "", kl);
+        let issues = validate(&ok, &Options::default());
+        assert!(!issues.iter().any(|i| i.id == 10541), "{}", issues_json(&issues));
+        let bad = kinetic_law_model(units, r#"<parameter id="k" value="1" units="per_s" constant="true"/>"#, fd, "", kl);
+        assert_eq!(validate(&bad, &Options::default()).iter().filter(|i| i.id == 10541).count(), 2);
+    }
+}
