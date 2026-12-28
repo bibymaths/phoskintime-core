@@ -34,7 +34,9 @@ Seeded bootstrap intervals of the core are not compared with seeded SALib interv
 - **N1 estimators** (identical design, outputs and resamples; outputs: the core's): Morris `mu`, `mu_star`, `sigma`,
   `mu_star_conf`; Sobol `S1`, `ST`, `S2` and their intervals; FAST `S1`, `ST` and intervals, against SALib, element
   by element: `|core - ref| <= 1e-6 max|ref| + 1e-12` (max over the parameters of that element). NaN at the same
-  places. `local` `raw` / `normalized` against sbmlsim's definition: the same rule.
+  places. `local` `raw` / `normalized` against sbmlsim's formulas (`(y+ - y-) / (2 delta p)`,
+  `(y+ - y-) / (2 delta y_ref)`, recomputed by the gate): the same rule. An element with a failed point, or whose
+  values vary by less than 1e-6 relative over the design (indices of solver noise), is counted, not compared.
 - **N2 designs** (where no random stream is involved, or it is passed in): unscrambled `saltelli` bit for bit equal to
   `SALib.sample.sobol.sample(scramble=False)`; `fast` with SALib's phases within 1e-12 absolute; `morris_select` on a
   candidate set the same trajectories as SALib's local optimisation, or (ties on the grid) a set whose summed distance
