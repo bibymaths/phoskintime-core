@@ -877,3 +877,10 @@ problem's nominal parameters.
   - At deficient rank only the rank is compared (with the singular values above `rank_tol sigma_1`, as before);
     `log_det_F` and `sd_ln` are compared at full rank only, and nothing is asked of them at deficient rank on either
     side. This replaces the `-inf` / `inf` clauses above.
+- 2026-12-28, B4 N2, roundoff allowance (owner 2026-12-28, **tolerance change**), written before re-judging: a
+  design-row column also passes if in every row `|core - reference| <= 64 eps max_k |J_core[row, k]|` (eps = 2^-52,
+  the largest sensitivity of that row over all columns of the mechanism's design matrix, same case), whatever the
+  reference of that column is, provided the reference converged. It applies to every design-row column; the bound
+  `1e-5 max(||reference||, 1e-12)` is otherwise unchanged. Reason: a derivative that is exactly 0 (independence at
+  the parameter point) comes out of double arithmetic at about 1e-16, above the floor's 1e-17. The result counts the
+  columns that pass by the allowance only (`roundoff_allowance`).

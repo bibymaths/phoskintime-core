@@ -10,7 +10,8 @@ Parts (numbers as in the proposal):
   its parameter is structurally absent from the rows' outputs (``Model.dependencies``; owner, 2026-12-28), else the
   same FD rule judges it ("FD-judged"). A design-row column that fails the rule is judged once more by the same rule
   against Richardson-extrapolated differences of solves at rtol 1e-14 / atol 1e-18 (owner, 2026-12-28), and one that
-  still fails against the mpmath forward-mode derivative of ``b4_exact.py`` (owner, 2026-12-28);
+  still fails against the mpmath forward-mode derivative of ``b4_exact.py`` (owner, 2026-12-28); a column also passes
+  within the roundoff allowance of 64 eps of each row's largest sensitivity (owner, 2026-12-28);
 - ``values`` (3): ``sensitivities``' values equal ``simulate``'s bits; ``design_rows``' values within 1e-12 relative
   of the same rows computed in NumPy from ``simulate``;
 - ``bands`` (5): ``percentile_band`` and ``delta_band`` against PhosKinTime v0.7.4's ``sim/bands.py`` on the same
@@ -51,6 +52,7 @@ REF_STEP = 64.0  # its first step, in units of the plain differences' first step
 JAC_REL, JAC_FLOOR = 1e-5, 1e-12
 AGREE, NOISE, HALVINGS = 1e-7, 1e-6, 20
 VALUE_REL = 1e-12
+ROUNDOFF = 64.0  # the design rows' roundoff allowance, in eps of the row's largest |sensitivity|
 BAND_REL = 1e-6
 FLOOR = 1e-12
 N_ROW_STATES = 5
@@ -158,16 +160,19 @@ def converged_column(f, theta: float, log: bool, richardson: bool = False):
 
 class Worst:
     def __init__(self):
-        self.n = self.failed = self.not_converged = self.noise = self.structural = self.richardson = self.exact = 0
+        self.n = self.failed = self.not_converged = self.noise = self.structural = self.richardson = self.exact = self.allowed = 0
         self.worst = 0.0
 
-    def add(self, frac: float, status: str):
+    def add(self, frac: float, status: str, allowed: bool = False):
         self.n += 1
         self.noise += status == "noise"
         if status == "not converged":
             self.not_converged += 1
             self.failed += 1
         elif not frac <= 1.0:
+            if allowed:
+                self.allowed += 1
+                return  # its fraction of the relative bound says nothing: the column passed by the allowance
             self.failed += 1
         self.worst = max(self.worst, frac) if math.isfinite(frac) else math.inf
 
@@ -178,6 +183,7 @@ class Worst:
     def merge(self, o):
         self.richardson += o.richardson
         self.exact += o.exact
+        self.allowed += o.allowed
         self.structural += o.structural
         self.n += o.n
         self.failed += o.failed
@@ -187,7 +193,8 @@ class Worst:
 
     def record(self, design: bool = False):
         extra = {"structural_zero": self.structural, "fd_judged": self.n - self.structural,
-                 "richardson_judged": self.richardson, "exact_judged": self.exact} if design else {}
+                 "richardson_judged": self.richardson, "exact_judged": self.exact,
+                 "roundoff_allowance": self.allowed} if design else {}
         return {**extra, "columns": self.n, "pass": self.n - self.failed, "fail": self.failed,
                 "not_converged": self.not_converged, "fd_noise_rule": self.noise,
                 "worst_fraction_of_bound": self.worst}
@@ -198,8 +205,15 @@ def fraction(core_col, fd_col) -> float:
     return float(np.linalg.norm(np.asarray(core_col).ravel() - fd_col) / bound)
 
 
-def column_check(w: Worst, core_col, fd_col, status):
-    w.add(fraction(core_col, fd_col), status)
+def roundoff(core_col, fd_col, row_max) -> bool:
+    """Every row within ``ROUNDOFF`` eps of its largest sensitivity (owner, 2026-12-28, design rows only)."""
+    diff = np.abs(np.asarray(core_col).ravel() - fd_col)
+    return bool(np.all(diff <= ROUNDOFF * np.finfo(float).eps * row_max))
+
+
+def column_check(w: Worst, core_col, fd_col, status, row_max=None):
+    allowed = row_max is not None and roundoff(core_col, fd_col, row_max)
+    w.add(fraction(core_col, fd_col), status, allowed)
 
 
 def row_values(y: np.ndarray, times, outs, rows):
@@ -250,6 +264,7 @@ def n_mechanism(job_path: Path, trajectory: bool = True) -> tuple:
         w = Worst()
         zero = structural_zeros(model, row_outs, params, jr)
         structural[f"design_{label}"] = zero
+        row_max = np.abs(jr).max(axis=1)
         for k, p in enumerate(params):
             if k in zero:
                 w.add_structural()
@@ -260,22 +275,25 @@ def n_mechanism(job_path: Path, trajectory: bool = True) -> tuple:
                 yy = model.simulate(row_times, constants=c, changes=ch, selections=row_outs, **tol)
                 return row_values(yy, row_times, row_outs, rows)
             fd, status = converged_column(g, consts[p], log=True)
-            if status == "not converged" or not fraction(jr[:, k], fd) <= 1.0:
+            def failing(fd, status):
+                return status == "not converged" or not (fraction(jr[:, k], fd) <= 1.0 or roundoff(jr[:, k], fd, row_max))
+
+            if failing(fd, status):
                 # the residual columns' more accurate reference, the same rule (owner, 2026-12-28)
                 w.richardson += 1
                 fd, status = converged_column(lambda v: g(v, tol=REF_TOL), consts[p], log=True, richardson=True)
-                if status == "not converged" or not fraction(jr[:, k], fd) <= 1.0:
+                if failing(fd, status):
                     # judged after every column, so that a mechanism's references run side by side
-                    residual.append((w, jr[:, k], fd, status, exact_submit(model, consts, p, ch, rows)))
+                    residual.append((w, jr[:, k], row_max, fd, status, exact_submit(model, consts, p, ch, rows)))
                     continue
-            column_check(w, jr[:, k], fd, status)
+            column_check(w, jr[:, k], fd, status, row_max)
         out[f"design_{label}"] = w
-    for w, column, fd, status, runs in residual:
+    for w, column, row_max, fd, status, runs in residual:
         ref = exact_result(runs)
         if ref is not None:
             w.exact += 1
             fd, status = ref
-        column_check(w, column, fd, status)
+        column_check(w, column, fd, status, row_max)
     print(f"n      {name:32} " + "  ".join(f"{k} {x.failed}/{x.n} worst {x.worst:.3g}" for k, x in out.items()),
           flush=True)
     return name, out, vals, len(params), structural
