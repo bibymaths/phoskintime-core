@@ -466,3 +466,66 @@ def test_batch_arguments(chain):
         chain.simulate_batch(TIMES, {"k1": 1.0})
     with pytest.raises(ValueError, match="per_lane.*shared"):
         chain.simulate_batch(TIMES, sets, step_control="both")
+
+
+def _lane_models() -> dict[str, tuple[dict, list[dict], list]]:
+    """name -> (chain-model variant, constant sets, timed changes): per-lane paths the plain chain does not take."""
+    rng = np.random.default_rng(11)
+    draw = lambda **lo_hi: [{k: float(rng.uniform(*v)) for k, v in lo_hi.items()} for _ in range(11)]  # noqa: E731
+    base = chain_document()
+    feed = [{"id": "r0", "rate": "s", "stoichiometry": [["A", 1]]}] + base["reactions"]
+    with_s = base["constants"] + [{"id": "s", "value": 0.4}]
+    # events at times that depend on a constant (so they differ per set), one at t0
+    ev = lambda i, t, x: {"id": i, "trigger": ["geq", "time", t], "persistent": True, "initial_value": False,  # noqa: E731
+                          "use_values_from_trigger_time": True, "assignments": [{"target": "B", "math": x}]}
+    events = [ev("e0", 0.0, ["+", "B", "a0"]), ev("e1", "a0", ["*", "B", 2.0])]
+    # A <-> B nonlinear: one block, Newton iterations that differ per set
+    cycle = [{"id": "r0", "rate": "s", "stoichiometry": [["A", 1]]},
+             {"id": "r1", "rate": ["*", "k1", "A", "A"], "stoichiometry": [["A", -1], ["B", 1]]},
+             {"id": "r2", "rate": ["*", "k2", "B"], "stoichiometry": [["B", -1], ["A", 1]]},
+             {"id": "r3", "rate": ["*", 0.1, "B"], "stoichiometry": [["B", -1]]}]
+    k = {"k1": (0.1, 5.0), "k2": (0.1, 5.0)}
+    ss = {"t_hold": 0.0, "tol": 1e-10}
+    # sets 2, 5 and 10 of the steady-state start have none (A grows without bound): their errors are their own
+    steady = draw(**k, s=(0.1, 1.0))
+    for i in (2, 5, 10):
+        steady[i]["k1"] = -0.5
+    return {
+        "events": (chain_document(events=events), draw(**k, a0=(0.3, 5.0)), CHANGES),
+        "steady": (chain_document(constants=with_s, reactions=feed, steady_state=ss), steady, [(1.0, {"s": 2.0})]),
+        "cycle": (chain_document(constants=with_s, reactions=cycle),
+                  draw(k1=(0.1, 500.0), k2=(0.1, 500.0), s=(0.1, 3.0), a0=(0.1, 10.0)), [(1.5, {"s": 0.0})]),
+    }
+
+
+def _methods(m: Model) -> list[str]:
+    with pytest.raises(_core.InputError) as e:
+        m.simulate([1.0], method="?")
+    return str(e.value).split("(one of ")[1].rstrip(")").split(", ")
+
+
+@pytest.mark.parametrize("name", ["events", "steady", "cycle"])
+def test_batch_lane_widths_every_method(name):
+    """``per_lane``: whatever the lane width, a set's values and error are those of ``simulate`` of it alone, bit
+    for bit, for every integration method."""
+    doc, sets, changes = _lane_models()[name]
+    m = Model.from_json(json.dumps(doc))
+    # euler has no error estimate and ``Model`` takes no constant step
+    methods = [x for x in _methods(m) if x != "euler"]
+    assert {"sdirk4", "kencarp5", "radau", "bdf", "lsoda"} <= set(methods)
+    n = len(sets)
+    for method in methods:
+        # max_steps: an explicit method on a stiff set fails soon (its error is compared too)
+        kw = {"changes": changes, "selections": SELECT, "method": method, "max_steps": 20_000, "rtol": 1e-6,
+              "atol": 1e-8}
+        alone = _alone(m, sets, **kw)
+        assert any(e is None for e in alone[1]), method
+        if name == "steady":
+            # an explicit method may run out of steps on further sets
+            assert all(alone[1][k] and "steady state" in alone[1][k] for k in (2, 5, 10)), (method, alone[1])
+        for lanes in (1, 2, 4, 8):
+            values, errors = m.simulate_batch(TIMES, sets, lanes=lanes, **kw)
+            assert errors == alone[1], (method, lanes)
+            for k, want in enumerate(alone[0]):
+                got = np.isnan(values[k]).all() if want is None else hexes(values[k]) == want
+                assert got, (method, lanes, k)
