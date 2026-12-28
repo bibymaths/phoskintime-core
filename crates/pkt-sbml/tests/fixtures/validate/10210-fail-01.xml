@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Invented test document for the core's validator. -->
+<sbml xmlns="http://www.sbml.org/sbml/level2/version4" level="2" version="4">
+  <model id="m">
+    <listOfCompartments><compartment id="c" size="1"/></listOfCompartments>
+    <listOfParameters><parameter id="p" value="1" units="dimensionless" constant="false"/><parameter id="k" value="1" units="dimensionless"/></listOfParameters>
+    <listOfRules><assignmentRule variable="p"><math xmlns="http://www.w3.org/1998/Math/MathML"><piecewise><piece><cn> 1 </cn><apply><gt/><apply><plus/><true/><cn> 1 </cn></apply><cn> 0 </cn></apply></piece><otherwise><cn> 0 </cn></otherwise></piecewise></math></assignmentRule></listOfRules>
+  </model>
+</sbml>

@@ -141,7 +141,8 @@ def lam(args, body):
 
 
 U = '<parameter id="u" value="1" units="mole" constant="false"/>'
-F["10214"] = doc(base(extra=U) + rules("assignmentRule", "u", f"<apply>{ci('f')}{ci('q')}</apply>"))
+# (the general category's copy; 10214-fail-01 is the MathML copy, tools/x3_fixtures_math.py)
+F["10214-general"] = doc(base(extra=U) + rules("assignmentRule", "u", f"<apply>{ci('f')}{ci('q')}</apply>"))
 F["20204"] = doc(S.format(b="true") + P.format(extra=""))
 F["20216"] = doc(base(), MU + ' conversionFactor="nope"')
 F["20301"] = doc(fds(("f", ci("t"))) + base())
@@ -178,7 +179,9 @@ F["99302"] = doc(fds(("f", lam(["x"], ""))) + base())
 F["99304"] = doc(fds(("f", "<lambda><bvar><cn> 1 </cn></bvar><cn> 1 </cn></lambda>")) + base())
 
 for r, text in F.items():
-    (OUT / f"{r}-fail-01.xml").write_text(text)
+    # a key "NNNNN-tag" writes NNNNN-fail-tag.xml, a bare rule NNNNN-fail-01.xml
+    stem = f"{r.split('-')[0]}-fail-{r.split('-')[1]}" if "-" in r else f"{r}-fail-01"
+    (OUT / f"{stem}.xml").write_text(text)
     if r in OPTIONS:
-        (OUT / f"{r}-fail-01.options.json").write_text(json.dumps(OPTIONS[r]) + "\n")
+        (OUT / f"{stem}.options.json").write_text(json.dumps(OPTIONS[r]) + "\n")
 print(len(F), "fixtures")

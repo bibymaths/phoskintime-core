@@ -32,6 +32,7 @@ import argparse
 import hashlib
 import json
 import os
+import signal
 import subprocess
 import sys
 from collections import Counter, defaultdict
@@ -134,7 +135,8 @@ def documents(sets: list[str]) -> list[tuple[str, str]]:
     if "petab" in sets:
         for p in sorted(PETAB.rglob("*.xml")):
             if "<sbml" in p.read_text(errors="replace")[:4000]:
-                out.append((f"petab:{p.relative_to(PETAB).parts[0]}/{p.stem}", str(p)))
+                # problem/version folder/stem: a problem's v1 and v2 models are different documents
+                out.append((f"petab:{'/'.join(p.relative_to(PETAB).with_suffix('').parts)}", str(p)))
     if "fixtures" in sets:
         for p in sorted(FIXTURES.glob("*.xml")):
             out.append((f"fixture:{p.stem}", str(p)))
@@ -214,8 +216,19 @@ def _worker(jobs) -> list[dict]:
     r = subprocess.run([sys.executable, "-I", __file__, "worker"], input=json.dumps(jobs), capture_output=True,
                        text=True)
     if r.returncode != 0:
-        raise RuntimeError(r.stderr[-500:])
+        raise RuntimeError(crash_cause(r.returncode))
     return [json.loads(x) for x in r.stdout.splitlines()]
+
+
+def crash_cause(returncode: int) -> str:
+    """How the libSBML child process ended: the signal that killed it (libSBML 5.22 segfaults, for instance, on a
+    rateOf csymbol with no argument: RateOfAssignmentMathCheck reads child 0), or its exit status."""
+    if returncode < 0:
+        try:
+            return f"killed by {signal.Signals(-returncode).name}"
+        except ValueError:
+            return f"killed by signal {-returncode}"
+    return f"exit status {returncode}"
 
 
 def _isolated(chunk) -> list[dict]:
@@ -227,9 +240,9 @@ def _isolated(chunk) -> list[dict]:
         for j in chunk:
             try:
                 out += _worker([j])
-            except RuntimeError:
+            except RuntimeError as e:
                 out.append({"doc": j[0], "sha256": doc_sha(j[1]), "level": 0,
-                            "version": 0, "issues": [], "reference_failed": "crash"})
+                            "version": 0, "issues": [], "reference_failed": f"crash: {e}"})
         return out
 
 
@@ -312,7 +325,7 @@ def cmd_compare(args) -> int:
             per_set[s]["not run"] += 1
             why = "no result"
             if r is not None and r.get("reference_failed"):
-                why = "libSBML failed on the document"
+                why = f"libSBML failed on the document ({r['reference_failed']})"
                 if _bug_condition(522, path):
                     why += " (sbmlteam/libsbml#522)"
             not_run_reason[why] += 1

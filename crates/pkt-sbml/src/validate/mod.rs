@@ -276,63 +276,71 @@ fn checks(mut parsed: read::Parsed, options: &Options) -> Vec<Issue> {
     let Some(d) = doc::Doc::build(&parsed.xml, &mut parsed.log) else {
         return parsed.log.issues;
     };
-    let log = &mut parsed.log;
-    read::check(&d, log);
+    core_checks(&d, &mut parsed.log, options);
+    // libSBML's document plugins (the l3v2extendedmath package) validate after the core checks, whatever these found
+    if options.mathml {
+        math::check_packages(&d, &mut parsed.log);
+    }
+    parsed.log.issues
+}
+
+/// The core checks, in libSBML's order, stopping where libSBML's internal validator stops.
+fn core_checks(d: &doc::Doc, log: &mut Log, options: &Options) {
+    read::check(d, log);
     if log.errors() > 0 {
-        return std::mem::take(&mut log.issues);
+        return;
     }
     let stop = |log: &Log| log.errors() > 0;
     if options.identifier {
-        ident::check(&d, log);
+        ident::check(d, log);
         if stop(log) {
-            return std::mem::take(&mut log.issues);
+            return;
         }
     }
     if options.general {
-        general::check(&d, log);
+        general::check(d, log);
         if stop(log) {
-            return std::mem::take(&mut log.issues);
+            return;
         }
     }
     if options.sbo {
-        sbo::check(&d, log);
+        sbo::check(d, log);
         if stop(log) {
-            return std::mem::take(&mut log.issues);
+            return;
         }
     }
     if options.mathml {
         let before = log.issues.len();
-        math::check(&d, log);
+        math::check(d, log);
         if log.issues.len() > before {
-            return std::mem::take(&mut log.issues);
+            return;
         }
     }
     let mut ctx = None;
     if options.units {
-        let c = units::Units::new(&d);
-        c.check(&d, log);
+        let c = units::Units::new(d);
+        c.check(d, log);
         ctx = Some(c);
         if stop(log) {
-            return std::mem::take(&mut log.issues);
+            return;
         }
     }
     if options.strict_units {
-        let c = ctx.get_or_insert_with(|| units::Units::new(&d));
-        c.check_strict(&d, log);
+        let c = ctx.get_or_insert_with(|| units::Units::new(d));
+        c.check_strict(d, log);
         if stop(log) {
-            return std::mem::take(&mut log.issues);
+            return;
         }
     }
     if options.overdetermined {
-        general::overdetermined(&d, log);
+        general::overdetermined(d, log);
         if stop(log) {
-            return std::mem::take(&mut log.issues);
+            return;
         }
     }
     if options.modeling_practice {
-        practice::check(&d, log, options.units);
+        practice::check(d, log, options.units);
     }
-    std::mem::take(&mut log.issues)
 }
 
 /// Every rule id that applies to a level/version (libSBML's error table), sorted.
