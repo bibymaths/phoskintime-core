@@ -114,9 +114,10 @@ def test_simulate_batch():
 
 
 def _roadrunner_start(roadrunner, y0, *, parameters_first):
-    """PhosKinTime's ``SbmlModel.start`` on libroadrunner, the start state in ``ORDER`` order. It writes
-    ``init(<parameter>)`` after the initial amounts, and libroadrunner 2.12 then discards those amounts;
-    ``parameters_first`` writes the parameters first, which keeps them (the semantics the core has)."""
+    """A start on libroadrunner, the start state in ``ORDER`` order, writing ``init(<parameter>)`` through the
+    RoadRunner object (``rr[...]``). libroadrunner 2.12 then discards amounts written before it, so
+    ``parameters_first`` is needed to keep them. PhosKinTime writes through ``rr.model[...]``, which keeps them in
+    either order, so its ``start`` has the core's semantics."""
     rr = roadrunner.RoadRunner(_sbml())
     ids = list(rr.model.getFloatingSpeciesIds())
     state = np.array([y0[ORDER.index(s)] for s in ids])
@@ -156,7 +157,7 @@ def test_against_libroadrunner():
 
 
 def test_against_phoskintime_order_at_the_models_own_amounts():
-    """With ``y0`` = the model's initial amounts (PhosKinTime's data state) its own order gives the same start."""
+    """With ``y0`` = the model's initial amounts, the amounts-first order through ``rr[...]`` gives the same start."""
     roadrunner = pytest.importorskip("roadrunner")
     y0 = np.array([1.0, 0.5, 0.25, 0.125, 0.0])
     _, start = _roadrunner_start(roadrunner, y0, parameters_first=False)

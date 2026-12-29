@@ -142,6 +142,11 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
     **steps 2 and 3 approved**: rates/values through the core under the opt-in backend, then the remaining direct `.rr`
     users and a `core` conformance runtime, as in docs/INTEGRATION_PLAN.md. Same rules as step 1.
 
+41. **2026-12-29: start-order "bug" withdrawn.** The owner approved fixing PhosKinTime's `start` order on the claim that
+    its `init(<parameter>)` write discards the amounts. Measured again: PhosKinTime writes through `rr.model[...]`,
+    which keeps them; only `rr[...]` discards (the core test's route). No PhosKinTime code change; regression test
+    only (`4d8efcaa` on core-replacement, unpushed); core docs corrected.
+
 ## Provisional
 
 - 2026-12-28 `libm` (merge `8dffbd0`): `hypot` was also routed through `libm` and banned by the lint test,
