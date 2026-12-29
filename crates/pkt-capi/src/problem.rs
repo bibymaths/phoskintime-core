@@ -1,4 +1,4 @@
-//! The problem handle and its calls (`Problem` of the Python module), moved from `crates/pkt-py/src/problem.rs`.
+//! The problem handle and its calls (`Problem` of the Python module).
 
 use crate::common::{check_x, unknown, SimArgs};
 use crate::value::{Args, Dict, Value};

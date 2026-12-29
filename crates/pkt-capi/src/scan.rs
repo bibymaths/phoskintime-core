@@ -1,4 +1,4 @@
-//! Batched simulation (`Model.scan`, `run_scenarios`), moved from `crates/pkt-py/src/scan.rs`.
+//! Batched simulation (`Model.scan`, `run_scenarios`).
 
 use crate::common::{finite, threads_of, SimArgs};
 use crate::control::Control;

@@ -11,7 +11,7 @@
 //!
 //! # In the workspace
 //!
-//! No workspace dependencies. Used by `pkt-py`, which exposes the renderers as `phoskintime_core.report`.
+//! No workspace dependencies. Used by `pkt-capi`, which exposes the renderers as `phoskintime_core.report`.
 
 mod document;
 mod latex;

@@ -1,4 +1,4 @@
-//! `Problem.profile`, moved from `crates/pkt-py/src/profile.rs`.
+//! `Problem.profile`.
 
 use crate::control::Control;
 use crate::fit::{thread_count, FitArgs};

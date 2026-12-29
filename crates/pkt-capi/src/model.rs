@@ -1,4 +1,4 @@
-//! The model handle and its calls (`Model` of the Python module), moved from `crates/pkt-py/src/model.rs`: the
+//! The model handle and its calls (`Model` of the Python module): the
 //! checks and the numbers are the same, bit for bit.
 
 use crate::common::{finite, unknown, SimArgs};

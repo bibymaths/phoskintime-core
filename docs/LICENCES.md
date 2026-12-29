@@ -174,31 +174,13 @@ Test-only, wasm32 only: the dev-dependency `wasm-bindgen-test` 0.3.80 of pkt-ker
 `Cargo.lock` also lists `minicov`, `tokio`, `cc`, `shlex` and `find-msvc-tools` for it, which are not built (behind
 a coverage cfg or for other hosts).
 
-The Python bindings (`crates/pkt-py`, its own workspace and `Cargo.lock`, built with maturin; outside the root
-workspace, so none of these is built by `cargo build --workspace`) add, beside the crates above (and the `jit`
-feature's, which they enable), these crates (checked by `cargo deny check licenses` in `crates/pkt-py`):
+pkt-problem depends on `libm` directly too, for the priors' transcendentals (`crates/pkt-problem/src/prior.rs`); the
+same crate and version, nothing added.
 
-| crate | version | licence |
-|---|---|---|
-| inventory | 0.3.29 | MIT OR Apache-2.0 |
-| matrixmultiply | 0.3.11 | MIT/Apache-2.0 |
-| ndarray | 0.17.2 | MIT OR Apache-2.0 |
-| num-integer | 0.1.47 | MIT OR Apache-2.0 |
-| numpy | 0.30.0 | BSD-2-Clause |
-| pkt-py | 0.1.0 | BSD-3-Clause |
-| portable-atomic | 1.15.0 | Apache-2.0 OR MIT |
-| portable-atomic-util | 0.2.8 | Apache-2.0 OR MIT |
-| pyo3 | 0.30.1 | MIT OR Apache-2.0 |
-| pyo3-build-config | 0.30.1 | MIT OR Apache-2.0 |
-| pyo3-ffi | 0.30.1 | MIT OR Apache-2.0 |
-| pyo3-macros | 0.30.1 | MIT OR Apache-2.0 |
-| pyo3-macros-backend | 0.30.1 | MIT OR Apache-2.0 |
-| rawpointer | 0.2.1 | MIT/Apache-2.0 |
-
-pkt-py also depends on `libm` 0.2.16 (MIT, listed above) directly, for `libm_from_scale`; it is the same crate and
-version the core already builds (through basin and Cranelift), so it adds nothing to the tree.
-pkt-problem depends on it directly too, for the priors' transcendentals (`crates/pkt-problem/src/prior.rs`); the same
-crate and version, nothing added.
+The Python bindings (`crates/pkt-capi`, a member of the workspace, and the C++ module `bindings/nanobind`) add no
+third-party Rust crate: `pkt-capi` depends on workspace crates (the core with its `jit` feature, `pkt-sbml`,
+`pkt-report`, `pkt-bif`), `serde_json` and `libm` 0.2.16 (MIT, listed above; for `libm_from_scale`). What the C++
+module adds is under "Python bindings: nanobind" below.
 
 The Python package depends on numpy only. Its `test` extra adds pytest (MIT) and jsonschema (MIT; with attrs,
 jsonschema-specifications, referencing and rpds-py, all MIT), which the tests import; the backend imports jsonschema
@@ -288,11 +270,11 @@ phoskintime-core could choose otherwise.
 | `python/phoskintime_core/backend.py` `_check_fisher_matrix`, `_rust_exp` | checks of a given matrix in sbmlsim's order and classes, the symmetry threshold, the messages | sbmlsim 0.84.0 `fit/fisher.py:FisherInformation.to_dict`, `_fingerprint` (MIT); sbmlsim-core 0.99.0 `fisher_decomposition`, compiled module (MIT) | behaviour matched (read from source; rule measured); message text copied verbatim | free (PhosKinTime gives no fisher) |
 | `python/phoskintime_core/backend.py` `_check_fisher`, `_simulated` | identity of a given fisher (relative 1e-12) and its message; the message of a failed simulation | sbmlsim-core 0.99.0, compiled module (MIT) | behaviour matched (rule measured); message text copied verbatim | free |
 | `python/phoskintime_core/backend.py` `posterior_laplace`, `LaplacePosterior`, `SBMLSIM_RANK_TOLERANCE`, `_unconstrained`, `_point` | signature, order of the checks, rank test and its default 1e-8, its message, the mean, the fields, `write` | sbmlsim 0.84.0 `fit/posterior.py:posterior_laplace`, `ParameterPosterior` (`mean`, `write`), `fit/fisher.py:DEFAULT_RANK_TOLERANCE` (MIT); sbmlsim-core 0.99.0 `stats_posterior_laplace`, compiled module (MIT) | behaviour matched (read from source; rank test and order measured); message text copied verbatim | contract (G3 Laplace) |
-| `python/phoskintime_core/backend.py` `_laplace_prior_points`, `_PRIOR_STEP`; `crates/pkt-py/src/lib.rs` `libm_to_scale`, `libm_from_scale` | the prior Hessian's stencil (step 1e-4, centre moved inside libm's box), its refusal and message, libm's x | sbmlsim 0.84.0 `fit/posterior.py:PRIOR_STEP` (MIT); sbmlsim-core 0.99.0 `stats_posterior_laplace`, compiled module, which links libm 0.2.16 (MIT) | behaviour matched (step read from source; stencil measured); message text copied verbatim | contract (PhosKinTime's ℓ = ln θ reaches it) |
+| `python/phoskintime_core/backend.py` `_laplace_prior_points`, `_PRIOR_STEP`; `crates/pkt-capi/src/misc.rs` `libm_to_scale`, `libm_from_scale` | the prior Hessian's stencil (step 1e-4, centre moved inside libm's box), its refusal and message, libm's x | sbmlsim 0.84.0 `fit/posterior.py:PRIOR_STEP` (MIT); sbmlsim-core 0.99.0 `stats_posterior_laplace`, compiled module, which links libm 0.2.16 (MIT) | behaviour matched (step read from source; stencil measured); message text copied verbatim | contract (PhosKinTime's ℓ = ln θ reaches it) |
 | `python/phoskintime_core/backend.py` `_laplace_problems`, `_AT_BOUND`, `_Z95` | the two problems of a Laplace posterior: at a bound (1e-3 of the width), 95 % interval past a bound | sbmlsim-core 0.99.0, compiled module (MIT); SciPy `norm.ppf(0.975)` (BSD-3-Clause) | behaviour matched (rule measured); message text copied verbatim | free (logged and written, not read back) |
-| `crates/pkt-py/src/lib.rs` `Problem.posterior_json` | `posterior.json` keys (by way of `pktcore::bands::posterior_json`) | sbmlsim 0.84.0 `fit/posterior.py:ParameterPosterior.to_dict` (MIT) | behaviour matched (data format) | contract (PhosKinTime reads the file) |
+| `crates/pkt-capi/src/laplace.rs` `posterior_json` | `posterior.json` keys (by way of `pktcore::bands::posterior_json`) | sbmlsim 0.84.0 `fit/posterior.py:ParameterPosterior.to_dict` (MIT) | behaviour matched (data format) | contract (PhosKinTime reads the file) |
 
-The rows from `python/phoskintime_core/backend.py` and `crates/pkt-py` are the Python bindings' (the backend's purpose is sbmlsim's surface, so most are contract). "Read from source": reimplemented after reading sbmlsim's (or petab's) Python source; "measured": sbmlsim-core's compiled module (no source read), the rule measured on invented problems. No code of sbmlsim, sbmlsim-core or petab was ported; short message texts and the id's schema text are copied verbatim, as noted in the code. Notes at each place in `python/phoskintime_core/backend.py` and `crates/pkt-py/src/lib.rs`.
+The rows from `python/phoskintime_core/backend.py` and `crates/pkt-capi` are the Python bindings' (the backend's purpose is sbmlsim's surface, so most are contract). "Read from source": reimplemented after reading sbmlsim's (or petab's) Python source; "measured": sbmlsim-core's compiled module (no source read), the rule measured on invented problems. No code of sbmlsim, sbmlsim-core or petab was ported; short message texts and the id's schema text are copied verbatim, as noted in the code. Notes at each place in `python/phoskintime_core/backend.py` and `crates/pkt-capi/src`.
 
 Files that call sbmlsim / sbmlsim-core as the reference without copying it: `bench/baseline_scipy.py`,
 `gates/g2_objective.py`, `gates/g2_reference_check.py`, `gates/g3_fit.py`, `tools/gsa_reference.py` (its output is
@@ -323,7 +305,7 @@ Kinase Library data (CC BY-NC-SA), DoRothEA (GPL-3).
 The vendored file is the npm package's (copied from the alignwave repository, its comment about that app replaced).
 The browsers Playwright downloads stay in the user's cache (`~/.cache/ms-playwright`) and are never packaged.
 
-## nanobind port (docs/NANOBIND_PLAN.md)
+## Python bindings: nanobind
 
 | what | version | licence | linked / shipped? |
 |---|---|---|---|
@@ -332,7 +314,7 @@ The browsers Playwright downloads stay in the user's cache (`~/.cache/ms-playwri
 | scikit-build-core | 1.2.1 | Apache-2.0 | no: build backend |
 | cbindgen | 0.29.4 | MPL-2.0 | no: **build tool only** (a system binary that writes `pkt_capi.h`); not a Cargo dependency, never linked or packaged |
 
-Release build tools of the manylinux wheel (`tools/nanobind_manylinux.sh`, `tools/nanobind_sdist.py`). None is a
+Release build tools of the manylinux wheel (`tools/nanobind_manylinux.sh`). None is a
 dependency of the package or of the repository, and none of them is in the wheel or the sdist:
 
 | what | licence | use |
@@ -346,5 +328,3 @@ dependency of the package or of the repository, and none of them is in the wheel
 
 The wheel links only the system's glibc, libm, libstdc++ and libgcc_s (the manylinux policy): no library is copied
 into it.
-
-`pkt-capi` depends on the workspace crates `pkt-sbml`, `pkt-report`, `pkt-bif`, on `serde_json` and on `libm` 0.2.16 (MIT, listed above), as `pkt-py` does: no new third-party crate.

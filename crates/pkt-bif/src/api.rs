@@ -1,5 +1,5 @@
 //! A JSON request/response front end (pkt-bif's own code, BSD-3-Clause), shared by the Python binding
-//! (`crates/pkt-py/src/bif.rs`) and the CLI (`pktcore bif`).
+//! (`crates/pkt-capi/src/misc.rs`) and the CLI (`pktcore bif`).
 //!
 //! [`continue_json`]: equilibrium continuation of a core model (core JSON or SBML) in one parameter, with events
 //! handled per regime ([`crate::events`]). [`hybrid_json`]: a hybrid cycle through events ([`crate::hybrid`]).

@@ -13,7 +13,7 @@ loss applied here to sbmlsim's linear least-squares residuals is compared as a d
 
     check_loss_cost.py <petab v1 problem.yaml> <petab v2 problem.yaml>
 
-Reference environment, with the module of ``maturin develop`` in python/. Writes only to stdout; exit 1 on a fail.
+Reference environment, with the module of ``tools/dev_build.sh`` in python/. Writes only to stdout; exit 1 on a fail.
 """
 import dataclasses
 import json

@@ -8,7 +8,7 @@ summary; exit 1 if any directory is not SAME or BOTH_REFUSE. A refusal of the na
         <dir or folder> ...
 
 With --binding in place of --bin/--work the native side is ``_core.Problem.from_petab`` (the module built into
-python/ by ``maturin develop``), given each directory's problem.yaml; where the documents are the same bytes, the
+python/ by ``tools/dev_build.sh``), given each directory's problem.yaml; where the documents are the same bytes, the
 objective at the start x of that problem and of ``Problem.from_json`` of the exporter's document must have the same
 bits too (cost, terms and residuals), else EVAL_DIFF. A refusal is ``UnsupportedError`` or ``InvalidError``;
 BOTH_REFUSE_PROBLEM: the exporter writes a document, and ``Problem`` refuses it with the same message by both routes

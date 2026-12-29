@@ -1,17 +1,15 @@
 # Python API of phoskintime_core
 
-The public names of the `phoskintime_core` package: the compiled module `phoskintime_core._core` (Rust, PyO3, from
-`crates/pkt-py/src`) and the pure-Python modules in `python/phoskintime_core`. Each entry gives the signature as it is
-defined in the source (for Rust: the `fn` line and, when present, the `#[pyo3(signature)]` that sets the Python
-defaults) and the first sentence of its docstring or doc comment. `(no docstring)` marks a name without one.
-
-For the Rust part, the Python name is the `#[pyo3(name)]` if one is given, else the Rust name. Class methods that
-take `&self` are instance methods.
+The public names of the `phoskintime_core` package: the compiled module `phoskintime_core._core` (the nanobind C++
+module of `bindings/nanobind` over the Rust C ABI `crates/pkt-capi`) and the pure-Python modules in
+`python/phoskintime_core`. Each entry gives the signature as Python sees it (for the compiled part, written in the
+Rust notation of the signature the module was ported from) and the first sentence of its docstring or doc comment;
+"Defined in" names the Rust file that does the work. `(no docstring)` marks a name without one.
 
 Counts: 73 Rust-side names (functions, exception types, classes, methods, getters) and 79 Python-side
 names (functions, classes and their methods).
 
-## Native module `phoskintime_core._core` (Rust, `crates/pkt-py/src`)
+## Native module `phoskintime_core._core` (`crates/pkt-capi`, `bindings/nanobind`)
 
 ### Exceptions
 
@@ -23,7 +21,7 @@ class CoreError(Exception)  # module phoskintime_core._core
 
 An error of phoskintime-core; the message is the core's.
 
-Defined in `crates/pkt-py/src/common.rs`.
+Defined in `crates/pkt-capi/src/misc.rs`.
 
 #### `UnsupportedError`
 
@@ -33,7 +31,7 @@ class UnsupportedError(CoreError)  # module phoskintime_core._core
 
 A model or problem construct, or an option, the core does not implement (refused by name).
 
-Defined in `crates/pkt-py/src/common.rs`.
+Defined in `bindings/nanobind/src/module.cpp`.
 
 #### `InvalidError`
 
@@ -43,7 +41,7 @@ class InvalidError(CoreError)  # module phoskintime_core._core
 
 The model or problem document is invalid (unknown symbol, wrong format, ...).
 
-Defined in `crates/pkt-py/src/common.rs`.
+Defined in `bindings/nanobind/src/module.cpp`.
 
 #### `SolveFailedError`
 
@@ -53,7 +51,7 @@ class SolveFailedError(CoreError)  # module phoskintime_core._core
 
 A simulation failed (step size underflow, Newton divergence, non-finite values).
 
-Defined in `crates/pkt-py/src/common.rs`.
+Defined in `bindings/nanobind/src/module.cpp`.
 
 #### `InputError`
 
@@ -63,7 +61,7 @@ class InputError(CoreError)  # module phoskintime_core._core
 
 An argument is wrong: sizes, non-finite values, unknown names.
 
-Defined in `crates/pkt-py/src/common.rs`.
+Defined in `bindings/nanobind/src/module.cpp`.
 
 #### `Cancelled`
 
@@ -73,7 +71,7 @@ class Cancelled(Exception)  # module phoskintime_core
 
 A long call stopped because its `cancel` callable returned true; it leaves no result marked complete.
 
-Defined in `crates/pkt-py/src/common.rs`.
+Defined in `crates/pkt-capi/src/misc.rs`.
 
 ### Functions
 
@@ -85,7 +83,7 @@ fn bif_continue(py: Python<'_>, model: String, request: String) -> PyResult<Stri
 
 Equilibrium continuation in one parameter, events per regime (`pkt_bif::api::continue_json`).
 
-Defined in `crates/pkt-py/src/bif.rs`.
+Defined in `crates/pkt-capi/src/misc.rs`.
 
 #### `bif_hybrid`
 
@@ -95,7 +93,7 @@ fn bif_hybrid(py: Python<'_>, model: String, request: String) -> PyResult<String
 
 A hybrid cycle through events (`pkt_bif::api::hybrid_json`).
 
-Defined in `crates/pkt-py/src/bif.rs`.
+Defined in `crates/pkt-capi/src/misc.rs`.
 
 #### `default_options`
 
@@ -105,7 +103,7 @@ fn default_options(py: Python<'_>) -> PyResult<Bound<'_, PyDict>>
 
 The fit defaults (`FitOptions::default()`), which every keyword argument left out takes.
 
-Defined in `crates/pkt-py/src/common.rs`.
+Defined in `crates/pkt-capi/src/misc.rs`.
 
 #### `method_names`
 
@@ -115,7 +113,7 @@ pub fn method_names() -> Vec<&'static str>
 
 The names of the integration methods.
 
-Defined in `crates/pkt-py/src/common.rs`.
+Defined in `crates/pkt-capi/src/misc.rs`.
 
 #### `optimizer_names`
 
@@ -125,7 +123,7 @@ pub fn optimizer_names() -> Vec<&'static str>
 
 The names of the fit optimizers.
 
-Defined in `crates/pkt-py/src/common.rs`.
+Defined in `crates/pkt-capi/src/misc.rs`.
 
 #### `jit_enabled`
 
@@ -135,7 +133,7 @@ fn jit_enabled() -> bool
 
 Whether the native code of the JIT is used (`pktcore::jit::enabled`): built in on x86-64 and not switched off (by `set_jit(False)` or the environment variable `PKTCORE_JIT=0` before the first call).
 
-Defined in `crates/pkt-py/src/common.rs`.
+Defined in `crates/pkt-capi/src/misc.rs`.
 
 #### `jit_available`
 
@@ -145,7 +143,7 @@ fn jit_available() -> bool
 
 Whether the JIT is built in (`pktcore::jit::AVAILABLE`: the `jit` feature on x86-64).
 
-Defined in `crates/pkt-py/src/common.rs`.
+Defined in `crates/pkt-capi/src/misc.rs`.
 
 #### `set_jit`
 
@@ -155,7 +153,7 @@ fn set_jit(on: bool)
 
 Switch the JIT on or off for the whole process (`pktcore::jit::set_enabled`): a problem loaded while it is off has no native code; one loaded while it is on runs the interpreter while it is off.
 
-Defined in `crates/pkt-py/src/common.rs`.
+Defined in `crates/pkt-capi/src/misc.rs`.
 
 #### `libm_from_scale`
 
@@ -165,7 +163,7 @@ fn libm_from_scale<'py>(py: Python<'py>, x: Real1, scales: Vec<String>) -> PyRes
 
 `x` on the scales `scales` (`lin`, `log`, `log10`, one per value) to linear values with the `libm` crate's functions: x, `libm::exp(x)` or `libm::pow(10, x)`.
 
-Defined in `crates/pkt-py/src/common.rs`.
+Defined in `crates/pkt-capi/src/misc.rs`.
 
 #### `libm_to_scale`
 
@@ -175,7 +173,7 @@ fn libm_to_scale<'py>(py: Python<'py>, values: Real1, scales: Vec<String>) -> Py
 
 Linear `values` to x on the scales `scales` with the `libm` crate's functions: the value, `libm::log(v)` or `libm::log10(v)`, as sbmlsim-core 0.99 takes x of a parameter set's values (measured: at v = ...
 
-Defined in `crates/pkt-py/src/common.rs`.
+Defined in `crates/pkt-capi/src/misc.rs`.
 
 #### `start_design`
 
@@ -187,7 +185,7 @@ Python signature: `(lower, upper, start, log, n, *, sampling="loguniform_lhs", s
 
 The start design of `Problem.start_values` on given bounds and start values (linear values), `log[j]`: parameter `j` has a logarithmic scale (the backend's `start_values`, whose values are in the model's units).
 
-Defined in `crates/pkt-py/src/fit.rs`.
+Defined in `crates/pkt-capi/src/fit.rs`.
 
 #### `report_render`
 
@@ -197,7 +195,7 @@ fn report_render(py: Python<'_>, document: &Bound<'_, PyAny>, language: &str, st
 
 The document as LaTeX (`standalone`: with preamble) or Typst.
 
-Defined in `crates/pkt-py/src/report.rs`.
+Defined in `crates/pkt-capi/src/misc.rs`.
 
 #### `report_block`
 
@@ -207,7 +205,7 @@ fn report_block(py: Python<'_>, block: &Bound<'_, PyAny>, context: &Bound<'_, Py
 
 One block, its references resolved among the blocks of `context`.
 
-Defined in `crates/pkt-py/src/report.rs`.
+Defined in `crates/pkt-capi/src/misc.rs`.
 
 #### `report_escape`
 
@@ -217,7 +215,7 @@ fn report_escape(text: &str, language: &str) -> PyResult<String>
 
 (no docstring)
 
-Defined in `crates/pkt-py/src/report.rs`.
+Defined in `crates/pkt-capi/src/misc.rs`.
 
 ### Classes
 
@@ -225,7 +223,7 @@ Defined in `crates/pkt-py/src/report.rs`.
 
 A compiled model (`phoskintime-core-model/1`).
 
-Defined in `crates/pkt-py/src/model.rs`.
+Defined in `crates/pkt-capi/src/model.rs`.
 
 #### `Model.from_json`
 
@@ -235,7 +233,7 @@ fn from_json(py: Python<'_>, text: String) -> PyResult<Self>
 
 Compile a model from its JSON text.
 
-Defined in `crates/pkt-py/src/model.rs`.
+Defined in `crates/pkt-capi/src/model.rs`.
 
 #### `Model.from_sbml`
 
@@ -247,7 +245,7 @@ Python signature: `(text, *, state_order=None, breakpoints=None)`
 
 Compile an SBML Level 3 document's text (the native reader, no libsbml).
 
-Defined in `crates/pkt-py/src/model.rs`.
+Defined in `crates/pkt-capi/src/model.rs`.
 
 #### `Model.__reduce__`
 
@@ -257,7 +255,7 @@ fn __reduce__<'py>(slf: &Bound<'py, Self>) -> PyResult<(Bound<'py, PyAny>, (Stri
 
 Pickle as the model document.
 
-Defined in `crates/pkt-py/src/model.rs`.
+Defined in `crates/pkt-capi/src/model.rs`.
 
 #### `Model.json`
 
@@ -267,7 +265,7 @@ fn json(&self) -> &str
 
 The model document's JSON text.
 
-Defined in `crates/pkt-py/src/model.rs`.
+Defined in `crates/pkt-capi/src/model.rs`.
 
 #### `Model.__repr__`
 
@@ -277,7 +275,7 @@ fn __repr__(&self) -> String
 
 (no docstring)
 
-Defined in `crates/pkt-py/src/model.rs`.
+Defined in `crates/pkt-capi/src/model.rs`.
 
 #### `Model.state_ids`
 
@@ -287,7 +285,7 @@ fn state_ids(&self) -> Vec<String>
 
 Ids of the states, in the order of every state array.
 
-Defined in `crates/pkt-py/src/model.rs`.
+Defined in `crates/pkt-capi/src/model.rs`.
 
 #### `Model.constant_ids`
 
@@ -297,7 +295,7 @@ fn constant_ids(&self) -> Vec<String>
 
 Ids of the constants.
 
-Defined in `crates/pkt-py/src/model.rs`.
+Defined in `crates/pkt-capi/src/model.rs`.
 
 #### `Model.reaction_ids`
 
@@ -307,7 +305,7 @@ fn reaction_ids(&self) -> Vec<String>
 
 Ids of the reactions (selections and `values` give a reaction's rate as written).
 
-Defined in `crates/pkt-py/src/model.rs`.
+Defined in `crates/pkt-capi/src/model.rs`.
 
 #### `Model.constants`
 
@@ -317,7 +315,7 @@ fn constants<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>>
 
 The model's constants as a new dict; NaN where only an initial assignment gives the value.
 
-Defined in `crates/pkt-py/src/model.rs`.
+Defined in `crates/pkt-capi/src/model.rs`.
 
 #### `Model.simulate`
 
@@ -329,7 +327,7 @@ Python signature: `(times, *, constants=None, changes=Vec::new(), y0=None, selec
 
 The selections at `times` (sorted, not before `t0`), `(len(times), len(selections))`; selections default to the states (also constants, assignments, reactions, `time`; rates come from `rhs`).
 
-Defined in `crates/pkt-py/src/model.rs`.
+Defined in `crates/pkt-capi/src/model.rs`.
 
 #### `Model.simulate_batch`
 
@@ -341,7 +339,7 @@ Python signature: `(times, constant_sets, *, changes=Vec::new(), y0s=None, selec
 
 `simulate` of many sets: `(values, errors)`, values `(n_sets, len(times), len(selections))` and per set None or why its solve failed (its values NaN).
 
-Defined in `crates/pkt-py/src/model.rs`.
+Defined in `crates/pkt-capi/src/model.rs`.
 
 #### `Model.rhs`
 
@@ -353,7 +351,7 @@ Python signature: `(t, y, *, constants=None)`
 
 dy/dt at `(t, y)`, in state order.
 
-Defined in `crates/pkt-py/src/model.rs`.
+Defined in `crates/pkt-capi/src/model.rs`.
 
 #### `Model.values`
 
@@ -365,7 +363,7 @@ Python signature: `(t, y, ids, *, constants=None)`
 
 The values of `ids` (states, constants, assignments, reactions, `time`, `__d_<state>`) at `(t, y)`.
 
-Defined in `crates/pkt-py/src/model.rs`.
+Defined in `crates/pkt-capi/src/model.rs`.
 
 #### `Model.state_jacobian`
 
@@ -377,7 +375,7 @@ Python signature: `(t, y, *, constants=None)`
 
 df_i/dy_j at `(t, y)`, `(n_states, n_states)`, rows and columns in state order.
 
-Defined in `crates/pkt-py/src/model.rs`.
+Defined in `crates/pkt-capi/src/model.rs`.
 
 #### `Model.initial_state`
 
@@ -389,7 +387,7 @@ Python signature: `(t0, *, constants=None)`
 
 The states at `t0` before any integration: initial values and initial assignments (with a steady-state start, the guess its rest state is computed from).
 
-Defined in `crates/pkt-py/src/model.rs`.
+Defined in `crates/pkt-capi/src/model.rs`.
 
 #### `Model.steady_state`
 
@@ -401,7 +399,7 @@ Python signature: `(t0, guess=None, *, constants=None, tol=1e-8, max_time=None, 
 
 The rest state under the model held at `t0`, from `guess` (default: the initial values and initial assignments). Returns a dict: `y` (None unless accepted), `accepted`, `status` (`converged`, `max_time`, `wall_time`, `failed`), `max_abs_rate`, `min_state`, `max_real_eigenvalue`, `stability_checked`, `rounding_floor`, `reason`, `wall_time_s`, `tolerance`, `time_reached`, `steps`, `conservation_laws`. `max_time` limits the search's accepted pseudo-time (not a simulated time), `wall_time` its seconds; `cancel()` returning true raises `Cancelled`.
 
-Defined in `crates/pkt-py/src/model.rs`.
+Defined in `crates/pkt-capi/src/model.rs`.
 
 #### `Model.rest_report`
 
@@ -413,13 +411,13 @@ Python signature: `(t, y, *, constants=None)`
 
 How close `y` is to rest at `t`: `max_abs_rate`, `min_state`, `max_real_eigenvalue` (conservation-reduced; None where not computed) and `eigenvalues` (which system, or why skipped). Initial assignments that set constants are evaluated from `y`.
 
-Defined in `crates/pkt-py/src/model.rs`.
+Defined in `crates/pkt-capi/src/model.rs`.
 
 #### `Problem`
 
 A loaded estimation problem (`phoskintime-core-problem/1`): the compiled model, the parameter table, the experiments and the measurements.
 
-Defined in `crates/pkt-py/src/problem.rs`.
+Defined in `crates/pkt-capi/src/problem.rs`.
 
 #### `Problem.fit`
 
@@ -431,7 +429,7 @@ Python signature: `(starts, *, threads=1, optimizer=None, ptrf_structure=None, p
 
 A multistart least-squares fit from every row of `starts` (`(k, n_x)`, on the parameter scales), each start on one of `threads` threads (0: every core; at most one per start).
 
-Defined in `crates/pkt-py/src/fit.rs`.
+Defined in `crates/pkt-capi/src/fit.rs`.
 
 #### `Problem.fit_start`
 
@@ -443,7 +441,7 @@ Python signature: `(x0, *, held=Vec::new(), optimizer=None, ptrf_structure=None,
 
 One fit from x0 with the parameters `held` (indices into x) kept at their x0 values (a profile refit); the options as in `fit`.
 
-Defined in `crates/pkt-py/src/fit.rs`.
+Defined in `crates/pkt-capi/src/fit.rs`.
 
 #### `Problem.start_values`
 
@@ -455,7 +453,7 @@ Python signature: `(n, *, sampling="loguniform_lhs", seed=0)`
 
 `n` starts of a fit, `(n, n_x)` on the parameter scales, inside the bounds: rows for `fit`.
 
-Defined in `crates/pkt-py/src/fit.rs`.
+Defined in `crates/pkt-capi/src/fit.rs`.
 
 #### `Problem.laplace`
 
@@ -467,7 +465,7 @@ Python signature: `(x, *, rank_tolerance=DEFAULT_RANK_TOLERANCE, noise="exact", 
 
 Fisher information and the Laplace approximation at x (`pktcore::laplace`): a dict with `x`, `cost`, `fisher` and `precision` (n x n), `eigenvalues`, `rank`, `rank_tolerance`, `covariance` (n x n), `factor` (n x ...
 
-Defined in `crates/pkt-py/src/laplace.rs`.
+Defined in `crates/pkt-capi/src/laplace.rs`.
 
 #### `Problem.posterior_json`
 
@@ -479,7 +477,7 @@ Python signature: `(x, *, opid="core", sid="laplace", rank_tolerance=DEFAULT_RAN
 
 The Laplace posterior at x as sbmlsim writes it (`posterior.json`: `pktcore::bands::posterior_json`), as a dict: values and bounds in the model's units, the covariance on the parameter scale.
 
-Defined in `crates/pkt-py/src/laplace.rs`.
+Defined in `crates/pkt-capi/src/laplace.rs`.
 
 #### `Problem.log_density`
 
@@ -491,7 +489,7 @@ Python signature: `(xs, *, value="nll", bounds=true, threads=0, lanes=0, step_co
 
 The log density of the posterior at every row of `xs` (`(n, n_x)`, on the parameter scales): an array of n (`pktcore::density`).
 
-Defined in `crates/pkt-py/src/laplace.rs`.
+Defined in `crates/pkt-capi/src/laplace.rs`.
 
 #### `Problem.from_json`
 
@@ -501,7 +499,7 @@ fn from_json(py: Python<'_>, text: String) -> PyResult<Self>
 
 Load a problem from its JSON text (compiles the model; the GIL is released meanwhile).
 
-Defined in `crates/pkt-py/src/problem.rs`.
+Defined in `crates/pkt-capi/src/problem.rs`.
 
 #### `Problem.from_file`
 
@@ -511,7 +509,7 @@ fn from_file(py: Python<'_>, path: PathBuf) -> PyResult<Self>
 
 Load a problem from a JSON file (a path or `os.PathLike`).
 
-Defined in `crates/pkt-py/src/problem.rs`.
+Defined in `crates/pkt-capi/src/problem.rs`.
 
 #### `Problem.from_petab`
 
@@ -521,7 +519,7 @@ fn from_petab(py: Python<'_>, yaml_path: PathBuf) -> PyResult<Self>
 
 Load a PEtab v1 problem with the native reader (crate `pkt-sbml`; no libsbml): `yaml_path` is its `problem.yaml`, or the folder that holds it.
 
-Defined in `crates/pkt-py/src/problem.rs`.
+Defined in `crates/pkt-capi/src/problem.rs`.
 
 #### `Problem.__reduce__`
 
@@ -531,7 +529,7 @@ fn __reduce__<'py>(slf: &Bound<'py, Self>) -> PyResult<(Bound<'py, PyAny>, (Stri
 
 Pickle as the problem document.
 
-Defined in `crates/pkt-py/src/problem.rs`.
+Defined in `crates/pkt-capi/src/problem.rs`.
 
 #### `Problem.json`
 
@@ -541,7 +539,7 @@ fn json(&self) -> &str
 
 The problem document's JSON text, as loaded.
 
-Defined in `crates/pkt-py/src/problem.rs`.
+Defined in `crates/pkt-capi/src/problem.rs`.
 
 #### `Problem.__repr__`
 
@@ -551,7 +549,7 @@ fn __repr__(&self) -> String
 
 (no docstring)
 
-Defined in `crates/pkt-py/src/problem.rs`.
+Defined in `crates/pkt-capi/src/problem.rs`.
 
 #### `Problem.n_x`
 
@@ -561,7 +559,7 @@ fn n_x(&self) -> usize
 
 Number of estimated parameters (the length of x).
 
-Defined in `crates/pkt-py/src/problem.rs`.
+Defined in `crates/pkt-capi/src/problem.rs`.
 
 #### `Problem.n_residuals`
 
@@ -571,7 +569,7 @@ fn n_residuals(&self) -> usize
 
 Number of residuals: one per measurement, then the scale rows, then the prior rows (one per prior of an estimated parameter that has one, `pkt_problem::prior`; the correlated block's, one per estimated member).
 
-Defined in `crates/pkt-py/src/problem.rs`.
+Defined in `crates/pkt-capi/src/problem.rs`.
 
 #### `Problem.n_scale_rows`
 
@@ -581,7 +579,7 @@ fn n_scale_rows(&self) -> usize
 
 Number of scale rows: one per measurement of an observable whose noise varies with x (after the data rows; `crates/pkt-problem`).
 
-Defined in `crates/pkt-py/src/problem.rs`.
+Defined in `crates/pkt-capi/src/problem.rs`.
 
 #### `Problem.n_measurements`
 
@@ -591,7 +589,7 @@ fn n_measurements(&self) -> usize
 
 Number of measurements (the data rows, first among the residuals).
 
-Defined in `crates/pkt-py/src/problem.rs`.
+Defined in `crates/pkt-capi/src/problem.rs`.
 
 #### `Problem.parameter_ids`
 
@@ -601,7 +599,7 @@ fn parameter_ids(&self) -> Vec<String>
 
 Ids of the estimated parameters, in the order of x.
 
-Defined in `crates/pkt-py/src/problem.rs`.
+Defined in `crates/pkt-capi/src/problem.rs`.
 
 #### `Problem.parameter_scales`
 
@@ -611,7 +609,7 @@ fn parameter_scales(&self) -> Vec<&'static str>
 
 Scale of each estimated parameter (`lin`, `log` = natural, `log10`), in the order of x.
 
-Defined in `crates/pkt-py/src/problem.rs`.
+Defined in `crates/pkt-capi/src/problem.rs`.
 
 #### `Problem.table_ids`
 
@@ -621,7 +619,7 @@ fn table_ids(&self) -> Vec<String>
 
 Ids of every parameter of the table (estimated and fixed), in table order.
 
-Defined in `crates/pkt-py/src/problem.rs`.
+Defined in `crates/pkt-capi/src/problem.rs`.
 
 #### `Problem.x_nominal`
 
@@ -631,7 +629,7 @@ fn x_nominal<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>>
 
 x at the nominal values (on the parameter scales).
 
-Defined in `crates/pkt-py/src/problem.rs`.
+Defined in `crates/pkt-capi/src/problem.rs`.
 
 #### `Problem.bounds`
 
@@ -641,7 +639,7 @@ fn bounds<'py>(&self, py: Python<'py>) -> (Bound<'py, PyArray1<f64>>, Bound<'py,
 
 (lower, upper) bounds of x, on the parameter scales.
 
-Defined in `crates/pkt-py/src/problem.rs`.
+Defined in `crates/pkt-capi/src/problem.rs`.
 
 #### `Problem.bounds_linear`
 
@@ -651,7 +649,7 @@ fn bounds_linear<'py>(&self, py: Python<'py>) -> (Bound<'py, PyArray1<f64>>, Bou
 
 (lower, upper) bounds of the estimated parameters as the document gives them (linear values, PEtab's lowerBound / upperBound); `to_scale` of them is `bounds`, bit for bit.
 
-Defined in `crates/pkt-py/src/problem.rs`.
+Defined in `crates/pkt-capi/src/problem.rs`.
 
 #### `Problem.nominal_linear`
 
@@ -661,7 +659,7 @@ fn nominal_linear<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<f64>>
 
 Nominal values of the estimated parameters as the document gives them (linear values); `to_scale` of them is `x_nominal`, bit for bit.
 
-Defined in `crates/pkt-py/src/problem.rs`.
+Defined in `crates/pkt-capi/src/problem.rs`.
 
 #### `Problem.to_scale`
 
@@ -671,7 +669,7 @@ fn scaled<'py>(&self, py: Python<'py>, values: Real1) -> PyResult<Bound<'py, PyA
 
 Linear values of the estimated parameters on their scales (x order): v, ln v or log10 v, with the core's functions (the ones the problem's bounds and nominal values are made with).
 
-Defined in `crates/pkt-py/src/problem.rs`.
+Defined in `crates/pkt-capi/src/problem.rs`.
 
 #### `Problem.from_scale`
 
@@ -681,7 +679,7 @@ fn unscaled<'py>(&self, py: Python<'py>, x: Real1) -> PyResult<Bound<'py, PyArra
 
 x on the parameter scales to linear values: x, exp x or 10^x.
 
-Defined in `crates/pkt-py/src/problem.rs`.
+Defined in `crates/pkt-capi/src/problem.rs`.
 
 #### `Problem.observable_ids`
 
@@ -691,7 +689,7 @@ fn observable_ids(&self) -> Vec<String>
 
 Ids of the observables, in model order.
 
-Defined in `crates/pkt-py/src/problem.rs`.
+Defined in `crates/pkt-capi/src/problem.rs`.
 
 #### `Problem.state_ids`
 
@@ -701,7 +699,7 @@ fn state_ids(&self) -> Vec<String>
 
 Ids of the model's states, in model order (the default selections of `simulate`).
 
-Defined in `crates/pkt-py/src/problem.rs`.
+Defined in `crates/pkt-capi/src/problem.rs`.
 
 #### `Problem.t0`
 
@@ -711,7 +709,7 @@ fn t0(&self) -> f64
 
 Start time of every experiment.
 
-Defined in `crates/pkt-py/src/problem.rs`.
+Defined in `crates/pkt-capi/src/problem.rs`.
 
 #### `Problem.experiments`
 
@@ -721,7 +719,7 @@ fn experiments<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyList>>
 
 The experiments: per experiment `condition`, `preequilibration_condition` (None when absent) and `times` (its measurement times and t0, sorted).
 
-Defined in `crates/pkt-py/src/problem.rs`.
+Defined in `crates/pkt-capi/src/problem.rs`.
 
 #### `Problem.reference`
 
@@ -731,7 +729,7 @@ fn reference<'py>(&self, py: Python<'py>) -> PyResult<Option<Bound<'py, PyAny>>>
 
 The problem document's `reference` (PhosKinTime's objective values, when the importer found them), as Python objects; None when absent.
 
-Defined in `crates/pkt-py/src/problem.rs`.
+Defined in `crates/pkt-capi/src/problem.rs`.
 
 #### `Problem.residuals`
 
@@ -743,7 +741,7 @@ Python signature: `(x, *, rtol=None, atol=None, method=None, max_steps=None, new
 
 The residuals at x: `(T(y) - T(h)) / sigma` per measurement (document order), then the prior rows.
 
-Defined in `crates/pkt-py/src/problem.rs`.
+Defined in `crates/pkt-capi/src/problem.rs`.
 
 #### `Problem.evaluate`
 
@@ -755,7 +753,7 @@ Python signature: `(x, *, rtol=None, atol=None, method=None, max_steps=None, new
 
 The residuals and the objective terms at x: a dict with `residuals`, `data_cost` (½ Σ r² of the measurements), `prior_cost` (of the prior rows), `cost` (their sum), `nll` (the PEtab negative log-likelihood / ...
 
-Defined in `crates/pkt-py/src/problem.rs`.
+Defined in `crates/pkt-capi/src/problem.rs`.
 
 #### `Problem.jacobian`
 
@@ -767,7 +765,7 @@ Python signature: `(x, *, rtol=None, atol=None, method=None, max_steps=None, new
 
 The Jacobian of the residuals at x, `(n_residuals, n_x)` row-major, from forward sensitivities (Runge-Kutta methods and `bdf`; `lsoda` and `radau` have none and raise).
 
-Defined in `crates/pkt-py/src/problem.rs`.
+Defined in `crates/pkt-capi/src/problem.rs`.
 
 #### `Problem.residuals_and_jacobian`
 
@@ -779,7 +777,7 @@ Python signature: `(x, *, rtol=None, atol=None, method=None, max_steps=None, new
 
 `(residuals, jacobian)` at x from one forward-sensitivity run (the residuals are `residuals(x)`'s, bit for bit).
 
-Defined in `crates/pkt-py/src/problem.rs`.
+Defined in `crates/pkt-capi/src/problem.rs`.
 
 #### `Problem.simulate`
 
@@ -791,7 +789,7 @@ Python signature: `(x=None, *, selections=None, times=None, experiments=None, rt
 
 Trajectories at x (default: the nominal x), one dict per experiment: `experiment` (its index), `condition`, `preequilibration_condition`, `times`, `selections` and `values` (`(len(times), len(selections))`).
 
-Defined in `crates/pkt-py/src/problem.rs`.
+Defined in `crates/pkt-capi/src/problem.rs`.
 
 #### `Problem.profile`
 
@@ -803,7 +801,7 @@ Python signature: `(x_ref, indices, *, cost_ref, threshold, factor, abort_below=
 
 Profile likelihoods of the parameters `indices` (into x) from `x_ref`, whose cost (½ Σ r², priors included) is `cost_ref`: each parameter is held at a walk of values towards each bound and the others are refitted ...
 
-Defined in `crates/pkt-py/src/profile.rs`.
+Defined in `crates/pkt-capi/src/profile.rs`.
 
 ## Python modules (`python/phoskintime_core`)
 
@@ -826,7 +824,7 @@ True when the compiled module ``phoskintime_core._core`` imports.
 
 ### `phoskintime_core.backend` (`python/phoskintime_core/backend.py`)
 
-phoskintime-core as PhosKinTime's fit backend: an object with the surface PhosKinTime calls on sbmlsim's problem, backed by the compiled module ``phoskintime_core._core`` (crate ``crates/pkt-py``).
+phoskintime-core as PhosKinTime's fit backend: an object with the surface PhosKinTime calls on sbmlsim's problem, backed by the compiled module ``phoskintime_core._core`` (crate ``crates/pkt-capi``).
 
 #### `phoskintime_core.backend.UnconstrainedError`
 

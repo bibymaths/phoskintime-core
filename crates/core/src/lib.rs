@@ -28,7 +28,7 @@
 //! # In the workspace
 //!
 //! Depends on `pkt-model`, `pkt-linalg`, `pkt-kernels`, `pkt-sim`, `pkt-problem` and `pkt-fit` (which uses
-//! `pkt-trf`). Used by `pkt-cli` (the command-line tools) and `pkt-py` (the Python bindings). `pkt-bif`, `pkt-sbml`, `pkt-report` and `pkt-wasm` are
+//! `pkt-trf`). Used by `pkt-cli` (the command-line tools) and `pkt-capi` (the Python bindings). `pkt-bif`, `pkt-sbml`, `pkt-report` and `pkt-wasm` are
 //! separate crates and are not re-exported here.
 //!
 //! # Cargo features

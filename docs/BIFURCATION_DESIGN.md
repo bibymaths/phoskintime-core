@@ -6,7 +6,7 @@ is not changed.
 
 Scope: bistability (several steady states, fold regions), Hopf bifurcations and the related analysis of ODE models
 read from SBML (or the core model format). By the boundary of `docs/PHOSKINTIME_REPLACEMENT.md` Part 3 this is generic
-core: it is useful to any SBML user and names no PhosKinTime concept. PhosKinTime would call it through `pkt-py`;
+core: it is useful to any SBML user and names no PhosKinTime concept. PhosKinTime would call it through `pkt-capi`;
 nothing of it lives in a domain crate.
 
 The owner said "bifurcation.jl". No registered Julia package has that name; the package meant is taken to be
@@ -155,7 +155,7 @@ Theory*, Springer 2019) and the injectivity criterion of *Multiple equilibria in
 
 - **`pkt-bif`** (generic core, `crates/pkt-bif`), depending on `pkt-model`, `pkt-kernels`, `pkt-linalg`, `pkt-sim`
   and faer. Not on `pkt-fit` or `pkt-problem` (a later option, the posterior-draw diagrams of section 9, would sit in
-  `pkt-fit` or `pkt-py` and call `pkt-bif`). The facade re-exports it as `pktcore::bif`; `pkt-py` binds it; `pkt-cli`
+  `pkt-fit` or `pkt-capi` and call `pkt-bif`). The facade re-exports it as `pktcore::bif`; `pkt-capi` binds it; `pkt-cli`
   gets `pktcore bif`.
 - **Changes needed in existing crates** (each its own reviewed step):
   - `pkt-sim`: a `BifModel` view of `Compiled`: states reduced by the conservation laws, totals as parameters, time
@@ -268,7 +268,7 @@ Notation: `F(u, λ)` the reduced right-hand side, `J = F_u`, `B`, `C` the second
   between two points is reported as a non-smooth point, without classification (non-smooth bifurcations are out of
   scope).
 - **Parameters by SBML id**: `parameters=["k1"]` or `["k1", "k2"]`, any model constant (as `constants=` elsewhere in
-  `pkt-py`); bounds per parameter.
+  `pkt-capi`); bounds per parameter.
 - **Positivity**: states below `-tol` stop the branch with the reason "left the physical region" by default (option:
   continue and mark), as the rest-state search refuses negative states; saturating rates can have rest states with
   negative amounts, which are then reported, not followed silently.
@@ -280,7 +280,7 @@ Notation: `F(u, λ)` the reduced right-hand side, `J = F_u`, `B`, `C` the second
 
 ## 6. API sketch
 
-Python, in the style of `pkt-py`'s `Model` (keyword-only options, NumPy arrays, results as plain objects with
+Python, in the style of `pkt-capi`'s `Model` (keyword-only options, NumPy arrays, results as plain objects with
 `to_dict` and JSON):
 
 ```python
@@ -307,7 +307,7 @@ diag = m.bifurcation_diagram("k_on", (0.0, 10.0), *, depth=3, cycles=True)      
 
 CLI: `pktcore bif run model.xml --param k_on --range 0:10 [-o branch.json]`, `pktcore bif curve`, `pktcore bif map`,
 `pktcore bif cycles`, `pktcore bif diagram`, with the same options. Cancellation and progress through the existing
-call-control mechanism (`pkt-py` `Control`, as profiles use).
+call-control mechanism (`pkt-capi` `Control`, as profiles use).
 
 ## 7. Outputs and validation
 
@@ -425,7 +425,7 @@ exact derivatives (no finite-difference Jacobians), block-wise spectra and facto
 - **D6.** Shooting for periodic orbits as an option beside collocation, or collocation only ("one method").
 - **D7.** The structural multistationarity pre-check (deficiency, injectivity): include in phase 2 or leave out.
 - **D8.** Tolerances of section 7.2, to be written into `ACCEPTANCE.md` before any measurement.
-- **D9.** Place in the work order: after the current queue (G1 to G4, PyO3 default backend) or alongside.
+- **D9.** Place in the work order: after the current queue (G1 to G4, Python default backend) or alongside.
 
 ## 11. Effort per phase
 

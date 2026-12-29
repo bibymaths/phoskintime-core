@@ -16,7 +16,7 @@ Parts:
 
 Reads the exports in place; writes counts and worst fractions only.
 
-Run (the built module is taken from ``python/``, after ``maturin develop --release``):
+Run (the built module is taken from ``python/``, after ``tools/dev_build.sh``):
 ``.ref-env-074/bin/python -I gates/b1_model.py --g1 runs/g1_12_def --bin target/release/pktcore-run``
 (writes ``gates/results/b1_model.json``).
 """
