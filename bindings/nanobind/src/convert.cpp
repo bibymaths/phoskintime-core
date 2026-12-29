@@ -470,13 +470,22 @@ Value bind(const Signature &sig, const nb::tuple &args, const nb::dict &kwargs, 
         if (values[i].is_valid()) raise(PyExc_TypeError, sig.name + "() got multiple values for argument '" + k + "'");
         values[i] = nb::borrow(value);
     }
-    for (size_t i = 0; i < n; ++i) {
-        const Parameter &p = sig.parameters[i];
-        if (!values[i].is_valid()) {
-            if (p.required) raise(PyExc_TypeError, sig.name + "() missing required argument '" + p.name + "'");
-            values[i] = p.fallback;
-        }
+    // as PyO3 reports them: the positional ones first, then the keyword-only ones
+    for (const bool keyword_only : {false, true}) {
+        std::vector<std::string> missing;
+        for (size_t i = 0; i < n; ++i)
+            if (!values[i].is_valid() && sig.parameters[i].required && sig.parameters[i].keyword_only == keyword_only)
+                missing.push_back("'" + sig.parameters[i].name + "'");
+        if (missing.empty()) continue;
+        std::string names = missing[0];
+        for (size_t i = 1; i < missing.size(); ++i)
+            names += (i + 1 < missing.size() ? ", " : (missing.size() > 2 ? ", and " : " and ")) + missing[i];
+        raise(PyExc_TypeError, sig.name + "() missing " + std::to_string(missing.size()) + " required " +
+                                   (keyword_only ? "keyword" : "positional") +
+                                   (missing.size() == 1 ? " argument: " : " arguments: ") + names);
     }
+    for (size_t i = 0; i < n; ++i)
+        if (!values[i].is_valid()) values[i] = sig.parameters[i].fallback;
     Value out = owned(pkt_value_dict());
     for (size_t i = 0; i < n; ++i) {
         const Parameter &p = sig.parameters[i];
@@ -485,14 +494,7 @@ Value bind(const Signature &sig, const nb::tuple &args, const nb::dict &kwargs, 
             continue;
         }
         if (p.optional && values[i].is_none()) continue;
-        try {
-            set(out, p.name, convert(p.type, values[i]));
-        } catch (nb::python_error &e) {
-            // PyO3 names the argument in a TypeError of its conversion
-            if (!e.matches(PyExc_TypeError)) throw;
-            const std::string message = nb::cast<std::string>(nb::str(e.value()));
-            raise(PyExc_TypeError, "argument '" + p.name + "': " + message);
-        }
+        set(out, p.name, convert(p.type, values[i]));
     }
     return out;
 }

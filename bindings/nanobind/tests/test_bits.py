@@ -18,7 +18,7 @@ import pytest
 from phoskintime_core import _core as old
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "python" / "tests"))
-from conftest import TRUE, decay_document, x_of  # noqa: E402
+from conftest import TIMES, TRUE, decay_document, x_of  # noqa: E402
 
 if "PKT_NB_SO" not in os.environ:
     pytest.skip("PKT_NB_SO (the nanobind module's file) is not set", allow_module_level=True)
@@ -220,7 +220,7 @@ def test_gsa_estimators():
 
 def problem(m):
     p = m.Problem.from_json(json.dumps(decay_document()))
-    (tr,) = p.simulate(x_of(**TRUE), selections=["oa", "ob"], rtol=1e-12, atol=1e-14)
+    (tr,) = p.simulate(x_of(**TRUE), selections=["oa", "ob"], times=TIMES, rtol=1e-12, atol=1e-14)
     return m.Problem.from_json(json.dumps(decay_document([float(v) for v in tr["values"].ravel() * 1.01])))
 
 
