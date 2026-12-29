@@ -230,6 +230,21 @@ def test_rhs_at_the_start_is_simulates():
     np.testing.assert_allclose((-3 * out[0] + 4 * out[1] - out[2]) / (2 * h), f, rtol=1e-6, atol=1e-8)
 
 
+def test_rest_report_against_libroadrunner():
+    roadrunner = pytest.importorskip("roadrunner")
+    m = _model()
+    rates, _ = _roadrunner_point(roadrunner, 0.0, POINT)
+    r = m.rest_report(0.0, POINT, constants=CONSTANTS, y0=Y0, y0_mode="initial")
+    np.testing.assert_allclose(r["max_abs_rate"], np.abs(rates).max(), rtol=1e-12)
+    assert r["min_state"] == POINT.min()
+    # without a start the constants of the assignments are those of the point itself; y0=None is unchanged
+    plain = m.rest_report(0.0, POINT, constants=CONSTANTS)
+    assert plain == m.rest_report(0.0, POINT, constants=CONSTANTS, y0=None, y0_mode="initial")
+    assert plain["max_abs_rate"] != r["max_abs_rate"]
+    with pytest.raises(ValueError, match="y0_mode"):
+        m.rest_report(0.0, POINT, y0=Y0, y0_mode="amounts")
+
+
 def test_exceptions_exported_from_the_package():
     from phoskintime_core import CoreError, InvalidError, UnsupportedError, _core
 

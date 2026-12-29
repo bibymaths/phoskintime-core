@@ -59,7 +59,7 @@
 use pkt_kernels::lanes;
 use pkt_kernels::tape::TOp;
 use pkt_model::error::CoreError;
-use crate::solver::{Compiled, Work};
+use crate::solver::{Compiled, Work, Y0Mode};
 
 /// As PhosKinTime's `sim.steady.EIGEN_MAX_STATES`.
 pub const EIGEN_MAX_STATES: usize = 1000;
@@ -625,16 +625,37 @@ impl Compiled {
         t: f64,
         y: &[[f64; W]],
     ) -> Result<RestReport<W>, CoreError> {
+        self.rest_report_from::<W>(consts, t0, t, y, None)
+    }
+
+    /// [`Compiled::rest_report`] within a run from `start = (y0, mode)`: what the initial assignments give is that of
+    /// the run's start ([`Compiled::rhs_from`]), not evaluated from `y`.
+    pub fn rest_report_from<const W: usize>(
+        &self,
+        consts: Option<&[[f64; W]]>,
+        t0: f64,
+        t: f64,
+        y: &[[f64; W]],
+        start: Option<(&[[f64; W]], Y0Mode)>,
+    ) -> Result<RestReport<W>, CoreError> {
         if y.len() != self.n_states() {
             return Err(CoreError::Input(format!("{} states given, the model has {}", y.len(), self.n_states())));
         }
         let mut w = self.take_work::<W>();
-        self.start(&mut w, consts, t0)?;
+        match start {
+            None => self.start(&mut w, consts, t0)?,
+            Some((y0, mode)) => {
+                self.check_start_state(y0)?;
+                self.start_from(&mut w, consts, t0, Some(y0), mode)?;
+            }
+        }
         for (i, &reg) in self.state_regs.iter().enumerate() {
             w.y[i] = y[i];
             w.r[reg as usize] = y[i];
         }
-        lanes::run::<W>(&self.rest_ia_tape, &mut w.r);
+        if start.is_none() {
+            lanes::run::<W>(&self.rest_ia_tape, &mut w.r);
+        }
         lanes::run::<W>(&self.const_tape, &mut w.r);
         w.r[0] = [t; W];
         lanes::run::<W>(&self.time_tape, &mut w.r);

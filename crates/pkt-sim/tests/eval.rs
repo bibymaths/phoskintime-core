@@ -412,6 +412,10 @@ fn point_evaluations_from_a_start_state() {
         let b = if mode == Y0Mode::Initial { 4.0 } else { 99.0 };
         assert_eq!(at, [[4.0], [b]]);
         assert_eq!(c.rhs_from::<1>(None, 0.0, 0.0, &at, start).unwrap(), run.values[0][2..]);
+        // the rest report there reads the run's start too
+        let f = c.rhs_from::<1>(None, 0.0, 0.0, &y, start).unwrap();
+        let r = c.rest_report_from::<1>(None, 0.0, 0.0, &y, start).unwrap();
+        assert_eq!(r.max_abs_rate[0], f[0][0].abs().max(f[1][0].abs()));
     }
     assert!(c.rhs_from::<1>(None, 0.0, 0.0, &y, Some((&y0[..1], Y0Mode::Initial))).is_err());
     assert!(c.values_from::<1>(None, 0.0, 0.0, &y, &regs, Some((&[[f64::NAN], [0.0]], Y0Mode::Initial))).is_err());

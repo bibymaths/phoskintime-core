@@ -78,7 +78,8 @@ void register_model(nb::module_ &module) {
     method(cls, "steady_state",
            "t0:f64, guess:vec?, *, constants:map?, tol:f64=1e-8, max_time:f64?, wall_time:f64?, cancel:callback?",
            "The rest state under the model held at `t0`, as a dict.");
-    method(cls, "rest_report", "t:f64, y:vec, *, constants:map?", "How close `y` is to rest at time `t`.");
+    method(cls, "rest_report", "t:f64, y:vec, *, constants:map?, y0:vec?, y0_mode:str='state'",
+           "How close `y` is to rest at time `t`. `y0`, `y0_mode`: the run's start, as `simulate` takes it.");
     method(cls, "initial_state", "t0:f64, *, constants:map?, y0:vec?", "The states at `t0` before any integration; `y0`: initial values the initial assignments are evaluated from.");
     method(cls, "sensitivities",
            ("times:vec, parameters:strs, *, selections:strs?, constants:map?, changes:changes=[], y0:vec?, t0:f64=0.0, "

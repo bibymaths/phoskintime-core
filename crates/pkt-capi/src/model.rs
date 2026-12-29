@@ -369,7 +369,7 @@ fn y0_mode_arg(a: &Args) -> Result<Y0Mode, Failure> {
     })
 }
 
-/// The `y0` (in core state order) and `y0_mode` arguments of `rhs` and `values`.
+/// The `y0` (in core state order) and `y0_mode` arguments of `rhs`, `values` and `rest_report`.
 fn point_start(m: &PktModel, a: &Args) -> Result<(Option<Vec<[f64; 1]>>, Y0Mode), Failure> {
     let mode = y0_mode_arg(a)?;
     let y0 = a.opt_vec("y0")?.map(|y| m.states_in(&y, "y0")).transpose()?;
@@ -438,7 +438,8 @@ pub(crate) fn call(m: &PktModel, method: &str, a: &Args, control: &Control) -> R
         "rest_report" => {
             let (t, y, constants) = (a.f64("t")?, a.vec("y")?, constants_arg(a)?);
             let (co, y) = m.point(t, &y, constants.as_deref())?;
-            let r = c.rest_report::<1>(co.as_deref(), 0.0, t, &y)?;
+            let (y0, mode) = point_start(m, a)?;
+            let r = c.rest_report_from::<1>(co.as_deref(), 0.0, t, &y, y0.as_deref().map(|y0| (y0, mode)))?;
             let of = match (&r.skipped[0], r.conservation_laws) {
                 (Some(why), _) => format!("skipped: {why}"),
                 (None, 0) => "full system".to_string(),
