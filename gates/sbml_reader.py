@@ -177,7 +177,8 @@ def core_trajectories(core: dict, names: list[str], grid, work: Path, runner: st
     result = out["results"][0]
     if not result["ok"]:
         return None, "fail", "core engine: " + result["error"]
-    return np.array([[np.nan if v is None else v for v in row] for row in result["values"]]), None, None
+    # null is NaN; "INF" and "-INF" are infinities
+    return np.array([[np.nan if v is None else float(v) for v in row] for row in result["values"]]), None, None
 
 
 def one(core_file: str, source: str, runner: str) -> dict:

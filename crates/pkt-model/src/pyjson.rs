@@ -1,5 +1,5 @@
 //! The `Infinity`, `-Infinity` and `NaN` tokens of Python's `json` module, which serde_json does not read (an
-//! unbounded PEtab parameter has such bounds). Only a document that serde_json rejects comes here: each token outside
+//! unbounded PEtab parameter has such bounds; SBML's non-finite numbers, as the SBML reader writes them). Only a document that serde_json rejects comes here: each token outside
 //! a string is replaced by a marker string, and [`Py`] deserializes a marker as its number.
 
 use serde::de::value::{MapDeserializer, SeqDeserializer};

@@ -70,7 +70,8 @@ def run(engine: str, job: Path, lanes: int, work: Path, args) -> tuple[dict, dic
 
 def bits(values) -> bytes:
     """Every number of a result's values, exactly; null (not finite) as its own mark."""
-    return b"".join(b"null" if v is None else struct.pack("<d", v) for row in values or [] for v in row)
+    # (an infinity is written "INF" or "-INF")
+    return b"".join(b"null" if v is None else struct.pack("<d", float(v)) for row in values or [] for v in row)
 
 
 def bit_equal(a: dict, b: dict) -> bool:
@@ -100,8 +101,8 @@ def compare(got: dict, ref: dict) -> dict:
             continue
         for j in range(len(r["values"][0])):
             res["trajectories"] += 1
-            a = [row[j] for row in g["values"]]
-            b = [row[j] for row in r["values"]]
+            a = [None if row[j] is None else float(row[j]) for row in g["values"]]
+            b = [None if row[j] is None else float(row[j]) for row in r["values"]]
             if any(v is None or not math.isfinite(v) for v in a + b) or len(a) != len(b):
                 res["over"] += 1
                 continue

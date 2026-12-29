@@ -72,7 +72,8 @@ fn run_batch<const W: usize>(c: &Compiled, cases: &[&Case], o: &SimOptions) -> V
                 if let Some(e) = &r.lane_errors[q] {
                     return json!({"name": cases[q].name, "ok": false, "error": e, "values": null});
                 }
-                let values: Vec<Vec<f64>> = r.values.iter().map(|row| row.iter().map(|v| v[q]).collect()).collect();
+                // JSON has no infinity: "INF" and "-INF"; NaN is null
+                let values: Vec<Vec<Value>> = r.values.iter().map(|row| row.iter().map(|v| number(v[q])).collect()).collect();
                 json!({"name": cases[q].name, "ok": true, "error": null, "values": values, "steps": r.steps,
                        "rejected": r.rejected,
                        "steady_max_abs_rate": r.steady.as_ref().map(|s| s.max_abs_rate[q]),
@@ -82,6 +83,14 @@ fn run_batch<const W: usize>(c: &Compiled, cases: &[&Case], o: &SimOptions) -> V
         Err(e) => (0..n)
             .map(|q| json!({"name": cases[q].name, "ok": false, "error": e.to_string(), "values": null}))
             .collect(),
+    }
+}
+
+fn number(v: f64) -> Value {
+    if v.is_infinite() {
+        json!(if v > 0.0 { "INF" } else { "-INF" })
+    } else {
+        json!(v)
     }
 }
 

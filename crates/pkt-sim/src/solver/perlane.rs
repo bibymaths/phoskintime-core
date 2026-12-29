@@ -120,7 +120,7 @@ impl Compiled {
     }
 
     /// Each lane run alone (one lane), the results gathered: the multistep methods and the legacy SDIRK4 path.
-    fn simulate_each<const W: usize>(
+    pub(crate) fn simulate_each<const W: usize>(
         &self,
         consts: Option<&[[f64; W]]>,
         changes: &[(f64, Vec<(usize, [f64; W])>)],

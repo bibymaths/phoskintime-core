@@ -1927,6 +1927,9 @@ impl Compiled {
         // events: times the same in every lane, not depending on a differentiated constant
         let dconst: std::collections::HashSet<u32> =
             dirs.iter().flat_map(|d| d.iter().flatten().map(|&c| self.const_regs[c])).collect();
+        if self.has_state_events() {
+            return Err(CoreError::unsupported("forward sensitivities of a model with state events", "events"));
+        }
         let mut ev_t: Vec<f64> = Vec::with_capacity(self.events.len());
         for ev in &self.events {
             // the constants the event time reads, through assignments too
@@ -1951,6 +1954,7 @@ impl Compiled {
                 let true_now = match ev.kind {
                     crate::solver::TriggerKind::Rising => ev_t[e] <= o.t0,
                     crate::solver::TriggerKind::Falling => o.t0 < ev_t[e],
+                    crate::solver::TriggerKind::State => false,
                 };
                 true_now && !ev.initial_value
             })

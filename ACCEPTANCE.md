@@ -348,6 +348,25 @@ earlier measurement stays on record.
   `step_control="per_lane"` explicitly; no check and no tolerance changes. G1 default start is rerun; G5 `batch`
   compares batches with sets alone, so under the shared default its finding of 2026-12-27 stands.
 
+## State events (2026-12-29, written before measuring)
+
+A trigger that is not a comparison of `time` with an expression that does not change during a run is located during
+the run (`crates/pkt-sim/src/solver/stevent.rs`); time-only triggers keep their exact stops.
+
+- **Location**: the switch from false to true is bracketed to `1e-12 max(1, |t|)` in time and the events fire at
+  the right end of the bracket (trigger true). A switch within that distance of a stop (output, knot, change, end)
+  is at the stop. The trigger is sampled at a quarter, half, three quarters and the end of every accepted step; two
+  switches of one trigger between two samples are not seen.
+- **Semantics**: SBML's `initialValue`, `persistent` and `useValuesFromTriggerTime`; events triggered at one instant
+  run in declaration order; at most 1000 per instant. No delays and no priorities (the reader refuses them).
+- **Batches**: a model with a state trigger runs every lane on its own, under shared and per-lane step control
+  alike. So no lane's event changes another lane's result, and each lane is bit for bit its set run alone. Its
+  results may differ from the shared-step results of a batch, which for these models did not exist before.
+- **Scope**: Runge-Kutta methods (the default included) and BDF. Radau5, LSODA, the legacy SDIRK4 path,
+  steady-state starts, pre-equilibration, recording, sensitivities and gradients refuse such a model.
+- **Judging**: the reader gate N and its rule are unchanged. A sample next to an event instant that differs from
+  libroadrunner by the event's jump is a failure and is reported.
+
 ## R — replacement of the sbmlsim family and the rest of PhosKinTime (owner decision 2026-12-27)
 
 Scope and items: `docs/PHOSKINTIME_REPLACEMENT.md`. Written before any code of these items and before any

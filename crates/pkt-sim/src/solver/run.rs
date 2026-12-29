@@ -71,6 +71,13 @@ impl Compiled {
                 self.simulate_changes_from::<W>(consts, changes, y0, times, inner, o)
             });
         }
+        // state events: every lane on its own, whatever the step control (ACCEPTANCE.md, "State events")
+        if W > 1 && self.has_state_events() {
+            return match y0 {
+                None => self.simulate_events_each::<W>(consts, changes, times, selections, o),
+                Some(y0) => self.simulate_each_from::<W>(consts, changes, y0, times, selections, o),
+            };
+        }
         // per-lane step control, when asked for (`SimOptions::step_control`; `perlane`)
         if Self::per_lane::<W>(o) {
             return match y0 {
@@ -162,6 +169,32 @@ impl Compiled {
             return self.simulate_each_from::<W>(consts, changes, y0, times, selections, o);
         }
         let (mut r, raw) = self.simulate_batch_from::<W>(consts, changes, times, selections, o, true, Some(y0))?;
+        if raw.iter().all(|e| e.is_some()) {
+            let (reason, time) = raw[0].clone().unwrap_or_default();
+            return Err(CoreError::SolveFailed { lane: Some(0), reason, time });
+        }
+        for (q, e) in r.lane_errors.iter().enumerate() {
+            if e.is_some() {
+                for row in r.values.iter_mut() {
+                    for v in row.iter_mut() {
+                        v[q] = f64::NAN;
+                    }
+                }
+            }
+        }
+        Ok(r)
+    }
+
+    /// A batch of a model with state events: every lane run alone, as per-lane step control reports it.
+    fn simulate_events_each<const W: usize>(
+        &self,
+        consts: Option<&[[f64; W]]>,
+        changes: &[(f64, Vec<(usize, [f64; W])>)],
+        times: &[f64],
+        selections: &[u32],
+        o: &SimOptions,
+    ) -> Result<SimResult<W>, CoreError> {
+        let (mut r, raw) = self.simulate_each::<W>(consts, changes, times, selections, o)?;
         if raw.iter().all(|e| e.is_some()) {
             let (reason, time) = raw[0].clone().unwrap_or_default();
             return Err(CoreError::SolveFailed { lane: Some(0), reason, time });
@@ -283,6 +316,21 @@ impl Compiled {
                 &ev.id,
             ));
         }
+        let state_events = self.has_state_events();
+        if state_events {
+            let what = if o.record_steps || o.record_states > 0 || o.record_stages {
+                Some("recording a run (its sensitivities and gradients) of a model with state events")
+            } else if self.steady.is_some() || o.preequilibration.is_some() {
+                Some("a steady-state start or pre-equilibration of a model with state events")
+            } else if matches!(o.method, crate::rk::Method::Radau5 | crate::rk::Method::Lsoda) || o.legacy_sdirk4 {
+                Some("state events with radau5, lsoda or the legacy sdirk4 (use a Runge-Kutta method or bdf)")
+            } else {
+                None
+            };
+            if let Some(what) = what {
+                return Err(CoreError::unsupported(what, "events"));
+            }
+        }
         let mut w = self.take_work::<W>();
         let t0 = o.t0;
         if !(o.rtol > 0.0 && o.rtol.is_finite()) || !(o.atol >= 0.0 && o.atol.is_finite()) {
@@ -361,6 +409,7 @@ impl Compiled {
                             && match ev.kind {
                                 TriggerKind::Rising => te <= t0,
                                 TriggerKind::Falling => t0 < te,
+                                TriggerKind::State => false,
                             }
                     }) {
                         return Err(CoreError::unsupported(
@@ -402,7 +451,15 @@ impl Compiled {
             record_truncated: false, start_y: if o.record_states > 0 { w.y.clone() } else { Vec::new() } };
         let mut fired = vec![[false; W]; self.events.len()];
         // events at t0: a trigger true at t0 fires only when its initial value is false
-        if self.events_at(&mut w, t0, &ev_time, &mut fired, true) {
+        let mut prev_truth: Vec<bool> = Vec::new();
+        let ran = if state_events {
+            let (p, ran) = self.state_events_start(&mut w, t0, &ev_time, &mut fired)?;
+            prev_truth = p;
+            ran
+        } else {
+            self.events_at(&mut w, t0, &ev_time, &mut fired, true)
+        };
+        if ran {
             // an event may assign states: the integration starts from the registers' values (as at every stop)
             w.have.iter_mut().for_each(|v| *v = false);
             for i in 0..self.n_states() {
@@ -481,6 +538,7 @@ impl Compiled {
                 changes,
                 ev_time: &ev_time,
                 fired: &mut fired,
+                prev_truth: &mut prev_truth,
                 next_out,
                 h0: h,
                 next_change: 0,
@@ -496,6 +554,15 @@ impl Compiled {
             res.factor_secs = w.factor_secs;
             return Ok((res, pre_err));
         };
+        if state_events {
+            self.integrate_state_rk(
+                &mut w, o, &tab, h, times, selections, &stops, changes, &ev_time, &mut fired, &mut prev_truth, &mut res, next_out,
+            )?;
+            res.jac_evals = w.jac_evals;
+            res.newton_iters = w.newton_iters;
+            res.factor_secs = w.factor_secs;
+            return Ok((res, pre_err));
+        }
         if per_lane {
             self.integrate_lanes(&mut w, o, &tab, h_lanes, times, selections, changes, &ev_time, &mut fired, &mut res, &mut pre_err, next_out);
             return Ok((res, pre_err));
@@ -707,6 +774,7 @@ impl Compiled {
                     let true_now = match ev.kind {
                         TriggerKind::Rising => te <= t,
                         TriggerKind::Falling => t < te,
+                        TriggerKind::State => false,
                     };
                     true_now && !ev.initial_value
                 } else {
@@ -723,13 +791,27 @@ impl Compiled {
         if !any {
             return lanes_fired;
         }
-        // values of every due event from the state before any of them (use values from trigger time)
+        // values of every due event from the state before any of them (use values from trigger time); an event
+        // that takes them when it runs (`useValuesFromTriggerTime` false) reads them after the earlier ones
         let mut vals: Vec<Vec<[f64; W]>> = Vec::new();
         for ev in &self.events {
             lanes::run::<W>(&ev.value_tape, &mut w.r);
             vals.push(ev.assign.iter().map(|&(_, v)| w.r[v as usize]).collect());
         }
+        let mut done = [false; W];
         for (e, ev) in self.events.iter().enumerate() {
+            let late: [bool; W] = std::array::from_fn(|q| !ev.state.use_values_at_trigger && due[e][q] && done[q]);
+            if late.iter().any(|&l| l) {
+                self.refresh(w);
+                lanes::run::<W>(&ev.value_tape, &mut w.r);
+                for (k, &(_, v)) in ev.assign.iter().enumerate() {
+                    for q in 0..W {
+                        if late[q] {
+                            vals[e][k][q] = w.r[v as usize][q];
+                        }
+                    }
+                }
+            }
             for (k, &(target, _)) in ev.assign.iter().enumerate() {
                 let mut cur = w.r[target as usize];
                 for q in 0..W {
@@ -738,6 +820,9 @@ impl Compiled {
                     }
                 }
                 w.r[target as usize] = cur;
+            }
+            for q in 0..W {
+                done[q] |= due[e][q];
             }
         }
         self.refresh(w);
