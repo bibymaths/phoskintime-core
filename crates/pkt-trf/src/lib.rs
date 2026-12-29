@@ -119,6 +119,11 @@ pub struct Options {
     /// SciPy's `loss` and `f_scale` ([`loss`]); `None` (default): `linear`. With a loss, [`Solution::cost`] is the
     /// loss's cost, [`Solution::fun`] stays the plain residuals, and [`Options::secant`] must be 0.
     pub loss: Option<Loss>,
+    /// Wall-clock limit of the run in seconds (not in SciPy; sbmlsim's `timeout` of a repeat), from the entry of the
+    /// solver; `None` (default) and infinity: none. It is checked before every iteration and every trial step: a run
+    /// out of time keeps the point it reached and ends with [`Status::MaxTime`]. A convergence test that holds there
+    /// wins.
+    pub max_seconds: Option<f64>,
 }
 
 /// SciPy's `tr_solver`: how each outer iteration's trust-region subproblem is solved.
@@ -162,6 +167,7 @@ impl Default for Options {
             secant: 0,
             tr_solver: TrSolver::Exact,
             loss: None,
+            max_seconds: None,
         }
     }
 }
@@ -222,6 +228,8 @@ pub enum Status {
     /// -5 (not SciPy, where it raises): the factorisation failed or `intersect_trust_region` was called outside its
     /// domain
     LinAlg(String),
+    /// -6 (not SciPy): [`Options::max_seconds`] is used up
+    MaxTime,
 }
 
 impl Status {
@@ -237,6 +245,7 @@ impl Status {
             Status::MaxIter => -3,
             Status::JacobianFailed => -4,
             Status::LinAlg(_) => -5,
+            Status::MaxTime => -6,
         }
     }
     /// SciPy's `success` (`status > 0`).
@@ -255,6 +264,7 @@ impl Status {
             Status::MaxIter => "The maximum number of iterations is exceeded.".into(),
             Status::JacobianFailed => "The Jacobian evaluation failed at an accepted point.".into(),
             Status::LinAlg(e) => format!("Linear algebra failed: {e}"),
+            Status::MaxTime => "The time limit (max_seconds) is reached.".into(),
         }
     }
 }
@@ -416,6 +426,7 @@ pub fn least_squares_with_callback<P: Problem + ?Sized>(
     let mut x0 = x0.to_vec();
     let mut active = vec![0i8; n];
     common::make_strictly_feasible(&mut x0, lb, ub, 1e-10, &mut active);
+    let deadline = trf::Deadline::new(o.max_seconds);
     let mut f0 = vec![0.0; m];
     if !prob.residual(&x0, &mut f0) || !f0.iter().all(|v| v.is_finite()) {
         return Err(InputError::StartResiduals);
@@ -425,7 +436,7 @@ pub fn least_squares_with_callback<P: Problem + ?Sized>(
     if !okj || !j0.iter().all(|v| v.is_finite()) {
         return Err(InputError::StartJacobian);
     }
-    let st = trf::Start { x0, f0, j0 };
+    let st = trf::Start { x0, f0, j0, deadline };
     let unbounded = lb.iter().all(|&l| l == f64::NEG_INFINITY) && ub.iter().all(|&u| u == f64::INFINITY);
     Ok(if unbounded {
         trf::trf_no_bounds(prob, st, &scale, o, callback)

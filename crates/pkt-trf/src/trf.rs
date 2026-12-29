@@ -51,6 +51,8 @@ pub(crate) struct Start {
     pub x0: Vec<f64>,
     pub f0: Vec<f64>,
     pub j0: Vec<f64>,
+    /// taken before the start's evaluation
+    pub deadline: Deadline,
 }
 
 /// `g = Jᵀ f` for a row-major `m x n` Jacobian.
@@ -216,6 +218,19 @@ enum Stop {
     Factor(FactorError),
     Intersect(IntersectError),
     TwoD(TwoDError),
+    MaxTime,
+}
+
+/// The end of the run's time ([`Options::max_seconds`]); the clock is read only with a finite limit.
+pub(crate) struct Deadline(Option<(web_time::Instant, f64)>);
+
+impl Deadline {
+    pub(crate) fn new(max_seconds: Option<f64>) -> Self {
+        Deadline(max_seconds.filter(|s| s.is_finite()).map(|s| (web_time::Instant::now(), s)))
+    }
+    fn expired(&self) -> bool {
+        self.0.is_some_and(|(t, s)| t.elapsed().as_secs_f64() >= s)
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -250,6 +265,7 @@ fn finish(
         Some(Stop::Scipy(_)) => unreachable!("check_termination returns 2, 3 or 4"),
         Some(Stop::Callback) => Status::Callback,
         Some(Stop::MaxIter) => Status::MaxIter,
+        Some(Stop::MaxTime) => Status::MaxTime,
         Some(Stop::JacobianFailed) => Status::JacobianFailed,
         Some(Stop::Factor(e)) => Status::LinAlg(format!("{e:?}")),
         Some(Stop::Intersect(e)) => Status::LinAlg(format!("intersect_trust_region: {e:?}")),
@@ -332,7 +348,7 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
     o: &Options,
     callback: &mut dyn FnMut(&Iterate) -> bool,
 ) -> Solution {
-    let Start { x0, f0, j0 } = st;
+    let Start { x0, f0, j0, deadline } = st;
     let (m, n) = (f0.len(), x0.len());
     let mut x = x0.clone();
     let mut f = f0;
@@ -421,6 +437,10 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
         if stop.is_some() || nfev == max_nfev {
             break;
         }
+        if deadline.expired() {
+            stop = Some(Stop::MaxTime);
+            break;
+        }
         if iteration >= o.max_iter {
             stop = Some(Stop::MaxIter);
             break;
@@ -451,7 +471,7 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
 
         let mut actual_reduction = -1.0f64;
         let mut last_ratio = 0.0f64;
-        while actual_reduction <= 0.0 && nfev < max_nfev {
+        while actual_reduction <= 0.0 && nfev < max_nfev && !deadline.expired() {
             if let Some(sub) = sub.as_ref() {
                 if let Err(e) = sub.step(delta, &mut w.p_h) {
                     if secant_run > 0 {
@@ -609,7 +629,7 @@ pub(crate) fn trf_no_bounds<P: Problem + ?Sized>(
     o: &Options,
     callback: &mut dyn FnMut(&Iterate) -> bool,
 ) -> Solution {
-    let Start { x0, f0, j0 } = st;
+    let Start { x0, f0, j0, deadline } = st;
     let (m, n) = (f0.len(), x0.len());
     let mut x = x0.clone();
     let mut f = f0;
@@ -656,6 +676,10 @@ pub(crate) fn trf_no_bounds<P: Problem + ?Sized>(
         if stop.is_some() || nfev == max_nfev {
             break;
         }
+        if deadline.expired() {
+            stop = Some(Stop::MaxTime);
+            break;
+        }
         if iteration >= o.max_iter {
             stop = Some(Stop::MaxIter);
             break;
@@ -673,7 +697,7 @@ pub(crate) fn trf_no_bounds<P: Problem + ?Sized>(
             kinds[fac.path_index()] += 1;
         }
         let mut actual_reduction = -1.0f64;
-        while actual_reduction <= 0.0 && nfev < max_nfev {
+        while actual_reduction <= 0.0 && nfev < max_nfev && !deadline.expired() {
             let predicted_reduction = if let Some(sub) = sub.as_ref() {
                 if let Err(e) = sub.step(delta, &mut w.p_h) {
                     stop = Some(Stop::TwoD(e));

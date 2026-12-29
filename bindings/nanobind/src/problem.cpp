@@ -72,9 +72,9 @@ void register_problem(nb::module_ &module) {
     method(cls, "simulate",
            ("x:vec?, *, selections:strs?, times:vec?, experiments:usizes?, " + sim).c_str(),
            "Trajectories at x, one dict per experiment.");
-    method(cls, "fit", ("starts:rows, *, threads:u64=1, " + fit + ", loss:str?, loss_scale:f64?").c_str(),
+    method(cls, "fit", ("starts:rows, *, threads:u64=1, " + fit + ", loss:str?, loss_scale:f64?, max_seconds:f64?").c_str(),
            "A multistart least-squares fit from every row of `starts`, as a dict.");
-    method(cls, "fit_start", ("x0:vec, *, held:usizes=[], " + fit + ", loss:str?, loss_scale:f64?").c_str(),
+    method(cls, "fit_start", ("x0:vec, *, held:usizes=[], " + fit + ", loss:str?, loss_scale:f64?, max_seconds:f64?").c_str(),
            "One fit from x0 with the parameters `held` kept at their x0 values.");
     method(cls, "start_values", "n:u64, *, sampling:str='loguniform_lhs', seed:u64=0",
            "`n` starts of a fit, `(n, n_x)` on the parameter scales.");
