@@ -19,7 +19,7 @@ type Point = (Option<Vec<[f64; 1]>>, Vec<[f64; 1]>);
 pub struct PktModel {
     pub(crate) compiled: Compiled,
     /// the model document (the `json` property, pickling)
-    source: String,
+    pub(crate) source: String,
     /// per position of a state array here: the state's index in `compiled`
     pub(crate) order: Vec<usize>,
     /// constant id -> index

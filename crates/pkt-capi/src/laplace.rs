@@ -83,7 +83,7 @@ pub(crate) fn posterior_json(h: &PktProblem, a: &Args) -> Result<Value, Failure>
     Ok(Value::str(v.to_string()))
 }
 
-struct Hook<'a>(&'a Control);
+pub(crate) struct Hook<'a>(pub(crate) &'a Control);
 
 impl DensityHook for Hook<'_> {
     fn cancelled(&self) -> bool {

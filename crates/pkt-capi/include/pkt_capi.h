@@ -35,6 +35,40 @@ typedef enum PktStatus {
 } PktStatus;
 
 /**
+ * The lists of strings of a model; `PKT_JSON` is the one string of its document.
+ */
+typedef enum PktModelList {
+  PKT_MODEL_JSON = 0,
+  PKT_MODEL_STATE_IDS = 1,
+  PKT_MODEL_CONSTANT_IDS = 2,
+  PKT_MODEL_REACTION_IDS = 3,
+} PktModelList;
+
+/**
+ * The lists of strings of a problem; `PKT_PROBLEM_JSON` is the one string of its document.
+ */
+typedef enum PktProblemList {
+  PKT_PROBLEM_JSON = 0,
+  PKT_PARAMETER_IDS = 1,
+  PKT_PARAMETER_SCALES = 2,
+  PKT_TABLE_IDS = 3,
+  PKT_OBSERVABLE_IDS = 4,
+  PKT_STATE_IDS = 5,
+} PktProblemList;
+
+/**
+ * The arrays of a problem, one value per estimated parameter.
+ */
+typedef enum PktProblemArray {
+  PKT_X_NOMINAL = 0,
+  PKT_LOWER = 1,
+  PKT_UPPER = 2,
+  PKT_LOWER_LINEAR = 3,
+  PKT_UPPER_LINEAR = 4,
+  PKT_NOMINAL_LINEAR = 5,
+} PktProblemArray;
+
+/**
  * What a [`PktValue`] holds.
  */
 typedef enum PktKind {
@@ -95,6 +129,88 @@ typedef struct PktControl {
   int32_t (*cancel)(void *user);
   void *user;
 } PktControl;
+
+/**
+ * A string: `len` bytes of UTF-8 at `ptr`; a null `ptr` is "not given".
+ */
+typedef struct PktStr {
+  const uint8_t *ptr;
+  uintptr_t len;
+} PktStr;
+
+/**
+ * Constant values by id; a null `ids` is "not given".
+ */
+typedef struct PktConstants {
+  const struct PktStr *ids;
+  const double *values;
+  uintptr_t n;
+} PktConstants;
+
+/**
+ * The simulation settings of a call; a null pointer keeps the default.
+ */
+typedef struct PktSimOptions {
+  const double *rtol;
+  const double *atol;
+  const double *newton_tol;
+  const uint64_t *max_steps;
+  struct PktStr method;
+} PktSimOptions;
+
+/**
+ * The arguments of `simulate` without `changes`.
+ */
+typedef struct PktSimulate {
+  const double *times;
+  uintptr_t n_times;
+  /**
+   * null: the model's initial values
+   */
+  const double *y0;
+  uintptr_t n_y0;
+  /**
+   * null: every state
+   */
+  const struct PktStr *selections;
+  uintptr_t n_selections;
+  struct PktConstants constants;
+  double t0;
+  /**
+   * not given: `shared`
+   */
+  struct PktStr step_control;
+  struct PktSimOptions options;
+} PktSimulate;
+
+/**
+ * The counts of a problem.
+ */
+typedef struct PktProblemSizes {
+  uintptr_t n_x;
+  uintptr_t n_residuals;
+  uintptr_t n_scale_rows;
+  uintptr_t n_measurements;
+  double t0;
+} PktProblemSizes;
+
+/**
+ * The arguments of `log_density` but the rows and the callbacks.
+ */
+typedef struct PktDensity {
+  /**
+   * not given: `nll`
+   */
+  struct PktStr value;
+  bool bounds;
+  uint64_t threads;
+  uint64_t lanes;
+  /**
+   * not given: `shared`
+   */
+  struct PktStr step_control;
+  struct PktSimOptions options;
+} PktDensity;
 
 #ifdef __cplusplus
 extern "C" {
@@ -202,6 +318,122 @@ enum PktStatus pkt_problem_from_petab(const uint8_t *path, uintptr_t len, struct
  * `problem` is null or a handle not freed before, with no call on it running.
  */
 void pkt_problem_free(struct PktProblem *problem);
+
+/**
+ * `Model.simulate`: `out` gets `n_times * n_selections` values (row-major), `n_selections` being the number of
+ * states without `selections`.
+ *
+ * # Safety
+ * `model` is a live handle, `args` valid with its arrays, `out` points to `out_len` writable values.
+ */
+enum PktStatus pkt_model_simulate(const struct PktModel *model,
+                                  const struct PktSimulate *args,
+                                  double *out,
+                                  uintptr_t out_len);
+
+/**
+ * `Model.rhs`: dy/dt at `(t, y)`; `out` gets one value per state.
+ *
+ * # Safety
+ * As `pkt_model_simulate`; `y` points to `n_y` values.
+ */
+enum PktStatus pkt_model_rhs(const struct PktModel *model,
+                             double t,
+                             const double *y,
+                             uintptr_t n_y,
+                             const struct PktConstants *constants,
+                             double *out,
+                             uintptr_t out_len);
+
+/**
+ * The number of items of a list.
+ *
+ * # Safety
+ * `model` is a live handle.
+ */
+uintptr_t pkt_model_len(const struct PktModel *model, enum PktModelList list);
+
+/**
+ * Item `i` of a list, valid while the model lives; not given when out of range.
+ *
+ * # Safety
+ * `model` is a live handle.
+ */
+struct PktStr pkt_model_item(const struct PktModel *model, enum PktModelList list, uintptr_t i);
+
+/**
+ * The default value of constant `i` (NaN out of range).
+ *
+ * # Safety
+ * `model` is a live handle.
+ */
+double pkt_model_constant(const struct PktModel *model, uintptr_t i);
+
+/**
+ * The number of items of a list.
+ *
+ * # Safety
+ * `problem` is a live handle.
+ */
+uintptr_t pkt_problem_len(const struct PktProblem *problem, enum PktProblemList list);
+
+/**
+ * Item `i` of a list, valid while the problem lives; not given when out of range.
+ *
+ * # Safety
+ * `problem` is a live handle.
+ */
+struct PktStr pkt_problem_item(const struct PktProblem *problem,
+                               enum PktProblemList list,
+                               uintptr_t i);
+
+/**
+ * # Safety
+ * `problem` is a live handle.
+ */
+struct PktProblemSizes pkt_problem_sizes(const struct PktProblem *problem);
+
+/**
+ * # Safety
+ * `problem` is a live handle, `out` points to `out_len` writable values (`n_x` of them).
+ */
+enum PktStatus pkt_problem_array(const struct PktProblem *problem,
+                                 enum PktProblemArray array,
+                                 double *out,
+                                 uintptr_t out_len);
+
+/**
+ * The residuals and/or the Jacobian at x (`residuals`, `jacobian`, `residuals_and_jacobian`): a null output is not
+ * wanted. `r` gets `n_residuals` values, `j` `n_residuals * n_x` (row-major).
+ *
+ * # Safety
+ * `problem` is a live handle, `x` points to `n_x` values, `options` is valid, `r` and `j` are null or point to as
+ * many writable values as their lengths.
+ */
+enum PktStatus pkt_problem_residuals(const struct PktProblem *problem,
+                                     const double *x,
+                                     uintptr_t n_x,
+                                     const struct PktSimOptions *options,
+                                     double *r,
+                                     uintptr_t n_r,
+                                     double *j,
+                                     uintptr_t n_j);
+
+/**
+ * `Problem.log_density` of the `n_rows` rows of `n_cols` values at `xs`; `out` gets one value per row.
+ *
+ * # Safety
+ * `problem` is a live handle, `xs` points to `n_rows * n_cols` values, `args` is valid, `control` null or valid,
+ * `out` points to `out_len` writable values.
+ */
+enum PktStatus pkt_problem_log_density(const struct PktProblem *problem,
+                                       const double *xs,
+                                       uintptr_t n_rows,
+                                       uintptr_t n_cols,
+                                       const struct PktDensity *args,
+                                       const struct PktControl *control,
+                                       double *out,
+                                       uintptr_t out_len);
 
 PktValue *pkt_value_none(void);
 

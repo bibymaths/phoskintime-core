@@ -207,3 +207,12 @@ signatures. Not done: the gates on the nanobind build (`not run`), an ASan / val
 `crates/pkt-py/` (crate, its `Cargo.lock`, example, tests), maturin and PyO3 config in `pyproject.toml`, the
 `exclude` entry in `Cargo.toml`, the pyo3/rust-numpy rows in `docs/LICENCES.md`, and every maturin step in CI,
 `gates/`, `tools/`, README and docs (`grep -ri "maturin\|pyo3"`).
+
+## Typed entries (small, frequent calls)
+
+The value tree costs about a microsecond per call, more than PyO3's extraction. `simulate` (without `changes`), `rhs`,
+the properties, `log_density`, `residuals`, `jacobian` and `residuals_and_jacobian` therefore have typed C entries
+(`crates/pkt-capi/src/typed.rs`: plain arguments, borrowed input buffers copied once in Rust, caller-owned outputs) and
+`METH_FASTCALL` methods (`bindings/nanobind/src/typed.cpp`). Every other call, and `simulate` with `changes`, takes the
+tree. `bindings/nanobind/tests` compares both routes with PyO3 call by call.
+

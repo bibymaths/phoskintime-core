@@ -50,12 +50,6 @@ void register_model(nb::module_ &module) {
         },
         "Compile an SBML Level 3 document's text (the native reader, no libsbml).");
 
-    property(cls, "json", "The model document's JSON text.");
-    property(cls, "state_ids", "Ids of the states, in the order of every state array.");
-    property(cls, "constant_ids", "Ids of the constants.");
-    property(cls, "reaction_ids", "Ids of the reactions.");
-    property(cls, "constants", "The model's constants as a new dict.");
-
     const Signature *repr = signature("repr", "");
     cls.def("__repr__", [repr](const Model &m) {
         return call(m, *repr, "repr", nb::tuple(), nb::dict());
@@ -65,18 +59,16 @@ void register_model(nb::module_ &module) {
     });
 
     const std::string sim = SIM;
-    method(cls, "simulate",
-           ("times:vec, *, constants:map?, changes:changes=[], y0:vec?, selections:strs?, t0:f64=0.0, " + sim +
-            ", step_control:str='shared'")
-               .c_str(),
-           "The selections at `times`, `(len(times), len(selections))`.");
+    register_typed_model(cls,
+                         "times:vec, *, constants:map?, changes:changes=[], y0:vec?, selections:strs?, t0:f64=0.0, " + sim +
+                             ", step_control:str='shared'",
+                         "t:f64, y:vec, *, constants:map?");
     method(cls, "simulate_batch",
            ("times:vec, constant_sets:sets, *, changes:changes=[], y0s:rows?, selections:strs?, t0:f64=0.0, "
             "lanes:u64=4, step_control:str='shared', threads:u64=0, " +
             sim)
                .c_str(),
            "`simulate` of many sets: `(values, errors)`.");
-    method(cls, "rhs", "t:f64, y:vec, *, constants:map?", "dy/dt at `(t, y)`, in state order.");
     method(cls, "values", "t:f64, y:vec, ids:strs, *, constants:map?", "The values of `ids` at `(t, y)`.");
     method(cls, "state_jacobian", "t:f64, y:vec, *, constants:map?", "df_i/dy_j at `(t, y)`.");
     method(cls, "steady_state",

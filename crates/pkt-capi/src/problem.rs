@@ -148,9 +148,9 @@ fn petab_dir(path: &Path) -> Result<String, Failure> {
 pub struct PktProblem {
     pub(crate) problem: Problem,
     /// the problem document (pickling)
-    source: String,
+    pub(crate) source: String,
     /// per estimated parameter (x order): lower, upper and nominal as the document gives them (linear values)
-    linear: Vec<[f64; 3]>,
+    pub(crate) linear: Vec<[f64; 3]>,
 }
 
 impl PktProblem {
