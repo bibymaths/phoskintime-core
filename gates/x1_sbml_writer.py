@@ -2,7 +2,7 @@
 
     PKT_SBML_TEST_SUITE=<suite>/semantic PKT_SBML_EXPORTS=<folder of *.core.json> PKT_SBML_WRITE_DIR=<dir> \
         cargo test -p pkt-sbml --release --test write -- --include-ignored
-    .ref-env-074/bin/python -I gates/x1_sbml_writer.py <dir> --out <results.json>
+    .ref-env-074/bin/python -I gates/x1_sbml_writer.py <dir> --out <results.json> --dump <l2_dump> --runner <pktcore-run>
 
 ``<dir>`` is searched for ``manifest.tsv`` files (name, written file, source file), as the Rust test writes them.
 
@@ -23,7 +23,10 @@ Newton half of ``simulation+newton`` is applied to it first (``polished``), as G
 A Test Suite case whose ``testTags`` (``<case>-model.m``) include ``RandomEventExecution`` is ``not_run``, the tag
 as the reason (ACCEPTANCE R-X1, DECISIONS_PENDING 35): stochastic by the SBML specification, never a pass.
 
-A source that libroadrunner cannot run is ``reference_failed`` (not compared, not a pass).
+A source that libroadrunner cannot run is ``reference_failed`` (not compared, not a pass). For an SBML Test Suite case
+(ACCEPTANCE R-X1, DECISIONS_PENDING 36) the written file, read back (``--dump``, the ``l2_dump`` example) and run in the
+core engine (``--runner``, ``pktcore-run``), is compared against the suite's expected results at the case's tolerances
+instead: ``suite_pass`` / ``suite_fail``, as ``sbml_reader.py`` judges them.
 libSBML and libroadrunner are test-only references.
 """
 from __future__ import annotations
@@ -32,6 +35,7 @@ import argparse
 import json
 import subprocess
 import sys
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -147,7 +151,27 @@ def simulate(path: str, selections: list[str], grid: tuple[float, float, int]):
     return np.array(rr.simulate(start, end, steps + 1))
 
 
-def compare(written: str, source: str) -> dict:
+def against_suite(written: str, source: str, names: list[str], grid, dump: str, runner: str, refusal: str) -> dict:
+    """``sbml_reader.against_suite`` for the core model read from the written file."""
+    import importlib.util
+
+    import libsbml
+
+    spec = importlib.util.spec_from_file_location("sbml_reader", Path(__file__).with_name("sbml_reader.py"))
+    reader = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(reader)
+    with tempfile.TemporaryDirectory(prefix="x1_suite_") as tmp:
+        (Path(tmp) / "files.list").write_text(written + "\n")
+        subprocess.run([dump, str(Path(tmp) / "files.list"), tmp], check=True, capture_output=True, timeout=600)
+        core_file = Path(tmp) / "0.core.json"
+        if not core_file.is_file():
+            return {"n": "suite_fail", "n_error": "the written file is not read back"}
+        core = json.loads(core_file.read_text())
+        return reader.against_suite(core, str(core_file), source, libsbml.readSBMLFromFile(source).getModel(),
+                                    case_settings(Path(source)), names, grid, runner, refusal)
+
+
+def compare(written: str, source: str, dump: str, runner: str) -> dict:
     import libsbml
     import numpy as np
 
@@ -183,7 +207,9 @@ def compare(written: str, source: str) -> dict:
             polish = {"polished": newton[1]}
         s = simulate(source if newton is None else newton[0], source_sel, grid)
     except Exception as e:  # noqa: BLE001 - recorded
-        return {"n": "reference_failed", "n_error": str(e)[:300]}
+        if listed is None:
+            return {"n": "reference_failed", "n_error": str(e)[:300]}
+        return against_suite(written, source, listed, grid, dump, runner, str(e))
     try:
         w = simulate(written, names, grid)
     except Exception as e:  # noqa: BLE001 - a failure of the written file
@@ -211,22 +237,22 @@ def compare(written: str, source: str) -> dict:
     return {"n": "pass", "n_worst": worst, "variables": len(names), **info}
 
 
-def one(written: str, source: str) -> dict:
+def one(written: str, source: str, dump: str, runner: str) -> dict:
     rec = {"errors": check(written)}
     if not Path(source).exists() or Path(source).suffix != ".xml":
         rec["n"] = "no_source"
     elif stochastic(Path(source)):
         rec.update(n="not_run", n_reason=f"test tag {STOCHASTIC_TAG}")
     else:
-        rec.update(compare(written, source))
+        rec.update(compare(written, source, dump, runner))
     return rec
 
 
-def run(job: tuple[str, str, str, str]) -> dict:
+def run(job: tuple[str, str, str, str], dump: str, runner: str) -> dict:
     part, name, written, source = job
     rec = {"part": part, "name": name, "written": written, "source": source}
     try:
-        r = subprocess.run([sys.executable, "-I", __file__, "--one", written, source], capture_output=True, text=True,
+        r = subprocess.run([sys.executable, "-I", __file__, "--one", written, source, dump, runner], capture_output=True, text=True,
                            timeout=1800)
         rec.update(json.loads(r.stdout.strip().splitlines()[-1]))
     except (IndexError, json.JSONDecodeError, subprocess.TimeoutExpired) as e:
@@ -239,6 +265,8 @@ def main(argv=None) -> int:
     ap.add_argument("dir")
     ap.add_argument("--out", required=True)
     ap.add_argument("--jobs", type=int, default=6)
+    ap.add_argument("--dump", required=True, help="the l2_dump example binary of pkt-sbml")
+    ap.add_argument("--runner", required=True, help="pktcore-run")
     args = ap.parse_args(argv)
     jobs = []
     for manifest in sorted(Path(args.dir).rglob("manifest.tsv")):
@@ -248,7 +276,7 @@ def main(argv=None) -> int:
         print("no written files")
         return 1
     with ThreadPoolExecutor(args.jobs) as pool:
-        out = list(pool.map(run, jobs))
+        out = list(pool.map(lambda j: run(j, args.dump, args.runner), jobs))
     summary = {}
     for part in sorted({r["part"] for r in out}):
         rs = [r for r in out if r["part"] == part]
@@ -266,15 +294,15 @@ def main(argv=None) -> int:
     for r in out:
         if r["errors"] != []:
             print(f"INVALID {r['part']}/{r['name']}: {(r['errors'] or ['check failed'])[0][:200]}")
-        if r["n"] in ("fail", "reference_failed"):
+        if r["n"] in ("fail", "reference_failed", "suite_fail"):
             print(f"{r['n'].upper()} {r['part']}/{r['name']}: {r.get('n_error', '')[:200]}")
     print(json.dumps(summary))
-    ok = all(r["errors"] == [] and r["n"] != "fail" for r in out)
+    ok = all(r["errors"] == [] and r["n"] not in ("fail", "suite_fail") for r in out)
     return 0 if ok else 1
 
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--one":
-        print(json.dumps(one(sys.argv[2], sys.argv[3])))
+        print(json.dumps(one(*sys.argv[2:6])))
         sys.exit(0)
     sys.exit(main())
