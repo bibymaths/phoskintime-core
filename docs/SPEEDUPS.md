@@ -1,79 +1,70 @@
 # Speed-up candidates
 
-State at `fb9dc14` (2026-12-26). G4 on `tgfb_net_small_tf`: **3.85×** (core 14.08 s vs baseline 54.26 s, one
-pinned CPU per side, 5 rounds; `gates/results/g4_tf.json`; earlier 3.57× at `fbc0658`, 2.74× at `44311de`). The
-contract floor is 2×, the stretch 10×.
+State at `9c95a50` (2026-12-29). G4 on `tgfb_net_small_tf`, committed gate result (`gates/results/g4_tf_libm.json`,
+`a9a1306`, CPU 40, 5 rounds): **4.38×** (core 12.25 s vs baseline 53.64 s). A later run of the same protocol on
+`9c95a50` (arthur, CPU 13, load about 15, not a gate claim): **5.65×** (core 10.45 s vs 59.00 s; `runs/jit/g4_base/`,
+not committed). The contract floor is 2×, the stretch 10×.
 
-A change is kept only if it saves ≥ 2% of pinned whole-fit wall time between forced-alignment builds, with identical
-results (owner rule, PROGRESS.md). Figures marked *predicted* are estimates; the others are measured (commands and
-files in PROGRESS.md, experiment files under `runs/exp/`, not committed).
+A change is kept only if it gives at least 2% of end-to-end wall time on G4, with identical results (owner rule,
+ACCEPTANCE.md G4 protocol). Every figure below is measured unless it says *unmeasured*; experiment files are under
+`runs/` (not committed), commands in PROGRESS.md.
 
 ## Where the time goes
 
-`tgfb_net_small_tf`, start 0, callgrind at `f0537ee`, 3,195M instructions:
+`tgfb_net_small_tf`, start 0:
 
-| Part | Share of a fit |
+| Measurement | Value |
 |---|---|
-| Jacobian sweep (forward sensitivities) | ~64% |
-| Forward runs (residuals), mostly the Newton iterations of the implicit stages | ~26% |
-| Trust-region solver (pkt-trf) | ~1.5% |
-| Setup (parse, compile, JIT), once per process | ~0.5% of a 20-start process |
-| PEtab import in G4 (Python, 0.6 s; 0.38 s of it loading libsbml) | ~4% of the G4 core time |
-
-Cache simulation at `42b700f` (cachegrind): D1 miss rate 14.2%, last-level misses ~0 (the working set fits in L2).
-JIT code is 23% of the instructions, 34% of the read misses and 60% of the write misses: the 8-lane JIT stores every
-result. The register file is 7,624 registers (488 KB at 8 lanes); a stage touches 604 of them (39 KB, a little over
-the 32 KB L1).
+| Instructions, one-start fit (cachegrind, `9c95a50`) | 3,018M |
+| D1 miss rate / last-level data misses (same run) | 12.2% / ~0 (116k of 1,469M references) |
+| Share of a fit: Jacobian sweep / forward runs / trust region (callgrind, `f0537ee`, old; not remeasured) | ~64% / ~26% / ~1.5% |
+| Setup (parse, compile, JIT), once per process (`f0537ee`, old) | ~0.5% of a 20-start process |
+| Core PEtab import in G4 (native, `9c95a50`) | 0.01-0.03 s of the core side's ~10.5 s |
 
 ## Same fitted results
 
-| # | Idea | Predicted | Measured |
-|---|---|---|---|
-| 1+2 | Skipped blocks zero only the registers later blocks read; stage sums and S updates over the reached states | 2-4% | **−7.6%**, kept (`42b700f`) |
-| 3a | Register file 64-byte aligned (it sat at 32 mod 64: every 8-lane register spanned two lines) | 3-8% (as 3) | −1.5%; with the stage buffers −1.1%: not kept |
-| 3b | Block tangent tapes' temporaries renumbered by linear-scan slot reuse (stage registers 604 -> 501) | 3-8% (as 3) | none: not kept |
-| 4 | Rust PEtab + SBML import (the SBML reader, issue #1) instead of the Python import | −0.55 s, ~4% of G4 | **done** (`e601ce9`, crate `pkt-sbml`, the same problem bytes): tf import 0.62 -> 0.03 s, 91 -> 6.4 MB; G4 with it: see PROGRESS.md (`G4_IMPORT=native`) |
+| Idea | Measured | Verdict |
+|---|---|---|
+| Skipped blocks zero only the registers later blocks read; stage sums and S updates over the reached states | −7.6% fit wall | kept (`42b700f`) |
+| Register file 64-byte aligned | −1.5%; with the stage buffers −1.1% | not kept |
+| Block tangent tapes' temporaries renumbered by linear-scan slot reuse (stage registers 604 -> 501) | no gain | not kept |
+| Rust PEtab + SBML import instead of the Python import | import 0.62 -> 0.03 s, 91 -> 6.4 MB (at `e601ce9`) | done (`pkt-sbml`) |
+| Wide JIT value cache in ymm registers; tangent tapes' private temporaries not stored | −6.9% and −6.4% fit wall (two sessions); cache alone −2.8% | kept (`363ee1c`) |
+| Wide JIT: also leave the block tapes' temporaries (value, Jacobian, post) unstored unless another tape reads them | G4 2026-12-29: core 10.45 -> 10.46 s (5 rounds), ratio 5.65× -> 5.63×; interleaved core runs, 10 each: median 10.455 -> 10.465 s; one-start cachegrind: instructions +0.05%, D writes −0.16%, D1 misses +0.65% | **dropped** (no gain) |
 
-The register-layout line stopped after 3a and 3b (two misses in a row). A remaining same-results idea there: the wide
-JIT keeping values in vector registers and not storing a tape's temporaries (predicted: part of the 60% write misses;
-uncertain, as 3a and 3b were).
+The last row's measurement: binaries sha256 `7300493e…` (without) and `821c30dd…` (with), default release profile,
+`G4_WORK=... PKTCORE_FIT=... gates/g4_speed.sh <run> tgfb_net_small_tf 5 13`, every start's x, cost and counts
+identical, `runs/jit/` (`measure.sh`, `g4_base/`, `g4_with/`, `ab/`, `cg_*`). The tests passed with it
+(`cargo test --workspace --release`, jit on, LTO off).
 
 ## Changed fitted results (owner decisions, gate reruns)
 
-Experiments (owner 2026-12-26: they change no default and make no gate claim), tf, 20 starts, one pinned CPU:
+| Idea | Measured | State |
+|---|---|---|
+| Newton tolerance (`--newton-tol`) | 1e-3 -> 3e-2: 13.44 -> 12.81 s (−4.7%), best equal to 1e-8 rel | default 1e-3 (3e-2 tried as default, reverted 2026-12-27) |
+| ftol = xtol = gtol on both sides (`G4_EXP_TOL`) | ratio 3.81-4.03 at 1e-12, 3.88 at 1e-10, 2.58-2.65 at 1e-8 (the baseline stops early) | looser settings do not raise the ratio |
+| Secant (Schubert sparse Broyden) Jacobian updates (`--ptrf-secant k`) | tf k=2: −12.8%; k1s10 k=1: −15.9%; best equal to ~1e-12 rel | option, off by default |
+| f32 tangents in the sweep | a real 8-lane f32 register file was 1.13× (k1s10) / 1.24× (tf) slower per Jacobian than the f64 JIT; an f32 JIT could save at most 7% / 11% (bound from the stage tapes' share) | not pursued |
+| Forward runs of several starts in lanes, per-lane step control | 1.04-1.25× over 8 solo runs, ~0% of a fit | not built (a ≤12-18% bound for 28-40 h of work is *unmeasured*) |
+| Hierarchical observation parameters | none of tf's 59 estimated parameters is one | does not apply |
 
-| # | Idea | Measured | Not measured |
-|---|---|---|---|
-| 5 | Newton tolerance (`--newton-tol`; default 1e-3) | 3e-2: 13.44 -> 12.81 s (−4.7%); 1e-2 and 1e-1 less; 20/20 converged, best equal to 1e-8 rel | G1, G2 at the looser tolerance |
-| 6 | ftol = xtol = gtol on both sides (`G4_EXP_TOL`) | ratio 3.81-4.03 at 1e-12, 3.88 at 1e-10, 2.58-2.65 at 1e-8 (the baseline stops early, best 1.4% worse): looser settings do not raise the ratio | — |
-| 7 | Secant (Schubert sparse Broyden) Jacobian updates in ptrf (`--ptrf-secant k`) | tf k=2: 13.59 -> 11.85 s (−12.8%); k1s10 k=1: 7.81 -> 6.57 s (−15.9%); 20/20 converged, best equal to ~1e-12 rel | G2, G3 with the option |
-| 8 | f32 tangents in the sweep (with an f64 finish) | — | predicted −20-30%; G2 margin and TRF termination at 1e-12 unknown |
-| 9 | Forward runs of several starts in lanes, per-lane step control (masked: same bits as one start) | — | predicted −13-16%; 1-2 weeks |
-| 10 | Hierarchical observation parameters | — | 1 of tf's 59 ids looks like one; not checked |
+## From the code, not timed
 
-## What the research reports changed
-
-Two literature reports (owner-supplied, 2026-12-26), checked against the code:
-- Their top same-results idea, one Jacobian and block factor per stage shared by all sweeps, is already how the
-  sweep works (`sens.rs`, stage-outer loop); caching the forward run's factors does not fit (it reuses factors
-  across steps, so it has none at the converged stages).
-- The rate-based Newton stop they recommend is in `rk.rs`, as is a stage predictor; only the tolerance is open (5).
-- Colouring is at its bound (one residual row depends on 20 parameters; tf has 20 colours).
-- Adjoint rows do not pay at these sizes (175-608 residual rows against 7-20 colours); adjoint gradients with a
-  quasi-Newton optimizer are the 1500-parameter mode.
-- Their Broyden suggestion is experiment 7, the largest measured gain that changes results.
+Two literature reports (owner-supplied, 2026-12-26), checked against the code: one Jacobian and block factor per
+stage shared by all sweeps is how the sweep works (`sens.rs`); the rate-based Newton stop and a stage predictor are
+in `rk.rs`; colouring is at its bound (tf needs 20 colours, one residual row depends on 20 parameters). That adjoint
+rows do not pay at these sizes (175-608 residual rows against 7-20 colours) is *unmeasured*.
 
 ## On 10×
 
-At one thread and the run's own settings, the same-results path measured so far gives 3.85×. Adding the secant
-updates (−13%) and the Newton tolerance (−5%) would give roughly 4.6× (*predicted*, from the measured parts;
-gates not rerun). 10× at one thread would need f32 tangents and batched forward runs on top, or the G4 protocol's
-thread count changed: both owner decisions, written into ACCEPTANCE.md before any measurement.
+No path to 10× at one thread has been measured. The earlier estimates (secant plus Newton tolerance ~4.6×, f32 and
+batched forward runs on top) are withdrawn: f32 and batching did not measure out, and the G4 protocol's thread count
+is an owner decision that would have to be written into ACCEPTANCE.md before any measurement.
 
 ## Tried and not kept
 
 - 8 lanes up to 16 colours (the θ_start timing said faster; inside the fit no change).
 - 4 lanes on tf (5 sweeps, 20 slots): 23.9 s vs 16.0 s at 8 lanes.
-- 3a and 3b above.
+- The 64-byte alignment, the slot reuse and the block-temporary store elimination above.
 - Earlier (PROGRESS.md): the sweep's dr loop interchange at W = 8; a one-pass lane Jacobian with the not-own mask;
   `lanes::Runner` per block in the sweep.
