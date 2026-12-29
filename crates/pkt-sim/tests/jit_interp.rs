@@ -1,14 +1,14 @@
 //! The JIT's native one-lane tapes against the interpreter (`jit::set_enabled(false)`), on the random invented
 //! models of `shared_lanes.rs` (blocks, assignments, events, initial assignments, steady starts): every output, every
 //! derivative and the solver's counters, bit for bit (NaN payloads, signs of zero included). Simulations at W = 1
-//! with every integrator family; the broadcast Jacobians at W = 8 and W = 1 (the primal work on one lane), with and
+//! with every integrator family and at W = 8 with both step controls; the broadcast Jacobians at W = 8 and W = 1 (the primal work on one lane), with and
 //! without a recorded forward run and a pre-equilibration; the per-lane sensitivities and the discrete adjoint at
 //! W = 1; the point evaluations. Its own test binary: the switch is global. Only with the `jit` feature on x86-64.
 #![cfg(all(feature = "jit", target_arch = "x86_64"))]
 use pkt_kernels::jit;
 use pkt_sim::adjoint::{Adjoint, Checkpoint};
 use pkt_sim::integrate::rk::Method;
-use pkt_sim::solver::{Compiled, PreEquilibration, SimOptions, SimResult};
+use pkt_sim::solver::{Compiled, PreEquilibration, SimOptions, SimResult, StepControl};
 
 mod common;
 use common::*;
@@ -45,7 +45,7 @@ fn jit_and_interpreter_give_the_same_bits() {
     switched_off_at_compile_time_no_code();
     jit::set_enabled(true);
     let (mut sims, mut jacs, mut recorded, mut preeq, mut per_lane, mut grads, mut points) = (0, 0, 0, 0, 0, 0, 0);
-    let (mut tapes, mut instructions) = (0, 0);
+    let (mut tapes, mut instructions, mut wide_sims) = (0, 0, 0);
     for seed in 0..60u64 {
         let rest = seed % 4 == 3;
         let (json, p) = model(seed, rest);
@@ -66,6 +66,16 @@ fn jit_and_interpreter_give_the_same_bits() {
             let (a, b) = both(|| sim_bits(c.simulate::<1>(Some(&c1), &TIMES, &sel, &o)));
             assert!(a == b, "{}: JIT and interpreter differ", ctx(meth, "simulate W=1"));
             sims += usize::from(a.is_ok());
+        }
+        // eight lanes with their own constants (the wide code: unstored temporaries, the per-lane restore)
+        let c8: Vec<[f64; 8]> = cv.iter().map(|&v| std::array::from_fn(|q| v * (1.0 + 0.09 * q as f64))).collect();
+        for meth in [Method::Sdirk4, Method::KenCarp5] {
+            for step_control in StepControl::ALL {
+                let o = SimOptions { rtol: 1e-6, atol: 1e-8, method: meth, max_steps: 3000, step_control, ..Default::default() };
+                let (a, b) = both(|| sim_bits(c.simulate::<8>(Some(&c8), &TIMES, &sel, &o)));
+                assert!(a == b, "{}: JIT and interpreter differ", ctx(meth, step_control.name()));
+                wide_sims += usize::from(a.is_ok());
+            }
         }
         for meth in [Method::KenCarp5, Method::Tsit5] {
             let o = SimOptions { rtol: 1e-6, atol: 1e-8, method: meth, max_steps: 3000, ..Default::default() };
@@ -129,6 +139,7 @@ fn jit_and_interpreter_give_the_same_bits() {
          sensitivities, {grads} adjoint gradients, {points} point evaluations; {tapes} tapes, {instructions} instructions compiled"
     );
     assert!(sims >= 300, "only {sims} solved simulations");
+    assert!(wide_sims >= 100, "only {wide_sims} solved eight-lane simulations");
     assert!(jacs >= 200, "only {jacs} solved lane Jacobians");
     assert!(recorded >= 100, "only {recorded} recorded runs");
     assert!(preeq >= 5, "only {preeq} solved pre-equilibrations");
