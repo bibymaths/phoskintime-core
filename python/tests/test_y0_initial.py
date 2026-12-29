@@ -113,24 +113,38 @@ def test_simulate_batch():
             np.testing.assert_allclose(values[k], alone, rtol=1e-8, atol=1e-10)
 
 
-def test_against_libroadrunner():
-    roadrunner = pytest.importorskip("roadrunner")
+def _roadrunner_start(roadrunner, y0, *, parameters_first):
+    """PhosKinTime's ``SbmlModel.start`` on libroadrunner, the start state in ``ORDER`` order. It writes
+    ``init(<parameter>)`` after the initial amounts, and libroadrunner 2.12 then discards those amounts;
+    ``parameters_first`` writes the parameters first, which keeps them (the semantics the core has)."""
     rr = roadrunner.RoadRunner(_sbml())
     ids = list(rr.model.getFloatingSpeciesIds())
-    state = np.array([Y0[ORDER.index(s)] for s in ids])
+    state = np.array([y0[ORDER.index(s)] for s in ids])
     free = np.array([k for k, s in enumerate(ids) if s not in ("C", "D")], dtype=np.int32)
-    rr.model.setFloatingSpeciesInitAmounts(free, state[free])
-    for key, v in CONSTANTS.items():
-        rr[f"init({key})"] = v
+
+    def parameters():
+        for key, v in CONSTANTS.items():
+            rr[f"init({key})"] = v
+
+    def amounts():
+        rr.model.setFloatingSpeciesInitAmounts(free, state[free])
+
+    for step in (parameters, amounts) if parameters_first else (amounts, parameters):
+        step()
     rr.resetAll()
     for key, v in CONSTANTS.items():
         rr[key] = v
     now = dict(zip(ids, rr.model.getFloatingSpeciesAmounts()))
-    for s, k in (("A", 0), ("B", 1)):
-        rr[s] = Y0[k]
+    for s in ("A", "B"):
+        rr[s] = y0[ORDER.index(s)]
     for s in ("C", "D"):
         rr[s] = now[s]
-    start = np.array([rr[s] for s in ORDER])
+    return rr, np.array([rr[s] for s in ORDER])
+
+
+def test_against_libroadrunner():
+    roadrunner = pytest.importorskip("roadrunner")
+    rr, start = _roadrunner_start(roadrunner, Y0, parameters_first=True)
     m = _model()
     np.testing.assert_allclose(m.initial_state(0.0, constants=CONSTANTS, y0=Y0), start, rtol=1e-12)
     rr.integrator.relative_tolerance = 1e-12
@@ -139,6 +153,14 @@ def test_against_libroadrunner():
     ref = np.asarray(rr.simulate(times=[float(t) for t in TIMES]))[:, 1:]
     out = m.simulate(TIMES, constants=CONSTANTS, y0=Y0, y0_mode="initial", rtol=1e-11, atol=1e-13)
     np.testing.assert_allclose(out, ref, rtol=0, atol=1e-6 * np.abs(ref).max())
+
+
+def test_against_phoskintime_order_at_the_models_own_amounts():
+    """With ``y0`` = the model's initial amounts (PhosKinTime's data state) its own order gives the same start."""
+    roadrunner = pytest.importorskip("roadrunner")
+    y0 = np.array([1.0, 0.5, 0.25, 0.125, 0.0])
+    _, start = _roadrunner_start(roadrunner, y0, parameters_first=False)
+    np.testing.assert_allclose(_model().initial_state(0.0, constants=CONSTANTS, y0=y0), start, rtol=1e-12)
 
 
 def test_exceptions_exported_from_the_package():

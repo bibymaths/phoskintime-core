@@ -602,8 +602,10 @@ impl PyModel {
         atol: Option<f64>,
         method: Option<String>,
         max_steps: Option<usize>,
+        y0_mode: &str,
     ) -> PyResult<(Bound<'py, PyArray3<f64>>, Vec<Option<String>>)> {
         let step_control = step_control_of(step_control)?;
+        let y0_mode = y0_mode_of(y0_mode)?;
         let m = &self.loaded;
         let times = times.0;
         let sel = selections.unwrap_or_else(|| m.state_ids());
@@ -612,7 +614,8 @@ impl PyModel {
         let args = SimArgs { rtol, atol, method, max_steps, newton_tol: None };
         let (n_sets, values, errors) = py
             .detach(|| {
-                let (o, reg) = m.run_settings(&args, t0, step_control, &times, &sel)?;
+                let (mut o, reg) = m.run_settings(&args, t0, step_control, &times, &sel)?;
+                o.y0_mode = y0_mode;
                 let constants = m.set_constants(constant_sets)?;
                 let n = constants.len();
                 let y0 = match &y0s {

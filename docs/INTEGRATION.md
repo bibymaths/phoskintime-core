@@ -499,6 +499,14 @@ So `initial_state(t0, constants=c, y0=sys.data_y0())` is PhosKinTime's `initial_
 
 Differences and limits:
 
+- **PhosKinTime's order loses `y0` in the assignments (measured, libroadrunner 2.12).** `start` writes the initial
+  amounts (`:216-219`) and then, for derived groups, per-layer states or delay chains, `init(<parameter>)`
+  (`:220-221`). A write of any `init(<parameter>)` discards the amounts set before it, so `resetAll` evaluates the
+  assignments from the SBML file's initial amounts (the data state). The core evaluates them from `y0`, which is what
+  writing the parameters first gives in libroadrunner (`python/tests/test_y0_initial.py`). The two agree when `y0` is
+  the file's initial amounts (`data_y0`, the per-layer default start) and differ for any other `y0`: a point for the
+  step 4 wiring test, and a change on PhosKinTime's side if its current numbers are not intended.
+
 - `y0` has one entry per core state, in `state_ids` order. PhosKinTime's `state_map` has the species only: for a
   delay chain the adapter appends the stage ids to `state_order` and passes any finite value for them.
 - Assignments are evaluated at `t0` (libroadrunner: at time 0, before `setTime(t0)`); PhosKinTime's read no time.
