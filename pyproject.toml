@@ -49,7 +49,7 @@ metadata.version.input = "Cargo.toml"
 metadata.version.regex = '(?m)^version = "(?P<value>[^"]+)"'
 # the sdist: what the build reads (the Rust workspace, the package, the C++ module, web/); never data/ or runs/
 sdist.exclude = ["/.github", "/bench", "/bindings/nanobind/tests", "/data", "/docs", "/gates", "/python/tests",
-                 "/runs", "/schema", "/tools", "/web/test"]
+                 "/runs", "/schema", "/tools", "/web/test", "/*.md", "/deny.toml"]
 
 [tool.pytest.ini_options]
 testpaths = ["python/tests"]
