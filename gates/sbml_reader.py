@@ -9,7 +9,9 @@ Below, "L2" is the level given.
 
 - E: the reader's output hash (``examples/reader_hash``) on every Level 3 input (Test Suite, fixtures, the benchmark
   problems' Level 3 models and their PEtab directories) equals that of ``--e-baseline``, a file the same command
-  wrote at the commit before Level 2 with ``--e-only`` (``<work>/e.hashes``);
+  wrote at the commit before Level 2 with ``--e-only`` (``<work>/e.hashes``). After a change that makes refused files
+  readable, E passes only if every differing line belongs to a newly read file (ACCEPTANCE, "SBML reader gate E
+  baseline");
 - N (Level 1): the Test Suite has no Level 1 Version 1 file, so these are compared too, counted apart: the Level 1
   Version 1 document the writer makes of each Test Suite case the reader takes (``examples/levels_dump``, from its
   highest level and version read; this project's writer, so not an independent input) and, with
@@ -79,6 +81,42 @@ def reader_hash(lines: list[str], work: Path) -> list[str]:
                 capture_output=True, text=True).stdout
     (work / "e.hashes").write_text(out)
     return out.splitlines()
+
+
+def e_check(before: list[str], after: list[str]) -> dict:
+    """ACCEPTANCE, "SBML reader gate E baseline": every line that differs from the baseline must belong to a newly
+    read file. A line is ``<hash> <kind> <path>`` or, refused, ``ERR[message] <kind> <path>``."""
+    def split(lines):
+        out = {}
+        for line in lines:
+            value, kind, path = re.fullmatch(r"(.*) (sbml|petab) (.*)", line).groups()
+            out[kind, path] = value
+        return out
+
+    def name(key):  # no local paths in a result
+        kind, path = key
+        p = Path(path)
+        return f"{kind} {p.name}" if kind == "sbml" else f"{kind} {p.parent.name}/{p.name}"
+
+    refused = lambda v: v is None or v.startswith("ERR[")
+    old, new = split(before), split(after)
+    differ = [k for k in {**old, **new} if old.get(k) != new.get(k)]
+    newly = [k for k in differ if refused(old.get(k)) and not refused(new.get(k))]
+    message = [k for k in differ if k in old and k in new and refused(old[k]) and refused(new[k])]
+    other = [k for k in differ if k not in newly and k not in message]
+    words = lambda v: re.sub(r" \([^()]*\)\]$", "]", v)
+    return {
+        "pass": len(newly) == len(differ),
+        "read_before_and_after": sum(k in new and not refused(v) and not refused(new[k]) for k, v in old.items()),
+        "read_before_changed_or_lost": [name(k) for k in other],
+        "newly_read": len(newly),
+        "newly_read_files": sorted(name(k) for k in newly),
+        "refused_both_with_another_message": len(message),
+        "refused_both_message_changes": dict(collections.Counter(
+            f"{words(old[k])} -> {words(new[k])}" for k in message).most_common()),
+        "refused_both_files": sorted(name(k) for k in message),
+        "refused_before_and_after": sum(refused(v) for v in new.values()),
+    }
 
 
 def canonical(core: dict) -> dict:
@@ -423,10 +461,7 @@ def main(argv=None) -> int:
     if not args.e_baseline:
         ap.error("--e-baseline is required")
     before = Path(args.e_baseline).read_text().splitlines()
-    changed = sorted(set(before) ^ set(hashes))
-    e = {"inputs": len(hashes), "baseline_inputs": len(before), "identical": before == hashes,
-         "refused_before_and_after": sum(h.startswith("ERR[") for h in hashes),
-         "changed": [re.sub(r"(/[\w.+-]+){2,}/?", "<path>/", h) for h in changed[:20]]}
+    e = {"inputs": len(hashes), "baseline_inputs": len(before), "identical": before == hashes, **e_check(before, hashes)}
 
     cargo("build", "--release", "-q", "-p", "pkt-cli", "--bin", "pktcore-run")
     runner = str(Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) / "release" / "pktcore-run")
@@ -500,7 +535,7 @@ def main(argv=None) -> int:
          "n_not_passed": not_passed, "differ_across_versions": differs}, indent=1) + "\n")
     brief = {k: v for k, v in summary.items() if k != "benchmarks_v1"}
     print(json.dumps(brief, indent=1))
-    ok = e["identical"] and not any(x["n"] in ("fail", "suite_fail") for x in results) and not summary["files_not_writable"]
+    ok = e["pass"] and not any(x["n"] in ("fail", "suite_fail") for x in results) and not summary["files_not_writable"]
     return 0 if ok else 1
 
 

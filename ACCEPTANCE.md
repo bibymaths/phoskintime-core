@@ -576,6 +576,11 @@ problem's nominal parameters.
     and math equal), else the difference is listed.
   - Refusals name the L2 feature (counted); never a silently wrong model.
   - Then R-PB is run on every benchmark problem whose model is L2, through this route, v1 and v2.
+- 2026-12-29, SBML reader gate E baseline, **owner decision** (DECISIONS_PENDING 29; a rule change, no tolerance
+  changed; written before the rerun): E compares against the stored baseline. After a change that makes refused
+  files readable, E passes only if every line of a file read both before and after is byte-equal, and the only
+  differing lines belong to newly read files (refused before, read after). The list of those files and the check's
+  result are recorded in the result file, and then the new output becomes the baseline.
 - 2026-12-27, **owner decision**: platform-independent bits. Every `f64` transcendental call outside the tapes
   (`powf`, `exp`, `ln`, `log10`, `log2`, `exp_m1`, `ln_1p`, `cbrt`, trigonometric and hyperbolic functions) in
   pkt-sim, pkt-fit, pkt-trf, pkt-problem, pkt-linalg and pkt-kernels goes through the `libm` crate (as the tapes
