@@ -115,6 +115,11 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
     2 fail, 0 refused, 36 outside scope; the 2 fails are `v0_7_1` and `pre_v29` sequential `rhs.json`, one Jacobian
     entry each). GATES shows the row as pass by owner decision, with the measured result beside it.
 
+35. (2026-12-29) X1: Test Suite cases tagged **RandomEventExecution** (stochastic by the SBML spec) count as
+    **not run** in X1, with the tag as the reason, never as pass; written into ACCEPTANCE before re-judging; other
+    cases unchanged. Basis: on 01599 libroadrunner gave 10 trajectories in 10 runs, while the core was bit-identical
+    10/10 at 1 and 4 lanes.
+
 ## Provisional
 
 - 2026-12-28 `libm` (merge `8dffbd0`): `hypot` was also routed through `libm` and banned by the lint test,
