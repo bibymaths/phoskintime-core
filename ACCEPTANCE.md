@@ -440,6 +440,13 @@ measurement of them. Tolerances of G1-G5 are unchanged; items reuse them.
   identical, as every field SBML holds; four fields remain that SBML has no place for. A steady-state model without an
   accepted rest state is refused by name: it is not written, and the round trip reports it as a failure. N is
   unchanged (libroadrunner on the written file against the source at the G1 rule), as are validity and the inputs.
+- 2026-12-29, R-X1, **owner decision** (DECISIONS_PENDING 32; written before the rerun): the reference rest state of an
+  export with a `steady_state` start is computed by **simulation followed by Newton**, as G1's reference does. The
+  source `model.xml` holds the simulated point (`steady_state_method = "simulation"`); the gate applies the second half
+  of PhosKinTime's `simulation+newton` to it with PhosKinTime's own functions (`sim.steady.frozen_time_sbml` at
+  `t_hold`, `newton_polish` in the directions of the conservation-reduced system) and keeps the polished point under
+  `SbmlModel._polish`'s conditions: max |dy/dt| is lower, no state is below -tol, no conserved total moved by more than
+  1e-9 relative. Only the source's initial amounts change. Inputs and tolerance are unchanged (1e-6 rel, 1e-10 abs).
 - **A2 wasm engine, first increment** (`pkt-wasm`: load a core model, simulate):
   - N: Node results of the wasm build (simd128 f64x2 and scalar) equal the native core within G1's rule on the G1
     conformance cases and the G1 default-start draws; the two wasm builds agree bit for bit with each other where the
