@@ -21,6 +21,22 @@ const same = (r, ref) => {
     [r.quantiles, ref.quantiles]]) assert.equal(bytes(a), bytes(b));
 };
 
+// a browser's main thread may not compile or instantiate a module over 8 MB synchronously: the calling thread
+// (workers 0) must work with both synchronous constructors refusing
+const { Module, Instance } = WebAssembly;
+const refuse = (ctor) => new Proxy(ctor, { construct() { throw new Error(`synchronous new WebAssembly.${ctor.name}`); } });
+for (const build of ['scalar', 'simd128']) {
+  Object.assign(WebAssembly, { Module: refuse(Module), Instance: refuse(Instance) });
+  try {
+    const rt = await createRuntime({ base, workers: 0, build });
+    await (await rt.instantiate(model)).scan(request);
+    rt.terminate();
+  } finally {
+    Object.assign(WebAssembly, { Module, Instance });
+  }
+  console.log(`ok: ${build}, no synchronous compile in the calling thread`);
+}
+
 let reference;
 for (const build of ['scalar', 'simd128']) {
   for (const workers of [0, 1, 3]) {

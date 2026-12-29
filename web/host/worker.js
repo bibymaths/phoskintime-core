@@ -18,7 +18,9 @@ export function createHandler() {
   return {
     async boot(m) {
       glue = await import(m.glue);
-      glue.initSync({ module: m.module });
+      // asynchronous, also in the calling thread (InlinePool): a browser's main thread may not instantiate a module
+      // over 8 MB synchronously (initSync; Chromium)
+      await glue.default({ module_or_path: m.module });
     },
     handle(m) {
       switch (m.type) {

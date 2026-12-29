@@ -18,7 +18,7 @@ if (positionals.length !== 2) {
 const [pkg, jobPath] = positionals;
 const t0 = performance.now();
 const glue = await import(pathToFileURL(resolve(pkg, "pkt_wasm.js")));
-glue.initSync({ module: readFileSync(resolve(pkg, "pkt_wasm_bg.wasm")) });
+await glue.default({ module_or_path: readFileSync(resolve(pkg, "pkt_wasm_bg.wasm")) });
 const { model, ...request } = JSON.parse(readFileSync(jobPath, "utf8"));
 if (values.lanes) request.lanes = Number(values.lanes);
 if (values.portable) request.portable = true;
