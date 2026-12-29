@@ -247,7 +247,6 @@ def test_settings_of_sbmlsims_fit_settings(problem):
 @pytest.mark.parametrize("name, value", [
     ("objective", ObjectiveType.LEAST_SQUARES),
     ("loss_function", LossFunctionType.SOFT_L1),
-    ("residual", ResidualType.NORMALIZED),
     ("weighting_curves", (WeightingCurvesType.MAPPING,)),
     ("weighting_points", WeightingPointsType.ERROR_WEIGHTING),
     ("count_weighting", CountWeightingType.SMALLEST),

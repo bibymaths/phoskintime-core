@@ -198,7 +198,7 @@ waits for a `pass`; status now: `not run`.
   (`backend = "core"` with `fit_engine = "sbmlsim"` selects it); `fit/fit_sbmlsim.py:306` (`score_repeats`, reused).
 - **Change.** `problem.fit(starts, threads=cores, ftol=, xtol=, gtol=, max_nfev=)` (`CoreProblem.fit`); each start
   written with sbmlsim's `_store_run` as in step 6; status `limit` -> `budget_exhausted`; `unsupported` lists
-  `differential_evolution`, `fit_timeout`, relative residuals.
+  `differential_evolution`; `fit_timeout` is `max_seconds`, resume is `runs.missing_runs`.
 - **Test.** `tests/test_fit_engines.py` (engine listed, refusals) and the E2E test of step 6 with `fit_engine = "core"`.
 - **Risk.** Optimizer (`ptrf`) differs: minima compared statistically across starts. **Unchanged.** As step 6.
 
@@ -276,8 +276,8 @@ statuses are the recorded ones; none was rerun for this plan.
 |---|---|---|
 | `sim/simulate_sbml.py:206-240`, `model/network.py:771`: `y0` as initial amounts, state initial assignments evaluated from them | B1 (pass; does not cover this) | built: `y0_mode="initial"`; no gate (step 4: wiring) |
 | `exchange/petab.py:681-699` (`convert`, v1 to v2) | B5 / F2; no gate | a PEtab v2 writer (`crates/pkt-sbml/src/petab/`); v1 and v2 are both read. Only needed to drop sbmlsim |
-| `fit/fit_sbmlsim.py:280`, `fit/fit_scipy.py:110` (`_store_run`): run files, resume by run index | B5; G2 pass, G3 fail (one data set, rate) | run-file writer and reader (`python/phoskintime_core/runs.py`, planned in B5) |
-| `fit/fit_sbmlsim.py` options `differential_evolution`, `fit_timeout`, non-absolute `fit_residual` | B5; no gate | `crates/pkt-fit/src/fit.rs` |
+| `fit/fit_sbmlsim.py:280`, `fit/fit_scipy.py:110` (`_store_run`): run files, resume by run index | B5; G2 pass, G3 fail (one data set, rate) | built: `python/phoskintime_core/runs.py`; no gate (steps 6-7: wiring) |
+| `fit/fit_sbmlsim.py` option `differential_evolution` | B5; DE gate (`gates/results/de_gate.json`) | built in the core (`optimizer="de"`); not yet mapped in `backend` (`fit_timeout`: built, `max_seconds`; `fit_residual`: built in `backend`) |
 | `fit/fit_pypesto.py` under adjoints, models with events | issue #9; no B item | `crates/pkt-sim/src/grad/adjoint.rs` refuses events; forward sensitivities cover time events |
 | `exchange/experiments.py:95-152` (`Simulation.to_dict/from_dict`) | S4; no gate | `pkt-sbml::experiment` (not written) |
 | `exchange/experiments.py:184-187`, `sim/sensitivity.py:234-316`, `analysis/temporal_sensitivity.py`: `SensitivityResult`, netCDF, charts, `Formula` observables | B8 (pass: designs, indices, reductions) / S6-S8 | result class and netCDF in `python/phoskintime_core` (beside `gsa.py`) |

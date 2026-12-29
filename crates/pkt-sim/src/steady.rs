@@ -59,7 +59,7 @@
 use pkt_kernels::lanes;
 use pkt_kernels::tape::TOp;
 use pkt_model::error::CoreError;
-use crate::solver::{Compiled, Work};
+use crate::solver::{Compiled, SimOptions, Work, Y0Mode};
 
 /// As PhosKinTime's `sim.steady.EIGEN_MAX_STATES`.
 pub const EIGEN_MAX_STATES: usize = 1000;
@@ -123,6 +123,12 @@ pub struct RestLimits<'a> {
     /// seconds from the call, shared by the search and the stability check (past it the check is skipped); `None`:
     /// none. Refused on wasm32 (no clock).
     pub wall_time: Option<f64>,
+    /// limit on **simulated** time (PhosKinTime's `steady_state_max_time`): the model is also integrated from the
+    /// start state with time held at `t0`, and a lane whose rates are not all within `tol` after this long is refused
+    /// with [`RestStatus::MaxTime`], whatever the search found; `RestOutcome::time` is then the simulated time (at
+    /// which the rates first were within `tol`, or the limit). The accepted states are the search's. The integration
+    /// shares `wall_time` and `cancel`. `None`: not run. Not with delay().
+    pub max_simulated_time: Option<f64>,
     /// called between iterations; true stops the search ([`RestOutcome::cancelled`])
     pub cancel: Option<&'a dyn Fn() -> bool>,
 }
@@ -243,6 +249,13 @@ impl<'a, const W: usize> Budget<'a, W> {
     }
 }
 
+/// Per lane, what [`RestLimits::max_simulated_time`]'s simulation found.
+struct SimulatedRest<const W: usize> {
+    time: [f64; W],
+    max_abs_rate: [f64; W],
+    refused: [Option<(RestStatus, String)>; W],
+}
+
 /// A rest state computed on its own ([`Compiled::steady_state_at`]), per lane.
 #[derive(Debug, Clone)]
 pub struct RestOutcome<const W: usize> {
@@ -252,7 +265,7 @@ pub struct RestOutcome<const W: usize> {
     pub info: SteadyInfo<W>,
     /// how the search ended
     pub status: [RestStatus; W],
-    /// the accepted pseudo-time of the search
+    /// the accepted pseudo-time of the search (with `RestLimits::max_simulated_time`: the simulated time)
     pub time: [f64; W],
     /// `RestLimits::cancel` stopped the search: the other fields are not a result
     pub cancelled: bool,
@@ -603,16 +616,141 @@ impl Compiled {
             lanes::run::<W>(&self.rest_ia_tape, &mut w.r);
             self.refresh(&mut w);
         }
-        let info = self.rest_state_settled(&mut w, t0, tol, t0, RestSettle::default(), &mut budget);
-        let status = std::array::from_fn(|q| {
+        // before the search: it replaces the start state in `w`
+        let sim = match limits.max_simulated_time {
+            None => None,
+            Some(t) => {
+                if !(t > 0.0) {
+                    return Err(CoreError::Input(format!("max_simulated_time must be > 0, got {t}")));
+                }
+                if !self.delays.is_empty() {
+                    return Err(CoreError::unsupported("max_simulated_time on a model with delay()", "delay"));
+                }
+                Some(self.simulate_to_rest::<W>(&w, t0, tol, t, &mut budget)?)
+            }
+        };
+        let mut info = self.rest_state_settled(&mut w, t0, tol, t0, RestSettle::default(), &mut budget);
+        let mut status: [RestStatus; W] = std::array::from_fn(|q| {
             if info.rate_ok[q] {
                 RestStatus::Converged
             } else {
                 budget.hit[q].unwrap_or(RestStatus::Failed)
             }
         });
+        let mut time = budget.time;
+        if let Some(sim) = sim {
+            for q in 0..W {
+                time[q] = sim.time[q];
+                if let Some((st, why)) = &sim.refused[q] {
+                    status[q] = *st;
+                    info.accepted[q] = false;
+                    info.rate_ok[q] = false;
+                    info.max_abs_rate[q] = sim.max_abs_rate[q];
+                    info.reason[q] = Some(why.clone());
+                }
+            }
+        }
         let y = self.state_regs.iter().map(|&r| w.r[r as usize]).collect();
-        Ok(RestOutcome { y, info, status, time: budget.time, cancelled: budget.cancelled })
+        Ok(RestOutcome { y, info, status, time, cancelled: budget.cancelled })
+    }
+
+    /// The simulation to rest of [`RestLimits::max_simulated_time`]: from the states in `start` (its constants as
+    /// set), time held at `t0`, by the default method at the default tolerances, one step size for all lanes, until
+    /// every lane's rates were within `tol` once, or the limit (`max_time` after `t0`), the wall time or `cancel`.
+    fn simulate_to_rest<const W: usize>(
+        &self,
+        start: &Work<W>,
+        t0: f64,
+        tol: f64,
+        max_time: f64,
+        budget: &mut Budget<'_, W>,
+    ) -> Result<SimulatedRest<W>, CoreError> {
+        let o = SimOptions::default();
+        let tab = o.method.tableau().ok_or_else(|| CoreError::Input("the default method is not Runge-Kutta".into()))?;
+        let ns = self.n_states();
+        let mut w = self.take_work::<W>();
+        w.r.copy_from_slice(&start.r);
+        w.y.copy_from_slice(&start.y);
+        w.hold = Some(t0);
+        w.r[0] = [t0; W];
+        self.refresh(&mut w);
+        let mut out = SimulatedRest { time: [0.0; W], max_abs_rate: [0.0; W], refused: std::array::from_fn(|_| None) };
+        let mut done = [false; W];
+        let (mut t, mut h, mut steps, mut prev_err, mut last_rejected) = (0.0f64, 0.0f64, 0usize, [1.0f64; 2], false);
+        let mut accepted = true;
+        loop {
+            if accepted {
+                w.r[0] = [t0; W];
+                let f = self.rates_frozen(&mut w);
+                let (mut d0, mut d1) = (0.0f64, 0.0f64);
+                for q in 0..W {
+                    if done[q] {
+                        continue;
+                    }
+                    let mut m = 0.0f64;
+                    for i in 0..ns {
+                        let v = f[i][q].abs();
+                        m = if v.is_nan() { f64::INFINITY } else { m.max(v) };
+                        let sc = o.atol + o.rtol * w.y[i][q].abs();
+                        d0 = d0.max((w.y[i][q] / sc).abs());
+                        d1 = d1.max((v / sc).abs());
+                    }
+                    (out.time[q], out.max_abs_rate[q]) = (t, m);
+                    if m <= tol {
+                        done[q] = true;
+                    } else if !m.is_finite() {
+                        done[q] = true;
+                        out.refused[q] = Some((RestStatus::Failed, "the right-hand side is not finite".into()));
+                    } else if t >= max_time {
+                        done[q] = true;
+                        let why = format!("not at rest within the simulated-time limit of {max_time} (max_simulated_time)");
+                        out.refused[q] = Some((RestStatus::MaxTime, why));
+                    }
+                }
+                if h == 0.0 {
+                    h = if d0 < 1e-5 || d1 < 1e-5 || !d1.is_finite() { 1e-6 } else { (0.01 * d0 / d1).clamp(1e-10, 1.0) };
+                }
+            }
+            if done.iter().all(|&d| d) {
+                return Ok(out);
+            }
+            let stopped = if budget.check_cancel() {
+                Some((RestStatus::Failed, "cancelled"))
+            } else if budget.wall_expired() {
+                Some((RestStatus::WallTime, "the simulation to rest ran past the wall-time limit"))
+            } else if steps >= o.max_steps || h < 1e-13 * t.max(1.0) {
+                Some((RestStatus::Failed, "the simulation to rest stalled"))
+            } else {
+                None
+            };
+            if let Some((st, why)) = stopped {
+                for q in (0..W).filter(|&q| !done[q]) {
+                    out.refused[q] = Some((st, why.into()));
+                }
+                return Ok(out);
+            }
+            steps += 1;
+            let last = t + h >= max_time;
+            let hh = if last { max_time - t } else { h };
+            accepted = false;
+            match self.try_step_rk(&mut w, t0 + t, hh, &o, &tab) {
+                Err(_) => (h, last_rejected) = (hh * 0.25, true),
+                Ok(err) => {
+                    let em = (0..W).filter(|&q| !done[q]).map(|q| err[q]).fold(0.0f64, f64::max);
+                    accepted = em <= 1.0;
+                    let fac = o.controller.factor(em, prev_err, accepted, last_rejected, tab.err_order);
+                    last_rejected = !accepted;
+                    h = hh * fac;
+                    if accepted {
+                        for i in 0..ns {
+                            w.y[i] = w.r[self.state_regs[i] as usize];
+                        }
+                        t = if last { max_time } else { t + hh };
+                        prev_err = [if em > 0.0 && em.is_finite() { em } else { 1.0 }, prev_err[0]];
+                    }
+                }
+            }
+        }
     }
 
     /// How close `y` is to rest at time `t`: the largest rate, the smallest state and the largest real part of the
@@ -625,16 +763,37 @@ impl Compiled {
         t: f64,
         y: &[[f64; W]],
     ) -> Result<RestReport<W>, CoreError> {
+        self.rest_report_from::<W>(consts, t0, t, y, None)
+    }
+
+    /// [`Compiled::rest_report`] within a run from `start = (y0, mode)`: what the initial assignments give is that of
+    /// the run's start ([`Compiled::rhs_from`]), not evaluated from `y`.
+    pub fn rest_report_from<const W: usize>(
+        &self,
+        consts: Option<&[[f64; W]]>,
+        t0: f64,
+        t: f64,
+        y: &[[f64; W]],
+        start: Option<(&[[f64; W]], Y0Mode)>,
+    ) -> Result<RestReport<W>, CoreError> {
         if y.len() != self.n_states() {
             return Err(CoreError::Input(format!("{} states given, the model has {}", y.len(), self.n_states())));
         }
         let mut w = self.take_work::<W>();
-        self.start(&mut w, consts, t0)?;
+        match start {
+            None => self.start(&mut w, consts, t0)?,
+            Some((y0, mode)) => {
+                self.check_start_state(y0)?;
+                self.start_from(&mut w, consts, t0, Some(y0), mode)?;
+            }
+        }
         for (i, &reg) in self.state_regs.iter().enumerate() {
             w.y[i] = y[i];
             w.r[reg as usize] = y[i];
         }
-        lanes::run::<W>(&self.rest_ia_tape, &mut w.r);
+        if start.is_none() {
+            lanes::run::<W>(&self.rest_ia_tape, &mut w.r);
+        }
         lanes::run::<W>(&self.const_tape, &mut w.r);
         w.r[0] = [t; W];
         lanes::run::<W>(&self.time_tape, &mut w.r);

@@ -421,7 +421,7 @@ impl Compiled {
     /// Evaluate the right-hand side at time `t` and the states in `y` (one row per state): `out[i]` = dy_i/dt.
     /// On return the registers hold `y` with every assignment evaluated at `t`.
     pub(crate) fn rhs_at<const W: usize>(&self, w: &mut Work<W>, t: f64, y_is_stage: bool, stage: usize) {
-        w.r[0] = [t; W];
+        w.r[0] = [w.hold.unwrap_or(t); W];
         for (i, &reg) in self.state_regs.iter().enumerate() {
             w.r[reg as usize] = if y_is_stage { w.rr[i] } else { w.y[i] };
         }
@@ -527,7 +527,7 @@ impl Compiled {
                 // SciPy's FSAL error: the derivative at the new point (leaves the registers there)
                 self.rhs_at(w, t + h, true, tab.s);
             } else {
-                w.r[0] = [t + h; W];
+                w.r[0] = [w.hold.unwrap_or(t + h); W];
                 for (i, &reg) in self.state_regs.iter().enumerate() {
                     w.r[reg as usize] = w.rr[i];
                 }
@@ -596,7 +596,7 @@ impl Compiled {
         o: &SimOptions,
     ) -> Result<(), [bool; W]> {
         let ns = self.n_states();
-        w.r[0] = [ts; W];
+        w.r[0] = [w.hold.unwrap_or(ts); W];
         self.set_delays(w);
         lanes::run::<W>(&self.time_tape, &mut w.r);
         // the predictor's terms of this stage: (earlier stage, g p_l) for the nonzero p_l, in order (`g * pl * kp`

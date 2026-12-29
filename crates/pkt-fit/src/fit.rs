@@ -17,7 +17,7 @@
 //! contracted trial changes no parameter in floating point: SciPy's `xtol` test `‖dx‖ < xtol (xtol + ‖x‖)`, which
 //! SciPy applies to trial steps, holds for such a step at any xtol >= 1e-15, so SciPy reports success there; basin
 //! applies its step test to accepted iterates only and calls it a stall); `limit` (evaluation or iteration
-//! budget); `failed` (anything else, and every start whose final point cannot be evaluated or has a non-finite
+//! budget); `max_time` ([`FitOptions::max_seconds`] used up, sbmlsim's `MaxTime`); `failed` (anything else, and every start whose final point cannot be evaluated or has a non-finite
 //! cost, whatever the optimizer reported: BLM ended a start whose first simulation fails as converged, G5).
 //! `success` = converged or xtol, as SciPy's statuses 1-4. basin reaches the
 //! same condition on a second path: a trial model whose step, rounded to the coordinates, is zero
@@ -39,12 +39,17 @@
 //! (residuals and Jacobian; `gtol` its scaled-gradient test), and L-BFGS-B and TNC on the cost ½Σr² with gradient
 //! Jᵀr from the same Jacobian (`gtol` the projected-gradient test, `ftol` L-BFGS-B's relative cost reduction).
 //! The budget `max_nfev` counts residual (or cost) evaluations for all four. Their `Stalled` stops are `stalled`.
+//!
+//! `de` ([`Optimizer::De`], opt-in) is the global fit, sbmlsim-core's differential evolution on basin's `De` with a
+//! `ptrf` polish ([`crate::de`]); its `max_nfev` is the polish's budget.
 
 use pkt_problem::problem::Problem;
 use pkt_sim::solver::SimOptions;
+use crate::de::{population_converged, DeOptions};
 use basin::{
-    BoundedLevenbergMarquardt, BoxBounds, Constrained, ConstraintSet, CostFunction, DenseMatrix, EvaluationKind,
-    Executor, Gradient, Jacobian, Lbfgsb, Residual, Tnc, TrustRegionReflective,
+    ApplicationStop, BoundedLevenbergMarquardt, BoxBounds, Constrained, ConstraintDescription, ConstraintSet, Constraints,
+    CostFunction, De, DeCrossover, DeMutation, DenseMatrix, EvaluationKind, Executor, Gradient, Jacobian, Lbfgsb,
+    PopulationProgress, Residual, Tnc, TrustRegionReflective,
 };
 use std::convert::Infallible;
 // std::time::Instant panics on wasm32-unknown-unknown; web-time is std's Instant natively and performance.now()
@@ -68,12 +73,15 @@ pub enum Optimizer {
     Lbfgsb,
     /// truncated Newton (TNC) on ½Σr²
     Tnc,
+    /// differential evolution on ½Σr², then a `ptrf` polish (global, opt-in; [`crate::de`])
+    De,
 }
 
 impl Optimizer {
     /// Every optimizer.
-    pub const ALL: [Optimizer; 5] = [Optimizer::Trf, Optimizer::Ptrf, Optimizer::Blm, Optimizer::Lbfgsb, Optimizer::Tnc];
-    /// Short lower-case name: `trf`, `ptrf`, `blm`, `lbfgsb` or `tnc`.
+    pub const ALL: [Optimizer; 6] =
+        [Optimizer::Trf, Optimizer::Ptrf, Optimizer::Blm, Optimizer::Lbfgsb, Optimizer::Tnc, Optimizer::De];
+    /// Short lower-case name: `trf`, `ptrf`, `blm`, `lbfgsb`, `tnc` or `de`.
     pub fn name(self) -> &'static str {
         match self {
             Optimizer::Trf => "trf",
@@ -81,6 +89,7 @@ impl Optimizer {
             Optimizer::Blm => "blm",
             Optimizer::Lbfgsb => "lbfgsb",
             Optimizer::Tnc => "tnc",
+            Optimizer::De => "de",
         }
     }
     /// The optimizer with the [`Optimizer::name`] `s`.
@@ -123,6 +132,13 @@ pub struct FitOptions {
     /// SciPy's `f_scale`: the residual at which [`FitOptions::loss`] departs from the square (default 1; not read
     /// without a loss)
     pub f_scale: f64,
+    /// wall-clock limit of each start in seconds, sbmlsim's `timeout` of a repeat (sbmlsim-core's `max_seconds`);
+    /// `None` (default) and infinity: none. A start out of time keeps the point it reached and has the status
+    /// `max_time` (sbmlsim's `MaxTime`: not converged). It is checked between iterations (and, with `ptrf`, trial
+    /// steps), so one evaluation can run past it; a limit of 0 stops after the start's evaluation.
+    pub max_seconds: Option<f64>,
+    /// `de` only: its settings (sbmlsim's defaults)
+    pub de: DeOptions,
 }
 
 impl FitOptions {
@@ -146,7 +162,7 @@ impl Default for FitOptions {
             optimizer: Optimizer::Ptrf,
             sim: SimOptions { method: pkt_sim::rk::Method::KenCarp5, ..SimOptions::default() },
             ftol: 1e-8, xtol: 1e-8, gtol: 1e-8, max_nfev: 0, max_iter: 100_000, ptrf_structure: PtrfStructure::Auto, ptrf_secant: 0,
-            ptrf_tr_solver: PtrfTrSolver::Exact, loss: None, f_scale: 1.0 }
+            ptrf_tr_solver: PtrfTrSolver::Exact, loss: None, f_scale: 1.0, max_seconds: None, de: DeOptions::default() }
     }
 }
 
@@ -167,7 +183,8 @@ pub struct StartResult {
     pub nll: f64,
     /// basin's termination in debug format, `error: ...`, or `every parameter held`
     pub termination: String,
-    /// converged | xtol | limit | stalled | failed (see the module docs; `stalled` from the optimizers other than TRF)
+    /// converged | xtol | limit | max_time | stalled | failed (see the module docs; `stalled` from the optimizers
+    /// other than TRF, `max_time` from [`FitOptions::max_seconds`])
     pub status: &'static str,
     /// converged or xtol (SciPy's success)
     pub converged: bool,
@@ -446,6 +463,11 @@ fn evaluated_status(status: &'static str, term: String, ev: &Result<pkt_problem:
     }
 }
 
+/// basin's time limit: [`FitOptions::max_seconds`], or the largest one (none).
+fn time_limit(max_seconds: Option<f64>) -> web_time::Duration {
+    max_seconds.and_then(|s| web_time::Duration::try_from_secs_f64(s).ok()).unwrap_or(web_time::Duration::MAX)
+}
+
 /// One least-squares fit from x0 (on the parameter scale, inside the bounds).
 pub fn fit_start(p: &Problem, x0: &[f64], o: &FitOptions) -> StartResult {
     fit_start_held(p, x0, &[], o)
@@ -506,6 +528,9 @@ pub fn fit_start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions) -
     let x0_full = x0;
     let x0: &[f64] = &z0;
     let problem = || Constrained::new(fit(), ConstraintSet::new().with_bounds(BoxBounds::new(Some(lo.clone()), Some(hi.clone()))));
+    if o.optimizer == Optimizer::De {
+        return fit_de(p, x0_full, &lo, &hi, &hold, o, max_nfev, &failed, fit(), t);
+    }
     if o.optimizer == Optimizer::Ptrf {
         return fit_ptrf(p, x0_full, x0, &lo, &hi, &hold, o, loss, max_nfev, &failed, PtrfFit(fit()), t);
     }
@@ -525,6 +550,7 @@ pub fn fit_start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions) -
             let bounds = BoxBounds::new(Some(col(&lo)), Some(col(&hi)));
             Executor::from_start(Constrained::new(FaerFit(fit()), ConstraintSet::new().with_bounds(bounds)), solver, col(x0))
                 .max_iter(o.max_iter)
+                .max_time(time_limit(o.max_seconds))
                 .max_evaluations(EvaluationKind::Residual, max_nfev)
                 .run_with_solver()
                 .map(|r| {
@@ -551,11 +577,12 @@ pub fn fit_start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions) -
                 })
                 .map_err(|e| format!("{e:?}"))
         }
-        Optimizer::Ptrf => unreachable!("handled above"),
+        Optimizer::Ptrf | Optimizer::De => unreachable!("handled above"),
         Optimizer::Blm => {
             let solver = BoundedLevenbergMarquardt::new().with_absolute_scaled_gradient_tolerance(o.gtol);
             Executor::from_start(problem(), solver, x0.to_vec())
                 .max_iter(o.max_iter)
+                .max_time(time_limit(o.max_seconds))
                 .max_evaluations(EvaluationKind::Residual, max_nfev)
                 .run()
                 .map(|r| (r.param().clone(), r.report.termination.clone(), r.report.iteration, r.counts.residual_evals, r.counts.jacobian_evals, false))
@@ -567,6 +594,7 @@ pub fn fit_start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions) -
                 .with_relative_cost_reduction_tolerance(o.ftol);
             Executor::from_start(problem(), solver, x0.to_vec())
                 .max_iter(o.max_iter)
+                .max_time(time_limit(o.max_seconds))
                 .max_evaluations(EvaluationKind::Cost, max_nfev)
                 .run()
                 .map(|r| (r.param().clone(), r.report.termination.clone(), r.report.iteration, r.counts.cost_evals, r.counts.gradient_evals, false))
@@ -576,6 +604,7 @@ pub fn fit_start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions) -
             let solver = Tnc::new().with_absolute_projected_gradient_tolerance(o.gtol);
             Executor::from_start(problem(), solver, x0.to_vec())
                 .max_iter(o.max_iter)
+                .max_time(time_limit(o.max_seconds))
                 .max_evaluations(EvaluationKind::Cost, max_nfev)
                 .run()
                 .map(|r| (r.param().clone(), r.report.termination.clone(), r.report.iteration, r.counts.cost_evals, r.counts.gradient_evals, false))
@@ -608,6 +637,7 @@ pub fn fit_start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions) -
                 }
                 basin::Termination::Failed(_) if roundoff => "xtol",
                 basin::Termination::Stalled(_) if o.optimizer != Optimizer::Trf => "stalled",
+                basin::Termination::Limit(limits) if matches!(limits.first(), Some(basin::ExecutionLimit::Time { .. })) => "max_time",
                 basin::Termination::Limit(_) => "limit",
                 _ => "failed",
             };
@@ -678,6 +708,7 @@ fn fit_ptrf(
         secant: o.ptrf_secant,
         tr_solver: o.ptrf_tr_solver.clone(),
         loss,
+        max_seconds: o.max_seconds,
     };
     let res = pkt_trf::least_squares(&mut prob, z0, lo, hi, &opts);
     let secs = t.elapsed().as_secs_f64();
@@ -700,6 +731,7 @@ fn fit_ptrf(
                 Status::Gtol | Status::Ftol | Status::FtolXtol => "converged",
                 Status::Xtol => "xtol",
                 Status::MaxNfev | Status::MaxIter => "limit",
+                Status::MaxTime => "max_time",
                 Status::Callback | Status::JacobianFailed | Status::LinAlg(_) => "failed",
             };
             let x = full(&sol.x);
@@ -760,6 +792,156 @@ fn fit_ptrf(
     }
 }
 
+/// The cost the differential evolution minimizes: ½Σr², infinite when the simulation fails.
+struct DeCost<'a> {
+    fit: Fit<'a>,
+    lower: Vec<f64>,
+    upper: Vec<f64>,
+    evals: &'a std::cell::Cell<u64>,
+}
+
+impl CostFunction for DeCost<'_> {
+    type Param = Vec<f64>;
+    type Output = f64;
+    type Error = Infallible;
+    fn cost(&self, x: &Vec<f64>) -> Result<f64, Infallible> {
+        self.evals.set(self.evals.get() + 1);
+        Ok(match self.fit.p.evaluate(&self.fit.full(x), self.fit.o) {
+            Ok(e) if e.cost().is_finite() => e.cost(),
+            Ok(_) => f64::INFINITY,
+            Err(_) => {
+                self.fit.failed.set(self.fit.failed.get() + 1);
+                f64::INFINITY
+            }
+        })
+    }
+}
+
+impl Constraints for DeCost<'_> {
+    type Set = ConstraintSet<BoxBounds<Vec<f64>>>;
+    fn constraints(&self) -> <Self::Set as ConstraintDescription>::Borrowed<'_> {
+        ConstraintSet::new().with_bounds(BoxBounds::new(Some(&self.lower), Some(&self.upper)))
+    }
+}
+
+/// The `de` fit of [`fit_start_held`] (see [`crate::de`]): the population's run, then the `ptrf` polish of its best
+/// member. The status is the population's (`converged`, `limit` at the generations' cap, `max_time`), as sbmlsim
+/// reports it; the polish's status is in the termination.
+#[allow(clippy::too_many_arguments)]
+fn fit_de(
+    p: &Problem,
+    x0_full: &[f64],
+    lo: &[f64],
+    hi: &[f64],
+    hold: &Option<(Vec<usize>, Vec<f64>)>,
+    o: &FitOptions,
+    max_nfev: u64,
+    failed: &std::cell::Cell<u64>,
+    fit: Fit<'_>,
+    t: Instant,
+) -> StartResult {
+    let refused = |why: String, evals: u64| StartResult {
+        x0: x0_full.to_vec(), x: x0_full.to_vec(), cost: f64::NAN, data_cost: f64::NAN, prior_cost: f64::NAN, nll: f64::NAN,
+        termination: format!("error: {why}"), status: "failed", converged: false, iterations: 0, residual_evals: evals,
+        jacobian_evals: 0, failed_simulations: failed.get(), seconds: t.elapsed().as_secs_f64(),
+    };
+    if let Err(why) = o.de.check(lo, hi) {
+        return refused(why, 0);
+    }
+    let (seed, population) = o.de.draw(lo, hi);
+    let evals = std::cell::Cell::new(0u64);
+    let solver = De::<f64>::new(seed)
+        .with_mutation(DeMutation::Best1)
+        .with_crossover(DeCrossover::Binomial)
+        .with_dither(o.de.dither.0, o.de.dither.1)
+        .with_cr(o.de.cr)
+        .with_pop_size(population.len());
+    let problem = DeCost { fit, lower: lo.to_vec(), upper: hi.to_vec(), evals: &evals };
+    let (tol, atol) = (o.de.tol, o.de.atol);
+    let mut boundary = 0u64;
+    let res = Executor::new(problem, solver, PopulationProgress::from_population(population))
+        .max_iter(o.de.max_generations)
+        .max_time(time_limit(o.max_seconds))
+        .stop_when(move |s: &PopulationProgress<Vec<f64>, f64>| {
+            // SciPy tests after a generation, not the first population
+            boundary += 1;
+            (boundary > 1 && population_converged(s.costs(), tol, atol))
+                .then(|| ApplicationStop::new("population_converged"))
+        })
+        .run();
+    let res = match res {
+        Ok(r) => r,
+        Err(e) => return refused(format!("{e:?}"), evals.get()),
+    };
+    let (Some(member), Some(&best)) = (res.state.candidates().first(), res.state.costs().first()) else {
+        return refused("no population".into(), evals.get());
+    };
+    let status = match &res.report.termination {
+        basin::Termination::Application(_) => "converged",
+        basin::Termination::Limit(limits) if matches!(limits.first(), Some(basin::ExecutionLimit::Time { .. })) => "max_time",
+        basin::Termination::Limit(_) => "limit",
+        _ => "failed",
+    };
+    let mut termination = format!("de: {:?} after {} generations", res.report.termination, res.report.iteration);
+    let mut z = member.clone();
+    let (mut nfev, mut njev) = (evals.get(), 0);
+    let left = o.max_seconds.map(|s| (s - t.elapsed().as_secs_f64()).max(0.0));
+    if o.de.polish && best.is_finite() {
+        let po = FitOptions { max_seconds: left, loss: None, ..o.clone() };
+        let polish = fit_ptrf(p, x0_full, member, lo, hi, hold, &po, None, max_nfev, failed, PtrfFit(Fit {
+            p, o: &o.sim, failed, hold: hold.clone(), last: Default::default(),
+        }), Instant::now());
+        nfev += polish.residual_evals;
+        njev = polish.jacobian_evals;
+        termination = format!("{termination}; polish: {} ({})", polish.status, polish.termination);
+        if polish.cost < best {
+            z = match hold {
+                None => polish.x,
+                Some((free, _)) => free.iter().map(|&i| polish.x[i]).collect(),
+            };
+        }
+    }
+    let x = match hold {
+        None => z,
+        Some((free, base)) => {
+            let mut x = base.clone();
+            for (k, &i) in free.iter().enumerate() {
+                x[i] = z[k];
+            }
+            x
+        }
+    };
+    let ev = p.evaluate(&x, &o.sim);
+    let (status, termination) = evaluated_status(status, termination, &ev);
+    let ev = ev.ok();
+    StartResult {
+        x0: x0_full.to_vec(),
+        cost: ev.as_ref().map(|e| e.cost()).unwrap_or(f64::NAN),
+        data_cost: ev.as_ref().map(|e| e.data_cost).unwrap_or(f64::NAN),
+        prior_cost: ev.as_ref().map(|e| e.prior_cost).unwrap_or(f64::NAN),
+        nll: ev.as_ref().map(|e| e.nll).unwrap_or(f64::NAN),
+        x,
+        termination,
+        status,
+        converged: status == "converged",
+        iterations: res.report.iteration,
+        residual_evals: nfev,
+        jacobian_evals: njev,
+        failed_simulations: failed.get(),
+        seconds: t.elapsed().as_secs_f64(),
+    }
+}
+
+/// The options of start `k` of a multistart: its own run of the differential evolution.
+fn run_of(o: &FitOptions, k: usize) -> std::borrow::Cow<'_, FitOptions> {
+    if o.optimizer != Optimizer::De {
+        return std::borrow::Cow::Borrowed(o);
+    }
+    let mut o = o.clone();
+    o.de.run = o.de.run.wrapping_add(k as u64);
+    std::borrow::Cow::Owned(o)
+}
+
 /// Fits from every start on `threads` threads (each fit runs on one thread; the lanes carry its Jacobian). On
 /// wasm32 the starts run one after another on the calling thread.
 pub fn fit_starts(p: &Problem, starts: &[Vec<f64>], o: &FitOptions, threads: usize) -> Vec<StartResult> {
@@ -767,7 +949,7 @@ pub fn fit_starts(p: &Problem, starts: &[Vec<f64>], o: &FitOptions, threads: usi
     #[cfg(target_arch = "wasm32")]
     {
         let _ = threads;
-        starts.iter().map(|x0| fit_start(p, x0, o)).collect()
+        starts.iter().enumerate().map(|(k, x0)| fit_start(p, x0, &run_of(o, k))).collect()
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
@@ -781,7 +963,7 @@ pub fn fit_starts(p: &Problem, starts: &[Vec<f64>], o: &FitOptions, threads: usi
                     if k >= starts.len() {
                         break;
                     }
-                    let r = fit_start(p, &starts[k], o);
+                    let r = fit_start(p, &starts[k], &run_of(o, k));
                     out.lock().unwrap()[k] = Some(r);
                 });
             }

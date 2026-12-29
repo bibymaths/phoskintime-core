@@ -4,6 +4,7 @@
 //! - [`fit`]: [`fit::fit_start`] (one start), [`fit::fit_start_held`] (some parameters held) and
 //!   [`fit::fit_starts`] (a multistart on threads; one after another on wasm32), with [`fit::FitOptions`] and
 //!   [`fit::Optimizer`];
+//! - [`de`]: the settings of the differential evolution (opt-in);
 //! - [`optima`]: the converged starts grouped into distinct optima ([`optima::distinct_optima`]);
 //! - [`profile`](mod@profile): profile likelihoods ([`profile::profile`](fn@profile::profile));
 //! - [`laplace`](mod@laplace): Fisher information and the Laplace approximation at a point
@@ -20,6 +21,7 @@
 //! by the facade `phoskintime-core` (library `pktcore`), which re-exports every public module. No cargo features.
 
 pub mod bands;
+pub mod de;
 pub mod density;
 pub mod fit;
 pub mod gsa;

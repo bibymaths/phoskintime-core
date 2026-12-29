@@ -62,7 +62,7 @@ void register_model(nb::module_ &module) {
     register_typed_model(cls,
                          "times:vec, *, constants:map?, changes:changes=[], y0:vec?, selections:strs?, t0:f64=0.0, " + sim +
                              ", step_control:str='shared', y0_mode:str='state'",
-                         "t:f64, y:vec, *, constants:map?");
+                         "t:f64, y:vec, *, constants:map?, y0:vec?, y0_mode:str='state'");
     method(cls, "simulate_batch",
            ("times:vec, constant_sets:sets, *, changes:changes=[], y0s:rows?, selections:strs?, t0:f64=0.0, "
             "lanes:u64=4, step_control:str='shared', threads:u64=0, y0_mode:str='state', " +
@@ -72,12 +72,16 @@ void register_model(nb::module_ &module) {
     method(cls, "dependencies", "outputs:strs",
            "Every symbol the `outputs` (selections) can depend on structurally, outputs included, sorted "
            "(`Model::dependencies`): a constant not in it has a derivative of exactly zero in all of them.");
-    method(cls, "values", "t:f64, y:vec, ids:strs, *, constants:map?", "The values of `ids` at `(t, y)`.");
+    method(cls, "values", "t:f64, y:vec, ids:strs, *, constants:map?, y0:vec?, y0_mode:str='state'",
+           "The values of `ids` at `(t, y)`. `y0`, `y0_mode`: the run's start, as `simulate` takes it.");
     method(cls, "state_jacobian", "t:f64, y:vec, *, constants:map?", "df_i/dy_j at `(t, y)`.");
     method(cls, "steady_state",
-           "t0:f64, guess:vec?, *, constants:map?, tol:f64=1e-8, max_time:f64?, wall_time:f64?, cancel:callback?",
-           "The rest state under the model held at `t0`, as a dict.");
-    method(cls, "rest_report", "t:f64, y:vec, *, constants:map?", "How close `y` is to rest at time `t`.");
+           "t0:f64, guess:vec?, *, constants:map?, tol:f64=1e-8, max_time:f64?, wall_time:f64?, cancel:callback?, "
+           "max_simulated_time:f64?",
+           "The rest state under the model held at `t0`, as a dict. `max_time` limits the search's pseudo-time; "
+           "`max_simulated_time` refuses (status `max_time`) a state not reached by simulating this long.");
+    method(cls, "rest_report", "t:f64, y:vec, *, constants:map?, y0:vec?, y0_mode:str='state'",
+           "How close `y` is to rest at time `t`. `y0`, `y0_mode`: the run's start, as `simulate` takes it.");
     method(cls, "initial_state", "t0:f64, *, constants:map?, y0:vec?", "The states at `t0` before any integration; `y0`: initial values the initial assignments are evaluated from.");
     method(cls, "sensitivities",
            ("times:vec, parameters:strs, *, selections:strs?, constants:map?, changes:changes=[], y0:vec?, t0:f64=0.0, "

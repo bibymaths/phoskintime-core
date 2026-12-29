@@ -6,6 +6,7 @@ import json
 import numpy as np
 import pytest
 
+import phoskintime_core
 from phoskintime_core import Cancelled, Model, _core
 
 
@@ -94,3 +95,49 @@ def test_rest_report():
     r = pair().rest_report(0.0, [1.0, 4.0])
     assert r["max_abs_rate"] == 10.0 and r["max_real_eigenvalue"] == pytest.approx(-5.0)
     assert r["eigenvalues"] == "conservation-reduced system (1 laws)"
+
+
+def _roadrunner_to_rest(roadrunner, sbml, max_time, tol=1e-8):
+    """PhosKinTime's ``sim.steady.simulate_to_rest``: one CVODE step at a time until ``max |dy/dt| <= tol`` or the
+    model time passes ``max_time``."""
+    rr = roadrunner.RoadRunner(sbml)
+    integ = rr.integrator
+    integ.relative_tolerance, integ.absolute_tolerance, integ.variable_step_size = 1e-8, 1e-10, True
+    t, steps = 0.0, 0
+    while np.abs(rr.getRatesOfChange()).max() > tol:
+        if t >= max_time:
+            return "max_time", t
+        t = float(rr.oneStep(t, min(max_time - t, 1e6 * max(1.0, t)), steps == 0))
+        steps += 1
+    return "converged", t
+
+
+def test_max_simulated_time_against_libroadrunner():
+    roadrunner = pytest.importorskip("roadrunner")
+    # A' = -k A from 1, k = 1e-3: max |dA/dt| = 1e-3 exp(-1e-3 t) <= 1e-8 from t = 1e3 ln 1e5 = 11513
+    sbml = ('<?xml version="1.0" encoding="UTF-8"?>'
+            '<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"><model id="m">'
+            '<listOfCompartments><compartment id="c" size="1" constant="true"/></listOfCompartments>'
+            '<listOfSpecies><species id="A" compartment="c" initialAmount="1" hasOnlySubstanceUnits="true" '
+            'boundaryCondition="false" constant="false"/></listOfSpecies>'
+            '<listOfParameters><parameter id="k" value="0.001" constant="true"/></listOfParameters>'
+            '<listOfReactions><reaction id="r" reversible="false"><listOfReactants>'
+            '<speciesReference species="A" stoichiometry="1" constant="true"/></listOfReactants><kineticLaw>'
+            '<math xmlns="http://www.w3.org/1998/Math/MathML"><apply><times/><ci>k</ci><ci>A</ci></apply></math>'
+            "</kineticLaw></reaction></listOfReactions></model></sbml>")
+    m = phoskintime_core.Model.from_sbml(sbml, state_order=["A"])
+    for max_time, status in ((5e3, "max_time"), (1e4, "max_time"), (1.3e4, "converged"), (1e7, "converged")):
+        ref, ref_time = _roadrunner_to_rest(roadrunner, sbml, max_time)
+        r = m.steady_state(0.0, max_simulated_time=max_time)
+        assert (ref, r["status"]) == (status, status), max_time
+        assert r["accepted"] == (status == "converged") and (r["y"] is None) == (status == "max_time")
+        if status == "max_time":
+            assert r["time_reached"] == max_time and ref_time >= max_time
+            np.testing.assert_allclose(r["max_abs_rate"], 1e-3 * np.exp(-1e-3 * max_time), rtol=1e-4)
+            assert "simulated-time limit" in r["reason"]
+        else:
+            assert 1.15e4 < r["time_reached"] <= max_time
+    plain = m.steady_state(0.0)
+    assert plain["status"] == "converged" and plain["time_reached"] != r["time_reached"]
+    with pytest.raises(phoskintime_core.CoreError):
+        m.steady_state(0.0, max_simulated_time=-1.0)

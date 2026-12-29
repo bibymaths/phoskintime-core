@@ -65,6 +65,9 @@ void register_problem(nb::module_ &module) {
         "optimizer:str?, ptrf_structure:str?, ptrf_secant:u64?, ptrf_tr_solver:str?, ftol:f64?, xtol:f64?, gtol:f64?, "
         "max_nfev:u64?, max_iter:u64?, " +
         sim;
+    const std::string de =
+        ", de_seed:u64?, de_run:u64?, de_popsize:u64?, de_cr:f64?, de_dither:vec?, de_tol:f64?, de_atol:f64?, "
+        "de_max_generations:u64?, de_polish:bool?";
     const std::string only_x = "x:vec, *, " + sim;
     method(cls, "to_scale", "values:vec", "Linear values of the estimated parameters on their scales.");
     method(cls, "from_scale", "x:vec", "x on the parameter scales to linear values.");
@@ -72,9 +75,9 @@ void register_problem(nb::module_ &module) {
     method(cls, "simulate",
            ("x:vec?, *, selections:strs?, times:vec?, experiments:usizes?, " + sim).c_str(),
            "Trajectories at x, one dict per experiment.");
-    method(cls, "fit", ("starts:rows, *, threads:u64=1, " + fit + ", loss:str?, loss_scale:f64?").c_str(),
+    method(cls, "fit", ("starts:rows, *, threads:u64=1, " + fit + ", loss:str?, loss_scale:f64?, max_seconds:f64?" + de).c_str(),
            "A multistart least-squares fit from every row of `starts`, as a dict.");
-    method(cls, "fit_start", ("x0:vec, *, held:usizes=[], " + fit + ", loss:str?, loss_scale:f64?").c_str(),
+    method(cls, "fit_start", ("x0:vec, *, held:usizes=[], " + fit + ", loss:str?, loss_scale:f64?, max_seconds:f64?" + de).c_str(),
            "One fit from x0 with the parameters `held` kept at their x0 values.");
     method(cls, "start_values", "n:u64, *, sampling:str='loguniform_lhs', seed:u64=0",
            "`n` starts of a fit, `(n, n_x)` on the parameter scales.");

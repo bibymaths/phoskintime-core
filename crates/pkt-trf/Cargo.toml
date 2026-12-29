@@ -10,6 +10,8 @@ include = ["src/**", "tests/**", "examples/**", "Cargo.toml", "LICENSE-SciPy"]
 [dependencies]
 faer = { version = "0.24", default-features = false, features = ["std", "linalg"] }
 libm = "0.2"
+# std::time::Instant panics on wasm32-unknown-unknown (as in pkt-fit)
+web-time = "1"
 pkt-linalg = { path = "../pkt-linalg" }
 
 [dev-dependencies]
