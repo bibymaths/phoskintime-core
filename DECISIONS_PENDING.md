@@ -80,6 +80,14 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
     the 1e-20 floor, a few ulp of x; SVD as accurate as faer's against 50-digit values): moved into the test's
     existing **"decided by rounding"** class, compared at the ulp level of x; no other floor changes.
 
+27. (2026-12-29 01:50) B2-4 (rest_report eigenvalues vs PhosKinTime, 19 mechanisms failing): reference = eigenvalues
+    of an **independent exact Jacobian** (sympy/mpmath), PhosKinTime's FD values a cross-check only, bound unchanged;
+    **compare on the reduced space** (conservation zero modes removed from the reference); methylation_chain **not
+    run** (PhosKinTime skips over 1000 states); site_weighted initial assignments: **verify, then compare like for
+    like** (approved behaviour).
+28. (2026-12-29 01:30) Agent cap: workers that only wait on long runs do not count; the cap is on actively working
+    Sonnets.
+
 ## Provisional
 
 - 2026-12-28 `libm` (merge `8dffbd0`): `hypot` was also routed through `libm` and banned by the lint test,
