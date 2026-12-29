@@ -90,8 +90,8 @@ The diff sketches are sketches: not compiled.
   dropped. `t_eval` not ascending: roadrunner.
 - **Stays on roadrunner.** `steady_state`, `rates`, `values`, `rest_report`, every direct `.rr` use, the fit.
   `y0` under `steady_state_all` is still roadrunner's rest state, passed in.
-- **Test.** New `tests/test_core_backend.py`: for each `sim/golden/*.xml`-family system of `tests/small_systems.py`
-  (and one `write_network` system), `simulate` under both backends at rtol = atol = 1e-10, max difference <= 1e-6;
+- **Test.** New `tests/test_core_backend.py`: on small systems of the four model families (`tests/small_systems.py`)
+  and one `write_network` system, `simulate` under both backends at rtol = atol = 1e-10, max difference <= 1e-6;
   with an invented parameter change; refusal cases log and return roadrunner's array bit for bit; with the option unset,
   the arrays are bit for bit today's.
 - **Risk.** `max_steps` counts all step attempts in the core, per output interval in CVODE: a long grid may fail where
