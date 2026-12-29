@@ -1108,3 +1108,6 @@ so 1e-6 would test its differencing error.
      behaviour 2026-12-28) is verified first. If confirmed, the reference is put in the same initial-assignment state
      (assigned constants evaluated from `y`) before comparing, for rates and eigenvalues.
   The first verdict stays on record in `gates/results/b2_steady_first_run.json`.
+- 2026-12-29, **owner decision 38**: a gate whose only not-run cases are SBML Test Suite cases tagged
+  `RandomEventExecution` (stochastic by the SBML specification) is **pass**, those cases listed as not run with their
+  tag; any other not-run case keeps the gate at not run. No tolerance changed.

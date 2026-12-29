@@ -128,6 +128,10 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
     fallback and still the default. Commits only, pushed when the owner says; PhosKinTime's own unit tests and synthetic
     fixtures only; no real-data workflows.
 
+38. (2026-12-29) A gate whose only not-run cases are Test Suite cases tagged **RandomEventExecution** (stochastic by
+    the SBML spec) counts as **pass**, with those cases listed as not run in the same row. Any other not-run case still
+    keeps a gate at not run. Applied to X1 (0 fail, 11 such cases).
+
 ## Provisional
 
 - 2026-12-28 `libm` (merge `8dffbd0`): `hypot` was also routed through `libm` and banned by the lint test,
