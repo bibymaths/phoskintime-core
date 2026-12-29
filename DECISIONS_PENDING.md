@@ -132,6 +132,12 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
     the SBML spec) counts as **pass**, with those cases listed as not run in the same row. Any other not-run case still
     keeps a gate at not run. Applied to X1 (0 fail, 11 such cases).
 
+39. (2026-12-29) **B2 and B4: passed by owner decision.** The measurements stay as recorded. B2: B2-1 to B2-3 pass and
+    B2-4 passes on 24 mechanisms; methylation_chain's eigenvalue check is not run. B4: bands pass, N6 has 0 fails, and N2
+    passes on 24 mechanisms; the kinase_complex reference run (arthur, tmux pktb4/pktb4k) was still going when this was
+    decided, and its result is added when it ends. GATES shows both rows as pass by owner decision, with the measured
+    state beside them.
+
 ## Provisional
 
 - 2026-12-28 `libm` (merge `8dffbd0`): `hypot` was also routed through `libm` and banned by the lint test,
