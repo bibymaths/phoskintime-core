@@ -50,9 +50,9 @@ pub struct Reaction {
     pub stoichiometry: Vec<(String, f64)>,
 }
 
-/// An event, with SBML's attributes: assignments made when the trigger becomes true. The solver supports
-/// time events only (a comparison of `time` with an expression that does not change during a run, alone or in an
-/// `and` with conditions that do not change during a run) and no delays.
+/// An event, with SBML's attributes: assignments made when the trigger becomes true. A time event (a comparison of
+/// `time` with an expression that does not change during a run, alone or in an `and` with such conditions) stops
+/// the integration at its exact time; any other trigger is located during the run. No delays, no priorities.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EventDef {
@@ -60,13 +60,13 @@ pub struct EventDef {
     pub id: String,
     /// Condition; the event fires when it changes from false to true.
     pub trigger: Expr,
-    /// SBML's `persistent` trigger attribute. It matters only with a delay, which the format does not have.
+    /// SBML's `persistent` trigger attribute: without a delay it matters only among events of one instant.
     pub persistent: bool,
     /// SBML's trigger `initialValue`: the value the trigger is taken to have before the start. False lets an
     /// event whose trigger is true at the start fire there.
     pub initial_value: bool,
-    /// SBML's `useValuesFromTriggerTime`. Ignored: the values of every event due at a time are taken from the
-    /// state before any of them fires (SBML's `true`); without delays trigger and execution times are the same.
+    /// SBML's `useValuesFromTriggerTime`: false takes an event's values when it runs, after the earlier events of
+    /// the same instant.
     pub use_values_from_trigger_time: bool,
     /// What the event sets (states, discrete variables or constants).
     pub assignments: Vec<Assign>,

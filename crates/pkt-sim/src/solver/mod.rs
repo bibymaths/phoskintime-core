@@ -25,6 +25,8 @@ mod perlane;
 mod splu;
 mod run;
 mod sdirk;
+mod stevent;
+pub(crate) use stevent::EVENT_TOL;
 mod work;
 
 pub(crate) use work::{splat, Work, WorkPool};
@@ -274,6 +276,22 @@ pub(crate) enum TriggerKind {
     Rising,
     /// true until T (time < T, time <= T): never becomes true again after the start
     Falling,
+    /// any other trigger (a function of the states, of what events assign, or a general function of time): located
+    /// during the run (`stevent`)
+    State,
+}
+
+/// The trigger of a state event, and the event's SBML attributes that only matter for these.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct StateTrigger {
+    /// writes the trigger's value (nonzero: true) to `reg`; with `margin`, also a signed distance to the switch
+    /// (positive on the true side) to `margin_reg`
+    pub(crate) tape: Tape,
+    pub(crate) reg: u32,
+    /// Some when the trigger is one relational comparison
+    pub(crate) margin_reg: Option<u32>,
+    pub(crate) persistent: bool,
+    pub(crate) use_values_at_trigger: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -291,6 +309,8 @@ pub(crate) struct TimeEvent {
     /// the constants the event time reads (its trigger's conditions included): computed once per run, so a timed
     /// change of one of them is refused
     pub(crate) consts: Vec<usize>,
+    /// of a `TriggerKind::State` event (else unused)
+    pub(crate) state: StateTrigger,
 }
 
 /// No tangent register (in `Compiled::tan`).
@@ -511,7 +531,7 @@ impl Compiled {
             tapes.extend([&mut b.inner_val, &mut b.inner_jac, &mut b.post]);
         }
         for e in &mut self.events {
-            tapes.extend([&mut e.time_tape, &mut e.value_tape]);
+            tapes.extend([&mut e.time_tape, &mut e.value_tape, &mut e.state.tape]);
         }
         let r = pkt_kernels::jit::compile(&mut tapes);
         self.jit = Some(r.clone());
@@ -543,7 +563,7 @@ impl Compiled {
             ]);
         }
         for e in &mut self.events {
-            all.extend([&mut e.time_tape, &mut e.value_tape, &mut e.value_jvp]);
+            all.extend([&mut e.time_tape, &mut e.value_tape, &mut e.value_jvp, &mut e.state.tape]);
         }
         // a private temporary (`Tape::with_private`) is one register of one tape: one another tape reads or writes
         // is not private (none is, by construction: a guard)

@@ -123,13 +123,16 @@ fn gated_event_sensitivities() {
 
 #[test]
 fn refusals() {
-    let bad = |t: &str, why: &str| {
-        let e = Compiled::from_json(&model_initial_false(t)).err().unwrap_or_else(|| panic!("accepted {t}"));
-        assert!(format!("{e:?}").contains(why), "{e:?}");
-    };
-    bad(r#"["and",["geq","time",1.0],["lt","time",2.0]]"#, "other than one comparison of time");
-    bad(r#"["and",["gt","A",1.0],["lt","preeq_flag",0.5]]"#, "other than one comparison of time");
-    bad(r#"["and",["geq","time",1.0],["gt","A",0.5]]"#, "depends on states, time or what events assign");
+    // every other form is a state event, located during the run (tests/state_events.rs)
+    for t in [
+        r#"["and",["geq","time",1.0],["lt","time",2.0]]"#,
+        r#"["and",["gt","A",1.0],["lt","preeq_flag",0.5]]"#,
+        r#"["and",["geq","time",1.0],["gt","A",0.5]]"#,
+    ] {
+        assert!(Compiled::from_json(&model_initial_false(t)).unwrap().has_state_events(), "{t}");
+    }
+    let e = Compiled::from_json(&model_initial_false(r#"["eq","A",1.0]"#)).err().expect("accepted an eq trigger");
+    assert!(format!("{e:?}").contains("eq, neq"), "{e:?}");
     // a timed change of a constant the gate (or the time) reads
     let c = model(GATED);
     for n in ["preeq_flag", "t_rna"] {
@@ -165,20 +168,18 @@ fn ev(id: &str, trigger: &str, target: &str, math: &str) -> String {
 
 #[test]
 fn what_varies_cannot_gate_or_time_an_event() {
-    let refused = |r: Result<Compiled, String>| {
-        let e = r.err().expect("accepted");
-        assert!(e.contains("states, time or what events assign"), "{e}");
-    };
+    // such a trigger is not a time event (with an exact stop) but a state event
+    let state = |r: Result<Compiled, String>| assert!(r.unwrap().has_state_events());
     // an assignment of time in the gate, or in the time
-    refused(custom(r#"{"target":"a","math":"time"}"#, "", &ev("e", r#"["and",["geq","time",2.0],["lt","a",1.0]]"#, "R", r#""A""#)));
-    refused(custom(r#"{"target":"a","math":["+","time",1.0]}"#, "", &ev("e", r#"["geq","time","a"]"#, "R", r#""A""#)));
+    state(custom(r#"{"target":"a","math":"time"}"#, "", &ev("e", r#"["and",["geq","time",2.0],["lt","a",1.0]]"#, "R", r#""A""#)));
+    state(custom(r#"{"target":"a","math":["+","time",1.0]}"#, "", &ev("e", r#"["geq","time","a"]"#, "R", r#""A""#)));
     // a variable another event assigns, discrete or constant, directly or through an assignment
     let e1 = ev("e1", r#"["geq","time",1.0]"#, "d", "1.0");
     let e2 = ev("e2", r#"["and",["geq","time",2.0],["lt","d",0.5]]"#, "R", r#""A""#);
-    refused(custom("", r#"{"id":"d","value":0.0}"#, &format!("{e1},{e2}")));
+    state(custom("", r#"{"id":"d","value":0.0}"#, &format!("{e1},{e2}")));
     let e1c = ev("e1", r#"["geq","time",1.0]"#, "flag", "1.0");
     let e2c = ev("e2", r#"["and",["geq","time",2.0],["lt","g",0.5]]"#, "R", r#""A""#);
-    refused(custom(r#"{"target":"g","math":["*",2.0,"flag"]}"#, "", &format!("{e1c},{e2c}")));
+    state(custom(r#"{"target":"g","math":["*",2.0,"flag"]}"#, "", &format!("{e1c},{e2c}")));
     // an assignment of constants only is fine, and a timed change through it is refused
     let c = custom(
         r#"{"target":"g","math":["*",2.0,"flag"]},{"target":"b","math":["*",3.75,"k"]}"#,

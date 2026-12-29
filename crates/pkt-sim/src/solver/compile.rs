@@ -132,6 +132,14 @@ pub(crate) fn topo(items: &[(String, Vec<String>)]) -> Result<Vec<usize>, String
     Ok(order)
 }
 
+/// Whether `e` holds an `eq` or `neq`: a state trigger with one is refused, a run cannot locate its instant.
+fn has_equality(e: &Expr) -> bool {
+    match e {
+        Expr::Op(op, args) => matches!(op, Op::Eq | Op::Neq) || args.iter().any(has_equality),
+        _ => false,
+    }
+}
+
 /// Is `e` free of `time` and of every name in `banned`?
 pub(crate) fn free_of(e: &Expr, banned: &HashSet<&str>) -> bool {
     reads(e).iter().all(|s| s != "time" && !banned.contains(s.as_str()))
@@ -563,70 +571,91 @@ impl Compiled {
         let mut ev_reads: Vec<Vec<String>> = Vec::new();
         for ev in &model.events {
             check(&ev.trigger, &format!("event {}", ev.id))?;
-            // and(a comparison of time, conditions of constants): the conditions do not change during a run (timed
-            // changes of the constants they read are refused), so they gate the event time: T where they hold, and
-            // a time never reached where they do not (+inf rising, -inf falling)
-            let (time_cmp, gate) = match &ev.trigger {
-                Expr::Op(Op::And, args) if args.len() >= 2 => {
-                    let is_time = |a: &Expr| matches!(a, Expr::Op(Op::Geq | Op::Gt | Op::Lt | Op::Leq, x) if x.len() == 2 && x.iter().any(|y| matches!(y, Expr::Sym(s) if s == "time")));
-                    let k: Vec<usize> = (0..args.len()).filter(|&i| is_time(&args[i])).collect();
-                    if k.len() != 1 {
-                        return Err(CoreError::unsupported(
-                            "event trigger 'and' with other than one comparison of time",
-                            &ev.id,
-                        ));
+            // a time event: a comparison of time with an expression that does not change during a run, alone or in
+            // an `and` with conditions that do not either; the conditions gate the event time: T where they hold,
+            // and a time never reached where they do not (+inf rising, -inf falling). Every other trigger is a
+            // state event, located during the run (`stevent`)
+            let time_form = || -> Option<(TriggerKind, Expr, Option<Expr>)> {
+                let (time_cmp, gate) = match &ev.trigger {
+                    Expr::Op(Op::And, args) if args.len() >= 2 => {
+                        let is_time = |a: &Expr| matches!(a, Expr::Op(Op::Geq | Op::Gt | Op::Lt | Op::Leq, x) if x.len() == 2 && x.iter().any(|y| matches!(y, Expr::Sym(s) if s == "time")));
+                        let k: Vec<usize> = (0..args.len()).filter(|&i| is_time(&args[i])).collect();
+                        if k.len() != 1 {
+                            return None;
+                        }
+                        let rest: Vec<Expr> = (0..args.len()).filter(|&i| i != k[0]).map(|i| args[i].clone()).collect();
+                        let g = if rest.len() == 1 { rest[0].clone() } else { Expr::Op(Op::And, rest) };
+                        if !free_of(&g, &banned) {
+                            return None;
+                        }
+                        (&args[k[0]], Some(g))
                     }
-                    let rest: Vec<Expr> = (0..args.len()).filter(|&i| i != k[0]).map(|i| args[i].clone()).collect();
-                    let g = if rest.len() == 1 { rest[0].clone() } else { Expr::Op(Op::And, rest) };
-                    if !free_of(&g, &banned) {
-                        return Err(CoreError::unsupported(
-                            "event trigger condition (besides its time comparison) that depends on states, time or what events assign",
-                            &ev.id,
-                        ));
-                    }
-                    (&args[k[0]], Some(g))
-                }
-                t => (t, None),
-            };
-            let (kind, texpr) = match time_cmp {
-                Expr::Op(op @ (Op::Geq | Op::Gt | Op::Lt | Op::Leq), args) if args.len() == 2 => {
-                    let (l, r) = (&args[0], &args[1]);
-                    let lt = matches!(l, Expr::Sym(s) if s == "time");
-                    let rt = matches!(r, Expr::Sym(s) if s == "time");
-                    match (lt, rt, op) {
-                        (true, false, Op::Geq | Op::Gt) => (TriggerKind::Rising, r.clone()),
-                        (true, false, Op::Lt | Op::Leq) => (TriggerKind::Falling, r.clone()),
-                        (false, true, Op::Leq | Op::Lt) => (TriggerKind::Rising, l.clone()),
-                        (false, true, Op::Geq | Op::Gt) => (TriggerKind::Falling, l.clone()),
-                        _ => {
-                            return Err(CoreError::unsupported(
-                                "event trigger other than a comparison of time with a constant expression",
-                                &ev.id,
-                            ))
+                    t => (t, None),
+                };
+                let (kind, texpr) = match time_cmp {
+                    Expr::Op(op @ (Op::Geq | Op::Gt | Op::Lt | Op::Leq), args) if args.len() == 2 => {
+                        let (l, r) = (&args[0], &args[1]);
+                        let lt = matches!(l, Expr::Sym(s) if s == "time");
+                        let rt = matches!(r, Expr::Sym(s) if s == "time");
+                        match (lt, rt, op) {
+                            (true, false, Op::Geq | Op::Gt) => (TriggerKind::Rising, r.clone()),
+                            (true, false, Op::Lt | Op::Leq) => (TriggerKind::Falling, r.clone()),
+                            (false, true, Op::Leq | Op::Lt) => (TriggerKind::Rising, l.clone()),
+                            (false, true, Op::Geq | Op::Gt) => (TriggerKind::Falling, l.clone()),
+                            _ => return None,
                         }
                     }
+                    _ => return None,
+                };
+                if !free_of(&texpr, &banned) {
+                    return None;
                 }
-                _ => {
-                    return Err(CoreError::unsupported(
-                        "event trigger other than a comparison of time with a constant expression",
-                        &ev.id,
-                    ))
-                }
+                Some((kind, texpr, gate))
             };
-            if !free_of(&texpr, &banned) {
-                return Err(CoreError::unsupported("event trigger time that depends on states, time or what events assign", &ev.id));
-            }
-            let texpr = match gate {
-                None => texpr,
-                Some(g) => {
-                    let never = if kind == TriggerKind::Rising { f64::INFINITY } else { f64::NEG_INFINITY };
-                    Expr::Op(Op::Piecewise, vec![texpr, g, Expr::Num(never)])
+            let (kind, texpr, state) = match time_form() {
+                Some((kind, texpr, gate)) => {
+                    let texpr = match gate {
+                        None => texpr,
+                        Some(g) => {
+                            let never = if kind == TriggerKind::Rising { f64::INFINITY } else { f64::NEG_INFINITY };
+                            Expr::Op(Op::Piecewise, vec![texpr, g, Expr::Num(never)])
+                        }
+                    };
+                    (kind, texpr, StateTrigger { use_values_at_trigger: ev.use_values_from_trigger_time, persistent: ev.persistent, ..Default::default() })
+                }
+                None => {
+                    if has_equality(&ev.trigger) {
+                        return Err(CoreError::unsupported(
+                            "event trigger with an equality or inequality (eq, neq), which a run cannot locate",
+                            &ev.id,
+                        ));
+                    }
+                    let mut b = Builder::new(&mut regs);
+                    let v = b.expr(&ev.trigger, &ev.id)?;
+                    let reg = b.regs.alloc();
+                    b.store(reg, v);
+                    let margin_reg = match &ev.trigger {
+                        Expr::Op(op @ (Op::Geq | Op::Gt | Op::Lt | Op::Leq), args) if args.len() == 2 => {
+                            let (hi, lo) = if matches!(op, Op::Geq | Op::Gt) { (0, 1) } else { (1, 0) };
+                            let m = Expr::Op(Op::Sub, vec![args[hi].clone(), args[lo].clone()]);
+                            let v = b.expr(&m, &ev.id)?;
+                            let r = b.regs.alloc();
+                            b.store(r, v);
+                            Some(r)
+                        }
+                        _ => None,
+                    };
+                    let st = StateTrigger {
+                        tape: b.finish().into(),
+                        reg,
+                        margin_reg,
+                        persistent: ev.persistent,
+                        use_values_at_trigger: ev.use_values_from_trigger_time,
+                    };
+                    (TriggerKind::State, Expr::Num(f64::INFINITY), st)
                 }
             };
             ev_reads.push(reads(&texpr));
-            if !ev.use_values_from_trigger_time {
-                // without a delay the trigger time and the execution time are the same: no difference
-            }
             let mut b = Builder::new(&mut regs);
             let tr = b.expr(&texpr, &ev.id)?;
             let time_reg = b.regs.alloc();
@@ -657,6 +686,7 @@ impl Compiled {
                 assign,
                 value_jvp: Tape::default(),
                 consts: vec![],
+                state,
             });
         }
 

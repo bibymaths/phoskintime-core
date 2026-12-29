@@ -17,6 +17,7 @@ use pkt_model::error::CoreError;
 use pkt_kernels::lanes;
 use crate::rk::{Controller, Method};
 use crate::solver::{Compiled, SimOptions, SimResult, SparseBlock, Work};
+use crate::solver::EVENT_TOL;
 
 /// SciPy radau.py
 const C: [f64; 3] = [0.15505102572168222, 0.6449489742783178, 1.0];
@@ -191,6 +192,8 @@ pub(crate) struct Ctx<'a, const W: usize> {
     pub changes: &'a [(f64, Vec<(usize, [f64; W])>)],
     pub ev_time: &'a [[f64; W]],
     pub fired: &'a mut [[bool; W]],
+    /// the state events' truths (empty without state events; BDF only)
+    pub prev_truth: &'a mut [bool],
     pub next_out: usize,
     pub h0: f64,
     pub next_change: usize,
@@ -805,7 +808,13 @@ impl Compiled {
                     jac_current = false;
                 }
             }
-            if self.hard_stop_at(w, ctx, stop) {
+            let changed = if self.has_state_events() {
+                let c = self.state_stop(w, stop, ctx.changes, &mut ctx.next_change, ctx.ev_time, ctx.fired, ctx.prev_truth)?;
+                c
+            } else {
+                self.hard_stop_at(w, ctx, stop)
+            };
+            if changed {
                 eval_jac(self, w, &mut rb);
                 jac_current = true;
                 lu_h = f64::NAN;
@@ -882,6 +891,27 @@ pub(crate) fn change_d<const W: usize>(d: &mut [Vec<[f64; W]>], order: usize, fa
             d[j][x] = acc;
         }
     }
+}
+
+/// The BDF interpolant's states at `to` (differences `d`, step `h` ending at `t`).
+fn interp_at<const W: usize>(d: &[Vec<[f64; W]>], order: usize, h: f64, t: f64, to: f64, ns: usize) -> Vec<[f64; W]> {
+    let mut p = vec![0.0f64; order];
+    let mut acc = 1.0;
+    for j in 0..order {
+        acc *= (to - (t - h * j as f64)) / (h * (1 + j) as f64);
+        p[j] = acc;
+    }
+    (0..ns)
+        .map(|i| {
+            let mut y = d[0][i];
+            for j in 0..order {
+                for q in 0..W {
+                    y[q] += d[j + 1][i][q] * p[j];
+                }
+            }
+            y
+        })
+        .collect()
 }
 
 impl Compiled {
@@ -1149,6 +1179,31 @@ impl Compiled {
                     rescale(&mut d, order, fac, res, o);
                     n_equal = 0;
                 }
+                // state events: the switch located on the interpolant; the step then ends there
+                let mut event = false;
+                if self.has_state_events() {
+                    let span = t - t_old;
+                    let y_end = w.y.clone();
+                    let interp = |x: f64| if x == 1.0 { y_end.clone() } else { interp_at(&d, order, h_abs, t, t_old + x * span, ns) };
+                    let mut exact = |_: &mut Work<W>, x: f64| -> Result<Vec<[f64; W]>, CoreError> { Ok(interp(x)) };
+                    let found = self.find_state_event(w, t_old, span, ctx.prev_truth, &interp, &mut exact)?;
+                    let mut y_new = y_end.clone();
+                    if let Some((theta, y, before)) = found {
+                        event = true;
+                        if theta < 1.0 {
+                            let mut to = (t_old + theta * span).max(t_old.next_up());
+                            y_new = y;
+                            if stop - to <= EVENT_TOL * t_old.abs().max(1.0) {
+                                to = stop;
+                                y_new = interp_at(&d, order, h_abs, t, stop, ns);
+                            }
+                            t = to;
+                        }
+                        ctx.prev_truth.copy_from_slice(&before);
+                    }
+                    w.y.copy_from_slice(&y_new);
+                    self.eval_at(w, t, &y_new);
+                }
                 // outputs inside (t_old, t]: the interpolant; at t itself: the registers
                 while ctx.next_out < ctx.times.len() && ctx.times[ctx.next_out] < t && ctx.times[ctx.next_out] > t_old {
                     let to = ctx.times[ctx.next_out];
@@ -1178,6 +1233,15 @@ impl Compiled {
                     ctx.next_out += 1;
                 }
                 if t < stop {
+                    if event && self.cascade(w, t, ctx.prev_truth, &[])? {
+                        w.have.iter_mut().for_each(|v| *v = false);
+                    }
+                    if event {
+                        // the history belongs to the solution before the switch
+                        order = 1;
+                        n_equal = 0;
+                        init(self, w, &mut d, h_abs);
+                    }
                     while ctx.next_out < ctx.times.len() && ctx.times[ctx.next_out] == t {
                         self.record_now(w, ctx, res);
                         log_op(res, o, MsOp::At { t }, &w.y);
@@ -1186,7 +1250,13 @@ impl Compiled {
                 }
             }
             log_op(res, o, MsOp::Stop { t: stop }, &w.y);
-            if self.hard_stop_at(w, ctx, stop) {
+            let changed = if self.has_state_events() {
+                let c = self.state_stop(w, stop, ctx.changes, &mut ctx.next_change, ctx.ev_time, ctx.fired, ctx.prev_truth)?;
+                c
+            } else {
+                self.hard_stop_at(w, ctx, stop)
+            };
+            if changed {
                 order = 1;
                 n_equal = 0;
                 init(self, w, &mut d, h_abs);
