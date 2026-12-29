@@ -1,5 +1,6 @@
 // Argument and result conversion. The array checks are those of crates/pkt-py/src/common.rs (`real_array`): nanobind's
 // implicit ndarray conversion would accept complex values as real ones.
+#include <atomic>
 #include <cstring>
 #include <iterator>
 #include <string_view>
@@ -181,8 +182,19 @@ struct Numpy {
         empty = np.attr("empty");
     }
 
+    // Not a function-local `static`: the lookup releases the GIL (numpy.ma is imported lazily), and a second thread
+    // would then block on the static's guard while holding the GIL, deadlocking both. Threads that race look up
+    // twice, one result is kept (all of it with the GIL held).
     static const Numpy &get() {
-        static const Numpy *np = new Numpy();
+        static std::atomic<const Numpy *> cache{nullptr};
+        const Numpy *np = cache.load(std::memory_order_acquire);
+        if (!np) {
+            const Numpy *fresh = new Numpy();
+            if (cache.compare_exchange_strong(np, fresh, std::memory_order_acq_rel))
+                np = fresh;
+            else
+                delete fresh;
+        }
         return *np;
     }
 };
@@ -512,8 +524,11 @@ std::vector<std::string> split(const std::string &s) {
 }  // namespace
 
 const Signature *signature(const char *name, const char *spec) {
-    // never freed: the defaults are Python objects, which must not be released after the interpreter
+    // never freed: the defaults are Python objects, which must not be released after the interpreter. Kept in one
+    // list (itself never destroyed), so a leak checker sees them as held rather than lost
+    static auto *const kept = new std::vector<Signature *>;
     auto *sig = new Signature{name, {}, 0};
+    kept->push_back(sig);
     bool keyword_only = false;
     for (const std::string &entry : split(spec)) {
         if (entry == "*") {

@@ -4,7 +4,8 @@
 #
 #   CARGO_TARGET_DIR=<dir> pip wheel --no-deps bindings/nanobind -w <out>     # cargo and a C++17 compiler needed
 #
-# No sdist: the build needs the Rust workspace two levels up (to settle at the switch).
+# The sdist needs the Rust workspace two levels up: tools/nanobind_sdist.py stages and makes it;
+# tools/nanobind_manylinux.sh builds the manylinux wheel from it.
 [build-system]
 requires = ["scikit-build-core>=0.10", "nanobind>=2.4"]
 build-backend = "scikit_build_core.build"
