@@ -517,32 +517,8 @@ pub struct Compiled {
 }
 
 impl Compiled {
-    /// Compile the tapes that run on one lane in a simulation and in the broadcast sensitivities' primal work (the
-    /// start, constant, time, all-assignment and flux tapes, the rest iteration's, every block's value, Jacobian and
-    /// post tapes, every event's time and value tapes) to native code with the JIT ([`pkt_kernels::jit`]; the same
-    /// bits as the interpreter). [`Compiled::new`] does this when [`pkt_kernels::jit::enabled`]; calling it again
-    /// recompiles. Every tape (the tangent and adjoint tapes, and the primal ones of runs on several lanes) also gets
-    /// AVX2 code for 8 and 16 lanes ([`pkt_kernels::jit::compile_wide`], the same bits as the AVX2 interpreter;
-    /// reported by [`Compiled::jit_wide_stats`], not by the result here). Errors: the JIT is not built in, or a
-    /// compile error (then no tape has one-lane code).
-    pub fn jit_compile(&mut self) -> Result<pkt_kernels::jit::Stats, String> {
-        let mut tapes: Vec<&mut Tape> = vec![
-            &mut self.init_tape,
-            &mut self.const_tape,
-            &mut self.time_tape,
-            &mut self.all_tape,
-            &mut self.eval_tape,
-            &mut self.flux_tape,
-            &mut self.rest_ia_tape,
-        ];
-        for b in &mut self.blocks {
-            tapes.extend([&mut b.inner_val, &mut b.inner_jac, &mut b.post]);
-        }
-        for e in &mut self.events {
-            tapes.extend([&mut e.time_tape, &mut e.value_tape, &mut e.state.tape]);
-        }
-        let r = pkt_kernels::jit::compile(&mut tapes);
-        self.jit = Some(r.clone());
+    /// Every tape that runs on the register file and can have wide code.
+    fn wide_tapes(&mut self) -> Vec<&mut Tape> {
         let mut all: Vec<&mut Tape> = vec![
             &mut self.init_tape,
             &mut self.const_tape,
@@ -573,11 +549,18 @@ impl Compiled {
         for e in &mut self.events {
             all.extend([&mut e.time_tape, &mut e.value_tape, &mut e.value_jvp, &mut e.state.tape]);
         }
-        // a private temporary (`Tape::with_private`) is written and read inside its tape; it is live after the tape
-        // only if another tape reads it before writing it (the tangent tapes read the primal values so; the adjoint
-        // tapes recompute them, writing each before reading it): every other one the wide code need not store
+        all
+    }
+
+    /// Narrow every tape's private temporaries ([`Tape::with_private`]) to those no other tape reads before writing
+    /// them (the tangent tapes read the block tapes' primal values so; the adjoint tapes recompute them, writing each
+    /// before reading it). The others the wide code need not store, and the per-lane step control need not restore.
+    /// The delay tapes (interpreted) count as readers. [`Compiled::new`] runs this on every build.
+    pub(crate) fn retain_live_private(&mut self) {
         let mut live: HashSet<u32> = HashSet::new();
-        for t in all.iter() {
+        let delays: Vec<Tape> = self.delays.iter().flat_map(|d| [d.x.clone(), d.d.clone()]).collect();
+        let mut all = self.wide_tapes();
+        for t in all.iter().map(|t| &**t).chain(&delays) {
             let mut written: HashSet<u32> = HashSet::new();
             for i in t.iter() {
                 live.extend([i.a, i.b, i.c].into_iter().filter(|r| !written.contains(r)));
@@ -587,6 +570,35 @@ impl Compiled {
         for t in all.iter_mut() {
             t.retain_private(|r| !live.contains(&r));
         }
+    }
+
+    /// Compile the tapes that run on one lane in a simulation and in the broadcast sensitivities' primal work (the
+    /// start, constant, time, all-assignment and flux tapes, the rest iteration's, every block's value, Jacobian and
+    /// post tapes, every event's time and value tapes) to native code with the JIT ([`pkt_kernels::jit`]; the same
+    /// bits as the interpreter). [`Compiled::new`] does this when [`pkt_kernels::jit::enabled`]; calling it again
+    /// recompiles. Every tape (the tangent and adjoint tapes, and the primal ones of runs on several lanes) also gets
+    /// AVX2 code for 8 and 16 lanes ([`pkt_kernels::jit::compile_wide`], the same bits as the AVX2 interpreter;
+    /// reported by [`Compiled::jit_wide_stats`], not by the result here). Errors: the JIT is not built in, or a
+    /// compile error (then no tape has one-lane code).
+    pub fn jit_compile(&mut self) -> Result<pkt_kernels::jit::Stats, String> {
+        let mut tapes: Vec<&mut Tape> = vec![
+            &mut self.init_tape,
+            &mut self.const_tape,
+            &mut self.time_tape,
+            &mut self.all_tape,
+            &mut self.eval_tape,
+            &mut self.flux_tape,
+            &mut self.rest_ia_tape,
+        ];
+        for b in &mut self.blocks {
+            tapes.extend([&mut b.inner_val, &mut b.inner_jac, &mut b.post]);
+        }
+        for e in &mut self.events {
+            tapes.extend([&mut e.time_tape, &mut e.value_tape, &mut e.state.tape]);
+        }
+        let r = pkt_kernels::jit::compile(&mut tapes);
+        self.jit = Some(r.clone());
+        let mut all = self.wide_tapes();
         self.jit_wide = Some(pkt_kernels::jit::compile_wide(&mut all));
         r
     }

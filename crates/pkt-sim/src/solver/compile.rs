@@ -1210,6 +1210,7 @@ impl Compiled {
         };
         c.tangent_reads = c.tangent_reads();
         (c.tangent_reads_stage, c.stage_tan_not_copied) = c.tangent_reads_stage();
+        c.retain_live_private();
         if pkt_kernels::jit::enabled() {
             // a failure leaves every tape to the interpreter (the reference); it is reported by `jit_stats`
             let _ = c.jit_compile();
