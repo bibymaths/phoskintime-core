@@ -899,3 +899,143 @@ problem's nominal parameters.
     and the JavaScript host, with progress and cancel: on one small G3 data set (never in git) the fitted
     parameters, costs, statuses and iteration and evaluation counts of every start are bit for bit those of the
     native portable build. A difference is reported with its cause; it is not a pass.
+- 2026-12-28, B3 check N, **owner 2026-12-28** (decision 8; a reference protocol change only, written before the
+  rerun): the sbmlsim `Scan` reference of B3 N runs at **rtol 1e-12** / atol 1e-12 (was rtol 1e-10). The core's scans
+  stay at rtol 1e-10 / atol 1e-12, and the rule `max_t |core - ref| <= 1e-6 max_t |ref| + 1e-12` is unchanged. The run
+  against the 1e-10 reference (24 of 25) stays on record.
+
+## B8 global sensitivity (fixed before measuring)
+
+**Owner approval 2026-12-28** (decision 9, all): the tolerances below; PhosKinTime's `local_optimization=True` without `optimal_trajectories` optimises nothing, the core matches by default and optimises only with `candidates=`; a failed sample gives NaN and PhosKinTime's call site checks `failed` and keeps aborting; each mechanism is capped at its first 8 varying constants. Moved here from `docs/B8_ACCEPTANCE_PROPOSAL.md` before the full gate was run.
+
+### What PhosKinTime does today (v0.7.4, read only)
+
+- `uncertainty/sensitivity.py`: Morris only. `SALib.sample.morris.sample(N, num_levels, local_optimization=True,
+  seed)`, one simulation per point, `_compute_scalar_metric` of the pooled fold changes, `SALib.analyze.morris`
+  (95 %). `local_optimization=True` has **no effect** there: SALib optimises only when `optimal_trajectories` is
+  given, and PhosKinTime does not give it.
+- `sim/sensitivity.py`: sbmlsim designs (`morris`, `sobol`, `fast`, `lhs`, `random`, `local`, `population`) and
+  indices (`morris`, `sobol`, `fast`, `local`); the estimators are SALib's. `analysis/temporal_sensitivity.py`:
+  sbmlsim Sobol, per time point.
+
+Reference: SALib (and, for `local`, sbmlsim) of `.ref-env-074`. SALib is a test reference only, not a dependency.
+
+### Noise and random streams
+
+The core's random streams are not numpy's or sbmlsim's, so nothing drawn from a seed is compared across the two.
+Every comparison is on the same numbers: the gate passes designs, outputs, FAST phases and bootstrap resample indices
+(made with numpy, in the reference's own order of draws) into the core. So no Monte-Carlo error enters a comparison.
+Seeded bootstrap intervals of the core are not compared with seeded SALib intervals.
+
+### Checks
+
+- **E1 reproducibility**: every design (`morris_sample` with and without selection, `saltelli`, `fast`, `lhs`,
+  `random`) at a fixed seed gives the same bits twice and in a second process; every estimator at a fixed seed
+  likewise.
+- **E2 lanes and threads**: the design evaluated by `Model.scan` (per-lane step control) for lanes 1/2/4/8 × threads
+  1/2/4/8 gives the same bits in outputs, metric and indices.
+- **N1 estimators** (identical design, outputs and resamples; outputs: the core's): Morris `mu`, `mu_star`, `sigma`,
+  `mu_star_conf`; Sobol `S1`, `ST`, `S2` and their intervals; FAST `S1`, `ST` and intervals, against SALib, element
+  by element: `|core - ref| <= 1e-6 max|ref| + 1e-12` (max over the parameters of that element). NaN at the same
+  places. `local` `raw` / `normalized` against sbmlsim's formulas (`(y+ - y-) / (2 delta p)`,
+  `(y+ - y-) / (2 delta y_ref)`, recomputed by the gate): the same rule. An element with a failed point, or whose
+  values vary by less than 1e-6 relative over the design (indices of solver noise), is counted, not compared.
+- **N2 designs** (where no random stream is involved, or it is passed in): unscrambled `saltelli` bit for bit equal to
+  `SALib.sample.sobol.sample(scramble=False)`; `fast` with SALib's phases within 1e-12 absolute; `morris_select` on a
+  candidate set the same trajectories as SALib's local optimisation, or (ties on the grid) a set whose summed distance
+  is within 1e-6 relative of it. Morris trajectories of the core: every step moves exactly one parameter (or group) by
+  Δ on the grid.
+- **N3 scan outputs** on the design's points against sbmlsim `Scan` on the same points at PhosKinTime's
+  `sim.run.TOLERANCES`: per sample and selection `max_t |core - ref| <= 1e-6 max_t |ref| + 1e-12`; failure on one side
+  only is a fail.
+- **N4 metric**: `gsa.scalar_metric` equals `_compute_scalar_metric` (all seven metrics, with and without fold change,
+  non-finite values dropped): 1e-12 relative.
+- **N5 indices end to end**: the same estimator on the metric of the core's and of the reference's outputs. Morris:
+  `|Δ mu_star| <= 2 max_s |Δ y_s| / Δ + 1e-12` (the propagated output difference; `Δ y_s` measured). Sobol and FAST:
+  `|Δ S1|, |Δ ST| <= 1e-4` absolute. An element whose reference metric varies by less than 1e-6 relative over the
+  design is not compared and is counted (indices of solver noise).
+
+### Cases
+
+The G1 default-start jobs (`runs/g1_12_def/<mechanism>/job.json`), read in place. Parameters: the constants whose
+value differs between a job's 101 sets (the first 8 in model order, fixed now for run time and stated in the result);
+box: each column's [min, max] over those sets, log-uniform when min > 0, else uniform. Outputs: the job's state
+selections on its times. Morris: 10 trajectories, 4 levels. Sobol: base sample 64, second order. FAST: 65 points per
+parameter, M = 4. Seed 20261228; 100 resamples; level 0.95. A mechanism with no varying constant is `not run`.
+
+Script `gates/b8_gsa.py`, result `gates/results/b8_gsa.json` (ids, counts, worst fractions of a bound; no paths,
+parameter names or values). Command: `.ref-env-074/bin/python -I gates/b8_gsa.py --g1 runs/g1_12_def`.
+
+### Not in this proposal
+
+- Speed: no timing claim.
+- Sobol-sequence scrambling, LHS, random draws: distributional properties are unit tests, not gate checks.
+- Statistical accuracy of the indices (analytic Ishigami / linear functions): unit tests.
+
+## B2 steady state (fixed before measuring)
+
+**Owner approval 2026-12-28** (decision 10, all): the checks and tolerances below, and the four behaviours: `max_time` limits the search's pseudo-time; a converged but refused state is `converged` with `accepted = False`; `rest_report` evaluates initial assignments from `y`; `wall_time` is refused on wasm32, and past it the stability check is skipped (`stability_checked = False`). Moved here from `docs/B2_ACCEPTANCE_PROPOSAL.md` before the gate was run.
+
+### Delivered
+
+- Rust: `Compiled::steady_state_at` (rest state from a guess, with limits) and `Compiled::rest_report`.
+- Python: `Model.steady_state(t0, guess=None, *, constants=None, tol=1e-8, max_time=None, wall_time=None, cancel=None)`
+  and `Model.rest_report(t, y, *, constants=None)`.
+- Method: the existing rest search (pseudo-transient continuation, ROS2 fallback, `rest_settle` "newton"), unchanged.
+  With no limit and no cancel the states are those of the model's steady-state start, bit for bit.
+- Limits, tested between iterations (the call stops within one iteration of a limit):
+  - `max_time`: on the accepted **pseudo-time** of the search (the sum of its accepted steps), not a simulated time.
+    PhosKinTime's limit is on simulated minutes; the two do not correspond one to one.
+  - `wall_time`: seconds, one budget for the search and the stability check (past it the check is skipped and
+    reported, as PhosKinTime does).
+  - `cancel`: raises `Cancelled`; no result.
+- `status`: `converged` (every rate within its bound), `max_time`, `wall_time`, `failed`. `accepted` is separate:
+  converged, no state below `-tol`, and every checked eigenvalue negative. `y` is None unless accepted.
+- The acceptance's rounding floor is reported (`rounding_floor`).
+- `rest_report`: `max_abs_rate`, `min_state`, `max_real_eigenvalue` (conservation-reduced; None where skipped),
+  `eigenvalues` (which system, or why skipped). Initial assignments that set constants are evaluated from `y`, as the
+  rest search's acceptance does.
+
+### Checks
+
+Reference: PhosKinTime v0.7.4 (read-only) with libroadrunner, in `.ref-env-074`. sbmlsim has no part in
+PhosKinTime's steady state.
+
+| Check | Cases | Pass |
+|---|---|---|
+| B2-1 G1 `steady_state_all` | as `ACCEPTANCE.md` (25 mechanisms, start + 100 draws, `simulation+newton`) | unchanged: `max_t \|core - ref\| <= 1e-6 max_t \|ref\| + 1e-10` |
+| B2-2 one-point rest states | the same mechanisms and draws: `Model.steady_state` from PhosKinTime's data-built state against PhosKinTime's rest state | same rule, per state; reference draws without an accepted rest state excluded and counted |
+| B2-3 status mapping | invented closed-form models: relaxing; slow with `max_time` far below the relaxation; `wall_time` far below the solve; no rest state; unstable rest state | status and `accepted` as expected, exactly; `max_time` / `wall_time` also the status PhosKinTime gives on the same model |
+| B2-4 `rest_report` | the gate mechanisms at the data-built state and at the reference's rest state | `max_abs_rate`, `min_state`: `\|core - ref\| <= 1e-6 \|ref\| + 1e-10`; `max_real_eigenvalue`: `\|core - ref\| <= 1e-5 \|ref\| + 1e-10` |
+
+The eigenvalue tolerance is the Jacobian rule's 1e-5: PhosKinTime's Jacobian is a central difference of step 1e-6,
+so 1e-6 would test its differencing error.
+
+- 2026-12-28, B8 N5, **owner 2026-12-28, rule change** (made after the first run had shown a fail; relayed by the
+  coordinator, written before re-judging): an output whose spread (max - min) of the reference's value over the design
+  is within G1's agreement bound, `1e-6 max|ref of that output over its whole trajectory, all design points| + 1e-10`,
+  is not compared (its indices are noise; for the two norm outputs the output itself is that maximum's scope), and is
+  listed in the result file. The earlier exclusion (varies by less than 1e-6 relative) stays; no bound changes. Shown
+  by: drug_inhibitor, one last-time value decayed to 4.6e-9 of its peak, whose spread 1.4e-11 equals the
+  core-reference difference (Sobol S1 -0.26 vs 0.71), N3 passing on the same points. The first verdict stays on record.
+- 2026-12-28, B8 N3 reference, **owner 2026-12-28** (a reference protocol change only, made after the first run had
+  shown a fail, relayed by the coordinator, written before the rerun): the sbmlsim `Scan` reference of B8 N3 (and the
+  same reference outputs in N5) runs at **rtol 1e-12 / atol 1e-14** (was `sim.run.TOLERANCES`, 1e-10 / 1e-12). The
+  core and the bounds are unchanged. N3 is rerun on two_site_groups only (1 Morris point 3.45x and 1 FAST point 2.9x the
+  bound at the old reference; the first verdict stays on record); the mechanisms that passed keep their records, made at
+  the old reference.
+  Superseded the same day, before the gate was recorded: N3 and N5 were rerun on all 25 mechanisms at rtol 1e-12 /
+  atol 1e-14, so the record carries one reference setting. First verdicts: `gates/results/b8_gsa_first_run.json`.
+
+- 2026-12-29, B2-4, **owner 2026-12-29, reference change** (made after the first run had shown a fail; relayed by the
+  coordinator, written before re-judging). The core's output and every bound are unchanged.
+  1. `max_real_eigenvalue` reference: the eigenvalues of an exact Jacobian computed independently of the core
+     (`sympy` differentiation of the exported SBML's equations, `mpmath` evaluation and eigenvalues). PhosKinTime's
+     central-difference values are kept as a cross-check only.
+  2. Reduced space: the known conservation zero modes (left null space of the SBML stoichiometry) are removed from
+     the reference too.
+  3. methylation_chain's eigenvalue is **not run** (the reference skips more than 1000 states).
+  4. The suspected cause on site_weighted_activity (`rest_report` evaluates initial assignments from `y`, approved
+     behaviour 2026-12-28) is verified first. If confirmed, the reference is put in the same initial-assignment state
+     (assigned constants evaluated from `y`) before comparing, for rates and eigenvalues.
+  The first verdict stays on record in `gates/results/b2_steady_first_run.json`.

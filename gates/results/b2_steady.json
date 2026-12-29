@@ -1,0 +1,1400 @@
+{
+ "status": "not run",
+ "gate": "B2 steady state",
+ "protocol": "ACCEPTANCE.md, B2 steady state",
+ "tolerance": {
+  "rel": 1e-06,
+  "abs": 1e-10,
+  "rel_eigenvalue": 1e-05
+ },
+ "b2_1": {
+  "result_file": "gates/results/g1_random_steady_floor_shared.json",
+  "core_binary_sha256": "e48d13d4d08c17fd2b672b262a3d249cc133f93562eedb73c65048ccae68689e",
+  "status": "pass",
+  "mechanisms": 25,
+  "passed": 25
+ },
+ "b2_2": {
+  "status": "pass",
+  "draws_compared": 2336,
+  "within": 2336,
+  "excluded": 189,
+  "worst_fraction": 0.009926498673532442,
+  "failing_mechanisms": []
+ },
+ "b2_3": {
+  "cases": {
+   "relaxing": {
+    "expected": [
+     "converged",
+     true
+    ],
+    "core": [
+     "converged",
+     true
+    ],
+    "pass": true
+   },
+   "slow_max_time": {
+    "expected": [
+     "max_time",
+     false
+    ],
+    "core": [
+     "max_time",
+     false
+    ],
+    "pass": true,
+    "phoskintime_status": "max_time"
+   },
+   "wall_time": {
+    "expected": [
+     "wall_time",
+     false
+    ],
+    "core": [
+     "wall_time",
+     false
+    ],
+    "pass": true,
+    "phoskintime_status": "wall_time"
+   },
+   "no_rest_state": {
+    "expected": [
+     "failed",
+     false
+    ],
+    "core": [
+     "failed",
+     false
+    ],
+    "pass": true
+   },
+   "unstable": {
+    "expected": [
+     "converged",
+     false
+    ],
+    "core": [
+     "converged",
+     false
+    ],
+    "pass": true
+   }
+  },
+  "pass": true
+ },
+ "b2_4": {
+  "status": "not run",
+  "passed": 24,
+  "failed": 0,
+  "not_run": 1,
+  "initial_assignments": "from-y",
+  "mechanisms": {
+   "distributive": {
+    "status": "pass",
+    "states": 37,
+    "draws": 101,
+    "points": {
+     "data_built": {
+      "max_abs_rate": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 1.3494518444631218e-08
+      }
+     },
+     "reference_rest": {
+      "max_abs_rate": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 1.3494518444631218e-08
+      }
+     }
+    },
+    "failed": [],
+    "errors": [],
+    "initial_assignments": {
+     "ia_constants": 0,
+     "rate_worst_fraction_loaded": 0.0,
+     "rate_worst_fraction_from_y": 0.0
+    },
+    "cross_check": {
+     "phoskintime_fd_worst_fraction": 3.308150149868841,
+     "compared": 202
+    }
+   },
+   "sequential": {
+    "status": "pass",
+    "states": 37,
+    "draws": 100,
+    "points": {
+     "data_built": {
+      "max_abs_rate": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 1.3494518444631218e-08
+      }
+     },
+     "reference_rest": {
+      "max_abs_rate": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 1.3494518444631218e-08
+      }
+     }
+    },
+    "failed": [],
+    "errors": [],
+    "initial_assignments": {
+     "ia_constants": 0,
+     "rate_worst_fraction_loaded": 0.0,
+     "rate_worst_fraction_from_y": 0.0
+    },
+    "cross_check": {
+     "phoskintime_fd_worst_fraction": 3.308150149868841,
+     "compared": 200
+    }
+   },
+   "combinatorial": {
+    "status": "pass",
+    "states": 82,
+    "draws": 99,
+    "points": {
+     "data_built": {
+      "max_abs_rate": {
+       "compared": 99,
+       "within": 99,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 99,
+       "within": 99,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 99,
+       "within": 99,
+       "worst_fraction": 1.3494518444631218e-08
+      }
+     },
+     "reference_rest": {
+      "max_abs_rate": {
+       "compared": 99,
+       "within": 99,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 99,
+       "within": 99,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 99,
+       "within": 99,
+       "worst_fraction": 1.3494518444631218e-08
+      }
+     }
+    },
+    "failed": [],
+    "errors": [],
+    "initial_assignments": {
+     "ia_constants": 0,
+     "rate_worst_fraction_loaded": 0.0,
+     "rate_worst_fraction_from_y": 0.0
+    },
+    "cross_check": {
+     "phoskintime_fd_worst_fraction": 1.6687022784692398,
+     "compared": 198
+    }
+   },
+   "saturation": {
+    "status": "pass",
+    "states": 37,
+    "draws": 101,
+    "points": {
+     "data_built": {
+      "max_abs_rate": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 2.3749865752616032e-08
+      }
+     },
+     "reference_rest": {
+      "max_abs_rate": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 9.699971730878336e-11
+      }
+     }
+    },
+    "failed": [],
+    "errors": [],
+    "initial_assignments": {
+     "ia_constants": 0,
+     "rate_worst_fraction_loaded": 0.0,
+     "rate_worst_fraction_from_y": 0.0
+    },
+    "cross_check": {
+     "phoskintime_fd_worst_fraction": 0.9258732724926371,
+     "compared": 202
+    }
+   },
+   "acetylation_mm": {
+    "status": "pass",
+    "states": 37,
+    "draws": 101,
+    "points": {
+     "data_built": {
+      "max_abs_rate": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 1.1614850627704683e-08
+      }
+     },
+     "reference_rest": {
+      "max_abs_rate": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 1.7666667862422834e-10
+      }
+     }
+    },
+    "failed": [],
+    "errors": [],
+    "initial_assignments": {
+     "ia_constants": 0,
+     "rate_worst_fraction_loaded": 0.0,
+     "rate_worst_fraction_from_y": 0.0
+    },
+    "cross_check": {
+     "phoskintime_fd_worst_fraction": 3.182447031764269,
+     "compared": 202
+    }
+   },
+   "activator_repressor": {
+    "status": "pass",
+    "states": 37,
+    "draws": 101,
+    "points": {
+     "data_built": {
+      "max_abs_rate": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 9.33303609893354e-10
+      }
+     },
+     "reference_rest": {
+      "max_abs_rate": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 9.33303609893354e-10
+      }
+     }
+    },
+    "failed": [],
+    "errors": [],
+    "initial_assignments": {
+     "ia_constants": 16,
+     "rate_worst_fraction_loaded": 0.0,
+     "rate_worst_fraction_from_y": 0.0
+    },
+    "cross_check": {
+     "phoskintime_fd_worst_fraction": 1.8840504789049572,
+     "compared": 202
+    }
+   },
+   "activator_repressor_n2": {
+    "status": "pass",
+    "states": 37,
+    "draws": 101,
+    "points": {
+     "data_built": {
+      "max_abs_rate": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 6.009012536995159e-08
+      }
+     },
+     "reference_rest": {
+      "max_abs_rate": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 6.009012536995159e-08
+      }
+     }
+    },
+    "failed": [],
+    "errors": [],
+    "initial_assignments": {
+     "ia_constants": 16,
+     "rate_worst_fraction_loaded": 0.0,
+     "rate_worst_fraction_from_y": 0.0
+    },
+    "cross_check": {
+     "phoskintime_fd_worst_fraction": 1.9602947402983721,
+     "compared": 202
+    }
+   },
+   "constant_mrna": {
+    "status": "pass",
+    "states": 37,
+    "draws": 101,
+    "points": {
+     "data_built": {
+      "max_abs_rate": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 1.3494518444631218e-08
+      }
+     },
+     "reference_rest": {
+      "max_abs_rate": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 1.3494518444631218e-08
+      }
+     }
+    },
+    "failed": [],
+    "errors": [],
+    "initial_assignments": {
+     "ia_constants": 0,
+     "rate_worst_fraction_loaded": 0.0,
+     "rate_worst_fraction_from_y": 0.0
+    },
+    "cross_check": {
+     "phoskintime_fd_worst_fraction": 3.308150192701085,
+     "compared": 202
+    }
+   },
+   "dirichlet_tf_weights": {
+    "status": "pass",
+    "states": 37,
+    "draws": 99,
+    "points": {
+     "data_built": {
+      "max_abs_rate": {
+       "compared": 99,
+       "within": 99,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 99,
+       "within": 99,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 99,
+       "within": 99,
+       "worst_fraction": 1.0274801808064583e-08
+      }
+     },
+     "reference_rest": {
+      "max_abs_rate": {
+       "compared": 99,
+       "within": 99,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 99,
+       "within": 99,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 99,
+       "within": 99,
+       "worst_fraction": 8.913282800379897e-10
+      }
+     }
+    },
+    "failed": [],
+    "errors": [],
+    "initial_assignments": {
+     "ia_constants": 0,
+     "rate_worst_fraction_loaded": 0.0,
+     "rate_worst_fraction_from_y": 0.0
+    },
+    "cross_check": {
+     "phoskintime_fd_worst_fraction": 1.9112418981616817,
+     "compared": 198
+    }
+   },
+   "dirichlet_weights": {
+    "status": "pass",
+    "states": 37,
+    "draws": 100,
+    "points": {
+     "data_built": {
+      "max_abs_rate": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 5.782543486947898e-10
+      }
+     },
+     "reference_rest": {
+      "max_abs_rate": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 5.782543486947898e-10
+      }
+     }
+    },
+    "failed": [],
+    "errors": [],
+    "initial_assignments": {
+     "ia_constants": 0,
+     "rate_worst_fraction_loaded": 0.0,
+     "rate_worst_fraction_from_y": 0.0
+    },
+    "cross_check": {
+     "phoskintime_fd_worst_fraction": 5.102370880907868,
+     "compared": 200
+    }
+   },
+   "drive_without_gain": {
+    "status": "pass",
+    "states": 37,
+    "draws": 100,
+    "points": {
+     "data_built": {
+      "max_abs_rate": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 2.0775376827725952e-11
+      }
+     },
+     "reference_rest": {
+      "max_abs_rate": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 2.0775376827725952e-11
+      }
+     }
+    },
+    "failed": [],
+    "errors": [],
+    "initial_assignments": {
+     "ia_constants": 0,
+     "rate_worst_fraction_loaded": 0.0,
+     "rate_worst_fraction_from_y": 0.0
+    },
+    "cross_check": {
+     "phoskintime_fd_worst_fraction": 0.5704037863932322,
+     "compared": 200
+    }
+   },
+   "drug_inhibitor": {
+    "status": "pass",
+    "states": 38,
+    "draws": 95,
+    "points": {
+     "data_built": {
+      "max_abs_rate": {
+       "compared": 95,
+       "within": 95,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 95,
+       "within": 95,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 95,
+       "within": 95,
+       "worst_fraction": 5.6857624329483735e-11
+      }
+     },
+     "reference_rest": {
+      "max_abs_rate": {
+       "compared": 95,
+       "within": 95,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 95,
+       "within": 95,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 95,
+       "within": 95,
+       "worst_fraction": 4.2643121932481525e-11
+      }
+     }
+    },
+    "failed": [],
+    "errors": [],
+    "initial_assignments": {
+     "ia_constants": 0,
+     "rate_worst_fraction_loaded": 0.0,
+     "rate_worst_fraction_from_y": 0.0
+    },
+    "cross_check": {
+     "phoskintime_fd_worst_fraction": 0.29794403898570215,
+     "compared": 190
+    }
+   },
+   "fitted_mrna_start": {
+    "status": "pass",
+    "states": 37,
+    "draws": 100,
+    "points": {
+     "data_built": {
+      "max_abs_rate": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 4.002968217782018e-08
+      }
+     },
+     "reference_rest": {
+      "max_abs_rate": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 4.002968217782018e-08
+      }
+     }
+    },
+    "failed": [],
+    "errors": [],
+    "initial_assignments": {
+     "ia_constants": 0,
+     "rate_worst_fraction_loaded": 0.0,
+     "rate_worst_fraction_from_y": 0.0
+    },
+    "cross_check": {
+     "phoskintime_fd_worst_fraction": 0.9789511462291691,
+     "compared": 200
+    }
+   },
+   "kinase_complex": {
+    "status": "pass",
+    "states": 72,
+    "draws": 98,
+    "points": {
+     "data_built": {
+      "max_abs_rate": {
+       "compared": 98,
+       "within": 98,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 98,
+       "within": 98,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 98,
+       "within": 98,
+       "worst_fraction": 9.700679507577724e-08
+      }
+     },
+     "reference_rest": {
+      "max_abs_rate": {
+       "compared": 98,
+       "within": 98,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 98,
+       "within": 98,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 98,
+       "within": 98,
+       "worst_fraction": 4.420520721659344e-09
+      }
+     }
+    },
+    "failed": [],
+    "errors": [],
+    "initial_assignments": {
+     "ia_constants": 0,
+     "rate_worst_fraction_loaded": 0.0,
+     "rate_worst_fraction_from_y": 0.0
+    },
+    "cross_check": {
+     "phoskintime_fd_worst_fraction": 65.20963647711328,
+     "compared": 196
+    }
+   },
+   "ligand_receptor": {
+    "status": "pass",
+    "states": 37,
+    "draws": 101,
+    "points": {
+     "data_built": {
+      "max_abs_rate": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 1.3494518444631218e-08
+      }
+     },
+     "reference_rest": {
+      "max_abs_rate": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 1.3494518444631218e-08
+      }
+     }
+    },
+    "failed": [],
+    "errors": [],
+    "initial_assignments": {
+     "ia_constants": 0,
+     "rate_worst_fraction_loaded": 0.0,
+     "rate_worst_fraction_from_y": 0.0
+    },
+    "cross_check": {
+     "phoskintime_fd_worst_fraction": 3.308150149868841,
+     "compared": 202
+    }
+   },
+   "methylation_chain": {
+    "status": "not run",
+    "states": 1060,
+    "draws": 99,
+    "points": {
+     "data_built": {
+      "max_abs_rate": {
+       "compared": 99,
+       "within": 99,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 99,
+       "within": 99,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 0,
+       "within": 0,
+       "worst_fraction": 0.0
+      }
+     },
+     "reference_rest": {
+      "max_abs_rate": {
+       "compared": 99,
+       "within": 99,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 99,
+       "within": 99,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 0,
+       "within": 0,
+       "worst_fraction": 0.0
+      }
+     }
+    },
+    "failed": [],
+    "errors": [],
+    "initial_assignments": {
+     "ia_constants": 0,
+     "rate_worst_fraction_loaded": 0.0,
+     "rate_worst_fraction_from_y": 0.0
+    },
+    "cross_check": {
+     "phoskintime_fd_worst_fraction": 0.0,
+     "compared": 0
+    },
+    "not_run": "max_real_eigenvalue not run (reference skips > 1000 states)"
+   },
+   "no_mrna_layer": {
+    "status": "pass",
+    "states": 37,
+    "draws": 101,
+    "points": {
+     "data_built": {
+      "max_abs_rate": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 1.3494518444631218e-08
+      }
+     },
+     "reference_rest": {
+      "max_abs_rate": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 101,
+       "within": 101,
+       "worst_fraction": 1.3494518444631218e-08
+      }
+     }
+    },
+    "failed": [],
+    "errors": [],
+    "initial_assignments": {
+     "ia_constants": 0,
+     "rate_worst_fraction_loaded": 0.0,
+     "rate_worst_fraction_from_y": 0.0
+    },
+    "cross_check": {
+     "phoskintime_fd_worst_fraction": 3.308150149868841,
+     "compared": 202
+    }
+   },
+   "nuclear_transport": {
+    "status": "pass",
+    "states": 66,
+    "draws": 92,
+    "points": {
+     "data_built": {
+      "max_abs_rate": {
+       "compared": 92,
+       "within": 92,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 92,
+       "within": 92,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 92,
+       "within": 92,
+       "worst_fraction": 5.906940579812776e-09
+      }
+     },
+     "reference_rest": {
+      "max_abs_rate": {
+       "compared": 92,
+       "within": 92,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 92,
+       "within": 92,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 92,
+       "within": 92,
+       "worst_fraction": 5.906940579812776e-09
+      }
+     }
+    },
+    "failed": [],
+    "errors": [],
+    "initial_assignments": {
+     "ia_constants": 0,
+     "rate_worst_fraction_loaded": 0.0,
+     "rate_worst_fraction_from_y": 0.0
+    },
+    "cross_check": {
+     "phoskintime_fd_worst_fraction": 56.16078168437869,
+     "compared": 184
+    }
+   },
+   "observation_noise": {
+    "status": "pass",
+    "states": 37,
+    "draws": 100,
+    "points": {
+     "data_built": {
+      "max_abs_rate": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 4.2643121932481525e-11
+      }
+     },
+     "reference_rest": {
+      "max_abs_rate": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 4.2643121932481525e-11
+      }
+     }
+    },
+    "failed": [],
+    "errors": [],
+    "initial_assignments": {
+     "ia_constants": 0,
+     "rate_worst_fraction_loaded": 0.0,
+     "rate_worst_fraction_from_y": 0.0
+    },
+    "cross_check": {
+     "phoskintime_fd_worst_fraction": 0.40847417050413964,
+     "compared": 200
+    }
+   },
+   "observation_scale": {
+    "status": "pass",
+    "states": 37,
+    "draws": 98,
+    "points": {
+     "data_built": {
+      "max_abs_rate": {
+       "compared": 98,
+       "within": 98,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 98,
+       "within": 98,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 98,
+       "within": 98,
+       "worst_fraction": 5.157101169122239e-11
+      }
+     },
+     "reference_rest": {
+      "max_abs_rate": {
+       "compared": 98,
+       "within": 98,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 98,
+       "within": 98,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 98,
+       "within": 98,
+       "worst_fraction": 5.157101169122239e-11
+      }
+     }
+    },
+    "failed": [],
+    "errors": [],
+    "initial_assignments": {
+     "ia_constants": 0,
+     "rate_worst_fraction_loaded": 0.0,
+     "rate_worst_fraction_from_y": 0.0
+    },
+    "cross_check": {
+     "phoskintime_fd_worst_fraction": 0.40847417066215663,
+     "compared": 196
+    }
+   },
+   "primed_site": {
+    "status": "pass",
+    "states": 82,
+    "draws": 100,
+    "points": {
+     "data_built": {
+      "max_abs_rate": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 4.002968217782018e-08
+      }
+     },
+     "reference_rest": {
+      "max_abs_rate": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 100,
+       "within": 100,
+       "worst_fraction": 4.002968217782018e-08
+      }
+     }
+    },
+    "failed": [],
+    "errors": [],
+    "initial_assignments": {
+     "ia_constants": 0,
+     "rate_worst_fraction_loaded": 0.0,
+     "rate_worst_fraction_from_y": 0.0
+    },
+    "cross_check": {
+     "phoskintime_fd_worst_fraction": 15.887500008963661,
+     "compared": 200
+    }
+   },
+   "saturating_drive": {
+    "status": "pass",
+    "states": 37,
+    "draws": 99,
+    "points": {
+     "data_built": {
+      "max_abs_rate": {
+       "compared": 99,
+       "within": 99,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 99,
+       "within": 99,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 99,
+       "within": 99,
+       "worst_fraction": 2.2175700426827804e-10
+      }
+     },
+     "reference_rest": {
+      "max_abs_rate": {
+       "compared": 99,
+       "within": 99,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 99,
+       "within": 99,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 99,
+       "within": 99,
+       "worst_fraction": 5.0069895370120975e-11
+      }
+     }
+    },
+    "failed": [],
+    "errors": [],
+    "initial_assignments": {
+     "ia_constants": 0,
+     "rate_worst_fraction_loaded": 0.0,
+     "rate_worst_fraction_from_y": 0.0
+    },
+    "cross_check": {
+     "phoskintime_fd_worst_fraction": 2.2271622872029817,
+     "compared": 198
+    }
+   },
+   "site_weighted_activity": {
+    "status": "pass",
+    "states": 37,
+    "draws": 23,
+    "points": {
+     "data_built": {
+      "max_abs_rate": {
+       "compared": 23,
+       "within": 23,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 23,
+       "within": 23,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 23,
+       "within": 23,
+       "worst_fraction": 1.7190162325609703e-07
+      }
+     },
+     "reference_rest": {
+      "max_abs_rate": {
+       "compared": 23,
+       "within": 23,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 23,
+       "within": 23,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 23,
+       "within": 23,
+       "worst_fraction": 1.3963712158504994e-10
+      }
+     }
+    },
+    "failed": [],
+    "errors": [],
+    "initial_assignments": {
+     "ia_constants": 7,
+     "rate_worst_fraction_loaded": 778860.3710300587,
+     "rate_worst_fraction_from_y": 0.0
+    },
+    "cross_check": {
+     "phoskintime_fd_worst_fraction": 0.3974170048462122,
+     "compared": 46
+    }
+   },
+   "site_weighted_activity_fit_beta": {
+    "status": "pass",
+    "states": 37,
+    "draws": 30,
+    "points": {
+     "data_built": {
+      "max_abs_rate": {
+       "compared": 30,
+       "within": 30,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 30,
+       "within": 30,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 30,
+       "within": 30,
+       "worst_fraction": 2.0671392311868831e-07
+      }
+     },
+     "reference_rest": {
+      "max_abs_rate": {
+       "compared": 30,
+       "within": 30,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 30,
+       "within": 30,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 30,
+       "within": 30,
+       "worst_fraction": 1.3443438357347305e-10
+      }
+     }
+    },
+    "failed": [],
+    "errors": [],
+    "initial_assignments": {
+     "ia_constants": 7,
+     "rate_worst_fraction_loaded": 999996.346049732,
+     "rate_worst_fraction_from_y": 0.0
+    },
+    "cross_check": {
+     "phoskintime_fd_worst_fraction": 0.27373845524318857,
+     "compared": 60
+    }
+   },
+   "two_site_groups": {
+    "status": "pass",
+    "states": 37,
+    "draws": 96,
+    "points": {
+     "data_built": {
+      "max_abs_rate": {
+       "compared": 96,
+       "within": 96,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 96,
+       "within": 96,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 96,
+       "within": 96,
+       "worst_fraction": 1.3494518444631218e-08
+      }
+     },
+     "reference_rest": {
+      "max_abs_rate": {
+       "compared": 96,
+       "within": 96,
+       "worst_fraction": 0.0
+      },
+      "min_state": {
+       "compared": 96,
+       "within": 96,
+       "worst_fraction": 0.0
+      },
+      "max_real_eigenvalue": {
+       "compared": 96,
+       "within": 96,
+       "worst_fraction": 1.3494518444631218e-08
+      }
+     }
+    },
+    "failed": [],
+    "errors": [],
+    "initial_assignments": {
+     "ia_constants": 0,
+     "rate_worst_fraction_loaded": 0.0,
+     "rate_worst_fraction_from_y": 0.0
+    },
+    "cross_check": {
+     "phoskintime_fd_worst_fraction": 9.696251284747213,
+     "compared": 192
+    }
+   }
+  },
+  "core_module_sha256": "52a3e33ec57874812dd2289150573f2b83c7ce970724d74c2d092ba1d576dd7f",
+  "command": "python -I gates/b2_4_exact.py --g1-work <G1 steady work> --g1-result <G1 steady result>"
+ },
+ "b2_1_to_3": "from the first run (gates/results/b2_steady_first_run.json), unchanged"
+}
