@@ -87,6 +87,41 @@ pub(crate) fn identity(n: usize) -> Vec<f64> {
     b
 }
 
+fn delay_name(k: usize) -> String {
+    format!("__delay{k}")
+}
+
+/// The model with every distinct `delay(x, d)` replaced by the symbol [`delay_name`] (None without one), and the
+/// calls, inner ones first.
+fn take_delays(model: &Model) -> (Option<Model>, Vec<(Expr, Expr)>) {
+    fn walk(e: &mut Expr, calls: &mut Vec<(Expr, Expr)>) {
+        let Expr::Op(op, args) = e else { return };
+        args.iter_mut().for_each(|a| walk(a, calls));
+        if *op == Op::Delay && args.len() == 2 {
+            let call = (args[0].clone(), args[1].clone());
+            let k = calls.iter().position(|c| *c == call).unwrap_or_else(|| {
+                calls.push(call);
+                calls.len() - 1
+            });
+            *e = Expr::Sym(delay_name(k));
+        }
+    }
+    let mut m = model.clone();
+    let mut calls = Vec::new();
+    for a in m.assignments.iter_mut().chain(&mut m.initial_assignments).chain(&mut m.rate_rules) {
+        walk(&mut a.math, &mut calls);
+    }
+    for r in &mut m.reactions {
+        walk(&mut r.rate, &mut calls);
+    }
+    for ev in &mut m.events {
+        walk(&mut ev.trigger, &mut calls);
+        ev.assignments.iter_mut().for_each(|a| walk(&mut a.math, &mut calls));
+        ev.delay.iter_mut().chain(&mut ev.priority).for_each(|e| walk(e, &mut calls));
+    }
+    ((!calls.is_empty()).then_some(m), calls)
+}
+
 pub(crate) fn reads(e: &Expr) -> Vec<String> {
     let mut v = Vec::new();
     e.symbols(&mut v);
@@ -153,6 +188,9 @@ impl Compiled {
     /// target), `CoreError::unsupported` for what the engine does not handle (a missing value without an initial
     /// assignment, cycles of assignments, a reaction id in math, events other than time triggers).
     pub fn new(model: &Model) -> Result<Compiled, CoreError> {
+        // every distinct `delay(x, d)` becomes a symbol that the run's history fills (`delay`)
+        let (rewritten, calls) = take_delays(model);
+        let model = rewritten.as_ref().unwrap_or(model);
         // faer runs sequentially inside a solve: parallelism is across batches, so results do not depend on threads
         faer::set_global_parallelism(faer::Par::Seq);
         let mut regs = Regs::default();
@@ -202,6 +240,7 @@ impl Compiled {
             def(&a.target, "assignment")?;
             regs.named(&a.target);
         }
+        let delay_syms: Vec<u32> = (0..calls.len()).map(|k| regs.named(&delay_name(k))).collect();
         let assign_ids: Vec<String> = model.assignments.iter().map(|a| a.target.clone()).collect();
         let assign_regs: Vec<u32> = assign_ids.iter().map(|a| regs.get(a).unwrap()).collect();
         // every symbol read must be defined
@@ -374,6 +413,57 @@ impl Compiled {
             b.store(assign_regs[i], r);
         }
         let all_tape = b.finish();
+
+        // the delays' `x` and `d`, which must not read a delayed value
+        let mut delays = Vec::with_capacity(calls.len());
+        {
+            let targets: HashSet<&str> =
+                model.events.iter().flat_map(|e| e.assignments.iter().map(|a| a.target.as_str())).collect();
+            let discrete: HashSet<&str> = model.discrete.iter().map(|c| c.id.as_str()).collect();
+            // every symbol `e` reads, through the assignments too
+            let closure = |e: &Expr| -> HashSet<String> {
+                let mut seen = HashSet::new();
+                let mut stack = reads(e);
+                while let Some(s) = stack.pop() {
+                    if seen.insert(s.clone()) {
+                        if let Some(&k) = a_index.get(s.as_str()) {
+                            stack.extend(a_items[k].1.iter().cloned());
+                        }
+                    }
+                }
+                seen
+            };
+            // (name, the delayed values its `d` reads): evaluated in that order
+            let mut order: Vec<(String, Vec<String>)> = Vec::new();
+            for (k, (x, d)) in calls.iter().enumerate() {
+                check(x, "delay")?;
+                check(d, "delay")?;
+                let (cx, cd) = (closure(x), closure(d));
+                if cx.iter().any(|s| s.starts_with("__delay")) {
+                    return Err(CoreError::unsupported("a delay() inside the value of a delay()", "delay"));
+                }
+                let constant_d = !cd.iter().any(|s| {
+                    s == "time" || s.starts_with("__delay") || state_index.contains_key(s.as_str())
+                        || discrete.contains(s.as_str()) || targets.contains(s.as_str())
+                });
+                order.push((delay_name(k), cd.iter().filter(|s| s.starts_with("__delay")).cloned().collect()));
+                let pure = !cx.iter().any(|s| {
+                    state_index.contains_key(s.as_str()) || discrete.contains(s.as_str()) || targets.contains(s.as_str())
+                });
+                let mut tape_of = |e: &Expr| -> Result<(Tape, u32), CoreError> {
+                    let mut b = Builder::new(&mut regs);
+                    let v = b.expr(e, "delay")?;
+                    let r = b.regs.alloc();
+                    b.store(r, v);
+                    Ok((b.finish().into(), r))
+                };
+                let (x, x_reg) = tape_of(x)?;
+                let (d, d_reg) = tape_of(d)?;
+                delays.push(super::delay::DelaySpec { sym: delay_syms[k], x, x_reg, d, d_reg, pure, constant_d });
+            }
+            let order = topo(&order).map_err(|c| CoreError::unsupported("delays that depend on each other", c))?;
+            delays = order.into_iter().map(|k| delays[k].clone()).collect();
+        }
 
         // derivative registers
         let freg: Vec<u32> = (0..ns).map(|i| regs.named(&format!("__d_{}", state_ids[i]))).collect();
@@ -567,6 +657,13 @@ impl Compiled {
                 banned.insert(assign_ids[i].as_str());
             }
         }
+        let delay_names: Vec<String> = (0..calls.len()).map(delay_name).collect();
+        banned.extend(delay_names.iter().map(String::as_str));
+        for &i in &a_order {
+            if a_items[i].1.iter().any(|s| s.starts_with("__delay") || banned.contains(s.as_str())) {
+                banned.insert(assign_ids[i].as_str());
+            }
+        }
         let mut events = Vec::new();
         let mut ev_reads: Vec<Vec<String>> = Vec::new();
         for ev in &model.events {
@@ -676,7 +773,20 @@ impl Compiled {
                 assign.push((target, keep));
             }
             let value_tape = b.finish();
+            let mut extra = |e: &Option<Expr>, what: &str| -> Result<Option<(Tape, u32)>, CoreError> {
+                let Some(e) = e else { return Ok(None) };
+                check(e, &format!("event {} {what}", ev.id))?;
+                let mut b = Builder::new(&mut regs);
+                let v = b.expr(e, &ev.id)?;
+                let r = b.regs.alloc();
+                b.store(r, v);
+                Ok(Some((b.finish().into(), r)))
+            };
+            let delay = extra(&ev.delay, "delay")?;
+            let priority = extra(&ev.priority, "priority")?;
             events.push(TimeEvent {
+                delay,
+                priority,
                 id: ev.id.clone(),
                 kind,
                 time_tape: time_tape.into(),
@@ -1033,7 +1143,15 @@ impl Compiled {
         let eval_tape: Vec<_> =
             time_tape.iter().chain(blocks.iter().flat_map(|b| b.inner_val.iter().chain(b.post.iter()))).copied().collect();
         static NEXT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        let mut held_regs = discrete_regs.clone();
+        for ev in &events {
+            held_regs.extend(ev.assign.iter().map(|a| a.0).filter(|r| !state_regs.contains(r) && !discrete_regs.contains(r)));
+        }
+        held_regs.sort_unstable();
+        held_regs.dedup();
         let mut c = Compiled {
+            delays,
+            held_regs,
             id: NEXT_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             supports: std::sync::OnceLock::new(),
             lane_plans: Default::default(),

@@ -9,11 +9,15 @@
 //! state has the method's own order; BDF reads its interpolant. The events fire at the right end of the bracket.
 //! Two switches of one trigger between two samples are not seen.
 //!
-//! Firing is SBML's: on a change from false to true (`initialValue` before `t0`); events triggered at one instant
-//! run one at a time in declaration order (there are no priorities), a later one seeing the earlier ones'
-//! assignments when `useValuesFromTriggerTime` is false; a non-persistent one whose trigger turns false before it
-//! runs is dropped; assignments that make other triggers true add them, up to `MAX_CASCADE` per instant.
+//! Firing is SBML's: on a change from false to true (`initialValue` before `t0`). An event with a delay is queued
+//! and runs at that time (a stop). Events of one instant run one at a time: the highest priority first (equal
+//! priorities in a pseudo-random order of fixed seed), then those without one in declaration order; a later one sees
+//! the earlier ones' assignments when `useValuesFromTriggerTime` is false; a non-persistent one whose trigger is
+//! seen false before it runs is dropped; assignments that make other triggers true add them, up to `MAX_CASCADE`
+//! per instant. The engine takes this path for models with state events, delays, priorities or `delay()`
+//! (ACCEPTANCE.md, "Event delays, priorities and `delay()`").
 
+use super::delay::Segment;
 use super::*;
 use crate::rk::Tableau;
 use pkt_kernels::lanes;
@@ -28,10 +32,67 @@ const SAMPLES: [f64; 4] = [0.25, 0.5, 0.75, 1.0];
 /// A located switch: the fraction of the step, the states there and the triggers' truths just before.
 pub(crate) type Found<const W: usize> = (f64, Vec<[f64; W]>, Vec<bool>);
 
+/// One execution of an event that is due at `time`.
+struct Pending<const W: usize> {
+    time: f64,
+    event: usize,
+    /// its values, when taken at trigger time
+    vals: Option<Vec<[f64; W]>>,
+}
+
+/// The events of one run.
+pub(crate) struct EventRun<const W: usize> {
+    /// each state event's trigger's truth at the last point looked at
+    pub(crate) prev: Vec<bool>,
+    /// delayed executions not yet run, in the order they were made
+    pending: Vec<Pending<W>>,
+    /// times where a discontinuity comes back through `delay()`
+    pub(crate) stops: Vec<f64>,
+    /// the state of the tie-break's generator (fixed seed: a run is reproducible)
+    rng: u64,
+}
+
+impl<const W: usize> EventRun<W> {
+    pub(crate) fn new(prev: Vec<bool>) -> Self {
+        EventRun { prev, pending: Vec::new(), stops: Vec::new(), rng: 0 }
+    }
+
+    /// The next time after `t` this run must stop at for itself (infinity: none).
+    fn next_after(&self, t: f64) -> f64 {
+        let tol = EVENT_TOL * t.abs().max(1.0);
+        self.pending
+            .iter()
+            .map(|p| p.time)
+            .chain(self.stops.iter().copied())
+            .filter(|&x| x > t + tol)
+            .fold(f64::INFINITY, f64::min)
+    }
+
+    /// splitmix64
+    fn draw(&mut self, n: usize) -> usize {
+        self.rng = self.rng.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = self.rng;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        ((z ^ (z >> 31)) % n as u64) as usize
+    }
+}
+
 impl Compiled {
-    /// Whether an event's trigger is located during the run.
+    /// Whether the run takes the event path of `stevent`: a trigger located during the run, an event with a delay or
+    /// priority, or a `delay()`.
     pub fn has_state_events(&self) -> bool {
-        self.events.iter().any(|e| e.kind == TriggerKind::State)
+        self.has_event_queue() || self.events.iter().any(|e| e.kind == TriggerKind::State)
+    }
+
+    /// Whether the model has a `delay()`.
+    pub fn has_delays(&self) -> bool {
+        !self.delays.is_empty()
+    }
+
+    /// A delay or priority of an event, or a `delay()`: Runge-Kutta methods only.
+    pub(crate) fn has_event_queue(&self) -> bool {
+        !self.delays.is_empty() || self.events.iter().any(|e| e.delay.is_some() || e.priority.is_some())
     }
 
     /// Each state event's trigger at the current registers (time, states and assignments evaluated); false for the
@@ -54,31 +115,101 @@ impl Compiled {
         self.truths_now(w)
     }
 
-    /// Run the events triggered at `t`: state events whose truth is now true and was false (`prev`), and the time
-    /// events `due`. `w` holds `t` and the states `w.y`; on return the registers and `w.y` hold the new values and
-    /// `prev` the truths. Returns whether any event ran.
+    /// An event has triggered: its values (when taken now), then its execution queued after its delay, or added to
+    /// the instant's `pool`.
+    fn trigger<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        e: usize,
+        t: f64,
+        run: &mut EventRun<W>,
+        pool: &mut Vec<Pending<W>>,
+    ) -> Result<(), CoreError> {
+        let ev = &self.events[e];
+        let vals = ev.state_values_now(w);
+        let mut time = t;
+        if let Some((tape, reg)) = &ev.delay {
+            lanes::run::<W>(tape, &mut w.r);
+            let d = w.r[*reg as usize][0];
+            if !(d >= 0.0) {
+                return Err(CoreError::SolveFailed {
+                    lane: Some(0),
+                    reason: format!("event '{}' has a delay of {d}", ev.id),
+                    time: t,
+                });
+            }
+            time = t + d;
+        }
+        if time > t + EVENT_TOL * t.abs().max(1.0) {
+            run.pending.push(Pending { time, event: e, vals });
+        } else {
+            pool.push(Pending { time: t, event: e, vals });
+        }
+        Ok(())
+    }
+
+    /// The index in `pool` of the execution to run next: highest priority (ties drawn), else the first event
+    /// without one.
+    fn pick<const W: usize>(&self, w: &mut Work<W>, run: &mut EventRun<W>, pool: &[Pending<W>]) -> usize {
+        let mut best = f64::NAN;
+        let mut top: Vec<usize> = Vec::new();
+        for (i, p) in pool.iter().enumerate() {
+            let Some((tape, reg)) = &self.events[p.event].priority else { continue };
+            lanes::run::<W>(tape, &mut w.r);
+            let v = w.r[*reg as usize][0];
+            if v.is_nan() {
+                continue;
+            }
+            if top.is_empty() || v > best {
+                (best, top) = (v, vec![i]);
+            } else if v == best {
+                top.push(i);
+            }
+        }
+        match top.len() {
+            0 => (0..pool.len()).min_by_key(|&i| (pool[i].event, i)).unwrap_or(0),
+            1 => top[0],
+            n => top[run.draw(n)],
+        }
+    }
+
+    /// Run the executions due at `t`: the queued ones, state events whose truth is now true and was false, and the
+    /// time events `due`. `w` holds `t` and the states `w.y`; on return the registers and `w.y` hold the new values
+    /// and `run.prev` the truths. Returns whether any event ran.
     pub(crate) fn cascade<const W: usize>(
         &self,
         w: &mut Work<W>,
         t: f64,
-        prev: &mut [bool],
+        run: &mut EventRun<W>,
         due: &[usize],
     ) -> Result<bool, CoreError> {
         let y = w.y.clone();
         let now = self.truths_at(w, t, &y);
-        // (event, its values when taken at trigger time)
-        let mut queue: Vec<(usize, Option<Vec<[f64; W]>>)> = Vec::new();
-        let add: Vec<usize> = (0..self.events.len())
-            .filter(|&e| due.contains(&e) || (now[e] && !prev[e]))
-            .collect();
-        for e in add {
-            let v = self.events[e].state_values_now(w);
-            queue.push((e, v));
+        let keep = |k: usize, now: &[bool]| {
+            let ev = &self.events[k];
+            ev.kind != TriggerKind::State || ev.state.persistent || now[k]
+        };
+        run.pending.retain(|p| keep(p.event, &now));
+        let tol = EVENT_TOL * t.abs().max(1.0);
+        let mut pool: Vec<Pending<W>> = Vec::new();
+        let mut i = 0;
+        while i < run.pending.len() {
+            if run.pending[i].time <= t + tol {
+                pool.push(run.pending.remove(i));
+            } else {
+                i += 1;
+            }
         }
-        prev.copy_from_slice(&now);
+        for e in 0..self.events.len() {
+            if due.contains(&e) || (now[e] && !run.prev[e]) {
+                self.trigger(w, e, t, run, &mut pool)?;
+            }
+        }
+        run.prev.copy_from_slice(&now);
         let mut ran = 0;
-        while !queue.is_empty() {
-            let (e, stored) = queue.remove(0);
+        while !pool.is_empty() {
+            let at = self.pick(w, run, &pool);
+            let p = pool.remove(at);
             ran += 1;
             if ran > MAX_CASCADE {
                 return Err(CoreError::SolveFailed {
@@ -87,47 +218,50 @@ impl Compiled {
                     time: t,
                 });
             }
-            let ev = &self.events[e];
-            let vals = match stored {
+            let ev = &self.events[p.event];
+            let vals = match p.vals {
                 Some(v) => v,
                 None => ev.values(w),
             };
             for (&(target, _), v) in ev.assign.iter().zip(&vals) {
                 w.r[target as usize] = *v;
             }
-            self.refresh(w);
+            // (state targets are read back into the states before anything re-evaluates them)
             for (i, &reg) in self.state_regs.iter().enumerate() {
                 w.y[i] = w.r[reg as usize];
             }
+            self.refresh(w);
             let y = w.y.clone();
             let now = self.truths_at(w, t, &y);
-            for (k, ev) in self.events.iter().enumerate() {
-                if ev.kind != TriggerKind::State {
+            for k in 0..self.events.len() {
+                if self.events[k].kind != TriggerKind::State {
                     continue;
                 }
-                if now[k] && !prev[k] && !queue.iter().any(|q| q.0 == k) {
-                    let v = ev.state_values_now(w);
-                    let at = queue.iter().position(|q| q.0 > k).unwrap_or(queue.len());
-                    queue.insert(at, (k, v));
+                if now[k] && !run.prev[k] {
+                    self.trigger(w, k, t, run, &mut pool)?;
                 }
-                if !now[k] && !ev.state.persistent {
-                    queue.retain(|q| q.0 != k);
+                if !keep(k, &now) {
+                    pool.retain(|q| q.event != k);
+                    run.pending.retain(|q| q.event != k);
                 }
             }
-            prev.copy_from_slice(&now);
+            run.prev.copy_from_slice(&now);
+        }
+        if ran > 0 {
+            self.delay_stops(w, t, &mut run.stops);
         }
         Ok(ran > 0)
     }
 
     /// The state events at `t0`: their truths before it are their `initialValue`s. Time events true at `t0` with a
-    /// false initial value run in the same instant. Returns the truths.
+    /// false initial value run in the same instant. Returns the run's events.
     pub(crate) fn state_events_start<const W: usize>(
         &self,
         w: &mut Work<W>,
         t0: f64,
         ev_time: &[[f64; W]],
         fired: &mut [[bool; W]],
-    ) -> Result<(Vec<bool>, bool), CoreError> {
+    ) -> Result<(EventRun<W>, bool), CoreError> {
         let mut due = Vec::new();
         for (e, ev) in self.events.iter().enumerate() {
             let te = ev_time[e][0];
@@ -141,14 +275,19 @@ impl Compiled {
                 fired[e] = [true; W];
             }
         }
-        let mut prev: Vec<bool> =
-            self.events.iter().map(|e| e.kind == TriggerKind::State && e.initial_value).collect();
-        let ran = self.cascade(w, t0, &mut prev, &due)?;
-        Ok((prev, ran))
+        let mut run = EventRun::new(
+            self.events.iter().map(|e| e.kind == TriggerKind::State && e.initial_value).collect(),
+        );
+        self.delay_stops(w, t0, &mut run.stops);
+        for &b in &self.breakpoints {
+            self.delay_stops(w, b, &mut run.stops);
+        }
+        let ran = self.cascade(w, t0, &mut run, &due)?;
+        Ok((run, ran))
     }
 
-    /// At a stop: the timed changes due, then the events (time events due at `stop` and whatever the changes or the
-    /// step made true). Returns whether anything changed.
+    /// At a stop: the timed changes due, then the events (queued executions, time events due at `stop` and whatever
+    /// the changes or the step made true). Returns whether anything changed.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn state_stop<const W: usize>(
         &self,
@@ -158,7 +297,7 @@ impl Compiled {
         next_change: &mut usize,
         ev_time: &[[f64; W]],
         fired: &mut [[bool; W]],
-        prev: &mut [bool],
+        run: &mut EventRun<W>,
     ) -> Result<bool, CoreError> {
         w.r[0] = splat(stop);
         let mut changed = false;
@@ -169,6 +308,10 @@ impl Compiled {
             *next_change += 1;
             changed = true;
         }
+        // at the stop itself the history is read from the right
+        if let Some(h) = w.hist.as_mut() {
+            h.step_t = stop;
+        }
         if changed {
             self.refresh(w);
         }
@@ -178,7 +321,7 @@ impl Compiled {
         for &e in &due {
             fired[e] = [true; W];
         }
-        changed |= self.cascade(w, stop, prev, &due)?;
+        changed |= self.cascade(w, stop, run, &due)?;
         if changed {
             w.have.iter_mut().for_each(|v| *v = false);
         }
@@ -193,11 +336,11 @@ impl Compiled {
         w: &mut Work<W>,
         t: f64,
         h: f64,
-        prev: &mut [bool],
+        run: &mut EventRun<W>,
         sample: &dyn Fn(f64) -> Vec<[f64; W]>,
         exact: &mut dyn FnMut(&mut Work<W>, f64) -> Result<Vec<[f64; W]>, CoreError>,
     ) -> Result<Option<Found<W>>, CoreError> {
-        let mut cur = prev.to_vec();
+        let mut cur = run.prev.clone();
         let mut lo = 0.0;
         for theta in SAMPLES {
             let y = sample(theta);
@@ -210,10 +353,15 @@ impl Compiled {
                 // the step's own states do not switch there: the interpolant's doing
                 continue;
             }
+            // a non-persistent event seen false drops its queued executions
+            run.pending.retain(|p| {
+                let ev = &self.events[p.event];
+                ev.kind != TriggerKind::State || ev.state.persistent || now[p.event]
+            });
             cur = now;
             lo = theta;
         }
-        prev.copy_from_slice(&cur);
+        run.prev.copy_from_slice(&cur);
         Ok(None)
     }
 
@@ -328,7 +476,7 @@ impl Compiled {
         changes: &[(f64, Vec<(usize, [f64; W])>)],
         ev_time: &[[f64; W]],
         fired: &mut [[bool; W]],
-        prev: &mut [bool],
+        run: &mut EventRun<W>,
         res: &mut SimResult<W>,
         mut next_out: usize,
     ) -> Result<(), CoreError> {
@@ -345,12 +493,29 @@ impl Compiled {
         let mut last_rejected = false;
         let mut next_change = 0;
         let limits = [0usize; W];
-        for &stop in stops {
-            // whether the stop's changes and events were run by an event located at it
-            let mut at_stop_done = false;
+        // `stops`: the outputs, knots, changes and event times; the run's own (queued events, delayed
+        // discontinuities) are taken in between
+        let mut si = 0;
+        // whether the stop's changes and events were run by an event located at it
+        let mut at_stop_done = false;
+        while si < stops.len() {
+            let fixed = stops[si];
+            let next_stop = |run: &EventRun<W>, t: f64| {
+                let own = run.next_after(t);
+                if own < fixed - EVENT_TOL * fixed.abs().max(1.0) {
+                    own
+                } else {
+                    fixed
+                }
+            };
+            let mut stop = next_stop(run, t);
             while t < stop {
                 let hmin = 1e-13 * t.abs().max(1.0);
-                let mut hh = h;
+                if let Some(hi) = w.hist.as_mut() {
+                    hi.step_t = t;
+                }
+                // method of steps: no step longer than a delay
+                let mut hh = h.min(self.shortest_delay(w));
                 let mut last = false;
                 if t + hh >= stop * (1.0 - 1e-14) || t + hh >= stop {
                     hh = stop - t;
@@ -359,6 +524,9 @@ impl Compiled {
                     hh = (stop - t) / 2.0;
                 }
                 crate::multistep::too_many(res, o, t, &limits)?;
+                if w.hist.as_ref().is_some_and(|hi| hi.bad) {
+                    return Err(CoreError::SolveFailed { lane: Some(0), reason: "a delay() of a negative or NaN time".into(), time: t });
+                }
                 let err = match self.try_step_rk(w, t, hh, o, tab) {
                     Ok(e) => e,
                     Err(_) => {
@@ -450,7 +618,7 @@ impl Compiled {
                         self.retake(w, t, x * hh, o, tab)
                     }
                 };
-                let found = self.find_state_event(w, t, hh, prev, &sample, &mut exact)?;
+                let found = self.find_state_event(w, t, hh, run, &sample, &mut exact)?;
                 let mut y_new = y1.clone();
                 let mut event = false;
                 if let Some((theta, y, before)) = found {
@@ -464,7 +632,14 @@ impl Compiled {
                             y_new = self.retake(w, t, stop - t, o, tab)?;
                         }
                     }
-                    prev.copy_from_slice(&before);
+                    run.prev.copy_from_slice(&before);
+                }
+                if w.hist.is_some() {
+                    let held = self.held_now(w);
+                    let f_new = rates(w, t_new, &y_new);
+                    if let Some(hi) = w.hist.as_mut() {
+                        hi.seg.push(Segment { t, h: t_new - t, y0: y0.clone(), f0: f0.clone(), y1: y_new.clone(), f1: f_new, held });
+                    }
                 }
                 t = t_new;
                 w.y.copy_from_slice(&y_new);
@@ -472,19 +647,32 @@ impl Compiled {
                 if event {
                     w.have.iter_mut().for_each(|v| *v = false);
                     if t >= stop {
-                        self.state_stop(w, stop, changes, &mut next_change, ev_time, fired, prev)?;
+                        self.state_stop(w, stop, changes, &mut next_change, ev_time, fired, run)?;
                         at_stop_done = true;
                     } else {
-                        self.cascade(w, t, prev, &[])?;
+                        self.cascade(w, t, run, &[])?;
+                        stop = next_stop(run, t);
                     }
                 }
             }
             if !at_stop_done {
-                self.state_stop(w, stop, changes, &mut next_change, ev_time, fired, prev)?;
+                if w.hist.is_some() {
+                    // the history read from the right at the stop, for the outputs there
+                    if let Some(hi) = w.hist.as_mut() {
+                        hi.step_t = stop;
+                    }
+                    let y = w.y.clone();
+                    self.eval_at(w, stop, &y);
+                }
+                self.state_stop(w, stop, changes, &mut next_change, ev_time, fired, run)?;
             }
-            while next_out < times.len() && times[next_out] <= stop {
-                res.values.push(selections.iter().map(|&reg| w.r[reg as usize]).collect());
-                next_out += 1;
+            at_stop_done = false;
+            if stop == fixed {
+                while next_out < times.len() && times[next_out] <= stop {
+                    res.values.push(selections.iter().map(|&reg| w.r[reg as usize]).collect());
+                    next_out += 1;
+                }
+                si += 1;
             }
         }
         Ok(())

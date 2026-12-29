@@ -20,12 +20,14 @@ use pkt_kernels::tape::{degrees, Builder, Ins, Regs, Tape};
 use std::collections::{HashMap, HashSet};
 
 mod compile;
+mod delay;
 mod eval;
 mod perlane;
 mod splu;
 mod run;
 mod sdirk;
 mod stevent;
+pub(crate) use stevent::EventRun;
 pub(crate) use stevent::EVENT_TOL;
 mod work;
 
@@ -311,6 +313,9 @@ pub(crate) struct TimeEvent {
     pub(crate) consts: Vec<usize>,
     /// of a `TriggerKind::State` event (else unused)
     pub(crate) state: StateTrigger,
+    /// writes the delay to the register (`delay`), and the priority (`priority`)
+    pub(crate) delay: Option<(Tape, u32)>,
+    pub(crate) priority: Option<(Tape, u32)>,
 }
 
 /// No tangent register (in `Compiled::tan`).
@@ -492,6 +497,9 @@ pub struct Compiled {
     /// the blocks, each after the blocks it depends on
     pub blocks: Vec<Block>,
     pub(crate) events: Vec<TimeEvent>,
+    /// the `delay()` calls of the model, and the registers events set (held in their history)
+    pub(crate) delays: Vec<delay::DelaySpec>,
+    pub(crate) held_regs: Vec<u32>,
     /// model times the integration stops at exactly (sorted, no duplicates)
     pub breakpoints: Vec<f64>,
     pub(crate) max_block: usize,

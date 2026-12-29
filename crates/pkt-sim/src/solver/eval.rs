@@ -113,6 +113,9 @@ impl Compiled {
         if y.len() != ns {
             return Err(CoreError::Input(format!("{} states given, the model has {ns}", y.len())));
         }
+        if !self.delays.is_empty() {
+            return Err(CoreError::unsupported("a point evaluation of a model with delay() (it has no history)", "delay"));
+        }
         let mut w = self.work::<W>();
         self.start(&mut w, consts, t0)?;
         self.eval_at(&mut w, t, y);

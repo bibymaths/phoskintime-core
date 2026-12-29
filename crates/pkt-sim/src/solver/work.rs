@@ -4,6 +4,8 @@ use super::*;
 
 pub(crate) struct Work<const W: usize> {
     pub(crate) r: Vec<[f64; W]>,
+    /// the history of a run of a model with `delay()`
+    pub(crate) hist: Option<Box<super::delay::History<W>>>,
     pub(crate) y: Vec<[f64; W]>,
     /// stage derivatives, flat: stage l, state i at `l * n_states + i`
     pub(crate) k: Vec<[f64; W]>,
@@ -166,6 +168,7 @@ impl Compiled {
         w.newton_iters = 0;
         w.factor_secs = 0.0;
         w.stage_save = None;
+        w.hist = None;
     }
 
     pub(crate) fn work<const W: usize>(&self) -> Work<W> {
@@ -178,6 +181,7 @@ impl Compiled {
         let nb = self.max_block;
         Work {
             r,
+            hist: None,
             y: vec![[z; W]; ns],
             k: vec![[z; W]; NS * ns],
             rr: vec![[z; W]; ns],
@@ -250,7 +254,14 @@ impl Compiled {
         for (i, &reg) in self.state_regs.iter().enumerate() {
             w.r[reg as usize] = splat(self.state_default[i]);
         }
+        let r0 = (!self.delays.is_empty()).then(|| w.r.clone());
         lanes::run::<W>(&self.init_tape, &mut w.r);
+        if let Some(r0) = r0 {
+            // again, with the delayed values of the start
+            self.start_history(w, t0, r0);
+            self.set_delays(w);
+            lanes::run::<W>(&self.init_tape, &mut w.r);
+        }
         lanes::run::<W>(&self.const_tape, &mut w.r);
         for (i, &reg) in self.state_regs.iter().enumerate() {
             w.y[i] = w.r[reg as usize];
@@ -260,12 +271,14 @@ impl Compiled {
 
     /// All assignments at the current time and states (after the start or an event).
     pub(crate) fn refresh<const W: usize>(&self, w: &mut Work<W>) {
+        self.set_delays(w);
         lanes::run::<W>(&self.all_tape, &mut w.r);
         lanes::run::<W>(&self.const_tape, &mut w.r);
     }
 
     /// Rates of every state at the current registers (for the first step size).
     pub(crate) fn rates<const W: usize>(&self, w: &mut Work<W>) -> Vec<[f64; W]> {
+        self.set_delays(w);
         lanes::run::<W>(&self.time_tape, &mut w.r);
         let mut f = vec![[0.0; W]; self.n_states()];
         for blk in &self.blocks {

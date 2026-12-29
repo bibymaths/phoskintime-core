@@ -144,10 +144,7 @@ fn what_level_2_does_not_have_is_refused() {
         &l2(4, &rule(r#"<csymbol definitionURL="http://www.sbml.org/sbml/symbols/avogadro">a</csymbol>"#)),
         "csymbol avogadro (not in SBML Level 2)",
     );
-    refused(
-        &l2(4, &rule(r#"<apply><csymbol definitionURL="http://www.sbml.org/sbml/symbols/delay">d</csymbol><ci>v</ci><cn>1</cn></apply>"#)),
-        "delay()",
-    );
+    assert!(from_sbml(&l2(4, &rule(r#"<apply><csymbol definitionURL="http://www.sbml.org/sbml/symbols/delay">d</csymbol><ci>v</ci><cn>1</cn></apply>"#))).is_ok());
     refused(&l2(4, &rule("<apply><factorial/><cn>3</cn></apply>")), "MathML element 'factorial'");
     let kl = |extra: &str, sr: &str| {
         format!(
@@ -177,7 +174,7 @@ fn what_level_2_does_not_have_is_refused() {
     refused(&l2(4, &ev(r#" initialValue="false""#, "", "")), "attribute 'initialValue'");
     refused(&l2(3, &ev("", r#" useValuesFromTriggerTime="false""#, "")), "attribute 'useValuesFromTriggerTime'");
     assert!(from_sbml(&l2(4, &ev("", r#" useValuesFromTriggerTime="false""#, ""))).is_ok());
-    refused(&l2(4, &ev("", "", &format!("<delay>{one}</delay>"))), "event delay");
+    assert!(model(&l2(4, &ev("", "", &format!("<delay>{one}</delay>")))).contains("\"delay\""));
     refused(&l2(4, &ev("", "", &format!("<priority>{one}</priority>"))), "<priority> in <event>");
     refused(&l2(1, "<listOfInitialAssignments/>"), "<listOfInitialAssignments> in <model>");
     refused(&l2(4, r#"<listOfCompartments><compartment id="c" volume="2"/></listOfCompartments>"#), "attribute 'volume'");

@@ -42,6 +42,7 @@ pub const OPS: &[(&str, Option<usize>)] = &[
     ("or", None),
     ("xor", None),
     ("not", Some(1)),
+    ("delay", Some(2)),
 ];
 
 /// The operator of an [`Ast::Op`] node: libsbml's AST types that the translation distinguishes.
@@ -199,7 +200,12 @@ pub fn walk(n: &Ast, at: &str, rename: &HashMap<String, String>, functions: &Fun
             substitute(body, &env)
         }
         Ast::Op(k, _) => match k {
-            Kind::Delay => return Err(unsupported("delay()", at)),
+            Kind::Delay => {
+                if kids.len() != 2 {
+                    return Err(unsupported(&format!("delay with {} arguments", kids.len()), at));
+                }
+                arr("delay", kids)
+            }
             Kind::RateOf => return Err(unsupported("rateOf()", at)),
             Kind::Minus => match kids.len() {
                 1 => arr("neg", kids),
@@ -448,6 +454,11 @@ pub fn validate(model: &J) -> Result<(), Error> {
     for ev in list(model, "events")? {
         let id = str_of(ev, "id")?;
         reads(field(ev, "trigger")?, &format!("event {id}"))?;
+        for k in ["delay", "priority"] {
+            if let Some(x) = ev.get(k) {
+                reads(x, &format!("event {id} {k}"))?;
+            }
+        }
         for a in list(ev, "assignments")? {
             let t = str_of(a, "target")?;
             if !matches!(defined.get(t), Some(&"state") | Some(&"discrete") | Some(&"constant")) {

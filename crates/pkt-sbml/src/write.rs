@@ -407,7 +407,9 @@ impl<'a> Writer<'a> {
                 let nested = matches!(op, "+" | "*")
                     && args.first().and_then(J::as_arr).and_then(|a| a.first()).and_then(J::as_str) == Some(op);
                 out.push_str("<apply>");
-                if nested {
+                if op == "delay" {
+                    out.push_str("<csymbol encoding=\"text\" definitionURL=\"http://www.sbml.org/sbml/symbols/delay\">delay</csymbol>");
+                } else if nested {
                     let name = self.function(op, args.len());
                     let _ = write!(out, "<ci>{name}</ci>");
                 } else {
@@ -458,6 +460,9 @@ impl<'a> Writer<'a> {
             if level == 1 {
                 return no("events", id);
             }
+            if level == 2 && ev.get("priority").is_some() {
+                return no("an event's priority", id);
+            }
             if level == 2 {
                 if !flag(ev, "persistent")? {
                     return no("a non-persistent event trigger", id);
@@ -495,6 +500,11 @@ impl<'a> Writer<'a> {
         for ev in list(doc, "events")? {
             let id = text_of(ev, "id")?;
             check(field(ev, "trigger")?, true, id)?;
+            for k in ["delay", "priority"] {
+                if let Some(x) = ev.get(k) {
+                    check(x, false, id)?;
+                }
+            }
             for a in list(ev, "assignments")? {
                 check(field(a, "math")?, false, id)?;
             }
@@ -824,6 +834,13 @@ impl<'a> Writer<'a> {
             events.push('>');
             self.math(field(ev, "trigger")?, &mut events)?;
             events.push_str("</trigger>\n");
+            for k in ["priority", "delay"] {
+                if let Some(x) = ev.get(k) {
+                    let _ = write!(events, "<{k}>");
+                    self.math(x, &mut events)?;
+                    let _ = writeln!(events, "</{k}>");
+                }
+            }
             let mut assigns = String::new();
             for a in list(ev, "assignments")? {
                 let _ = write!(assigns, "<eventAssignment variable=\"{}\">", sid(text_of(a, "target")?)?);

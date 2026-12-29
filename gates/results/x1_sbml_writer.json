@@ -219,5 +219,57 @@
    "fixtures": "5 of 5 pass",
    "constructed": "1, no source"
   }
+ },
+ "rerun_event_queue": {
+  "what": "writer with event delay, priority and the delay csymbol (2026-12-29, core bf8cdf1)",
+  "status": "fail",
+  "E_round_trip": "cargo test -p pkt-sbml --release --test write -- --include-ignored: 9 of 9 pass (Test Suite, fixtures, the core exports under runs/)",
+  "N_trajectories": {
+   "constructed": {
+    "files": 1,
+    "files_with_libsbml_errors": 0,
+    "n": {
+     "no_source": 1
+    }
+   },
+   "exports": {
+    "files": 6084,
+    "files_with_libsbml_errors": 0,
+    "n": {
+     "fail": 3410,
+     "pass": 2610,
+     "no_source": 64
+    }
+   },
+   "fixtures": {
+    "files": 5,
+    "files_with_libsbml_errors": 0,
+    "n": {
+     "pass": 5
+    }
+   },
+   "testsuite": {
+    "files": 1004,
+    "files_with_libsbml_errors": 0,
+    "n": {
+     "pass": 974,
+     "reference_failed": 30
+    },
+    "extra_ids_differ_information_only": [
+     "00952",
+     "00953",
+     "00962",
+     "00964",
+     "00965",
+     "00966",
+     "01466",
+     "01588",
+     "01590",
+     "01591",
+     "01599"
+    ]
+   }
+  },
+  "note": "30 Test Suite cases are reference_failed: libroadrunner has no delay(). All 3410 failing exports are models with a steady_state start, which SBML cannot hold (the writer lists it as left out), and all 2610 passing exports have none; no export has events. runs/ now holds steady-start draws that the earlier 127-export set did not include."
  }
 }

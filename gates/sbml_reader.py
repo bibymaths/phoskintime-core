@@ -215,7 +215,9 @@ def one(core_file: str, source: str, runner: str) -> dict:
     try:
         ref = x1.simulate(source, [writer.selection(model, n) for n in names], grid)[:, 1:]
     except Exception as e:  # noqa: BLE001 - recorded
-        return {"n": "reference_failed", "n_error": str(e)[:300]}
+        if kv is None:
+            return {"n": "reference_failed", "n_error": str(e)[:300]}
+        return against_suite(core, core_file, source, model, kv, names, grid, runner, str(e))
     values, status, error = core_trajectories(core, names, grid, Path(core_file).with_suffix(""), runner)
     if values is None:
         return {"n": status, "n_error": error[:300]}
@@ -223,6 +225,48 @@ def one(core_file: str, source: str, runner: str) -> dict:
         return {"n": "fail", "n_error": f"shape {values.shape} against {ref.shape}"}
     ok, worst = writer.judge(values, ref)
     return {"n": "pass", "n_worst": worst} if ok else {"n": "fail", "n_error": "trajectories differ"}
+
+
+def against_suite(core, core_file, source, model, kv, names, grid, runner, refusal_text) -> dict:
+    """ACCEPTANCE, "Event delays, priorities and delay()": where libroadrunner refuses a file, the core against the
+    Test Suite's expected results at the case's tolerances (``suite_pass`` / ``suite_fail``)."""
+    import csv
+
+    import numpy as np
+
+    expected = Path(source).parent / (Path(source).name.split("-sbml-")[0] + "-results.csv")
+    if not expected.is_file():
+        return {"n": "reference_failed", "n_error": refusal_text[:300]}
+    with expected.open() as f:
+        rows = [r for r in csv.reader(f) if r]
+    header = [h.strip() for h in rows[0]]
+    want = np.array([[float(v.strip().replace("INF", "inf").replace("NaN", "nan")) for v in r] for r in rows[1:]])
+    values, status, error = core_trajectories(core, names, grid, Path(core_file).with_suffix(""), runner)
+    if values is None:
+        return {"n": status, "n_error": error[:300]}
+    listed = lambda key: {v.strip() for v in kv.get(key, "").split(",") if v.strip()}
+    sizes = {c["id"]: c["value"] for c in core["constants"]}
+    worst, atol, rtol = 0.0, float(kv["absolute"]), float(kv["relative"])
+    for j, n in enumerate(names):
+        got = values[:, j].copy()
+        species = model.getSpecies(n)
+        if species is not None:
+            amounts = species.getHasOnlySubstanceUnits()
+            size = sizes.get(species.getCompartment())
+            if n in listed("amount") and not amounts:
+                got *= size
+            elif n in listed("concentration") and amounts:
+                got /= size
+        exp = want[:, header.index(n)]
+        if len(exp) != len(got):
+            return {"n": "suite_fail", "n_error": f"{len(got)} rows against {len(exp)}"}
+        same = (got == exp) | (np.isnan(got) & np.isnan(exp))
+        with np.errstate(invalid="ignore"):
+            frac = np.where(same, 0.0, np.abs(got - exp) / (atol + rtol * np.abs(exp)))
+        worst = max(worst, float(np.max(np.where(np.isnan(frac), np.inf, frac))))
+    if worst <= 1.0:
+        return {"n": "suite_pass", "n_suite_worst": worst}
+    return {"n": "suite_fail", "n_error": f"against the Test Suite results: {worst:.3g} of the limit"}
 
 
 def load(name: str, path: Path):
@@ -412,7 +456,7 @@ def main(argv=None) -> int:
     n_summary, compared = compare_read([r for _, _, r in here], args.jobs, runner)
     results = [x for _, x in compared]
     worst = max(((x.get("n_worst", 0.0), named(r)) for r, x in compared), default=(0.0, ""))
-    not_passed = [{"file": named(r), "n": x["n"], "n_error": x.get("n_error", "")} for r, x in compared if x["n"] != "pass"]
+    not_passed = [{"file": named(r), "n": x["n"], "n_error": x.get("n_error", "")} for r, x in compared if x["n"] not in ("pass", "suite_pass")]
     not_writable = [named(r) for _, _, r in here if "write_error" in r]
 
     extra = {}
@@ -430,7 +474,7 @@ def main(argv=None) -> int:
             extra[name] = {**counts, "refused_by_feature": dict(refused.most_common())}
             results += [x for _, x in pairs]
             not_passed += [{"file": ident(r), "n": x["n"], "n_error": x.get("n_error", "")}
-                           for r, x in pairs if x["n"] != "pass"]
+                           for r, x in pairs if x["n"] not in ("pass", "suite_pass")]
             not_writable += [ident(r) for r in records if "write_error" in r]
 
     across, differs = across_versions(cases, low)
@@ -456,7 +500,7 @@ def main(argv=None) -> int:
          "n_not_passed": not_passed, "differ_across_versions": differs}, indent=1) + "\n")
     brief = {k: v for k, v in summary.items() if k != "benchmarks_v1"}
     print(json.dumps(brief, indent=1))
-    ok = e["identical"] and not any(x["n"] == "fail" for x in results) and not summary["files_not_writable"]
+    ok = e["identical"] and not any(x["n"] in ("fail", "suite_fail") for x in results) and not summary["files_not_writable"]
     return 0 if ok else 1
 
 
