@@ -203,7 +203,8 @@ impl Expr {
         }
     }
 
-    /// The JSON form. A literal that is not finite becomes null, which [`Expr::from_value`] refuses.
+    /// The JSON form. A literal that is not finite becomes null, which [`Expr::from_value`] refuses (a `Value`
+    /// cannot hold it; [`crate::Model::from_json`] reads the tokens `Infinity`, `-Infinity` and `NaN`).
     pub fn to_value(&self) -> Value {
         match self {
             Expr::Num(x) => serde_json::Number::from_f64(*x).map(Value::Number).unwrap_or(Value::Null),
@@ -231,10 +232,70 @@ impl Expr {
     }
 }
 
+/// [`Expr::from_value`] read from a deserializer.
+struct ExprVisitor;
+
+impl<'de> de::Visitor<'de> for ExprVisitor {
+    type Value = Expr;
+
+    fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str("an expression")
+    }
+
+    fn visit_bool<E>(self, b: bool) -> Result<Expr, E> {
+        Ok(Expr::Num(if b { 1.0 } else { 0.0 }))
+    }
+
+    fn visit_i64<E>(self, n: i64) -> Result<Expr, E> {
+        Ok(Expr::Num(n as f64))
+    }
+
+    fn visit_u64<E>(self, n: u64) -> Result<Expr, E> {
+        Ok(Expr::Num(n as f64))
+    }
+
+    fn visit_f64<E>(self, n: f64) -> Result<Expr, E> {
+        Ok(Expr::Num(n))
+    }
+
+    fn visit_str<E>(self, s: &str) -> Result<Expr, E> {
+        Ok(Expr::Sym(s.to_string()))
+    }
+
+    fn visit_unit<E: de::Error>(self) -> Result<Expr, E> {
+        Err(E::custom("null expression"))
+    }
+
+    fn visit_none<E: de::Error>(self) -> Result<Expr, E> {
+        Err(E::custom("null expression"))
+    }
+
+    fn visit_map<A: de::MapAccess<'de>>(self, _: A) -> Result<Expr, A::Error> {
+        Err(de::Error::custom("object as expression"))
+    }
+
+    fn visit_seq<A: de::SeqAccess<'de>>(self, mut a: A) -> Result<Expr, A::Error> {
+        let name = match a.next_element::<Value>()? {
+            Some(Value::String(s)) => s,
+            _ => return Err(de::Error::custom("operator must be a string")),
+        };
+        let op = Op::parse(&name).ok_or_else(|| de::Error::custom(format!("unknown operator {name:?}")))?;
+        let mut args = Vec::new();
+        while let Some(x) = a.next_element::<Expr>()? {
+            args.push(x);
+        }
+        let (lo, hi) = op.arity();
+        if args.len() < lo || hi.is_some_and(|h| args.len() > h) {
+            return Err(de::Error::custom(format!("operator {name:?} with {} argument(s)", args.len())));
+        }
+        Ok(Expr::Op(op, args))
+    }
+}
+
 impl<'de> Deserialize<'de> for Expr {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let v = Value::deserialize(d)?;
-        Expr::from_value(&v).map_err(de::Error::custom)
+        // not through `Value`, which cannot hold a number that is not finite (see `pyjson`)
+        d.deserialize_any(ExprVisitor)
     }
 }
 

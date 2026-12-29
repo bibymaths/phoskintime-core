@@ -153,7 +153,8 @@ impl Model {
     ///
     /// [`CoreError::Invalid`] for JSON that does not match the structure or has another format tag.
     pub fn from_json(text: &str) -> Result<Model, CoreError> {
-        let m: Model = serde_json::from_str(text).map_err(|e| CoreError::Invalid(format!("JSON: {e}")))?;
+        // (the tokens `Infinity`, `-Infinity` and `NaN` for the non-finite numbers SBML allows)
+        let m: Model = crate::pyjson::from_str(text).map_err(|e| CoreError::Invalid(format!("JSON: {e}")))?;
         if m.format != FORMAT {
             return Err(CoreError::Invalid(format!("format {:?}, expected {FORMAT}", m.format)));
         }

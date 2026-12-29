@@ -18,4 +18,3 @@
 
 pub mod prior;
 pub mod problem;
-mod pyjson;
