@@ -52,9 +52,19 @@ def bits(a) -> bytes:
 
 # ------------------------------------------------------------------------------------------------------------- E
 
+def per_lane_job(job: dict, folder: str) -> Path:
+    """A copy of a G1 job for ``pktcore-run`` with per-lane step control: the parts that compare bits need each set of
+    a batch to be that set alone (ACCEPTANCE.md, B1, decision 18). The G1 job itself runs the shared default."""
+    path = Path(folder) / "job.json"
+    path.write_text(json.dumps(dict(job, step_control="per_lane")))
+    return path
+
+
 def e_sim_job(job_path: Path, core_run: Path) -> tuple:
     job = json.loads(job_path.read_text())
-    out = json.loads(subprocess.run([str(core_run), str(job_path)], check=True, capture_output=True, text=True).stdout)
+    with tempfile.TemporaryDirectory() as tmp:
+        out = json.loads(subprocess.run([str(core_run), str(per_lane_job(job, tmp))], check=True, capture_output=True,
+                                        text=True).stdout)
     results = {r["name"]: r for r in out["results"]}
     model = Model.from_json(Path(job["model"]).read_text())
     same, bad = 0, []
@@ -142,9 +152,11 @@ def batch(g1: Path, core_run: Path, repeats: int) -> dict:
         sets = [c.get("constants", {}) for c in cases]
         text = Path(job["model"]).read_text()
         t = {k: [] for k in totals}
+        tmp = tempfile.TemporaryDirectory()
+        run_job = per_lane_job(job, tmp.name)
         for _ in range(repeats):
             t0 = time.perf_counter()
-            run = subprocess.run([str(core_run), str(job_path)], check=True, capture_output=True, text=True)
+            run = subprocess.run([str(core_run), str(run_job)], check=True, capture_output=True, text=True)
             t1 = time.perf_counter()
             model = Model.from_json(text)
             t2 = time.perf_counter()
@@ -154,6 +166,7 @@ def batch(g1: Path, core_run: Path, repeats: int) -> dict:
             t["pktcore_run"].append(t1 - t0)
             t["from_json_and_batch"].append(t3 - t1)
             t["batch_only"].append(t3 - t2)
+        tmp.cleanup()
         results = {r["name"]: r for r in json.loads(run.stdout)["results"]}
         same = sum(1 for k, c in enumerate(cases)
                    if errors[k] is None and results[c["name"]]["ok"] and bits(values[k]) == bits(results[c["name"]]["values"]))

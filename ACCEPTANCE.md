@@ -459,6 +459,9 @@ measurement of them. Tolerances of G1-G5 are unchanged; items reuse them.
     on the G1 conformance cases and the start θ of every G1 mechanism.
   - E: `from_sbml` gives the same core model as `from_json` of the Python exporter's output on every G1 export and
     fixture (the import parity rule of G4).
+  - 2026-12-29, decision 18 applied to the gate's script: the two bit-for-bit comparisons with `pktcore-run`
+    (`e_sim` and `batch`) compare a set with itself alone, so `pktcore-run` is given a copy of each G1 job with
+    `"step_control": "per_lane"` (the job files are not changed). Rule, sets and tolerances unchanged.
 - **B5 PEtab and fit engine, first increment** (`Problem.from_petab` native from Python; robust losses):
   - E: `Problem.from_petab(yaml)` gives the same problem document as the Python exporter route
     (`tools/check_import_parity.py`) on every G2/G3 data set and fixture, and the same objective bits at the start θ.
