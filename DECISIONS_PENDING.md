@@ -120,6 +120,14 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
     cases unchanged. Basis: on 01599 libroadrunner gave 10 trajectories in 10 runs, while the core was bit-identical
     10/10 at 1 and 4 lanes.
 
+36. (2026-12-29) X1: where libroadrunner refuses a Test Suite case (the 28 `delay()` cases), the written SBML's core
+    run is compared against **the Test Suite's own expected results** at the suite's stated tolerances, recorded as
+    a separate class; written into ACCEPTANCE first.
+37. (2026-12-29) PhosKinTime integration: **steps 0 and 1 of docs/INTEGRATION_PLAN.md approved**: test the wheel on
+    Python 3.14, then the opt-in `backend` option on `core-replacement`, core for plain simulation only, roadrunner
+    fallback and still the default. Commits only, pushed when the owner says; PhosKinTime's own unit tests and synthetic
+    fixtures only; no real-data workflows.
+
 ## Provisional
 
 - 2026-12-28 `libm` (merge `8dffbd0`): `hypot` was also routed through `libm` and banned by the lint test,
