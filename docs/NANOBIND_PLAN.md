@@ -192,8 +192,11 @@ of 133); `tools/bits_b0.py` differs only in docstrings and text signatures. Meas
   builds the cp312-abi3 `manylinux_2_28_x86_64` wheel from it (PyPA image; `auditwheel repair`; newest symbol
   GLIBC_2.28). Not built: aarch64, musllinux, macOS, Windows.
 - **Installs:** the wheel on CPython 3.12 and 3.13, the sdist built from source on 3.12, and the PyO3 module:
-  `python/tests` 246 passed, 1 failed, 1 skipped (needs the `phoskintime` package) on all four. The failure,
+  `python/tests` 247 passed, 1 failed, 1 skipped (needs the `phoskintime` package) on the wheel. The failure,
   `test_from_sbml_is_the_exporters_model[model_a]`, is in the core, not in a binding.
+- **Deadlock found and fixed:** the first array calls of a process from several threads hung the nanobind module
+  (numpy's objects were looked up under a function-local static's guard, and the lookup releases the GIL). Gate B4
+  found it; `python/tests/test_first_call_threads.py` reproduces it. The PyO3 module did not have it.
 - **Memory:** ASan + UBSan on the C++ module and ASan on `pkt-capi` (nightly `-Zsanitizer=address`, linked with
   GCC's libasan; the C++ with `-fsanitize=address,undefined`), `python/tests`, `bindings/nanobind/tests` and the
   `pkt-capi` tests: no error, no undefined behaviour reported, no leak from this code. The one finding, the
@@ -204,7 +207,26 @@ of 133); `tools/bits_b0.py` differs only in docstrings and text signatures. Meas
 
 ### Gate parity
 
-GATES_PARITY_TABLE
+Each was run on the PyO3 build and on the nanobind wheel's module (two trees of the same commit,
+`.ref-env-074`, BLAS threads 1) and the result files compared value by value without times, hosts and file hashes.
+This compares the bindings; it does not renew a gate's verdict.
+
+| run | values compared | differences | verdict on both |
+|---|---|---|---|
+| priors (`gates/priors_petab.py`) | 16 | 0 | pass |
+| B7 E (`b7_density.py`) | 598 | 0 | pass |
+| B7 N (`b7_laplace.py`) | 719 | 0 | pass |
+| B7 S (`b7_zeus.py`, k1s10 and tgfb_net_small_tf) | 55 | 0 | pass (chains identical) |
+| B2 (`b2_steady.py`, on `runs/g1_12_steady`) | 1100 | 0 | fail: B2-2 (those exports are not the ones of the recorded pass) |
+| B3 (`b3_scan.py`, 24 mechanisms without methylation_chain) | 2135 | 0 | pass |
+| B1 (`b1_model.py` e_sim, e_sbml, n; 24 mechanisms) | 1027 | 0 | fail: e_sim (`pktcore-run` of these jobs now shares the step size over a batch) |
+| G2 points through the binding: 9 data sets at x_nominal and the reference's best start, `evaluate`, `residuals_and_jacobian`, `from_petab` | all hashes | 0 | (no verdict) |
+| B4's calls: sensitivities (8 parameters), design rows, batch, bands, 25 mechanisms | all hashes | 0 | (no verdict) |
+| B8 (`b8_gsa.py`), stopped after 11 mechanisms on each | verdict lines of the 10 mechanisms done on both | 0 | all pass (partial) |
+| B2-4 exact (`b2_4_exact.py`), stopped after 13 of 24 mechanisms | 13 result lines | 0 | 13 pass (partial) |
+
+Not completed: the rest of B8 and B2-4 (hours of reference-side work), `b4_sens.py` itself (its finite differences ran for over half an hour without finishing the second
+mechanism), B1's timed `batch` part, B9.
 
 ### Left before PyO3 can be removed
 
@@ -226,7 +248,7 @@ GATES_PARITY_TABLE
    `docs/{ARCHITECTURE,INTEGRATION,PYTHON_API,PHOSKINTIME_REPLACEMENT,BIFURCATION_DESIGN,LICENCES}.md`,
    `gates/{b1_model,priors_petab}.py`, `tools/{check_develop.sh,check_import_parity.py,check_loss_cost.py}`), and
    the `exclude` entry in the root `Cargo.toml`.
-6. **Gates not run on nanobind:** B9 (needs the wasm builds and browsers). Gates that run only the CLI (G1, G2,
+6. **Gates not run on nanobind:** B9 (needs the wasm builds and browsers) and those listed above as not completed. Gates that run only the CLI (G1, G2,
    G3, G5) do not load a binding.
 
 ## Tests
