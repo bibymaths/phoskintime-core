@@ -7,7 +7,7 @@ use numpy::ndarray::Array3;
 use numpy::{IntoPyArray, PyArray1, PyArray2, PyArray3};
 use pkt_sbml::json::{dumps, J};
 use pktcore::steady::{RestLimits, RestStatus};
-use pktcore::{Compiled, CoreError, Model, SimOptions, StepControl};
+use pktcore::{Compiled, CoreError, Model, SimOptions, StepControl, Y0Mode};
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
@@ -268,6 +268,11 @@ pub(crate) fn finite(v: f64, what: &str) -> Result<f64, CoreError> {
     }
 }
 
+pub(crate) fn y0_mode_of(name: &str) -> PyResult<Y0Mode> {
+    Y0Mode::from_name(name)
+        .ok_or_else(|| PyValueError::new_err(format!("unknown y0_mode '{name}' (one of state, initial)")))
+}
+
 pub(crate) fn step_control_of(name: &str) -> PyResult<StepControl> {
     StepControl::from_name(name).ok_or_else(|| {
         let names: Vec<&str> = StepControl::ALL.iter().map(|s| s.name()).collect();
@@ -516,12 +521,20 @@ impl PyModel {
     /// `constants` replace the model's for this call (one set by an initial assignment is overwritten by it);
     /// `changes` are `(time, {id: value})`, sorted, after `t0`. `y0` is the state at `t0`: it replaces the initial
     /// values and the states' initial assignments, the other initial assignments are evaluated from it, and a
-    /// steady-state start of the model is not run. `rtol`, `atol`, `method`, `max_steps` default to the core's
+    /// steady-state start of the model is not run. That is `y0_mode="state"`, the default.
+    ///
+    /// `y0_mode="initial"`: `y0` sets the states' initial values (the amounts, for amount species) and every initial
+    /// assignment is then evaluated as at the model's own start, at this call's constants and at `t0`, in dependency
+    /// order with the assignment rules: an assignment that reads an overridden state reads `y0`'s value, one that
+    /// reads a state with an assignment of its own reads that assignment's value. A state with its own initial
+    /// assignment (species or rate-rule variable) starts at the assignment's value; its entry of `y0` must be finite
+    /// and is not used. This is PhosKinTime's `SbmlModel.start` (docs/INTEGRATION.md). A steady-state start is not
+    /// run. `rtol`, `atol`, `method`, `max_steps` default to the core's
     /// simulation defaults (`SimOptions`: SDIRK4, rtol 1e-8, atol 1e-10), not to the fit's as `Problem` does.
     /// `step_control` (`per_lane` or `shared`) is how a batch of sets shares steps in the core; this call runs one
     /// set, for which both give the same bits.
     #[pyo3(signature = (times, *, constants=None, changes=Vec::new(), y0=None, selections=None, t0=0.0, rtol=None,
-                        atol=None, method=None, max_steps=None, step_control="shared"))]
+                        atol=None, method=None, max_steps=None, step_control="shared", y0_mode="state"))]
     #[allow(clippy::too_many_arguments)]
     fn simulate<'py>(
         &self,
@@ -537,8 +550,10 @@ impl PyModel {
         method: Option<String>,
         max_steps: Option<usize>,
         step_control: &str,
+        y0_mode: &str,
     ) -> PyResult<Bound<'py, PyArray2<f64>>> {
         let step_control = step_control_of(step_control)?;
+        let y0_mode = y0_mode_of(y0_mode)?;
         let m = &self.loaded;
         let times = times.0;
         let sel = selections.unwrap_or_else(|| m.state_ids());
@@ -548,7 +563,8 @@ impl PyModel {
         let args = SimArgs { rtol, atol, method, max_steps, newton_tol: None };
         let values = py
             .detach(|| {
-                let (o, reg) = m.run_settings(&args, t0, step_control, &times, &sel)?;
+                let (mut o, reg) = m.run_settings(&args, t0, step_control, &times, &sel)?;
+                o.y0_mode = y0_mode;
                 let c = m.consts(constants.as_deref())?;
                 m.run_one(c.as_deref(), &m.changes(&changes)?, y0.as_deref(), &times, &reg, &o)
             })
@@ -556,7 +572,7 @@ impl PyModel {
         matrix(py, times.len(), sel.len(), values)
     }
 
-    /// `simulate` of many sets: `(values, errors)`, values `(n_sets, len(times), len(selections))` and per set
+    /// `simulate` of many sets (`y0_mode` as there, for the rows of `y0s`): `(values, errors)`, values `(n_sets, len(times), len(selections))` and per set
     /// None or why its solve failed (its values NaN).
     ///
     /// `constant_sets`: a sequence of mappings `{id: value}` (each over the model's constants) or an
@@ -567,7 +583,8 @@ impl PyModel {
     /// `shared` (the default) the sets of a batch share their step sizes; with `per_lane` every set's values and
     /// error are those of `simulate` of it alone, bit for bit.
     #[pyo3(signature = (times, constant_sets, *, changes=Vec::new(), y0s=None, selections=None, t0=0.0, lanes=4,
-                        step_control="shared", threads=0, rtol=None, atol=None, method=None, max_steps=None))]
+                        step_control="shared", threads=0, rtol=None, atol=None, method=None, max_steps=None,
+                        y0_mode="state"))]
     #[allow(clippy::too_many_arguments)]
     fn simulate_batch<'py>(
         &self,
@@ -585,8 +602,10 @@ impl PyModel {
         atol: Option<f64>,
         method: Option<String>,
         max_steps: Option<usize>,
+        y0_mode: &str,
     ) -> PyResult<(Bound<'py, PyArray3<f64>>, Vec<Option<String>>)> {
         let step_control = step_control_of(step_control)?;
+        let y0_mode = y0_mode_of(y0_mode)?;
         let m = &self.loaded;
         let times = times.0;
         let sel = selections.unwrap_or_else(|| m.state_ids());
@@ -595,7 +614,8 @@ impl PyModel {
         let args = SimArgs { rtol, atol, method, max_steps, newton_tol: None };
         let (n_sets, values, errors) = py
             .detach(|| {
-                let (o, reg) = m.run_settings(&args, t0, step_control, &times, &sel)?;
+                let (mut o, reg) = m.run_settings(&args, t0, step_control, &times, &sel)?;
+                o.y0_mode = y0_mode;
                 let constants = m.set_constants(constant_sets)?;
                 let n = constants.len();
                 let y0 = match &y0s {
@@ -783,15 +803,24 @@ impl PyModel {
     }
 
     /// The states at `t0` before any integration: initial values and initial assignments (with a steady-state
-    /// start, the guess its rest state is computed from).
-    #[pyo3(signature = (t0, *, constants=None))]
-    fn initial_state<'py>(&self, py: Python<'py>, t0: f64, constants: Option<Values>) -> PyResult<Bound<'py, PyArray1<f64>>> {
-        let (m, constants) = (&self.loaded, constants.map(|v| v.0));
+    /// start, the guess its rest state is computed from). `y0`: these initial values of the states, the initial
+    /// assignments evaluated from them (as `simulate(..., y0=y0, y0_mode="initial")` starts, before events).
+    #[pyo3(signature = (t0, *, constants=None, y0=None))]
+    fn initial_state<'py>(
+        &self,
+        py: Python<'py>,
+        t0: f64,
+        constants: Option<Values>,
+        y0: Option<Real1>,
+    ) -> PyResult<Bound<'py, PyArray1<f64>>> {
+        let (m, constants, y0) = (&self.loaded, constants.map(|v| v.0), y0.map(|v| v.0));
         let y = py
             .detach(|| {
                 let t0 = finite(t0, "t0")?;
                 let c = m.consts(constants.as_deref())?;
-                Ok(m.states_out(&m.compiled.initial_state::<1>(c.as_deref(), t0)?))
+                let y0 = y0.as_deref().map(|y| m.states_in(y, "y0")).transpose()?;
+                let y0: Option<Vec<[f64; 1]>> = y0.map(|y| y.into_iter().map(|v| [v]).collect());
+                Ok(m.states_out(&m.compiled.initial_state_from::<1>(c.as_deref(), t0, y0.as_deref())?))
             })
             .map_err(py_err)?;
         Ok(y.into_pyarray(py))

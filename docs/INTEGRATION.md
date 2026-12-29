@@ -480,6 +480,44 @@ reviewer's three and three more, at rtol 1e-12, atol 1e-14).
 - **Objective.** A `likelihood` fit uses the problem without its priors (as sbmlsim's likelihood reads no priors), and
   so does a Laplace posterior with the `likelihood` objective (the data's curvature, as sbmlsim's).
 
+## Start states: `y0_mode` (integration plan, step 4)
+
+`Model.simulate`, `Model.simulate_batch` (rows of `y0s`) and `Model.initial_state` take a given `y0` in one of two
+meanings. `y0_mode="state"` (default, unchanged): `y0` is the state at `t0` and replaces the states' initial
+assignments. `y0_mode="initial"`: what PhosKinTime's `SbmlModel.start` does
+(`phoskintime/networkmodel/sim/simulate_sbml.py:206-233` on `core-replacement`):
+
+1. `y0` replaces the states' initial values. A state with its own initial assignment (PhosKinTime: the per-layer
+   rest species, `:217-219`, and delay-chain stages, which are rate-rule parameters) does not take its entry.
+2. Every initial assignment is evaluated at the call's constants, in dependency order together with the assignment
+   rules (libroadrunner's `resetAll`, `:222`): `P0_`/`R0_`/`x0_` parameters and derived groups read the overridden
+   species, or an assigned species' assigned value; rest species and chain stages take their assignments' values.
+3. The run starts from that: assigned states at their assignment's value, every other state at `y0` (`:223-232`).
+
+So `initial_state(t0, constants=c, y0=sys.data_y0())` is PhosKinTime's `initial_state` (`:235-240`, used by
+`model/network.py:771`), and `simulate(..., y0=y0, y0_mode="initial")` its `simulate` (`:249-264`).
+
+Differences and limits:
+
+- **PhosKinTime's order loses `y0` in the assignments (measured, libroadrunner 2.12).** `start` writes the initial
+  amounts (`:216-219`) and then, for derived groups, per-layer states or delay chains, `init(<parameter>)`
+  (`:220-221`). A write of any `init(<parameter>)` discards the amounts set before it, so `resetAll` evaluates the
+  assignments from the SBML file's initial amounts (the data state). The core evaluates them from `y0`, which is what
+  writing the parameters first gives in libroadrunner (`python/tests/test_y0_initial.py`). The two agree when `y0` is
+  the file's initial amounts (`data_y0`, the per-layer default start) and differ for any other `y0`: a point for the
+  step 4 wiring test, and a change on PhosKinTime's side if its current numbers are not intended.
+
+- `y0` has one entry per core state, in `state_ids` order. PhosKinTime's `state_map` has the species only: for a
+  delay chain the adapter appends the stage ids to `state_order` and passes any finite value for them.
+- Assignments are evaluated at `t0` (libroadrunner: at time 0, before `setTime(t0)`); PhosKinTime's read no time.
+- A constant given in `constants` that an initial assignment sets is overwritten by the assignment.
+- `keep_state=True` (`:206`, inside PhosKinTime's steady-state solve) has no counterpart here (plan step 5).
+- A model's steady-state start is not run, and a pre-equilibration is refused, as with `state`. Sensitivities
+  (`sensitivities`, `design_rows`) and `run_scenarios` / `scan` take `y0` as `state` only.
+
+The package exports `CoreError`, `InputError`, `InvalidError`, `SolveFailedError` and `UnsupportedError`
+(`from phoskintime_core import CoreError`).
+
 ## Where PhosKinTime calls its numerical stacks (PhosKinTime session, HEAD `274f7cb`, from reading code only)
 
 Paths are under `phoskintime/networkmodel/`. There are three stacks:
@@ -560,7 +598,7 @@ against this repository at `2b51f06`.
 | RHS at (t, y) (`rates`, `rhs_value`) | Internal only (`Compiled::rates`, `pub(crate)`). A public `rhs(t, y, θ)` is needed. |
 | Assignment rules as outputs (`values`, Ptotal_*, synth_*) | **Available**: any assignment id is a selection (`reg_of`); tested in `forward_sensitivities_from_steady_state`. |
 | Reaction rates as outputs (`time_resolved.py`, posterior ensembles) | **Available** (`d039b17`): every reaction id is a selection (its kinetic law, after the run); no sensitivities of rates yet. |
-| Initial state under per_layer (initial assignments at θ) | **Available**: `initial_state(consts, t0)` and `rest_state_at` (`c7f70bd`). |
+| Initial state under per_layer (initial assignments at θ) | **Available**: `initial_state(consts, t0)` and `rest_state_at` (`c7f70bd`). From given data amounts: `y0_mode="initial"` ("Start states"). |
 | Newton polish with conservation laws | **Available** in another form: `steady.rs` does pseudo-transient continuation and switches to Newton with the exact block Jacobian. Conserved totals are kept exactly. |
 | State Jacobian and stability check | **Available**: `rhs`, `values_at`, `state_jacobian(consts, t0, t, y)` (`c7f70bd`); conservation-reduced eigenvalues inside the steady start. |
 | Several conditions, each with its own rest state | **Available** (problem `conditions`, a measurement's `condition` / `preequilibration`; `SimOptions.preequilibration`; PEtab condition table and `preequilibrationConditionId`). Limits, each refused by name: numeric condition values only (no parameter names), no species or compartment columns, no condition on a constant an initial assignment sets, no pre-equilibration on a constant an initial assignment to a constant reads, adjoints refuse pre-equilibration. The rest state must be stable (every Jacobian eigenvalue negative, no negative state; PhosKinTime's rule), stricter than sbmlsim's v2 rule (|dx/dt| ≤ 1e-8 + 1e-6|x|): a state that is quiet only because its input is zero is refused. PhosKinTime's steady export shape loads: its `ev_rna_reference` trigger `and(geq(time, t_rna), lt(preeq_flag, 0.5))` is an event time gated by conditions of constants (checked on an invented model of that shape; not yet on a real export). |

@@ -134,7 +134,8 @@ waits for a `pass`; status now: `not run`.
 
 - **Needs from the core.** A start where `y0` sets the initial amounts and state initial assignments are still
   evaluated from them at the call's constants (PhosKinTime's `start`, `:206-233`, and `initial_state`, `:235`).
-  Today `y0` replaces them. Until built, these models stay on roadrunner.
+  Built: `y0_mode="initial"` of `simulate`,
+  `simulate_batch` and `initial_state` (`docs/INTEGRATION.md`, "Start states"). The PhosKinTime wiring is open.
 - **Touches.** `sim/simulate_sbml.py:206-240`, `model/network.py:771` (`y0`, `per_layer`).
 - **Change.** `_build` no longer refuses `self._initial`; `initial_state` -> the new core call (or
   `Model.initial_state(t0, constants=...)` where `y0` is the data state).
@@ -155,7 +156,7 @@ waits for a `pass`; status now: `not run`.
     already has pieces of it: `initial_state(consts, t0)` and `rest_state_at` (`c7f70bd`, INTEGRATION.md "Initial state
     under per_layer"); `rest_report` evaluates initial assignments that set constants from `y` (ACCEPTANCE B2).
   - Verdict: implement it, reusing those pieces, and check it against libroadrunner's `init(...)`+`resetAll` on
-    invented fixtures. In progress (2026-12-29).
+    invented fixtures. Implemented in the core (2026-12-29: `python/tests/test_y0_initial.py`).
 
 ### 5. Steady state and rest report
 
@@ -273,7 +274,7 @@ statuses are the recorded ones; none was rerun for this plan.
 
 | Call site | Item, gate (status) | Missing, and where it would go |
 |---|---|---|
-| `sim/simulate_sbml.py:206-240`, `model/network.py:771`: `y0` as initial amounts, state initial assignments evaluated from them | B1 (pass; does not cover this) | a start mode in `crates/pkt-sim/src/solver/run.rs`, bound in `crates/pkt-capi/src/model.rs` (step 4) |
+| `sim/simulate_sbml.py:206-240`, `model/network.py:771`: `y0` as initial amounts, state initial assignments evaluated from them | B1 (pass; does not cover this) | built: `y0_mode="initial"`; no gate (step 4: wiring) |
 | `exchange/petab.py:681-699` (`convert`, v1 to v2) | B5 / F2; no gate | a PEtab v2 writer (`crates/pkt-sbml/src/petab/`); v1 and v2 are both read. Only needed to drop sbmlsim |
 | `fit/fit_sbmlsim.py:280`, `fit/fit_scipy.py:110` (`_store_run`): run files, resume by run index | B5; G2 pass, G3 fail (one data set, rate) | run-file writer and reader (`python/phoskintime_core/runs.py`, planned in B5) |
 | `fit/fit_sbmlsim.py` options `differential_evolution`, `fit_timeout`, non-absolute `fit_residual` | B5; no gate | `crates/pkt-fit/src/fit.rs` |

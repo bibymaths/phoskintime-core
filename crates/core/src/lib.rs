@@ -65,7 +65,7 @@ pub use pkt_kernels::tape;
 
 pub use error::CoreError;
 pub use model::Model;
-pub use solver::{Compiled, SimOptions, SimResult, StepControl};
+pub use solver::{Compiled, SimOptions, SimResult, StepControl, Y0Mode};
 
 /// The rest state a model with a `steady_state` start begins at (its constants, t0 = 0), one value per state in the
 /// order of [`Model::states`]: what `pkt_sbml::write::to_sbml_at_rest` puts into the initial values.

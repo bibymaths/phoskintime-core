@@ -130,8 +130,27 @@ impl Compiled {
         consts: Option<&[[f64; W]]>,
         t0: f64,
     ) -> Result<Vec<[f64; W]>, CoreError> {
+        self.initial_state_from::<W>(consts, t0, None)
+    }
+
+    /// [`Compiled::initial_state`] with, when `y0` is given, those states' initial values (per state, state order;
+    /// [`Y0Mode::Initial`]): the states a simulation from them in that mode starts at, before events at `t0`.
+    pub fn initial_state_from<const W: usize>(
+        &self,
+        consts: Option<&[[f64; W]]>,
+        t0: f64,
+        y0: Option<&[[f64; W]]>,
+    ) -> Result<Vec<[f64; W]>, CoreError> {
+        if let Some(y) = y0 {
+            if y.len() != self.n_states() {
+                return Err(CoreError::Input(format!("{} start states given, the model has {}", y.len(), self.n_states())));
+            }
+            if y.iter().flatten().any(|v| !v.is_finite()) {
+                return Err(CoreError::Input("a start state is not finite".into()));
+            }
+        }
         let mut w = self.take_work::<W>();
-        self.start(&mut w, consts, t0)?;
+        self.start_with(&mut w, consts, t0, y0)?;
         Ok(self.state_regs.iter().map(|&r| w.r[r as usize]).collect())
     }
 

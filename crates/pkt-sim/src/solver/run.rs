@@ -42,6 +42,9 @@ impl Compiled {
     /// steady-state start of the model is not run. Events due at t0 apply to them as at any start. With `None` this
     /// is `simulate_changes`. Step control and `lane_errors` as there. Err also for a wrong number of states, a
     /// state not finite, or a start state together with a pre-equilibration in `opts`.
+    ///
+    /// The above is [`Y0Mode::State`] (`SimOptions::y0_mode`). With [`Y0Mode::Initial`] `y0` gives the states'
+    /// initial values instead and every initial assignment is evaluated from them, those of states included.
     pub fn simulate_changes_from<const W: usize>(
         &self,
         consts: Option<&[[f64; W]]>,
@@ -350,9 +353,9 @@ impl Compiled {
                 let c_run = self.consts_or_default::<W>(consts);
                 self.start(&mut w, Some(&self.pre_consts(&c_run, pre)), t0)?;
             }
-            (None, c) => self.start(&mut w, c, t0)?,
+            (None, c) => self.start_with(&mut w, c, t0, y0.filter(|_| o.y0_mode == Y0Mode::Initial))?,
         }
-        if let Some(y0) = y0 {
+        if let Some(y0) = y0.filter(|_| o.y0_mode == Y0Mode::State) {
             for (i, &reg) in self.state_regs.iter().enumerate() {
                 w.y[i] = y0[i];
                 w.r[reg as usize] = y0[i];

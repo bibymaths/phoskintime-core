@@ -28,6 +28,11 @@ def __getattr__(name: str):
         from . import _core  # noqa: PLC0415
 
         return getattr(_core, name)
+    # the exception classes of every call (InvalidError, UnsupportedError and SolveFailedError are CoreErrors)
+    if name in ("CoreError", "InputError", "InvalidError", "SolveFailedError", "UnsupportedError"):
+        from . import _core  # noqa: PLC0415
+
+        return getattr(_core, name)
     if name in ("run_scenarios", "merge_changes"):
         from . import scan  # noqa: PLC0415
 

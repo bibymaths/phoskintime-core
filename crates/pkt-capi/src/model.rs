@@ -7,7 +7,7 @@ use crate::value::{as_changes, as_rows, as_values, Args, Dict, Named, Value};
 use crate::{guard, input, slice, Failure, PktStatus};
 use pkt_sbml::json::{dumps, J};
 use pktcore::steady::{RestLimits, RestStatus};
-use pktcore::{Compiled, CoreError, Model, SimOptions, StepControl};
+use pktcore::{Compiled, CoreError, Model, SimOptions, StepControl, Y0Mode};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -361,6 +361,14 @@ pub(crate) fn step_control_of(name: &str) -> Result<StepControl, Failure> {
     })
 }
 
+/// The `y0_mode` argument (absent: `state`).
+fn y0_mode_arg(a: &Args) -> Result<Y0Mode, Failure> {
+    let name = a.opt("y0_mode", |v| crate::value::as_str(v))?.unwrap_or("state");
+    Y0Mode::from_name(name).ok_or_else(|| {
+        Failure(PktStatus::PKT_VALUE_ERROR, format!("unknown y0_mode '{name}' (one of state, initial)"))
+    })
+}
+
 /// The `changes` argument (absent: none).
 pub(crate) fn changes_arg(a: &Args, name: &str) -> Result<Named, Failure> {
     Ok(a.opt(name, as_changes)?.unwrap_or_default())
@@ -430,7 +438,9 @@ pub(crate) fn call(m: &PktModel, method: &str, a: &Args, control: &Control) -> R
         "initial_state" => {
             let t0 = finite(a.f64("t0")?, "t0")?;
             let co = m.consts(constants_arg(a)?.as_deref())?;
-            Value::vec_f64(m.states_out(&c.initial_state::<1>(co.as_deref(), t0)?))
+            let y0 = a.opt_vec("y0")?.map(|y| m.states_in(&y, "y0")).transpose()?;
+            let y0: Option<Vec<[f64; 1]>> = y0.map(|y| y.into_iter().map(|v| [v]).collect());
+            Value::vec_f64(m.states_out(&c.initial_state_from::<1>(co.as_deref(), t0, y0.as_deref())?))
         }
         n => return Err(unknown(n)),
     })
@@ -444,7 +454,8 @@ fn simulate(m: &PktModel, a: &Args) -> Result<Value, Failure> {
     let changes = changes_arg(a, "changes")?;
     let y0 = a.opt_vec("y0")?;
     let args = SimArgs::of(a)?;
-    let (o, reg) = m.run_settings(&args, a.f64("t0")?, step_control, &times, &sel)?;
+    let (mut o, reg) = m.run_settings(&args, a.f64("t0")?, step_control, &times, &sel)?;
+    o.y0_mode = y0_mode_arg(a)?;
     let c = m.consts(constants.as_deref())?;
     let values = m.run_one(c.as_deref(), &m.changes(&changes)?, y0.as_deref(), &times, &reg, &o)?;
     Value::matrix(times.len(), sel.len(), values)
@@ -466,7 +477,8 @@ fn simulate_batch(m: &PktModel, a: &Args) -> Result<Value, Failure> {
     let changes = changes_arg(a, "changes")?;
     let y0s = a.opt_rows("y0s")?;
     let args = SimArgs::of(a)?;
-    let (o, reg) = m.run_settings(&args, a.f64("t0")?, step_control, &times, &sel)?;
+    let (mut o, reg) = m.run_settings(&args, a.f64("t0")?, step_control, &times, &sel)?;
+    o.y0_mode = y0_mode_arg(a)?;
     let constants = m.set_constants(sets)?;
     let n = constants.len();
     let y0 = match &y0s {

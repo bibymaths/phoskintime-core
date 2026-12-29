@@ -81,14 +81,15 @@ template <class F> void released(F &&call) {
 const Signature *simulate_signature, *rhs_signature, *density_signature, *residuals_signature, *jacobian_signature,
     *both_signature;
 
-// times, constants, changes, y0, selections, t0, rtol, atol, method, max_steps, step_control
+// times, constants, changes, y0, selections, t0, rtol, atol, method, max_steps, step_control, y0_mode
 nb::object simulate(const Model &m, PyObject *const *args, size_t nargs, PyObject *kwnames) {
     const Signature &sig = *simulate_signature;
     PyObject *v[MAX_PARAMETERS];
     collect(sig, args, nargs, kwnames, v);
-    if (v[2] && !((PyTuple_CheckExact(v[2]) && PyTuple_Size(v[2]) == 0) ||
-                  (PyList_CheckExact(v[2]) && PyList_Size(v[2]) == 0))) {
-        // timed changes: the generic call
+    if ((v[11] && std::string_view(reinterpret_cast<const char *>(str_of(v[11]).ptr), str_of(v[11]).len) != "state") ||
+        (v[2] && !((PyTuple_CheckExact(v[2]) && PyTuple_Size(v[2]) == 0) ||
+                   (PyList_CheckExact(v[2]) && PyList_Size(v[2]) == 0)))) {
+        // timed changes, or another y0_mode: the generic call
         Control control;
         Value a = tree(sig, v, control);
         return to_python(invoke(control, [&](const PktControl *c, PktValue **out) {
@@ -337,9 +338,11 @@ template <class T, nb::object (*F)(const T &)> void get(nb::class_<T> &cls, cons
 }  // namespace
 
 void register_typed_model(nb::class_<Model> &cls, const std::string &simulate_spec, const char *rhs_spec) {
-    simulate_signature = checked("Model.simulate", simulate_spec, 11);
+    simulate_signature = checked("Model.simulate", simulate_spec, 12);
     rhs_signature = checked("Model.rhs", rhs_spec, 3);
-    fast_method<Model, simulate>(cls, "simulate", "The selections at `times`, `(len(times), len(selections))`.");
+    fast_method<Model, simulate>(cls, "simulate", "The selections at `times`, `(len(times), len(selections))`. `y0_mode`: `state` (`y0` is the state at `t0`) "
+                                    "or `initial` (`y0` sets the initial values, the initial assignments are evaluated "
+                                    "from them).");
     fast_method<Model, rhs>(cls, "rhs", "dy/dt at `(t, y)`, in state order.");
 
     get<Model, model_json>(cls, "json", "The model document's JSON text.");

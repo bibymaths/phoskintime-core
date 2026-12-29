@@ -228,6 +228,18 @@ impl Compiled {
     /// Set the start: constants (per lane, in `const_ids` order; `None`: the model's values), the initial
     /// assignments and rules at `t0`.
     pub(crate) fn start<const W: usize>(&self, w: &mut Work<W>, consts: Option<&[[f64; W]]>, t0: f64) -> Result<(), CoreError> {
+        self.start_with(w, consts, t0, None)
+    }
+
+    /// [`Compiled::start`] with, when `init` is given, its values (per state, state order) as the states' initial
+    /// values (`Y0Mode::Initial`).
+    pub(crate) fn start_with<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        consts: Option<&[[f64; W]]>,
+        t0: f64,
+        init: Option<&[[f64; W]]>,
+    ) -> Result<(), CoreError> {
         w.r[0] = splat(t0);
         match consts {
             Some(c) => {
@@ -252,7 +264,7 @@ impl Compiled {
             w.r[reg as usize] = splat(self.discrete_default[i]);
         }
         for (i, &reg) in self.state_regs.iter().enumerate() {
-            w.r[reg as usize] = splat(self.state_default[i]);
+            w.r[reg as usize] = init.map_or_else(|| splat(self.state_default[i]), |y| y[i]);
         }
         let r0 = (!self.delays.is_empty()).then(|| w.r.clone());
         lanes::run::<W>(&self.init_tape, &mut w.r);
