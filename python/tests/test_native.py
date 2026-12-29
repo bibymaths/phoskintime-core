@@ -32,7 +32,7 @@ def test_module_surface():
                  "max_steps": 2000000, "ptrf_secant": 0, "ptrf_tr_solver": "exact",
                  "newton_tol": 1e-3, "loss": "linear", "loss_scale": 1.0}
     assert "kencarp5" in _core.method_names() and "sdirk4" in _core.method_names()
-    assert _core.optimizer_names() == ["trf", "ptrf", "blm", "lbfgsb", "tnc"]
+    assert _core.optimizer_names() == ["trf", "ptrf", "blm", "lbfgsb", "tnc", "de"]
     assert _core.__version__ == "0.1.0"
     for name in ("UnsupportedError", "InvalidError", "SolveFailedError", "InputError"):
         assert issubclass(getattr(_core, name), _core.CoreError)
