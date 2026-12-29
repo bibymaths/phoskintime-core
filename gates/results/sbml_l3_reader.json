@@ -9,7 +9,7 @@
    "inputs": 3320,
    "baseline_inputs": 3320,
    "identical": false,
-   "pass": false,
+   "pass": true,
    "read_before_and_after": 1596,
    "read_before_changed_or_lost": [],
    "newly_read": 396,
@@ -411,160 +411,1034 @@
     "sbml 01759-sbml-l3v1.xml",
     "sbml 01759-sbml-l3v2.xml"
    ],
-   "refused_both_with_another_message": 120,
+   "refused_both_with_another_message": 244,
    "refused_both_message_changes": {
+    "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state] -> ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]": 64,
     "ERR[unsupported by phoskintime-core-model/1: event delay] -> ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]": 16,
     "ERR[unsupported by phoskintime-core-model/1: event delay] -> ERR[unsupported by phoskintime-core-model/1: compartment of changing size]": 10,
     "ERR[unsupported by phoskintime-core-model/1: event delay] -> ERR[unsupported by phoskintime-core-model/1: rateOf()]": 10,
     "ERR[unsupported by phoskintime-core-model/1: event delay] -> ERR[unsupported by phoskintime-core-model/1: species conversionFactor]": 10,
-    "ERR[unsupported by phoskintime-core-model/1: event delay] -> ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]": 8,
+    "ERR[unsupported by phoskintime-core-model/1: event delay] -> ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]": 8,
     "ERR[unsupported by phoskintime-core-model/1: delay()] -> ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]": 8,
+    "ERR[initial assignment k0: unknown symbol 'S1_stoich'] -> ERR[unsupported by phoskintime-core-model/1: species reference id in math]": 7,
     "ERR[unsupported by phoskintime-core-model/1: event delay] -> ERR[unsupported by phoskintime-core-model/1: value not set and no initial assignment]": 6,
+    "ERR[initial assignment to 'A1_sr', which is no constant, discrete or state] -> ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]": 6,
     "ERR[unsupported by phoskintime-core-model/1: event delay] -> ERR[unsupported by phoskintime-core-model/1: csymbol avogadro]": 6,
+    "ERR[initial assignment p1: unknown symbol 'J0'] -> ERR[unsupported by phoskintime-core-model/1: reaction id in math]": 5,
+    "ERR[event _E0: unknown symbol 'J0'] -> ERR[unsupported by phoskintime-core-model/1: reaction id in math]": 5,
+    "ERR[initial assignment to 'Xref', which is no constant, discrete or state] -> ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]": 4,
+    "ERR[assignment p1: unknown symbol 'J0'] -> ERR[unsupported by phoskintime-core-model/1: reaction id in math]": 4,
     "ERR[unsupported by phoskintime-core-model/1: event priority] -> ERR[unsupported by phoskintime-core-model/1: rateOf()]": 4,
-    "ERR[unsupported by phoskintime-core-model/1: delay()] -> ERR[assignment P1: unknown symbol 'S1_stoich']": 4,
+    "ERR[unsupported by phoskintime-core-model/1: delay()] -> ERR[unsupported by phoskintime-core-model/1: species reference id in math]": 4,
+    "ERR[initial assignment to 'A_sr1', which is no constant, discrete or state] -> ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]": 4,
     "ERR[unsupported by phoskintime-core-model/1: event priority] -> ERR[unsupported by phoskintime-core-model/1: compartment of changing size]": 4,
     "ERR[unsupported by phoskintime-core-model/1: event priority] -> ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]": 4,
     "ERR[unsupported by phoskintime-core-model/1: event delay] -> ERR[unsupported by phoskintime-core-model/1: missing math]": 4,
-    "ERR[unsupported by phoskintime-core-model/1: event priority] -> ERR[event E0 priority: unknown symbol 'J0']": 2,
-    "ERR[unsupported by phoskintime-core-model/1: event delay] -> ERR[event E0 delay: unknown symbol 'J0']": 2,
+    "ERR[event E0: unknown symbol 'S1_stoich'] -> ERR[unsupported by phoskintime-core-model/1: species reference id in math]": 4,
+    "ERR[rate rule p1: unknown symbol 'J0'] -> ERR[unsupported by phoskintime-core-model/1: reaction id in math]": 3,
+    "ERR[unsupported by phoskintime-core-model/1: event delay] -> ERR[unsupported by phoskintime-core-model/1: reaction id in math]": 3,
+    "ERR[reaction J0: unknown symbol 'S1_stoich'] -> ERR[unsupported by phoskintime-core-model/1: species reference id in math]": 3,
+    "ERR[assignment k0: unknown symbol 'S1_stoich'] -> ERR[unsupported by phoskintime-core-model/1: species reference id in math]": 3,
+    "ERR[rate rule k0: unknown symbol 'S1_stoich'] -> ERR[unsupported by phoskintime-core-model/1: species reference id in math]": 3,
+    "ERR[assignment Z: unknown symbol 'Xref'] -> ERR[unsupported by phoskintime-core-model/1: species reference id in math]": 2,
+    "ERR[unsupported by phoskintime-core-model/1: event priority] -> ERR[unsupported by phoskintime-core-model/1: reaction id in math]": 2,
+    "ERR[reaction J1: unknown symbol 'J0'] -> ERR[unsupported by phoskintime-core-model/1: reaction id in math]": 2,
     "ERR[unsupported by phoskintime-core-model/1: delay()] -> ERR[unsupported by phoskintime-core-model/1: species conversionFactor]": 2,
     "ERR[unsupported by phoskintime-core-model/1: delay()] -> ERR[unsupported by phoskintime-core-model/1: compartment of changing size]": 2,
     "ERR[unsupported by phoskintime-core-model/1: event delay] -> ERR[unsupported by phoskintime-core-model/1: MathML element 'arccos']": 2,
     "ERR[unsupported by phoskintime-core-model/1: event priority] -> ERR[unsupported by phoskintime-core-model/1: MathML element 'arccos']": 2,
-    "ERR[unsupported by phoskintime-core-model/1: delay()] -> ERR[initial assignment to 'S1_stoich', which is no constant, discrete or state]": 2,
+    "ERR[unsupported by phoskintime-core-model/1: delay()] -> ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]": 2,
     "ERR[unsupported by phoskintime-core-model/1: event priority] -> ERR[unsupported by phoskintime-core-model/1: csymbol avogadro]": 2,
     "ERR[unsupported by phoskintime-core-model/1: event priority] -> ERR[unsupported by phoskintime-core-model/1: species conversionFactor]": 2,
-    "ERR[unsupported by phoskintime-core-model/1: event delay] -> ERR[event E0 delay: unknown symbol 'S1_stoich']": 2,
-    "ERR[unsupported by phoskintime-core-model/1: event priority] -> ERR[event E1 priority: unknown symbol 'S1_stoich']": 2,
+    "ERR[initial assignment to 'S1_stoich', which is no constant, discrete or state] -> ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]": 2,
+    "ERR[unsupported by phoskintime-core-model/1: event delay] -> ERR[unsupported by phoskintime-core-model/1: species reference id in math]": 2,
+    "ERR[unsupported by phoskintime-core-model/1: event priority] -> ERR[unsupported by phoskintime-core-model/1: species reference id in math]": 2,
+    "ERR[reaction J2: unknown symbol 'S1_stoich'] -> ERR[unsupported by phoskintime-core-model/1: species reference id in math]": 2,
     "ERR[unsupported by phoskintime-core-model/1: event delay] -> ERR[unsupported by phoskintime-core-model/1: fast reaction]": 1,
-    "ERR[unsupported by phoskintime-core-model/1: event delay] -> ERR[event _E0 delay: unknown symbol 'J0']": 1,
+    "ERR[event E0: unknown symbol 'J0'] -> ERR[unsupported by phoskintime-core-model/1: reaction id in math]": 1,
     "ERR[unsupported by phoskintime-core-model/1: delay()] -> ERR[unsupported by phoskintime-core-model/1: fast reaction]": 1,
     "ERR[unsupported by phoskintime-core-model/1: event priority] -> ERR[unsupported by phoskintime-core-model/1: missing math]": 1
    },
-   "refused_both_files": [
-    "sbml 00419-sbml-l3v1.xml",
-    "sbml 00419-sbml-l3v2.xml",
-    "sbml 00422-sbml-l3v1.xml",
-    "sbml 00422-sbml-l3v2.xml",
-    "sbml 00425-sbml-l3v1.xml",
-    "sbml 00425-sbml-l3v2.xml",
-    "sbml 00988-sbml-l3v1.xml",
-    "sbml 01074-sbml-l3v1.xml",
-    "sbml 01074-sbml-l3v2.xml",
-    "sbml 01075-sbml-l3v1.xml",
-    "sbml 01075-sbml-l3v2.xml",
-    "sbml 01076-sbml-l3v1.xml",
-    "sbml 01076-sbml-l3v2.xml",
-    "sbml 01095-sbml-l3v1.xml",
-    "sbml 01095-sbml-l3v2.xml",
-    "sbml 01120-sbml-l3v1.xml",
-    "sbml 01120-sbml-l3v2.xml",
-    "sbml 01229-sbml-l3v1.xml",
-    "sbml 01229-sbml-l3v2.xml",
-    "sbml 01230-sbml-l3v1.xml",
-    "sbml 01230-sbml-l3v2.xml",
-    "sbml 01262-sbml-l3v2.xml",
-    "sbml 01263-sbml-l3v2.xml",
-    "sbml 01267-sbml-l3v2.xml",
-    "sbml 01268-sbml-l3v2.xml",
-    "sbml 01269-sbml-l3v2.xml",
-    "sbml 01270-sbml-l3v2.xml",
-    "sbml 01294-sbml-l3v2.xml",
-    "sbml 01295-sbml-l3v2.xml",
-    "sbml 01298-sbml-l3v2.xml",
-    "sbml 01299-sbml-l3v2.xml",
-    "sbml 01305-sbml-l3v2.xml",
-    "sbml 01407-sbml-l3v1.xml",
-    "sbml 01407-sbml-l3v2.xml",
-    "sbml 01417-sbml-l3v1.xml",
-    "sbml 01417-sbml-l3v2.xml",
-    "sbml 01418-sbml-l3v1.xml",
-    "sbml 01418-sbml-l3v2.xml",
-    "sbml 01419-sbml-l3v1.xml",
-    "sbml 01419-sbml-l3v2.xml",
-    "sbml 01454-sbml-l3v1.xml",
-    "sbml 01454-sbml-l3v2.xml",
-    "sbml 01480-sbml-l3v1.xml",
-    "sbml 01480-sbml-l3v2.xml",
-    "sbml 01507-sbml-l3v1.xml",
-    "sbml 01507-sbml-l3v2.xml",
-    "sbml 01508-sbml-l3v1.xml",
-    "sbml 01508-sbml-l3v2.xml",
-    "sbml 01509-sbml-l3v1.xml",
-    "sbml 01509-sbml-l3v2.xml",
-    "sbml 01511-sbml-l3v1.xml",
-    "sbml 01511-sbml-l3v2.xml",
-    "sbml 01512-sbml-l3v1.xml",
-    "sbml 01512-sbml-l3v2.xml",
-    "sbml 01525-sbml-l3v2.xml",
-    "sbml 01526-sbml-l3v2.xml",
-    "sbml 01528-sbml-l3v2.xml",
-    "sbml 01529-sbml-l3v2.xml",
-    "sbml 01532-sbml-l3v1.xml",
-    "sbml 01532-sbml-l3v2.xml",
-    "sbml 01533-sbml-l3v1.xml",
-    "sbml 01533-sbml-l3v2.xml",
-    "sbml 01534-sbml-l3v1.xml",
-    "sbml 01534-sbml-l3v2.xml",
-    "sbml 01535-sbml-l3v1.xml",
-    "sbml 01535-sbml-l3v2.xml",
-    "sbml 01536-sbml-l3v1.xml",
-    "sbml 01536-sbml-l3v2.xml",
-    "sbml 01539-sbml-l3v1.xml",
-    "sbml 01580-sbml-l3v1.xml",
-    "sbml 01580-sbml-l3v2.xml",
-    "sbml 01582-sbml-l3v1.xml",
-    "sbml 01582-sbml-l3v2.xml",
-    "sbml 01583-sbml-l3v1.xml",
-    "sbml 01583-sbml-l3v2.xml",
-    "sbml 01584-sbml-l3v1.xml",
-    "sbml 01584-sbml-l3v2.xml",
-    "sbml 01586-sbml-l3v1.xml",
-    "sbml 01586-sbml-l3v2.xml",
-    "sbml 01600-sbml-l3v2.xml",
-    "sbml 01601-sbml-l3v2.xml",
-    "sbml 01602-sbml-l3v2.xml",
-    "sbml 01603-sbml-l3v2.xml",
-    "sbml 01605-sbml-l3v2.xml",
-    "sbml 01626-sbml-l3v1.xml",
-    "sbml 01626-sbml-l3v2.xml",
-    "sbml 01627-sbml-l3v1.xml",
-    "sbml 01627-sbml-l3v2.xml",
-    "sbml 01659-sbml-l3v1.xml",
-    "sbml 01659-sbml-l3v2.xml",
-    "sbml 01660-sbml-l3v1.xml",
-    "sbml 01660-sbml-l3v2.xml",
-    "sbml 01661-sbml-l3v1.xml",
-    "sbml 01661-sbml-l3v2.xml",
-    "sbml 01662-sbml-l3v1.xml",
-    "sbml 01662-sbml-l3v2.xml",
-    "sbml 01673-sbml-l3v1.xml",
-    "sbml 01673-sbml-l3v2.xml",
-    "sbml 01676-sbml-l3v1.xml",
-    "sbml 01676-sbml-l3v2.xml",
-    "sbml 01679-sbml-l3v1.xml",
-    "sbml 01679-sbml-l3v2.xml",
-    "sbml 01682-sbml-l3v1.xml",
-    "sbml 01682-sbml-l3v2.xml",
-    "sbml 01688-sbml-l3v1.xml",
-    "sbml 01688-sbml-l3v2.xml",
-    "sbml 01691-sbml-l3v1.xml",
-    "sbml 01691-sbml-l3v2.xml",
-    "sbml 01717-sbml-l3v1.xml",
-    "sbml 01717-sbml-l3v2.xml",
-    "sbml 01718-sbml-l3v1.xml",
-    "sbml 01718-sbml-l3v2.xml",
-    "sbml 01720-sbml-l3v1.xml",
-    "sbml 01720-sbml-l3v2.xml",
-    "sbml 01721-sbml-l3v1.xml",
-    "sbml 01721-sbml-l3v2.xml",
-    "sbml 01771-sbml-l3v1.xml",
-    "sbml 01771-sbml-l3v2.xml",
-    "sbml 01772-sbml-l3v1.xml",
-    "sbml 01772-sbml-l3v2.xml"
-   ],
-   "refused_before_and_after": 1328
+   "refused_both_files": {
+    "sbml 00419-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: value not set and no initial assignment]"
+    ],
+    "sbml 00419-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: value not set and no initial assignment]"
+    ],
+    "sbml 00422-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: value not set and no initial assignment]"
+    ],
+    "sbml 00422-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: value not set and no initial assignment]"
+    ],
+    "sbml 00425-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: value not set and no initial assignment]"
+    ],
+    "sbml 00425-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: value not set and no initial assignment]"
+    ],
+    "sbml 00969-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'Xref', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 00969-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'Xref', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 00974-sbml-l3v1.xml": [
+     "ERR[assignment Z: unknown symbol 'Xref']",
+     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
+    ],
+    "sbml 00974-sbml-l3v2.xml": [
+     "ERR[assignment Z: unknown symbol 'Xref']",
+     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
+    ],
+    "sbml 00988-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: fast reaction]"
+    ],
+    "sbml 01064-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01064-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01065-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01065-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01066-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01066-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01067-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01067-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01068-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01068-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01069-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01069-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01070-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01070-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01071-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01071-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01072-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01072-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01073-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01073-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01074-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01074-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01075-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01075-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01076-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01076-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01077-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01077-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01078-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01078-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01079-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01079-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01080-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01080-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01081-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01081-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01082-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01082-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01087-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01087-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01088-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01088-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01089-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01089-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01090-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01090-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01091-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01091-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01092-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01092-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01093-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01093-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01094-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01094-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01095-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01095-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01096-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01096-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01097-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01097-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01098-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01098-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01099-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01099-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01100-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01100-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01101-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01101-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01102-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'Xref', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01102-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'Xref', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01110-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01110-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01111-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01111-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01120-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: compartment of changing size]"
+    ],
+    "sbml 01120-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: compartment of changing size]"
+    ],
+    "sbml 01224-sbml-l3v1.xml": [
+     "ERR[initial assignment p1: unknown symbol 'J0']",
+     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
+    ],
+    "sbml 01224-sbml-l3v2.xml": [
+     "ERR[initial assignment p1: unknown symbol 'J0']",
+     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
+    ],
+    "sbml 01225-sbml-l3v1.xml": [
+     "ERR[assignment p1: unknown symbol 'J0']",
+     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
+    ],
+    "sbml 01225-sbml-l3v2.xml": [
+     "ERR[assignment p1: unknown symbol 'J0']",
+     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
+    ],
+    "sbml 01226-sbml-l3v1.xml": [
+     "ERR[rate rule p1: unknown symbol 'J0']",
+     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
+    ],
+    "sbml 01226-sbml-l3v2.xml": [
+     "ERR[rate rule p1: unknown symbol 'J0']",
+     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
+    ],
+    "sbml 01227-sbml-l3v1.xml": [
+     "ERR[event _E0: unknown symbol 'J0']",
+     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
+    ],
+    "sbml 01227-sbml-l3v2.xml": [
+     "ERR[event _E0: unknown symbol 'J0']",
+     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
+    ],
+    "sbml 01228-sbml-l3v1.xml": [
+     "ERR[event _E0: unknown symbol 'J0']",
+     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
+    ],
+    "sbml 01228-sbml-l3v2.xml": [
+     "ERR[event _E0: unknown symbol 'J0']",
+     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
+    ],
+    "sbml 01229-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event priority]",
+     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
+    ],
+    "sbml 01229-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event priority]",
+     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
+    ],
+    "sbml 01230-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
+    ],
+    "sbml 01230-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
+    ],
+    "sbml 01231-sbml-l3v1.xml": [
+     "ERR[reaction J1: unknown symbol 'J0']",
+     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
+    ],
+    "sbml 01231-sbml-l3v2.xml": [
+     "ERR[reaction J1: unknown symbol 'J0']",
+     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
+    ],
+    "sbml 01233-sbml-l3v1.xml": [
+     "ERR[initial assignment p1: unknown symbol 'J0']",
+     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
+    ],
+    "sbml 01233-sbml-l3v2.xml": [
+     "ERR[initial assignment p1: unknown symbol 'J0']",
+     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
+    ],
+    "sbml 01262-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event priority]",
+     "ERR[unsupported by phoskintime-core-model/1: rateOf()]"
+    ],
+    "sbml 01263-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: rateOf()]"
+    ],
+    "sbml 01267-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event priority]",
+     "ERR[unsupported by phoskintime-core-model/1: rateOf()]"
+    ],
+    "sbml 01268-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: rateOf()]"
+    ],
+    "sbml 01269-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: rateOf()]"
+    ],
+    "sbml 01270-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: rateOf()]"
+    ],
+    "sbml 01294-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event priority]",
+     "ERR[unsupported by phoskintime-core-model/1: rateOf()]"
+    ],
+    "sbml 01295-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: rateOf()]"
+    ],
+    "sbml 01298-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event priority]",
+     "ERR[unsupported by phoskintime-core-model/1: rateOf()]"
+    ],
+    "sbml 01299-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: rateOf()]"
+    ],
+    "sbml 01300-sbml-l3v2.xml": [
+     "ERR[initial assignment p1: unknown symbol 'J0']",
+     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
+    ],
+    "sbml 01301-sbml-l3v2.xml": [
+     "ERR[assignment p1: unknown symbol 'J0']",
+     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
+    ],
+    "sbml 01302-sbml-l3v2.xml": [
+     "ERR[rate rule p1: unknown symbol 'J0']",
+     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
+    ],
+    "sbml 01303-sbml-l3v2.xml": [
+     "ERR[event _E0: unknown symbol 'J0']",
+     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
+    ],
+    "sbml 01304-sbml-l3v2.xml": [
+     "ERR[event E0: unknown symbol 'J0']",
+     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
+    ],
+    "sbml 01305-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
+    ],
+    "sbml 01306-sbml-l3v2.xml": [
+     "ERR[assignment p1: unknown symbol 'J0']",
+     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
+    ],
+    "sbml 01407-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: delay()]",
+     "ERR[unsupported by phoskintime-core-model/1: species conversionFactor]"
+    ],
+    "sbml 01407-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: delay()]",
+     "ERR[unsupported by phoskintime-core-model/1: species conversionFactor]"
+    ],
+    "sbml 01417-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: delay()]",
+     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
+    ],
+    "sbml 01417-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: delay()]",
+     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
+    ],
+    "sbml 01418-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: delay()]",
+     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
+    ],
+    "sbml 01418-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: delay()]",
+     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
+    ],
+    "sbml 01419-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: delay()]",
+     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
+    ],
+    "sbml 01419-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: delay()]",
+     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
+    ],
+    "sbml 01434-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'A1_sr', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01434-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'A1_sr', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01436-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'A1_sr', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01436-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'A1_sr', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01438-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'A1_sr', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01438-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'A1_sr', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01440-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'A_sr1', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01440-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'A_sr1', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01442-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'A_sr1', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01442-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'A_sr1', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01454-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: delay()]",
+     "ERR[unsupported by phoskintime-core-model/1: compartment of changing size]"
+    ],
+    "sbml 01454-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: delay()]",
+     "ERR[unsupported by phoskintime-core-model/1: compartment of changing size]"
+    ],
+    "sbml 01480-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: delay()]",
+     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
+    ],
+    "sbml 01480-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: delay()]",
+     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
+    ],
+    "sbml 01507-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: compartment of changing size]"
+    ],
+    "sbml 01507-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: compartment of changing size]"
+    ],
+    "sbml 01508-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: compartment of changing size]"
+    ],
+    "sbml 01508-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: compartment of changing size]"
+    ],
+    "sbml 01509-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: compartment of changing size]"
+    ],
+    "sbml 01509-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: compartment of changing size]"
+    ],
+    "sbml 01511-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: compartment of changing size]"
+    ],
+    "sbml 01511-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: compartment of changing size]"
+    ],
+    "sbml 01512-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event priority]",
+     "ERR[unsupported by phoskintime-core-model/1: compartment of changing size]"
+    ],
+    "sbml 01512-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event priority]",
+     "ERR[unsupported by phoskintime-core-model/1: compartment of changing size]"
+    ],
+    "sbml 01525-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: rateOf()]"
+    ],
+    "sbml 01526-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: rateOf()]"
+    ],
+    "sbml 01528-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: rateOf()]"
+    ],
+    "sbml 01529-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: rateOf()]"
+    ],
+    "sbml 01532-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: MathML element 'arccos']"
+    ],
+    "sbml 01532-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: MathML element 'arccos']"
+    ],
+    "sbml 01533-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event priority]",
+     "ERR[unsupported by phoskintime-core-model/1: MathML element 'arccos']"
+    ],
+    "sbml 01533-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event priority]",
+     "ERR[unsupported by phoskintime-core-model/1: MathML element 'arccos']"
+    ],
+    "sbml 01534-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: delay()]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01534-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: delay()]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01535-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: delay()]",
+     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
+    ],
+    "sbml 01535-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: delay()]",
+     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
+    ],
+    "sbml 01536-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: delay()]",
+     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
+    ],
+    "sbml 01536-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: delay()]",
+     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
+    ],
+    "sbml 01539-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: delay()]",
+     "ERR[unsupported by phoskintime-core-model/1: fast reaction]"
+    ],
+    "sbml 01580-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
+    ],
+    "sbml 01580-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
+    ],
+    "sbml 01582-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
+    ],
+    "sbml 01582-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
+    ],
+    "sbml 01583-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event priority]",
+     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
+    ],
+    "sbml 01583-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event priority]",
+     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
+    ],
+    "sbml 01584-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
+    ],
+    "sbml 01584-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
+    ],
+    "sbml 01586-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
+    ],
+    "sbml 01586-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
+    ],
+    "sbml 01600-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: missing math]"
+    ],
+    "sbml 01601-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: missing math]"
+    ],
+    "sbml 01602-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: missing math]"
+    ],
+    "sbml 01603-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: missing math]"
+    ],
+    "sbml 01605-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event priority]",
+     "ERR[unsupported by phoskintime-core-model/1: missing math]"
+    ],
+    "sbml 01626-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event priority]",
+     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
+    ],
+    "sbml 01626-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event priority]",
+     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
+    ],
+    "sbml 01627-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event priority]",
+     "ERR[unsupported by phoskintime-core-model/1: compartment of changing size]"
+    ],
+    "sbml 01627-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event priority]",
+     "ERR[unsupported by phoskintime-core-model/1: compartment of changing size]"
+    ],
+    "sbml 01654-sbml-l3v1.xml": [
+     "ERR[initial assignment k0: unknown symbol 'S1_stoich']",
+     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
+    ],
+    "sbml 01654-sbml-l3v2.xml": [
+     "ERR[initial assignment k0: unknown symbol 'S1_stoich']",
+     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
+    ],
+    "sbml 01655-sbml-l3v1.xml": [
+     "ERR[initial assignment k0: unknown symbol 'S1_stoich']",
+     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
+    ],
+    "sbml 01655-sbml-l3v2.xml": [
+     "ERR[initial assignment k0: unknown symbol 'S1_stoich']",
+     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
+    ],
+    "sbml 01656-sbml-l3v1.xml": [
+     "ERR[initial assignment k0: unknown symbol 'S1_stoich']",
+     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
+    ],
+    "sbml 01659-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: csymbol avogadro]"
+    ],
+    "sbml 01659-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: csymbol avogadro]"
+    ],
+    "sbml 01660-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: csymbol avogadro]"
+    ],
+    "sbml 01660-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: csymbol avogadro]"
+    ],
+    "sbml 01661-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: csymbol avogadro]"
+    ],
+    "sbml 01661-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: csymbol avogadro]"
+    ],
+    "sbml 01662-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event priority]",
+     "ERR[unsupported by phoskintime-core-model/1: csymbol avogadro]"
+    ],
+    "sbml 01662-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event priority]",
+     "ERR[unsupported by phoskintime-core-model/1: csymbol avogadro]"
+    ],
+    "sbml 01673-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: species conversionFactor]"
+    ],
+    "sbml 01673-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: species conversionFactor]"
+    ],
+    "sbml 01676-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: species conversionFactor]"
+    ],
+    "sbml 01676-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: species conversionFactor]"
+    ],
+    "sbml 01679-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: species conversionFactor]"
+    ],
+    "sbml 01679-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: species conversionFactor]"
+    ],
+    "sbml 01682-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event priority]",
+     "ERR[unsupported by phoskintime-core-model/1: species conversionFactor]"
+    ],
+    "sbml 01682-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event priority]",
+     "ERR[unsupported by phoskintime-core-model/1: species conversionFactor]"
+    ],
+    "sbml 01688-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: species conversionFactor]"
+    ],
+    "sbml 01688-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: species conversionFactor]"
+    ],
+    "sbml 01691-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: species conversionFactor]"
+    ],
+    "sbml 01691-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: species conversionFactor]"
+    ],
+    "sbml 01717-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
+    ],
+    "sbml 01717-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
+    ],
+    "sbml 01718-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
+    ],
+    "sbml 01718-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
+    ],
+    "sbml 01720-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
+    ],
+    "sbml 01720-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
+    ],
+    "sbml 01721-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
+    ],
+    "sbml 01721-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
+    ],
+    "sbml 01746-sbml-l3v1.xml": [
+     "ERR[initial assignment to 'S1_stoich', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01746-sbml-l3v2.xml": [
+     "ERR[initial assignment to 'S1_stoich', which is no constant, discrete or state]",
+     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
+    ],
+    "sbml 01753-sbml-l3v1.xml": [
+     "ERR[reaction J0: unknown symbol 'S1_stoich']",
+     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
+    ],
+    "sbml 01764-sbml-l3v1.xml": [
+     "ERR[assignment k0: unknown symbol 'S1_stoich']",
+     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
+    ],
+    "sbml 01765-sbml-l3v1.xml": [
+     "ERR[rate rule k0: unknown symbol 'S1_stoich']",
+     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
+    ],
+    "sbml 01766-sbml-l3v1.xml": [
+     "ERR[initial assignment k0: unknown symbol 'S1_stoich']",
+     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
+    ],
+    "sbml 01766-sbml-l3v2.xml": [
+     "ERR[initial assignment k0: unknown symbol 'S1_stoich']",
+     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
+    ],
+    "sbml 01767-sbml-l3v1.xml": [
+     "ERR[assignment k0: unknown symbol 'S1_stoich']",
+     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
+    ],
+    "sbml 01767-sbml-l3v2.xml": [
+     "ERR[assignment k0: unknown symbol 'S1_stoich']",
+     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
+    ],
+    "sbml 01768-sbml-l3v1.xml": [
+     "ERR[rate rule k0: unknown symbol 'S1_stoich']",
+     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
+    ],
+    "sbml 01768-sbml-l3v2.xml": [
+     "ERR[rate rule k0: unknown symbol 'S1_stoich']",
+     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
+    ],
+    "sbml 01769-sbml-l3v1.xml": [
+     "ERR[event E0: unknown symbol 'S1_stoich']",
+     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
+    ],
+    "sbml 01769-sbml-l3v2.xml": [
+     "ERR[event E0: unknown symbol 'S1_stoich']",
+     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
+    ],
+    "sbml 01770-sbml-l3v1.xml": [
+     "ERR[event E0: unknown symbol 'S1_stoich']",
+     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
+    ],
+    "sbml 01770-sbml-l3v2.xml": [
+     "ERR[event E0: unknown symbol 'S1_stoich']",
+     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
+    ],
+    "sbml 01771-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
+    ],
+    "sbml 01771-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
+    ],
+    "sbml 01772-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event priority]",
+     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
+    ],
+    "sbml 01772-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: event priority]",
+     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
+    ],
+    "sbml 01773-sbml-l3v1.xml": [
+     "ERR[reaction J0: unknown symbol 'S1_stoich']",
+     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
+    ],
+    "sbml 01773-sbml-l3v2.xml": [
+     "ERR[reaction J0: unknown symbol 'S1_stoich']",
+     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
+    ],
+    "sbml 01774-sbml-l3v1.xml": [
+     "ERR[reaction J2: unknown symbol 'S1_stoich']",
+     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
+    ],
+    "sbml 01774-sbml-l3v2.xml": [
+     "ERR[reaction J2: unknown symbol 'S1_stoich']",
+     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
+    ]
+   },
+   "refused_before_and_after": 1328,
+   "new_baseline": "gates/sbml_reader_e.baseline (this run's output)"
   },
   "level": 3,
   "files": 3305,
@@ -577,7 +1451,7 @@
    "algebraic rule": 197,
    "compartment of changing size": 118,
    "model conversionFactor": 102,
-   "invalid: initial _ _, which is no constant, discrete or state": 90,
+   "initial assignment to a species reference": 90,
    "variable stoichiometry": 84,
    "value not set and no initial assignment": 74,
    "reaction without kinetic law": 64,
@@ -585,16 +1459,13 @@
    "species conversionFactor": 45,
    "compartment size set by an assignment rule": 36,
    "csymbol avogadro": 34,
+   "species reference id in math": 32,
    "MathML element 'arccos'": 30,
-   "invalid: _ unknown symbol _": 30,
    "fast reaction": 29,
+   "reaction id in math": 25,
    "missing math": 21,
    "MathML element 'factorial'": 12,
-   "invalid: initial _ unknown symbol _": 12,
    "operator 'xor' with 0 argument(s)": 8,
-   "invalid: rate _ unknown symbol _": 6,
-   "invalid: _ delay: unknown symbol _": 5,
-   "invalid: _ priority: unknown symbol _": 4,
    "invalid: _ is reserved": 4,
    "MathML element 'quotient'": 3,
    "MathML element 'rem'": 3,
@@ -613,22 +1484,19 @@
      "algebraic rule": 97,
      "compartment of changing size": 59,
      "model conversionFactor": 50,
-     "invalid: initial _ _, which is no constant, discrete or state": 45,
+     "initial assignment to a species reference": 45,
      "variable stoichiometry": 43,
      "value not set and no initial assignment": 37,
      "reaction without kinetic law": 31,
      "fast reaction": 29,
      "species conversionFactor": 23,
      "compartment size set by an assignment rule": 18,
+     "species reference id in math": 18,
      "csymbol avogadro": 17,
      "MathML element 'arccos'": 15,
-     "invalid: _ unknown symbol _": 14,
+     "reaction id in math": 9,
      "MathML element 'factorial'": 6,
-     "invalid: initial _ unknown symbol _": 6,
      "operator 'xor' with 0 argument(s)": 4,
-     "invalid: rate _ unknown symbol _": 3,
-     "invalid: _ priority: unknown symbol _": 2,
-     "invalid: _ delay: unknown symbol _": 2,
      "invalid: _ is reserved": 2,
      "MathML element 'arccoth'": 1,
      "MathML element 'sec'": 1
@@ -643,7 +1511,7 @@
      "compartment of changing size": 59,
      "rateOf()": 54,
      "model conversionFactor": 52,
-     "invalid: initial _ _, which is no constant, discrete or state": 45,
+     "initial assignment to a species reference": 45,
      "variable stoichiometry": 41,
      "value not set and no initial assignment": 37,
      "reaction without kinetic law": 33,
@@ -651,17 +1519,14 @@
      "missing math": 21,
      "compartment size set by an assignment rule": 18,
      "csymbol avogadro": 17,
-     "invalid: _ unknown symbol _": 16,
+     "reaction id in math": 16,
      "MathML element 'arccos'": 15,
+     "species reference id in math": 14,
      "MathML element 'factorial'": 6,
-     "invalid: initial _ unknown symbol _": 6,
      "operator 'xor' with 0 argument(s)": 4,
-     "invalid: rate _ unknown symbol _": 3,
-     "invalid: _ delay: unknown symbol _": 3,
      "MathML element 'quotient'": 3,
      "MathML element 'rem'": 3,
      "MathML element 'implies'": 3,
-     "invalid: _ priority: unknown symbol _": 2,
      "event without trigger": 2,
      "invalid: _ is reserved": 2,
      "MathML element 'arccoth'": 1,
