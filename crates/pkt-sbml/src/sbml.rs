@@ -281,12 +281,6 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
     let mut events: Vec<J> = vec![];
     for (i, ev) in items(m, "listOfEvents", &["event"]).into_iter().enumerate() {
         let eid = attr(ev, "id").filter(|s| !s.is_empty()).map(String::from).unwrap_or_else(|| format!("event_{i}"));
-        if child(ev, "delay").is_some() {
-            return Err(unsupported("event delay", &eid));
-        }
-        if child(ev, "priority").is_some() {
-            return Err(unsupported("event priority", &eid));
-        }
         let tr = child(ev, "trigger").ok_or_else(|| unsupported("event without trigger", &eid))?;
         if math_of(tr, &eid, v2)?.is_none() {
             return Err(unsupported("event without trigger", &eid));
@@ -298,14 +292,23 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
             assigns.push(J::obj(vec![("target", J::s(var)), ("math", expr(ea, &format!("event {eid}"), &none, &functions)?)]));
         }
         let flag = |n: Node, k: &str| -> Result<bool, Error> { Ok(attr(n, k).map(|v| boolean(v, &eid)).transpose()?.unwrap_or(true)) };
-        events.push(J::obj(vec![
+        let mut fields = vec![
             ("id", J::s(&eid)),
             ("trigger", expr(tr, &format!("event {eid} trigger"), &none, &functions)?),
             ("persistent", J::Bool(flag(tr, "persistent")?)),
             ("initial_value", J::Bool(flag(tr, "initialValue")?)),
             ("use_values_from_trigger_time", J::Bool(flag(ev, "useValuesFromTriggerTime")?)),
             ("assignments", J::Arr(assigns)),
-        ]));
+        ];
+        // a delay or priority without math is as if absent (Level 3 Version 2)
+        for name in ["delay", "priority"] {
+            if let Some(n) = child(ev, name) {
+                if math_of(n, &eid, v2)?.is_some() {
+                    fields.push((name, expr(n, &format!("event {eid} {name}"), &none, &functions)?));
+                }
+            }
+        }
+        events.push(J::obj(fields));
     }
 
     let mut constants = Dict::default();

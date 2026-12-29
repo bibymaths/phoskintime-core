@@ -121,6 +121,18 @@ fn refused(text: &str) -> String {
     }
 }
 
+/// Event delays, priorities and `delay()` are read (the Python exporter refuses them).
+#[test]
+fn delays_and_priorities_are_read() {
+    let body = format!(
+        r#"<listOfRules><rateRule variable="v"><math {M}><apply><csymbol definitionURL="http://www.sbml.org/sbml/symbols/delay">delay</csymbol><ci>A</ci><cn>1</cn></apply></math></rateRule></listOfRules><listOfEvents><event id="e" useValuesFromTriggerTime="true"><trigger initialValue="true" persistent="true"><math {M}><true/></math></trigger><priority><math {M}><cn>2</cn></math></priority><delay><math {M}><cn>1</cn></math></delay></event></listOfEvents>"#
+    );
+    let got = dumps(&from_sbml(&doc(&body)).expect("read"));
+    for want in [r#""delay""#, r#""priority""#] {
+        assert!(got.contains(want), "{want}: {got}");
+    }
+}
+
 #[test]
 fn constructs_the_format_cannot_express_are_refused_by_name() {
     let ok = doc("");
@@ -128,20 +140,8 @@ fn constructs_the_format_cannot_express_are_refused_by_name() {
     let cases = [
         (format!(r#"<listOfRules><algebraicRule><math {M}><ci>A</ci></math></algebraicRule></listOfRules>"#), "algebraic rule"),
         (
-            format!(r#"<listOfEvents><event id="e" useValuesFromTriggerTime="true"><trigger initialValue="true" persistent="true"><math {M}><true/></math></trigger><delay><math {M}><cn>1</cn></math></delay></event></listOfEvents>"#),
-            "event delay",
-        ),
-        (
-            format!(r#"<listOfEvents><event id="e" useValuesFromTriggerTime="true"><trigger initialValue="true" persistent="true"><math {M}><true/></math></trigger><priority><math {M}><cn>1</cn></math></priority></event></listOfEvents>"#),
-            "event priority",
-        ),
-        (
             format!(r#"<listOfReactions><reaction id="r" reversible="false" fast="true"><kineticLaw><math {M}><ci>k</ci></math></kineticLaw></reaction></listOfReactions>"#),
             "fast reaction",
-        ),
-        (
-            format!(r#"<listOfRules><rateRule variable="v"><math {M}><apply><csymbol definitionURL="http://www.sbml.org/sbml/symbols/delay">delay</csymbol><ci>A</ci><cn>1</cn></apply></math></rateRule></listOfRules>"#),
-            "delay()",
         ),
         (format!(r#"<listOfRules><rateRule variable="v"><math {M}><apply><max/><ci>A</ci><ci>k</ci></apply></math></rateRule></listOfRules>"#), "MathML <max>"),
         (format!(r#"<listOfRules><rateRule variable="v"><math {M}><apply><arcsin/><ci>A</ci></apply></math></rateRule></listOfRules>"#), "MathML element 'arcsin'"),

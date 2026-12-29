@@ -322,6 +322,10 @@ impl Compiled {
                 Some("recording a run (its sensitivities and gradients) of a model with state events")
             } else if self.steady.is_some() || o.preequilibration.is_some() {
                 Some("a steady-state start or pre-equilibration of a model with state events")
+            } else if self.has_event_queue() && matches!(o.method, crate::rk::Method::Bdf) {
+                Some("event delays, priorities and delay() with bdf (use a Runge-Kutta method)")
+            } else if !self.delays.is_empty() && !changes.is_empty() {
+                Some("timed changes of constants in a model with delay()")
             } else if matches!(o.method, crate::rk::Method::Radau5 | crate::rk::Method::Lsoda) || o.legacy_sdirk4 {
                 Some("state events with radau5, lsoda or the legacy sdirk4 (use a Runge-Kutta method or bdf)")
             } else {
@@ -451,10 +455,10 @@ impl Compiled {
             record_truncated: false, start_y: if o.record_states > 0 { w.y.clone() } else { Vec::new() } };
         let mut fired = vec![[false; W]; self.events.len()];
         // events at t0: a trigger true at t0 fires only when its initial value is false
-        let mut prev_truth: Vec<bool> = Vec::new();
+        let mut event_run = super::stevent::EventRun::new(Vec::new());
         let ran = if state_events {
             let (p, ran) = self.state_events_start(&mut w, t0, &ev_time, &mut fired)?;
-            prev_truth = p;
+            event_run = p;
             ran
         } else {
             self.events_at(&mut w, t0, &ev_time, &mut fired, true)
@@ -538,7 +542,7 @@ impl Compiled {
                 changes,
                 ev_time: &ev_time,
                 fired: &mut fired,
-                prev_truth: &mut prev_truth,
+                events: &mut event_run,
                 next_out,
                 h0: h,
                 next_change: 0,
@@ -556,7 +560,7 @@ impl Compiled {
         };
         if state_events {
             self.integrate_state_rk(
-                &mut w, o, &tab, h, times, selections, &stops, changes, &ev_time, &mut fired, &mut prev_truth, &mut res, next_out,
+                &mut w, o, &tab, h, times, selections, &stops, changes, &ev_time, &mut fired, &mut event_run, &mut res, next_out,
             )?;
             res.jac_evals = w.jac_evals;
             res.newton_iters = w.newton_iters;

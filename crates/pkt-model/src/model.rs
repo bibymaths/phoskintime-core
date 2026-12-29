@@ -52,7 +52,7 @@ pub struct Reaction {
 
 /// An event, with SBML's attributes: assignments made when the trigger becomes true. A time event (a comparison of
 /// `time` with an expression that does not change during a run, alone or in an `and` with such conditions) stops
-/// the integration at its exact time; any other trigger is located during the run. No delays, no priorities.
+/// the integration at its exact time; any other trigger is located during the run.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EventDef {
@@ -68,6 +68,13 @@ pub struct EventDef {
     /// SBML's `useValuesFromTriggerTime`: false takes an event's values when it runs, after the earlier events of
     /// the same instant.
     pub use_values_from_trigger_time: bool,
+    /// SBML's `delay`: time from the trigger to the execution (evaluated at trigger time; not negative).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delay: Option<Expr>,
+    /// SBML's `priority`: the order among executions of one instant (higher first; events without one come after
+    /// those with one, in declaration order; equal priorities in a pseudo-random order of fixed seed).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub priority: Option<Expr>,
     /// What the event sets (states, discrete variables or constants).
     pub assignments: Vec<Assign>,
 }

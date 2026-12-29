@@ -559,6 +559,10 @@ impl<'a> Builder<'a> {
                 self.regs.get(s).ok_or_else(|| CoreError::Invalid(format!("{at}: unknown symbol '{s}'")))?
             }
             Expr::Op(op, args) => {
+                if *op == Op::Delay {
+                    // (the engine replaces `delay` by a register fed from the run's history before building tapes)
+                    return Err(CoreError::Invalid(format!("{at}: delay() cannot be read here")));
+                }
                 let rs = args.iter().map(|a| self.expr(a, at)).collect::<Result<Vec<_>, _>>()?;
                 self.op(*op, &rs)
             }
@@ -610,6 +614,7 @@ impl<'a> Builder<'a> {
             Cosh => self.emit(TOp::Cosh, rs[0], 0, 0),
             Tanh => self.emit(TOp::Tanh, rs[0], 0, 0),
             Not => self.emit(TOp::Not, rs[0], 0, 0),
+            Delay => self.lit(f64::NAN),
             Piecewise => {
                 // piecewise(v1, c1, v2, c2, ..., [otherwise]); no otherwise and no condition true: NaN
                 let (pairs, other) = if rs.len() % 2 == 1 {

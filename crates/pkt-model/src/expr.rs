@@ -72,6 +72,9 @@ pub enum Op {
     Xor,
     /// `not`: logical negation.
     Not,
+    /// `delay`: arguments `x, d`; the value of `x` at `time - d` (SBML's `delay` symbol). Only a simulation with
+    /// its history can evaluate it.
+    Delay,
 }
 
 impl Op {
@@ -111,6 +114,7 @@ impl Op {
             "or" => Or,
             "xor" => Xor,
             "not" => Not,
+            "delay" => Delay,
             _ => return None,
         })
     }
@@ -151,6 +155,7 @@ impl Op {
             Or => "or",
             Xor => "xor",
             Not => "not",
+            Delay => "delay",
         }
     }
 
@@ -159,7 +164,7 @@ impl Op {
         use Op::*;
         match self {
             Add | Mul | Min | Max | Piecewise | And | Or | Xor => (1, None),
-            Sub | Div | Pow | Lt | Leq | Gt | Geq | Eq | Neq => (2, Some(2)),
+            Sub | Div | Pow | Lt | Leq | Gt | Geq | Eq | Neq | Delay => (2, Some(2)),
             _ => (1, Some(1)),
         }
     }

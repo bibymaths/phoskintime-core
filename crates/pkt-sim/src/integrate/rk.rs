@@ -425,6 +425,7 @@ impl Compiled {
         for (i, &reg) in self.state_regs.iter().enumerate() {
             w.r[reg as usize] = if y_is_stage { w.rr[i] } else { w.y[i] };
         }
+        self.set_delays(w);
         lanes::run::<W>(&self.time_tape, &mut w.r);
         let ns = self.n_states();
         for blk in &self.blocks {
@@ -530,6 +531,7 @@ impl Compiled {
                 for (i, &reg) in self.state_regs.iter().enumerate() {
                     w.r[reg as usize] = w.rr[i];
                 }
+                self.set_delays(w);
                 lanes::run::<W>(&self.all_tape, &mut w.r);
             }
         }
@@ -595,6 +597,7 @@ impl Compiled {
     ) -> Result<(), [bool; W]> {
         let ns = self.n_states();
         w.r[0] = [ts; W];
+        self.set_delays(w);
         lanes::run::<W>(&self.time_tape, &mut w.r);
         // the predictor's terms of this stage: (earlier stage, g p_l) for the nonzero p_l, in order (`g * pl * kp`
         // is `(g * pl) * kp`, so the product is the same computed once); without a predictor the previous stage's

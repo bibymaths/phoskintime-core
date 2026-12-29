@@ -193,7 +193,7 @@ pub(crate) struct Ctx<'a, const W: usize> {
     pub ev_time: &'a [[f64; W]],
     pub fired: &'a mut [[bool; W]],
     /// the state events' truths (empty without state events; BDF only)
-    pub prev_truth: &'a mut [bool],
+    pub(crate) events: &'a mut crate::solver::EventRun<W>,
     pub next_out: usize,
     pub h0: f64,
     pub next_change: usize,
@@ -809,7 +809,7 @@ impl Compiled {
                 }
             }
             let changed = if self.has_state_events() {
-                let c = self.state_stop(w, stop, ctx.changes, &mut ctx.next_change, ctx.ev_time, ctx.fired, ctx.prev_truth)?;
+                let c = self.state_stop(w, stop, ctx.changes, &mut ctx.next_change, ctx.ev_time, ctx.fired, ctx.events)?;
                 c
             } else {
                 self.hard_stop_at(w, ctx, stop)
@@ -1186,7 +1186,7 @@ impl Compiled {
                     let y_end = w.y.clone();
                     let interp = |x: f64| if x == 1.0 { y_end.clone() } else { interp_at(&d, order, h_abs, t, t_old + x * span, ns) };
                     let mut exact = |_: &mut Work<W>, x: f64| -> Result<Vec<[f64; W]>, CoreError> { Ok(interp(x)) };
-                    let found = self.find_state_event(w, t_old, span, ctx.prev_truth, &interp, &mut exact)?;
+                    let found = self.find_state_event(w, t_old, span, ctx.events, &interp, &mut exact)?;
                     let mut y_new = y_end.clone();
                     if let Some((theta, y, before)) = found {
                         event = true;
@@ -1199,7 +1199,7 @@ impl Compiled {
                             }
                             t = to;
                         }
-                        ctx.prev_truth.copy_from_slice(&before);
+                        ctx.events.prev.copy_from_slice(&before);
                     }
                     w.y.copy_from_slice(&y_new);
                     self.eval_at(w, t, &y_new);
@@ -1233,7 +1233,7 @@ impl Compiled {
                     ctx.next_out += 1;
                 }
                 if t < stop {
-                    if event && self.cascade(w, t, ctx.prev_truth, &[])? {
+                    if event && self.cascade(w, t, ctx.events, &[])? {
                         w.have.iter_mut().for_each(|v| *v = false);
                     }
                     if event {
@@ -1251,7 +1251,7 @@ impl Compiled {
             }
             log_op(res, o, MsOp::Stop { t: stop }, &w.y);
             let changed = if self.has_state_events() {
-                let c = self.state_stop(w, stop, ctx.changes, &mut ctx.next_change, ctx.ev_time, ctx.fired, ctx.prev_truth)?;
+                let c = self.state_stop(w, stop, ctx.changes, &mut ctx.next_change, ctx.ev_time, ctx.fired, ctx.events)?;
                 c
             } else {
                 self.hard_stop_at(w, ctx, stop)

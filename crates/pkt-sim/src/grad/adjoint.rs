@@ -85,6 +85,7 @@ impl Compiled {
             w.r[reg as usize] = y[i];
         }
         // the time tape, then every block's value and post tapes, in one tape
+        self.set_delays(w);
         lanes::run::<W>(&self.eval_tape, &mut w.r);
     }
 
@@ -295,7 +296,7 @@ impl Compiled {
         loss: Loss<'_, W>,
     ) -> Result<Gradient<W>, CoreError> {
         self.refuse_rate_derivatives(selections, "gradient (adjoint)")?;
-        if self.n_events() > 0 {
+        if self.n_events() > 0 || !self.delays.is_empty() {
             return Err(CoreError::unsupported("gradient (adjoint) with events", "events"));
         }
         if let Some(&r) = self.ia_target_regs.iter().find(|r| !self.ia_const_regs.contains(r)) {
