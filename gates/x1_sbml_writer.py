@@ -20,6 +20,9 @@
 A source with a ``steady_state`` start (``model.core.json`` beside it) holds PhosKinTime's simulated rest point; the
 Newton half of ``simulation+newton`` is applied to it first (``polished``), as G1's reference is computed.
 
+A Test Suite case whose ``testTags`` (``<case>-model.m``) include ``RandomEventExecution`` is ``not_run``, the tag
+as the reason (ACCEPTANCE R-X1, DECISIONS_PENDING 35): stochastic by the SBML specification, never a pass.
+
 A source that libroadrunner cannot run is ``reference_failed`` (not compared, not a pass).
 libSBML and libroadrunner are test-only references.
 """
@@ -57,6 +60,18 @@ def case_settings(source: Path) -> dict[str, str] | None:
     if "-sbml-" in source.name and settings.exists():
         return dict(line.split(":", 1) for line in settings.read_text().splitlines() if ":" in line)
     return None
+
+
+STOCHASTIC_TAG = "RandomEventExecution"
+
+
+def stochastic(source: Path) -> bool:
+    """A Test Suite case tagged ``RandomEventExecution`` in its model file (every Test Suite case has one)."""
+    if case_settings(source) is None:
+        return False
+    text = source.with_name(source.name.split("-sbml-")[0] + "-model.m").read_text(encoding="utf-8")
+    tags = next((line.split(":", 1)[1] for line in text.splitlines() if line.startswith("testTags:")), "")
+    return STOCHASTIC_TAG in [t.strip() for t in tags.split(",")]
 
 
 def times(source: Path, written_model) -> tuple[float, float, int]:
@@ -200,6 +215,8 @@ def one(written: str, source: str) -> dict:
     rec = {"errors": check(written)}
     if not Path(source).exists() or Path(source).suffix != ".xml":
         rec["n"] = "no_source"
+    elif stochastic(Path(source)):
+        rec.update(n="not_run", n_reason=f"test tag {STOCHASTIC_TAG}")
     else:
         rec.update(compare(written, source))
     return rec
@@ -239,6 +256,8 @@ def main(argv=None) -> int:
         for r in rs:
             n[r["n"]] = n.get(r["n"], 0) + 1
         summary[part] = {"files": len(rs), "files_with_libsbml_errors": sum(r["errors"] != [] for r in rs), "n": n}
+        if "not_run" in n:
+            summary[part]["not_run"] = {r["name"]: r["n_reason"] for r in rs if r["n"] == "not_run"}
         if any("extra_agree" in r for r in rs):
             summary[part]["extra_ids_differ_information_only"] = [r["name"] for r in rs if r.get("extra_agree") is False]
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
