@@ -1111,3 +1111,59 @@ so 1e-6 would test its differencing error.
 - 2026-12-29, **owner decision 38**: a gate whose only not-run cases are SBML Test Suite cases tagged
   `RandomEventExecution` (stochastic by the SBML specification) is **pass**, those cases listed as not run with their
   tag; any other not-run case keeps the gate at not run. No tolerance changed.
+- 2026-12-28, B4, **owner decision** (owner 2026-12-28), written before the full run: in the design-row checks (N2,
+  the design rows of E3, and N6) a column the core gives as exactly 0 passes **only** when the parameter is
+  structurally absent from the rows' outputs: not in `Model.dependencies(outputs)`, the backwards closure over the
+  model's formulas (reactions, assignments, initial assignments, rate rules, events with their triggers, observables;
+  states of a reaction linked under a rest-state start). Noise of the finite difference never makes a column pass:
+  every other column, exact-0 ones without the proof included, is judged by the FD rule above, and an absent
+  parameter's column that is not exactly 0 too. N6 leaves the structurally-zero columns out of the parameters the rows
+  depend on. The result counts `structural_zero` and `fd_judged` columns and lists the structural ones by column index.
+  Trajectory columns (N1), tolerances and everything else are unchanged.
+- 2026-12-28, B4, finite-difference protocol of the design-row columns (*provisional* until the owner confirms;
+  written before the full run): the first step in ln θ is `1e-3 max(|ln θ|, 1)` instead of
+  `1e-3 max(|ln θ|, 1e-3)`, which started at 1e-6 for θ near 1 (step noise above the agreement from the first
+  halving, found on a two-mechanism trial). Halvings, agreement, noise limit and the bound are unchanged.
+- 2026-12-28, B4, reference of the residual design-row columns (owner 2026-12-28), written before it was measured: a
+  design-row column that fails the finite-difference rule above (not converged, or outside the bound) is judged once
+  more, by the same rule with the same tolerances, against a more accurate reference that uses `Model.simulate`
+  only: Richardson-extrapolated central differences `R(h) = (4 D(h/2) - D(h)) / 3` in ln θ, solves at rtol 1e-14 /
+  atol 1e-18, first step `h = 64e-3 max(|ln θ|, 1)`, halved (at most 20 times) until two successive `R` agree
+  (1e-7; noise rule 1e-6), bound `1e-5 max(||R||, 1e-12)`. The result counts these columns (`richardson_judged`).
+- 2026-12-28, B4 N6, reference defect (*provisional* until the owner confirms; found on a two-mechanism trial, written
+  before the full run): the roadrunner central differences set each parameter as its initial value (`init(id)`) and
+  `resetAll`, so that initial assignments reading it are evaluated again, as in the core, `Model.simulate` and
+  PhosKinTime's own reset of such models. The earlier `setValue` + `reset` kept the start set's assigned values and so
+  differentiated another model (derivative 5.3 where the model's is 0). Step, solver tolerances and the score rule are
+  unchanged.
+- 2026-12-28, B4, two amendments (owner 2026-12-28), written before they were measured; bounds unchanged.
+  - N2: a design-row column that also fails against the Richardson reference is judged against a high-precision
+    forward-mode derivative that does not use the core (`gates/b4_exact.py`): the model document's formulas at the
+    same binary64 θ, states and their d / d ln θ integrated together in mpmath (30 digits, adaptive Dormand-Prince
+    5(4), stopping at every breakpoint and timed change), the column taken from the run at local tolerance 1e-12 and
+    accepted as a reference when it differs from the run at 1e-10 by at most `1e-7 max(||column||, 1e-12)`. The rule
+    `||J_core - R|| <= 1e-5 max(||R||, 1e-12)` is as before. A model the evaluator does not support (events,
+    rest-state start) keeps the FD verdict. The result counts `exact_judged`.
+  - N6: at deficient rank (of the reference) a matching rank passes and the core's `log_det_F = -inf` with every
+    `sd_ln = inf` is correct, whatever the reference's noise makes of them; `log_det_F` and `sd_ln` are compared only
+    at full rank.
+- 2026-12-28, B4 N6, reference precision and deficient rank (owner 2026-12-28), written before they were measured.
+  - The roadrunner differences are taken at three solver tolerances: rtol / atol 1e-12 / 1e-14, 1e-13 / 1e-16 and
+    1e-14 / 1e-18. The reference score is that of the tightest at the step h = 1e-4. Its error estimate is the larger
+    of its step difference (h against h/2) and its difference from the middle tolerance (h). The bound is as before,
+    `max(2 error estimate, 1e-6 rel)`. The result also counts the scores that would fail with the step difference
+    alone (`fail_step_estimate_only`).
+  - At deficient rank only the rank is compared (with the singular values above `rank_tol sigma_1`, as before);
+    `log_det_F` and `sd_ln` are compared at full rank only, and nothing is asked of them at deficient rank on either
+    side. This replaces the `-inf` / `inf` clauses above.
+- 2026-12-28, B4 N2, roundoff allowance (owner 2026-12-28, **tolerance change**), written before re-judging: a
+  design-row column also passes if in every row `|core - reference| <= 64 eps max_k |J_core[row, k]|` (eps = 2^-52,
+  the largest sensitivity of that row over all columns of the mechanism's design matrix, same case), whatever the
+  reference of that column is, provided the reference converged. It applies to every design-row column; the bound
+  `1e-5 max(||reference||, 1e-12)` is otherwise unchanged. Reason: a derivative that is exactly 0 (independence at
+  the parameter point) comes out of double arithmetic at about 1e-16, above the floor's 1e-17. The result counts the
+  columns that pass by the allowance only (`roundoff_allowance`).
+- 2026-12-28, B4 N2, roundoff allowance scale (owner 2026-12-28, **tolerance change**), written before re-judging;
+  replaces the row scale of the bullet above: a design-row column also passes if every entry has
+  `|core - reference| <= 64 eps max |J_core|`, the maximum over the whole design matrix of that mechanism and case.
+  Reason: a row that is constant in time holds roundoff only, so its own largest sensitivity is no scale.

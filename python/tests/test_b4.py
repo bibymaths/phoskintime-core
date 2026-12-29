@@ -137,6 +137,14 @@ def test_design_rows_fold_change_log_values(chain):
                 np.testing.assert_allclose(jlin * np.array([K1, K2, A0]), j, rtol=1e-12, atol=1e-300)
 
 
+def test_dependencies_prove_zero_columns(chain):
+    """A constant outside ``dependencies`` of the row outputs gives a design-row column of exactly zero."""
+    deps = chain.dependencies(["A"])
+    assert "k1" in deps and "A" in deps and "k2" not in deps
+    _, jac = chain.design_rows([("A", 1.0), ("A", 4.0)], ["k1", "k2"], **TIGHT)
+    assert np.all(jac[:, 1] == 0.0) and np.all(jac[:, 0] != 0.0)
+
+
 def test_design_rows_floor_gives_zero_derivative(chain):
     v, j = chain.design_rows([("A", 9.0)], ["k1"], log_values=True, floor=10.0)
     assert v[0] == math.log(10.0) and j[0, 0] == 0.0
