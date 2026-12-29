@@ -14,7 +14,7 @@
 //! Modules: [`json`] (Python's `json.dumps` byte for byte), [`mod@write`] (core model to SBML), `expr` (the AST and its translation), `mathml`,
 //! `l3` (PEtab formulas: SBML's Level 3 infix syntax as libsbml parses it), `sbml` (Levels 2 and 3), `l2` (where Level 2
 //! differs), `l1` (Level 1, read through Level 3), `infix` (Level 1's formulas), `petab` (v1; v2 in `petab::v2`,
-//! whose module docs state how v2 is read and what is refused).
+//! whose module docs state how v2 is read and what is refused; `petab::to_v2`, the v1 to v2 converter).
 //!
 //! # In the workspace
 //!
@@ -100,6 +100,14 @@ pub fn from_petab(petab_dir: &str) -> Result<J, Error> {
 /// [`from_petab`] written as `json.dumps` writes it: the bytes of the Python exporter's problem file.
 pub fn petab_json(petab_dir: &str) -> Result<String, Error> {
     from_petab(petab_dir).map(|j| json::dumps(&j))
+}
+
+/// Convert the PEtab v1 problem `v1` (its YAML file, or the folder holding `problem.yaml`) into a PEtab v2 problem
+/// written into the folder `out_dir`, as `petab.v2.petab1to2` of the `petab` 0.11 library writes it (without its
+/// linting): the YAML file (whose path is returned; it has the name of the v1 one), the tables and the model files.
+/// A refused problem writes nothing.
+pub fn petab_v1_to_v2(v1: &std::path::Path, out_dir: &std::path::Path) -> Result<std::path::PathBuf, Error> {
+    petab::v1_to_v2(v1, out_dir)
 }
 
 /// A PEtab formula (an observable or noise formula) as the format's expression tree, as the Python exporter's

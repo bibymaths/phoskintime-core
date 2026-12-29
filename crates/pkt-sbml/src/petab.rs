@@ -10,7 +10,13 @@ use crate::json::J;
 use crate::sbml::{from_sbml, universal_newlines};
 use crate::{sha256_hex, unsupported, Error};
 
+mod to_v2;
 mod v2;
+
+/// See [`crate::petab_v1_to_v2`].
+pub(crate) fn v1_to_v2(v1: &Path, out_dir: &Path) -> Result<std::path::PathBuf, Error> {
+    to_v2::convert(v1, out_dir)
+}
 
 /// Python's `str(x)` of a JSON scalar (containers are refused: their `str` is Python's repr).
 fn py_str(x: &J) -> Result<String, Error> {
