@@ -447,6 +447,9 @@ measurement of them. Tolerances of G1-G5 are unchanged; items reuse them.
   `t_hold`, `newton_polish` in the directions of the conservation-reduced system) and keeps the polished point under
   `SbmlModel._polish`'s conditions: max |dy/dt| is lower, no state is below -tol, no conserved total moved by more than
   1e-9 relative. Only the source's initial amounts change. Inputs and tolerance are unchanged (1e-6 rel, 1e-10 abs).
+- 2026-12-29, R-X1, **owner decision** (DECISIONS_PENDING 35; written before the rerun): an SBML Test Suite case whose
+  `testTags` (`<case>-model.m`) include `RandomEventExecution` (stochastic by the SBML specification) counts as
+  **not run**, with the tag as the reason, never as pass. Nothing else changes.
 - **A2 wasm engine, first increment** (`pkt-wasm`: load a core model, simulate):
   - N: Node results of the wasm build (simd128 f64x2 and scalar) equal the native core within G1's rule on the G1
     conformance cases and the G1 default-start draws; the two wasm builds agree bit for bit with each other where the
