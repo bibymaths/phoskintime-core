@@ -1167,3 +1167,23 @@ so 1e-6 would test its differencing error.
   replaces the row scale of the bullet above: a design-row column also passes if every entry has
   `|core - reference| <= 64 eps max |J_core|`, the maximum over the whole design matrix of that mechanism and case.
   Reason: a row that is constant in time holds roundoff only, so its own largest sensitivity is no scale.
+
+## Differential evolution (owner decision 2026-12-29, written before measuring)
+
+`Optimizer::De` (opt-in; the default stays ptrf) against the differential evolution of sbmlsim-core 0.99.0, run through
+sbmlsim 0.84.0 in `.ref-env-074` with its fit defaults: best1bin, updating deferred, population 5 per parameter,
+recombination 0.7, mutation dithered in [0.5, 1), tol 0.01, atol 0, at most 1000 generations, least-squares polish.
+The core runs with the same settings. Problems (invented, PEtab, read by both; data with a fixed deterministic
+perturbation, so that the optimum's cost is not 0):
+
+- **chain8**: a linear chain of 8 species, 8 rates on log10, all species observed;
+- **cascade24**: a cascade of 8 activation-deactivation units, 24 parameters on log10, all units observed.
+
+10 runs of each engine per problem (seed 1, runs 0 to 9). Both engines' optima are evaluated by the core at rtol 1e-10,
+atol 1e-12 (one evaluator for both).
+
+- **pass** per problem: the core's best cost <= sbmlsim's best cost x (1 + 1e-6), and the core's median cost <=
+  sbmlsim's median cost x (1 + 1e-6);
+- **pass** thread invariance: the core's 10 runs (x, cost, evaluations, status) bit-identical on 1, 8 and 16 threads.
+
+Script `gates/de_gate.py`, result `gates/results/de_gate.json`.
