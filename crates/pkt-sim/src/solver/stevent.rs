@@ -85,6 +85,11 @@ impl Compiled {
         self.has_event_queue() || self.events.iter().any(|e| e.kind == TriggerKind::State)
     }
 
+    /// Whether the model has a `delay()`.
+    pub fn has_delays(&self) -> bool {
+        !self.delays.is_empty()
+    }
+
     /// A delay or priority of an event, or a `delay()`: Runge-Kutta methods only.
     pub(crate) fn has_event_queue(&self) -> bool {
         !self.delays.is_empty() || self.events.iter().any(|e| e.delay.is_some() || e.priority.is_some())

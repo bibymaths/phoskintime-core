@@ -433,13 +433,20 @@ impl Compiled {
                 }
                 seen
             };
+            // (name, the delayed values its `d` reads): evaluated in that order
+            let mut order: Vec<(String, Vec<String>)> = Vec::new();
             for (k, (x, d)) in calls.iter().enumerate() {
                 check(x, "delay")?;
                 check(d, "delay")?;
                 let (cx, cd) = (closure(x), closure(d));
-                if cx.iter().chain(&cd).any(|s| s.starts_with("__delay")) {
-                    return Err(CoreError::unsupported("a delay() inside the arguments of a delay()", "delay"));
+                if cx.iter().any(|s| s.starts_with("__delay")) {
+                    return Err(CoreError::unsupported("a delay() inside the value of a delay()", "delay"));
                 }
+                let constant_d = !cd.iter().any(|s| {
+                    s == "time" || s.starts_with("__delay") || state_index.contains_key(s.as_str())
+                        || discrete.contains(s.as_str()) || targets.contains(s.as_str())
+                });
+                order.push((delay_name(k), cd.iter().filter(|s| s.starts_with("__delay")).cloned().collect()));
                 let pure = !cx.iter().any(|s| {
                     state_index.contains_key(s.as_str()) || discrete.contains(s.as_str()) || targets.contains(s.as_str())
                 });
@@ -452,8 +459,10 @@ impl Compiled {
                 };
                 let (x, x_reg) = tape_of(x)?;
                 let (d, d_reg) = tape_of(d)?;
-                delays.push(super::delay::DelaySpec { sym: delay_syms[k], x, x_reg, d, d_reg, pure });
+                delays.push(super::delay::DelaySpec { sym: delay_syms[k], x, x_reg, d, d_reg, pure, constant_d });
             }
+            let order = topo(&order).map_err(|c| CoreError::unsupported("delays that depend on each other", c))?;
+            delays = order.into_iter().map(|k| delays[k].clone()).collect();
         }
 
         // derivative registers

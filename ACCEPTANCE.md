@@ -389,6 +389,12 @@ No tolerance of any earlier section changes.
   (cubic Hermite of states and rates per accepted step). Steps never exceed a positive delay (method of steps);
   `t0 + k d` and event and knot times `+ k d` (k <= 4) are stops. A `delay` inside the `x` or `d` of a delay is
   refused; a negative delay fails the run.
+- **Changed after the first measurement (2026-12-29)**, no tolerance: the history before `t0` was "the value at
+  `t0`" for state-dependent `x`; Test Suite cases 00938-00943 expect the model's start evaluated at `t - d`
+  (initial assignments and rules read that time). That rule replaces it (a value without time in it is still
+  constant before `t0`). A `delay()` in the delay argument `d` is allowed (in the value `x` still refused); only a
+  constant `d` caps the steps, a state-dependent one shorter than the step reads the last segment's interpolant
+  beyond its end (case 00985). The first run is the "20 suite_fail, 5 not_run" one at L2.
 - **Scope**: Runge-Kutta methods. BDF, Radau5, LSODA, legacy SDIRK4, steady-state starts, pre-equilibration,
   recording, sensitivities and gradients refuse such a model. Batches run lane by lane (as state events).
 - **Judging**: reader gate N and its rule are unchanged where libroadrunner runs the file. Where libroadrunner

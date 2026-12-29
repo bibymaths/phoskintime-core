@@ -254,10 +254,11 @@ impl Compiled {
         for (i, &reg) in self.state_regs.iter().enumerate() {
             w.r[reg as usize] = splat(self.state_default[i]);
         }
+        let r0 = (!self.delays.is_empty()).then(|| w.r.clone());
         lanes::run::<W>(&self.init_tape, &mut w.r);
-        if !self.delays.is_empty() {
+        if let Some(r0) = r0 {
             // again, with the delayed values of the start
-            self.start_history(w, t0);
+            self.start_history(w, t0, r0);
             self.set_delays(w);
             lanes::run::<W>(&self.init_tape, &mut w.r);
         }

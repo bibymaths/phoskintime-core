@@ -143,10 +143,16 @@ impl CoreModel {
     /// From a model. Its events are not compiled (the core compiles time events only); they are kept for
     /// [`crate::events`].
     pub fn new(model: Model, options: CoreModelOptions) -> Result<CoreModel, String> {
+        if model.events.iter().any(|e| e.delay.is_some() || e.priority.is_some()) {
+            return Err("continuation of a model with event delays or priorities is not supported".into());
+        }
         let mut stripped = model.clone();
         stripped.events.clear();
         stripped.steady_state = None;
         let compiled = Compiled::new(&stripped).map_err(core_err)?;
+        if compiled.has_delays() {
+            return Err("continuation of a model with delay() is not supported".into());
+        }
         let ns = compiled.n_states();
         let nc = compiled.const_ids.len();
         // constants

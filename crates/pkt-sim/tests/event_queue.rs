@@ -164,3 +164,24 @@ fn refusals() {
     let e = c.simulate::<1>(None, &[0.0, 2.0], &sel, &options(Method::KenCarp5)).unwrap_err();
     assert!(e.to_string().contains("delay of -1"), "{e}");
 }
+
+/// History before t0 is the start evaluated at `t - d`: a state started by an initial assignment of time continues
+/// that expression backwards (Test Suite cases 00938-00943); and a `delay` in the delay argument.
+#[test]
+fn history_before_t0_and_a_delayed_delay_argument() {
+    let c = Compiled::from_json(
+        r#"{"format":"phoskintime-core-model/1","id":"h","source":{"sbml_sha256":"0"},"constants":[],"discrete":[],
+        "states":[{"id":"x","initial":null}],
+        "assignments":[{"target":"w","math":["delay","x",0.5]},{"target":"z","math":["delay","x",["delay",0.25,1.0]]}],
+        "initial_assignments":[{"target":"x","math":["*",3.0,"time"]}],"reactions":[],
+        "rate_rules":[{"target":"x","math":1.0}],"events":[],"observables":[],"breakpoints":[]}"#,
+    )
+    .unwrap();
+    for m in METHODS {
+        for (t, row) in [0.0, 0.2, 1.0].iter().zip(run(&c, m, &[0.0, 0.2, 1.0], &["w", "z"])) {
+            let w = if *t < 0.5 { 3.0 * (t - 0.5) } else { t - 0.5 };
+            let z = if *t < 0.25 { 3.0 * (t - 0.25) } else { t - 0.25 };
+            assert!((row[0] - w).abs() < 1e-7 && (row[1] - z).abs() < 1e-7, "{}: at {t}: {row:?}", m.name());
+        }
+    }
+}
