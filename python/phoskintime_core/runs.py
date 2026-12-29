@@ -227,6 +227,8 @@ def store_run(problem: Any, row: Mapping, directory: str | os.PathLike, k: int, 
     if status == "Failed":
         cost = math.inf
     success = bool(row["converged"]) and math.isfinite(cost)
+    if options is not None and options.get("optimizer") == "de":
+        raise ValueError("a run of optimizer de cannot be stored: the run record is of a least squares")
     kwargs = None
     if options is not None:
         kwargs = {"method": "trf", "jac": "2-point", "loss": options["loss"], "x_scale": 1.0,
