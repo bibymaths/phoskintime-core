@@ -519,6 +519,7 @@ fn steady_state(m: &PktModel, a: &Args, control: &Control) -> Result<Value, Fail
     let constants = constants_arg(a)?;
     let tol = a.f64("tol")?;
     let (max_time, wall_time) = (a.opt_f64("max_time")?, a.opt_f64("wall_time")?);
+    let max_simulated_time = a.opt_f64("max_simulated_time")?;
     let start = std::time::Instant::now();
     let t0 = finite(a.f64("t0")?, "t0")?;
     let c = m.consts(constants.as_deref())?;
@@ -527,7 +528,7 @@ fn steady_state(m: &PktModel, a: &Args, control: &Control) -> Result<Value, Fail
         .map(|g| Ok::<_, CoreError>(m.states_in(g, "guess")?.into_iter().map(|v| [v]).collect()))
         .transpose()?;
     let stop = || !control.go_on();
-    let limits = RestLimits { max_time, wall_time, cancel: Some(&stop) };
+    let limits = RestLimits { max_time, wall_time, max_simulated_time, cancel: Some(&stop) };
     let out = m.compiled.steady_state_at::<1>(c.as_deref(), t0, guess.as_deref(), tol, &limits)?;
     let y = m.states_out(&out.y);
     let laws = m.compiled.conservation_laws().len();

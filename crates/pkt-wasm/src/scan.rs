@@ -217,7 +217,7 @@ impl Engine {
             Value::Null => None,
             v => Some(numbers(v, "guess")?.into_iter().map(|v| [v]).collect()),
         };
-        let limits = RestLimits { max_time: req["max_time"].as_f64(), wall_time: None, cancel: None };
+        let limits = RestLimits { max_time: req["max_time"].as_f64(), wall_time: None, max_simulated_time: None, cancel: None };
         let out = self
             .model
             .steady_state_at::<1>(Some(&consts), t0, guess.as_deref(), tol, &limits)

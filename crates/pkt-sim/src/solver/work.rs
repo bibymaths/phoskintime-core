@@ -40,6 +40,8 @@ pub(crate) struct Work<const W: usize> {
     /// the record length (`SimResult::step_stages`) of the last run with this work that recorded its stages: the
     /// next one's capacity, so its record is allocated once instead of grown (a hint: no value depends on it)
     pub(crate) rec_cap: usize,
+    /// time held for every rate evaluation of a Runge-Kutta step (a simulation to rest, `steady`): `None` outside it
+    pub(crate) hold: Option<f64>,
 }
 
 #[inline]
@@ -138,6 +140,7 @@ impl Compiled {
 
     /// What `work` sets that a run relies on, for a reused [`Work`] (with [`poison_work`]: every buffer NaN first).
     fn reset_work<const W: usize>(&self, w: &mut Work<W>) {
+        w.hold = None;
         if poisoned() {
             let nan = [f64::NAN; W];
             for v in [&mut w.r, &mut w.y, &mut w.k, &mut w.rr, &mut w.ee, &mut w.rhs, &mut w.yb, &mut w.yp] {
@@ -222,6 +225,7 @@ impl Compiled {
             vals: vec![z; self.blocks.iter().filter_map(|b| b.sparse.as_ref()).map(|s| s.pattern.row_idx().len()).max().unwrap_or(0)],
             stage_save: None,
             rec_cap: 0,
+            hold: None,
         }
     }
 
