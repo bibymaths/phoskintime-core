@@ -138,6 +138,10 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
     decided, and its result is added when it ends. GATES shows both rows as pass by owner decision, with the measured
     state beside them.
 
+40. (2026-12-29) PhosKinTime integration: step 1 (`d901531e`) pushed to `core-replacement` by owner request;
+    **steps 2 and 3 approved**: rates/values through the core under the opt-in backend, then the remaining direct `.rr`
+    users and a `core` conformance runtime, as in docs/INTEGRATION_PLAN.md. Same rules as step 1.
+
 ## Provisional
 
 - 2026-12-28 `libm` (merge `8dffbd0`): `hypot` was also routed through `libm` and banned by the lint test,
