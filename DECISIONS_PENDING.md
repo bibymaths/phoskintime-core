@@ -88,6 +88,11 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
 28. (2026-12-29 01:30) Agent cap: workers that only wait on long runs do not count; the cap is on actively working
     Sonnets.
 
+29. (2026-12-29) SBML reader gate E after event delays/priorities/`delay()`: **new baseline**. The check first
+    shows that only the lines of the 396 newly read files differ and every other line is byte-equal; that check
+    is recorded in the result, then the new output becomes E's baseline. The rule is written into ACCEPTANCE
+    before the rerun (a rule change, no tolerance changed).
+
 ## Provisional
 
 - 2026-12-28 `libm` (merge `8dffbd0`): `hypot` was also routed through `libm` and banned by the lint test,
