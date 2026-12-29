@@ -172,8 +172,7 @@ As built (it replaces the first draft's typed buffers, option structs and `PktRe
 - `bindings/nanobind/`: `CMakeLists.txt` (runs `cargo build --release -p pkt-capi --features jit --locked`, then
   `nanobind_add_module(_core STABLE_ABI NB_STATIC ...)`, installs `phoskintime_core` with `_core`), `src/`, `tests/`,
   `pyproject.toml` (scikit-build-core; `requires-python >= 3.12`, one `cp312-abi3` wheel per platform).
-- To settle at the switch: the sdist must contain the Rust workspace; the wheel is tagged `linux_x86_64` (a release
-  needs a manylinux build or `auditwheel repair`); cross builds need C++17, CMake and cargo.
+- The sdist and the manylinux wheel: see "Status". Cross builds need C++17, CMake and cargo.
 
 ```
 CARGO_TARGET_DIR=<dir> pip wheel --no-deps bindings/nanobind -w <out>     # the package's wheel
@@ -185,11 +184,50 @@ PKT_NB_SO=<stage>/phoskintime_core/_core.abi3.so <venv-pyo3>/bin/python -m pytes
 
 ## Status
 
-Every call of the inventory is ported (port order 1-8). Measured 2026-12-29, x86-64 Linux, CPython 3.14:
-`python/tests` 223 passed, 16 skipped on both modules (and on the nanobind wheel in a clean venv);
-`bindings/nanobind/tests` compares both call by call; `tools/bits_b0.py` differs only in docstrings and text
-signatures. Not done: the gates on the nanobind build (`not run`), an ASan / valgrind run, moving
-`crates/pkt-py/tests` and the `pktpy_dump` example, the CI header diff, CI and docs for the new build.
+Every call of the inventory is ported (port order 1-8). `bindings/nanobind/tests` compares both call by call (133
+of 133); `tools/bits_b0.py` differs only in docstrings and text signatures. Measured 2026-12-29 on x86-64 Linux at
+`49065eb` plus the commits that add this paragraph:
+
+- **Release build:** `tools/nanobind_sdist.py` makes the sdist (tracked files only); `tools/nanobind_manylinux.sh`
+  builds the cp312-abi3 `manylinux_2_28_x86_64` wheel from it (PyPA image; `auditwheel repair`; newest symbol
+  GLIBC_2.28). Not built: aarch64, musllinux, macOS, Windows.
+- **Installs:** the wheel on CPython 3.12 and 3.13, the sdist built from source on 3.12, and the PyO3 module:
+  `python/tests` 246 passed, 1 failed, 1 skipped (needs the `phoskintime` package) on all four. The failure,
+  `test_from_sbml_is_the_exporters_model[model_a]`, is in the core, not in a binding.
+- **Memory:** ASan + UBSan on the C++ module and ASan on `pkt-capi` (nightly `-Zsanitizer=address`, linked with
+  GCC's libasan; the C++ with `-fsanitize=address,undefined`), `python/tests`, `bindings/nanobind/tests` and the
+  `pkt-capi` tests: no error, no undefined behaviour reported, no leak from this code. The one finding, the
+  signatures' one-time metadata (held nowhere a leak checker looks), is now kept in a list.
+  To repeat: build with `-DCARGO=<a wrapper that runs cargo +nightly --target ... and copies libpkt_capi.a to
+  release/>`, then run Python with `LD_PRELOAD="libasan.so libstdc++.so"` and `PYTHONMALLOC=malloc`.
+- **Gates on both bindings:** see "Gate parity" below.
+
+### Gate parity
+
+GATES_PARITY_TABLE
+
+### Left before PyO3 can be removed
+
+1. **Root `pyproject.toml`:** the one `tools/nanobind_sdist.py` writes (scikit-build-core,
+   `cmake.source-dir = "bindings/nanobind"`, `requires-python >= 3.12`), plus the maturin file's classifiers, URLs
+   and pytest options; an `sdist.include`/`exclude` list so that the sdist comes from the root and the staging
+   script goes. This drops CPython 3.11.
+2. **Development build:** the gates and tests import `_core` from `python/phoskintime_core` (`maturin develop` put
+   it there). `cmake --install` into `python/` would overwrite the sources and `_web` links, so add an option (or a
+   script) that copies only `_core.abi3.so` there.
+3. **Tests:** move `crates/pkt-py/tests`, the `#[cfg(test)]` tests of `common.rs` and the `pktpy_dump` example to
+   `pkt-capi`; `python/tests/conftest.py`'s build instructions and `PKTPY_DUMP_BIN` default with them.
+   `bindings/nanobind/tests` goes with PyO3.
+4. **CI (`.github/workflows/ci.yml`):** the `python` job installs with scikit-build-core (C++17 compiler, CMake),
+   drops `cargo test` of `pkt-py` and its cache paths; the `licences` job drops the `pkt-py` manifest; add the
+   `cbindgen` header diff; add a wheel and sdist job (on GitHub `cibuildwheel` can use Docker, not needed
+   locally).
+5. **Docs and tools:** every `maturin` / PyO3 mention (`grep -ri "maturin\|pyo3"`: README-level docs,
+   `docs/{ARCHITECTURE,INTEGRATION,PYTHON_API,PHOSKINTIME_REPLACEMENT,BIFURCATION_DESIGN,LICENCES}.md`,
+   `gates/{b1_model,priors_petab}.py`, `tools/{check_develop.sh,check_import_parity.py,check_loss_cost.py}`), and
+   the `exclude` entry in the root `Cargo.toml`.
+6. **Gates not run on nanobind:** B9 (needs the wasm builds and browsers). Gates that run only the CLI (G1, G2,
+   G3, G5) do not load a binding.
 
 ## Tests
 

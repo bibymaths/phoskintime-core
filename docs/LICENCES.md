@@ -332,4 +332,19 @@ The browsers Playwright downloads stay in the user's cache (`~/.cache/ms-playwri
 | scikit-build-core | 1.2.1 | Apache-2.0 | no: build backend |
 | cbindgen | 0.29.4 | MPL-2.0 | no: **build tool only** (a system binary that writes `pkt_capi.h`); not a Cargo dependency, never linked or packaged |
 
+Release build tools of the manylinux wheel (`tools/nanobind_manylinux.sh`, `tools/nanobind_sdist.py`). None is a
+dependency of the package or of the repository, and none of them is in the wheel or the sdist:
+
+| what | licence | use |
+|---|---|---|
+| PyPA `manylinux_2_28_x86_64` image (quay.io/pypa) | MIT (the image's scripts; its system packages have their own, GPL toolchain included) | the glibc 2.28 build environment |
+| auditwheel (in the image) | MIT | checks the wheel and tags it `manylinux_2_28` |
+| patchelf (in the image, used by auditwheel) | GPL-3.0-or-later | a program auditwheel runs; nothing of it is linked or shipped |
+| CMake (in the image) | BSD-3-Clause | runs the build |
+| Apptainer | BSD-3-Clause | runs the image |
+| bubblewrap | LGPL-2.0-or-later | runs the unpacked image where Apptainer may not create a user namespace; a program, not linked |
+
+The wheel links only the system's glibc, libm, libstdc++ and libgcc_s (the manylinux policy): no library is copied
+into it.
+
 `pkt-capi` depends on the workspace crates `pkt-sbml`, `pkt-report`, `pkt-bif`, on `serde_json` and on `libm` 0.2.16 (MIT, listed above), as `pkt-py` does: no new third-party crate.
