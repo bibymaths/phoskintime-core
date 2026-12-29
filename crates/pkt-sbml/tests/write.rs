@@ -78,12 +78,14 @@ fn implied_breakpoints(doc: &J) -> J {
     J::Arr(found.into_iter().map(J::Float).collect())
 }
 
-/// Write, read back, compare: identical in every field SBML holds; in the five it has no place for, what the reader
-/// derives from the written file, and `left_out` names those of them the model had otherwise.
+/// Write, read back, compare: identical in every field SBML holds (a steady-state start by its annotation); in the
+/// four it has no place for, what the reader derives from the written file, and `left_out` names those of them the
+/// model had otherwise.
 fn round_trip(doc: &J) -> Result<Written, String> {
     let written = to_sbml_document(doc).map_err(|e| format!("not written: {e}"))?;
-    if written.text.contains("<annotation") {
-        return Err("an annotation is written".into());
+    let steady = doc.get("steady_state").is_some_and(|s| *s != J::Null);
+    if written.text.contains("<annotation") != steady {
+        return Err("an annotation is written without a steady-state start, or none with one".into());
     }
     let back = from_sbml(&written.text).map_err(|e| format!("not read back: {e}"))?;
     let implied = implied_breakpoints(doc);
@@ -99,15 +101,12 @@ fn round_trip(doc: &J) -> Result<Written, String> {
         ("observables", doc.get("observables").and_then(J::as_arr).is_some_and(|o| !o.is_empty())),
         ("breakpoints", dumps(doc.get("breakpoints").expect("breakpoints")) != dumps(&implied)),
         ("state_order", doc.get("state_order").is_some_and(set)),
-        ("steady_state", doc.get("steady_state").is_some_and(set)),
     ];
     expected.set("source", source);
     expected.set("observables", J::Arr(vec![]));
     expected.set("breakpoints", implied);
-    for k in ["state_order", "steady_state"] {
-        if expected.get(k).is_some() {
-            expected.set(k, J::Null);
-        }
+    if expected.get("state_order").is_some() {
+        expected.set("state_order", J::Null);
     }
     let (a, b) = (canon(&expected), canon(&back));
     if a != b {
@@ -235,7 +234,7 @@ fn every_construct() -> String {
 {{"id":"e2","trigger":["lt",5,"time"],"persistent":true,"initial_value":true,"use_values_from_trigger_time":true,
 "assignments":[]}}],
 "observables":[{{"id":"o","math":["+","A","B"],"transformation":"log10","noise":0.5,"distribution":null}}],
-"breakpoints":[1.5,2.0,4.0],"state_order":["A","B","P","Q"],"steady_state":{{"t_hold":0.0,"tol":1e-8}}}}"#,
+"breakpoints":[1.5,2.0,4.0],"state_order":["A","B","P","Q"]}}"#,
         assigns.join(",")
     )
 }
@@ -245,7 +244,7 @@ fn every_operator_list_and_field_round_trips() {
     let mut out = Out::new("constructed");
     let m = model_of(&every_construct());
     let written = round_trip(&doc_of(&m)).unwrap_or_else(|e| panic!("{e}"));
-    assert_eq!(written.left_out, ["source", "observables", "breakpoints", "state_order", "steady_state"]);
+    assert_eq!(written.left_out, ["source", "observables", "breakpoints", "state_order"]);
     assert_eq!(to_sbml(&m).expect("from a Model"), written);
     let text = written.text;
     let source = Path::new(env!("CARGO_TARGET_TMPDIR")).join("every.source.xml");
@@ -473,4 +472,68 @@ fn a_rule_only_state_is_a_parameter_where_the_unit_rules_need_it() {
             assert_eq!(species, (level, version) >= (2, 4) && rule_only == "k", "{rule_only} l{level}v{version}: {}", written.text);
         }
     }
+}
+
+/// An invented reversible conversion started at rest: `A0` is set by an initial assignment (a constant computed from
+/// the states), and `B` by one that targets a state. A + B stays 4, so from the guess the rest state is A = 1, B = 3.
+fn resting(extra: &str) -> String {
+    format!(
+        r#"{{"format":"phoskintime-core-model/1","id":"rest","source":{{}},"constants":[{{"id":"C","value":1.0}},{{"id":"kf","value":3.0}},{{"id":"kr","value":1.0}},{{"id":"total","value":null}}],
+"discrete":[],"states":[{{"id":"A","initial":4.0}},{{"id":"B","initial":null}}],
+"assignments":[],"initial_assignments":[{{"target":"total","math":["+","A","B"]}},{{"target":"B","math":["*",0.0,"A"]}}],
+"reactions":[{{"id":"f","rate":["*","kf","A"],"stoichiometry":[["A",-1.0],["B",1.0]]}},
+{{"id":"r","rate":["*","kr","B"],"stoichiometry":[["B",-1.0],["A",1.0]]}}],
+"rate_rules":[],"events":[],"observables":[],"breakpoints":[],"steady_state":{{"t_hold":0.0,"tol":1e-10}}{extra}}}"#
+    )
+}
+
+/// The initial amounts of the written document, as another tool reads them.
+fn initial_amounts(text: &str) -> Vec<(String, f64)> {
+    let part = |line: &str, key: &str| line.split_once(&format!(" {key}=\"")).map(|(_, v)| v.split('"').next().unwrap().to_string());
+    text.lines()
+        .filter(|l| l.starts_with("<species "))
+        .map(|l| (part(l, "id").unwrap(), part(l, "initialAmount").unwrap().parse().unwrap()))
+        .collect()
+}
+
+#[test]
+fn a_steady_state_start_is_written_at_rest_and_read_back() {
+    let doc = doc_of(&model_of(&resting("")));
+    let written = round_trip(&doc).unwrap_or_else(|e| panic!("{e}"));
+    let amounts = initial_amounts(&written.text);
+    assert_eq!(amounts.len(), 2);
+    for ((id, x), (want_id, want)) in amounts.iter().zip([("A", 1.0), ("B", 3.0)]) {
+        assert_eq!(id, want_id);
+        assert!((x - want).abs() < 1e-9, "{id} = {x}");
+    }
+    assert!(written.text.contains(pkt_sbml::STEADY_NAMESPACE));
+    // the assignment that sets a state would undo the rest value in another tool; the constant's stays
+    assert!(!written.text.contains("<initialAssignment symbol=\"B\">"), "{}", written.text);
+    assert!(written.text.contains("<initialAssignment symbol=\"total\">"));
+    // written again from what was read back: the same document
+    let again = to_sbml_document(&from_sbml(&written.text).expect("read back")).expect("written again");
+    assert_eq!(again.text, written.text);
+    for (level, version) in [(3, 1), (2, 5), (2, 2)] {
+        let w = to_sbml_level(&doc, level, version).unwrap_or_else(|e| panic!("L{level}V{version}: {e}"));
+        let back = from_sbml(&w.text).expect("read back");
+        assert_eq!(back.get("steady_state"), doc.get("steady_state"), "L{level}V{version}");
+        assert_eq!(back.get("states").map(dumps), doc.get("states").map(dumps), "L{level}V{version}");
+    }
+    // Level 1 has no initial assignments: without the one on a constant, the state's is in the annotation alone
+    let l1 = doc_of(&model_of(&resting("").replace(r#"{"target":"total","math":["+","A","B"]},"#, "").replace(r#""id":"total","value":null"#, r#""id":"total","value":4.0"#)));
+    for (level, version) in [(1, 1), (1, 2)] {
+        let w = to_sbml_level(&l1, level, version).unwrap_or_else(|e| panic!("L{level}V{version}: {e}"));
+        let back = from_sbml(&w.text).expect("read back");
+        for k in ["steady_state", "states", "initial_assignments"] {
+            assert_eq!(back.get(k).map(dumps), l1.get(k).map(dumps), "L{level}V{version} {k}");
+        }
+    }
+}
+
+#[test]
+fn a_steady_state_start_without_a_rest_state_is_refused() {
+    // A grows for ever
+    let text = resting("").replace(r#"["*","kr","B"]"#, r#"["*",-1.0,"kf","A"]"#);
+    let e = to_sbml_document(&doc_of(&model_of(&text))).expect_err("no rest state");
+    assert!(e.to_string().contains("without an accepted rest state"), "{e}");
 }

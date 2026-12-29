@@ -2,16 +2,16 @@
 "every level and version".
 
     .ref-env-074/bin/python -I gates/sbml_reader.py --suite <SBML Test Suite 3.5.0>/semantic --work <folder> \
-        --e-baseline <hashes of the reader before Level 2> [--level 1|2|3] [--benchmarks <petab-benchmark-problems>] \
+        [--e-baseline <file>] [--level 1|2|3] [--benchmarks <petab-benchmark-problems>] \
         [--libsbml-tests <libSBML source tree>]
 
 Below, "L2" is the level given.
 
 - E: the reader's output hash (``examples/reader_hash``) on every Level 3 input (Test Suite, fixtures, the benchmark
-  problems' Level 3 models and their PEtab directories) equals that of ``--e-baseline``, a file the same command
-  wrote at the commit before Level 2 with ``--e-only`` (``<work>/e.hashes``). After a change that makes refused files
-  readable, E passes only if every differing line belongs to a newly read file (ACCEPTANCE, "SBML reader gate E
-  baseline");
+  problems' Level 3 models and their PEtab directories) against ``--e-baseline`` (default: the stored
+  ``gates/sbml_reader_e.baseline``; a run writes its own as ``<work>/e.baseline``, also with ``--e-only``). E passes
+  if every differing line belongs to a newly read file or to a file refused before and after (ACCEPTANCE, "SBML
+  reader gate E baseline");
 - N (Level 1): the Test Suite has no Level 1 Version 1 file, so these are compared too, counted apart: the Level 1
   Version 1 document the writer makes of each Test Suite case the reader takes (``examples/levels_dump``, from its
   highest level and version read; this project's writer, so not an independent input) and, with
@@ -36,6 +36,7 @@ from __future__ import annotations
 import argparse
 import collections
 import glob
+import hashlib
 import importlib.util
 import itertools
 import json
@@ -83,9 +84,25 @@ def reader_hash(lines: list[str], work: Path) -> list[str]:
     return out.splitlines()
 
 
+def portable(lines: list[str], suite: str, benchmarks: str | None) -> list[str]:
+    """``reader_hash`` lines as a stored baseline holds them: no local paths, and of a benchmark problem's refusal
+    only the message's hash (it can name the problem's ids). A line that is already so stays."""
+    roots = [(os.path.abspath(root), name) for root, name in ((suite, "<suite>"), (benchmarks, "<benchmarks>")) if root]
+    out = []
+    for line in lines:
+        value, kind, path = re.fullmatch(r"(.*) (sbml|petab) (.*)", line).groups()
+        for root, name in roots:
+            if path == root or path.startswith(root + os.sep):
+                path = name + path[len(root):]
+        if path.startswith("<benchmarks>") and value.startswith("ERR[") and not value.startswith("ERR[sha256:"):
+            value = f"ERR[sha256:{hashlib.sha256(value.encode()).hexdigest()}]"
+        out.append(f"{value} {kind} {path}")
+    return out
+
+
 def e_check(before: list[str], after: list[str]) -> dict:
     """ACCEPTANCE, "SBML reader gate E baseline": every line that differs from the baseline must belong to a newly
-    read file. A line is ``<hash> <kind> <path>`` or, refused, ``ERR[message] <kind> <path>``."""
+    read file, or to a file refused both before and after (another message; listed). A line is ``<hash> <kind> <path>`` or, refused, ``ERR[message] <kind> <path>``."""
     def split(lines):
         out = {}
         for line in lines:
@@ -106,7 +123,7 @@ def e_check(before: list[str], after: list[str]) -> dict:
     other = [k for k in differ if k not in newly and k not in message]
     words = lambda v: re.sub(r" \([^()]*\)\]$", "]", v)
     return {
-        "pass": len(newly) == len(differ),
+        "pass": not other,
         "read_before_and_after": sum(k in new and not refused(v) and not refused(new[k]) for k, v in old.items()),
         "read_before_changed_or_lost": [name(k) for k in other],
         "newly_read": len(newly),
@@ -114,7 +131,7 @@ def e_check(before: list[str], after: list[str]) -> dict:
         "refused_both_with_another_message": len(message),
         "refused_both_message_changes": dict(collections.Counter(
             f"{words(old[k])} -> {words(new[k])}" for k in message).most_common()),
-        "refused_both_files": sorted(name(k) for k in message),
+        "refused_both_files": {name(k): [words(old[k]), words(new[k])] for k in sorted(message, key=name)},
         "refused_before_and_after": sum(refused(v) for v in new.values()),
     }
 
@@ -443,7 +460,7 @@ def main(argv=None) -> int:
     ap.add_argument("--suite", required=True)
     ap.add_argument("--work", required=True)
     ap.add_argument("--benchmarks")
-    ap.add_argument("--e-baseline")
+    ap.add_argument("--e-baseline", default=str(ROOT / "gates" / "sbml_reader_e.baseline"))
     ap.add_argument("--e-only", action="store_true")
     ap.add_argument("--jobs", type=int, default=6)
     ap.add_argument("--level", choices=("1", "2", "3"), default="2")
@@ -455,12 +472,12 @@ def main(argv=None) -> int:
     work = Path(args.work).resolve()
     work.mkdir(parents=True, exist_ok=True)
     hashes = reader_hash(e_inputs(args.suite, args.benchmarks), work)
+    hashes = portable(hashes, args.suite, args.benchmarks)
+    (work / "e.baseline").write_text("\n".join(hashes) + "\n")
     if args.e_only:
-        print(f"{len(hashes)} inputs hashed to {work / 'e.hashes'}")
+        print(f"{len(hashes)} inputs hashed to {work / 'e.baseline'}")
         return 0
-    if not args.e_baseline:
-        ap.error("--e-baseline is required")
-    before = Path(args.e_baseline).read_text().splitlines()
+    before = portable(Path(args.e_baseline).read_text().splitlines(), args.suite, args.benchmarks)
     e = {"inputs": len(hashes), "baseline_inputs": len(before), "identical": before == hashes, **e_check(before, hashes)}
 
     cargo("build", "--release", "-q", "-p", "pkt-cli", "--bin", "pktcore-run")

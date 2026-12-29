@@ -33,12 +33,14 @@ mod l3;
 mod mathml;
 mod petab;
 mod sbml;
+mod steady;
 
 use json::J;
 
 /// The model format's name.
 pub const FORMAT: &str = "phoskintime-core-model/1";
 pub use petab::PROBLEM_FORMAT;
+pub use steady::STEADY_NAMESPACE;
 
 /// Why an import failed.
 #[derive(Clone, Debug, PartialEq)]
