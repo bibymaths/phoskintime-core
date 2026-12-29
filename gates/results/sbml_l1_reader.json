@@ -47,12 +47,9 @@
    "read": 226,
    "not_writable": 0,
    "compared": 226,
-   "not_run_by_reason": {
-    "core engine refuses the model: invalid model: JSON: expected value at line 1 column 433": 1
-   },
+   "not_run_by_reason": {},
    "results": {
-    "pass": 225,
-    "not_run": 1
+    "pass": 226
    },
    "worst_fraction_of_limit": 8.827523200508956e-05,
    "worst_at": "00168 l1v2"
@@ -398,11 +395,6 @@
   }
  },
  "n_not_passed": [
-  {
-   "file": "01811 l1v2",
-   "n": "not_run",
-   "n_error": "core engine refuses the model: invalid model: JSON: expected value at line 1 column 433"
-  },
   {
    "file": "99127-fail-01-02.xml",
    "n": "reference_failed",
