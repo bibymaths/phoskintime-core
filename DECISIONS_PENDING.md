@@ -92,6 +92,9 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
     shows that only the lines of the 396 newly read files differ and every other line is byte-equal; that check
     is recorded in the result, then the new output becomes E's baseline. The rule is written into ACCEPTANCE
     before the rerun (a rule change, no tolerance changed).
+    **Result (2026-12-29, needs the owner):** the check does not hold as decided. No line of a read file changed and
+    396 are newly read, but 120 lines of files refused before and after differ (the message now names the next reason
+    instead of the delay or priority). E is recorded as fail and no new baseline is taken.
 
 ## Provisional
 
