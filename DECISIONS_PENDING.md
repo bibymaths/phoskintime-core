@@ -96,6 +96,14 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
     396 are newly read, but 120 lines of files refused before and after differ (the message now names the next reason
     instead of the delay or priority). E is recorded as fail and no new baseline is taken.
 
+30. (2026-12-29) Reader gate E, follow-up to 29: first restore the by-name refusal messages that became vaguer
+    (~23 files now say "unknown symbol"/"initial assignment to ..."). Then E also allows a still-refused file's
+    message to change, provided the file is still refused; every changed message is listed in the result. Then the new
+    baseline is taken. Written into ACCEPTANCE before the rerun.
+31. (2026-12-29) X1 writer exports from a steady-state start (3410 fails, predating the delay merge): the **writer
+    emits the pre-equilibration in a form SBML can carry**: initial values set at the computed rest state, plus an
+    annotation recording the steady-state start, so other tools read a model starting at rest. X1's comparison is unchanged.
+
 ## Provisional
 
 - 2026-12-28 `libm` (merge `8dffbd0`): `hypot` was also routed through `libm` and banned by the lint test,
