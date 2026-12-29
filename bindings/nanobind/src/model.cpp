@@ -69,6 +69,9 @@ void register_model(nb::module_ &module) {
             sim)
                .c_str(),
            "`simulate` of many sets (`y0_mode` as there): `(values, errors)`.");
+    method(cls, "dependencies", "outputs:strs",
+           "Every symbol the `outputs` (selections) can depend on structurally, outputs included, sorted "
+           "(`Model::dependencies`): a constant not in it has a derivative of exactly zero in all of them.");
     method(cls, "values", "t:f64, y:vec, ids:strs, *, constants:map?", "The values of `ids` at `(t, y)`.");
     method(cls, "state_jacobian", "t:f64, y:vec, *, constants:map?", "df_i/dy_j at `(t, y)`.");
     method(cls, "steady_state",

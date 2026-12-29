@@ -4,9 +4,8 @@
 //! tests (`python/tests`) compare the bindings' residuals and Jacobian with this, bit for bit (serde_json prints
 //! every f64 so that it parses back to the same bits).
 //!
-//! `cargo build --release --example pktpy_dump` in `crates/pkt-py` (a workspace of its own; `PYO3_PYTHON` names a
-//! Python >= 3.11), then
-//! `crates/pkt-py/target/release/examples/pktpy_dump <problem.json> --x '[...]' [--rtol f] [--atol f] [--method name]`.
+//! `cargo build --release -p pkt-capi --features jit --example pktpy_dump`, then
+//! `target/release/examples/pktpy_dump <problem.json> --x '[...]' [--rtol f] [--atol f] [--method name]`.
 //! `pktpy_dump <problem.json> --profile '{"x_ref": [...], "indices": [...], "cost_ref": f, "threshold": f, "factor": f,
 //! ...settings}'` runs `pktcore::profile::profile` instead (settings left out: `ProfileSettings::default()`); floats
 //! are printed as the hex of their bits (NaN included), and `intervals` is `ProfileResult::interval` per index.

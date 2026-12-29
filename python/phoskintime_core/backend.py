@@ -1,5 +1,5 @@
 """phoskintime-core as PhosKinTime's fit backend: an object with the surface PhosKinTime calls on sbmlsim's problem,
-backed by the compiled module ``phoskintime_core._core`` (crate ``crates/pkt-py``).
+backed by the compiled module ``phoskintime_core._core`` (``bindings/nanobind`` over ``crates/pkt-capi``).
 
 PhosKinTime (v0.7.4, and the SciPy engine of v0.7.5) loads sbmlsim's problem with
 ``exchange.petab.load_sbmlsim(yaml) -> (problem, settings)`` and then uses, on the problem:
@@ -83,8 +83,8 @@ try:
     from . import _core
 except ImportError as exc:  # pragma: no cover - only without the compiled module
     raise ImportError(
-        "phoskintime_core._core (the compiled module) is not available: build it with maturin "
-        "(`maturin develop --release`, see pyproject.toml), or use sbmlsim, the fallback"
+        "phoskintime_core._core (the compiled module) is not available: build it with "
+        "(`pip install .` or `tools/dev_build.sh`, see pyproject.toml), or use sbmlsim, the fallback"
     ) from exc
 
 from ._core import (CoreError, InputError, InvalidError, Problem, SolveFailedError, UnsupportedError, libm_from_scale,

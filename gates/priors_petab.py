@@ -21,8 +21,7 @@ infimum); counted on its own, from one invented case.
 
     .ref-env-074/bin/python -I gates/priors_petab.py [--out gates/results/priors_petab.json]
 
-Needs the compiled module in ``python/phoskintime_core`` (``maturin develop``, or the pkt-py cdylib copied there as
-``_core.abi3.so``). Writes counts and the worst fraction of the tolerance only.
+Needs the compiled module in ``python/phoskintime_core`` (``tools/dev_build.sh``). Writes counts and the worst fraction of the tolerance only.
 """
 from __future__ import annotations
 

@@ -8,7 +8,7 @@ use pkt_report::{Block, Document, Inline, ReportError, Table};
 use pktcore::fit::FitOptions;
 
 /// `values` mapped one by one with libm for the scales `scales` (`lin`, `log`, `log10`): the values sbmlsim-core
-/// 0.99 checks its priors' supports with (see pkt-py's `libm_from_scale`).
+/// 0.99 checks its priors' supports with (see `libm_from_scale`).
 fn libm_map(a: &Args, values: &str, f: fn(f64, &str) -> Option<f64>) -> Result<Value, Failure> {
     let (values, scales) = (a.vec(values)?, a.strs("scales")?);
     if scales.len() != values.len() {

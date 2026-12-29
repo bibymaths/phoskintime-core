@@ -12,8 +12,8 @@
 The core's PDFs are made by an external Typst: the ``typst`` wheel installed in a scratch environment
 (``--typst-site``, its site-packages), put first on the core side's path.
 
-Run: ``.ref-env-074/bin/python -I -B gates/r1_report.py --lib <libpkt_py.so> --phoskintime <checkout>``
-(``--lib``: ``cargo build --release --manifest-path crates/pkt-py/Cargo.toml --features extension-module``;
+Run: ``.ref-env-074/bin/python -I -B gates/r1_report.py --lib <_core.abi3.so> --phoskintime <checkout>``
+(``--lib``: the compiled module, as ``tools/dev_build.sh`` leaves it in ``python/phoskintime_core/``;
 ``--wheel``: the built wheel; ``--pdftotext``: a command, e.g. ``ssh -o BatchMode=yes HOST pdftotext``). Writes ``gates/results/r1_report.json``;
 work under ``runs/r1_report/`` (ignored).
 """
@@ -556,7 +556,7 @@ def main() -> None:
     bad = {k: v for k, v in scalars.items() if k != "code_points" and v}
     # assignment is never withdrawn: assigned in the reference's Unicode means assigned in the core's newer one too
     assigned = {k: sum(unicodedata.category(chr(int(x[2:], 16))) != "Cn" for x in v) for k, v in bad.items()}
-    lock = tomllib.loads((ROOT / "crates" / "pkt-py" / "Cargo.lock").read_text(encoding="utf-8"))
+    lock = tomllib.loads((ROOT / "Cargo.lock").read_text(encoding="utf-8"))
     crates = {p["name"]: p["version"] for p in lock["package"]
               if p["name"] in ("unicode-normalization", "unicode-ident")}
     result["unicode"] = {"code_points": scalars["code_points"],

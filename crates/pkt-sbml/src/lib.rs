@@ -18,7 +18,7 @@
 //!
 //! # In the workspace
 //!
-//! Uses `pkt-model`. Used by `pkt-bif`, `pkt-cli` and `pkt-py`; the facade `phoskintime-core` does not re-export it.
+//! Uses `pkt-model`. Used by `pkt-bif`, `pkt-cli` and `pkt-capi`; the facade `phoskintime-core` does not re-export it.
 
 pub mod convert;
 pub mod json;

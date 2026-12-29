@@ -1,4 +1,4 @@
-//! Global sensitivity analysis: the designs and estimators of `pktcore::gsa`, moved from `crates/pkt-py/src/gsa.rs`.
+//! Global sensitivity analysis: the designs and estimators of `pktcore::gsa`.
 
 use crate::common::unknown;
 use crate::value::{Args, Dict, Value};

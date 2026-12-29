@@ -1,7 +1,9 @@
-//! The plain-Rust part of the bindings (`pkt_py::api`) on an invented problem: option defaults and refusals,
+//! The plain-Rust part of the bindings (settings, simulation, fits) on an invented problem: option defaults and refusals,
 //! selections, simulations against the residuals they produce, multistart and held fits against the core's own
 //! calls (bit for bit), the document's linear table. The Python side is tested in `python/tests`.
-use pkt_py::api::{self, FitArgs, SimArgs};
+use crate::common::{check_x, SimArgs};
+use crate::fit::{fit_multistart, fit_one, thread_count, FitArgs};
+use crate::problem::{linear_table, scale_name, selection_registers, simulate};
 use pktcore::fit::{fit_start, fit_start_held, FitOptions};
 use pktcore::problem::Problem;
 use pktcore::CoreError;
@@ -86,20 +88,20 @@ fn unknown_names_and_bad_tolerances_are_input_errors() {
     input(FitArgs { gtol: Some(-1.0), ..Default::default() }.options().unwrap_err(), "gtol");
     input(FitArgs { xtol: Some(f64::NAN), ..Default::default() }.options().unwrap_err(), "xtol");
     let (p, _) = problem();
-    input(api::check_x(&p, &[0.0, 0.1], "x").unwrap_err(), "2 values");
-    input(api::check_x(&p, &[0.0, f64::INFINITY, 0.1], "x").unwrap_err(), "x[1]");
-    input(api::selection_registers(&p, &["nope".to_string()]).unwrap_err(), "nope");
+    input(check_x(&p, &[0.0, 0.1], "x").unwrap_err(), "2 values");
+    input(check_x(&p, &[0.0, f64::INFINITY, 0.1], "x").unwrap_err(), "x[1]");
+    input(selection_registers(&p, &["nope".to_string()]).unwrap_err(), "nope");
     let x = p.x_nominal();
-    input(api::simulate(&p, &x, &["A".into()], None, Some(&[1]), &SimArgs::default().options().unwrap()).unwrap_err(), "experiment 1");
-    input(api::fit_multistart(&p, &[], &FitOptions::default(), 1).unwrap_err(), "no starts");
-    input(api::fit_one(&p, &x, &[3], &FitOptions::default()).unwrap_err(), "held index 3");
-    input(api::fit_one(&p, &x, &[1, 1], &FitOptions::default()).unwrap_err(), "twice");
+    input(simulate(&p, &x, &["A".into()], None, Some(&[1]), &SimArgs::default().options().unwrap()).unwrap_err(), "experiment 1");
+    input(fit_multistart(&p, &[], &FitOptions::default(), 1).unwrap_err(), "no starts");
+    input(fit_one(&p, &x, &[3], &FitOptions::default()).unwrap_err(), "held index 3");
+    input(fit_one(&p, &x, &[1, 1], &FitOptions::default()).unwrap_err(), "twice");
 }
 
 #[test]
 fn linear_table_is_the_document() {
     let (p, text) = problem();
-    let t = api::linear_table(&p, &text).unwrap();
+    let t = linear_table(&p, &text).unwrap();
     assert_eq!(t, vec![[1e-3, 1e2, 0.5], [0.01, 5.0, 0.5], [0.1, 10.0, 2.0]]);
     // the scales' functions give the problem's bounds and nominal values bit for bit
     let (lo, hi) = p.bounds();
@@ -109,7 +111,7 @@ fn linear_table_is_the_document() {
         assert_eq!(s.apply(t[k][1]).to_bits(), hi[k].to_bits());
         assert_eq!(s.apply(t[k][2]).to_bits(), p.x_nominal()[k].to_bits());
     }
-    assert_eq!(api::scale_name(p.params[2].scale), "log10");
+    assert_eq!(scale_name(p.params[2].scale), "log10");
 }
 
 #[test]
@@ -118,7 +120,7 @@ fn simulated_observables_are_the_residuals_predictions() {
     let (p, text) = problem();
     let o = SimArgs::default().options().unwrap();
     let x = vec![(0.7f64).ln(), 0.35, (1.8f64).log10()];
-    let tr = api::simulate(&p, &x, &["oa".into(), "ob".into(), "A".into(), "Btot".into()], None, None, &o).unwrap();
+    let tr = simulate(&p, &x, &["oa".into(), "ob".into(), "A".into(), "Btot".into()], None, None, &o).unwrap();
     assert_eq!(tr.len(), 1);
     let t = &tr[0];
     assert_eq!(t.times, p.experiments[0].times);
@@ -144,7 +146,7 @@ fn simulated_observables_are_the_residuals_predictions() {
     }
     // other output times
     let tt = [0.0, 0.25, 7.5];
-    let tr2 = api::simulate(&p, &x, &["A".into()], Some(&tt), Some(&[0]), &o).unwrap();
+    let tr2 = simulate(&p, &x, &["A".into()], Some(&tt), Some(&[0]), &o).unwrap();
     assert_eq!(tr2[0].times, tt);
     assert_eq!(tr2[0].values[0], s0);
 }
@@ -154,7 +156,7 @@ fn fits_are_the_cores_bit_for_bit() {
     let (p, _) = problem();
     let o = FitArgs { ftol: Some(1e-10), xtol: Some(1e-10), gtol: Some(1e-10), ..Default::default() }.options().unwrap();
     let starts = vec![p.x_nominal(), vec![(1.5f64).ln(), 0.2, (2.5f64).log10()]];
-    let mf = api::fit_multistart(&p, &starts, &o, 2).unwrap();
+    let mf = fit_multistart(&p, &starts, &o, 2).unwrap();
     assert_eq!(mf.threads, 2);
     for (s, r) in starts.iter().zip(&mf.results) {
         let one = fit_start(&p, s, &o);
@@ -166,7 +168,7 @@ fn fits_are_the_cores_bit_for_bit() {
     assert_eq!(mf.optima.optima.len(), 1, "{:?}", mf.optima);
     assert!(mf.optima.unconverged.is_empty());
     // a held fit is fit_start_held's
-    let h = api::fit_one(&p, &starts[1], &[2], &o).unwrap();
+    let h = fit_one(&p, &starts[1], &[2], &o).unwrap();
     let r = fit_start_held(&p, &starts[1], &[2], &o);
     assert_eq!(bits(&h.x), bits(&r.x));
     assert_eq!(h.x[2], starts[1][2]);
@@ -174,8 +176,8 @@ fn fits_are_the_cores_bit_for_bit() {
 
 #[test]
 fn thread_counts() {
-    assert_eq!(api::thread_count(4, 2), 2);
-    assert_eq!(api::thread_count(1, 10), 1);
-    assert!(api::thread_count(0, 1000) >= 1);
-    assert_eq!(api::thread_count(0, 1), 1);
+    assert_eq!(thread_count(4, 2), 2);
+    assert_eq!(thread_count(1, 10), 1);
+    assert!(thread_count(0, 1000) >= 1);
+    assert_eq!(thread_count(0, 1), 1);
 }

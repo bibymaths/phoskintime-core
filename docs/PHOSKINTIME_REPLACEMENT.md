@@ -1,5 +1,8 @@
 # phoskintime-core replaces the sbmlsim family and the rest of PhosKinTime
 
+**Note (2026-12-29):** the PyO3 crate `pkt-py` named below was replaced by `crates/pkt-capi` (Rust C ABI) and
+`bindings/nanobind` (C++ module); paths and line numbers here are those of their date.
+
 **Owner decision (2026-12-27):** the core replaces sbmlsim, sbmlsim-core, sbmlutils and sbmlsim-web **completely**;
 every candidate and all seven ranked items of the first survey are full replacements; and the items that survey
 listed as "should never move to the core" (equations and model generation, objective, likelihood, priors, bounds and

@@ -1,4 +1,4 @@
-//! Fits of `Problem` and the start designs, moved from `crates/pkt-py/src/fit.rs`.
+//! Fits of `Problem` and the start designs.
 
 use crate::common::{check_x, optimizer_names, SimArgs};
 use crate::problem::PktProblem;

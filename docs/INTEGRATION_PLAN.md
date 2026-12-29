@@ -46,7 +46,7 @@ The diff sketches are sketches: not compiled.
 
 - Limits: `requires-python >= 3.12` (PhosKinTime pins 3.14; the wheel was tested on 3.12 and 3.13, not 3.14);
   built for linux x86-64 only (`platforms` also lists osx-64 and osx-arm64: there the fallback applies);
-  the root `pyproject.toml` here still builds with PyO3 / maturin until it is removed.
+  the root `pyproject.toml` here builds it with scikit-build-core (PyO3 / maturin removed 2026-12-29).
 - libsbml, libroadrunner, sbmlsim, sbmlsim-core, sbmlutils stay. Removing them is Part 1.5 of
   `docs/PHOSKINTIME_REPLACEMENT.md` and not part of this plan.
 

@@ -1,5 +1,4 @@
-//! The Laplace approximation, the posterior document and the batched log density of `Problem`, moved from
-//! `crates/pkt-py/src/laplace.rs`.
+//! The Laplace approximation, the posterior document and the batched log density of `Problem`.
 
 use crate::common::SimArgs;
 use crate::control::Control;

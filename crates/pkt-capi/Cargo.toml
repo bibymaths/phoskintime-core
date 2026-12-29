@@ -13,7 +13,7 @@ name = "pkt_capi"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [features]
-# the core's Cranelift JIT, on in the Python build (as in pkt-py); off by default so that workspace builds do not change
+# the core's Cranelift JIT, on in the Python build ; off by default so that workspace builds do not change
 jit = ["phoskintime-core/jit"]
 
 [dependencies]
@@ -25,5 +25,5 @@ pkt-sbml = { path = "../pkt-sbml" }
 # bifurcation analysis (bif_continue, bif_hybrid)
 pkt-bif = { path = "../pkt-bif" }
 serde_json = { version = "1", features = ["float_roundtrip"] }
-# libm's exp and pow (`libm_from_scale`): as pkt-py, the version already in the tree
+# libm's exp and pow (`libm_from_scale`): the version already in the tree
 libm = "=0.2.16"

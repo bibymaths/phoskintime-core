@@ -1,4 +1,4 @@
-//! The model handle and its calls (`Model` of the Python module), moved from `crates/pkt-py/src/model.rs`: the
+//! The model handle and its calls (`Model` of the Python module): the
 //! checks and the numbers are the same, bit for bit.
 
 use crate::common::{finite, unknown, SimArgs};
@@ -396,6 +396,12 @@ pub(crate) fn call(m: &PktModel, method: &str, a: &Args, control: &Control) -> R
         "constants" => Value::Dict(
             c.const_ids.iter().zip(&c.const_default).map(|(id, v)| (Value::str(id.as_str()), Value::float(*v))).collect(),
         ),
+        "dependencies" => {
+            let outputs = a.strs("outputs")?;
+            let outputs: Vec<&str> = outputs.iter().map(String::as_str).collect();
+            let deps: Vec<String> = Model::from_json(&m.source)?.dependencies(&outputs).into_iter().collect();
+            Value::strs(&deps)
+        }
         "simulate" => simulate(m, a)?,
         "simulate_batch" => simulate_batch(m, a)?,
         "rhs" => {

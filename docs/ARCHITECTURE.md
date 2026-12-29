@@ -36,7 +36,8 @@ Inside `pkt-sim`:
 Each crate keeps its own tests (`crates/<crate>/tests`). Gate and bench scripts call the binaries in `target/release`.
 
 Planned crates, with status in `PROGRESS.md`:
-- `pkt-py`: PyO3/maturin bindings, so the core can be PhosKinTime's default backend (`docs/INTEGRATION.md`).
+- `pkt-capi` with `bindings/nanobind`: the Python bindings (a Rust C ABI and a C++ nanobind module, built with
+  scikit-build-core), so the core can be PhosKinTime's default backend (`docs/INTEGRATION.md`).
 - `pkt-wasm` with `web/`: OPFS storage, cross-origin isolation, parallel Web Workers, following alignwave.
 - `pkt-serve`: serves the web app with the isolation headers and runs long fits natively.
 - `pkt-sbml` (#1) and `pkt-petab` (#11).

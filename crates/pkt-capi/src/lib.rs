@@ -3,6 +3,8 @@
 //! function returns a [`PktStatus`]; its message is [`pkt_last_error`] of the same thread. Callbacks of long calls are
 //! a [`PktControl`]. No panic crosses the boundary ([`PKT_PANIC`](PktStatus::PKT_PANIC)).
 
+#[cfg(test)]
+mod api_tests;
 mod common;
 mod control;
 mod fit;

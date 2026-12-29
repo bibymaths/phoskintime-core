@@ -1,4 +1,4 @@
-//! Trajectory sensitivities, design rows, Laplace draws and bands, moved from `crates/pkt-py/src/sens.rs`.
+//! Trajectory sensitivities, design rows, Laplace draws and bands.
 
 use crate::common::{finite, SimArgs};
 use crate::laplace::laplace_options;

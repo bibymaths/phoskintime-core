@@ -26,7 +26,7 @@
 //! # In the workspace
 //!
 //! Uses `pkt-model`, `pkt-linalg`, `pkt-kernels`, `pkt-sim` and `pkt-sbml`. Used by `pkt-cli` (the `bif` command) and
-//! `pkt-py` (its `bif` functions, which call the JSON API in [`api`]). The facade `phoskintime-core` does not
+//! `pkt-capi` (its `bif` functions, which call the JSON API in [`api`]). The facade `phoskintime-core` does not
 //! re-export it.
 //!
 //! The upstream crate documentation follows.

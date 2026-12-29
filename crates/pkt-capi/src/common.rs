@@ -1,4 +1,4 @@
-//! The simulation and fit settings and the check of x, as pkt-py has them.
+//! The simulation and fit settings and the check of x.
 
 use crate::value::Args;
 use crate::{input, Failure};

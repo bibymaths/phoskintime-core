@@ -34,7 +34,7 @@ These come from that session's reading of the code and git history. It ran nothi
 - **Plan:** [`INTEGRATION_PLAN.md`](INTEGRATION_PLAN.md): the ordered steps for PhosKinTime's `core-replacement`
   branch, the gaps and the dependency changes. Where it differs from the sections below (nanobind in place of PyO3), the
   plan is newer.
-- PyO3 + maturin bindings, with a surface that matches the sbmlsim / sbmlsim-core calls PhosKinTime makes. sbmlsim stays available as the fallback. **Built** for the fit side (2026-12-25): see the next section.
+- Python bindings (first PyO3 + maturin, now nanobind over a Rust C ABI), with a surface that matches the sbmlsim / sbmlsim-core calls PhosKinTime makes. sbmlsim stays available as the fallback. **Built** for the fit side (2026-12-25): see the next section.
 - Call-site map: below. A per-site replaceability list for roadrunner, AMICI and pyPESTO (drop-in / needs-feature / keep) has been asked of the PhosKinTime session (2026-12-24).
 
 ## The Python bindings, and what PhosKinTime would change to use them
@@ -45,16 +45,14 @@ PhosKinTime change would do. The call sites come from reading PhosKinTime v0.7.4
 
 ### What exists
 
-- **Build.** The crate `crates/pkt-py` (PyO3 0.30, `abi3-py311`) and the root `pyproject.toml` (maturin). The
-  wheel holds `phoskintime_core` with the compiled module `phoskintime_core._core`. It is one wheel for CPython 3.11
-  and later; PhosKinTime requires 3.14. Commands: `maturin build --release` (a wheel in
-  `crates/pkt-py/target/wheels/`) or `maturin develop --release`. Only Linux was built; wasm is out of scope. A
-  wheel built on a newer glibc is tagged for it (`manylinux_2_39` here), so wheels for release need a manylinux
-  container (release workflow, not written).
-  - pkt-py is a cargo workspace of its own (the root `Cargo.toml` excludes it; its own `Cargo.lock`; the root's
-    release profile): pyo3's build script needs a Python interpreter, which the core's `cargo build` /
-    `cargo test --workspace` do not. Its tests: `cargo test --release` in `crates/pkt-py` (with `PYO3_PYTHON` naming a
-    Python >= 3.11).
+- **Build.** The C++ module `bindings/nanobind` (nanobind, stable ABI) over the Rust C ABI `crates/pkt-capi` (its
+  header `include/pkt_capi.h` is cbindgen's output, compared in CI), and the root `pyproject.toml` (scikit-build-core).
+  The wheel holds `phoskintime_core` with the compiled module `phoskintime_core._core`. It is one wheel per platform
+  for CPython 3.12 and later; PhosKinTime requires 3.14. cargo, CMake and a C++17 compiler are needed. Commands:
+  `pip wheel --no-deps . -w <out>` or `python -m build`; in the checkout `tools/dev_build.sh <python>` builds the
+  module into `python/`. Only Linux was built; wasm is out of scope. A wheel built on a newer glibc is tagged for it,
+  so wheels for release come from `tools/nanobind_manylinux.sh` (`manylinux_2_28`; release workflow not written).
+  - `pkt-capi` is a member of the root workspace: `cargo test --workspace` runs its tests and needs no Python.
   - The JIT is on, as in the `pktcore` binaries (the core's `jit` feature: Cranelift native code for the one-lane
     tapes on x86-64, nothing elsewhere; the same bits as the interpreter). `jit_enabled()`, `jit_available()`,
     `set_jit(on)`; `PKTCORE_JIT=0` in the environment switches it off.
@@ -650,7 +648,7 @@ For the core to take them over, either:
 
 | Area | Today | What the core needs | Size |
 |---|---|---|---|
-| MCMC (`uncertainty/posterior_zeus.py`) | zeus; the log density from roadrunner | Batched log density through PyO3 (zeus vectorize); objective parity (log-fc Gaussian, noise, box); multivariate-normal priors; several conditions | cheap / moderate / cheap / moderate. A Rust sampler is moderate. |
+| MCMC (`uncertainty/posterior_zeus.py`) | zeus; the log density from roadrunner | Batched log density through the bindings (zeus vectorize); objective parity (log-fc Gaussian, noise, box); multivariate-normal priors; several conditions | cheap / moderate / cheap / moderate. A Rust sampler is moderate. |
 | Profile likelihood (`profiles_sbmlsim.py`, `profile_walk.py`) | sbmlsim, sbmlsim-core residuals, scipy TRF with finite differences | Refits with a parameter held (`walk` already takes a refit callable); correlated priors as Cholesky residual rows; several conditions | cheap / cheap / moderate |
 | Fisher, Laplace, empirical Bayes (`posterior_sbmlsim.py`, `empirical_bayes_sbmlsim.py`) | sbmlsim fit.fisher / fit.posterior: forward sensitivities where available, otherwise central differences | JᵀWJ from exact sensitivities, plus the prior Hessian, rank handling and draws; `posterior.json` for its consumers | cheap |
 | Experiment design (`sensitivity_matrix.py`) | roadrunner central differences at 1e-12/1e-14 | Observable and design-row sensitivities | cheap |
@@ -664,7 +662,7 @@ For the core to take them over, either:
 | ODE documents (`standards.py`, `posterior_ensemble.py`, `tools/build_equations.py`) | sbmlode 0.3.4 (Markdown/LaTeX/typst) | Documents from the JSON | moderate |
 
 **Explorer, web app, panels** (the PhosKinTime session's map):
-- **Explorer simulation.** `Simulator(n_workers=CPUs-2)` at 1e-10/1e-12, called by `run_scenarios`, `run_gp_bands` and serial draws. The core can take this over through PyO3: model reuse, chosen outputs, explicit grids, chunked calls for progress and cancel, and draws as batched lanes. Cheap with Route A.
+- **Explorer simulation.** `Simulator(n_workers=CPUs-2)` at 1e-10/1e-12, called by `run_scenarios`, `run_gp_bands` and serial draws. The core can take this over through the bindings: model reuse, chosen outputs, explicit grids, chunked calls for progress and cancel, and draws as batched lanes. Cheap with Route A.
 - **Scans.** Scenarios, GP draws and dose pages can run as lanes. Whether lanes can follow different timed-change schedules is unverified; cheap if it is missing.
 - **Bundle export and browser engine** (`sim/panels_bundle.py`, `sim/web.py`). This needs the core in wasm (moderate), a JavaScript host for the web front end's endpoint contract (moderate; the contract has not been read) and an exporter of its own (moderate). Interpreting the JSON in wasm needs no per-model compile.
 - **Bands.** Joint draws as lanes plus quantiles (cheap). This removes the `seed_ensemble_draws` workaround.
