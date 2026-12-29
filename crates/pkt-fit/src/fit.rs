@@ -886,7 +886,8 @@ fn fit_de(
     let mut z = member.clone();
     let (mut nfev, mut njev) = (evals.get(), 0);
     let left = o.max_seconds.map(|s| (s - t.elapsed().as_secs_f64()).max(0.0));
-    if o.de.polish && best.is_finite() {
+    // a run out of time is not polished, as sbmlsim's
+    if o.de.polish && best.is_finite() && status != "max_time" {
         let po = FitOptions { max_seconds: left, loss: None, ..o.clone() };
         let polish = fit_ptrf(p, x0_full, member, lo, hi, hold, &po, None, max_nfev, failed, PtrfFit(Fit {
             p, o: &o.sim, failed, hold: hold.clone(), last: Default::default(),

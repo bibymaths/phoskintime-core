@@ -16,7 +16,7 @@ import pytest
 
 pytest.importorskip("sbmlsim")
 
-from sbmlsim.fit.options import ResidualType, SamplingType  # noqa: E402
+from sbmlsim.fit.options import OptimizationAlgorithmType, ResidualType, SamplingType  # noqa: E402
 from sbmlsim.fit.petab_v2.conversion import convert_v1  # noqa: E402
 from sbmlsim.fit.petab_v2.reader import from_petab  # noqa: E402
 from sbmlsim.fit.result import OptimizationResult  # noqa: E402
@@ -200,3 +200,46 @@ def test_a_failed_run_is_written_as_sbmlsims(folders, tmp_path):
     ours = runs.write_run(tmp_path / "b", "p_run_0", opid="p", parameters=record["parameters"], fit=fit,
                           settings=record["settings"], units=record["units"], optimizer_of="python")
     assert ours.read_bytes() == theirs
+
+
+#: sbmlsim's arguments and the run keyword of a differential evolution: its defaults, settings given in another order
+#: than the defaults', no polish at the generations' cap, out of time
+DE_CASES = ({}, {"popsize": 7, "mutation": (0.4, 0.9), "tol": 0.02}, {"polish": False, "maxiter": 1}, {"timeout": 0.0})
+
+
+@pytest.mark.parametrize("case", DE_CASES, ids=("defaults", "settings", "no-polish", "out-of-time"))
+def test_runs_of_a_differential_evolution(folders, tmp_path, case):
+    de = OptimizationAlgorithmType.DIFFERENTIAL_EVOLUTION
+    problem, settings, core = _pair(folders)
+    run_optimization(problem, settings, size=2, seed=1, n_cores=1, algorithm=de, runs_dir=tmp_path / "theirs",
+                     show_progress=False, **case)
+    theirs = runs.read_runs(tmp_path / "theirs")
+    for k, record in theirs.items():  # the writer: sbmlsim's record in, sbmlsim's bytes out
+        path = runs.write_run(tmp_path / "copy", record["sid"], opid=record["opid"], parameters=record["parameters"],
+                              fit=record["fits"][0], settings=record["settings"], units=record["units"])
+        assert path.read_bytes() == (tmp_path / "theirs" / f"{record['sid']}.json").read_bytes(), k
+
+    arguments = {("max_seconds" if key == "timeout" else key): v for key, v in case.items()}
+    out = core.fit(algorithm=de, size=2, seed=1, **arguments)
+    assert [row["run"] for row in out["starts"]] == [0, 1]
+    for k, row in enumerate(out["starts"]):
+        runs.store_run(core, row, tmp_path / "ours", k, options=out["options"])
+    ours = runs.read_runs(tmp_path / "ours")
+    for k in (0, 1):
+        a, b = ours[k]["fits"][0], theirs[k]["fits"][0]
+        assert list(a) == list(b), k  # the keys and their order
+        assert list(a["optimizer_kwargs"]) == list(b["optimizer_kwargs"])
+        assert {**a["optimizer_kwargs"], "jacobian": None} == {**b["optimizer_kwargs"], "jacobian": None}
+        for key in ("x0", "algorithm", "status", "message", "success"):
+            assert a[key] == b[key], (k, key)
+        if "timeout" in case or case.get("maxiter") == 1:
+            assert a["nfev"] == b["nfev"]  # the populations alone, no polish
+        else:
+            assert a["cost"] == pytest.approx(b["cost"], rel=1e-5)
+    result = OptimizationResult.from_directory(tmp_path / "ours")
+    assert result.size == 2 and len(result.df_fits) == 2
+    # resume: a run alone is that run of the whole fit
+    again = core.fit(algorithm=de, size=2, seed=1, indices=[1], **arguments)
+    assert [row["run"] for row in again["starts"]] == [1]
+    if "timeout" not in case:
+        assert again["starts"][0]["x"].tobytes() == out["starts"][1]["x"].tobytes()

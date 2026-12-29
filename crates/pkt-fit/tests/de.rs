@@ -70,6 +70,10 @@ fn de_holds_parameters_and_stops_at_its_caps() {
     o.max_seconds = Some(0.0);
     let late = fit_start(&p, &[0.0, 0.0], &o);
     assert_eq!((late.status, late.converged), ("max_time", false), "{}", late.termination);
+    // no polish out of time: the first population only
+    o.de.polish = true;
+    let late = fit_start(&p, &[0.0, 0.0], &o);
+    assert_eq!((late.residual_evals, late.jacobian_evals), (10, 0), "{}", late.termination);
 
     o.de.cr = 2.0;
     assert_eq!(fit_start(&p, &[0.0, 0.0], &o).status, "failed");

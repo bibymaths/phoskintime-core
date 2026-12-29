@@ -1083,7 +1083,8 @@ class CoreProblem:
         row["values"] = dict(zip(self.pids, (float(v) for v in self.from_scale(row["x"]))))
         return row
 
-    def fit(self, starts: Any = None, *, clip: bool = True, threads: int = 1, **options) -> dict:
+    def fit(self, starts: Any = None, *, clip: bool = True, threads: int = 1, algorithm: Any = None,
+            size: int | None = None, seed: int | None = None, indices: Sequence[int] | None = None, **options) -> dict:
         """The core's multistart least squares of the objective (in place of sbmlsim's ``run_optimization``; the
         likelihood fits the problem without its priors) from ``starts`` (rows in the model's units; default one start
         at the parameters' ``start_value``), each moved into the bounds (``clip``, as PhosKinTime's SciPy engine does)
@@ -1091,7 +1092,21 @@ class CoreProblem:
         ``ftol``, ``xtol``, ``gtol``, ``max_nfev``, ``max_iter``; tolerances of the simulation from the settings).
         Returns its dict; each start also has ``values`` (the fitted point by pid, in the model's units). Under the
         posterior with a bound where sbmlsim's uniform prior has density 0 (:func:`_uniform_rows`), only ``ptrf``
-        and ``trf`` are taken: the others can end exactly on that bound and raise ``UnsupportedError``."""
+        and ``trf`` (and ``de``, whose members are drawn inside the bounds) are taken: the others can end exactly on
+        that bound and raise ``UnsupportedError``.
+
+        ``algorithm`` is sbmlsim's ``OptimizationAlgorithmType`` member; ``DIFFERENTIAL_EVOLUTION`` is the core's
+        ``optimizer="de"`` (:meth:`_fit_differential_evolution`, with ``size``, ``seed`` and ``indices``)."""
+        if algorithm is not None:
+            algo = _choice(algorithm) if hasattr(algorithm, "name") else None
+            if algo == "differential_evolution":
+                return self._fit_differential_evolution(starts, size, seed, indices, threads, options)
+            if algo != "least_square":
+                raise InputError(f"input: algorithm is sbmlsim's OptimizationAlgorithmType LEAST_SQUARE or "
+                                 f"DIFFERENTIAL_EVOLUTION, not {algorithm!r}")
+        if size is not None or seed is not None or indices is not None:
+            raise InputError("input: size, seed and indices are of DIFFERENTIAL_EVOLUTION; least squares runs from "
+                             "`starts`")
         rows = ([[p.start_value for p in self.parameters]] if starts is None else
                 np.atleast_2d(np.asarray(_not_masked(starts))))
         x0 = np.array([self._x0(s, clip) for s in rows], dtype=float).reshape(len(rows), self.core.n_x)
@@ -1102,10 +1117,79 @@ class CoreProblem:
             self._with_values(row)
         return out
 
+    def _fit_differential_evolution(self, starts: Any, size: int | None, seed: int | None,
+                                    indices: Sequence[int] | None, threads: int, options: Mapping) -> dict:
+        """The runs ``indices`` (default all) of a differential evolution of ``size`` runs from ``seed`` (``None``
+        draws one, as sbmlsim), as sbmlsim's ``run_optimization`` with ``DIFFERENTIAL_EVOLUTION``: a run starts from
+        no point (``starts`` is None or sbmlsim's ``None`` per run) and draws from the stream of the seed advanced by
+        its index, so the runs of a resumed fit are those of the whole one. ``options``: sbmlsim's arguments of the
+        optimizer (``maxiter``, ``popsize``, ``tol``, ``atol``, ``mutation`` as ``(min, max)``, ``recombination``,
+        ``polish`` of ``"least_squares"`` or False; ``updating``, ``strategy`` and ``init`` of their one value) and
+        the core's ``ftol``, ``xtol``, ``gtol``, ``max_nfev`` (of the polish) and ``max_seconds``. Returns the dict
+        of :meth:`fit`, each start with its ``run`` index, ``options["optimizer_kwargs"]`` what sbmlsim records; of
+        runs which are not one block, without ``optima`` and ``unconverged_starts``."""
+        if starts is not None:
+            if any(s is not None for s in starts):
+                raise InputError("input: a differential evolution starts from no point: starts is None or None per run")
+            if size is not None and int(size) != len(starts):
+                raise InputError(f"input: size {size} and {len(starts)} starts")
+            size = len(starts)
+        size = 1 if size is None else int(size)
+        if seed is None:
+            seed = int(np.random.SeedSequence().generate_state(1, dtype=np.uint64)[0])
+        elif isinstance(seed, bool) or not isinstance(seed, numbers.Integral) or seed < 0:
+            # sbmlsim 0.84.0 (MIT) `fit/optimization.py:fit_seed`, its check and message, read from its Python source
+            raise ValueError(f"The seed of a fit is a non-negative integer, not {seed!r}.")
+        runs = list(range(size)) if indices is None else sorted({int(k) for k in indices})
+        if not runs or runs[0] < 0 or runs[-1] >= size:
+            raise InputError(f"input: indices are runs of 0 to {size - 1}, not {indices!r}")
+
+        kwargs, core = {}, {}
+        names = {"maxiter": "de_max_generations", "popsize": "de_popsize", "tol": "de_tol", "atol": "de_atol",
+                 "recombination": "de_cr"}
+        fixed = {"updating": "deferred", "strategy": "best1bin", "init": "latinhypercube"}
+        for key, value in options.items():
+            if key in ("ftol", "xtol", "gtol", "max_nfev", "max_seconds"):
+                core[key] = value
+                continue
+            if key == "optimizer" and value == "de":
+                continue
+            if key in names:
+                core[names[key]] = value
+            elif key == "mutation" and np.ndim(value) == 1 and len(value) == 2:
+                core["de_dither"] = np.asarray(value, dtype=float)
+                value = [float(v) for v in value]
+            elif key == "polish" and (value is False or value == "least_squares"):
+                core["de_polish"] = bool(value)
+            elif not (key in fixed and value == fixed[key]):
+                raise UnsupportedError(f"unsupported: the argument {key}={value!r} of a differential evolution")
+            kwargs[key] = value.item() if isinstance(value, np.generic) else value
+
+        self._interior_optimizer({"optimizer": "de"})
+        problem = self._objective_problem()
+        blocks: list[list[int]] = []
+        for k in runs:
+            if blocks and k == blocks[-1][-1] + 1:
+                blocks[-1].append(k)
+            else:
+                blocks.append([k])
+        outs = [problem.fit(np.zeros((len(b), self.core.n_x)), threads=int(threads), optimizer="de", de_seed=int(seed),
+                            de_run=b[0], **{**self.settings.simulation(), **core}) for b in blocks]
+        out = outs[0]
+        if len(outs) > 1:
+            out = {"starts": [row for o in outs for row in o["starts"]], "options": out["options"],
+                   "threads": out["threads"], "wall_seconds": sum(o["wall_seconds"] for o in outs)}
+        for k, row in zip(runs, out["starts"]):
+            row["run"] = k
+            self._not_at_zero_density(row)
+            self._with_values(row)
+        out["options"]["optimizer_kwargs"] = kwargs
+        return out
+
     #: the core's optimizers whose iterates stay strictly inside the bounds (pkt-trf and basin's TRF repair every
-    #: trial point to the open box); blm scales its step back by 0.995 of the distance, which can round onto a
+    #: trial point to the open box; de draws and repairs its members in the box, on a bound with probability 0); blm scales its step back by 0.995 of the distance, which can round onto a
     #: bound, and lbfgsb and tnc project onto the bounds
-    _INTERIOR_OPTIMIZERS = ("ptrf", "trf")
+    _INTERIOR_OPTIMIZERS = ("ptrf", "trf", "de")
 
     def _interior_optimizer(self, options: Mapping) -> None:
         """Refuse an optimizer which can end exactly on a bound where sbmlsim's uniform prior has density 0 (see
@@ -1719,7 +1803,9 @@ SBMLSIM_SURFACE: dict[str, str] = {
                                                "platform's x; sbmlsim's order and words; a step raises)",
     "sbmlsim.fit.identifiability.profile_likelihood": "gap: not wrapped; the walk's refits are CoreProblem.fit_start"
                                                       " (held parameters); pktcore::profile has no binding yet",
-    "algorithm differential_evolution": "gap: not in the core",
+    "algorithm differential_evolution": "covered: CoreProblem.fit(algorithm=, size=, seed=, indices=) is the core's "
+                                        "optimizer de with sbmlsim's settings; other points than sbmlsim's (its own "
+                                        "streams); a fixed mutation scale raises",
     "losses other than linear": "gap: CoreProblem.fit takes loss= and loss_scale= (the core's extension); the "
                                 "settings' loss_function is refused (sbmlsim applies it to its least squares only)",
     "timeout (run_optimization)": "covered: CoreProblem.fit(max_seconds=), per start; a start out of time has the "

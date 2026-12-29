@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import secrets
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
@@ -71,13 +72,16 @@ def settings_record(settings: Any) -> dict:
 
 
 def fit_record(x: Any, x0: Any, cost: float, success: bool, status: Any, message: str, duration: float, nfev: int,
-               *, algorithm: str = "LEAST_SQUARE", optimizer_kwargs: Mapping | None = None) -> dict:
+               *, algorithm: str = "LEAST_SQUARE", optimizer_kwargs: Mapping | None = None,
+               polish_status: str | None = None) -> dict:
     """The fit of one run as sbmlsim's engine records it; ``x`` and ``x0`` in the model's units."""
     out = {"x": None if x is None else [float(v) for v in x], "x0": None if x0 is None else [float(v) for v in x0],
            "cost": float(cost), "success": bool(success), "status": status, "message": message,
            "duration": float(duration), "nfev": int(nfev), "algorithm": algorithm}
     if optimizer_kwargs is not None:
         out["optimizer_kwargs"] = dict(optimizer_kwargs)
+    if polish_status is not None:
+        out["polish_status"] = polish_status
     return out
 
 
@@ -213,6 +217,38 @@ def _status(row: Mapping) -> tuple[str, str]:
     return name, name
 
 
+def _de_kwargs(options: Mapping) -> dict:
+    """The arguments sbmlsim records of a differential evolution: its defaults, then the arguments given and the three
+    it fills in (``optimizer_metadata``); ``jacobian`` is the polish's, the core's forward sensitivities."""
+    given = options.get("optimizer_kwargs")
+    if given is None:  # a fit of the compiled module's optimizer="de": the settings which are not sbmlsim's defaults
+        given = {name: options[key] for name, key, default in (
+            ("maxiter", "de_max_generations", 1000), ("tol", "de_tol", 0.01), ("atol", "de_atol", 0.0),
+            ("recombination", "de_cr", 0.7), ("popsize", "de_popsize", 5)) if options[key] != default}
+        dither = [float(v) for v in options["de_dither"]]
+        if dither != [0.5, 1.0]:
+            given["mutation"] = dither
+        if not options["de_polish"]:
+            given["polish"] = False
+    arguments = dict(given)
+    for key, value in (("updating", "deferred"), ("popsize", 5), ("polish", "least_squares")):
+        arguments.setdefault(key, value)
+    defaults = {"strategy": "best1bin", "maxiter": 1000, "tol": 0.01, "atol": 0.0, "mutation": [0.5, 1.0],
+                "recombination": 0.7, "init": "latinhypercube"}
+    return {**defaults, **arguments, "jacobian": "sensitivities"}
+
+
+def _de_status(row: Mapping) -> tuple[str, str | None]:
+    """(status, polish status) of a run of the differential evolution as sbmlsim-core names them."""
+    status, termination = row["status"], row.get("termination") or ""
+    polish = None
+    match = re.search(r"; polish: (\w+) \((ptrf status .*)\)", termination)
+    if match:
+        polish = _status({"status": match[1], "termination": match[2]})[0]
+    names = {"converged": "PopulationConverged", "limit": "MaxIter", "max_time": "MaxTime"}
+    return names.get(status, "Failed"), polish
+
+
 def store_run(problem: Any, row: Mapping, directory: str | os.PathLike, k: int, *, options: Mapping | None = None,
               opid: str | None = None) -> Path:
     """Write run ``k`` of a fit of ``problem``: ``row`` is a start of :meth:`CoreProblem.fit` (``out["starts"][i]``)
@@ -223,18 +259,27 @@ def store_run(problem: Any, row: Mapping, directory: str | os.PathLike, k: int, 
     x = np.asarray(row["x"], dtype=float)
     cost = float(problem.cost_least_square(x)) if np.isfinite(x).all() else math.inf
     cost = cost if math.isfinite(cost) else math.inf
-    status, message = _status(row)
+    de = (options or {}).get("optimizer") == "de" or (row.get("termination") or "").startswith("de: ")
+    polish = None
+    if de:
+        status, polish = _de_status(row)
+        message = f"Failed: {row.get('termination')}" if status == "Failed" else status
+    else:
+        status, message = _status(row)
     if status == "Failed":
         cost = math.inf
     success = bool(row["converged"]) and math.isfinite(cost)
-    if options is not None and options.get("optimizer") == "de":
-        raise ValueError("a run of optimizer de cannot be stored: the run record is of a least squares")
     kwargs = None
-    if options is not None:
+    if options is not None and de:
+        kwargs = _de_kwargs(options)
+    elif options is not None:
         kwargs = {"method": "trf", "jac": "2-point", "loss": options["loss"], "x_scale": 1.0,
                   "max_nfev": int(options["max_nfev"]) or 100 * len(parameters), "ftol": options["ftol"],
                   "xtol": options["xtol"], "gtol": options["gtol"], "jacobian": "sensitivities"}
-    fit = fit_record(problem.from_scale(x), problem.from_scale(np.asarray(row["x0"], dtype=float)), cost, success,
-                     status, message, row["seconds"], row["residual_evals"], optimizer_kwargs=kwargs)
+    # a differential evolution starts from no point
+    x0 = None if de else problem.from_scale(np.asarray(row["x0"], dtype=float))
+    fit = fit_record(problem.from_scale(x), x0, cost, success, status, message, row["seconds"], row["residual_evals"],
+                     algorithm="DIFFERENTIAL_EVOLUTION" if de else "LEAST_SQUARE", optimizer_kwargs=kwargs,
+                     polish_status=polish)
     opid = problem.opid if opid is None else opid
     return write_run(directory, f"{opid}_run_{int(k)}", opid=opid, parameters=parameters, fit=fit, settings=settings)
