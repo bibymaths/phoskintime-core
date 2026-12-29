@@ -434,6 +434,12 @@ measurement of them. Tolerances of G1-G5 are unchanged; items reuse them.
   - Validity: libSBML (test-only, the reference environment) reports 0 errors in every consistency category except
     units on every written file; units are checked when the writer emits them.
   - N: libroadrunner trajectories of the written file equal those of the source SBML at the G1 rule.
+- 2026-12-29, R-X1, **owner decision** (DECISIONS_PENDING 31; written before the rerun): a steady-state start is no
+  longer left out. The writer puts the core's computed rest state into the initial values and records the start in an
+  annotation (docs/SBML_STEADY_STATE.md), which the reader restores. E round trip: `steady_state` must read back
+  identical, as every field SBML holds; four fields remain that SBML has no place for. A steady-state model without an
+  accepted rest state is refused by name: it is not written, and the round trip reports it as a failure. N is
+  unchanged (libroadrunner on the written file against the source at the G1 rule), as are validity and the inputs.
 - **A2 wasm engine, first increment** (`pkt-wasm`: load a core model, simulate):
   - N: Node results of the wasm build (simd128 f64x2 and scalar) equal the native core within G1's rule on the G1
     conformance cases and the G1 default-start draws; the two wasm builds agree bit for bit with each other where the
@@ -581,6 +587,10 @@ problem's nominal parameters.
   files readable, E passes only if every line of a file read both before and after is byte-equal, and the only
   differing lines belong to newly read files (refused before, read after). The list of those files and the check's
   result are recorded in the result file, and then the new output becomes the baseline.
+  - Amended the same day, **owner decision** (DECISIONS_PENDING 30; written before the rerun): the refusals that had
+    become vaguer first name the SBML feature again. A file refused both before and after may then have another
+    message, provided it is still refused; every such file and message change is listed in the result. A line of a
+    file read before that differs, or a file read before and refused now, still fails E.
 - 2026-12-27, **owner decision**: platform-independent bits. Every `f64` transcendental call outside the tapes
   (`powf`, `exp`, `ln`, `log10`, `log2`, `exp_m1`, `ln_1p`, `cbrt`, trigonometric and hyperbolic functions) in
   pkt-sim, pkt-fit, pkt-trf, pkt-problem, pkt-linalg and pkt-kernels goes through the `libm` crate (as the tapes

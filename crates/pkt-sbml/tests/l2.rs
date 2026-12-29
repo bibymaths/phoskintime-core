@@ -193,3 +193,45 @@ fn what_level_2_does_not_have_is_refused() {
     refused(&l2(4, "").replace(r#"version="4">"#, r#"version="3">"#), "namespace");
     refused(&l2(6, ""), "Levels 1, 2 and 3");
 }
+
+/// Ids that SBML gives a value and the model format does not (a reaction's rate, a species reference's
+/// stoichiometry) are refused by that feature, not as unknown symbols.
+#[test]
+fn reaction_and_species_reference_ids_in_math_are_refused_by_name() {
+    let math = |x: &str| format!("<math {M}>{x}</math>");
+    let body = |extra: &str| {
+        format!(
+            r#"<listOfCompartments><compartment id="c" size="1" constant="true"/></listOfCompartments>
+<listOfSpecies><species id="A" compartment="c" initialAmount="3" hasOnlySubstanceUnits="true" boundaryCondition="false" constant="false"/></listOfSpecies>
+<listOfParameters><parameter id="p" value="1" constant="false"/></listOfParameters>{}
+<listOfReactions><reaction id="J0" reversible="false" fast="false"><listOfReactants><speciesReference id="sr" species="A" stoichiometry="1" constant="true"/></listOfReactants>
+<kineticLaw>{}</kineticLaw></reaction></listOfReactions>{}"#,
+            if extra.starts_with("<listOfInitialAssignments") || extra.starts_with("<listOfRules") { extra } else { "" },
+            math("<ci>A</ci>"),
+            if extra.starts_with("<listOfEvents") { extra } else { "" },
+        )
+    };
+    let rule = |x: &str| {
+        format!(r#"<listOfRules><assignmentRule variable="p">{}</assignmentRule></listOfRules>"#, math(&format!("<ci>{x}</ci>")))
+    };
+    let delay = |x: &str| {
+        format!(
+            r#"<listOfEvents><event id="e" useValuesFromTriggerTime="true"><trigger persistent="true" initialValue="true">{}</trigger><delay>{}</delay></event></listOfEvents>"#,
+            math(&format!("<apply><geq/>{TIME}<cn>2</cn></apply>")),
+            math(&format!("<ci>{x}</ci>"))
+        )
+    };
+    let initial = |symbol: &str| {
+        format!(
+            r#"<listOfInitialAssignments><initialAssignment symbol="{symbol}">{}</initialAssignment></listOfInitialAssignments>"#,
+            math("<cn>2</cn>")
+        )
+    };
+    refused(&l3(&body(&rule("J0"))), "reaction id in math (assignment p)");
+    refused(&l3(&body(&delay("J0"))), "reaction id in math (event e delay)");
+    refused(&l3(&body(&rule("sr"))), "species reference id in math (assignment p)");
+    refused(&l3(&body(&delay("sr"))), "species reference id in math (event e delay)");
+    refused(&l3(&body(&initial("sr"))), "initial assignment to a species reference (sr)");
+    // another unknown symbol stays one
+    refused(&l3(&body(&rule("zz"))), "unknown symbol 'zz'");
+}

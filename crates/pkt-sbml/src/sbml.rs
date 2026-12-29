@@ -92,6 +92,36 @@ fn level_bool(n: Node, k: &str, at: &str, default: Option<bool>) -> Result<bool,
     }
 }
 
+/// A symbol of the math that the model format has no value for, refused by the SBML feature: the id of a reaction
+/// (its rate) or of a species reference (its stoichiometry). Another message stays.
+fn unreadable_symbol(message: String, m: Node) -> Error {
+    let reactions = items(m, "listOfReactions", &["reaction"]);
+    let is_reaction = |id: &str| reactions.iter().any(|r| attr(*r, "id") == Some(id));
+    let is_reference = |id: &str| {
+        reactions.iter().any(|r| {
+            ["listOfReactants", "listOfProducts"]
+                .iter()
+                .any(|list| items(*r, list, &["speciesReference"]).iter().any(|sr| attr(*sr, "id") == Some(id)))
+        })
+    };
+    let quoted = |s: &'_ str| s.split('\'').next().unwrap_or("").to_string();
+    if let Some(id) = message.strip_prefix("initial assignment to '").map(quoted) {
+        if is_reference(&id) {
+            return unsupported("initial assignment to a species reference", &id);
+        }
+    }
+    if let Some((at, rest)) = message.split_once(": unknown symbol '") {
+        let id = quoted(rest);
+        if is_reaction(&id) {
+            return unsupported("reaction id in math", at);
+        }
+        if is_reference(&id) {
+            return unsupported("species reference id in math", at);
+        }
+    }
+    Error::Invalid(message)
+}
+
 /// Python's division of floats: a zero divisor raises (`ZeroDivisionError`), never gives inf.
 fn div(a: f64, b: f64, at: &str) -> Result<f64, Error> {
     if b == 0.0 {
@@ -201,6 +231,11 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
         // a Level 1 document is read as the Level 3 document it stands for
         let (level3, version) = l1::to_level3(root)?;
         let mut read = from_sbml(&level3)?;
+        if let Some(m) = root.children().find(|c| c.is_element() && c.tag_name().name() == "model") {
+            if crate::steady::restore(&mut read.model, m)? {
+                validate(&read.model)?;
+            }
+        }
         read.model.set("source", source(text, 1, version));
         return Ok(read);
     }
@@ -566,7 +601,7 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
         crate::expr::time_breakpoints(r.get("rate").expect("rate"), &mut found)?;
     }
     found.sort_by(|a, b| a.partial_cmp(b).expect("no NaN"));
-    let model = J::obj(vec![
+    let mut model = J::obj(vec![
         ("format", J::s(FORMAT)),
         ("id", J::s(mid)),
         ("source", source(text, level, version)),
@@ -581,12 +616,14 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
         ("observables", J::Arr(vec![])),
         ("breakpoints", J::Arr(found.into_iter().map(J::Float).collect())),
     ]);
+    crate::steady::restore(&mut model, m)?;
     validate(&model).map_err(|e| match e {
         // a 0-dimensional compartment (Level 2) has no size; name that, not the missing value it leaves. Level 3's
         // messages stay as they are (the reader's Level 3 output is fixed).
         Error::Unsupported { feature, at } if feature == NO_VALUE && zero_dim.contains(at.as_str()) => {
             unsupported("compartment with spatialDimensions 0 (no size)", &at)
         }
+        Error::Invalid(message) => unreadable_symbol(message, m),
         e => e,
     })?;
     Ok(Read { model, compartments, from_size: derived })

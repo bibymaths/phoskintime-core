@@ -9,11 +9,14 @@
 //! is an error, never an approximation (every result is read back before it is returned, then validated: see
 //! [`Written::warnings`]).
 //!
-//! SBML has no place for `source`, `observables`, `state_order`, `steady_state` and breakpoints that the math does
+//! SBML has no place for `source`, `observables`, `state_order` and breakpoints that the math does
 //! not imply. They are not written (no annotation): [`Written::left_out`] names the ones the model had otherwise
 //! than the reader derives them from the written text (`source`: that text's hash, level and version; no
-//! observables; the breakpoints of the math; no `state_order`, no `steady_state`). A simulation of the written
-//! file therefore starts from the initial values, not from a rest state.
+//! observables; the breakpoints of the math; no `state_order`).
+//!
+//! A `steady_state` start is written as the rest state the core computes, in the initial values, and recorded in an
+//! annotation the reader restores it from (docs/SBML_STEADY_STATE.md); without an accepted rest state the model is
+//! refused.
 //!
 //! What the document does not record is chosen here:
 //!
@@ -42,7 +45,7 @@ use crate::validate::{validate, Issue, Options, Severity};
 use crate::{infix, unsupported, Error};
 
 /// The fields SBML has no place for, in the order [`Written::left_out`] lists them.
-const NOT_HELD: [&str; 5] = ["source", "observables", "breakpoints", "state_order", "steady_state"];
+const NOT_HELD: [&str; 4] = ["source", "observables", "breakpoints", "state_order"];
 
 /// A written model.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -89,9 +92,12 @@ pub fn to_sbml_document(doc: &J) -> Result<Written, Error> {
 /// The document at `target`. If it breaks only unit rules, it is written again with the leading rule-only states as
 /// parameters (see the module); the first refusal stands if that does not validate either.
 fn write_at(doc: &J, target: (u8, u8)) -> Result<Written, Error> {
+    let steady = crate::steady::split(doc)?;
+    let (body, annotation) = steady.as_ref().map_or((doc, ""), |(body, a)| (body, a.as_str()));
     let attempt = |rule_parameters: bool| -> Result<Written, Error> {
-        let mut writer = Writer::new(doc, target)?;
+        let mut writer = Writer::new(body, target)?;
         writer.rule_parameters = rule_parameters;
+        writer.annotation = annotation;
         let text = if target.0 == 1 { writer.write_level1()? } else { writer.write()? };
         read_back(doc, text, target != DEFAULT)
     };
@@ -260,7 +266,7 @@ fn sid(s: &str) -> Result<&str, Error> {
 }
 
 /// An XML Schema double: the shortest round-trip digits.
-fn double(x: f64) -> String {
+pub(crate) fn double(x: f64) -> String {
     if x.is_nan() {
         "NaN".into()
     } else if x.is_infinite() {
@@ -290,7 +296,7 @@ fn list_of(out: &mut String, name: &str, items: &str) {
 
 /// An expression as a MathML `<math>` element (one the reader made: no nested left operand of its own operator).
 pub(crate) fn mathml(e: &J) -> Result<String, Error> {
-    let mut w = Writer { doc: &J::Null, target: DEFAULT, ids: HashSet::new(), functions: BTreeMap::new(), rule_parameters: false };
+    let mut w = Writer { doc: &J::Null, target: DEFAULT, ids: HashSet::new(), functions: BTreeMap::new(), rule_parameters: false, annotation: "" };
     let mut out = String::new();
     w.math(e, &mut out)?;
     Ok(out)
@@ -305,6 +311,8 @@ struct Writer<'a> {
     functions: BTreeMap<(String, usize), String>,
     /// write the leading states that only rate rules change as parameters
     rule_parameters: bool,
+    /// the model's `<annotation>` element, or nothing
+    annotation: &'a str,
 }
 
 impl<'a> Writer<'a> {
@@ -318,7 +326,7 @@ impl<'a> Writer<'a> {
                 ids.insert(text_of(x, k)?.to_string());
             }
         }
-        Ok(Writer { doc, target, ids, functions: BTreeMap::new(), rule_parameters: false })
+        Ok(Writer { doc, target, ids, functions: BTreeMap::new(), rule_parameters: false, annotation: "" })
     }
 
     /// How many states at the head of the list are written as parameters: the leading ones that a rate rule sets and
@@ -659,6 +667,7 @@ impl<'a> Writer<'a> {
             let _ = write!(out, " name=\"{}\"", sid(id)?);
         }
         out.push_str(">\n");
+        out.push_str(self.annotation);
         list_of(&mut out, "listOfCompartments", &compartments);
         list_of(&mut out, "listOfSpecies", &species);
         list_of(&mut out, "listOfParameters", &parameters);
@@ -878,6 +887,7 @@ impl<'a> Writer<'a> {
             let _ = write!(out, " id=\"{}\"", sid(id)?);
         }
         out.push_str(">\n");
+        out.push_str(self.annotation);
         list_of(&mut out, "listOfFunctionDefinitions", &functions);
         list_of(&mut out, "listOfCompartments", &compartments);
         list_of(&mut out, "listOfSpecies", &species);

@@ -10,8 +10,8 @@ Below, "L2" is the level given.
 - E: the reader's output hash (``examples/reader_hash``) on every Level 3 input (Test Suite, fixtures, the benchmark
   problems' Level 3 models and their PEtab directories) equals that of ``--e-baseline``, a file the same command
   wrote at the commit before Level 2 with ``--e-only`` (``<work>/e.hashes``). After a change that makes refused files
-  readable, E passes only if every differing line belongs to a newly read file (ACCEPTANCE, "SBML reader gate E
-  baseline");
+  readable, E passes only if every differing line belongs to a newly read file or to a file refused before and after
+  (ACCEPTANCE, "SBML reader gate E baseline");
 - N (Level 1): the Test Suite has no Level 1 Version 1 file, so these are compared too, counted apart: the Level 1
   Version 1 document the writer makes of each Test Suite case the reader takes (``examples/levels_dump``, from its
   highest level and version read; this project's writer, so not an independent input) and, with
@@ -85,7 +85,7 @@ def reader_hash(lines: list[str], work: Path) -> list[str]:
 
 def e_check(before: list[str], after: list[str]) -> dict:
     """ACCEPTANCE, "SBML reader gate E baseline": every line that differs from the baseline must belong to a newly
-    read file. A line is ``<hash> <kind> <path>`` or, refused, ``ERR[message] <kind> <path>``."""
+    read file, or to a file refused both before and after (another message; listed). A line is ``<hash> <kind> <path>`` or, refused, ``ERR[message] <kind> <path>``."""
     def split(lines):
         out = {}
         for line in lines:
@@ -106,7 +106,7 @@ def e_check(before: list[str], after: list[str]) -> dict:
     other = [k for k in differ if k not in newly and k not in message]
     words = lambda v: re.sub(r" \([^()]*\)\]$", "]", v)
     return {
-        "pass": len(newly) == len(differ),
+        "pass": not other,
         "read_before_and_after": sum(k in new and not refused(v) and not refused(new[k]) for k, v in old.items()),
         "read_before_changed_or_lost": [name(k) for k in other],
         "newly_read": len(newly),
@@ -114,7 +114,7 @@ def e_check(before: list[str], after: list[str]) -> dict:
         "refused_both_with_another_message": len(message),
         "refused_both_message_changes": dict(collections.Counter(
             f"{words(old[k])} -> {words(new[k])}" for k in message).most_common()),
-        "refused_both_files": sorted(name(k) for k in message),
+        "refused_both_files": {name(k): [words(old[k]), words(new[k])] for k in sorted(message, key=name)},
         "refused_before_and_after": sum(refused(v) for v in new.values()),
     }
 
