@@ -258,7 +258,7 @@ reviewer's three and three more, at rtol 1e-12, atol 1e-14).
     `replace(settings, absolute_tolerance=float(atol))` makes one); `parameter_scale` (see the scale rule below).
   - Refused with `UnsupportedError` naming the setting, when other than the default:
     - `objective` `least_squares` (the core has no weighted least squares);
-    - `loss_function` (other than `linear`), `residual` (other than `absolute`);
+    - `loss_function` (other than `linear`);
     - `weighting_curves`, `weighting_points`, `count_weighting` (sbmlsim's likelihood and posterior read no weights
       either);
     - `error_model` (the core reads the noise of the problem document);
@@ -467,10 +467,8 @@ reviewer's three and three more, at rtol 1e-12, atol 1e-14).
     start, simulate, rates, values, steady_state; `Compiled` with `rhs`, `state_jacobian`, `values_at`) has no
     binding: `Problem.simulate` needs a problem;
   - sbmlsim's start designs;
-  - run-file writing;
   - `profile_likelihood`;
-  - `differential_evolution`, robust losses and the `relative` residual;
-  - a time limit (`fit_timeout`);
+  - `differential_evolution` and sbmlsim's weighted least squares (with its robust losses and weights);
   - scans, Sobol / Morris (`pktcore::scan`, `pktcore::gsa`) and bands;
   - adjoint gradients.
 - **To verify against sbmlsim:** the scale of its Fisher matrix (the backend's is on x's scales); the cost
@@ -604,6 +602,9 @@ against this repository at `2b51f06`.
 | Correlated `fixed_tau` prior (`petab.py:717-722`) | **Available** as the exported PEtab problem defines it (`037db0b`): `prior_correlation` pairs, the multivariate normal of the members' scores (sbmlsim's `prior_correlation`). Limit: PhosKinTime's own `fixed_tau` term (`fit/priors.py` `_pooled`) fits mu and adds `Σ log Z_k(mu)`, the truncation of each member's prior to its bounds; the export integrates mu out without the truncation (`fixed_tau_marginals`, `petab_correlation`). The two agree where the bounds are far from the members' priors (a reviewer's probe: 2e-16 with bounds 1e-12..1e12) and differ otherwise (5 % on an invented pool with bounds 0.05..20), so a G2 comparison of a `fixed_tau` run against `objective_at_theta_hat` holds only far from the bounds and at the conditional optimum of mu. |
 | losses other than the default | **Available** in the core's fit (`loss=`, `loss_scale=`, `ptrf`; SciPy's `soft_l1`, `huber`, `cauchy`, `arctan`), applied to the measurement residuals. sbmlsim 0.84.0 applies its loss to its weighted least squares only: under its likelihood and posterior objectives (PhosKinTime's) its fit and cost ignore `fit_loss`. |
 | differential_evolution | **Missing**. |
+| fit_timeout | **Available**: `fit(..., max_seconds=)` / `fit_start`, seconds per start (`FitOptions::max_seconds`). A start out of time has the status `max_time` (sbmlsim's `MaxTime`: not converged); 0 stops after the start's evaluation. |
+| fit_residual | **Available** in `backend` under `likelihood` / `posterior`, PhosKinTime's objectives: `normalized` gives the `absolute` numbers (sbmlsim divides only its weighted least squares by the data mean; it refuses data of mean 0), `..._to_baseline` raise sbmlsim's `ValueError`. sbmlsim's weighted least squares is not in the core. |
+| Run files and resume | **Available**: `phoskintime_core.runs` (`write_run` writes sbmlsim's bytes; `store_run` for a start of `CoreProblem.fit`; `run_indices` / `missing_runs` by the file's index). sbmlsim's `from_directory(...).df_fits` numbers runs by position, not by file index, so PhosKinTime's `done_before` (`fit_sbmlsim.py`, `fit_scipy.py`) picks the wrong runs when an earlier file is missing. |
 | Fisher information (p × p, ln θ) | **Available**: `pkt_fit::laplace` (`fae93dd`): Fisher JᵀJ and the precision with the exact prior Hessian. |
 | Laplace posterior | **Available**: `pkt_fit::laplace` (covariance, sd, undetermined and negative-curvature directions, rank). Not yet: the posterior.json writer (quantiles, contraction). |
 | Legacy profile_likelihood walk | **Available**: `pkt_fit::profile` (`29a656e`), PhosKinTime's restart walk with held-parameter refits (`fit_start_held`). |

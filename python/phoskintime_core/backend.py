@@ -50,9 +50,11 @@ parameters);
 ``likelihood`` the measurement rows (the core's problem without its priors). ``residuals`` and
 ``optimizer_jacobian`` give the measurement rows in sbmlsim's sign, prediction minus data (the negative of the
 core's own calls, ``evaluate`` and ``core``). sbmlsim's weighted least squares, its
-weights, losses other than ``linear``, residuals other than ``absolute``, error models, a first step and data before
+weights, losses other than ``linear``, error models, a first step and data before
 a change are not in the core: a setting other than its default raises ``UnsupportedError`` naming it, as does a
-field :class:`Settings` does not know.
+field :class:`Settings` does not know. ``residual`` is sbmlsim's: under both objectives ``normalized`` gives the same
+numbers as ``absolute`` (and refuses a curve whose data have the mean 0), and the residuals ``..._to_baseline`` raise
+sbmlsim's ``ValueError``.
 
 A failed simulation is what sbmlsim makes of it: the residuals of the measurements of the failed experiments are
 ``FAILED_RESIDUAL`` (1e3), the other experiments' and the priors' rows are computed, ``_last_evaluation_failed`` is
@@ -110,6 +112,8 @@ _LOG = logging.getLogger(__name__)
 #: sbmlsim's ``ParameterScaleType`` names and the core's scale names
 # The names of sbmlsim 0.84.0 (MIT) `fit/options.py:ParameterScaleType`, read from its Python source.
 _SCALES = {"linear": "lin", "lin": "lin", "log": "log", "log10": "log10"}
+#: sbmlsim 0.84.0's `ResidualType`, lower case
+_RESIDUALS = ("absolute", "normalized", "absolute_to_baseline", "normalized_to_baseline")
 
 #: sbmlsim's ``DEFAULT_RANK_TOLERANCE`` (``sbmlsim.fit.fisher``, sbmlsim-core's ``STATS_DEFAULT_RANK_TOLERANCE``)
 # The value of sbmlsim 0.84.0 (MIT) `fit/fisher.py:DEFAULT_RANK_TOLERANCE`, read from its Python source.
@@ -273,7 +277,7 @@ class Settings:
                           "the core has the likelihood and the posterior, not sbmlsim's weighted least squares"),
             "parameter_scale": (s.parameter_scale not in _SCALES, "linear, log or log10"),
             "loss_function": (s.loss_function != "linear", "the core has the linear loss"),
-            "residual": (s.residual != "absolute", "the core has the absolute residuals"),
+            "residual": (s.residual not in _RESIDUALS, "sbmlsim's residual types: " + ", ".join(_RESIDUALS)),
             "weighting_curves": (bool(s.weighting_curves), "the core has no weights (and sbmlsim's likelihood and "
                                                            "posterior read none)"),
             "weighting_points": (s.weighting_points != "no_weighting", "the core has no weights"),
@@ -883,12 +887,38 @@ class CoreProblem:
         self._last_evaluation_failed = bool(failed)
         return r
 
+    def _check_residual(self, s: "Settings") -> None:
+        """sbmlsim's ``fit_residual`` under the likelihood and the posterior. ``normalized`` divides the residuals of
+        sbmlsim's weighted least squares (which the core does not have) by the mean of the curve's data; the
+        likelihood's residuals are those of the noise, so it changes no number, and sbmlsim refuses a curve whose
+        data have the mean 0. The residuals to the baseline shift the measurements, which sbmlsim refuses."""
+        # The rules and the messages are sbmlsim 0.84.0's (MIT) `fit/optimization.py:_initialize_inplace`, read from
+        # its Python source; a curve is named by the document's observable and condition, not sbmlsim's mapping id.
+        if s.residual.endswith("_to_baseline"):
+            raise ValueError(
+                f"'{self.opid}': the objective '{s.objective}' is the likelihood of the measurements, which the "
+                f"residual '{s.residual.upper()}' shifts to the baseline of their curve; choose the residual "
+                f"'ABSOLUTE' or 'NORMALIZED'.")
+        if s.residual != "normalized":
+            return
+        curves: dict[tuple, list[float]] = {}
+        for m in self._document["measurements"]:
+            key = (m["observable"], m.get("condition"), m.get("experiment"))
+            curves.setdefault(key, []).append(float(m["value"]))
+        for (observable, condition, experiment), values in curves.items():
+            if np.mean(values) == 0.0:
+                where = "".join(f", {k} '{v}'" for k, v in (("condition", condition), ("experiment", experiment))
+                                if v is not None)
+                raise ValueError(f"'{self.opid}': observable '{observable}'{where}: normalized residuals require "
+                                 "training data with a nonzero mean.")
+
     # --- sbmlsim's surface -------------------------------------------------------------------------------------
     def initialize(self, settings: Any = None) -> None:
         """Take ``settings`` (sbmlsim's ``FitSettings`` or :class:`Settings`, checked by :meth:`Settings.of`): the
         objective, the tolerances and, with ``scales="sbmlsim"``, the ``parameter_scale`` (the problem is compiled
         again when the scales change)."""
         s = Settings.of(settings)
+        self._check_residual(s)
         if self._scales == "sbmlsim" and s.objective == "posterior":
             refused = _sbmlsim_refused_prior(self._document)
             if refused is not None:
@@ -1672,9 +1702,10 @@ SBMLSIM_SURFACE: dict[str, str] = {
                                                              "from the core's own streams (not sbmlsim's points); "
                                                              "None per run for DIFFERENTIAL_EVOLUTION; an algorithm "
                                                              "not an enum member (a string) raises",
-    "sbmlsim.fit.runner.run_optimization": "replaced by CoreProblem.fit (ptrf multistart); no sbmlsim run files "
-                                           "(_store_run, OptimizationResult.from_directory): the caller writes them; "
-                                           "with a uniform prior of density 0 at a bound, only ptrf and trf",
+    "sbmlsim.fit.runner.run_optimization": "replaced by CoreProblem.fit (ptrf multistart); run files in sbmlsim's "
+                                           "format and resume by run index: phoskintime_core.runs (store_run, "
+                                           "missing_runs); with a uniform prior of density 0 at a bound, only ptrf and "
+                                           "trf",
     "sbmlsim.fit.fisher.fisher_information": "covered: fisher_information (matrix on x's scales, at the platform's "
                                              "x of the values, which sbmlsim reports; a failed simulation in "
                                              "sbmlsim's words; a step, sbmlsim's central differences, raises)",
@@ -1691,5 +1722,9 @@ SBMLSIM_SURFACE: dict[str, str] = {
     "algorithm differential_evolution": "gap: not in the core",
     "losses other than linear": "gap: CoreProblem.fit takes loss= and loss_scale= (the core's extension); the "
                                 "settings' loss_function is refused (sbmlsim applies it to its least squares only)",
-    "timeout (run_optimization)": "gap: no time limit in the core's fit (max_nfev / max_iter only)",
+    "timeout (run_optimization)": "covered: CoreProblem.fit(max_seconds=), per start; a start out of time has the "
+                                  "status max_time (sbmlsim's MaxTime)",
+    "settings.residual": "covered under likelihood and posterior: normalized gives the absolute residuals (and refuses "
+                         "data of the mean 0), the residuals to the baseline raise, as sbmlsim; weighted least squares, "
+                         "where they differ, is not in the core",
 }
