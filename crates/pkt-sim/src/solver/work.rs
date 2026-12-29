@@ -281,6 +281,40 @@ impl Compiled {
         Ok(())
     }
 
+    /// A given start state: the model's number of states, every value finite.
+    pub(crate) fn check_start_state<const W: usize>(&self, y0: &[[f64; W]]) -> Result<(), CoreError> {
+        if y0.len() != self.n_states() {
+            return Err(CoreError::Input(format!("{} start states given, the model has {}", y0.len(), self.n_states())));
+        }
+        if y0.iter().flatten().any(|v| !v.is_finite()) {
+            return Err(CoreError::Input("a start state is not finite".into()));
+        }
+        Ok(())
+    }
+
+    /// The start of a run from `y0` (checked by [`Compiled::check_start_state`]) as `mode` reads it: the one code
+    /// path of simulations and point evaluations. `None` is [`Compiled::start`].
+    pub(crate) fn start_from<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        consts: Option<&[[f64; W]]>,
+        t0: f64,
+        y0: Option<&[[f64; W]]>,
+        mode: Y0Mode,
+    ) -> Result<(), CoreError> {
+        self.start_with(w, consts, t0, y0.filter(|_| mode == Y0Mode::Initial))?;
+        if let Some(y0) = y0.filter(|_| mode == Y0Mode::State) {
+            for (i, &reg) in self.state_regs.iter().enumerate() {
+                w.y[i] = y0[i];
+                w.r[reg as usize] = y0[i];
+            }
+            // the other initial assignments read the given states; then every assignment at them
+            lanes::run::<W>(&self.rest_ia_tape, &mut w.r);
+            self.refresh(w);
+        }
+        Ok(())
+    }
+
     /// All assignments at the current time and states (after the start or an event).
     pub(crate) fn refresh<const W: usize>(&self, w: &mut Work<W>) {
         self.set_delays(w);

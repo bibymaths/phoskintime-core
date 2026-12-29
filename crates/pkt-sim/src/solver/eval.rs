@@ -9,7 +9,8 @@
 //! assignments and rates. Reaction rates (registers named by the reaction ids, [`Compiled::flux_regs`]) are
 //! outputs here and in `simulate`. So are the states' rates (`__d_<state>`): at every output time, t0 too, they are
 //! those of the states and constants there. Discrete variables take their initial values; events are not fired, not even those due
-//! at `t0` (a point evaluation has no history).
+//! at `t0` (a point evaluation has no history). [`Compiled::rhs_from`] and [`Compiled::values_from`] take the run's
+//! start state (`y0` and its [`Y0Mode`], as `simulate` does): what the initial assignments give is evaluated from it.
 
 use crate::steady::RestSettle;
 use super::*;
@@ -101,13 +102,15 @@ impl Compiled {
         self.regs.names.iter().any(|(k, &v)| v == r && !(k.starts_with("__tan") || k.starts_with("__adj")))
     }
 
-    /// A work buffer at `t` with the constants set and every assignment evaluated at the states `y`.
+    /// A work buffer at `t` with the constants set and every assignment evaluated at the states `y`; `start`: the
+    /// start state of the run the point belongs to (None: the model's).
     fn at_point<const W: usize>(
         &self,
         consts: Option<&[[f64; W]]>,
         t0: f64,
         t: f64,
         y: &[[f64; W]],
+        start: Option<(&[[f64; W]], Y0Mode)>,
     ) -> Result<Work<W>, CoreError> {
         let ns = self.n_states();
         if y.len() != ns {
@@ -117,7 +120,13 @@ impl Compiled {
             return Err(CoreError::unsupported("a point evaluation of a model with delay() (it has no history)", "delay"));
         }
         let mut w = self.work::<W>();
-        self.start(&mut w, consts, t0)?;
+        match start {
+            None => self.start(&mut w, consts, t0)?,
+            Some((y0, mode)) => {
+                self.check_start_state(y0)?;
+                self.start_from(&mut w, consts, t0, Some(y0), mode)?;
+            }
+        }
         self.eval_at(&mut w, t, y);
         Ok(w)
     }
@@ -142,12 +151,7 @@ impl Compiled {
         y0: Option<&[[f64; W]]>,
     ) -> Result<Vec<[f64; W]>, CoreError> {
         if let Some(y) = y0 {
-            if y.len() != self.n_states() {
-                return Err(CoreError::Input(format!("{} start states given, the model has {}", y.len(), self.n_states())));
-            }
-            if y.iter().flatten().any(|v| !v.is_finite()) {
-                return Err(CoreError::Input("a start state is not finite".into()));
-            }
+            self.check_start_state(y)?;
         }
         let mut w = self.take_work::<W>();
         self.start_with(&mut w, consts, t0, y0)?;
@@ -191,7 +195,19 @@ impl Compiled {
         t: f64,
         y: &[[f64; W]],
     ) -> Result<Vec<[f64; W]>, CoreError> {
-        let w = self.at_point(consts, t0, t, y)?;
+        self.rhs_from::<W>(consts, t0, t, y, None)
+    }
+
+    /// [`Compiled::rhs`] within a run from `start = (y0, mode)`.
+    pub fn rhs_from<const W: usize>(
+        &self,
+        consts: Option<&[[f64; W]]>,
+        t0: f64,
+        t: f64,
+        y: &[[f64; W]],
+        start: Option<(&[[f64; W]], Y0Mode)>,
+    ) -> Result<Vec<[f64; W]>, CoreError> {
+        let w = self.at_point(consts, t0, t, y, start)?;
         let mut f = vec![[0.0; W]; self.n_states()];
         for blk in &self.blocks {
             for (k, &s) in blk.states.iter().enumerate() {
@@ -211,10 +227,23 @@ impl Compiled {
         y: &[[f64; W]],
         regs: &[u32],
     ) -> Result<Vec<[f64; W]>, CoreError> {
+        self.values_from::<W>(consts, t0, t, y, regs, None)
+    }
+
+    /// [`Compiled::values_at`] within a run from `start = (y0, mode)`.
+    pub fn values_from<const W: usize>(
+        &self,
+        consts: Option<&[[f64; W]]>,
+        t0: f64,
+        t: f64,
+        y: &[[f64; W]],
+        regs: &[u32],
+        start: Option<(&[[f64; W]], Y0Mode)>,
+    ) -> Result<Vec<[f64; W]>, CoreError> {
         if let Some(&r) = regs.iter().find(|&&r| !self.is_named_reg(r)) {
             return Err(CoreError::Input(format!("register {r} is not a named register of the model")));
         }
-        let mut w = self.at_point(consts, t0, t, y)?;
+        let mut w = self.at_point(consts, t0, t, y, start)?;
         if regs.iter().any(|&r| self.is_flux(r)) {
             lanes::run::<W>(&self.flux_tape, &mut w.r);
         }
@@ -233,7 +262,7 @@ impl Compiled {
         y: &[[f64; W]],
     ) -> Result<Vec<Vec<[f64; W]>>, CoreError> {
         let ns = self.n_states();
-        let mut w = self.at_point(consts, t0, t, y)?;
+        let mut w = self.at_point(consts, t0, t, y, None)?;
         // the blocks' own Jacobians at this point
         let mut jb: Vec<Vec<[f64; W]>> = Vec::with_capacity(self.blocks.len());
         for blk in &self.blocks {

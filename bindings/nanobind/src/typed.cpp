@@ -135,10 +135,19 @@ nb::object simulate(const Model &m, PyObject *const *args, size_t nargs, PyObjec
     return out;
 }
 
-// t, y, constants
+// t, y, constants, y0, y0_mode
 nb::object rhs(const Model &m, PyObject *const *args, size_t nargs, PyObject *kwnames) {
     PyObject *v[MAX_PARAMETERS];
-    collect(*rhs_signature, args, nargs, kwnames, v);
+    const Signature &sig = *rhs_signature;
+    collect(sig, args, nargs, kwnames, v);
+    if (!absent(v[3]) || (v[4] && std::string_view(reinterpret_cast<const char *>(str_of(v[4]).ptr), str_of(v[4]).len) != "state")) {
+        // a start state, or another y0_mode: the generic call
+        Control control;
+        Value a = tree(sig, v, control);
+        return to_python(invoke(control, [&](const PktControl *c, PktValue **out) {
+            return pkt_model_call(m.handle.get(), "rhs", a.get(), c, out);
+        }));
+    }
     const double t = as_f64(v[0]);
     const F64View y(v[1], 1);
     Constants constants;
@@ -339,11 +348,12 @@ template <class T, nb::object (*F)(const T &)> void get(nb::class_<T> &cls, cons
 
 void register_typed_model(nb::class_<Model> &cls, const std::string &simulate_spec, const char *rhs_spec) {
     simulate_signature = checked("Model.simulate", simulate_spec, 12);
-    rhs_signature = checked("Model.rhs", rhs_spec, 3);
+    rhs_signature = checked("Model.rhs", rhs_spec, 5);
     fast_method<Model, simulate>(cls, "simulate", "The selections at `times`, `(len(times), len(selections))`. `y0_mode`: `state` (`y0` is the state at `t0`) "
                                     "or `initial` (`y0` sets the initial values, the initial assignments are evaluated "
                                     "from them).");
-    fast_method<Model, rhs>(cls, "rhs", "dy/dt at `(t, y)`, in state order.");
+    fast_method<Model, rhs>(cls, "rhs", "dy/dt at `(t, y)`, in state order. `y0`, `y0_mode`: the run's start, as "
+                                "`simulate` takes it.");
 
     get<Model, model_json>(cls, "json", "The model document's JSON text.");
     get<Model, model_list<PKT_MODEL_STATE_IDS>>(cls, "state_ids", "Ids of the states, in the order of every state array.");

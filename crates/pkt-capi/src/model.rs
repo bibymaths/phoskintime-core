@@ -369,6 +369,13 @@ fn y0_mode_arg(a: &Args) -> Result<Y0Mode, Failure> {
     })
 }
 
+/// The `y0` (in core state order) and `y0_mode` arguments of `rhs` and `values`.
+fn point_start(m: &PktModel, a: &Args) -> Result<(Option<Vec<[f64; 1]>>, Y0Mode), Failure> {
+    let mode = y0_mode_arg(a)?;
+    let y0 = a.opt_vec("y0")?.map(|y| m.states_in(&y, "y0")).transpose()?;
+    Ok((y0.map(|y| y.into_iter().map(|v| [v]).collect()), mode))
+}
+
 /// The `changes` argument (absent: none).
 pub(crate) fn changes_arg(a: &Args, name: &str) -> Result<Named, Failure> {
     Ok(a.opt(name, as_changes)?.unwrap_or_default())
@@ -407,13 +414,16 @@ pub(crate) fn call(m: &PktModel, method: &str, a: &Args, control: &Control) -> R
         "rhs" => {
             let (t, y, constants) = (a.f64("t")?, a.vec("y")?, constants_arg(a)?);
             let (co, y) = m.point(t, &y, constants.as_deref())?;
-            Value::vec_f64(m.states_out(&c.rhs::<1>(co.as_deref(), 0.0, t, &y)?))
+            let (y0, mode) = point_start(m, a)?;
+            let start = y0.as_deref().map(|y0| (y0, mode));
+            Value::vec_f64(m.states_out(&c.rhs_from::<1>(co.as_deref(), 0.0, t, &y, start)?))
         }
         "values" => {
             let (t, y, constants, ids) = (a.f64("t")?, a.vec("y")?, constants_arg(a)?, a.strs("ids")?);
             let reg = m.registers(&ids)?;
             let (co, y) = m.point(t, &y, constants.as_deref())?;
-            let v = c.values_at::<1>(co.as_deref(), 0.0, t, &y, &reg)?;
+            let (y0, mode) = point_start(m, a)?;
+            let v = c.values_from::<1>(co.as_deref(), 0.0, t, &y, &reg, y0.as_deref().map(|y0| (y0, mode)))?;
             Value::vec_f64(v.iter().map(|v| v[0]).collect())
         }
         "state_jacobian" => {
