@@ -2,8 +2,7 @@
 
 State at `9c95a50` (2026-12-29). G4 on `tgfb_net_small_tf`, committed gate result (`gates/results/g4_tf_libm.json`,
 `a9a1306`, CPU 40, 5 rounds): **4.38×** (core 12.25 s vs baseline 53.64 s). A later run of the same protocol on
-`9c95a50` (arthur, CPU 13, load about 15, not a gate claim): **5.65×** (core 10.45 s vs 59.00 s; `runs/jit/g4_base/`,
-not committed). The contract floor is 2×, the stretch 10×.
+`9c95a50` (arthur, CPU 13, load about 15, not a gate claim): **5.65×** (core 10.45 s vs 59.00 s; run outputs not kept). The contract floor is 2×, the stretch 10×.
 
 A change is kept only if it gives at least 2% of end-to-end wall time on G4, with identical results (owner rule,
 ACCEPTANCE.md G4 protocol). Every figure below is measured unless it says *unmeasured*; experiment files are under
@@ -34,7 +33,9 @@ ACCEPTANCE.md G4 protocol). Every figure below is measured unless it says *unmea
 
 The last row's measurement: binaries sha256 `7300493e…` (without) and `821c30dd…` (with), default release profile,
 `G4_WORK=... PKTCORE_FIT=... gates/g4_speed.sh <run> tgfb_net_small_tf 5 13`, every start's x, cost and counts
-identical, `runs/jit/` (`measure.sh`, `g4_base/`, `g4_with/`, `ab/`, `cg_*`). The tests passed with it
+identical; the run outputs were not kept. The JIT was active in these runs (pkt-cli default `jit`; each run's
+`core.json` records jit=true, portable=false, on an AVX2 host). JIT on vs off in the same binary (without the change,
+`PKTCORE_JIT=0`): 10.46 s vs 39.09 s, one run each (single samples, not a gate claim). The tests passed with it
 (`cargo test --workspace --release`, jit on, LTO off).
 
 ## Changed fitted results (owner decisions, gate reruns)
