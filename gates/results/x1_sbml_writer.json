@@ -836,6 +836,12 @@
   },
   "not_passed": [
    "testsuite/01599"
-  ]
+  ],
+  "stochastic_case": {
+   "case": "testsuite/01599",
+   "suite_tags": "testTags RandomEventExecution; synopsis: STOCHASTIC TEST, only expected to succeed in the majority of cases",
+   "determinism": "10 of 10 writes identical (core model and every level and version); 10 of 10 core engine runs bit-identical at 1 lane and at 4 lanes; libroadrunner gives 10 different trajectories in 10 runs of the source file, and of the written file",
+   "status": "the run keeps its recorded verdict; only the reference side varies"
+  }
  }
 }
