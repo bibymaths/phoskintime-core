@@ -31,6 +31,9 @@ These come from that session's reading of the code and git history. It ran nothi
 
 ## Needs: phoskintime-core as PhosKinTime's default backend (owner direction 2026-12-24)
 
+- **Plan:** [`INTEGRATION_PLAN.md`](INTEGRATION_PLAN.md): the ordered steps for PhosKinTime's `core-replacement`
+  branch, the gaps and the dependency changes. Where it differs from the sections below (nanobind in place of PyO3), the
+  plan is newer.
 - PyO3 + maturin bindings, with a surface that matches the sbmlsim / sbmlsim-core calls PhosKinTime makes. sbmlsim stays available as the fallback. **Built** for the fit side (2026-12-25): see the next section.
 - Call-site map: below. A per-site replaceability list for roadrunner, AMICI and pyPESTO (drop-in / needs-feature / keep) has been asked of the PhosKinTime session (2026-12-24).
 
