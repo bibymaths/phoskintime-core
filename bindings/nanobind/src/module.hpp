@@ -7,10 +7,15 @@ namespace pkt {
 
 struct Model {
     std::unique_ptr<PktModel, void (*)(PktModel *)> handle{nullptr, pkt_model_free};
+    mutable nb::object constants;  // made at the first use of the property; callers get copies (under the GIL)
 };
 
 struct Problem {
     std::unique_ptr<PktProblem, void (*)(PktProblem *)> handle{nullptr, pkt_problem_free};
+    // made at the first use of a property (under the GIL); the arrays are handed out as copies
+    mutable PktProblemSizes sizes{};
+    mutable bool has_sizes = false;
+    mutable nb::object arrays[6];
 };
 
 const PktModel *model_handle(nb::handle model);

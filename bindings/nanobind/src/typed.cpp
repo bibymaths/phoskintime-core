@@ -268,19 +268,70 @@ template <PktProblemList L> nb::object problem_list(const Problem &p) {
     return texts(pkt_problem_len(h, L), [h](size_t i) { return pkt_problem_item(h, L, i); });
 }
 
+const PktProblemSizes &sizes(const Problem &p) {
+    if (!p.has_sizes) p.sizes = pkt_problem_sizes(p.handle.get()), p.has_sizes = true;
+    return p.sizes;
+}
+
+// a new copy of the array: copying a kept one is cheaper than making one through `numpy.empty`
 nb::object problem_array(const Problem &p, PktProblemArray which) {
-    const size_t n = pkt_problem_sizes(p.handle.get()).n_x;
-    double *data = nullptr;
-    nb::object out = new_f64({n}, data);
-    const PktStatus status = pkt_problem_array(p.handle.get(), which, data, n);
-    if (status != PKT_OK) fail(status);
-    return out;
+    nb::object &kept = p.arrays[which];
+    if (!kept.is_valid()) {
+        const size_t n = sizes(p).n_x;
+        double *data = nullptr;
+        nb::object out = new_f64({n}, data);
+        const PktStatus status = pkt_problem_array(p.handle.get(), which, data, n);
+        if (status != PKT_OK) fail(status);
+        kept = std::move(out);
+    }
+    return kept.attr("copy")();
 }
 
 template <PktProblemArray A> nb::object array(const Problem &p) { return problem_array(p, A); }
 
 template <PktProblemArray A, PktProblemArray B> nb::object arrays(const Problem &p) {
     return nb::make_tuple(problem_array(p, A), problem_array(p, B));
+}
+
+nb::object model_json(const Model &m) { return text(pkt_model_item(m.handle.get(), PKT_MODEL_JSON, 0)); }
+
+nb::object model_constants(const Model &m) {
+    if (!m.constants.is_valid()) {
+        const PktModel *h = m.handle.get();
+        nb::dict out;
+        const size_t n = pkt_model_len(h, PKT_MODEL_CONSTANT_IDS);
+        for (size_t i = 0; i < n; ++i)
+            out[text(pkt_model_item(h, PKT_MODEL_CONSTANT_IDS, i))] = nb::float_(pkt_model_constant(h, i));
+        m.constants = std::move(out);
+    }
+    return nb::steal(PyDict_Copy(m.constants.ptr()));
+}
+
+nb::object problem_json(const Problem &p) { return text(pkt_problem_item(p.handle.get(), PKT_PROBLEM_JSON, 0)); }
+nb::object n_x(const Problem &p) { return nb::steal(PyLong_FromSize_t(sizes(p).n_x)); }
+nb::object n_residuals(const Problem &p) { return nb::steal(PyLong_FromSize_t(sizes(p).n_residuals)); }
+nb::object n_scale_rows(const Problem &p) { return nb::steal(PyLong_FromSize_t(sizes(p).n_scale_rows)); }
+nb::object n_measurements(const Problem &p) { return nb::steal(PyLong_FromSize_t(sizes(p).n_measurements)); }
+nb::object t0(const Problem &p) { return nb::steal(PyFloat_FromDouble(sizes(p).t0)); }
+
+// A property as a getset descriptor, as PyO3 makes them: cheaper to get than a nanobind property.
+template <class T, nb::object (*F)(const T &)> PyObject *getter(PyObject *self, void *) {
+    try {
+        return F(*nb::inst_ptr<T>(nb::handle(self))).release().ptr();
+    } catch (nb::python_error &e) {
+        e.restore();
+    } catch (const std::exception &e) {
+        PyErr_SetString(PyExc_RuntimeError, e.what());
+    }
+    return nullptr;
+}
+
+template <class T, nb::object (*F)(const T &)> void get(nb::class_<T> &cls, const char *name, const char *doc = "") {
+    static PyGetSetDef def;
+    def = {name, getter<T, F>, nullptr, doc, nullptr};
+    nb::object descriptor = nb::steal(PyDescr_NewGetSet(reinterpret_cast<PyTypeObject *>(cls.ptr()), &def));
+    if (!descriptor.is_valid()) throw nb::python_error();
+    cls.attr(name) = descriptor;
 }
 
 }  // namespace
@@ -291,23 +342,11 @@ void register_typed_model(nb::class_<Model> &cls, const std::string &simulate_sp
     fast_method<Model, simulate>(cls, "simulate", "The selections at `times`, `(len(times), len(selections))`.");
     fast_method<Model, rhs>(cls, "rhs", "dy/dt at `(t, y)`, in state order.");
 
-    cls.def_prop_ro(
-        "json", [](const Model &m) { return text(pkt_model_item(m.handle.get(), PKT_MODEL_JSON, 0)); },
-        "The model document's JSON text.");
-    cls.def_prop_ro("state_ids", &model_list<PKT_MODEL_STATE_IDS>, "Ids of the states, in the order of every state array.");
-    cls.def_prop_ro("constant_ids", &model_list<PKT_MODEL_CONSTANT_IDS>, "Ids of the constants.");
-    cls.def_prop_ro("reaction_ids", &model_list<PKT_MODEL_REACTION_IDS>, "Ids of the reactions.");
-    cls.def_prop_ro(
-        "constants",
-        [](const Model &m) {
-            const PktModel *h = m.handle.get();
-            nb::dict out;
-            const size_t n = pkt_model_len(h, PKT_MODEL_CONSTANT_IDS);
-            for (size_t i = 0; i < n; ++i)
-                out[text(pkt_model_item(h, PKT_MODEL_CONSTANT_IDS, i))] = nb::float_(pkt_model_constant(h, i));
-            return out;
-        },
-        "The model's constants as a new dict.");
+    get<Model, model_json>(cls, "json", "The model document's JSON text.");
+    get<Model, model_list<PKT_MODEL_STATE_IDS>>(cls, "state_ids", "Ids of the states, in the order of every state array.");
+    get<Model, model_list<PKT_MODEL_CONSTANT_IDS>>(cls, "constant_ids", "Ids of the constants.");
+    get<Model, model_list<PKT_MODEL_REACTION_IDS>>(cls, "reaction_ids", "Ids of the reactions.");
+    get<Model, model_constants>(cls, "constants", "The model's constants as a new dict.");
 }
 
 void register_typed_problem(nb::class_<Problem> &cls, const std::string &only_x, const std::string &density_spec) {
@@ -320,23 +359,21 @@ void register_typed_problem(nb::class_<Problem> &cls, const std::string &only_x,
     fast_method<Problem, residuals_and_jacobian>(cls, "residuals_and_jacobian", "`(residuals, jacobian)` at x.");
     fast_method<Problem, log_density>(cls, "log_density", "The log density of the posterior at every row of `xs`.");
 
-    cls.def_prop_ro(
-        "json", [](const Problem &p) { return text(pkt_problem_item(p.handle.get(), PKT_PROBLEM_JSON, 0)); });
-    cls.def_prop_ro("n_x", [](const Problem &p) { return pkt_problem_sizes(p.handle.get()).n_x; });
-    cls.def_prop_ro("n_residuals", [](const Problem &p) { return pkt_problem_sizes(p.handle.get()).n_residuals; });
-    cls.def_prop_ro("n_scale_rows", [](const Problem &p) { return pkt_problem_sizes(p.handle.get()).n_scale_rows; });
-    cls.def_prop_ro("n_measurements",
-                    [](const Problem &p) { return pkt_problem_sizes(p.handle.get()).n_measurements; });
-    cls.def_prop_ro("t0", [](const Problem &p) { return pkt_problem_sizes(p.handle.get()).t0; });
-    cls.def_prop_ro("parameter_ids", &problem_list<PKT_PARAMETER_IDS>);
-    cls.def_prop_ro("parameter_scales", &problem_list<PKT_PARAMETER_SCALES>);
-    cls.def_prop_ro("table_ids", &problem_list<PKT_TABLE_IDS>);
-    cls.def_prop_ro("observable_ids", &problem_list<PKT_OBSERVABLE_IDS>);
-    cls.def_prop_ro("state_ids", &problem_list<PKT_STATE_IDS>);
-    cls.def_prop_ro("x_nominal", &array<PKT_X_NOMINAL>);
-    cls.def_prop_ro("nominal_linear", &array<PKT_NOMINAL_LINEAR>);
-    cls.def_prop_ro("bounds", &arrays<PKT_LOWER, PKT_UPPER>);
-    cls.def_prop_ro("bounds_linear", &arrays<PKT_LOWER_LINEAR, PKT_UPPER_LINEAR>);
+    get<Problem, problem_json>(cls, "json");
+    get<Problem, n_x>(cls, "n_x");
+    get<Problem, n_residuals>(cls, "n_residuals");
+    get<Problem, n_scale_rows>(cls, "n_scale_rows");
+    get<Problem, n_measurements>(cls, "n_measurements");
+    get<Problem, t0>(cls, "t0");
+    get<Problem, problem_list<PKT_PARAMETER_IDS>>(cls, "parameter_ids");
+    get<Problem, problem_list<PKT_PARAMETER_SCALES>>(cls, "parameter_scales");
+    get<Problem, problem_list<PKT_TABLE_IDS>>(cls, "table_ids");
+    get<Problem, problem_list<PKT_OBSERVABLE_IDS>>(cls, "observable_ids");
+    get<Problem, problem_list<PKT_STATE_IDS>>(cls, "state_ids");
+    get<Problem, array<PKT_X_NOMINAL>>(cls, "x_nominal");
+    get<Problem, array<PKT_NOMINAL_LINEAR>>(cls, "nominal_linear");
+    get<Problem, arrays<PKT_LOWER, PKT_UPPER>>(cls, "bounds");
+    get<Problem, arrays<PKT_LOWER_LINEAR, PKT_UPPER_LINEAR>>(cls, "bounds_linear");
 }
 
 }  // namespace pkt
