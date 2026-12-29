@@ -959,3 +959,16 @@ so 1e-6 would test its differencing error.
   the old reference.
   Superseded the same day, before the gate was recorded: N3 and N5 were rerun on all 25 mechanisms at rtol 1e-12 /
   atol 1e-14, so the record carries one reference setting. First verdicts: `gates/results/b8_gsa_first_run.json`.
+
+- 2026-12-29, B2-4, **owner 2026-12-29, reference change** (made after the first run had shown a fail; relayed by the
+  coordinator, written before re-judging). The core's output and every bound are unchanged.
+  1. `max_real_eigenvalue` reference: the eigenvalues of an exact Jacobian computed independently of the core
+     (`sympy` differentiation of the exported SBML's equations, `mpmath` evaluation and eigenvalues). PhosKinTime's
+     central-difference values are kept as a cross-check only.
+  2. Reduced space: the known conservation zero modes (left null space of the SBML stoichiometry) are removed from
+     the reference too.
+  3. methylation_chain's eigenvalue is **not run** (the reference skips more than 1000 states).
+  4. The suspected cause on site_weighted_activity (`rest_report` evaluates initial assignments from `y`, approved
+     behaviour 2026-12-28) is verified first. If confirmed, the reference is put in the same initial-assignment state
+     (assigned constants evaluated from `y`) before comparing, for rates and eigenvalues.
+  The first verdict stays on record in `gates/results/b2_steady_first_run.json`.
