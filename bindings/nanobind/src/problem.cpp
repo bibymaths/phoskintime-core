@@ -66,7 +66,7 @@ void register_problem(nb::module_ &module) {
         "max_nfev:u64?, max_iter:u64?, " +
         sim;
     const std::string de =
-        ", seed:u64?, de_run:u64?, de_popsize:u64?, de_cr:f64?, de_dither:vec?, de_tol:f64?, de_atol:f64?, "
+        ", de_seed:u64?, de_run:u64?, de_popsize:u64?, de_cr:f64?, de_dither:vec?, de_tol:f64?, de_atol:f64?, "
         "de_max_generations:u64?, de_polish:bool?";
     const std::string only_x = "x:vec, *, " + sim;
     method(cls, "to_scale", "values:vec", "Linear values of the estimated parameters on their scales.");

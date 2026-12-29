@@ -175,7 +175,7 @@ def main() -> int:
             runs = {}
             for threads in (1, 8, 16):
                 t = time.perf_counter()
-                runs[threads] = core.fit(starts, optimizer="de", seed=SEED, threads=threads)
+                runs[threads] = core.fit(starts, optimizer="de", de_seed=SEED, threads=threads)
                 runs[threads]["wall"] = time.perf_counter() - t
             key = {k: [(s["x"].tobytes(), s["cost"], s["residual_evals"], s["jacobian_evals"], s["status"])
                        for s in f["starts"]] for k, f in runs.items()}

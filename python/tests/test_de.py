@@ -29,17 +29,17 @@ PROBLEM = {
 def test_de():
     p = _core.Problem.from_json(json.dumps(PROBLEM))
     starts = np.zeros((10, 1))
-    fits = [p.fit(starts, optimizer="de", seed=1, threads=t) for t in (1, 8, 16)]
+    fits = [p.fit(starts, optimizer="de", de_seed=1, threads=t) for t in (1, 8, 16)]
     key = [[(s["x"].tobytes(), s["cost"], s["residual_evals"], s["status"]) for s in f["starts"]] for f in fits]
     assert key[0] == key[1] == key[2]
     ptrf = p.fit_start([0.0])
     assert all(s["converged"] and s["cost"] <= ptrf["cost"] * (1 + 1e-6) for s in fits[0]["starts"])
     assert fits[0]["options"]["optimizer"] == "de" and fits[0]["options"]["de_popsize"] == 5
     # run k alone is start k of the multistart
-    one = p.fit_start([0.0], optimizer="de", seed=1, de_run=3)
+    one = p.fit_start([0.0], optimizer="de", de_seed=1, de_run=3)
     assert (one["x"].tobytes(), one["residual_evals"]) == (fits[0]["starts"][3]["x"].tobytes(),
                                                            fits[0]["starts"][3]["residual_evals"])
     with pytest.raises(_core.InputError, match="optimizer de"):
-        p.fit_start([0.0], seed=1)
+        p.fit_start([0.0], de_seed=1)
     with pytest.raises(_core.InputError, match="de_cr"):
         p.fit_start([0.0], optimizer="de", de_cr=1.5)

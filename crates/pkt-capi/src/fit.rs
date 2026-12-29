@@ -39,7 +39,7 @@ pub struct FitArgs {
     /// wall-clock seconds of each start (sbmlsim's `timeout`; [`FitOptions::max_seconds`])
     pub max_seconds: Option<f64>,
     /// `de` only: the seed of the fit ([`pktcore::fit::de::DeOptions::seed`])
-    pub seed: Option<u64>,
+    pub de_seed: Option<u64>,
     /// `de` only: the run of the first start (start `k` is run `de_run + k`)
     pub de_run: Option<u64>,
     /// `de` only: members per estimated parameter (5)
@@ -102,14 +102,14 @@ impl FitArgs {
             }
             o.max_seconds = Some(v);
         }
-        let de_given = self.seed.is_some() || self.de_run.is_some() || self.de_popsize.is_some() || self.de_cr.is_some()
+        let de_given = self.de_seed.is_some() || self.de_run.is_some() || self.de_popsize.is_some() || self.de_cr.is_some()
             || self.de_dither.is_some() || self.de_tol.is_some() || self.de_atol.is_some() || self.de_max_generations.is_some()
             || self.de_polish.is_some();
         if de_given && o.optimizer != Optimizer::De {
-            return Err(CoreError::Input("seed and the de_ settings need optimizer de".into()));
+            return Err(CoreError::Input("the de_ settings need optimizer de".into()));
         }
         let d = &mut o.de;
-        d.seed = self.seed.unwrap_or(d.seed);
+        d.seed = self.de_seed.unwrap_or(d.seed);
         d.run = self.de_run.unwrap_or(d.run);
         d.popsize = self.de_popsize.unwrap_or(d.popsize);
         d.cr = self.de_cr.unwrap_or(d.cr);
@@ -214,7 +214,7 @@ impl FitArgs {
             max_nfev,
             max_iter: a.opt_u64("max_iter")?,
             max_seconds: a.opt_f64("max_seconds")?,
-            seed: a.opt_u64("seed")?,
+            de_seed: a.opt_u64("de_seed")?,
             de_run: a.opt_u64("de_run")?,
             de_popsize: a.opt_usize("de_popsize")?,
             de_cr: a.opt_f64("de_cr")?,
@@ -267,7 +267,7 @@ pub(crate) fn options_dict(o: &FitOptions) -> Value {
         d.set("max_seconds", Value::float(v));
     }
     if o.optimizer == Optimizer::De {
-        d.set("seed", Value::UInt(o.de.seed));
+        d.set("de_seed", Value::UInt(o.de.seed));
         d.set("de_run", Value::UInt(o.de.run));
         d.set("de_popsize", Value::uint(o.de.popsize));
         d.set("de_cr", Value::float(o.de.cr));
