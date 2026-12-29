@@ -4,12 +4,11 @@ example to compare with.
 Build first (release profile, as the comparisons are bit for bit against these binaries):
 
     cargo build --release -p pkt-cli
-    cargo build --release --manifest-path crates/pkt-py/Cargo.toml --example pktpy_dump
-    maturin develop --release      # or: maturin build --release, then pip install the wheel
+    cargo build --release -p pkt-capi --features jit --example pktpy_dump
+    tools/dev_build.sh           # or: pip wheel --no-deps . , then pip install the wheel
 
-Binaries: ``target/release/pktcore`` and ``crates/pkt-py/target/release/examples/pktpy_dump`` (pkt-py is a workspace
-of its own) of the repository, or the environment variables ``PKTCORE_BIN`` / ``PKTPY_DUMP_BIN``; a missing one
-fails the test that needs it. The JIT: as the environment says (``PKTCORE_JIT=0`` switches it off in the CLI, the
+Binaries: ``target/release/pktcore`` and ``target/release/examples/pktpy_dump``, or the environment variables
+``PKTCORE_BIN`` / ``PKTPY_DUMP_BIN``; a missing one fails the test that needs it. The JIT: as the environment says (``PKTCORE_JIT=0`` switches it off in the CLI, the
 dump example and the module alike).
 """
 from __future__ import annotations
@@ -198,8 +197,8 @@ def cli() -> Path:
 
 @pytest.fixture(scope="session")
 def dump() -> Path:
-    return _binary("PKTPY_DUMP_BIN", "crates/pkt-py/target/release/examples/pktpy_dump",
-                   "cargo build --release --manifest-path crates/pkt-py/Cargo.toml --example pktpy_dump")
+    return _binary("PKTPY_DUMP_BIN", "target/release/examples/pktpy_dump",
+                   "cargo build --release -p pkt-capi --features jit --example pktpy_dump")
 
 
 def run_json(*cmd) -> dict:
