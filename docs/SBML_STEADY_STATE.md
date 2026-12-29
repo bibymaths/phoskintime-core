@@ -3,10 +3,12 @@
 A core model with `steady_state` starts from a rest state that the engine computes from the states' initial values
 (the guess). SBML has no construct for this. The writer (`pkt_sbml::write`, every level and version) does two things:
 
-1. It computes the rest state with the core's own search (`Compiled::rest_state_at`, the model's constants, t0 = 0)
-   and writes it as the species' initial amounts (or the parameters' values), in the shortest digits that read back to
-   the same number. Another tool therefore reads a model that starts at rest. Without an accepted rest state the model
-   is refused (`a steady_state start without an accepted rest state`).
+1. It takes the rest state from its caller (`to_sbml_at_rest(doc, level, version, rest)`, one value per state) and
+   writes it as the species' initial amounts (or the parameters' values), in the shortest digits that read back to the
+   same number. Another tool therefore reads a model that starts at rest. `pkt-sbml` computes no rest state and does
+   not depend on the integrators; `pktcore::rest_state` (crate `phoskintime-core`) computes it with the core's own
+   search (`Compiled::rest_state_at`, the model's constants, t0 = 0). Without one the model is refused
+   (`a steady_state start without an accepted rest state`), as `to_sbml_document` and `to_sbml_level` always do.
 2. It records the start in the model's `<annotation>`, from which `pkt-sbml` restores the model exactly.
 
 ```xml
@@ -30,5 +32,5 @@ Initial assignments that set anything else are written as SBML initial assignmen
 the written rest values.
 
 The rest values hold for the parameter values in the document. A tool that changes a parameter gets no new rest state;
-`pkt-sbml` computes it again, from the guess. The Python reader (`phoskintime_core/sbml_import.py`) does not read the
-annotation: it starts from the written values.
+the core computes it again, from the guess. Both readers (`pkt-sbml` and `phoskintime_core/sbml_import.py`) read the
+annotation. The level and version converter (`pkt_sbml::convert`) keeps the rest values the source document stores.

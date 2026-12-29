@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 use pkt_model::Model;
 use pkt_sbml::json::{dumps, parse, J};
-use pkt_sbml::write::{to_sbml, to_sbml_document, to_sbml_level, Written, TARGETS};
+use pkt_sbml::write::{to_sbml, to_sbml_at_rest, to_sbml_document, to_sbml_level, Written, TARGETS};
 use pkt_sbml::{from_sbml, sha256_hex};
 
 /// The document as one string: what "identical" means here. Object keys sorted (a `Model` and the reader order them
@@ -78,11 +78,32 @@ fn implied_breakpoints(doc: &J) -> J {
     J::Arr(found.into_iter().map(J::Float).collect())
 }
 
+/// The rest state of a model with a steady-state start, computed as a caller of the writer does; `None` without one.
+fn rest_of(doc: &J) -> Result<Option<Vec<f64>>, String> {
+    if doc.get("steady_state").is_none_or(|s| *s == J::Null) {
+        return Ok(None);
+    }
+    let model = pktcore::Model::from_json(&dumps(doc)).map_err(|e| e.to_string())?;
+    pktcore::rest_state(&model).map(Some).map_err(|e| e.to_string())
+}
+
+/// The document written at a level and version, at rest if it starts there.
+fn write_at(doc: &J, level: u8, version: u8) -> Result<Written, pkt_sbml::Error> {
+    match rest_of(doc).expect("a rest state") {
+        Some(rest) => to_sbml_at_rest(doc, level, version, &rest),
+        None => to_sbml_level(doc, level, version),
+    }
+}
+
 /// Write, read back, compare: identical in every field SBML holds (a steady-state start by its annotation); in the
 /// four it has no place for, what the reader derives from the written file, and `left_out` names those of them the
 /// model had otherwise.
 fn round_trip(doc: &J) -> Result<Written, String> {
-    let written = to_sbml_document(doc).map_err(|e| format!("not written: {e}"))?;
+    let written = match rest_of(doc).map_err(|e| format!("not written: {e}"))? {
+        Some(rest) => to_sbml_at_rest(doc, 3, 2, &rest),
+        None => to_sbml_document(doc),
+    }
+    .map_err(|e| format!("not written: {e}"))?;
     let steady = doc.get("steady_state").is_some_and(|s| *s != J::Null);
     if written.text.contains("<annotation") != steady {
         return Err("an annotation is written without a steady-state start, or none with one".into());
@@ -511,10 +532,10 @@ fn a_steady_state_start_is_written_at_rest_and_read_back() {
     assert!(!written.text.contains("<initialAssignment symbol=\"B\">"), "{}", written.text);
     assert!(written.text.contains("<initialAssignment symbol=\"total\">"));
     // written again from what was read back: the same document
-    let again = to_sbml_document(&from_sbml(&written.text).expect("read back")).expect("written again");
+    let again = write_at(&from_sbml(&written.text).expect("read back"), 3, 2).expect("written again");
     assert_eq!(again.text, written.text);
     for (level, version) in [(3, 1), (2, 5), (2, 2)] {
-        let w = to_sbml_level(&doc, level, version).unwrap_or_else(|e| panic!("L{level}V{version}: {e}"));
+        let w = write_at(&doc, level, version).unwrap_or_else(|e| panic!("L{level}V{version}: {e}"));
         let back = from_sbml(&w.text).expect("read back");
         assert_eq!(back.get("steady_state"), doc.get("steady_state"), "L{level}V{version}");
         assert_eq!(back.get("states").map(dumps), doc.get("states").map(dumps), "L{level}V{version}");
@@ -522,7 +543,7 @@ fn a_steady_state_start_is_written_at_rest_and_read_back() {
     // Level 1 has no initial assignments: without the one on a constant, the state's is in the annotation alone
     let l1 = doc_of(&model_of(&resting("").replace(r#"{"target":"total","math":["+","A","B"]},"#, "").replace(r#""id":"total","value":null"#, r#""id":"total","value":4.0"#)));
     for (level, version) in [(1, 1), (1, 2)] {
-        let w = to_sbml_level(&l1, level, version).unwrap_or_else(|e| panic!("L{level}V{version}: {e}"));
+        let w = write_at(&l1, level, version).unwrap_or_else(|e| panic!("L{level}V{version}: {e}"));
         let back = from_sbml(&w.text).expect("read back");
         for k in ["steady_state", "states", "initial_assignments"] {
             assert_eq!(back.get(k).map(dumps), l1.get(k).map(dumps), "L{level}V{version} {k}");
@@ -534,6 +555,12 @@ fn a_steady_state_start_is_written_at_rest_and_read_back() {
 fn a_steady_state_start_without_a_rest_state_is_refused() {
     // A grows for ever
     let text = resting("").replace(r#"["*","kr","B"]"#, r#"["*",-1.0,"kf","A"]"#);
-    let e = to_sbml_document(&doc_of(&model_of(&text))).expect_err("no rest state");
+    let e = rest_of(&doc_of(&model_of(&text))).expect_err("no rest state");
+    assert!(e.contains("without an accepted rest state"), "{e}");
+    // the writer itself computes none: it refuses the start without one, and one of the wrong size
+    let doc = doc_of(&model_of(&resting("")));
+    let e = to_sbml_document(&doc).expect_err("no rest state given");
     assert!(e.to_string().contains("without an accepted rest state"), "{e}");
+    let e = to_sbml_at_rest(&doc, 3, 2, &[1.0]).expect_err("one value for two states");
+    assert!(e.to_string().contains("one finite value per state"), "{e}");
 }

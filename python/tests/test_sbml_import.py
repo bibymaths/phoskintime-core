@@ -52,3 +52,38 @@ def test_a_petab_value_for_a_species_derived_from_such_a_size_is_refused(case, t
         (folder / name).write_text(text)
     with pytest.raises(Unsupported, match="sized by an initial"):
         from_petab(str(folder))
+
+
+#: what the Rust writer records for a steady-state start (docs/SBML_STEADY_STATE.md): A <-> B at rest, A + B = 4; the
+#: assignment that sets B is in the annotation only
+AT_REST = """<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+<model id="rest">
+<annotation>
+<steadyState xmlns="urn:phoskintime-core:steady-state:1" tHold="0.0" tol="1e-10">
+<guess symbol="A" value="4.0"/>
+<guess symbol="B"/>
+<initialAssignment symbol="B" index="0" math="[&quot;*&quot;,0.0,&quot;A&quot;]"/>
+</steadyState>
+</annotation>
+<listOfCompartments><compartment id="c" spatialDimensions="3" size="1" constant="true"/></listOfCompartments>
+<listOfSpecies>
+<species id="A" compartment="c" initialAmount="1" hasOnlySubstanceUnits="true" boundaryCondition="false" constant="false"/>
+<species id="B" compartment="c" initialAmount="3" hasOnlySubstanceUnits="true" boundaryCondition="false" constant="false"/>
+</listOfSpecies>
+<listOfRules>
+<rateRule variable="A"><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><minus/><ci>B</ci><ci>A</ci></apply></math></rateRule>
+<rateRule variable="B"><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><minus/><ci>A</ci><ci>B</ci></apply></math></rateRule>
+</listOfRules>
+</model>
+</sbml>
+"""
+
+
+def test_a_steady_state_start_is_read_from_its_annotation():
+    m = from_sbml(AT_REST)
+    assert m["steady_state"] == {"t_hold": 0.0, "tol": 1e-10}
+    assert [(s["id"], s["initial"]) for s in m["states"]] == [("A", 4.0), ("B", None)]
+    assert m["initial_assignments"] == [{"target": "B", "math": ["*", 0.0, "A"]}]
+    plain = from_sbml(AT_REST.replace("urn:phoskintime-core:steady-state:1", "urn:other"))
+    assert "steady_state" not in plain and [s["initial"] for s in plain["states"]] == [1.0, 3.0]

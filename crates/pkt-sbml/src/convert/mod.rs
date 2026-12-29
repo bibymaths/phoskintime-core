@@ -556,8 +556,9 @@ fn level_version(text: &str, props: &Properties) -> Result<Converted, Refused> {
     if doc::core_ns(level, version).is_none() {
         return Err(refuse(Refusal::InvalidTarget, format!("SBML Level {level} Version {version} does not exist")));
     }
-    let core = crate::from_sbml(text).map_err(|e| refuse(Refusal::Unsupported, e.to_string()))?;
-    let w = crate::write::to_sbml_level(&core, level as u8, version as u8).map_err(|e| match e {
+    // a steady-state start keeps the rest state the source document stores; nothing is computed here
+    let read = crate::sbml::from_sbml(text).map_err(|e| refuse(Refusal::Unsupported, e.to_string()))?;
+    let w = crate::write::level_at(&read.model, level as u8, version as u8, read.rest.as_deref()).map_err(|e| match e {
         crate::Error::Unsupported { .. } => refuse(Refusal::Failed, e.to_string()),
         other => refuse(Refusal::Unsupported, other.to_string()),
     })?;

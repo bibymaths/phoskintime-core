@@ -963,6 +963,7 @@ dependencies = [
 name = "pkt-sbml"
 version = "0.1.0"
 dependencies = [
+ "phoskintime-core",
  "pkt-model",
  "pkt-problem",
  "pkt-sim",

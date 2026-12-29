@@ -67,5 +67,20 @@ pub use error::CoreError;
 pub use model::Model;
 pub use solver::{Compiled, SimOptions, SimResult, StepControl};
 
+/// The rest state a model with a `steady_state` start begins at (its constants, t0 = 0), one value per state in the
+/// order of [`Model::states`]: what `pkt_sbml::write::to_sbml_at_rest` puts into the initial values.
+///
+/// # Errors
+///
+/// A model that does not compile, or without an accepted rest state.
+pub fn rest_state(model: &Model) -> Result<Vec<f64>, CoreError> {
+    let (rest, info) = Compiled::new(model)?.rest_state_at::<1>(None, 0.0)?;
+    if !info.accepted[0] {
+        let why = info.reason[0].clone().unwrap_or_default();
+        return Err(CoreError::unsupported("a steady_state start without an accepted rest state", &why));
+    }
+    Ok(rest.iter().map(|y| y[0]).collect())
+}
+
 /// Version of the crate (and of the formats it reads).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

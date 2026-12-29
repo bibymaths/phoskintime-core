@@ -17,6 +17,9 @@
   concentration species of the source is compared as ``[id]``. Times: the Test Suite case's settings; else 100 steps to the last
   breakpoint of the piecewise inputs, or to 10.
 
+A source with a ``steady_state`` start (``model.core.json`` beside it) holds PhosKinTime's simulated rest point; the
+Newton half of ``simulation+newton`` is applied to it first (``polished``), as G1's reference is computed.
+
 A source that libroadrunner cannot run is ``reference_failed`` (not compared, not a pass).
 libSBML and libroadrunner are test-only references.
 """
@@ -66,6 +69,55 @@ def times(source: Path, written_model) -> tuple[float, float, int]:
     return 0.0, max([k for k in knots if k > 0], default=10.0), 100
 
 
+def polished(source: Path) -> tuple[str, dict] | None:
+    """The source SBML with its initial amounts after PhosKinTime's Newton polish (the second half of
+    ``simulation+newton``; the keep conditions of ``SbmlModel._polish``), and what the polish did; None for a source
+    without a steady-state start."""
+    core = source.with_name("model.core.json")
+    spec = json.loads(core.read_text()).get("steady_state") if core.exists() else None
+    if not spec:
+        return None
+    import libsbml
+    import numpy as np
+    import roadrunner
+    from phoskintime.networkmodel.sim import steady as S
+    from scipy.linalg import null_space
+
+    t_hold, tol = float(spec["t_hold"]), float(spec["tol"])
+    text = source.read_text(encoding="utf-8")
+    roadrunner.Logger.setLevel(roadrunner.Logger.LOG_FATAL)
+    rr = roadrunner.RoadRunner(S.frozen_time_sbml(text))
+    rr.model[S.T_HOLD] = t_hold
+    rr.model.setTime(t_hold)
+    ids = list(rr.model.getFloatingSpeciesIds())
+    order = np.arange(len(ids))
+    F = S.rates_function(rr, order)
+    y = np.asarray(rr.model.getFloatingSpeciesAmounts(), dtype=float)
+    # the conservation laws are the left null space of the reactions' stoichiometry
+    N = np.asarray(rr.getFullStoichiometryMatrix(), dtype=float)
+    N = N[[list(rr.getFullStoichiometryMatrix().rownames).index(i) for i in ids]]
+    G = null_space(N.T).T
+    Z = null_space(G) if G.size else None
+    before = S.max_abs(F(y))
+    pol = S.newton_polish(F, y, Z, tol=tol, deadline=S.Deadline(600.0))
+    yp = pol["y"]
+    drift = float(np.max(np.abs(G @ (yp - y)), initial=0.0)) if G.size else 0.0
+    scale = float(np.max(np.abs(G @ y), initial=1.0)) if G.size else 1.0
+    kept = bool(pol["max_abs_rate"] < before and float(np.min(yp, initial=0.0)) >= -tol
+                and drift <= 1e-9 * max(1.0, scale))
+    info = {"kept": kept, "max_abs_rate_before": before, "max_abs_rate_after": pol["max_abs_rate"], "laws": len(G)}
+    if not kept:
+        return text, info
+    doc = libsbml.readSBMLFromString(text)
+    model = doc.getModel()
+    for sid, value in zip(ids, yp):
+        sp = model.getSpecies(sid)
+        if not sp.isSetInitialAmount() or model.getInitialAssignment(sid) is not None:
+            raise RuntimeError(f"species {sid}: the source's initial value is not an initial amount")
+        sp.setInitialAmount(float(value))
+    return libsbml.writeSBMLToString(doc), info
+
+
 def simulate(path: str, selections: list[str], grid: tuple[float, float, int]):
     import numpy as np
     import roadrunner
@@ -109,8 +161,12 @@ def compare(written: str, source: str) -> dict:
         sp = sm.getSpecies(n)
         source_sel.append(f"[{n}]" if sp is not None and not sp.getHasOnlySubstanceUnits() else n)
     grid = times(Path(source), wm)
+    polish = {}
     try:
-        s = simulate(source, source_sel, grid)
+        newton = polished(Path(source))
+        if newton is not None:
+            polish = {"polished": newton[1]}
+        s = simulate(source if newton is None else newton[0], source_sel, grid)
     except Exception as e:  # noqa: BLE001 - recorded
         return {"n": "reference_failed", "n_error": str(e)[:300]}
     try:
@@ -130,9 +186,9 @@ def compare(written: str, source: str) -> dict:
             (bad if judged else extra).append(f"{n}: max diff {np.nanmax(diff):.3g} (limit {limit:.3g})")
         elif judged:
             worst = max(worst, float(diff.max() / limit))
-    info = {}
+    info = dict(polish)
     if listed is not None:
-        info = {"listed": len(listed), "extra": len(names) - len(listed), "extra_agree": not extra}
+        info = {**polish, "listed": len(listed), "extra": len(names) - len(listed), "extra_agree": not extra}
         if extra:
             info["extra_differ"] = extra[:4]
     if bad:

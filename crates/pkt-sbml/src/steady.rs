@@ -1,6 +1,7 @@
 //! The steady-state start (`steady_state`) in SBML (docs/SBML_STEADY_STATE.md). SBML has no construct for it, so the
-//! writer puts the core's rest state into the initial values (another tool then reads a model starting at rest) and
-//! records the start in a `<steadyState>` element of the model's annotation; the reader restores the model from it.
+//! writer puts the rest state its caller gives into the initial values (another tool then reads a model starting at
+//! rest) and records the start in a `<steadyState>` element of the model's annotation; the reader restores the model
+//! from it. This crate computes no rest state: it does not depend on the integrators.
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -33,18 +34,19 @@ fn list<'a>(doc: &'a J, k: &str) -> Result<&'a [J], Error> {
     doc.get(k).and_then(J::as_arr).map(Vec::as_slice).ok_or_else(|| invalid(&format!("no list '{k}'")))
 }
 
-/// For a model with a `steady_state` start: the model whose document is written (states at the rest state, without
-/// the initial assignments that set states) and the annotation that records the rest. `None` without one.
-pub(crate) fn split(doc: &J) -> Result<Option<(J, String)>, Error> {
+/// For a model with a `steady_state` start: the model whose document is written (states at `rest`, one value per state
+/// in the order of the model's states, without the initial assignments that set states) and the annotation that
+/// records the rest of it. `None` without one.
+pub(crate) fn split(doc: &J, rest: Option<&[f64]>) -> Result<Option<(J, String)>, Error> {
     let Some(spec) = doc.get("steady_state").filter(|s| **s != J::Null) else { return Ok(None) };
     let setting = |k: &str| spec.get(k).and_then(J::as_f64).ok_or_else(|| invalid(&format!("no number '{k}'")));
     let (t_hold, tol) = (setting("t_hold")?, setting("tol")?);
-    let refused = |why: String| unsupported("a steady_state start without an accepted rest state", &why);
-    let model = pkt_model::Model::from_json(&dumps(doc)).map_err(|e| refused(e.to_string()))?;
-    let compiled = pkt_sim::solver::Compiled::new(&model).map_err(|e| refused(e.to_string()))?;
-    let (rest, info) = compiled.rest_state_at::<1>(None, 0.0).map_err(|e| refused(e.to_string()))?;
-    if !info.accepted[0] {
-        return Err(refused(info.reason[0].clone().unwrap_or_default()));
+    let states = list(doc, "states")?;
+    let Some(rest) = rest else {
+        return Err(unsupported("a steady_state start without an accepted rest state", "none given: see to_sbml_at_rest"));
+    };
+    if rest.len() != states.len() || !rest.iter().all(|x| x.is_finite()) {
+        return Err(Error::Invalid(format!("a rest state is one finite value per state ({} states)", states.len())));
     }
 
     let mut xml = format!(
@@ -52,7 +54,6 @@ pub(crate) fn split(doc: &J) -> Result<Option<(J, String)>, Error> {
         number(t_hold),
         number(tol)
     );
-    let states = list(doc, "states")?;
     for s in states {
         let _ = write!(xml, "<guess symbol=\"{}\"", escape(symbol(s, "id")?));
         if let Some(x) = s.get("initial").and_then(J::as_f64) {
@@ -80,14 +81,15 @@ pub(crate) fn split(doc: &J) -> Result<Option<(J, String)>, Error> {
     let mut body = doc.clone();
     body.set("steady_state", J::Null);
     body.set("initial_assignments", J::Arr(kept));
-    for (s, y) in body.get_mut("states").and_then(J::as_arr_mut).into_iter().flatten().zip(&rest) {
-        s.set("initial", J::Float(y[0]));
+    for (s, y) in body.get_mut("states").and_then(J::as_arr_mut).into_iter().flatten().zip(rest) {
+        s.set("initial", J::Float(*y));
     }
     Ok(Some((body, xml)))
 }
 
-/// Restores what [`split`] recorded in `sbml_model`'s annotation into the model read from it; false without one.
-pub(crate) fn restore(model: &mut J, sbml_model: Node) -> Result<bool, Error> {
+/// Restores what [`split`] recorded in `sbml_model`'s annotation into the model read from it; `None` without one, else
+/// the rest state the document stores (the states' values it replaces, in the order of the states).
+pub(crate) fn restore(model: &mut J, sbml_model: Node) -> Result<Option<Vec<f64>>, Error> {
     let element = |n: Node, name: &str| n.is_element() && n.tag_name().name() == name;
     let Some(start) = sbml_model
         .children()
@@ -95,7 +97,7 @@ pub(crate) fn restore(model: &mut J, sbml_model: Node) -> Result<bool, Error> {
         .flat_map(|a| a.children())
         .find(|c| element(*c, "steadyState") && c.tag_name().namespace() == Some(STEADY_NAMESPACE))
     else {
-        return Ok(false);
+        return Ok(None);
     };
     let attribute = |n: Node, k: &str| n.attribute(k).map(String::from).ok_or_else(|| invalid(&format!("no attribute '{k}'")));
     let double = |s: String| s.trim().parse::<f64>().map_err(|_| invalid(&format!("'{s}' is no number")));
@@ -123,7 +125,9 @@ pub(crate) fn restore(model: &mut J, sbml_model: Node) -> Result<bool, Error> {
             other => return Err(invalid(&format!("unknown element <{other}>"))),
         }
     }
+    let mut stored = vec![];
     for s in model.get_mut("states").and_then(J::as_arr_mut).into_iter().flatten() {
+        stored.push(s.get("initial").and_then(J::as_f64).unwrap_or(f64::NAN));
         if let Some(value) = s.get("id").and_then(J::as_str).and_then(|id| guesses.remove(id)) {
             s.set("initial", value);
         }
@@ -137,5 +141,5 @@ pub(crate) fn restore(model: &mut J, sbml_model: Node) -> Result<bool, Error> {
         list.insert(index.min(list.len()), J::obj(vec![("target", J::s(&target)), ("math", math)]));
     }
     model.set("steady_state", spec);
-    Ok(true)
+    Ok(Some(stored))
 }

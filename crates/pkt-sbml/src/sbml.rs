@@ -21,6 +21,8 @@ pub struct Read {
     pub compartments: Vec<String>,
     /// Species whose initial value is derived from a compartment size that an initial assignment sets.
     pub from_size: Vec<String>,
+    /// With a steady-state annotation: the rest state the document stores, in the order of the model's states.
+    pub rest: Option<Vec<f64>>,
 }
 
 fn core_ns(ns: &str) -> bool {
@@ -232,8 +234,9 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
         let (level3, version) = l1::to_level3(root)?;
         let mut read = from_sbml(&level3)?;
         if let Some(m) = root.children().find(|c| c.is_element() && c.tag_name().name() == "model") {
-            if crate::steady::restore(&mut read.model, m)? {
+            if let Some(rest) = crate::steady::restore(&mut read.model, m)? {
                 validate(&read.model)?;
+                read.rest = Some(rest);
             }
         }
         read.model.set("source", source(text, 1, version));
@@ -616,7 +619,7 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
         ("observables", J::Arr(vec![])),
         ("breakpoints", J::Arr(found.into_iter().map(J::Float).collect())),
     ]);
-    crate::steady::restore(&mut model, m)?;
+    let rest = crate::steady::restore(&mut model, m)?;
     validate(&model).map_err(|e| match e {
         // a 0-dimensional compartment (Level 2) has no size; name that, not the missing value it leaves. Level 3's
         // messages stay as they are (the reader's Level 3 output is fixed).
@@ -626,5 +629,5 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
         Error::Invalid(message) => unreadable_symbol(message, m),
         e => e,
     })?;
-    Ok(Read { model, compartments, from_size: derived })
+    Ok(Read { model, compartments, from_size: derived, rest })
 }
