@@ -104,6 +104,13 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
     emits the pre-equilibration in a form SBML can carry**: initial values set at the computed rest state, plus an
     annotation recording the steady-state start, so other tools read a model starting at rest. X1's comparison is unchanged.
 
+32. (2026-12-29) X1 exports, 415 remaining fails: the reference rest state is computed by **simulation followed by
+    Newton** (as G1), removing the exporter's early stop at |dy/dt| ~ 1e-8. Tolerance unchanged; written into ACCEPTANCE
+    before the rerun.
+33. (2026-12-29) **Decouple pkt-sbml from pkt-sim**: the writer takes the rest state as an input from its caller (core /
+    pkt-cli compute it), so the SBML crate stays independent of the integrators. The Python reader also reads the
+    steady-state annotation.
+
 ## Provisional
 
 - 2026-12-28 `libm` (merge `8dffbd0`): `hypot` was also routed through `libm` and banned by the lint test,
