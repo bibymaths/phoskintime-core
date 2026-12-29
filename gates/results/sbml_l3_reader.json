@@ -8,40 +8,60 @@
   "E": {
    "inputs": 3320,
    "baseline_inputs": 3320,
-   "identical": true,
-   "refused_before_and_after": 1724,
-   "changed": []
+   "identical": false,
+   "refused_before_and_after": 1328,
+   "changed": [
+    "00d7809cf44298464e71f71deabaab15f0a03665f96f6091276f29f979281126 sbml <path>/",
+    "00faff52ad4f81e04e47c407947090bb80c26581d38be2b15228bf9a34afcbe5 sbml <path>/",
+    "0117ebb31841ccbc31ebb489c0809b4111487ebc353d927a603cd5f9153eb2a2 sbml <path>/",
+    "0340e8c8f03553faac5945e58d4931854de47208f051ab29d288c3e2c7ba94a8 sbml <path>/",
+    "034a5bdd680d656baaafe3547634339c858402bd69b964a30c162564b2a95cb1 sbml <path>/",
+    "03aeaf98613a91024954cda245486057c8dbff9f21ac8c390051d956276fa01b sbml <path>/",
+    "03edfbdd40be4943794e0db1b9ccc236cb7d2b846a910f1b21eaa6481359949d sbml <path>/",
+    "042f6ffbd420317e33289190d011759bc09c5007c174a3b3f676322751735111 sbml <path>/",
+    "0485a6b2cf3b5d93b779e50062fc36575c06080195738e7978748b5a9d89a2d1 sbml <path>/",
+    "05ff4af3b5609c4c5822994feb02b612d5153307ce8f0d2335bd659f653f5765 sbml <path>/",
+    "06016fdafc7b46d85a6899d71b59e379ec704537d363665461403ab9b4bda8d6 sbml <path>/",
+    "060e04d0fa782be2ac2329a38077ab626aeea7c2799217ece2489a599b85b2ee sbml <path>/",
+    "068ca7c58c9b9c19af6889f1368a0d6ad818b4107a09ece425c94175d3657cd9 sbml <path>/",
+    "07574363c4418715c6c16be685cf1bf1c11ee7d5587681247de65edc2a93ec85 sbml <path>/",
+    "07f23d5c07d20f4d2e8dd2e149c016d28bfb7fcf87dac33de3302a1898a3c41c sbml <path>/",
+    "09961882fab1b3bba79c6fcb5af0c02136638fd4bd00b3c597c0cd9ad7ac41c4 sbml <path>/",
+    "09ac842f489e144841153210c847a81b7ca8c9ffb26abcede0755c4e5b66143f sbml <path>/",
+    "0abc19a40e26ad28f4df84dff0806c5810439c54e28e20711f1089a1cb3d51fa sbml <path>/",
+    "0ade8923239896c884450dfed3edc406e5e16744cee608483167b1814742ad0b sbml <path>/",
+    "0b21165a6d23e3a0b2809c505cf7778dc1a6f65dd9585cc5d8a4a9c6daab3f32 sbml <path>/"
+   ]
   },
   "level": 3,
   "files": 3305,
   "cases": 1738,
-  "files_read": 1586,
-  "cases_read": 804,
+  "files_read": 1982,
+  "cases_read": 1004,
   "files_not_writable": [],
   "refused_files_by_feature": {
-   "event delay": 368,
    "required SBML package 'comp'": 248,
    "algebraic rule": 197,
-   "compartment of changing size": 102,
+   "compartment of changing size": 118,
    "model conversionFactor": 102,
-   "event priority": 83,
-   "invalid: initial _ _, which is no constant, discrete or state": 80,
-   "value not set and no initial assignment": 68,
-   "delay()": 65,
+   "invalid: initial _ _, which is no constant, discrete or state": 90,
+   "variable stoichiometry": 84,
+   "value not set and no initial assignment": 74,
    "reaction without kinetic law": 64,
-   "variable stoichiometry": 56,
-   "rateOf()": 40,
+   "rateOf()": 54,
+   "species conversionFactor": 45,
    "compartment size set by an assignment rule": 36,
-   "species conversionFactor": 31,
-   "fast reaction": 27,
-   "MathML element 'arccos'": 26,
-   "csymbol avogadro": 26,
-   "invalid: _ unknown symbol _": 26,
-   "missing math": 16,
+   "csymbol avogadro": 34,
+   "MathML element 'arccos'": 30,
+   "invalid: _ unknown symbol _": 30,
+   "fast reaction": 29,
+   "missing math": 21,
    "MathML element 'factorial'": 12,
    "invalid: initial _ unknown symbol _": 12,
    "operator 'xor' with 0 argument(s)": 8,
    "invalid: rate _ unknown symbol _": 6,
+   "invalid: _ delay: unknown symbol _": 5,
+   "invalid: _ priority: unknown symbol _": 4,
    "invalid: _ is reserved": 4,
    "MathML element 'quotient'": 3,
    "MathML element 'rem'": 3,
@@ -54,29 +74,28 @@
   "by_version": {
    "l3v1": {
     "files": 1613,
-    "read": 789,
+    "read": 985,
     "refused_by_feature": {
-     "event delay": 176,
      "required SBML package 'comp'": 123,
      "algebraic rule": 97,
-     "compartment of changing size": 51,
+     "compartment of changing size": 59,
      "model conversionFactor": 50,
-     "invalid: initial _ _, which is no constant, discrete or state": 40,
-     "event priority": 38,
-     "value not set and no initial assignment": 34,
-     "delay()": 33,
+     "invalid: initial _ _, which is no constant, discrete or state": 45,
+     "variable stoichiometry": 43,
+     "value not set and no initial assignment": 37,
      "reaction without kinetic law": 31,
-     "variable stoichiometry": 29,
-     "fast reaction": 27,
+     "fast reaction": 29,
+     "species conversionFactor": 23,
      "compartment size set by an assignment rule": 18,
-     "species conversionFactor": 16,
-     "MathML element 'arccos'": 13,
-     "csymbol avogadro": 13,
-     "invalid: _ unknown symbol _": 12,
+     "csymbol avogadro": 17,
+     "MathML element 'arccos'": 15,
+     "invalid: _ unknown symbol _": 14,
      "MathML element 'factorial'": 6,
      "invalid: initial _ unknown symbol _": 6,
      "operator 'xor' with 0 argument(s)": 4,
      "invalid: rate _ unknown symbol _": 3,
+     "invalid: _ priority: unknown symbol _": 2,
+     "invalid: _ delay: unknown symbol _": 2,
      "invalid: _ is reserved": 2,
      "MathML element 'arccoth'": 1,
      "MathML element 'sec'": 1
@@ -84,33 +103,32 @@
    },
    "l3v2": {
     "files": 1692,
-    "read": 797,
+    "read": 997,
     "refused_by_feature": {
-     "event delay": 192,
      "required SBML package 'comp'": 125,
      "algebraic rule": 100,
+     "compartment of changing size": 59,
+     "rateOf()": 54,
      "model conversionFactor": 52,
-     "compartment of changing size": 51,
-     "event priority": 45,
-     "invalid: initial _ _, which is no constant, discrete or state": 40,
-     "rateOf()": 40,
-     "value not set and no initial assignment": 34,
+     "invalid: initial _ _, which is no constant, discrete or state": 45,
+     "variable stoichiometry": 41,
+     "value not set and no initial assignment": 37,
      "reaction without kinetic law": 33,
-     "delay()": 32,
-     "variable stoichiometry": 27,
+     "species conversionFactor": 22,
+     "missing math": 21,
      "compartment size set by an assignment rule": 18,
-     "missing math": 16,
-     "species conversionFactor": 15,
-     "invalid: _ unknown symbol _": 14,
-     "MathML element 'arccos'": 13,
-     "csymbol avogadro": 13,
+     "csymbol avogadro": 17,
+     "invalid: _ unknown symbol _": 16,
+     "MathML element 'arccos'": 15,
      "MathML element 'factorial'": 6,
      "invalid: initial _ unknown symbol _": 6,
      "operator 'xor' with 0 argument(s)": 4,
      "invalid: rate _ unknown symbol _": 3,
+     "invalid: _ delay: unknown symbol _": 3,
      "MathML element 'quotient'": 3,
      "MathML element 'rem'": 3,
      "MathML element 'implies'": 3,
+     "invalid: _ priority: unknown symbol _": 2,
      "event without trigger": 2,
      "invalid: _ is reserved": 2,
      "MathML element 'arccoth'": 1,
@@ -121,26 +139,30 @@
   },
   "N": {
    "files": 3305,
-   "read": 1586,
+   "read": 1982,
    "not_writable": 0,
-   "compared": 1586,
-   "not_run_by_reason": {},
-   "results": {
-    "pass": 1586
+   "compared": 1982,
+   "not_run_by_reason": {
+    "core engine refuses the model: unsupported: event trigger with an equality or inequality (eq, neq), which a run cannot locate (_E0)": 2
    },
-   "worst_fraction_of_limit": 0.0001378118318392645,
-   "worst_at": "00041 l3v2"
+   "results": {
+    "pass": 1920,
+    "suite_pass": 60,
+    "not_run": 2
+   },
+   "worst_fraction_of_limit": 0.0006366933007673784,
+   "worst_at": "00684 l3v2"
   },
   "across_versions": {
-   "pairs_compared": 8618,
-   "identical": 8065,
-   "differ": 428,
-   "equal_up_to_order": 125,
+   "pairs_compared": 10216,
+   "identical": 9625,
+   "differ": 452,
+   "equal_up_to_order": 139,
    "differ_by_cause": {
     "number_literals": 199,
-    "operator_nesting": 109,
+    "operator_nesting": 127,
+    "number_literals+operator_nesting": 50,
     "parameter_only_in_one_file": 48,
-    "number_literals+operator_nesting": 44,
     "no_initial_assignments_at_this_level_the_file_states_values": 18,
     "number_written_as_quotient": 6,
     "non_constant_that_nothing_changes+parameter_only_in_one_file": 2,
@@ -156,49 +178,49 @@
      "differ": 33
     },
     "l2v1~l3v1": {
-     "identical": 624,
+     "identical": 753,
      "equal_up_to_order": 3,
      "differ": 5
     },
     "l2v1~l3v2": {
-     "identical": 622,
+     "identical": 751,
      "differ": 5
     },
     "l2v2~l3v1": {
-     "identical": 765,
+     "identical": 902,
      "equal_up_to_order": 3,
      "differ": 1
     },
     "l2v2~l3v2": {
-     "identical": 764
+     "identical": 901
     },
     "l2v3~l3v1": {
-     "differ": 175,
-     "identical": 591,
+     "differ": 187,
+     "identical": 716,
      "equal_up_to_order": 3
     },
     "l2v3~l3v2": {
-     "differ": 173,
-     "identical": 591
+     "differ": 185,
+     "identical": 716
     },
     "l2v4~l3v1": {
-     "identical": 710,
-     "equal_up_to_order": 58,
+     "identical": 852,
+     "equal_up_to_order": 65,
      "differ": 1
     },
     "l2v4~l3v2": {
-     "identical": 764
+     "identical": 913
     },
     "l2v5~l3v1": {
-     "identical": 710,
-     "equal_up_to_order": 58,
+     "identical": 852,
+     "equal_up_to_order": 65,
      "differ": 1
     },
     "l2v5~l3v2": {
-     "identical": 764
+     "identical": 913
     },
     "l3v1~l3v2": {
-     "identical": 781,
+     "identical": 977,
      "differ": 1
     }
    }
@@ -387,7 +409,18 @@
    }
   }
  },
- "n_not_passed": [],
+ "n_not_passed": [
+  {
+   "file": "00966 l3v1",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger with an equality or inequality (eq, neq), which a run cannot locate (_E0)"
+  },
+  {
+   "file": "00966 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: event trigger with an equality or inequality (eq, neq), which a run cannot locate (_E0)"
+  }
+ ],
  "differ_across_versions": [
   {
    "case": "00001",
@@ -1452,6 +1485,72 @@
    ]
   },
   {
+   "case": "00453",
+   "cause": "operator_nesting",
+   "parts": [
+    "rate_rules"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00454",
+   "cause": "operator_nesting",
+   "parts": [
+    "rate_rules"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00455",
+   "cause": "operator_nesting",
+   "parts": [
+    "rate_rules"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00459",
+   "cause": "operator_nesting",
+   "parts": [
+    "rate_rules"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00460",
+   "cause": "operator_nesting",
+   "parts": [
+    "rate_rules"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00461",
+   "cause": "operator_nesting",
+   "parts": [
+    "rate_rules"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
    "case": "00462",
    "cause": "number_literals",
    "parts": [
@@ -1705,6 +1804,45 @@
   },
   {
    "case": "00654",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "events",
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00655",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "events",
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00656",
+   "cause": "number_literals+operator_nesting",
+   "parts": [
+    "events",
+    "rate_rules",
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00657",
    "cause": "number_literals+operator_nesting",
    "parts": [
     "events",
@@ -2356,6 +2494,39 @@
   },
   {
    "case": "00847",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00848",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00849",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00850",
    "cause": "operator_nesting",
    "parts": [
     "reactions"
