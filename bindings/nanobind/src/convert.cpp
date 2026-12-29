@@ -512,8 +512,11 @@ std::vector<std::string> split(const std::string &s) {
 }  // namespace
 
 const Signature *signature(const char *name, const char *spec) {
-    // never freed: the defaults are Python objects, which must not be released after the interpreter
+    // never freed: the defaults are Python objects, which must not be released after the interpreter. Kept in one
+    // list (itself never destroyed), so a leak checker sees them as held rather than lost
+    static auto *const kept = new std::vector<Signature *>;
     auto *sig = new Signature{name, {}, 0};
+    kept->push_back(sig);
     bool keyword_only = false;
     for (const std::string &entry : split(spec)) {
         if (entry == "*") {
