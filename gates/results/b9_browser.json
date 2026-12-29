@@ -11,21 +11,21 @@
   "E7_fit_equals_native_bits": "pass",
   "N_g1_rule_against_native": "pass"
  },
- "git_head": "6411d04985e2318e419932099281215c102c42e1",
+ "git_head": "10f2fd3afa8549ad896151d875373a32320680a9",
  "tracked_changes": false,
- "node": "v22.22.1",
+ "node": "v26.2.0",
  "browsers": {
   "chromium": "159.0.8154.6",
   "firefox": "159.0"
  },
  "wasm": {
   "simd128": {
-   "sha256": "24d3c6abaa4bce0d4e69f1fe824d487fb20f1548abe90d99d21d31f3dd2bdb3d",
-   "bytes": 7654420
+   "sha256": "dfabc4103b5d4d67d9b8a7c977eb0d1121498d391b6845c45952a8c6340551e6",
+   "bytes": 8418617
   },
   "scalar": {
-   "sha256": "bfcf837958d0eeaaf33ef89850305a4703b181aa3fcc22a213f3751a5ae5f027",
-   "bytes": 7848303
+   "sha256": "0c1db62cd690b2952b58c67af3c97665220e33f2ac05412d7050d07f07a8a26b",
+   "bytes": 8650928
   }
  },
  "counts": {
@@ -24581,14 +24581,14 @@
   }
  ],
  "part_seconds": {
-  "simulate": 2199.2,
-  "scan_steady": 887.5,
-  "workers": 2515.3,
-  "cancel": 330.0,
-  "isolation": 16.0,
+  "simulate": 2259.1,
+  "scan_steady": 1189.4,
+  "workers": 3589.0,
+  "cancel": 561.6,
+  "isolation": 20.0,
   "wheel": 0.3,
-  "fit": 143.7,
-  "speed": 1591.5
+  "fit": 188.6,
+  "speed": 2537.0
  },
  "scan": [
   {
@@ -48748,7 +48748,7 @@
       "sharedArrayBuffer": true
      },
      "simd128": {
-      "pool_size": 15,
+      "pool_size": 16,
       "inline": false,
       "capabilities": {
        "simd": true,
@@ -48760,7 +48760,7 @@
       "differs": []
      },
      "scalar": {
-      "pool_size": 15,
+      "pool_size": 16,
       "inline": false,
       "capabilities": {
        "simd": true,
@@ -48827,7 +48827,7 @@
       "sharedArrayBuffer": true
      },
      "simd128": {
-      "pool_size": 15,
+      "pool_size": 16,
       "inline": false,
       "capabilities": {
        "simd": true,
@@ -48839,7 +48839,7 @@
       "differs": []
      },
      "scalar": {
-      "pool_size": 15,
+      "pool_size": 16,
       "inline": false,
       "capabilities": {
        "simd": true,
@@ -48983,8 +48983,8 @@
   }
  },
  "wheel": {
-  "file": "phoskintime_core-0.1.0-cp311-abi3-manylinux_2_39_x86_64.whl",
-  "sha256": "cf8cd38e0532f96e7df23891c49f5e8a8ebe7a1d496d8882bfdf8f8b5f718846",
+  "file": "phoskintime_core-0.1.0-cp312-abi3-linux_x86_64.whl",
+  "sha256": "eef3bfe1fd40c1cab383812d177907f58552a617e66127b01c986247f7b5ce1d",
   "missing": [],
   "differs": [],
   "forbidden": [],
@@ -49027,7 +49027,7 @@
     "progress": true,
     "cancel": null,
     "same_after_cancel": null,
-    "ms": 23077.8,
+    "ms": 29484.7,
     "n_x": 132,
     "starts": 9,
     "bit_equal": 9,
@@ -49042,7 +49042,7 @@
     "progress": true,
     "cancel": true,
     "same_after_cancel": true,
-    "ms": 7405.6,
+    "ms": 9542.2,
     "n_x": 132,
     "starts": 9,
     "bit_equal": 9,
@@ -49057,7 +49057,7 @@
     "progress": true,
     "cancel": null,
     "same_after_cancel": null,
-    "ms": 25682.3,
+    "ms": 32510.0,
     "n_x": 132,
     "starts": 9,
     "bit_equal": 9,
@@ -49072,7 +49072,7 @@
     "progress": true,
     "cancel": true,
     "same_after_cancel": true,
-    "ms": 8406.9,
+    "ms": 10641.1,
     "n_x": 132,
     "starts": 9,
     "bit_equal": 9,
@@ -49087,7 +49087,7 @@
     "progress": true,
     "cancel": true,
     "same_after_cancel": true,
-    "ms": 6985.8,
+    "ms": 9919.3,
     "n_x": 132,
     "starts": 9,
     "bit_equal": 9,
@@ -49102,7 +49102,7 @@
     "progress": true,
     "cancel": true,
     "same_after_cancel": true,
-    "ms": 7909.7,
+    "ms": 10975.8,
     "n_x": 132,
     "starts": 9,
     "bit_equal": 9,
@@ -49117,7 +49117,7 @@
     "progress": true,
     "cancel": true,
     "same_after_cancel": true,
-    "ms": 8552.0,
+    "ms": 11836.2,
     "n_x": 132,
     "starts": 9,
     "bit_equal": 9,
@@ -49134,30 +49134,30 @@
   "step_control": "default (shared)",
   "rounds": 3,
   "median_ms": {
-   "native threads 1": 24841.9,
-   "native threads 2": 12744.8,
-   "native threads 4": 6329.1,
-   "native threads 8": 3194.6,
-   "node simd128 workers 1": 39115.5,
-   "node simd128 workers 2": 18791.8,
-   "node simd128 workers 4": 9738.1,
-   "node simd128 workers 8": 4943.7,
-   "node scalar workers 1": 44452.8,
-   "chromium simd128 workers 1": 34177.0,
-   "chromium simd128 workers 2": 17253.9,
-   "chromium simd128 workers 4": 9020.3,
-   "chromium simd128 workers 8": 4569.7,
-   "chromium scalar workers 1": 39570.7,
-   "firefox simd128 workers 1": 45032.9,
-   "firefox simd128 workers 2": 22700.9,
-   "firefox simd128 workers 4": 11696.0,
-   "firefox simd128 workers 8": 5896.8,
-   "firefox scalar workers 1": 48921.2
+   "native threads 1": 38594.0,
+   "native threads 2": 19306.7,
+   "native threads 4": 9780.3,
+   "native threads 8": 4989.1,
+   "node simd128 workers 1": 58392.3,
+   "node simd128 workers 2": 28916.6,
+   "node simd128 workers 4": 14915.3,
+   "node simd128 workers 8": 7503.8,
+   "node scalar workers 1": 63776.1,
+   "chromium simd128 workers 1": 61777.1,
+   "chromium simd128 workers 2": 30842.0,
+   "chromium simd128 workers 4": 15633.5,
+   "chromium simd128 workers 8": 7912.1,
+   "chromium scalar workers 1": 62680.6,
+   "firefox simd128 workers 1": 76696.8,
+   "firefox simd128 workers 2": 38552.3,
+   "firefox simd128 workers 4": 19781.9,
+   "firefox simd128 workers 8": 9898.2,
+   "firefox scalar workers 1": 79064.2
   },
   "loadavg": [
-   2.53173828125,
-   3.97509765625,
-   4.666015625
+   4.11181640625,
+   8.2216796875,
+   9.86474609375
   ]
  }
 }
