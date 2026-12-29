@@ -1,16 +1,25 @@
-# The nanobind build (docs/NANOBIND_PLAN.md). The root pyproject.toml (maturin, PyO3) stays the package's build until
-# the port passes the same tests and gates.
+# The nanobind build (docs/NANOBIND_PLAN.md) of the package `phoskintime_core`, one stable-ABI wheel per platform
+# (CPython >= 3.12). The root pyproject.toml (maturin, PyO3) stays the package's build until the port passes the same
+# tests and gates.
+#
+#   CARGO_TARGET_DIR=<dir> pip wheel --no-deps bindings/nanobind -w <out>     # cargo and a C++17 compiler needed
+#
+# No sdist: the build needs the Rust workspace two levels up (to settle at the switch).
 [build-system]
 requires = ["scikit-build-core>=0.10", "nanobind>=2.4"]
 build-backend = "scikit_build_core.build"
 
 [project]
-name = "phoskintime-core-nb"
+name = "phoskintime-core"
 version = "0.1.0"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 license = "BSD-3-Clause"
 dependencies = ["numpy>=1.24"]
 
+[project.optional-dependencies]
+test = ["pytest", "jsonschema"]
+
 [tool.scikit-build]
 wheel.py-api = "cp312"
-build.targets = ["phoskintime_core_nb"]
+build.targets = ["_core"]
+wheel.packages = []

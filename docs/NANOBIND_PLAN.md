@@ -1,9 +1,8 @@
 # nanobind replaces PyO3 (DECISIONS_PENDING "Decided" 20)
 
 Path: Rust `crates/pkt-capi` (C ABI, cbindgen header) -> thin C++ nanobind module (`bindings/nanobind/`) -> the
-unchanged Python package `python/phoskintime_core`. Built with scikit-build-core + CMake; `STABLE_ABI` (abi3) on
-CPython 3.12+, a version-specific build on 3.11 (nanobind has no stable ABI there; PyO3 gives one abi3 wheel from
-3.11, so 3.11 needs its own wheel or `requires-python` moves to 3.12: owner's call at release).
+unchanged Python package `python/phoskintime_core`. Built with scikit-build-core + CMake; `STABLE_ABI`,
+`requires-python >= 3.12` (owner: DECISIONS_PENDING "Decided" 25).
 
 ## Inventory of pkt-py's Python surface
 
@@ -142,61 +141,55 @@ their JSON document and have `__repr__`.
 
 ## C ABI (`crates/pkt-capi`)
 
-- **Handles:** opaque `PktModel`, `PktProblem`; `pkt_x_from_...(..., X **out)` and `pkt_x_free` (null allowed).
-  Immutable after loading, so calls on one handle may run concurrently.
-- **Errors:** every fallible call returns `PktStatus` (OK, UNSUPPORTED, INVALID, SOLVE_FAILED, INPUT, PANIC; later
-  CANCELLED, CALLBACK, IO for `from_file`'s `OSError`); the message is `pkt_last_error()`, thread-local, valid until
-  the thread's next failed call. Every body is under `catch_unwind`: no unwinding crosses the boundary.
-- **Ownership:** input pointers are borrowed for the call only. Where the size is known before the call, the caller
-  allocates the output (NumPy memory, no copy). Where it is not (dicts of fit/laplace/profile/scan results, lists,
-  JSON text, per-set error strings), the call returns an opaque `PktResult`: typed entries by name
-  (`pkt_result_get_f64(r, key, &data, &ndim, &shape, &strides)`, `_i64`, `_str`, nested results), freed with
-  `pkt_result_free`; the C++ side wraps the data in `nb::ndarray` with a capsule that keeps the result alive.
-- **Buffers:** `const double *` + counts. Matrices are C-contiguous row-major; C++ converts (copies) strided input
-  before the call, so the ABI takes no input strides. Results report `shape` and `strides` (in elements).
-- **Strings:** documents as pointer + length (UTF-8); ids and names as NUL-terminated `char *` arrays.
-- **Options:** `#[repr(C)]` structs; NaN / null / 0 = the default. Grow them only with a leading `struct_size`
-  (add before the first release; `PktSimOptions` of the slice does not have it yet).
-- **Callbacks:** `PktControl { int (*progress)(void *user, size_t done, size_t total); int (*cancel)(void *user);
-  void *user; }`. They may be called from worker threads. The C++ trampoline takes `nb::gil_scoped_acquire`, calls
-  Python, stores a raised exception in `user` and returns non-zero; the core stops, the call returns CALLBACK or
-  CANCELLED and C++ rethrows the stored exception or raises `Cancelled`. A C++ exception never unwinds into Rust.
-- **Threading / GIL:** C++ converts arguments, releases the GIL (`nb::gil_scoped_release`) around the ABI call, reads
-  `pkt_last_error` on the same thread, builds results with the GIL held. No Python object is touched in Rust. Threads
-  stay inside a call (`std::thread::scope`), so fork between calls stays safe. Free-threaded CPython: not a target.
-- **Logic location:** what `pkt-py` does in Rust today (`api`, batching in `model.rs`, `fit_multistart`, scan, gsa)
-  moves into `pkt-capi` (or a plain-Rust `pkt-api` crate below it). C++ only converts types.
+As built (it replaces the first draft's typed buffers, option structs and `PktResult`):
+
+- **Handles:** opaque `PktModel`, `PktProblem`, made by `pkt_model_from_json` / `_from_sbml` and
+  `pkt_problem_from_json` / `_from_file` / `_from_petab`, freed by their `_free` (null allowed). Immutable after
+  loading, so calls on one handle may run concurrently.
+- **Calls:** `pkt_model_call`, `pkt_problem_call`, `pkt_function_call(handle, name, args, control, &out)`. `args` is a
+  dict of the Python method's keyword arguments and `out` its result, both `PktValue` trees (none, bool, int, float,
+  str, list, tuple, dict, f64 / u64 / bool arrays, model handle). A new argument or result field needs no new C
+  function or struct. Array results are owned by the tree: the C++ side wraps them for NumPy without a copy, with the
+  tree as their owner.
+- **Errors:** every fallible call returns `PktStatus` (the core's four classes, PANIC, TYPE_ERROR, VALUE_ERROR,
+  CANCELLED, CALLBACK, OS_ERROR, NOT_FOUND, PERMISSION); the message is `pkt_last_error()`, thread-local. Every call
+  is under `catch_unwind`.
+- **Callbacks:** `PktControl { progress, cancel, user }`, function pointers called from any thread. The C++
+  trampoline takes the GIL, keeps a raised exception and returns non-zero; the core stops, the call returns CALLBACK
+  or CANCELLED and C++ rethrows or raises `Cancelled`. A C++ exception never unwinds into Rust.
+- **Threading / GIL:** C++ converts the arguments, releases the GIL around the ABI call and builds the results with it
+  held. No Python object is touched in Rust. Free-threaded CPython: not a target.
+- **Split:** defaults and value checks are Rust's (`crates/pkt-capi`, moved from `pkt-py`); C++ binds the signatures
+  (a spec string per method, bound as PyO3 binds them) and checks and converts types (`bindings/nanobind/src`).
 - **Header:** `crates/pkt-capi/include/pkt_capi.h`, committed, regenerated by
   `cbindgen --config crates/pkt-capi/cbindgen.toml --crate pkt-capi -o crates/pkt-capi/include/pkt_capi.h crates/pkt-capi`;
-  CI must diff a fresh one against it.
+  CI must diff a fresh one against it (not yet in CI).
 
 ## Build layout
 
-- `crates/pkt-capi`: `staticlib` (linked into the module) + `cdylib`; root workspace member, `jit` feature off by
-  default so core builds do not change, on in the Python build.
+- `crates/pkt-capi`: `staticlib` (linked into the module); root workspace member, `jit` feature off by default, on in
+  the Python build.
 - `bindings/nanobind/`: `CMakeLists.txt` (runs `cargo build --release -p pkt-capi --features jit --locked`, then
-  `nanobind_add_module(... STABLE_ABI NB_STATIC)`), `src/*.cpp` (one file per area, as pkt-py's modules),
-  `tests/`, `pyproject.toml` (scikit-build-core). The slice installs `phoskintime_core_nb` top level; at the switch
-  the root `pyproject.toml` takes over this build and installs `phoskintime_core/_core`.
-- To settle at the switch: the sdist must contain the Rust workspace; cross/manylinux builds need C++17, CMake and
-  cargo; `-DCARGO` profile settings come from the root `Cargo.toml` (lto "fat").
+  `nanobind_add_module(_core STABLE_ABI NB_STATIC ...)`, installs `phoskintime_core` with `_core`), `src/`, `tests/`,
+  `pyproject.toml` (scikit-build-core; `requires-python >= 3.12`, one `cp312-abi3` wheel per platform).
+- To settle at the switch: the sdist must contain the Rust workspace; the wheel is tagged `linux_x86_64` (a release
+  needs a manylinux build or `auditwheel repair`); cross builds need C++17, CMake and cargo.
 
 ```
+CARGO_TARGET_DIR=<dir> pip wheel --no-deps bindings/nanobind -w <out>     # the package's wheel
 cmake -S bindings/nanobind -B <build> -DPython_EXECUTABLE=<venv>/bin/python && cmake --build <build>
-PYTHONPATH=<build> <venv>/bin/python -m pytest bindings/nanobind/tests     # PyO3 module installed by maturin
+cmake --install <build> --prefix <stage>                                  # <stage>/phoskintime_core for PYTHONPATH
+# against PyO3 (a venv with the maturin wheel):
+PKT_NB_SO=<stage>/phoskintime_core/_core.abi3.so <venv-pyo3>/bin/python -m pytest bindings/nanobind/tests
 ```
 
-## Port order
+## Status
 
-1. (done in the slice) `Model.from_json`, `state_ids`, `simulate` without `changes`/`y0`/`step_control`
-   (`bindings/nanobind/tests/test_bits.py`: 8 passed against the PyO3 module, x86-64 Linux, CPython 3.14).
-2. Shared conversion layer: `real_array` checks, mappings, exceptions under their final names, module functions.
-3. Rest of `Model` (changes, y0, batch, rhs/values/jacobian/initial_state, from_sbml, pickling, repr).
-4. `Problem` load/properties/residuals/jacobian/simulate (`from_petab` included).
-5. `PktResult`; fit, fit_start, start values.
-6. `PktControl`; steady_state, log_density, profile, scan, run_scenarios.
-7. laplace, posterior_json, laplace_draws, bands, sensitivities, design_rows.
-8. gsa, bif, report (report takes Python objects: serialise to JSON in C++/Python and pass text).
+Every call of the inventory is ported (port order 1-8). Measured 2026-12-29, x86-64 Linux, CPython 3.14:
+`python/tests` 223 passed, 16 skipped on both modules (and on the nanobind wheel in a clean venv);
+`bindings/nanobind/tests` compares both call by call; `tools/bits_b0.py` differs only in docstrings and text
+signatures. Not done: the gates on the nanobind build (`not run`), an ASan / valgrind run, moving
+`crates/pkt-py/tests` and the `pktpy_dump` example, the CI header diff, CI and docs for the new build.
 
 ## Tests
 
@@ -206,7 +199,8 @@ PYTHONPATH=<build> <venv>/bin/python -m pytest bindings/nanobind/tests     # PyO
 - Gates that go through the bindings are rerun on the nanobind build before PyO3 is removed; until then `not run`.
 - `crates/pkt-py/tests/api.rs` and the `#[cfg(test)]` tests in `common.rs` move to `pkt-capi` (callback tests become
   C ABI tests with C function pointers). The `pktpy_dump` example (used by `conftest.py`) moves too.
-- Add: a C ABI misuse test (null pointers, wrong `out_len`), and a leak check (ASan/valgrind) of handle/result free.
+- `crates/pkt-capi/tests/abi.rs`: misuse, a call and its value, the callbacks. Still to add: a leak check
+  (ASan / valgrind) of handle and value free.
 
 ## Deleted at the end
 

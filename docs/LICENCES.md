@@ -330,4 +330,6 @@ The browsers Playwright downloads stay in the user's cache (`~/.cache/ms-playwri
 | nanobind | 3.1.0 | BSD-3-Clause | yes: compiled into the extension module |
 | tsl::robin_map (bundled with nanobind) | as in nanobind 3.1.0 | MIT | yes: headers compiled in |
 | scikit-build-core | 1.2.1 | Apache-2.0 | no: build backend |
-| cbindgen | 0.29.2 | MPL-2.0 | no: **build tool only** (a system binary that writes `pkt_capi.h`); not a Cargo dependency, never linked or packaged |
+| cbindgen | 0.29.4 | MPL-2.0 | no: **build tool only** (a system binary that writes `pkt_capi.h`); not a Cargo dependency, never linked or packaged |
+
+`pkt-capi` depends on the workspace crates `pkt-sbml`, `pkt-report`, `pkt-bif`, on `serde_json` and on `libm` 0.2.16 (MIT, listed above), as `pkt-py` does: no new third-party crate.
