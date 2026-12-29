@@ -369,6 +369,13 @@ fn y0_mode_arg(a: &Args) -> Result<Y0Mode, Failure> {
     })
 }
 
+/// The `y0` (in core state order) and `y0_mode` arguments of `rhs`, `values` and `rest_report`.
+fn point_start(m: &PktModel, a: &Args) -> Result<(Option<Vec<[f64; 1]>>, Y0Mode), Failure> {
+    let mode = y0_mode_arg(a)?;
+    let y0 = a.opt_vec("y0")?.map(|y| m.states_in(&y, "y0")).transpose()?;
+    Ok((y0.map(|y| y.into_iter().map(|v| [v]).collect()), mode))
+}
+
 /// The `changes` argument (absent: none).
 pub(crate) fn changes_arg(a: &Args, name: &str) -> Result<Named, Failure> {
     Ok(a.opt(name, as_changes)?.unwrap_or_default())
@@ -407,13 +414,16 @@ pub(crate) fn call(m: &PktModel, method: &str, a: &Args, control: &Control) -> R
         "rhs" => {
             let (t, y, constants) = (a.f64("t")?, a.vec("y")?, constants_arg(a)?);
             let (co, y) = m.point(t, &y, constants.as_deref())?;
-            Value::vec_f64(m.states_out(&c.rhs::<1>(co.as_deref(), 0.0, t, &y)?))
+            let (y0, mode) = point_start(m, a)?;
+            let start = y0.as_deref().map(|y0| (y0, mode));
+            Value::vec_f64(m.states_out(&c.rhs_from::<1>(co.as_deref(), 0.0, t, &y, start)?))
         }
         "values" => {
             let (t, y, constants, ids) = (a.f64("t")?, a.vec("y")?, constants_arg(a)?, a.strs("ids")?);
             let reg = m.registers(&ids)?;
             let (co, y) = m.point(t, &y, constants.as_deref())?;
-            let v = c.values_at::<1>(co.as_deref(), 0.0, t, &y, &reg)?;
+            let (y0, mode) = point_start(m, a)?;
+            let v = c.values_from::<1>(co.as_deref(), 0.0, t, &y, &reg, y0.as_deref().map(|y0| (y0, mode)))?;
             Value::vec_f64(v.iter().map(|v| v[0]).collect())
         }
         "state_jacobian" => {
@@ -428,7 +438,8 @@ pub(crate) fn call(m: &PktModel, method: &str, a: &Args, control: &Control) -> R
         "rest_report" => {
             let (t, y, constants) = (a.f64("t")?, a.vec("y")?, constants_arg(a)?);
             let (co, y) = m.point(t, &y, constants.as_deref())?;
-            let r = c.rest_report::<1>(co.as_deref(), 0.0, t, &y)?;
+            let (y0, mode) = point_start(m, a)?;
+            let r = c.rest_report_from::<1>(co.as_deref(), 0.0, t, &y, y0.as_deref().map(|y0| (y0, mode)))?;
             let of = match (&r.skipped[0], r.conservation_laws) {
                 (Some(why), _) => format!("skipped: {why}"),
                 (None, 0) => "full system".to_string(),
@@ -508,6 +519,7 @@ fn steady_state(m: &PktModel, a: &Args, control: &Control) -> Result<Value, Fail
     let constants = constants_arg(a)?;
     let tol = a.f64("tol")?;
     let (max_time, wall_time) = (a.opt_f64("max_time")?, a.opt_f64("wall_time")?);
+    let max_simulated_time = a.opt_f64("max_simulated_time")?;
     let start = std::time::Instant::now();
     let t0 = finite(a.f64("t0")?, "t0")?;
     let c = m.consts(constants.as_deref())?;
@@ -516,7 +528,7 @@ fn steady_state(m: &PktModel, a: &Args, control: &Control) -> Result<Value, Fail
         .map(|g| Ok::<_, CoreError>(m.states_in(g, "guess")?.into_iter().map(|v| [v]).collect()))
         .transpose()?;
     let stop = || !control.go_on();
-    let limits = RestLimits { max_time, wall_time, cancel: Some(&stop) };
+    let limits = RestLimits { max_time, wall_time, max_simulated_time, cancel: Some(&stop) };
     let out = m.compiled.steady_state_at::<1>(c.as_deref(), t0, guess.as_deref(), tol, &limits)?;
     let y = m.states_out(&out.y);
     let laws = m.compiled.conservation_laws().len();

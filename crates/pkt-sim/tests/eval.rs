@@ -2,7 +2,7 @@
 //! differences of the rates (also through assignment chains inside and across blocks, a constant assignment, a
 //! discrete variable and a rate rule), assignment values, the initial assignment, the start time of initial
 //! assignments, exact zeros where a factor of a derivative is not finite, and the rest state against its closed form.
-use pkt_sim::solver::Compiled;
+use pkt_sim::solver::{Compiled, SimOptions, Y0Mode};
 
 /// Kinase K activates by u(t) = 1 + time (assignment); cycle A <-> Ap (conserved A + Ap = A0) driven by K
 /// (Michaelis-Menten, so nonlinear); X produced from Ap (another block) and degraded; total = A + Ap (assignment).
@@ -378,4 +378,45 @@ fn an_event_at_t0_that_assigns_a_state() {
             assert!((r.values[k][0][0] - exact).abs() < 1e-8, "{}: A({t}) = {} vs {exact}", m.name(), r.values[k][0][0]);
         }
     }
+}
+
+#[test]
+fn point_evaluations_from_a_start_state() {
+    // c reads a state (A0 = 2 A), B's assignment reads c (a constant of the run, not of the point)
+    let m = r#"{"format":"phoskintime-core-model/1","id":"y0","source":{"sbml_sha256":"0"},
+        "constants":[{"id":"k","value":0.5},{"id":"A0","value":2.0}],"discrete":[],
+        "states":[{"id":"A","initial":1.0},{"id":"B","initial":null}],
+        "assignments":[{"target":"frac","math":["/","A","A0"]}],
+        "initial_assignments":[{"target":"A0","math":["*",2.0,"A"]},{"target":"B","math":["*","A0",0.5]}],
+        "reactions":[{"id":"r","rate":["/",["*","k","A"],"A0"],"stoichiometry":[["A",-1],["B",1]]}],
+        "rate_rules":[],"events":[],"observables":[],"breakpoints":[]}"#;
+    let c = Compiled::from_json(m).unwrap();
+    let regs: Vec<u32> = ["A0", "frac"].iter().map(|s| c.reg_of(s).unwrap()).collect();
+    let rates: Vec<u32> = ["__d_A", "__d_B"].iter().map(|s| c.reg_of(s).unwrap()).collect();
+    let y0 = [[4.0], [99.0]];
+    let y = [[3.0], [1.0]];
+    // the model's own start: A0 = 2
+    assert_eq!(c.rhs::<1>(None, 0.0, 0.0, &y).unwrap(), [[-0.75], [0.75]]);
+    assert_eq!(c.rhs_from::<1>(None, 0.0, 0.0, &y, None).unwrap(), [[-0.75], [0.75]]);
+    for mode in [Y0Mode::Initial, Y0Mode::State] {
+        // A0 = 8 from the start state A = 4
+        let start = Some((&y0[..], mode));
+        assert_eq!(c.rhs_from::<1>(None, 0.0, 0.0, &y, start).unwrap(), [[-0.1875], [0.1875]]);
+        assert_eq!(c.values_from::<1>(None, 0.0, 0.0, &y, &regs, start).unwrap(), [[8.0], [0.375]]);
+        // the rates of simulate's own start are the point evaluation at the state it starts at
+        let o = SimOptions { y0_mode: mode, ..SimOptions::default() };
+        let states: Vec<u32> = ["A", "B"].iter().map(|s| c.reg_of(s).unwrap()).collect();
+        let sel: Vec<u32> = states.iter().chain(&rates).copied().collect();
+        let run = c.simulate_changes_from::<1>(None, &[], Some(&y0), &[0.0], &sel, &o).unwrap();
+        let at: [[f64; 1]; 2] = [run.values[0][0], run.values[0][1]];
+        let b = if mode == Y0Mode::Initial { 4.0 } else { 99.0 };
+        assert_eq!(at, [[4.0], [b]]);
+        assert_eq!(c.rhs_from::<1>(None, 0.0, 0.0, &at, start).unwrap(), run.values[0][2..]);
+        // the rest report there reads the run's start too
+        let f = c.rhs_from::<1>(None, 0.0, 0.0, &y, start).unwrap();
+        let r = c.rest_report_from::<1>(None, 0.0, 0.0, &y, start).unwrap();
+        assert_eq!(r.max_abs_rate[0], f[0][0].abs().max(f[1][0].abs()));
+    }
+    assert!(c.rhs_from::<1>(None, 0.0, 0.0, &y, Some((&y0[..1], Y0Mode::Initial))).is_err());
+    assert!(c.values_from::<1>(None, 0.0, 0.0, &y, &regs, Some((&[[f64::NAN], [0.0]], Y0Mode::Initial))).is_err());
 }

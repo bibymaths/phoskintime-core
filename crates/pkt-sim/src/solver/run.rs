@@ -55,16 +55,7 @@ impl Compiled {
         o: &SimOptions,
     ) -> Result<SimResult<W>, CoreError> {
         if let Some(y0) = y0 {
-            if y0.len() != self.n_states() {
-                return Err(CoreError::Input(format!(
-                    "{} start states given, the model has {}",
-                    y0.len(),
-                    self.n_states()
-                )));
-            }
-            if y0.iter().flatten().any(|v| !v.is_finite()) {
-                return Err(CoreError::Input("a start state is not finite".into()));
-            }
+            self.check_start_state(y0)?;
             if o.preequilibration.is_some() {
                 return Err(CoreError::Input("a start state together with a pre-equilibration (use one of them)".into()));
             }
@@ -353,16 +344,8 @@ impl Compiled {
                 let c_run = self.consts_or_default::<W>(consts);
                 self.start(&mut w, Some(&self.pre_consts(&c_run, pre)), t0)?;
             }
-            (None, c) => self.start_with(&mut w, c, t0, y0.filter(|_| o.y0_mode == Y0Mode::Initial))?,
-        }
-        if let Some(y0) = y0.filter(|_| o.y0_mode == Y0Mode::State) {
-            for (i, &reg) in self.state_regs.iter().enumerate() {
-                w.y[i] = y0[i];
-                w.r[reg as usize] = y0[i];
-            }
-            // the other initial assignments read the given states; then every assignment at them
-            lanes::run::<W>(&self.rest_ia_tape, &mut w.r);
-            self.refresh(&mut w);
+            // (a start state with a pre-equilibration was refused above)
+            (None, c) => self.start_from(&mut w, c, t0, y0, o.y0_mode)?,
         }
         if let Some((t_hold, tol)) = rest {
             // with a pre-equilibration the initial assignments keep their values from the start (PEtab); a model's own

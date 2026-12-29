@@ -164,6 +164,87 @@ def test_against_phoskintime_order_at_the_models_own_amounts():
     np.testing.assert_allclose(_model().initial_state(0.0, constants=CONSTANTS, y0=y0), start, rtol=1e-12)
 
 
+def _roadrunner_point(roadrunner, t, y):
+    """libroadrunner started from ``Y0`` (``init`` written through ``rr.model[...]``, which keeps the amounts), then
+    set to ``(t, y)``: its rates and assignment-derived parameters."""
+    rr = roadrunner.RoadRunner(_sbml())
+    ids = list(rr.model.getFloatingSpeciesIds())
+    free = np.array([k for k, s in enumerate(ids) if s not in ("C", "D")], dtype=np.int32)
+    rr.model.setFloatingSpeciesInitAmounts(free, np.array([Y0[ORDER.index(ids[k])] for k in free]))
+    for key, v in CONSTANTS.items():
+        rr.model[f"init({key})"] = v
+    rr.resetAll()
+    for key, v in CONSTANTS.items():
+        rr[key] = v
+    rr.model.setTime(t)
+    for s, v in zip(ORDER, y):
+        rr[s] = v
+    rates = []
+    for s in ORDER:
+        # z is a rate-rule variable, a species' rate is its amount's (the compartment has size 1)
+        rates.append(rr.model[f"{s}'"])
+    return np.array(rates), np.array([rr.model[p] for p in DERIVED])
+
+
+DERIVED = ["A0", "p1", "p2"]
+POINT = np.array([1.3, 0.9, 1.1, 2.5, 3.0])
+
+
+def test_rhs_and_values_against_libroadrunner():
+    roadrunner = pytest.importorskip("roadrunner")
+    m = _model()
+    rates, derived = _roadrunner_point(roadrunner, 0.5, POINT)
+    kw = {"constants": CONSTANTS, "y0": Y0, "y0_mode": "initial"}
+    np.testing.assert_allclose(m.rhs(0.5, POINT, **kw), rates, rtol=1e-12)
+    np.testing.assert_allclose(m.values(0.5, POINT, DERIVED, **kw), derived, rtol=1e-12)
+    # the start state matters here: A0 = A(0), p1 = B(0) + C(0)
+    np.testing.assert_allclose(derived, [2.0, 2.15, 6.45], rtol=1e-12)
+
+
+def test_rhs_and_values_modes():
+    m = _model()
+    base = m.rhs(0.5, POINT, constants=CONSTANTS)
+    np.testing.assert_array_equal(base, m.rhs(0.5, POINT, constants=CONSTANTS, y0=None, y0_mode="initial"))
+    assert not np.array_equal(base, m.rhs(0.5, POINT, constants=CONSTANTS, y0=Y0, y0_mode="initial"))
+    np.testing.assert_array_equal(m.rhs(0.5, POINT, y0=Y0), m.rhs(0.5, POINT, y0=Y0, y0_mode="state"))
+    np.testing.assert_array_equal(m.values(0.5, POINT, DERIVED), m.values(0.5, POINT, DERIVED, y0=None))
+    for bad in (lambda: m.rhs(0.0, POINT, y0=Y0, y0_mode="amounts"),
+                lambda: m.rhs(0.0, POINT, y0_mode="amounts"),
+                lambda: m.values(0.0, POINT, DERIVED, y0=Y0, y0_mode="amounts")):
+        with pytest.raises(ValueError, match="y0_mode"):
+            bad()
+    with pytest.raises(phoskintime_core.CoreError):
+        m.rhs(0.0, POINT, y0=Y0[:3])
+
+
+def test_rhs_at_the_start_is_simulates():
+    """``rhs(t0, initial_state(t0, y0=...), y0=...)`` is the first derivative of ``simulate``: a finite difference of
+    its first step."""
+    m = _model()
+    kw = {"constants": CONSTANTS, "y0": Y0, "y0_mode": "initial"}
+    start = m.initial_state(0.0, constants=CONSTANTS, y0=Y0)
+    f = m.rhs(0.0, start, **kw)
+    h = 1e-6
+    out = m.simulate(np.array([0.0, h, 2 * h]), rtol=1e-13, atol=1e-15, **kw)
+    np.testing.assert_array_equal(out[0], start)
+    np.testing.assert_allclose((-3 * out[0] + 4 * out[1] - out[2]) / (2 * h), f, rtol=1e-6, atol=1e-8)
+
+
+def test_rest_report_against_libroadrunner():
+    roadrunner = pytest.importorskip("roadrunner")
+    m = _model()
+    rates, _ = _roadrunner_point(roadrunner, 0.0, POINT)
+    r = m.rest_report(0.0, POINT, constants=CONSTANTS, y0=Y0, y0_mode="initial")
+    np.testing.assert_allclose(r["max_abs_rate"], np.abs(rates).max(), rtol=1e-12)
+    assert r["min_state"] == POINT.min()
+    # without a start the constants of the assignments are those of the point itself; y0=None is unchanged
+    plain = m.rest_report(0.0, POINT, constants=CONSTANTS)
+    assert plain == m.rest_report(0.0, POINT, constants=CONSTANTS, y0=None, y0_mode="initial")
+    assert plain["max_abs_rate"] != r["max_abs_rate"]
+    with pytest.raises(ValueError, match="y0_mode"):
+        m.rest_report(0.0, POINT, y0=Y0, y0_mode="amounts")
+
+
 def test_exceptions_exported_from_the_package():
     from phoskintime_core import CoreError, InvalidError, UnsupportedError, _core
 

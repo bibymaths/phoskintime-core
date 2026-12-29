@@ -59,7 +59,7 @@ fn converges_from_a_guess_and_keeps_conserved_totals() {
 fn without_a_guess_the_bits_are_the_steady_start_s() {
     let c = decay(1.5, 0.5, r#""steady_state":{"t_hold":0.0,"tol":1e-8},"#);
     let (y, info) = c.rest_state_at::<1>(None, 0.0).unwrap();
-    for l in [limits(), RestLimits { max_time: Some(1e300), wall_time: Some(1e6), cancel: Some(&|| false) }] {
+    for l in [limits(), RestLimits { max_time: Some(1e300), wall_time: Some(1e6), cancel: Some(&|| false), ..limits() }] {
         let o = c.steady_state_at::<1>(None, 0.0, None, 1e-8, &l).unwrap();
         assert_eq!(o.y[0][0].to_bits(), y[0][0].to_bits());
         assert_eq!(o.info.max_abs_rate[0].to_bits(), info.max_abs_rate[0].to_bits());
@@ -142,4 +142,45 @@ fn rest_report_values() {
     assert_eq!(r.min_state, [1.0]);
     assert!((r.max_real_eigenvalue[0].unwrap() + 5.0).abs() < 1e-12);
     assert_eq!(r.conservation_laws, 1);
+}
+
+#[test]
+fn a_simulated_time_limit_refuses_a_state_not_reached_in_time() {
+    // A' = 1 - 1e-3 A from 0: max |dy/dt| = exp(-1e-3 t) <= 1e-8 from t = 1e3 ln 1e8 = 18420.7
+    let slow = decay(1.0, 1e-3, "");
+    let plain = slow.steady_state_at::<1>(None, 0.0, None, 1e-8, &limits()).unwrap();
+    let within = |t: f64| {
+        let l = RestLimits { max_simulated_time: Some(t), ..limits() };
+        slow.steady_state_at::<1>(None, 0.0, None, 1e-8, &l).unwrap()
+    };
+    let o = within(1e4);
+    assert_eq!(o.status, [RestStatus::MaxTime]);
+    assert!(!o.info.accepted[0] && o.time[0] == 1e4, "{}", o.time[0]);
+    assert!((o.info.max_abs_rate[0] / (-10.0f64).exp() - 1.0).abs() < 1e-3, "{}", o.info.max_abs_rate[0]);
+    assert!(o.info.reason[0].as_ref().unwrap().contains("simulated-time limit of 10000"));
+    // within the limit: the search's own states and record, the time the simulated one
+    let o = within(1e7);
+    assert_eq!(o.status, [RestStatus::Converged]);
+    assert!(o.info.accepted[0] && o.time[0] > 18420.0 && o.time[0] < 1e7, "{}", o.time[0]);
+    assert_eq!(o.y[0][0].to_bits(), plain.y[0][0].to_bits());
+    assert_eq!(o.info.max_abs_rate[0].to_bits(), plain.info.max_abs_rate[0].to_bits());
+    // a start at rest needs no time, and input errors
+    let l = RestLimits { max_simulated_time: Some(1e-30), ..limits() };
+    let o = slow.steady_state_at::<1>(None, 0.0, Some(&[[1000.0]]), 1e-8, &l).unwrap();
+    assert!(o.info.accepted[0] && o.time[0] == 0.0);
+    for t in [0.0, f64::NAN] {
+        let l = RestLimits { max_simulated_time: Some(t), ..limits() };
+        assert!(slow.steady_state_at::<1>(None, 0.0, None, 1e-8, &l).is_err());
+    }
+    // time held at t0: a drive of time does not move
+    let c = model(
+        r#"{"id":"k","value":1.0}"#,
+        r#"{"id":"A","initial":0.0}"#,
+        r#"{"id":"in","rate":["+",1.0,"time"],"stoichiometry":[["A",1]]},
+           {"id":"out","rate":["*","k","A"],"stoichiometry":[["A",-1]]}"#,
+        r#""initial_assignments":[],"#,
+    );
+    let l = RestLimits { max_simulated_time: Some(100.0), ..limits() };
+    let o = c.steady_state_at::<1>(None, 2.0, None, 1e-8, &l).unwrap();
+    assert!(o.info.accepted[0] && (o.y[0][0] - 3.0).abs() < 1e-9, "{:?}", o.status);
 }
