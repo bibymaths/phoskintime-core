@@ -223,11 +223,19 @@ This compares the bindings; it does not renew a gate's verdict.
 | B1 (`b1_model.py`, all four parts, 25 mechanisms; rerun with per-lane `pktcore-run`, decision 18) | 895 | 0 | pass |
 | G2 points through the binding: 9 data sets at x_nominal and the reference's best start, `evaluate`, `residuals_and_jacobian`, `from_petab` | all hashes | 0 | (no verdict) |
 | B4's calls: sensitivities (8 parameters), design rows, batch, bands, 25 mechanisms | all hashes | 0 | (no verdict) |
-| B8 (`b8_gsa.py`), stopped after 11 mechanisms on each | verdict lines of the 10 mechanisms done on both | 0 | all pass (partial) |
-| B2-4 exact (`b2_4_exact.py`), stopped after 13 of 24 mechanisms | 13 result lines | 0 | 13 pass (partial) |
+| B8 (`b8_gsa.py`), 24 mechanisms | 1899 | 0 | pass |
+| B8, methylation_chain | | | **not run** (stopped by owner 2026-12-29) |
+| B2-4 exact (`b2_4_exact.py`), 25 mechanisms | 1530 | 0 | 22 pass, 2 fail (site_weighted_activity, site_weighted_activity_fit_beta), 1 not run (methylation_chain: eigenvalue) |
+| B4 n (`b4_sens.py` `n_mechanism` at `e1399af`), 18 mechanisms | 558 | 0 | that script's FD reference, before the B4 reference fixes: not a verdict |
+| B4 n, kinase_complex | | | **not run** (stopped by owner 2026-12-29) |
+| B4 n, methylation_chain, nuclear_transport, primed_site, site_weighted_activity, site_weighted_activity_fit_beta, two_site_groups | | | **not run** (unfinished at the 21:28 stop, 2026-12-29) |
+| B4 bands, 25 mechanisms | 125 | 0 | 0 fail |
+| B4 scores, 25 mechanisms | 225 | 0 | same fails on both (that script, before the fixes): not a verdict |
+| B9 native references through the binding (default and portable): simulate 2557, shared-step 7671, scans 65, steady 104, fit | all bits | 0 | (no verdict) |
+| B9 wasm parts that ran: simulate 1752, scans 390, steady states 624 | 26097 | 0 | 0 differ from native |
+| B9 workers and later parts | | | **not run**: Chromium with workers 0 refuses a sync compile of a wasm over 8 MB, on both trees alike (not the binding) |
 
-Not completed: the rest of B8 and B2-4 (hours of reference-side work), `b4_sens.py` itself (its finite differences ran for over half an hour without finishing the second
-mechanism), B9.
+The B2 to B9 runs of this table compare the two bindings at `e1399af`; they do not renew a gate's verdict.
 
 ### PyO3 removal (2026-12-29)
 
