@@ -1,4 +1,4 @@
-// Argument and result conversion. The array checks are those of crates/pkt-py/src/common.rs (`real_array`): nanobind's
+// Argument and result conversion. The array checks are those of the former PyO3 module (`real_array`): nanobind's
 // implicit ndarray conversion would accept complex values as real ones.
 #include <atomic>
 #include <cstring>

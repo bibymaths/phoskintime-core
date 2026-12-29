@@ -1,5 +1,5 @@
 // The nanobind module `phoskintime_core._core` (docs/NANOBIND_PLAN.md): a thin wrapper of the C ABI in pkt_capi.h,
-// with the names, signatures, errors and messages of the PyO3 module it replaces (crates/pkt-py).
+// with the names, signatures, errors and messages of the PyO3 module it replaced.
 #include "module.hpp"
 
 namespace nb = nanobind;

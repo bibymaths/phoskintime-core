@@ -4,6 +4,9 @@ Path: Rust `crates/pkt-capi` (C ABI, cbindgen header) -> thin C++ nanobind modul
 unchanged Python package `python/phoskintime_core`. Built with scikit-build-core + CMake; `STABLE_ABI`,
 `requires-python >= 3.12` (owner: DECISIONS_PENDING "Decided" 25).
 
+PyO3 (`crates/pkt-py`) was removed on 2026-12-29; the inventory below is that of the removed crate, and the module's
+surface is checked by `python/tests` and `tools/bits_b0.py`.
+
 ## Inventory of pkt-py's Python surface
 
 Extracted from `crates/pkt-py/src` (`*` marks keyword-only arguments). Also: `_core.__version__`; exceptions
@@ -169,17 +172,15 @@ As built (it replaces the first draft's typed buffers, option structs and `PktRe
 
 - `crates/pkt-capi`: `staticlib` (linked into the module); root workspace member, `jit` feature off by default, on in
   the Python build.
-- `bindings/nanobind/`: `CMakeLists.txt` (runs `cargo build --release -p pkt-capi --features jit --locked`, then
-  `nanobind_add_module(_core STABLE_ABI NB_STATIC ...)`, installs `phoskintime_core` with `_core`), `src/`, `tests/`,
-  `pyproject.toml` (scikit-build-core; `requires-python >= 3.12`, one `cp312-abi3` wheel per platform).
-- The sdist and the manylinux wheel: see "Status". Cross builds need C++17, CMake and cargo.
+- `bindings/nanobind/`: `CMakeLists.txt` (runs `cargo rustc --release -p pkt-capi --features jit --locked`, then
+  `nanobind_add_module(_core STABLE_ABI NB_STATIC ...)`, installs `phoskintime_core` with `_core`) and `src/`.
+- Root `pyproject.toml`: scikit-build-core, `cmake.source-dir = "bindings/nanobind"`; `requires-python >= 3.12`, one
+  `cp312-abi3` wheel per platform. Cross builds need C++17, CMake and cargo.
 
 ```
-CARGO_TARGET_DIR=<dir> pip wheel --no-deps bindings/nanobind -w <out>     # the package's wheel
-cmake -S bindings/nanobind -B <build> -DPython_EXECUTABLE=<venv>/bin/python && cmake --build <build>
-cmake --install <build> --prefix <stage>                                  # <stage>/phoskintime_core for PYTHONPATH
-# against PyO3 (a venv with the maturin wheel):
-PKT_NB_SO=<stage>/phoskintime_core/_core.abi3.so <venv-pyo3>/bin/python -m pytest bindings/nanobind/tests
+CARGO_TARGET_DIR=<dir> pip wheel --no-deps . -w <out>     # the package's wheel
+python -m build                                           # sdist, and the wheel from it
+tools/dev_build.sh <python>                               # _core into python/phoskintime_core/
 ```
 
 ## Status
@@ -228,45 +229,18 @@ This compares the bindings; it does not renew a gate's verdict.
 Not completed: the rest of B8 and B2-4 (hours of reference-side work), `b4_sens.py` itself (its finite differences ran for over half an hour without finishing the second
 mechanism), B9.
 
-### Left before PyO3 can be removed
+### PyO3 removal (2026-12-29)
 
-1. **Root `pyproject.toml`:** the one `tools/nanobind_sdist.py` writes (scikit-build-core,
-   `cmake.source-dir = "bindings/nanobind"`, `requires-python >= 3.12`), plus the maturin file's classifiers, URLs
-   and pytest options; an `sdist.include`/`exclude` list so that the sdist comes from the root and the staging
-   script goes. This drops CPython 3.11.
-2. **Development build:** the gates and tests import `_core` from `python/phoskintime_core` (`maturin develop` put
-   it there). `cmake --install` into `python/` would overwrite the sources and `_web` links, so add an option (or a
-   script) that copies only `_core.abi3.so` there.
-3. **Tests:** move `crates/pkt-py/tests`, the `#[cfg(test)]` tests of `common.rs` and the `pktpy_dump` example to
-   `pkt-capi`; `python/tests/conftest.py`'s build instructions and `PKTPY_DUMP_BIN` default with them.
-   `bindings/nanobind/tests` goes with PyO3.
-4. **CI (`.github/workflows/ci.yml`):** the `python` job installs with scikit-build-core (C++17 compiler, CMake),
-   drops `cargo test` of `pkt-py` and its cache paths; the `licences` job drops the `pkt-py` manifest; add the
-   `cbindgen` header diff; add a wheel and sdist job (on GitHub `cibuildwheel` can use Docker, not needed
-   locally).
-5. **Docs and tools:** every `maturin` / PyO3 mention (`grep -ri "maturin\|pyo3"`: README-level docs,
-   `docs/{ARCHITECTURE,INTEGRATION,PYTHON_API,PHOSKINTIME_REPLACEMENT,BIFURCATION_DESIGN,LICENCES}.md`,
-   `gates/{b1_model,priors_petab}.py`, `tools/{check_develop.sh,check_import_parity.py,check_loss_cost.py}`), and
-   the `exclude` entry in the root `Cargo.toml`.
-6. **Gates not run on nanobind:** B9 (needs the wasm builds and browsers) and those listed above as not completed. Gates that run only the CLI (G1, G2,
-   G3, G5) do not load a binding.
+Done: root `pyproject.toml` on scikit-build-core (CPython 3.11 dropped); `tools/dev_build.sh`; the binding tests and
+`pktpy_dump` moved to `pkt-capi`; `crates/pkt-py`, `bindings/nanobind/tests` (the comparison with PyO3),
+`tools/nanobind_sdist.py` and the maturin config deleted; CI and docs updated; `Model.dependencies` added to the C ABI
+and the module (it was missing from the port).
 
 ## Tests
 
-- Reuse `python/tests` unchanged: it is the acceptance suite, run against the nanobind `_core` once names match.
-  Error messages and types are compared by those tests; do not edit them to fit the port.
-- While both exist: `bindings/nanobind/tests/test_bits.py` compares each ported call with PyO3 bit for bit.
-- Gates that go through the bindings are rerun on the nanobind build before PyO3 is removed; until then `not run`.
-- `crates/pkt-py/tests/api.rs` and the `#[cfg(test)]` tests in `common.rs` move to `pkt-capi` (callback tests become
-  C ABI tests with C function pointers). The `pktpy_dump` example (used by `conftest.py`) moves too.
-- `crates/pkt-capi/tests/abi.rs`: misuse, a call and its value, the callbacks. Still to add: a leak check
-  (ASan / valgrind) of handle and value free.
-
-## Deleted at the end
-
-`crates/pkt-py/` (crate, its `Cargo.lock`, example, tests), maturin and PyO3 config in `pyproject.toml`, the
-`exclude` entry in `Cargo.toml`, the pyo3/rust-numpy rows in `docs/LICENCES.md`, and every maturin step in CI,
-`gates/`, `tools/`, README and docs (`grep -ri "maturin\|pyo3"`).
+- `python/tests` is the acceptance suite; error messages and types are compared there.
+- `crates/pkt-capi/src/api_tests.rs` (settings, simulation, fits) and `crates/pkt-capi/tests/abi.rs` (misuse, a call and
+  its value, the callbacks).
 
 ## Typed entries (small, frequent calls)
 
