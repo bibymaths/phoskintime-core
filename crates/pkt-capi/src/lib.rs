@@ -14,9 +14,11 @@ mod problem;
 mod profile;
 mod scan;
 mod sens;
+mod typed;
 mod value;
 
 pub use control::PktControl;
+pub use typed::{PktConstants, PktDensity, PktModelList, PktProblemArray, PktProblemList, PktProblemSizes, PktSimOptions, PktSimulate, PktStr};
 // the C functions of the parts, for Rust callers (tests/abi.rs)
 pub use model::{PktModel, pkt_model_free, pkt_model_from_json, pkt_model_from_sbml};
 pub use problem::{PktProblem, pkt_problem_free, pkt_problem_from_file, pkt_problem_from_json, pkt_problem_from_petab};

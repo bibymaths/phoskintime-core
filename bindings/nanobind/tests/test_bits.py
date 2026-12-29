@@ -94,6 +94,11 @@ MODEL_CALLS = {
     "batch.fail": lambda M: M.simulate_batch(T, SETS, max_steps=3),
     "batch.none": lambda M: M.simulate_batch(T, []),
     "rhs": lambda M: M.rhs(0.5, Y, constants={"k2": 2.0}),
+    "rhs.plain": lambda M: [M.rhs(0.5, np.array(Y)), M.rhs(t=1, y=(1, 2), constants={})],
+    "simulate.given_none": lambda M: M.simulate(times=list(T), constants=None, changes=(), y0=None, selections=None,
+                                                rtol=None, method=None, max_steps=None),
+    "simulate.views": lambda M: M.simulate(np.repeat(T, 2)[::2], constants={}, y0=np.array(Y),
+                                           selections=("B", "A")),
     "values": lambda M: M.values(0.5, Y, ["A", "total", "r1", "time", "__d_A"]),
     "jac": lambda M: M.state_jacobian(0.5, Y),
     "rest": lambda M: M.rest_report(0.0, Y),
@@ -114,6 +119,22 @@ MODEL_CALLS = {
 }
 
 MODEL_ERRORS = {
+    "times_none": lambda M: M.simulate(None),
+    "t0_none": lambda M: M.simulate(T, t0=None),
+    "changes_none": lambda M: M.simulate(T, changes=None),
+    "step_control_none": lambda M: M.simulate(T, step_control=None),
+    "method_type": lambda M: M.simulate(T, method=1),
+    "max_steps_negative": lambda M: M.simulate(T, max_steps=-1),
+    "selection_item": lambda M: M.simulate(T, selections=[1]),
+    "selection_type": lambda M: M.simulate(T, selections=3),
+    "y0_empty": lambda M: M.simulate(T, y0=[]),
+    "multiple": lambda M: M.simulate(T, times=T),
+    "too_many": lambda M: M.simulate(T, 1, 2),
+    "rhs.len": lambda M: M.rhs(0.0, [1.0]),
+    "rhs.t": lambda M: M.rhs("a", Y),
+    "rhs.nan": lambda M: M.rhs(float("nan"), Y),
+    "rhs.constant": lambda M: M.rhs(0.0, Y, constants={"nope": 1.0}),
+    "rhs.missing": lambda M: M.rhs(),
     "constant": lambda M: M.simulate(T, constants={"nope": 1.0}),
     "constants_type": lambda M: M.simulate(T, constants=[1.0]),
     "constant_value": lambda M: M.simulate(T, constants={"k1": "a"}),
@@ -234,6 +255,12 @@ def problem(m):
 
 X = x_of(0.6, 0.4, 1.8)
 PROBLEM_CALLS = {
+    "properties": lambda p: [p.n_x, p.n_residuals, p.n_scale_rows, p.n_measurements, p.t0, p.parameter_ids,
+                             p.parameter_scales, p.table_ids, p.observable_ids, p.state_ids, p.x_nominal, p.bounds,
+                             p.bounds_linear, p.nominal_linear, p.experiments, p.reference, p.json, repr(p)],
+    "residuals": lambda p: [p.residuals(X), p.jacobian(x=list(X)), p.residuals_and_jacobian(X, rtol=1e-10, atol=1e-12,
+                                                                                          newton_tol=1e-4)],
+    "log_density.empty": lambda p: p.log_density(np.empty((0, 3))),
     "log_density": lambda p: p.log_density([X, X + 0.1, X + 100.0], threads=2, lanes=2),
     "log_density.cost": lambda p: p.log_density([X], value="cost", bounds=False, step_control="per_lane",
                                                 progress=lambda d, t: None),
@@ -247,6 +274,16 @@ PROBLEM_CALLS = {
 }
 
 PROBLEM_ERRORS = {
+    "residuals.len": lambda p: p.residuals([1.0]),
+    "jacobian.nan": lambda p: p.jacobian([float("nan"), 0.0, 0.0]),
+    "jacobian.newton": lambda p: p.jacobian(X, newton_tol=-1.0),
+    "residuals.keyword": lambda p: p.residuals(X, nope=1),
+    "log_density.len": lambda p: p.log_density([X[:2]]),
+    "log_density.ndim": lambda p: p.log_density(X),
+    "log_density.bounds": lambda p: p.log_density([X], bounds=1),
+    "log_density.step_none": lambda p: p.log_density([X], step_control=None),
+    "log_density.threads": lambda p: p.log_density([X], threads=-1),
+    "log_density.method": lambda p: p.log_density([X], method="x"),
     "log_density.value": lambda p: p.log_density([X], value="x"),
     "log_density.step": lambda p: p.log_density([X], step_control="x"),
     "log_density.cancel": lambda p: p.log_density([X], cancel=lambda: True),

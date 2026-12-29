@@ -46,10 +46,6 @@ void register_problem(nb::module_ &module) {
         [](nb::handle yaml_path) { return load(pkt_problem_from_petab, path_bytes(yaml_path, "yaml_path")); },
         nb::arg("yaml_path"), "Load a PEtab v1 problem with the native reader.");
 
-    for (const char *name : {"json", "n_x", "n_residuals", "n_scale_rows", "n_measurements", "parameter_ids",
-                             "parameter_scales", "table_ids", "x_nominal", "bounds", "bounds_linear", "nominal_linear",
-                             "observable_ids", "state_ids", "t0", "experiments"})
-        property(cls, name, "");
     const Signature *none = signature("reference", "");
     cls.def_prop_ro("reference", [none](const Problem &p) -> nb::object {
         nb::object text = call(p, *none, "reference", nb::tuple(), nb::dict());
@@ -72,10 +68,7 @@ void register_problem(nb::module_ &module) {
     const std::string only_x = "x:vec, *, " + sim;
     method(cls, "to_scale", "values:vec", "Linear values of the estimated parameters on their scales.");
     method(cls, "from_scale", "x:vec", "x on the parameter scales to linear values.");
-    method(cls, "residuals", only_x.c_str(), "The residuals at x.");
     method(cls, "evaluate", only_x.c_str(), "The residuals and the objective terms at x.");
-    method(cls, "jacobian", only_x.c_str(), "The Jacobian of the residuals at x, `(n_residuals, n_x)`.");
-    method(cls, "residuals_and_jacobian", only_x.c_str(), "`(residuals, jacobian)` at x.");
     method(cls, "simulate",
            ("x:vec?, *, selections:strs?, times:vec?, experiments:usizes?, " + sim).c_str(),
            "Trajectories at x, one dict per experiment.");
@@ -98,12 +91,11 @@ void register_problem(nb::module_ &module) {
             return parse_json(call(p, *posterior, "posterior_json", args, kwargs));
         },
         "The Laplace posterior at x as sbmlsim writes it (`posterior.json`), as a dict.");
-    method(cls, "log_density",
-           ("xs:rows, *, value:str='nll', bounds:bool=True, threads:u64=0, lanes:u64=0, step_control:str='shared', "
-            "progress:callback?, cancel:callback?, " +
-            sim)
-               .c_str(),
-           "The log density of the posterior at every row of `xs`.");
+    property(cls, "experiments", "");
+    register_typed_problem(cls, only_x,
+                           "xs:rows, *, value:str='nll', bounds:bool=True, threads:u64=0, lanes:u64=0, "
+                           "step_control:str='shared', progress:callback?, cancel:callback?, " +
+                               sim);
     method(cls, "profile",
            ("x_ref:vec, indices:usizes, *, cost_ref:f64, threshold:f64, factor:f64, abort_below:f64?, restarts:u64=8, "
             "jitter:vec=(0.5, 2.0, 6.0), initial_step:f64=0.1, min_step:f64=0.01, max_step:f64=1.0, "

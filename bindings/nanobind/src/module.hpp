@@ -15,6 +15,10 @@ struct Problem {
 
 const PktModel *model_handle(nb::handle model);
 
+// the typed calls and properties (typed.cpp), with the signatures of the generic ones
+void register_typed_model(nb::class_<Model> &cls, const std::string &simulate_spec, const char *rhs_spec);
+void register_typed_problem(nb::class_<Problem> &cls, const std::string &only_x, const std::string &density_spec);
+
 void register_model(nb::module_ &m);
 void register_problem(nb::module_ &m);
 void register_functions(nb::module_ &m);

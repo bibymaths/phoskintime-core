@@ -31,7 +31,7 @@ add_custom_target(pkt_capi_build
 
 # abi3 on CPython 3.12+ (requires-python >= 3.12): one wheel per platform
 nanobind_add_module(_core STABLE_ABI NB_STATIC
-  src/module.cpp src/convert.cpp src/model.cpp src/problem.cpp src/functions.cpp src/report.cpp)
+  src/module.cpp src/convert.cpp src/typed.cpp src/model.cpp src/problem.cpp src/functions.cpp src/report.cpp)
 add_dependencies(_core pkt_capi_build)
 target_include_directories(_core PRIVATE "${PKT_ROOT}/crates/pkt-capi/include")
 target_link_libraries(_core PRIVATE "${PKT_CAPI_LIB}" Threads::Threads ${CMAKE_DL_LIBS})

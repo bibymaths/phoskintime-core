@@ -2,6 +2,7 @@
 // implicit ndarray conversion would accept complex values as real ones.
 #include <cstring>
 #include <iterator>
+#include <string_view>
 #include <map>
 
 #include "common.hpp"
@@ -34,8 +35,6 @@ void fail(PktStatus status) {
 
 // ---- callbacks ----
 
-enum class Type { F64, U64, Bool, Str, Strs, Usizes, Bools, Vec, Rows, Map, Changes, SampleChanges, Sets, Design, Jobs, Callback };
-
 namespace {
 
 int on_progress(void *user, size_t done, size_t total) {
@@ -67,6 +66,44 @@ int on_cancel(void *user) {
 }
 
 }  // namespace
+
+std::string py_type_name(nb::handle o) { return nb::cast<std::string>(o.type().attr("__name__")); }
+
+[[noreturn]] void wrong_type(nb::handle o, const char *wanted) {
+    // as PyO3 words it
+    const std::string subject = o.is_none() ? "'None'" : "'" + py_type_name(o) + "' object";
+    raise(PyExc_TypeError, subject + " is not an instance of '" + wanted + "'");
+}
+
+double as_f64(nb::handle o) {
+    const double v = PyFloat_AsDouble(o.ptr());
+    if (v == -1.0 && PyErr_Occurred()) throw nb::python_error();
+    return v;
+}
+
+uint64_t as_u64(nb::handle o) {
+    nb::object i = nb::steal(PyNumber_Index(o.ptr()));
+    if (!i.is_valid()) throw nb::python_error();
+    const unsigned long long v = PyLong_AsUnsignedLongLong(i.ptr());
+    if (v == static_cast<unsigned long long>(-1) && PyErr_Occurred()) throw nb::python_error();
+    return v;
+}
+
+bool as_bool(nb::handle o) {
+    if (PyBool_Check(o.ptr())) return o.ptr() == Py_True;
+    const std::string t = py_type_name(o);
+    if (t == "bool" || t == "bool_") {  // numpy.bool_
+        const int v = PyObject_IsTrue(o.ptr());
+        if (v < 0) throw nb::python_error();
+        return v != 0;
+    }
+    wrong_type(o, "bool");
+}
+
+std::string as_string(nb::handle o) {
+    if (!PyUnicode_Check(o.ptr())) wrong_type(o, "str");
+    return utf8(o);
+}
 
 void Control::set(const char *name, nb::handle value) {
     if (value.is_none()) return;
@@ -102,44 +139,8 @@ Type type_of(const std::string &name) {
     raise(PyExc_SystemError, "unknown argument type " + name);
 }
 
-std::string py_type_name(nb::handle o) { return nb::cast<std::string>(o.type().attr("__name__")); }
-
-[[noreturn]] void wrong_type(nb::handle o, const char *wanted) {
-    raise(PyExc_TypeError, "'" + py_type_name(o) + "' object is not an instance of '" + wanted + "'");
-}
-
 Value str_value(const std::string &s) {
     return owned(pkt_value_str(reinterpret_cast<const uint8_t *>(s.data()), s.size()));
-}
-
-double as_f64(nb::handle o) {
-    const double v = PyFloat_AsDouble(o.ptr());
-    if (v == -1.0 && PyErr_Occurred()) throw nb::python_error();
-    return v;
-}
-
-uint64_t as_u64(nb::handle o) {
-    nb::object i = nb::steal(PyNumber_Index(o.ptr()));
-    if (!i.is_valid()) throw nb::python_error();
-    const unsigned long long v = PyLong_AsUnsignedLongLong(i.ptr());
-    if (v == static_cast<unsigned long long>(-1) && PyErr_Occurred()) throw nb::python_error();
-    return v;
-}
-
-bool as_bool(nb::handle o) {
-    if (PyBool_Check(o.ptr())) return o.ptr() == Py_True;
-    const std::string t = py_type_name(o);
-    if (t == "bool" || t == "bool_") {  // numpy.bool_
-        const int v = PyObject_IsTrue(o.ptr());
-        if (v < 0) throw nb::python_error();
-        return v != 0;
-    }
-    wrong_type(o, "bool");
-}
-
-std::string as_string(nb::handle o) {
-    if (!PyUnicode_Check(o.ptr())) wrong_type(o, "str");
-    return utf8(o);
 }
 
 // PyO3's `Vec<T>` extraction: a sequence which is not a str
@@ -186,27 +187,22 @@ struct Numpy {
     }
 };
 
-// a C-contiguous float64 array of `ndim` dimensions as a value, through the buffer protocol; null if `o` is not one
-Value from_buffer(nb::handle o, int ndim) {
-    Py_buffer b;
-    if (PyObject_GetBuffer(o.ptr(), &b, PyBUF_C_CONTIGUOUS | PyBUF_FORMAT) != 0) {
+}  // namespace
+
+bool F64View::take(nb::handle o, int ndim) {
+    if (PyObject_GetBuffer(o.ptr(), &buffer, PyBUF_C_CONTIGUOUS | PyBUF_FORMAT) != 0) {
         PyErr_Clear();
-        return owned(nullptr);
+        return false;
     }
-    Value out = owned(nullptr);
-    if (b.ndim == ndim && b.format && std::strcmp(b.format, "d") == 0)
-        out = owned(pkt_value_f64(static_cast<const double *>(b.buf), static_cast<size_t>(b.ndim),
-                                  reinterpret_cast<const size_t *>(b.shape)));
-    PyBuffer_Release(&b);
-    return out;
+    if (buffer.ndim == ndim && buffer.format && std::strcmp(buffer.format, "d") == 0) return true;
+    PyBuffer_Release(&buffer);
+    return false;
 }
 
-// `numpy.asarray(obj)` when it is an `ndim`-dimensional array of real numbers, as a float64 value
-Value real_array(nb::handle obj, int ndim) {
+F64View::F64View(nb::handle obj, int ndim) {
     const Numpy &np = Numpy::get();
     // the usual argument, a float64 ndarray itself (not a subclass, so not masked): its buffer as it is
-    if (obj.type().is(np.ndarray))
-        if (Value v = from_buffer(obj, ndim)) return v;
+    if (obj.type().is(np.ndarray) && take(obj, ndim)) return;
     if (holds_masked(obj, np.masked, ndim))
         raise(PyExc_TypeError,
               "a masked array: the core does not take masks (pass a.filled(value) or the unmasked values)");
@@ -222,9 +218,27 @@ Value real_array(nb::handle obj, int ndim) {
     if (nd != ndim)
         raise(PyExc_TypeError, "a " + std::to_string(nd) + "-dimensional array, where a " + std::to_string(ndim) +
                                    "-dimensional one is expected");
-    Value v = from_buffer(np.ascontiguousarray(a, np.float64), ndim);
-    if (!v) raise(PyExc_SystemError, "a float64 array without a buffer");
-    return v;
+    // the buffer keeps the converted array alive
+    if (!take(np.ascontiguousarray(a, np.float64), ndim)) raise(PyExc_SystemError, "a float64 array without a buffer");
+}
+
+nb::object new_f64(std::initializer_list<size_t> shape, double *&data) {
+    nb::object dims = nb::steal(PyTuple_New(static_cast<Py_ssize_t>(shape.size())));
+    size_t i = 0;
+    for (size_t n : shape) PyTuple_SetItem(dims.ptr(), static_cast<Py_ssize_t>(i++), PyLong_FromSize_t(n));
+    nb::object out = Numpy::get().empty(dims);
+    Py_buffer b;
+    if (PyObject_GetBuffer(out.ptr(), &b, PyBUF_C_CONTIGUOUS | PyBUF_WRITABLE) != 0) throw nb::python_error();
+    data = static_cast<double *>(b.buf);  // the array owns it: valid while `out` lives
+    PyBuffer_Release(&b);
+    return out;
+}
+
+namespace {
+
+Value real_array(nb::handle obj, int ndim) {
+    const F64View v(obj, ndim);
+    return owned(pkt_value_f64(v.data(), static_cast<size_t>(ndim), v.shape()));
 }
 
 void push(Value &list, Value item) { pkt_value_push(list.get(), item.release()); }
@@ -470,19 +484,6 @@ nb::object to_python(Value value) {
 
 // ---- signatures ----
 
-struct Parameter {
-    std::string name;
-    Type type = Type::Callback;
-    bool optional = false, keyword_only = false, required = true;
-    nb::object fallback;  // the Python default
-};
-
-struct Signature {
-    std::string name;
-    std::vector<Parameter> parameters;
-    size_t positional = 0;
-};
-
 namespace {
 
 std::string strip(const std::string &s) {
@@ -541,49 +542,84 @@ const Signature *signature(const char *name, const char *spec) {
     return sig;
 }
 
-Value bind(const Signature &sig, const nb::tuple &args, const nb::dict &kwargs, Control &control) {
-    const size_t n = sig.parameters.size(), given = args.size();
-    if (given > sig.positional)
-        raise(PyExc_TypeError, sig.name + "() takes " + std::to_string(sig.positional) +
-                                   " positional arguments but " + std::to_string(given) + " were given");
-    std::vector<nb::object> values(n);
-    for (size_t i = 0; i < given; ++i) values[i] = nb::borrow(args[i]);
-    for (auto [key, value] : kwargs) {
-        const std::string k = utf8(key);
-        size_t i = 0;
-        while (i < n && sig.parameters[i].name != k) ++i;
-        if (i == n) raise(PyExc_TypeError, sig.name + "() got an unexpected keyword argument '" + k + "'");
-        if (values[i].is_valid()) raise(PyExc_TypeError, sig.name + "() got multiple values for argument '" + k + "'");
-        values[i] = nb::borrow(value);
-    }
-    // as PyO3 reports them: the positional ones first, then the keyword-only ones
+namespace {
+
+[[noreturn]] void too_many(const Signature &sig, size_t given) {
+    raise(PyExc_TypeError, sig.name + "() takes " + std::to_string(sig.positional) + " positional arguments but " +
+                               std::to_string(given) + " were given");
+}
+
+void keyword(const Signature &sig, PyObject *key, PyObject *value, PyObject **values) {
+    const size_t n = sig.parameters.size();
+    Py_ssize_t length = 0;
+    const char *p = PyUnicode_AsUTF8AndSize(key, &length);
+    if (!p) throw nb::python_error();
+    const std::string_view k(p, static_cast<size_t>(length));
+    size_t i = 0;
+    while (i < n && sig.parameters[i].name != k) ++i;
+    if (i == n) raise(PyExc_TypeError, sig.name + "() got an unexpected keyword argument '" + std::string(k) + "'");
+    if (values[i]) raise(PyExc_TypeError, sig.name + "() got multiple values for argument '" + std::string(k) + "'");
+    values[i] = value;
+}
+
+// as PyO3 reports them: the positional ones first, then the keyword-only ones
+void require(const Signature &sig, PyObject *const *values) {
+    const size_t n = sig.parameters.size();
     for (const bool keyword_only : {false, true}) {
-        std::vector<std::string> missing;
+        size_t count = 0;
         for (size_t i = 0; i < n; ++i)
-            if (!values[i].is_valid() && sig.parameters[i].required && sig.parameters[i].keyword_only == keyword_only)
-                missing.push_back("'" + sig.parameters[i].name + "'");
-        if (missing.empty()) continue;
-        std::string names = missing[0];
-        for (size_t i = 1; i < missing.size(); ++i)
-            names += (i + 1 < missing.size() ? ", " : (missing.size() > 2 ? ", and " : " and ")) + missing[i];
-        raise(PyExc_TypeError, sig.name + "() missing " + std::to_string(missing.size()) + " required " +
+            count += !values[i] && sig.parameters[i].required && sig.parameters[i].keyword_only == keyword_only;
+        if (!count) continue;
+        std::string names;
+        size_t k = 0;
+        for (size_t i = 0; i < n; ++i) {
+            if (values[i] || !sig.parameters[i].required || sig.parameters[i].keyword_only != keyword_only) continue;
+            if (k) names += k + 1 < count ? ", " : (count > 2 ? ", and " : " and ");
+            names += "'" + sig.parameters[i].name + "'";
+            ++k;
+        }
+        raise(PyExc_TypeError, sig.name + "() missing " + std::to_string(count) + " required " +
                                    (keyword_only ? "keyword" : "positional") +
-                                   (missing.size() == 1 ? " argument: " : " arguments: ") + names);
+                                   (count == 1 ? " argument: " : " arguments: ") + names);
     }
-    for (size_t i = 0; i < n; ++i)
-        if (!values[i].is_valid()) values[i] = sig.parameters[i].fallback;
+}
+
+}  // namespace
+
+void collect(const Signature &sig, PyObject *const *args, size_t nargs, PyObject *kwnames, PyObject **values) {
+    if (nargs > sig.positional) too_many(sig, nargs);
+    for (size_t i = 0; i < sig.parameters.size(); ++i) values[i] = i < nargs ? args[i] : nullptr;
+    if (kwnames)
+        for (Py_ssize_t k = 0; k < PyTuple_Size(kwnames); ++k)
+            keyword(sig, PyTuple_GetItem(kwnames, k), args[nargs + static_cast<size_t>(k)], values);
+    require(sig, values);
+}
+
+Value tree(const Signature &sig, PyObject *const *values, Control &control) {
+    const size_t n = sig.parameters.size();
     if (n == 0) return owned(nullptr);
     Value out = owned(pkt_value_dict());
     for (size_t i = 0; i < n; ++i) {
         const Parameter &p = sig.parameters[i];
+        nb::handle v = values[i] ? nb::handle(values[i]) : nb::handle(p.fallback);
         if (p.type == Type::Callback) {
-            control.set(p.name.c_str(), values[i]);
+            control.set(p.name.c_str(), v);
             continue;
         }
-        if (p.optional && values[i].is_none()) continue;
-        set(out, p.name, convert(p.type, values[i], control));
+        if (p.optional && v.is_none()) continue;
+        set(out, p.name, convert(p.type, v, control));
     }
     return out;
+}
+
+Value bind(const Signature &sig, const nb::tuple &args, const nb::dict &kwargs, Control &control) {
+    const size_t n = sig.parameters.size(), given = args.size();
+    if (given > sig.positional) too_many(sig, given);
+    std::vector<PyObject *> values(n, nullptr);
+    for (size_t i = 0; i < given; ++i) values[i] = args[i].ptr();
+    for (auto [key, value] : kwargs) keyword(sig, key.ptr(), value.ptr(), values.data());
+    require(sig, values.data());
+    return tree(sig, values.data(), control);
 }
 
 nb::object function(const Signature &sig, const nb::tuple &args, const nb::dict &kwargs) {
