@@ -17,7 +17,7 @@
 //! contracted trial changes no parameter in floating point: SciPy's `xtol` test `‖dx‖ < xtol (xtol + ‖x‖)`, which
 //! SciPy applies to trial steps, holds for such a step at any xtol >= 1e-15, so SciPy reports success there; basin
 //! applies its step test to accepted iterates only and calls it a stall); `limit` (evaluation or iteration
-//! budget); `failed` (anything else, and every start whose final point cannot be evaluated or has a non-finite
+//! budget); `max_time` ([`FitOptions::max_seconds`] used up, sbmlsim's `MaxTime`); `failed` (anything else, and every start whose final point cannot be evaluated or has a non-finite
 //! cost, whatever the optimizer reported: BLM ended a start whose first simulation fails as converged, G5).
 //! `success` = converged or xtol, as SciPy's statuses 1-4. basin reaches the
 //! same condition on a second path: a trial model whose step, rounded to the coordinates, is zero
@@ -123,6 +123,11 @@ pub struct FitOptions {
     /// SciPy's `f_scale`: the residual at which [`FitOptions::loss`] departs from the square (default 1; not read
     /// without a loss)
     pub f_scale: f64,
+    /// wall-clock limit of each start in seconds, sbmlsim's `timeout` of a repeat (sbmlsim-core's `max_seconds`);
+    /// `None` (default) and infinity: none. A start out of time keeps the point it reached and has the status
+    /// `max_time` (sbmlsim's `MaxTime`: not converged). It is checked between iterations (and, with `ptrf`, trial
+    /// steps), so one evaluation can run past it; a limit of 0 stops after the start's evaluation.
+    pub max_seconds: Option<f64>,
 }
 
 impl FitOptions {
@@ -146,7 +151,7 @@ impl Default for FitOptions {
             optimizer: Optimizer::Ptrf,
             sim: SimOptions { method: pkt_sim::rk::Method::KenCarp5, ..SimOptions::default() },
             ftol: 1e-8, xtol: 1e-8, gtol: 1e-8, max_nfev: 0, max_iter: 100_000, ptrf_structure: PtrfStructure::Auto, ptrf_secant: 0,
-            ptrf_tr_solver: PtrfTrSolver::Exact, loss: None, f_scale: 1.0 }
+            ptrf_tr_solver: PtrfTrSolver::Exact, loss: None, f_scale: 1.0, max_seconds: None }
     }
 }
 
@@ -167,7 +172,8 @@ pub struct StartResult {
     pub nll: f64,
     /// basin's termination in debug format, `error: ...`, or `every parameter held`
     pub termination: String,
-    /// converged | xtol | limit | stalled | failed (see the module docs; `stalled` from the optimizers other than TRF)
+    /// converged | xtol | limit | max_time | stalled | failed (see the module docs; `stalled` from the optimizers
+    /// other than TRF, `max_time` from [`FitOptions::max_seconds`])
     pub status: &'static str,
     /// converged or xtol (SciPy's success)
     pub converged: bool,
@@ -446,6 +452,11 @@ fn evaluated_status(status: &'static str, term: String, ev: &Result<pkt_problem:
     }
 }
 
+/// basin's time limit: [`FitOptions::max_seconds`], or the largest one (none).
+fn time_limit(max_seconds: Option<f64>) -> web_time::Duration {
+    max_seconds.and_then(|s| web_time::Duration::try_from_secs_f64(s).ok()).unwrap_or(web_time::Duration::MAX)
+}
+
 /// One least-squares fit from x0 (on the parameter scale, inside the bounds).
 pub fn fit_start(p: &Problem, x0: &[f64], o: &FitOptions) -> StartResult {
     fit_start_held(p, x0, &[], o)
@@ -525,6 +536,7 @@ pub fn fit_start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions) -
             let bounds = BoxBounds::new(Some(col(&lo)), Some(col(&hi)));
             Executor::from_start(Constrained::new(FaerFit(fit()), ConstraintSet::new().with_bounds(bounds)), solver, col(x0))
                 .max_iter(o.max_iter)
+                .max_time(time_limit(o.max_seconds))
                 .max_evaluations(EvaluationKind::Residual, max_nfev)
                 .run_with_solver()
                 .map(|r| {
@@ -556,6 +568,7 @@ pub fn fit_start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions) -
             let solver = BoundedLevenbergMarquardt::new().with_absolute_scaled_gradient_tolerance(o.gtol);
             Executor::from_start(problem(), solver, x0.to_vec())
                 .max_iter(o.max_iter)
+                .max_time(time_limit(o.max_seconds))
                 .max_evaluations(EvaluationKind::Residual, max_nfev)
                 .run()
                 .map(|r| (r.param().clone(), r.report.termination.clone(), r.report.iteration, r.counts.residual_evals, r.counts.jacobian_evals, false))
@@ -567,6 +580,7 @@ pub fn fit_start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions) -
                 .with_relative_cost_reduction_tolerance(o.ftol);
             Executor::from_start(problem(), solver, x0.to_vec())
                 .max_iter(o.max_iter)
+                .max_time(time_limit(o.max_seconds))
                 .max_evaluations(EvaluationKind::Cost, max_nfev)
                 .run()
                 .map(|r| (r.param().clone(), r.report.termination.clone(), r.report.iteration, r.counts.cost_evals, r.counts.gradient_evals, false))
@@ -576,6 +590,7 @@ pub fn fit_start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions) -
             let solver = Tnc::new().with_absolute_projected_gradient_tolerance(o.gtol);
             Executor::from_start(problem(), solver, x0.to_vec())
                 .max_iter(o.max_iter)
+                .max_time(time_limit(o.max_seconds))
                 .max_evaluations(EvaluationKind::Cost, max_nfev)
                 .run()
                 .map(|r| (r.param().clone(), r.report.termination.clone(), r.report.iteration, r.counts.cost_evals, r.counts.gradient_evals, false))
@@ -608,6 +623,7 @@ pub fn fit_start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions) -
                 }
                 basin::Termination::Failed(_) if roundoff => "xtol",
                 basin::Termination::Stalled(_) if o.optimizer != Optimizer::Trf => "stalled",
+                basin::Termination::Limit(limits) if matches!(limits.first(), Some(basin::ExecutionLimit::Time { .. })) => "max_time",
                 basin::Termination::Limit(_) => "limit",
                 _ => "failed",
             };
@@ -678,6 +694,7 @@ fn fit_ptrf(
         secant: o.ptrf_secant,
         tr_solver: o.ptrf_tr_solver.clone(),
         loss,
+        max_seconds: o.max_seconds,
     };
     let res = pkt_trf::least_squares(&mut prob, z0, lo, hi, &opts);
     let secs = t.elapsed().as_secs_f64();
@@ -700,6 +717,7 @@ fn fit_ptrf(
                 Status::Gtol | Status::Ftol | Status::FtolXtol => "converged",
                 Status::Xtol => "xtol",
                 Status::MaxNfev | Status::MaxIter => "limit",
+                Status::MaxTime => "max_time",
                 Status::Callback | Status::JacobianFailed | Status::LinAlg(_) => "failed",
             };
             let x = full(&sol.x);

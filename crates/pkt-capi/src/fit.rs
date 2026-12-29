@@ -36,6 +36,8 @@ pub struct FitArgs {
     pub max_nfev: Option<u64>,
     /// optimizer iterations
     pub max_iter: Option<u64>,
+    /// wall-clock seconds of each start (sbmlsim's `timeout`; [`FitOptions::max_seconds`])
+    pub max_seconds: Option<f64>,
     /// the simulations of every evaluation
     pub sim: SimArgs,
 }
@@ -75,6 +77,12 @@ impl FitArgs {
         }
         if let Some(n) = self.max_iter {
             o.max_iter = n;
+        }
+        if let Some(v) = self.max_seconds {
+            if v.is_nan() || v < 0.0 {
+                return Err(CoreError::Input(format!("max_seconds must be >= 0, got {v}")));
+            }
+            o.max_seconds = Some(v);
         }
         if let Some(name) = self.loss.as_deref().filter(|&n| n != "linear") {
             o.loss = Some(LossKind::from_name(name).ok_or_else(|| {
@@ -157,6 +165,7 @@ impl FitArgs {
             gtol: a.opt_f64("gtol")?,
             max_nfev,
             max_iter: a.opt_u64("max_iter")?,
+            max_seconds: a.opt_f64("max_seconds")?,
             // `profile` has no loss arguments: absent, so None
             loss: a.opt_str("loss")?,
             loss_scale: a.opt_f64("loss_scale")?,
@@ -196,6 +205,10 @@ pub(crate) fn options_dict(o: &FitOptions) -> Value {
     d.set("gtol", Value::float(o.gtol));
     d.set("max_nfev", Value::UInt(o.max_nfev));
     d.set("max_iter", Value::UInt(o.max_iter));
+    // only when set, so that the options of a fit without one are as before
+    if let Some(v) = o.max_seconds {
+        d.set("max_seconds", Value::float(v));
+    }
     d.set("loss", Value::str(o.loss.map_or("linear", LossKind::name)));
     d.set("loss_scale", Value::float(o.f_scale));
     d.set("method", Value::str(o.sim.method.name()));
