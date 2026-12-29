@@ -52,6 +52,12 @@ The diff sketches are sketches: not compiled.
 
 ## Steps
 
+### 0. Test the wheel on Python 3.14 (this repository; no PhosKinTime change)
+
+PhosKinTime requires 3.14; the cp312-abi3 wheel has been tested on 3.12 and 3.13 only. Build it
+(`tools/nanobind_manylinux.sh`), install it with NumPy into a clean 3.14 environment and run `python/tests`. Step 1
+waits for a `pass`; status now: `not run`.
+
 ### 1. Opt-in switch; core for plain simulation only
 
 - **Touches.** `run/options.py:67-69` (`OPTIONS`); `phoskintime/config_loader.py:460` (`_NETWORKMODEL_TOP_LEVEL_KEYS`,
@@ -142,7 +148,8 @@ The diff sketches are sketches: not compiled.
 - **Change.** `res = self._core.steady_state(t0, guess, constants=..., tol=tol, max_time=..., wall_time=...)` (result
   keys `y, accepted, status, max_abs_rate, min_state, max_real_eigenvalue, stability_checked, reason, wall_time_s`);
   map them into `last_steady_state`, return `None` when not accepted (callers raise the same `SteadyStateError`).
-  `rest_report` -> `Model.rest_report`, keys kept. `steady_state_method = "newton"` stays roadrunner.
+  `rest_report` -> `Model.rest_report`, keys kept. The core has one rest solve for the current
+  `steady_state_method` values; the legacy v0.7.x `newton` stays roadrunner (old runs only).
 - **Test.** `tests/test_steady_state_{report,v57,v65,phospho,export}.py` under both backends; rest states 1e-6.
 - **Risk.** Accept / reject rule near zero eigenvalues and above 1000 states differs (core gate B2-4 is `not run`:
   `GATES.md`); parameter draws near the boundary may flip. **Unchanged.** Tolerance, rule names, message text.
@@ -243,25 +250,41 @@ The diff sketches are sketches: not compiled.
 - **Risk.** Users without the wheel (macOS, unreleased package) silently-but-logged use the old stack.
   **Unchanged.** Old run folders rebuild with `sbmlsim`.
 
-## Gaps: call sites with no core equivalent yet
+## Gaps: what is genuinely missing
 
-| Call site | Today | Status |
+Reconciled with `docs/PHOSKINTIME_REPLACEMENT.md` (items B0-B9, S4, X, A, P) and `GATES.md` at `f259882`. Gate
+statuses are the recorded ones; none was rerun for this plan.
+
+| Call site | Item, gate (status) | Missing, and where it would go |
 |---|---|---|
-| `sim/simulate_sbml.py:206-240`, `model/network.py:771` | `y0` with initial assignments re-evaluated | core change (step 4) |
-| `sim/simulate_sbml.py:391` (`_newton_solve`, `steady_state_method="newton"`) | roadrunner NLEQ2 | keep roadrunner |
-| `exchange/petab.py:681-699` (`convert`), `:702` (`load_sbmlsim`'s v2) | PEtab v1 to v2 | core reads v1; no v2 writer |
-| `fit/fit_sbmlsim.py:280` (`run_optimization`), `fit/fit_scipy.py:110` (`_store_run`) | run files, resume, start designs | no core run-file writer; own random streams |
-| `fit/fit_sbmlsim.py` options | `differential_evolution`, `fit_timeout`, relative residuals | missing |
-| `uncertainty/profiles_sbmlsim.py:239` (`profile_likelihood`) | legacy adaptive walk, `plot_all` | only the restart walk (`Problem.profile`); keep or delete |
-| `fit/fit_pypesto.py` | AMICI adjoints | core adjoints do not cover events; keep |
-| `sim/sensitivity.py:87-234`, `analysis/temporal_sensitivity.py:107-112`, `exchange/experiments.py:184-187` | designs, `Formula` reducers, `SensitivityResult`, netCDF | designs and indices only (`gsa`); no result class or netCDF |
-| `exchange/experiments.py:95-152` | `Simulation.to_dict/from_dict` | missing |
-| `exchange/sbml_model.py`, `app/explorer.py:2011`, `sim/bands.py:283` (`write_distributions`) | SBML writing, validation, distrib | missing; keep libsbml / sbmlutils |
-| `app/explorer.py`, `app/extrapolation.py`, `app/panels.py`, `app/sbgn.py` | libsbml editing and reading | keep |
-| `app/panels.py`, `app/figure.py`, `sim/panels_bundle.py`, `sim/web.py` | sbmlsim-web, panels, browser engine | missing |
-| `exchange/sedml.py`, `exchange/combine.py`, `exchange/sbgn_rules.py` | SED-ML, OMEX, annotations | missing |
-| `analysis/posterior_ensemble.py:608-680` | `sbmlsim.report` | core `report_render` exists, not mapped here; later step |
-| `phoskintime/config/progress.py:35,148-149` | sbmlsim progress and events | core has progress/cancel callbacks only |
+| `sim/simulate_sbml.py:206-240`, `model/network.py:771`: `y0` as initial amounts, state initial assignments evaluated from them | B1 (pass; does not cover this) | a start mode in `crates/pkt-sim/src/solver/run.rs`, bound in `crates/pkt-capi/src/model.rs` (step 4) |
+| `exchange/petab.py:681-699` (`convert`, v1 to v2) | B5 / F2; no gate | a PEtab v2 writer (`crates/pkt-sbml/src/petab/`); v1 and v2 are both read. Only needed to drop sbmlsim |
+| `fit/fit_sbmlsim.py:280`, `fit/fit_scipy.py:110` (`_store_run`): run files, resume by run index | B5; G2 pass, G3 fail (one data set, rate) | run-file writer and reader (`python/phoskintime_core/runs.py`, planned in B5) |
+| `fit/fit_sbmlsim.py` options `differential_evolution`, `fit_timeout`, non-absolute `fit_residual` | B5; no gate | `crates/pkt-fit/src/fit.rs` |
+| `fit/fit_pypesto.py` under adjoints, models with events | issue #9; no B item | `crates/pkt-sim/src/grad/adjoint.rs` refuses events; forward sensitivities cover time events |
+| `exchange/experiments.py:95-152` (`Simulation.to_dict/from_dict`) | S4; no gate | `pkt-sbml::experiment` (not written) |
+| `exchange/experiments.py:184-187`, `sim/sensitivity.py:234-316`, `analysis/temporal_sensitivity.py`: `SensitivityResult`, netCDF, charts, `Formula` observables | B8 (pass: designs, indices, reductions) / S6-S8 | result class and netCDF in `python/phoskintime_core` (beside `gsa.py`) |
+| `exchange/sbml_model.py:196-560` (sbmlutils factory: units, annotations, notes, creators), `sim/bands.py:283` (distrib) | X1, X2; R-X1 **fail** (latest rerun: steady-state starts), writer at all levels not run | `crates/pkt-sbml/src/write.rs` writes core JSON only; units/annotations/distrib input and a Python binding are missing |
+| `app/explorer.py:2011-2025` (`validate_doc`) | X3 validator, **fail** (one recorded libSBML difference) | validator exists (`crates/pkt-sbml/src/validate/`); only a Python binding (`crates/pkt-capi`) |
+| `exchange/sedml.py`, `exchange/combine.py`, `exchange/uniprot.py` annotations | Part 3, E; no gate | `pkt-standards` (not written) |
+| `app/panels.py`, `app/figure.py`, `sim/panels_bundle.py`: panel declarations, bundle writer, front end | A1, A3; no gate (the engine is B9, **pass**) | `pkt-app` (not written), `web/` front end |
+| `phoskintime/config/progress.py:35,148-149`: reporters, event file | P1; callbacks pass under B3, B9 | `python/phoskintime_core/progress.py` (not written) |
+
+Not gaps (the core has them; only wiring or a gate is open):
+
+- **Steady state.** The core's own rest solve (pseudo-transient continuation, then Newton; `crates/pkt-sim/src/steady.rs`).
+  G1 steady_state_all passes (its reference used `simulation+newton`); B2 fails on B2-4 as first run, re-judged `not
+  run`. roadrunner's NLEQ2 (`steady_state_method = "newton"`) is only for rebuilding old runs.
+- **Scans, draws** (B3, pass); **sensitivities, design rows, bands** (B4, built, not run); **global sensitivity** (B8,
+  pass); **profiles** (B6, `Problem.profile`, no gate; the legacy adaptive walk is retired by B6, not ported).
+- **Laplace, MCMC density** (B7, pass; Laplace takes noise that depends on x, the sbmlsim surface refuses it).
+- **Start designs** (`CoreProblem.start_values`, the core's own random streams) and **robust losses** (gate R-B5
+  **fail**, 169 of 176 invented cases; no effect on PhosKinTime's likelihood and posterior fits).
+- **Reports** (R1, pass; `phoskintime_core.report`, `compile_pdf` runs an external Typst): for
+  `analysis/posterior_ensemble.py:608-680`, a later wiring step.
+- **Browser engine** (B9 and A2 wasm, pass) for `sim/web.py`; its Node runner replaces `run_node`.
+- **libsbml model editing** (`app/explorer.py`, `app/extrapolation.py`, `app/sbgn.py`): stays; the edited SBML is read by
+  `Model.from_sbml`.
 
 ## Owner decisions needed
 
