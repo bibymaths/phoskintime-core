@@ -140,6 +140,22 @@ waits for a `pass`; status now: `not run`.
   `Model.initial_state(t0, constants=...)` where `y0` is the data state).
 - **Test.** A `per_layer` system and a delay chain from `tests/`: initial state and trajectory, both backends.
 - **Risk.** Amount / concentration assignment order. **Unchanged.** `initial_condition_policy` meaning.
+- **Why this belongs in the core (evidence, 2026-12-29).**
+  - It is PhosKinTime's default start, not an edge case. `initial_condition_policy = per_layer` is the default
+    (`docs/Documentation/configuration.md:208`; CHANGELOG "N18 closed", owner decision 2026-12-21): a layer measured at
+    t0 starts at its measurement, every other layer at its pre-stimulus steady state at the current θ, written as
+    initial assignments.
+  - PhosKinTime realises it as SBML/roadrunner semantics: `setFloatingSpeciesInitAmounts(y0)` then `resetAll()`, so
+    initial assignments are evaluated from the given amounts at the current θ (`sim/simulate_sbml.py:206-233`,
+    `initial_state` `:235`). This is the SBML meaning of an initial assignment at t0, not a PhosKinTime extension.
+  - The core's `simulate(y0=...)` replaces those states' initial assignments with `y0`. With the core forced as the
+    default (integration step 1 trial, throwaway copy), about half the simulations fell back to roadrunner for this
+    reason, so the default can't move to the core (step 13) without it.
+  - No equation, objective, prior, bound or ordering changes: only the start state's definition is matched. The core
+    already has pieces of it: `initial_state(consts, t0)` and `rest_state_at` (`c7f70bd`, INTEGRATION.md "Initial state
+    under per_layer"); `rest_report` evaluates initial assignments that set constants from `y` (ACCEPTANCE B2).
+  - Verdict: implement it, reusing those pieces, and check it against libroadrunner's `init(...)`+`resetAll` on
+    invented fixtures. In progress (2026-12-29).
 
 ### 5. Steady state and rest report
 
