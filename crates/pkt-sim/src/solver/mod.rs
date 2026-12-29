@@ -84,6 +84,8 @@ pub struct SimOptions {
     /// How a steady-state start whose initial assignments set constants is settled (default: the fixed point
     /// iteration; see [`crate::steady::RestSettle`]).
     pub rest_settle: crate::steady::RestSettle,
+    /// What the start states `y0` of a simulation are ([`Compiled::simulate_changes_from`]); ignored without `y0`.
+    pub y0_mode: Y0Mode,
 }
 
 /// How the lanes of a batch share step control; see [`SimOptions::step_control`].
@@ -150,7 +152,35 @@ impl Default for SimOptions {
             preequilibration: None,
             step_control: StepControl::Shared,
             rest_settle: crate::steady::RestSettle::Newton,
+            y0_mode: Y0Mode::State,
         }
+    }
+}
+
+/// What a caller's start states `y0` are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Y0Mode {
+    /// The states at `t0`: they replace the initial values and the initial assignments of states; the other initial
+    /// assignments are evaluated again from them.
+    #[default]
+    State,
+    /// The initial values: `y0` stands where the model's initial values stand, and every initial assignment is then
+    /// evaluated as at the model's own start (in dependency order, together with the assignment rules they read),
+    /// at the call's constants. A state with its own initial assignment (a species, or a rate-rule variable) takes
+    /// the assignment's value, its entry of `y0` unused. A steady-state start of the model is not run.
+    Initial,
+}
+
+impl Y0Mode {
+    pub fn name(self) -> &'static str {
+        match self {
+            Y0Mode::State => "state",
+            Y0Mode::Initial => "initial",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Y0Mode> {
+        [Y0Mode::State, Y0Mode::Initial].into_iter().find(|m| m.name() == name)
     }
 }
 

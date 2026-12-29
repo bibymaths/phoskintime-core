@@ -26,7 +26,7 @@ const KRYLOV_FLOOR: f64 = 1e-2;
 use pkt_model::error::CoreError;
 use pkt_kernels::lanes;
 use crate::multistep::{MsOp, ShiftLu};
-use crate::solver::{Compiled, SimOptions, SimResult, Work, NO_TAN};
+use crate::solver::{Compiled, SimOptions, SimResult, Work, Y0Mode, NO_TAN};
 
 /// Outputs and their forward sensitivities for a batch of `W` lanes.
 pub struct Sensitivity<const W: usize> {
@@ -793,6 +793,9 @@ impl Compiled {
         o: &SimOptions,
         fwd: Option<Forward1>,
     ) -> Result<FlatJacobian, CoreError> {
+        if y0.is_some() && o.y0_mode != Y0Mode::State {
+            return Err(CoreError::unsupported("sensitivities from initial values (y0_mode initial)", "y0_mode"));
+        }
         let ch: Vec<(f64, Vec<(usize, [f64; W])>)> =
             changes.iter().map(|(t, l)| (*t, l.iter().map(|&(i, v)| (i, [v; W])).collect())).collect();
         let y0w: Option<Vec<[f64; W]>> = y0.map(|y| y.iter().map(|&v| [v; W]).collect());
