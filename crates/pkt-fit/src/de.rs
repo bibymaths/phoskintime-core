@@ -12,7 +12,11 @@
 //! [`fit_starts`](crate::fit::fit_starts), which gives start `k` the run `run + k`, returns the same bits for any
 //! number of threads. The start's `x0` is not used (held parameters keep their values from it).
 
+use crate::density::LANE_WIDTHS;
 use crate::rng::SplitMix;
+
+/// The lane width of `de_lanes = 0`.
+pub const AUTO_LANES: usize = 8;
 
 /// Settings of [`Optimizer::De`](crate::fit::Optimizer::De).
 #[derive(Debug, Clone, PartialEq)]
@@ -35,11 +39,14 @@ pub struct DeOptions {
     pub max_generations: u64,
     /// polish the best member with `ptrf`
     pub polish: bool,
+    /// members of a generation simulated together, one lane each with its own step control: one of
+    /// [`LANE_WIDTHS`], or 0 for the automatic choice ([`AUTO_LANES`]). Changes no result bit; 1 is one at a time.
+    pub lanes: usize,
 }
 
 impl Default for DeOptions {
     fn default() -> Self {
-        DeOptions { seed: 0, run: 0, popsize: 5, cr: 0.7, dither: (0.5, 1.0), tol: 0.01, atol: 0.0, max_generations: 1000, polish: true }
+        DeOptions { seed: 0, run: 0, popsize: 5, cr: 0.7, dither: (0.5, 1.0), tol: 0.01, atol: 0.0, max_generations: 1000, polish: true, lanes: 0 }
     }
 }
 
@@ -55,6 +62,9 @@ impl DeOptions {
         }
         if !(self.tol >= 0.0 && self.atol >= 0.0) {
             return Err(format!("de_tol and de_atol must be >= 0, got {} and {}", self.tol, self.atol));
+        }
+        if self.lanes != 0 && !LANE_WIDTHS.contains(&self.lanes) {
+            return Err(format!("de_lanes must be one of 1, 2, 4, 8 (or 0: automatic), not {}", self.lanes));
         }
         if self.popsize == 0 {
             return Err("de_popsize must be >= 1".into());

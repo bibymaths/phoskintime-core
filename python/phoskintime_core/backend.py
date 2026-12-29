@@ -1125,7 +1125,7 @@ class CoreProblem:
         its index, so the runs of a resumed fit are those of the whole one. ``options``: sbmlsim's arguments of the
         optimizer (``maxiter``, ``popsize``, ``tol``, ``atol``, ``mutation`` as ``(min, max)``, ``recombination``,
         ``polish`` of ``"least_squares"`` or False; ``updating``, ``strategy`` and ``init`` of their one value) and
-        the core's ``ftol``, ``xtol``, ``gtol``, ``max_nfev`` (of the polish) and ``max_seconds``. Returns the dict
+        the core's ``ftol``, ``xtol``, ``gtol``, ``max_nfev`` (of the polish), ``max_seconds`` and ``de_lanes``. Returns the dict
         of :meth:`fit`, each start with its ``run`` index, ``options["optimizer_kwargs"]`` what sbmlsim records; of
         runs which are not one block, without ``optima`` and ``unconverged_starts``."""
         if starts is not None:
@@ -1149,7 +1149,7 @@ class CoreProblem:
                  "recombination": "de_cr"}
         fixed = {"updating": "deferred", "strategy": "best1bin", "init": "latinhypercube"}
         for key, value in options.items():
-            if key in ("ftol", "xtol", "gtol", "max_nfev", "max_seconds"):
+            if key in ("ftol", "xtol", "gtol", "max_nfev", "max_seconds", "de_lanes"):
                 core[key] = value
                 continue
             if key == "optimizer" and value == "de":

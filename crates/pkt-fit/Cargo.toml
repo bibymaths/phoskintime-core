@@ -12,7 +12,7 @@ pkt-kernels = { path = "../pkt-kernels" }
 pkt-sim = { path = "../pkt-sim" }
 pkt-problem = { path = "../pkt-problem" }
 pkt-trf = { path = "../pkt-trf" }
-basin = { version = "4.2", default-features = false, features = ["faer"] }
+basin = { version = "4.2", default-features = false, features = ["faer", "serde"] }
 web-time = "1"
 # the start designs: the same bits on every platform (already in the tree)
 libm = "0.2"
