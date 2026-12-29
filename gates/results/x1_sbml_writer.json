@@ -271,5 +271,29 @@
    }
   },
   "note": "30 Test Suite cases are reference_failed: libroadrunner has no delay(). All 3410 failing exports are models with a steady_state start, which SBML cannot hold (the writer lists it as left out), and all 2610 passing exports have none; no export has events. runs/ now holds steady-start draws that the earlier 127-export set did not include."
+ },
+ "exports_premerge_check": {
+  "what": "the exports part on ae2613d (develop before event delays, priorities and delay()), on one snapshot of the core exports under runs/ that was also written by develop 49065eb",
+  "commands": [
+   "PKT_SBML_EXPORTS=<snapshot> PKT_SBML_WRITE_DIR=<out> cargo test -p pkt-sbml --release --test write -- --ignored exported_models_round_trip",
+   ".ref-env-074/bin/python -I gates/x1_sbml_writer.py <out> --out <results> --jobs 32"
+  ],
+  "written_files": "6084 of 6084 byte-identical between ae2613d and 49065eb, same names and sources",
+  "N_trajectories_at_ae2613d": {
+   "files": 6084,
+   "files_with_libsbml_errors": 0,
+   "n": {
+    "fail": 3410,
+    "pass": 2610,
+    "no_source": 64
+   }
+  },
+  "by_start": {
+   "fail": "3410 of 3410 have steady_state in the core model",
+   "pass": "0 of 2610 have it"
+  },
+  "same_verdict_per_export": "6022 distinct sources, 0 differ from the 2026-12-29 run with delays and priorities",
+  "compared": "libroadrunner on the written file, which starts from the core model's initial values (for these: PhosKinTime's data-built guess; the writer leaves steady_state out and lists it), against libroadrunner on the exporter's model.xml, whose initial amounts are PhosKinTime's rest state at theta: two different start states. The 64 no_source have no model.core.json/model.xml pair.",
+  "verdict": "unchanged (fail)"
  }
 }
