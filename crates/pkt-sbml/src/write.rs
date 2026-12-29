@@ -86,13 +86,13 @@ pub fn to_sbml(model: &Model) -> Result<Written, Error> {
 /// assignment to a constant, a written form that does not validate ([`Error::NotValid`]), or any document whose written form reads back differently in a field SBML holds (for example `+` of one
 /// argument, a zero or repeated stoichiometry entry, an unknown symbol).
 pub fn to_sbml_document(doc: &J) -> Result<Written, Error> {
-    write_at(doc, DEFAULT)
+    write_at(doc, DEFAULT, None)
 }
 
 /// The document at `target`. If it breaks only unit rules, it is written again with the leading rule-only states as
 /// parameters (see the module); the first refusal stands if that does not validate either.
-fn write_at(doc: &J, target: (u8, u8)) -> Result<Written, Error> {
-    let steady = crate::steady::split(doc)?;
+fn write_at(doc: &J, target: (u8, u8), rest: Option<&[f64]>) -> Result<Written, Error> {
+    let steady = crate::steady::split(doc, rest)?;
     let (body, annotation) = steady.as_ref().map_or((doc, ""), |(body, a)| (body, a.as_str()));
     let attempt = |rule_parameters: bool| -> Result<Written, Error> {
         let mut writer = Writer::new(body, target)?;
@@ -125,11 +125,26 @@ pub const TARGETS: [(u8, u8); 9] = [(1, 1), (1, 2), (2, 1), (2, 2), (2, 3), (2, 
 /// As [`to_sbml_document`]; [`Error::Unsupported`] naming what the target cannot express; a level and version
 /// that does not exist.
 pub fn to_sbml_level(doc: &J, level: u8, version: u8) -> Result<Written, Error> {
+    level_at(doc, level, version, None)
+}
+
+/// [`to_sbml_level`] for a model with a `steady_state` start: `rest` is its rest state, one value per state in the
+/// order of the model's states (`pktcore::rest_state` of the `phoskintime-core` crate computes it). This crate computes none, so
+/// [`to_sbml_document`] and [`to_sbml_level`] refuse such a model. `rest` is not used for any other model.
+///
+/// # Errors
+///
+/// As [`to_sbml_level`]; a `rest` that is not one finite value per state.
+pub fn to_sbml_at_rest(doc: &J, level: u8, version: u8, rest: &[f64]) -> Result<Written, Error> {
+    level_at(doc, level, version, Some(rest))
+}
+
+pub(crate) fn level_at(doc: &J, level: u8, version: u8, rest: Option<&[f64]>) -> Result<Written, Error> {
     let target = (level, version);
     if !TARGETS.contains(&target) {
         return Err(unsupported(&format!("SBML level {level} version {version}"), ""));
     }
-    write_at(doc, target)
+    write_at(doc, target, rest)
 }
 
 /// The written text, if it reads back as `doc` in every field SBML holds. `any_order`: assignment rules and a

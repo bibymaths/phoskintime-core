@@ -15,6 +15,7 @@ PhosKinTime (which depends on libsbml) is installed.
 from __future__ import annotations
 
 import hashlib
+import json
 from pathlib import Path
 from typing import Any
 
@@ -511,8 +512,55 @@ def from_sbml(sbml: str | Path, *, extras: dict | None = None) -> dict:
                 model["breakpoints"] = sorted(set(model["breakpoints"]) | {float(t) for t in v})
             else:
                 model[k] = v
+    restore_steady(model, m)
     validate(model)
     return model
+
+
+#: the namespace of the steady-state start's annotation (docs/SBML_STEADY_STATE.md)
+STEADY_NAMESPACE = "urn:phoskintime-core:steady-state:1"
+
+
+def restore_steady(model: dict, m) -> None:
+    """Restore the ``steady_state`` start recorded in the annotation of the libSBML model ``m``, as the Rust reader
+    does: the states' ``initial`` values become the recorded guesses, the initial assignments that set states go back
+    to their places. Without the annotation nothing changes."""
+    ann = m.getAnnotation()
+    children = [] if ann is None else [ann.getChild(i) for i in range(ann.getNumChildren())]
+    start = next((c for c in children if c.getName() == "steadyState" and c.getURI() == STEADY_NAMESPACE), None)
+    if start is None:
+        return
+
+    def bad(why: str):
+        return ValueError(f"steady-state annotation: {why}")
+
+    def attribute(node, key: str) -> str:
+        if not node.hasAttr(key):
+            raise bad(f"no attribute '{key}'")
+        return node.getAttrValue(key)
+
+    spec = {"t_hold": float(attribute(start, "tHold")), "tol": float(attribute(start, "tol"))}
+    guesses: dict[str, float | None] = {}
+    assignments = []
+    for i in range(start.getNumChildren()):
+        c = start.getChild(i)
+        if c.isText():
+            continue
+        if c.getName() == "guess":
+            guesses[attribute(c, "symbol")] = float(c.getAttrValue("value")) if c.hasAttr("value") else None
+        elif c.getName() == "initialAssignment":
+            entry = {"target": attribute(c, "symbol"), "math": json.loads(attribute(c, "math"))}
+            assignments.append((int(attribute(c, "index")), entry))
+        else:
+            raise bad(f"unknown element <{c.getName()}>")
+    for s in model["states"]:
+        if s["id"] in guesses:
+            s["initial"] = guesses.pop(s["id"])
+    if guesses:
+        raise bad(f"'{next(iter(guesses))}' is no state")
+    for index, entry in sorted(assignments, key=lambda a: a[0]):
+        model["initial_assignments"].insert(min(index, len(model["initial_assignments"])), entry)
+    model["steady_state"] = spec
 
 
 # --------------------------------------------------------------------------------------------------------------

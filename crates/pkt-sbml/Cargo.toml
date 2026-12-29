@@ -9,11 +9,11 @@ include = ["src/**", "tests/**", "data/**", "Cargo.toml"]
 
 [dependencies]
 pkt-model = { path = "../pkt-model" }
-# the rest state of a steady-state start, which the writer puts into the initial values
-pkt-sim = { path = "../pkt-sim" }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 roxmltree = "0.21"
 
 [dev-dependencies]
 pkt-problem = { path = "../pkt-problem" }
 pkt-sim = { path = "../pkt-sim" }
+# tests: the rest state the writer is given
+phoskintime-core = { path = "../core" }
