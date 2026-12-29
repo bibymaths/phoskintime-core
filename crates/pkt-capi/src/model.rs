@@ -267,7 +267,7 @@ fn run_lanes<const W: usize>(c: &Compiled, job: &Job, first: usize, n: usize) ->
         (0..c.const_ids.len()).map(|i| std::array::from_fn(|q| job.constants[set(q)][i])).collect();
     let y0: Option<Vec<[f64; W]>> =
         job.y0.as_ref().map(|y| (0..c.n_states()).map(|i| std::array::from_fn(|q| y[set(q)][i])).collect());
-    let changes: Vec<(f64, Vec<(usize, [f64; W])>)> =
+    let changes: LaneChanges<W> =
         job.changes.iter().map(|(t, l)| (*t, l.iter().map(|&(i, v)| (i, [v; W])).collect())).collect();
     let alone = job.o.step_control == StepControl::PerLane;
     match c.simulate_changes_from::<W>(Some(&consts), &changes, y0.as_deref(), job.times, &job.reg, &job.o) {

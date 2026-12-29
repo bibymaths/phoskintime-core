@@ -272,7 +272,7 @@ Value bools(nb::handle o) {
 }
 
 // the jobs of `run_scenarios`
-Value jobs(nb::handle o) {
+Value jobs(nb::handle o, std::vector<nb::object> &keep) {
     static const char *keys[] = {"model", "constants", "changes", "times", "selections", "y0", "t0"};
     Value out = owned(pkt_value_list());
     size_t k = 0;
@@ -296,6 +296,7 @@ Value jobs(nb::handle o) {
         nb::object model = get("model");
         if (model.is_none()) raise(PyExc_TypeError, at + " has no model");
         if (!nb::isinstance<Model>(model)) raise(PyExc_TypeError, at + ": model is not a phoskintime_core.Model");
+        keep.push_back(model);  // the jobs may come from a generator
         set(j, "model", owned(pkt_value_model(model_handle(model))));
         nb::object times = get("times");
         if (times.is_none()) raise(PyExc_TypeError, at + " has no times");
@@ -310,7 +311,7 @@ Value jobs(nb::handle o) {
     return out;
 }
 
-Value convert(const std::string &type, nb::handle o) {
+Value convert(const std::string &type, nb::handle o, Control &control) {
     if (type == "f64") return owned(pkt_value_float(as_f64(o)));
     if (type == "u64") return owned(pkt_value_uint(as_u64(o)));
     if (type == "bool") return owned(pkt_value_bool(as_bool(o)));
@@ -325,7 +326,7 @@ Value convert(const std::string &type, nb::handle o) {
     if (type == "sample_changes") return sample_changes(o);
     if (type == "sets") return constant_sets(o);
     if (type == "design") return design_rows(o);
-    if (type == "jobs") return jobs(o);
+    if (type == "jobs") return jobs(o, control.keep);
     raise(PyExc_SystemError, "unknown argument type " + type);
 }
 
@@ -494,7 +495,7 @@ Value bind(const Signature &sig, const nb::tuple &args, const nb::dict &kwargs, 
             continue;
         }
         if (p.optional && values[i].is_none()) continue;
-        set(out, p.name, convert(p.type, values[i]));
+        set(out, p.name, convert(p.type, values[i], control));
     }
     return out;
 }

@@ -39,6 +39,7 @@ struct Control {
     nb::object progress = nb::none(), cancel = nb::none();
     std::mutex lock;
     std::exception_ptr error;  // the first exception of a callable
+    std::vector<nb::object> keep;  // objects whose handles the arguments borrow, alive until the call ends
 
     bool empty() const { return progress.is_none() && cancel.is_none(); }
     // a TypeError for a callable which is given and not callable

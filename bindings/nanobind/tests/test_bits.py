@@ -203,6 +203,14 @@ def test_functions(name):
     same(call, raises=raises)
 
 
+def test_run_scenarios_from_a_generator():
+    """The models of jobs made on the fly stay alive for the call."""
+    def made(m):
+        return ({"model": m.Model.from_json(MODEL), "times": T} for _ in range(20))
+
+    same(lambda m: m.run_scenarios(made(m), threads=4))
+
+
 def test_gsa_estimators():
     def estimators(m):
         x = m.gsa_saltelli(2, 16, 1, False, 0, None)

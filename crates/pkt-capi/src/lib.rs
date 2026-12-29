@@ -17,9 +17,10 @@ mod sens;
 mod value;
 
 pub use control::PktControl;
-pub use model::PktModel;
-pub use problem::PktProblem;
-pub use value::{PktKind, PktValue};
+// the C functions of the parts, for Rust callers (tests/abi.rs)
+pub use model::{PktModel, pkt_model_free, pkt_model_from_json, pkt_model_from_sbml};
+pub use problem::{PktProblem, pkt_problem_free, pkt_problem_from_file, pkt_problem_from_json, pkt_problem_from_petab};
+pub use value::{PktKind, PktValue, pkt_value_array, pkt_value_bool, pkt_value_dict, pkt_value_f64, pkt_value_float, pkt_value_free, pkt_value_get_float, pkt_value_get_int, pkt_value_get_str, pkt_value_int, pkt_value_item, pkt_value_key, pkt_value_kind, pkt_value_len, pkt_value_list, pkt_value_model, pkt_value_none, pkt_value_push, pkt_value_set, pkt_value_str, pkt_value_tuple, pkt_value_uint};
 
 use pktcore::CoreError;
 use std::cell::RefCell;

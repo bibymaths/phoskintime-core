@@ -138,10 +138,6 @@ impl<'a> Args<'a> {
             .map_or(&NONE.0, |(_, v)| v)
     }
 
-    pub fn is_none(&self, name: &str) -> bool {
-        matches!(self.get(name), Value::None)
-    }
-
     pub fn opt<T>(&self, name: &str, f: impl FnOnce(&'a Value) -> Option<T>) -> Result<Option<T>, Failure> {
         match self.get(name) {
             Value::None => Ok(None),
