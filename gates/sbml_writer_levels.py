@@ -64,7 +64,8 @@ def core_run(runner: str, core: dict, names: list[str], grid, work: Path, tag: s
         return None
     if "compile_error" in out or not out["results"][0]["ok"]:
         return None
-    return np.array([[np.nan if v is None else v for v in row] for row in out["results"][0]["values"]])
+    # null is NaN; "INF" and "-INF" are infinities
+    return np.array([[np.nan if v is None else float(v) for v in row] for row in out["results"][0]["values"]])
 
 
 def judge(w, ref) -> tuple[bool, float]:

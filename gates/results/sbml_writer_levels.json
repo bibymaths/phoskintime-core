@@ -6,7 +6,7 @@
  },
  "summary": {
   "l1v1": {
-   "models": 820,
+   "models": 1021,
    "written": 419,
    "with_libsbml_errors": 0,
    "N": {
@@ -19,20 +19,21 @@
     ]
    },
    "refused_by_feature": {
-    "events in SBML Level 1 Version 1": 125,
-    "initial assignments in SBML Level 1 Version 1": 105,
-    "a model without compartment, species and reaction in SBML Level 1 Version 1": 66,
+    "events in SBML Level 1 Version 1": 306,
+    "initial assignments in SBML Level 1 Version 1": 110,
+    "a model without compartment, species and reaction in SBML Level 1 Version 1": 74,
     "a reaction that changes no species in SBML Level 1 Version 1": 46,
     "the model time in a Level 1 formula": 29,
     "'piecewise' in a Level 1 formula": 18,
+    "variables changed only by events in SBML Level 1 Version 1": 5,
     "an initial concentration that no initialAmount gives exactly in SBML Level 1 Version 1": 5,
+    "'delay' in a Level 1 formula": 5,
     "a nested or one-argument '*' in a Level 1 formula": 3,
-    "variables changed only by events in SBML Level 1 Version 1": 3,
     "'max' in a Level 1 formula": 1
    }
   },
   "l1v2": {
-   "models": 820,
+   "models": 1021,
    "written": 460,
    "with_libsbml_errors": 0,
    "N": {
@@ -45,174 +46,164 @@
     ]
    },
    "refused_by_feature": {
-    "events in SBML Level 1 Version 2": 125,
-    "initial assignments in SBML Level 1 Version 2": 105,
+    "events in SBML Level 1 Version 2": 306,
+    "initial assignments in SBML Level 1 Version 2": 110,
     "a reaction that changes no species in SBML Level 1 Version 2": 46,
-    "the model time in a Level 1 formula": 33,
-    "a model without a compartment in SBML Level 1 Version 2": 21,
+    "the model time in a Level 1 formula": 35,
+    "a model without a compartment in SBML Level 1 Version 2": 26,
     "'piecewise' in a Level 1 formula": 18,
+    "'delay' in a Level 1 formula": 6,
+    "variables changed only by events in SBML Level 1 Version 2": 5,
     "an initial concentration that no initialAmount gives exactly in SBML Level 1 Version 2": 5,
     "a nested or one-argument '*' in a Level 1 formula": 3,
-    "variables changed only by events in SBML Level 1 Version 2": 3,
     "'max' in a Level 1 formula": 1
    }
   },
   "l2v1": {
-   "models": 820,
-   "written": 644,
+   "models": 1021,
+   "written": 776,
    "with_libsbml_errors": 0,
    "N": {
-    "pass_core": 547,
-    "pass_source": 97
+    "pass_core": 758,
+    "reference_failed": 18
    },
    "worst_fraction_of_limit": {
     "pass_core": [
-     0.00010410948344166337,
-     "01013"
-    ],
-    "pass_source": [
-     2.530000784193544e-06,
-     "00689"
+     0.0006292844688270262,
+     "00684"
     ]
    },
    "refused_by_feature": {
-    "initial assignments in SBML Level 2 Version 1": 148,
+    "initial assignments in SBML Level 2 Version 1": 161,
+    "an event's priority in SBML Level 2 Version 1": 32,
+    "an event trigger that may fire at the start in SBML Level 2 Version 1": 15,
     "a reaction that changes no species in SBML Level 2 Version 1": 13,
-    "an event trigger that may fire at the start in SBML Level 2 Version 1": 10,
+    "event values from the time of execution in SBML Level 2 Version 1": 13,
+    "a non-persistent event trigger in SBML Level 2 Version 1": 7,
     "MathML <max> (Level 3 Version 2)": 2,
-    "a non-persistent event trigger in SBML Level 2 Version 1": 1,
     "an event without assignments in SBML Level 2 Version 1": 1,
     "MathML <min> (Level 3 Version 2)": 1
    }
   },
   "l2v2": {
-   "models": 820,
-   "written": 740,
+   "models": 1021,
+   "written": 880,
    "with_libsbml_errors": 0,
    "N": {
-    "pass_core": 634,
-    "pass_source": 106
+    "pass_core": 857,
+    "reference_failed": 23
    },
    "worst_fraction_of_limit": {
     "pass_core": [
-     0.00010410948344166337,
-     "01013"
-    ],
-    "pass_source": [
-     2.530000784193544e-06,
-     "00689"
+     0.0006292844688270262,
+     "00684"
     ]
    },
    "refused_by_feature": {
     "a reaction that changes no species in SBML Level 2 Version 2": 46,
+    "an event's priority in SBML Level 2 Version 2": 33,
+    "an event trigger that may fire at the start in SBML Level 2 Version 2": 20,
     "Boolean and numeric values mixed in SBML Level 2 Version 2": 15,
-    "an event trigger that may fire at the start in SBML Level 2 Version 2": 12,
+    "event values from the time of execution in SBML Level 2 Version 2": 13,
+    "a non-persistent event trigger in SBML Level 2 Version 2": 8,
     "MathML <max> (Level 3 Version 2)": 3,
     "MathML <min> (Level 3 Version 2)": 2,
-    "a non-persistent event trigger in SBML Level 2 Version 2": 1,
     "an event without assignments in SBML Level 2 Version 2": 1
    }
   },
   "l2v3": {
-   "models": 820,
-   "written": 740,
+   "models": 1021,
+   "written": 880,
    "with_libsbml_errors": 0,
    "N": {
-    "pass_core": 634,
-    "pass_source": 106
+    "pass_core": 857,
+    "reference_failed": 23
    },
    "worst_fraction_of_limit": {
     "pass_core": [
-     0.00010410948344166337,
-     "01013"
-    ],
-    "pass_source": [
-     2.530000784193544e-06,
-     "00689"
+     0.0006292844688270262,
+     "00684"
     ]
    },
    "refused_by_feature": {
     "a reaction that changes no species in SBML Level 2 Version 3": 46,
+    "an event's priority in SBML Level 2 Version 3": 33,
+    "an event trigger that may fire at the start in SBML Level 2 Version 3": 20,
     "Boolean and numeric values mixed in SBML Level 2 Version 3": 15,
-    "an event trigger that may fire at the start in SBML Level 2 Version 3": 12,
+    "event values from the time of execution in SBML Level 2 Version 3": 13,
+    "a non-persistent event trigger in SBML Level 2 Version 3": 8,
     "MathML <max> (Level 3 Version 2)": 3,
     "MathML <min> (Level 3 Version 2)": 2,
-    "a non-persistent event trigger in SBML Level 2 Version 3": 1,
     "an event without assignments in SBML Level 2 Version 3": 1
    }
   },
   "l2v4": {
-   "models": 820,
-   "written": 740,
+   "models": 1021,
+   "written": 893,
    "with_libsbml_errors": 0,
    "N": {
-    "pass_core": 634,
-    "pass_source": 106
+    "pass_core": 869,
+    "reference_failed": 24
    },
    "worst_fraction_of_limit": {
     "pass_core": [
-     0.00010410948344166337,
-     "01013"
-    ],
-    "pass_source": [
-     2.530000784193544e-06,
-     "00689"
+     0.0006292844688270262,
+     "00684"
     ]
    },
    "refused_by_feature": {
     "a reaction that changes no species in SBML Level 2 Version 4": 46,
+    "an event's priority in SBML Level 2 Version 4": 33,
+    "an event trigger that may fire at the start in SBML Level 2 Version 4": 20,
     "Boolean and numeric values mixed in SBML Level 2 Version 4": 15,
-    "an event trigger that may fire at the start in SBML Level 2 Version 4": 12,
+    "a non-persistent event trigger in SBML Level 2 Version 4": 8,
     "MathML <max> (Level 3 Version 2)": 3,
     "MathML <min> (Level 3 Version 2)": 2,
-    "a non-persistent event trigger in SBML Level 2 Version 4": 1,
     "an event without assignments in SBML Level 2 Version 4": 1
    }
   },
   "l2v5": {
-   "models": 820,
-   "written": 740,
+   "models": 1021,
+   "written": 893,
    "with_libsbml_errors": 0,
    "N": {
-    "pass_core": 634,
-    "pass_source": 106
+    "pass_core": 869,
+    "reference_failed": 24
    },
    "worst_fraction_of_limit": {
     "pass_core": [
-     0.00010410948344166337,
-     "01013"
-    ],
-    "pass_source": [
-     2.530000784193544e-06,
-     "00689"
+     0.0006292844688270262,
+     "00684"
     ]
    },
    "refused_by_feature": {
     "a reaction that changes no species in SBML Level 2 Version 5": 46,
+    "an event's priority in SBML Level 2 Version 5": 33,
+    "an event trigger that may fire at the start in SBML Level 2 Version 5": 20,
     "Boolean and numeric values mixed in SBML Level 2 Version 5": 15,
-    "an event trigger that may fire at the start in SBML Level 2 Version 5": 12,
+    "a non-persistent event trigger in SBML Level 2 Version 5": 8,
     "MathML <max> (Level 3 Version 2)": 3,
     "MathML <min> (Level 3 Version 2)": 2,
-    "a non-persistent event trigger in SBML Level 2 Version 5": 1,
     "an event without assignments in SBML Level 2 Version 5": 1
    }
   },
   "l3v1": {
-   "models": 820,
-   "written": 754,
+   "models": 1021,
+   "written": 955,
    "with_libsbml_errors": 0,
    "N": {
-    "pass_core": 636,
-    "pass_source": 118
+    "pass_core": 924,
+    "reference_failed": 30,
+    "pass_source": 1
    },
    "worst_fraction_of_limit": {
     "pass_core": [
-     0.00010410948344166337,
-     "01013"
+     0.0006292844688270262,
+     "00684"
     ],
     "pass_source": [
-     2.530000784193544e-06,
-     "00689"
+     6.252837977788734e-10,
+     "00966"
     ]
    },
    "refused_by_feature": {
@@ -223,17 +214,18 @@
    }
   },
   "l3v2": {
-   "models": 820,
-   "written": 820,
+   "models": 1021,
+   "written": 1021,
    "with_libsbml_errors": 0,
    "N": {
-    "pass_core": 700,
-    "pass_source": 120
+    "pass_core": 989,
+    "reference_failed": 30,
+    "pass_source": 2
    },
    "worst_fraction_of_limit": {
     "pass_core": [
-     0.00010410948344166337,
-     "01013"
+     0.0006292844688270262,
+     "00684"
     ],
     "pass_source": [
      5.7526237542835114e-06,
@@ -243,5 +235,1038 @@
    "refused_by_feature": {}
   }
  },
- "not_passed": []
+ "not_passed": [
+  {
+   "model": "00937",
+   "target": "l2v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00939",
+   "target": "l2v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00981",
+   "target": "l2v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00982",
+   "target": "l2v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00984",
+   "target": "l2v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00985",
+   "target": "l2v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01318",
+   "target": "l2v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01319",
+   "target": "l2v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01320",
+   "target": "l2v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01411",
+   "target": "l2v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01412",
+   "target": "l2v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01413",
+   "target": "l2v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01414",
+   "target": "l2v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01415",
+   "target": "l2v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01518",
+   "target": "l2v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01523",
+   "target": "l2v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01537",
+   "target": "l2v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01538",
+   "target": "l2v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00937",
+   "target": "l2v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00938",
+   "target": "l2v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00939",
+   "target": "l2v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00940",
+   "target": "l2v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00941",
+   "target": "l2v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00942",
+   "target": "l2v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00943",
+   "target": "l2v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00981",
+   "target": "l2v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00982",
+   "target": "l2v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00984",
+   "target": "l2v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00985",
+   "target": "l2v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01318",
+   "target": "l2v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01319",
+   "target": "l2v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01320",
+   "target": "l2v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01411",
+   "target": "l2v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01412",
+   "target": "l2v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01413",
+   "target": "l2v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01414",
+   "target": "l2v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01415",
+   "target": "l2v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01518",
+   "target": "l2v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01523",
+   "target": "l2v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01537",
+   "target": "l2v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01538",
+   "target": "l2v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00937",
+   "target": "l2v3",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00938",
+   "target": "l2v3",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00939",
+   "target": "l2v3",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00940",
+   "target": "l2v3",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00941",
+   "target": "l2v3",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00942",
+   "target": "l2v3",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00943",
+   "target": "l2v3",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00981",
+   "target": "l2v3",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00982",
+   "target": "l2v3",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00984",
+   "target": "l2v3",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00985",
+   "target": "l2v3",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01318",
+   "target": "l2v3",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01319",
+   "target": "l2v3",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01320",
+   "target": "l2v3",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01411",
+   "target": "l2v3",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01412",
+   "target": "l2v3",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01413",
+   "target": "l2v3",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01414",
+   "target": "l2v3",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01415",
+   "target": "l2v3",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01518",
+   "target": "l2v3",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01523",
+   "target": "l2v3",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01537",
+   "target": "l2v3",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01538",
+   "target": "l2v3",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00937",
+   "target": "l2v4",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00938",
+   "target": "l2v4",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00939",
+   "target": "l2v4",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00940",
+   "target": "l2v4",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00941",
+   "target": "l2v4",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00942",
+   "target": "l2v4",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00943",
+   "target": "l2v4",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00981",
+   "target": "l2v4",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00982",
+   "target": "l2v4",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00984",
+   "target": "l2v4",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00985",
+   "target": "l2v4",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01318",
+   "target": "l2v4",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01319",
+   "target": "l2v4",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01320",
+   "target": "l2v4",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01411",
+   "target": "l2v4",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01412",
+   "target": "l2v4",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01413",
+   "target": "l2v4",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01414",
+   "target": "l2v4",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01415",
+   "target": "l2v4",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01518",
+   "target": "l2v4",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01523",
+   "target": "l2v4",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01524",
+   "target": "l2v4",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01537",
+   "target": "l2v4",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01538",
+   "target": "l2v4",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00937",
+   "target": "l2v5",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00938",
+   "target": "l2v5",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00939",
+   "target": "l2v5",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00940",
+   "target": "l2v5",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00941",
+   "target": "l2v5",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00942",
+   "target": "l2v5",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00943",
+   "target": "l2v5",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00981",
+   "target": "l2v5",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00982",
+   "target": "l2v5",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00984",
+   "target": "l2v5",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00985",
+   "target": "l2v5",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01318",
+   "target": "l2v5",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01319",
+   "target": "l2v5",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01320",
+   "target": "l2v5",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01411",
+   "target": "l2v5",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01412",
+   "target": "l2v5",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01413",
+   "target": "l2v5",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01414",
+   "target": "l2v5",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01415",
+   "target": "l2v5",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01518",
+   "target": "l2v5",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01523",
+   "target": "l2v5",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01524",
+   "target": "l2v5",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01537",
+   "target": "l2v5",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01538",
+   "target": "l2v5",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00937",
+   "target": "l3v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00938",
+   "target": "l3v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00939",
+   "target": "l3v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00940",
+   "target": "l3v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00941",
+   "target": "l3v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00942",
+   "target": "l3v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00943",
+   "target": "l3v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00981",
+   "target": "l3v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00982",
+   "target": "l3v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00984",
+   "target": "l3v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00985",
+   "target": "l3v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01318",
+   "target": "l3v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01319",
+   "target": "l3v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01320",
+   "target": "l3v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01411",
+   "target": "l3v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01412",
+   "target": "l3v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01413",
+   "target": "l3v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01414",
+   "target": "l3v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01415",
+   "target": "l3v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01518",
+   "target": "l3v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01519",
+   "target": "l3v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01520",
+   "target": "l3v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01521",
+   "target": "l3v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01522",
+   "target": "l3v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01523",
+   "target": "l3v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01524",
+   "target": "l3v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01537",
+   "target": "l3v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01538",
+   "target": "l3v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01592",
+   "target": "l3v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01593",
+   "target": "l3v1",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00937",
+   "target": "l3v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00938",
+   "target": "l3v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00939",
+   "target": "l3v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00940",
+   "target": "l3v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00941",
+   "target": "l3v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00942",
+   "target": "l3v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00943",
+   "target": "l3v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00981",
+   "target": "l3v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00982",
+   "target": "l3v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00984",
+   "target": "l3v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "00985",
+   "target": "l3v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01318",
+   "target": "l3v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01319",
+   "target": "l3v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01320",
+   "target": "l3v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01411",
+   "target": "l3v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01412",
+   "target": "l3v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01413",
+   "target": "l3v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01414",
+   "target": "l3v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01415",
+   "target": "l3v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01518",
+   "target": "l3v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01519",
+   "target": "l3v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01520",
+   "target": "l3v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01521",
+   "target": "l3v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01522",
+   "target": "l3v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01523",
+   "target": "l3v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01524",
+   "target": "l3v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01537",
+   "target": "l3v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01538",
+   "target": "l3v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01592",
+   "target": "l3v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  },
+  {
+   "model": "01593",
+   "target": "l3v2",
+   "n": "reference_failed",
+   "libsbml_error_ids": []
+  }
+ ]
 }
