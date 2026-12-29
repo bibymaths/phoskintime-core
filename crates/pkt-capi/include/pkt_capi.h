@@ -9,7 +9,8 @@
 #include <stdlib.h>
 
 /**
- * What a call did; the error classes are those of the core's `CoreError`.
+ * What a call did. The first five are those of the core's `CoreError`; the others are the Python exceptions the
+ * PyO3 bindings raised.
  */
 typedef enum PktStatus {
   PKT_OK = 0,
@@ -18,23 +19,82 @@ typedef enum PktStatus {
   PKT_SOLVE_FAILED = 3,
   PKT_INPUT = 4,
   PKT_PANIC = 5,
+  PKT_TYPE_ERROR = 6,
+  PKT_VALUE_ERROR = 7,
+  /**
+   * `cancel()` returned true
+   */
+  PKT_CANCELLED = 8,
+  /**
+   * a callback raised: the caller has the exception
+   */
+  PKT_CALLBACK = 9,
+  PKT_OS_ERROR = 10,
+  PKT_NOT_FOUND = 11,
+  PKT_PERMISSION = 12,
 } PktStatus;
 
 /**
- * A compiled model (opaque). Immutable after loading: calls on one handle may run on several threads.
+ * What a [`PktValue`] holds.
+ */
+typedef enum PktKind {
+  PKT_NONE = 0,
+  PKT_BOOL = 1,
+  PKT_INT = 2,
+  PKT_UINT = 3,
+  PKT_FLOAT = 4,
+  PKT_STR = 5,
+  PKT_LIST = 6,
+  PKT_TUPLE = 7,
+  PKT_DICT = 8,
+  /**
+   * an array of float64
+   */
+  PKT_F64 = 9,
+  /**
+   * an array of uint64
+   */
+  PKT_U64 = 10,
+  /**
+   * an array of booleans (one byte each, 0 or 1)
+   */
+  PKT_BOOLS = 11,
+  /**
+   * a borrowed model handle (arguments only)
+   */
+  PKT_MODEL = 12,
+} PktKind;
+
+/**
+ * A compiled model and the order of the states its arrays use.
  */
 typedef struct PktModel PktModel;
 
 /**
- * Simulation settings. A NaN tolerance, a null method and `max_steps = 0` keep the core's default.
+ * A loaded estimation problem (`phoskintime-core-problem/1`). Immutable after loading.
  */
-typedef struct PktSimOptions {
-  double t0;
-  double rtol;
-  double atol;
-  const char *method;
-  uintptr_t max_steps;
-} PktSimOptions;
+typedef struct PktProblem PktProblem;
+
+/**
+ * A value: an argument or a result (opaque to C).
+ */
+typedef struct Value Value;
+
+/**
+ * The opaque handle of the C header.
+ */
+typedef struct Value PktValue;
+
+/**
+ * The callbacks of a long call. `progress` returns 0, or non-zero when it raised; `cancel` returns 0 (go on), 1
+ * (cancel) or -1 (raised). Either pointer may be null. They are called from any thread, one call at a time per
+ * thread; the caller keeps the raised exception (`user`) and rethrows it on [`PktStatus::PKT_CALLBACK`].
+ */
+typedef struct PktControl {
+  int32_t (*progress)(void *user, uintptr_t done, uintptr_t total);
+  int32_t (*cancel)(void *user);
+  void *user;
+} PktControl;
 
 #ifdef __cplusplus
 extern "C" {
@@ -44,6 +104,42 @@ extern "C" {
  * The message of the last failed call of this thread; valid until the thread's next failed call.
  */
 const char *pkt_last_error(void);
+
+/**
+ * A method of a model (the Python method's name; properties too) with its keyword arguments.
+ *
+ * # Safety
+ * `model` is a live handle, `method` a C string, `args` null or a live dict, `control` null or valid, `out`
+ * writable.
+ */
+enum PktStatus pkt_model_call(const struct PktModel *model,
+                              const char *method,
+                              const PktValue *args,
+                              const struct PktControl *control,
+                              PktValue **out);
+
+/**
+ * A method of a problem (the Python method's name; properties too) with its keyword arguments.
+ *
+ * # Safety
+ * As `pkt_model_call`, with a live problem handle.
+ */
+enum PktStatus pkt_problem_call(const struct PktProblem *problem,
+                                const char *method,
+                                const PktValue *args,
+                                const struct PktControl *control,
+                                PktValue **out);
+
+/**
+ * A function of the module (`default_options`, `run_scenarios`, the `gsa_*`, ...).
+ *
+ * # Safety
+ * As `pkt_model_call`.
+ */
+enum PktStatus pkt_function_call(const char *name,
+                                 const PktValue *args,
+                                 const struct PktControl *control,
+                                 PktValue **out);
 
 /**
  * Compile a `phoskintime-core-model/1` document of `len` bytes (UTF-8). `*out` is the new handle, null on failure.
@@ -56,49 +152,180 @@ enum PktStatus pkt_model_from_json(const uint8_t *json,
                                    struct PktModel **out);
 
 /**
+ * The model of an SBML document (`Model.from_sbml`). `args`: `state_order` (None or ids), `breakpoints` (None or a
+ * 1-D array).
+ *
+ * # Safety
+ * `text` points to `len` bytes; `args` is a live dict; `out` is writable.
+ */
+enum PktStatus pkt_model_from_sbml(const uint8_t *text,
+                                   uintptr_t len,
+                                   const PktValue *args,
+                                   struct PktModel **out);
+
+/**
  * Free a model; null is allowed.
  *
  * # Safety
- * `model` is null or a handle of `pkt_model_from_json` not freed before, with no call on it running.
+ * `model` is null or a handle not freed before, with no call on it running.
  */
 void pkt_model_free(struct PktModel *model);
 
 /**
- * The number of states.
+ * Load a problem from its JSON text. `*out` is the new handle, null on failure.
  *
  * # Safety
- * `model` is a live handle.
+ * `json` points to `len` bytes; `out` is writable.
  */
-uintptr_t pkt_model_n_states(const struct PktModel *model);
+enum PktStatus pkt_problem_from_json(const uint8_t *json, uintptr_t len, struct PktProblem **out);
 
 /**
- * The id of state `i` (NUL-terminated, lives as long as the model); null when out of range.
+ * Load a problem from a JSON file (path of `len` bytes, the file system encoding's).
  *
  * # Safety
- * `model` is a live handle.
+ * As `pkt_problem_from_json`.
  */
-const char *pkt_model_state_id(const struct PktModel *model, uintptr_t i);
+enum PktStatus pkt_problem_from_file(const uint8_t *path, uintptr_t len, struct PktProblem **out);
 
 /**
- * Simulate one parameter set. `constant_ids[k] = constant_values[k]` override the model's constants;
- * `selections` null (with `n_selections = 0`) means the states in the model's order. `out` receives
- * `n_times * n_columns` values row-major, where `n_columns` is `n_selections` or the number of states; `out_len`
- * must be exactly that.
+ * Load a PEtab v1 problem (`problem.yaml` or its folder) with the native reader.
  *
  * # Safety
- * `model` is a live handle; every pointer is valid for its count; `options` is null (defaults, t0 = 0) or valid.
+ * As `pkt_problem_from_json`.
  */
-enum PktStatus pkt_model_simulate(const struct PktModel *model,
-                                  const double *times,
-                                  uintptr_t n_times,
-                                  const char *const *constant_ids,
-                                  const double *constant_values,
-                                  uintptr_t n_constants,
-                                  const char *const *selections,
-                                  uintptr_t n_selections,
-                                  const struct PktSimOptions *options,
-                                  double *out,
-                                  uintptr_t out_len);
+enum PktStatus pkt_problem_from_petab(const uint8_t *path, uintptr_t len, struct PktProblem **out);
+
+/**
+ * Free a problem; null is allowed.
+ *
+ * # Safety
+ * `problem` is null or a handle not freed before, with no call on it running.
+ */
+void pkt_problem_free(struct PktProblem *problem);
+
+PktValue *pkt_value_none(void);
+
+PktValue *pkt_value_bool(bool v);
+
+PktValue *pkt_value_int(int64_t v);
+
+PktValue *pkt_value_uint(uint64_t v);
+
+PktValue *pkt_value_float(double v);
+
+/**
+ * A string of `len` bytes of UTF-8 (other bytes are replaced).
+ *
+ * # Safety
+ * `p` points to `len` bytes, or `len` is 0.
+ */
+PktValue *pkt_value_str(const uint8_t *p, uintptr_t len);
+
+PktValue *pkt_value_list(void);
+
+PktValue *pkt_value_tuple(void);
+
+PktValue *pkt_value_dict(void);
+
+/**
+ * A float64 array of shape `shape[0..ndim]`, a copy of `data` (row-major).
+ *
+ * # Safety
+ * `shape` points to `ndim` sizes, `data` to their product of values.
+ */
+PktValue *pkt_value_f64(const double *data, uintptr_t ndim, const uintptr_t *shape);
+
+/**
+ * A model argument (borrowed: the model must outlive the call).
+ */
+PktValue *pkt_value_model(const struct PktModel *model);
+
+/**
+ * Append `item` to a list or tuple; `item` is consumed.
+ *
+ * # Safety
+ * `list` is a live list or tuple, `item` a live value not used after.
+ */
+void pkt_value_push(PktValue *list, PktValue *item);
+
+/**
+ * Set `dict[key] = item`; `key` and `item` are consumed.
+ *
+ * # Safety
+ * `dict` is a live dict, `key` and `item` live values not used after.
+ */
+void pkt_value_set(PktValue *dict, PktValue *key, PktValue *item);
+
+/**
+ * Free a value made by a `pkt_value_*` constructor or returned by a call; null is allowed.
+ *
+ * # Safety
+ * `v` is null or a live value not freed before.
+ */
+void pkt_value_free(PktValue *v);
+
+/**
+ * # Safety
+ * `v` is a live value (all the readers below).
+ */
+enum PktKind pkt_value_kind(const PktValue *v);
+
+/**
+ * The value of a bool, int or uint (as 64 bits).
+ *
+ * # Safety
+ * `v` is a live value.
+ */
+int64_t pkt_value_get_int(const PktValue *v);
+
+/**
+ * # Safety
+ * `v` is a live value.
+ */
+double pkt_value_get_float(const PktValue *v);
+
+/**
+ * The bytes of a string (not NUL-terminated) and their number.
+ *
+ * # Safety
+ * `v` is a live value, `len` is writable.
+ */
+const char *pkt_value_get_str(const PktValue *v, uintptr_t *len);
+
+/**
+ * The number of items of a list, tuple or dict.
+ *
+ * # Safety
+ * `v` is a live value.
+ */
+uintptr_t pkt_value_len(const PktValue *v);
+
+/**
+ * Item `i` of a list or tuple, or the value of entry `i` of a dict; borrowed from `v`.
+ *
+ * # Safety
+ * `v` is a live value.
+ */
+const PktValue *pkt_value_item(const PktValue *v, uintptr_t i);
+
+/**
+ * The key of entry `i` of a dict; borrowed from `v`.
+ *
+ * # Safety
+ * `v` is a live value.
+ */
+const PktValue *pkt_value_key(const PktValue *v, uintptr_t i);
+
+/**
+ * The data and shape of an array; the data is owned by `v`, writable, and not otherwise read by Rust.
+ *
+ * # Safety
+ * `v` is a live value; the out pointers are writable.
+ */
+enum PktStatus pkt_value_array(const PktValue *v,
+                               uint8_t **data,
+                               uintptr_t *ndim,
+                               const uintptr_t **shape);
 
 #ifdef __cplusplus
 }  // extern "C"

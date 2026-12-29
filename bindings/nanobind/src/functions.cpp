@@ -1,0 +1,50 @@
+// The module functions (crates/pkt-capi/src/misc.rs, gsa.rs, fit.rs, sens.rs, scan.rs).
+#include "module.hpp"
+
+namespace pkt {
+namespace {
+
+void define(nb::module_ &m, const char *name, const std::string &spec, const char *doc) {
+    const Signature *sig = signature(name, spec.c_str());
+    m.def(name, [sig](nb::args args, nb::kwargs kwargs) { return function(*sig, args, kwargs); }, doc);
+}
+
+}  // namespace
+
+void register_functions(nb::module_ &m) {
+    define(m, "default_options", "", "The fit defaults, which every keyword argument left out takes.");
+    define(m, "method_names", "", "The names of the integration methods.");
+    define(m, "optimizer_names", "", "The names of the fit optimizers.");
+    define(m, "jit_enabled", "", "Whether the native code of the JIT is used.");
+    define(m, "jit_available", "", "Whether the JIT is built in.");
+    define(m, "set_jit", "on:bool", "Switch the JIT on or off for the whole process.");
+    define(m, "libm_from_scale", "x:vec, scales:strs", "`x` on the scales `scales` to linear values with libm.");
+    define(m, "libm_to_scale", "values:vec, scales:strs", "Linear `values` to x on the scales `scales` with libm.");
+    define(m, "start_design",
+           "lower:vec, upper:vec, start:vec, log:bools, n:u64, *, sampling:str='loguniform_lhs', seed:u64=0",
+           "The start design of `Problem.start_values` on given bounds and start values.");
+    define(m, "delta_band", "y:vec, jac:rows, cov:rows, *, level:f64=0.9, log_state:bool=True",
+           "Method B's band of one curve: `(low, y, high)`.");
+    define(m, "percentile_band", "curves:rows, *, level:f64=0.9", "Method A's band: `(low, median, high)`.");
+    define(m, "run_scenarios",
+           "jobs:jobs, *, threads:u64=0, rtol:f64?, atol:f64?, method:str?, max_steps:u64?, progress:callback?, "
+           "cancel:callback?",
+           "Simulate every job of `jobs` alone: a list of dicts.");
+    define(m, "gsa_morris_sample", "d:u64, trajectories:u64, levels:u64, seed:u64, groups:usizes?", "");
+    define(m, "gsa_morris_select", "cube:rows, points:u64, k:u64", "");
+    define(m, "gsa_saltelli", "d:u64, n:u64, seed:u64?, second_order:bool, skip:u64, groups:usizes?", "");
+    define(m, "gsa_fast_sample", "d:u64, n:u64, m:u64, seed:u64, phases:vec?", "");
+    define(m, "gsa_lhs", "d:u64, n:u64, seed:u64", "");
+    define(m, "gsa_random", "d:u64, n:u64, seed:u64", "");
+    define(m, "gsa_sobol_indices",
+           "y:rows, d:u64, second_order:bool, conf_level:f64, count:u64, seed:u64, given:usizes?", "");
+    define(m, "gsa_morris_effects",
+           "cube:rows, y:rows, levels:u64, conf_level:f64, count:u64, seed:u64, given:usizes?, groups:usizes?", "");
+    define(m, "gsa_fast_indices", "y:rows, d:u64, m:u64, conf_level:f64, count:u64, seed:u64, given:usizes?", "");
+    define(m, "bif_continue", "model:str, request:str",
+           "Equilibrium continuation in one parameter, events per regime (`pkt_bif::api::continue_json`).");
+    define(m, "bif_hybrid", "model:str, request:str", "A hybrid cycle through events (`pkt_bif::api::hybrid_json`).");
+    define(m, "report_escape", "text:str, language:str", "Text escaped for LaTeX or Typst.");
+}
+
+}  // namespace pkt

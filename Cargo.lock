@@ -878,7 +878,12 @@ dependencies = [
 name = "pkt-capi"
 version = "0.1.0"
 dependencies = [
+ "libm",
  "phoskintime-core",
+ "pkt-bif",
+ "pkt-report",
+ "pkt-sbml",
+ "serde_json",
 ]
 
 [[package]]
