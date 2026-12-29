@@ -450,6 +450,11 @@ measurement of them. Tolerances of G1-G5 are unchanged; items reuse them.
 - 2026-12-29, R-X1, **owner decision** (DECISIONS_PENDING 35; written before the rerun): an SBML Test Suite case whose
   `testTags` (`<case>-model.m`) include `RandomEventExecution` (stochastic by the SBML specification) counts as
   **not run**, with the tag as the reason, never as pass. Nothing else changes.
+- 2026-12-29, R-X1, **owner decision** (DECISIONS_PENDING 36; written before the rerun): where libroadrunner refuses a
+  Test Suite case (the 28 `delay()` cases), the written SBML, read back and run in the core engine (`pktcore-run`,
+  KenCarp5, rtol 1e-12, atol 1e-16), is compared against the Test Suite's own expected results
+  (`<case>-results.csv`, listed variables) at the case's stated tolerances (`|core - expected| <= absolute + relative
+  |expected|`), as the reader gates do. A separate class, `suite_pass` / `suite_fail`; `suite_fail` fails the gate.
 - **A2 wasm engine, first increment** (`pkt-wasm`: load a core model, simulate):
   - N: Node results of the wasm build (simd128 f64x2 and scalar) equal the native core within G1's rule on the G1
     conformance cases and the G1 default-start draws; the two wasm builds agree bit for bit with each other where the
