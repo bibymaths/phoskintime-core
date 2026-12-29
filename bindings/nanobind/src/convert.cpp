@@ -1,6 +1,7 @@
 // Argument and result conversion. The array checks are those of crates/pkt-py/src/common.rs (`real_array`): nanobind's
 // implicit ndarray conversion would accept complex values as real ones.
 #include <cstring>
+#include <iterator>
 #include <map>
 
 #include "common.hpp"
@@ -32,6 +33,8 @@ void fail(PktStatus status) {
 }
 
 // ---- callbacks ----
+
+enum class Type { F64, U64, Bool, Str, Strs, Usizes, Bools, Vec, Rows, Map, Changes, SampleChanges, Sets, Design, Jobs, Callback };
 
 namespace {
 
@@ -91,6 +94,13 @@ std::string utf8(nb::handle text) {
 }
 
 namespace {
+
+Type type_of(const std::string &name) {
+    static const char *const names[] = {"f64", "u64", "bool", "str", "strs", "usizes", "bools", "vec", "rows", "map", "changes", "sample_changes", "sets", "design", "jobs", "callback"};
+    for (size_t i = 0; i < std::size(names); ++i)
+        if (name == names[i]) return static_cast<Type>(i);
+    raise(PyExc_SystemError, "unknown argument type " + name);
+}
 
 std::string py_type_name(nb::handle o) { return nb::cast<std::string>(o.type().attr("__name__")); }
 
@@ -156,13 +166,51 @@ bool holds_masked(nb::handle o, nb::handle masked, int depth) {
     return false;
 }
 
+// numpy's objects, looked up once (never released: they must not be after the interpreter)
+struct Numpy {
+    nb::object ndarray, masked, asarray, ascontiguousarray, float64, empty;
+
+    Numpy() {
+        nb::module_ np = nb::module_::import_("numpy");
+        ndarray = np.attr("ndarray");
+        masked = np.attr("ma").attr("MaskedArray");
+        asarray = np.attr("asarray");
+        ascontiguousarray = np.attr("ascontiguousarray");
+        float64 = np.attr("float64");
+        empty = np.attr("empty");
+    }
+
+    static const Numpy &get() {
+        static const Numpy *np = new Numpy();
+        return *np;
+    }
+};
+
+// a C-contiguous float64 array of `ndim` dimensions as a value, through the buffer protocol; null if `o` is not one
+Value from_buffer(nb::handle o, int ndim) {
+    Py_buffer b;
+    if (PyObject_GetBuffer(o.ptr(), &b, PyBUF_C_CONTIGUOUS | PyBUF_FORMAT) != 0) {
+        PyErr_Clear();
+        return owned(nullptr);
+    }
+    Value out = owned(nullptr);
+    if (b.ndim == ndim && b.format && std::strcmp(b.format, "d") == 0)
+        out = owned(pkt_value_f64(static_cast<const double *>(b.buf), static_cast<size_t>(b.ndim),
+                                  reinterpret_cast<const size_t *>(b.shape)));
+    PyBuffer_Release(&b);
+    return out;
+}
+
 // `numpy.asarray(obj)` when it is an `ndim`-dimensional array of real numbers, as a float64 value
 Value real_array(nb::handle obj, int ndim) {
-    nb::module_ np = nb::module_::import_("numpy");
-    if (holds_masked(obj, np.attr("ma").attr("MaskedArray"), ndim))
+    const Numpy &np = Numpy::get();
+    // the usual argument, a float64 ndarray itself (not a subclass, so not masked): its buffer as it is
+    if (obj.type().is(np.ndarray))
+        if (Value v = from_buffer(obj, ndim)) return v;
+    if (holds_masked(obj, np.masked, ndim))
         raise(PyExc_TypeError,
               "a masked array: the core does not take masks (pass a.filled(value) or the unmasked values)");
-    nb::object a = np.attr("asarray")(obj);
+    nb::object a = np.asarray(obj);
     nb::object dtype = a.attr("dtype");
     const std::string kind = nb::cast<std::string>(dtype.attr("kind"));
     if (kind == "c")
@@ -174,12 +222,9 @@ Value real_array(nb::handle obj, int ndim) {
     if (nd != ndim)
         raise(PyExc_TypeError, "a " + std::to_string(nd) + "-dimensional array, where a " + std::to_string(ndim) +
                                    "-dimensional one is expected");
-    nb::object c = np.attr("ascontiguousarray")(a, np.attr("float64"));
-    nb::object view = c.attr("__array_interface__");
-    const auto address = nb::cast<size_t>(view["data"][nb::int_(0)]);
-    std::vector<size_t> shape;
-    for (nb::handle s : nb::iter(view["shape"])) shape.push_back(nb::cast<size_t>(s));
-    return owned(pkt_value_f64(reinterpret_cast<const double *>(address), shape.size(), shape.data()));
+    Value v = from_buffer(np.ascontiguousarray(a, np.float64), ndim);
+    if (!v) raise(PyExc_SystemError, "a float64 array without a buffer");
+    return v;
 }
 
 void push(Value &list, Value item) { pkt_value_push(list.get(), item.release()); }
@@ -311,28 +356,62 @@ Value jobs(nb::handle o, std::vector<nb::object> &keep) {
     return out;
 }
 
-Value convert(const std::string &type, nb::handle o, Control &control) {
-    if (type == "f64") return owned(pkt_value_float(as_f64(o)));
-    if (type == "u64") return owned(pkt_value_uint(as_u64(o)));
-    if (type == "bool") return owned(pkt_value_bool(as_bool(o)));
-    if (type == "str") return str_value(as_string(o));
-    if (type == "strs") return strs(o);
-    if (type == "usizes") return usizes(o);
-    if (type == "bools") return bools(o);
-    if (type == "vec") return real_array(o, 1);
-    if (type == "rows") return real_array(o, 2);
-    if (type == "map") return mapping(o);
-    if (type == "changes") return changes(o);
-    if (type == "sample_changes") return sample_changes(o);
-    if (type == "sets") return constant_sets(o);
-    if (type == "design") return design_rows(o);
-    if (type == "jobs") return jobs(o, control.keep);
-    raise(PyExc_SystemError, "unknown argument type " + type);
+Value convert(Type type, nb::handle o, Control &control) {
+    switch (type) {
+        case Type::F64: return owned(pkt_value_float(as_f64(o)));
+        case Type::U64: return owned(pkt_value_uint(as_u64(o)));
+        case Type::Bool: return owned(pkt_value_bool(as_bool(o)));
+        case Type::Str: return str_value(as_string(o));
+        case Type::Strs: return strs(o);
+        case Type::Usizes: return usizes(o);
+        case Type::Bools: return bools(o);
+        case Type::Vec: return real_array(o, 1);
+        case Type::Rows: return real_array(o, 2);
+        case Type::Map: return mapping(o);
+        case Type::Changes: return changes(o);
+        case Type::SampleChanges: return sample_changes(o);
+        case Type::Sets: return constant_sets(o);
+        case Type::Design: return design_rows(o);
+        case Type::Jobs: return jobs(o, control.keep);
+        case Type::Callback: break;
+    }
+    raise(PyExc_SystemError, "an argument which is not a value");
 }
 
 // ---- results ----
 
-nb::object build(const PktValue *v, nb::handle owner) {
+// Arrays up to this size are copied into a new ndarray: cheaper than wrapping them, which makes a capsule and goes
+// through nanobind's ndarray export. Larger ones are wrapped without a copy.
+constexpr size_t COPY_LIMIT = 16 * 1024;
+
+struct Result {
+    PktValue *root;
+    nb::object owner;  // the capsule, made when the first array is wrapped; it then frees the tree
+
+    explicit Result(PktValue *r) : root(r) {}
+    ~Result() {
+        if (!owner.is_valid()) pkt_value_free(root);
+    }
+    nb::handle keep() {
+        if (!owner.is_valid())
+            owner = nb::capsule(root, [](void *p) noexcept { pkt_value_free(static_cast<PktValue *>(p)); });
+        return owner;
+    }
+};
+
+nb::object copied(const uint8_t *data, size_t ndim, const size_t *shape, size_t bytes) {
+    nb::object dims = nb::steal(PyTuple_New(static_cast<Py_ssize_t>(ndim)));
+    for (size_t i = 0; i < ndim; ++i)
+        PyTuple_SetItem(dims.ptr(), static_cast<Py_ssize_t>(i), PyLong_FromSize_t(shape[i]));
+    nb::object out = Numpy::get().empty(dims);
+    Py_buffer b;
+    if (PyObject_GetBuffer(out.ptr(), &b, PyBUF_C_CONTIGUOUS | PyBUF_WRITABLE) != 0) throw nb::python_error();
+    if (bytes) std::memcpy(b.buf, data, bytes);
+    PyBuffer_Release(&b);
+    return out;
+}
+
+nb::object build(const PktValue *v, Result &result) {
     switch (pkt_value_kind(v)) {
         case PKT_NONE: return nb::none();
         case PKT_BOOL: return nb::bool_(pkt_value_get_int(v) != 0);
@@ -348,14 +427,14 @@ nb::object build(const PktValue *v, nb::handle owner) {
         case PKT_LIST:
         case PKT_TUPLE: {
             nb::list out;
-            for (size_t i = 0; i < pkt_value_len(v); ++i) out.append(build(pkt_value_item(v, i), owner));
+            for (size_t i = 0; i < pkt_value_len(v); ++i) out.append(build(pkt_value_item(v, i), result));
             if (pkt_value_kind(v) == PKT_TUPLE) return nb::tuple(out);
             return out;
         }
         case PKT_DICT: {
             nb::dict out;
             for (size_t i = 0; i < pkt_value_len(v); ++i)
-                out[build(pkt_value_key(v, i), owner)] = build(pkt_value_item(v, i), owner);
+                out[build(pkt_value_key(v, i), result)] = build(pkt_value_item(v, i), result);
             return out;
         }
         case PKT_F64:
@@ -366,8 +445,13 @@ nb::object build(const PktValue *v, nb::handle owner) {
             const size_t *shape = nullptr;
             pkt_value_array(v, &data, &ndim, &shape);
             const auto kind = pkt_value_kind(v);
-            if (kind == PKT_F64)
-                return nb::cast(nb::ndarray<nb::numpy, double>(data, ndim, shape, owner), nb::rv_policy::reference);
+            if (kind == PKT_F64) {
+                size_t n = 1;
+                for (size_t i = 0; i < ndim; ++i) n *= shape[i];
+                if (n * sizeof(double) <= COPY_LIMIT) return copied(data, ndim, shape, n * sizeof(double));
+                return nb::cast(nb::ndarray<nb::numpy, double>(data, ndim, shape, result.keep()), nb::rv_policy::reference);
+            }
+            nb::handle owner = result.keep();
             if (kind == PKT_U64)
                 return nb::cast(nb::ndarray<nb::numpy, uint64_t>(data, ndim, shape, owner), nb::rv_policy::reference);
             return nb::cast(nb::ndarray<nb::numpy, bool>(data, ndim, shape, owner), nb::rv_policy::reference);
@@ -380,15 +464,15 @@ nb::object build(const PktValue *v, nb::handle owner) {
 }  // namespace
 
 nb::object to_python(Value value) {
-    PktValue *root = value.release();
-    nb::capsule owner(root, [](void *p) noexcept { pkt_value_free(static_cast<PktValue *>(p)); });
-    return build(root, owner);
+    Result result(value.release());
+    return build(result.root, result);
 }
 
 // ---- signatures ----
 
 struct Parameter {
-    std::string name, type;
+    std::string name;
+    Type type = Type::Callback;
     bool optional = false, keyword_only = false, required = true;
     nb::object fallback;  // the Python default
 };
@@ -438,9 +522,9 @@ const Signature *signature(const char *name, const char *spec) {
         Parameter p;
         const size_t colon = entry.find(':'), equals = entry.find('=');
         p.name = entry.substr(0, colon);
-        p.type = strip(entry.substr(colon + 1, equals == std::string::npos ? std::string::npos : equals - colon - 1));
-        if (!p.type.empty() && p.type.back() == '?') {
-            p.type.pop_back();
+        std::string type = strip(entry.substr(colon + 1, equals == std::string::npos ? std::string::npos : equals - colon - 1));
+        if (!type.empty() && type.back() == '?') {
+            type.pop_back();
             p.optional = true;
             p.required = false;
             p.fallback = nb::none();
@@ -449,6 +533,7 @@ const Signature *signature(const char *name, const char *spec) {
             p.required = false;
             p.fallback = nb::module_::import_("ast").attr("literal_eval")(entry.substr(equals + 1).c_str());
         }
+        p.type = type_of(type);
         p.keyword_only = keyword_only;
         if (!keyword_only) ++sig->positional;
         sig->parameters.push_back(std::move(p));
@@ -487,10 +572,11 @@ Value bind(const Signature &sig, const nb::tuple &args, const nb::dict &kwargs, 
     }
     for (size_t i = 0; i < n; ++i)
         if (!values[i].is_valid()) values[i] = sig.parameters[i].fallback;
+    if (n == 0) return owned(nullptr);
     Value out = owned(pkt_value_dict());
     for (size_t i = 0; i < n; ++i) {
         const Parameter &p = sig.parameters[i];
-        if (p.type == "callback") {
+        if (p.type == Type::Callback) {
             control.set(p.name.c_str(), values[i]);
             continue;
         }

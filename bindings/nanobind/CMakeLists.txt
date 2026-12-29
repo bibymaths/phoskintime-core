@@ -23,7 +23,8 @@ endif()
 find_program(CARGO cargo HINTS "$ENV{HOME}/.cargo/bin" REQUIRED)
 set(PKT_CAPI_LIB "${PKT_TARGET_DIR}/release/${CMAKE_STATIC_LIBRARY_PREFIX}pkt_capi${CMAKE_STATIC_LIBRARY_SUFFIX}")
 add_custom_target(pkt_capi_build
-  COMMAND "${CARGO}" build --release --locked -p pkt-capi --features jit --manifest-path "${PKT_ROOT}/Cargo.toml"
+  # only the static library: with the rlib of the tests, cargo would not do the release profile's LTO
+  COMMAND "${CARGO}" rustc --release --crate-type staticlib --locked -p pkt-capi --features jit --manifest-path "${PKT_ROOT}/Cargo.toml"
           --target-dir "${PKT_TARGET_DIR}"
   BYPRODUCTS "${PKT_CAPI_LIB}"
   USES_TERMINAL VERBATIM)
