@@ -367,6 +367,36 @@ the run (`crates/pkt-sim/src/solver/stevent.rs`); time-only triggers keep their 
 - **Judging**: the reader gate N and its rule are unchanged. A sample next to an event instant that differs from
   libroadrunner by the event's jump is a failure and is reported.
 
+## Event delays, priorities and `delay()` (2026-12-29, written before measuring)
+
+No tolerance of any earlier section changes.
+
+- **Event delay**: evaluated at trigger time; negative or NaN fails the run. A positive delay puts one pending
+  execution (per lane) at `t_trigger + d`, a stop of the integration; a zero delay runs at the trigger instant.
+  Values are those of trigger time or of execution time (`useValuesFromTriggerTime`). `persistent=false` drops a
+  pending execution when the trigger is seen false before it runs (sampled as state events are: a quarter, half,
+  three quarters and the end of every step). Each false-to-true transition makes its own execution. A pending time
+  within `1e-12 max(1, |t|)` of a stop runs at that stop.
+- **Priority**: among the executions of one instant the highest priority runs first, one at a time; after each,
+  triggers, persistence and priorities are evaluated again. Events without a priority rank below every event with
+  one and run among themselves in declaration order. **Ties**: SBML Level 3 asks for a random order among events of
+  equal priority. The Test Suite expects that: its `RandomEventExecution` cases are stochastic (each states its
+  own failure probability, about one in a million) and check only quantities that do not depend on the draw. The
+  core takes a pseudo-random choice from a fixed seed per run, so a run is reproducible bit for bit.
+- **`delay(x, d)`**: the value of `x` at `t - d`. Where `x` depends on time and constants only, it is the
+  expression evaluated at `t - d` (also before `t0`; Test Suite case 00937 expects this); where it depends on
+  states or event-set variables, the history before `t0` is its value at `t0`, and after it the dense output
+  (cubic Hermite of states and rates per accepted step). Steps never exceed a positive delay (method of steps);
+  `t0 + k d` and event and knot times `+ k d` (k <= 4) are stops. A `delay` inside the `x` or `d` of a delay is
+  refused; a negative delay fails the run.
+- **Scope**: Runge-Kutta methods. BDF, Radau5, LSODA, legacy SDIRK4, steady-state starts, pre-equilibration,
+  recording, sensitivities and gradients refuse such a model. Batches run lane by lane (as state events).
+- **Judging**: reader gate N and its rule are unchanged where libroadrunner runs the file. Where libroadrunner
+  refuses a file the core reads (it has no `delay()`), the file is judged against the Test Suite's own expected
+  results with the case settings' tolerances, `|core - expected| <= absolute + relative |expected|`, and counted
+  apart (`suite_pass` / `suite_fail`); such a failure is a gate failure.
+- **Wasm**: native and wasm results of the new cases are bit-equal (the A2 rule).
+
 ## R — replacement of the sbmlsim family and the rest of PhosKinTime (owner decision 2026-12-27)
 
 Scope and items: `docs/PHOSKINTIME_REPLACEMENT.md`. Written before any code of these items and before any
