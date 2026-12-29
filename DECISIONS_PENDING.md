@@ -111,6 +111,10 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
     pkt-cli compute it), so the SBML crate stays independent of the integrators. The Python reader also reads the
     steady-state annotation.
 
+34. (2026-12-29) **G2 goldens: passed by owner decision.** The measurement is unchanged and stays on record (77 pass,
+    2 fail, 0 refused, 36 outside scope; the 2 fails are `v0_7_1` and `pre_v29` sequential `rhs.json`, one Jacobian
+    entry each). GATES shows the row as pass by owner decision, with the measured result beside it.
+
 ## Provisional
 
 - 2026-12-28 `libm` (merge `8dffbd0`): `hypot` was also routed through `libm` and banned by the lint test,
