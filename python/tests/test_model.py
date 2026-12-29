@@ -243,15 +243,10 @@ def test_same_bits_as_the_rust_path(cli, tmp_path, name, doc, cases, lanes):
 
 @pytest.mark.parametrize("name", ["model_a", "model_b"])
 def test_from_sbml_is_the_exporters_model(name):
-    """The fixtures' expected files are the Python exporter's own output (libsbml)."""
+    """The fixtures' expected files are the Python exporter's own output (libsbml). model_a holds ``Infinity``, which
+    core models take on both routes (01d5bc9)."""
     text = (FIXTURES / f"{name}.xml").read_text(encoding="utf-8")
     want = (FIXTURES / f"{name}.expected.json").read_text(encoding="utf-8")
-    if "Infinity" in want:  # a value the format's JSON cannot hold: both routes are refused
-        with pytest.raises(_core.InvalidError):
-            Model.from_sbml(text)
-        with pytest.raises(_core.InvalidError):
-            Model.from_json(want)
-        return
     m = Model.from_sbml(text)
     assert m.json == want.rstrip("\n")
     times = [0.0, 0.5, 2.0]
