@@ -165,6 +165,13 @@ impl<'a> Args<'a> {
         self.opt(name, as_usize)
     }
 
+    pub fn opt_bool(&self, name: &str) -> Result<Option<bool>, Failure> {
+        self.opt(name, |v| match v {
+            Value::Bool(b) => Some(*b),
+            _ => None,
+        })
+    }
+
     pub fn u64(&self, name: &str) -> Result<u64, Failure> {
         self.need(name, as_u64)
     }

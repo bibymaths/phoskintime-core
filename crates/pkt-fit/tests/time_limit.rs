@@ -32,7 +32,8 @@ fn problem() -> Problem {
 fn a_start_out_of_time_is_max_time_and_keeps_its_point() {
     let p = problem();
     let x0 = [0.17f64.ln()];
-    for opt in Optimizer::ALL {
+    // (de does not start from x0: tests/de.rs)
+    for opt in Optimizer::ALL.into_iter().filter(|&o| o != Optimizer::De) {
         let base = FitOptions { optimizer: opt, ..FitOptions::default() };
         let free = fit_start(&p, &x0, &base);
         // (L-BFGS-B's line search fails on this problem with or without a limit)

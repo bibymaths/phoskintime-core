@@ -14,7 +14,7 @@ use pktcore::CoreError;
 /// max_nfev 0 = 100 per free parameter, max_iter 100000).
 #[derive(Debug, Clone, Default)]
 pub struct FitArgs {
-    /// `trf`, `ptrf`, `blm`, `lbfgsb` or `tnc` ([`Optimizer::from_name`])
+    /// `trf`, `ptrf`, `blm`, `lbfgsb`, `tnc` or `de` ([`Optimizer::from_name`])
     pub optimizer: Option<String>,
     /// `auto`, `dense`, `forced` or `sparse` ([`PtrfStructure::from_name`]; `ptrf` only)
     pub ptrf_structure: Option<String>,
@@ -38,6 +38,24 @@ pub struct FitArgs {
     pub max_iter: Option<u64>,
     /// wall-clock seconds of each start (sbmlsim's `timeout`; [`FitOptions::max_seconds`])
     pub max_seconds: Option<f64>,
+    /// `de` only: the seed of the fit ([`pktcore::fit::de::DeOptions::seed`])
+    pub seed: Option<u64>,
+    /// `de` only: the run of the first start (start `k` is run `de_run + k`)
+    pub de_run: Option<u64>,
+    /// `de` only: members per estimated parameter (5)
+    pub de_popsize: Option<usize>,
+    /// `de` only: recombination probability (0.7)
+    pub de_cr: Option<f64>,
+    /// `de` only: `[min, max]` of the mutation scale's dither (0.5, 1)
+    pub de_dither: Option<Vec<f64>>,
+    /// `de` only: relative tolerance of the stopping rule (0.01)
+    pub de_tol: Option<f64>,
+    /// `de` only: absolute tolerance of the stopping rule (0)
+    pub de_atol: Option<f64>,
+    /// `de` only: cap on the generations (1000)
+    pub de_max_generations: Option<u64>,
+    /// `de` only: polish the best member with ptrf (true)
+    pub de_polish: Option<bool>,
     /// the simulations of every evaluation
     pub sim: SimArgs,
 }
@@ -83,6 +101,36 @@ impl FitArgs {
                 return Err(CoreError::Input(format!("max_seconds must be >= 0, got {v}")));
             }
             o.max_seconds = Some(v);
+        }
+        let de_given = self.seed.is_some() || self.de_run.is_some() || self.de_popsize.is_some() || self.de_cr.is_some()
+            || self.de_dither.is_some() || self.de_tol.is_some() || self.de_atol.is_some() || self.de_max_generations.is_some()
+            || self.de_polish.is_some();
+        if de_given && o.optimizer != Optimizer::De {
+            return Err(CoreError::Input("seed and the de_ settings need optimizer de".into()));
+        }
+        let d = &mut o.de;
+        d.seed = self.seed.unwrap_or(d.seed);
+        d.run = self.de_run.unwrap_or(d.run);
+        d.popsize = self.de_popsize.unwrap_or(d.popsize);
+        d.cr = self.de_cr.unwrap_or(d.cr);
+        d.tol = self.de_tol.unwrap_or(d.tol);
+        d.atol = self.de_atol.unwrap_or(d.atol);
+        d.max_generations = self.de_max_generations.unwrap_or(d.max_generations);
+        d.polish = self.de_polish.unwrap_or(d.polish);
+        if let Some(v) = &self.de_dither {
+            let &[a, b] = v.as_slice() else {
+                return Err(CoreError::Input(format!("de_dither must be [min, max], got {} values", v.len())));
+            };
+            d.dither = (a, b);
+        }
+        if !(d.cr >= 0.0 && d.cr <= 1.0) {
+            return Err(CoreError::Input(format!("de_cr must be in [0, 1], got {}", d.cr)));
+        }
+        if !(d.dither.0 > 0.0 && d.dither.1.is_finite() && d.dither.0 < d.dither.1) {
+            return Err(CoreError::Input(format!("de_dither must be 0 < min < max, got {:?}", d.dither)));
+        }
+        if !(d.tol >= 0.0 && d.atol >= 0.0) || d.popsize == 0 {
+            return Err(CoreError::Input("de_tol and de_atol must be >= 0, de_popsize >= 1".into()));
         }
         if let Some(name) = self.loss.as_deref().filter(|&n| n != "linear") {
             o.loss = Some(LossKind::from_name(name).ok_or_else(|| {
@@ -166,6 +214,15 @@ impl FitArgs {
             max_nfev,
             max_iter: a.opt_u64("max_iter")?,
             max_seconds: a.opt_f64("max_seconds")?,
+            seed: a.opt_u64("seed")?,
+            de_run: a.opt_u64("de_run")?,
+            de_popsize: a.opt_usize("de_popsize")?,
+            de_cr: a.opt_f64("de_cr")?,
+            de_dither: a.opt_vec("de_dither")?,
+            de_tol: a.opt_f64("de_tol")?,
+            de_atol: a.opt_f64("de_atol")?,
+            de_max_generations: a.opt_u64("de_max_generations")?,
+            de_polish: a.opt_bool("de_polish")?,
             // `profile` has no loss arguments: absent, so None
             loss: a.opt_str("loss")?,
             loss_scale: a.opt_f64("loss_scale")?,
@@ -208,6 +265,17 @@ pub(crate) fn options_dict(o: &FitOptions) -> Value {
     // only when set, so that the options of a fit without one are as before
     if let Some(v) = o.max_seconds {
         d.set("max_seconds", Value::float(v));
+    }
+    if o.optimizer == Optimizer::De {
+        d.set("seed", Value::UInt(o.de.seed));
+        d.set("de_run", Value::UInt(o.de.run));
+        d.set("de_popsize", Value::uint(o.de.popsize));
+        d.set("de_cr", Value::float(o.de.cr));
+        d.set("de_dither", Value::vec_f64(vec![o.de.dither.0, o.de.dither.1]));
+        d.set("de_tol", Value::float(o.de.tol));
+        d.set("de_atol", Value::float(o.de.atol));
+        d.set("de_max_generations", Value::UInt(o.de.max_generations));
+        d.set("de_polish", Value::Bool(o.de.polish));
     }
     d.set("loss", Value::str(o.loss.map_or("linear", LossKind::name)));
     d.set("loss_scale", Value::float(o.f_scale));
