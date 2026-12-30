@@ -1,1079 +1,1079 @@
 {
- "gate": "R-X1 SBML writer, first increment",
- "status": "pass",
- "code": "a700eb7 (importer fix), 15c95f2 (no annotation; Test Suite on its listed variables)",
- "protocol": "ACCEPTANCE.md R-X1, owner decisions 2026-12-27 (b218e18)",
- "commands": [
-  "PKT_SBML_TEST_SUITE=<Test Suite 3.5.0 semantic> PKT_SBML_EXPORTS=<runs/> PKT_SBML_WRITE_DIR=<out> cargo test -p pkt-sbml --release --test write -- --include-ignored",
-  ".ref-env-074/bin/python -I gates/x1_sbml_writer.py <out> --out runs/x1/x1_after_fix.json"
- ],
- "E_round_trip": {
+  "gate": "R-X1 SBML writer, first increment",
   "status": "pass",
-  "testsuite": "804 read, 804 identical outside the fields SBML cannot hold (only source left out)",
-  "fixtures": "5 + 1 constructed identical",
-  "core_exports": "35063 of 35063; left out: source 35063, state_order 35061, steady_state 18167"
- },
- "validity": {
-  "status": "pass",
-  "files_with_errors": 0,
-  "rule": "libSBML consistency, every category except units"
- },
- "N_trajectories": {
-  "status": "pass",
-  "rule": {
-   "rtol": 1e-06,
-   "atol": 1e-10
-  },
-  "summary": {
-   "constructed": {
-    "files": 1,
-    "files_with_libsbml_errors": 0,
-    "n": {
-     "no_source": 1
-    }
-   },
-   "exports": {
-    "files": 127,
-    "files_with_libsbml_errors": 0,
-    "n": {
-     "pass": 127
-    }
-   },
-   "fixtures": {
-    "files": 5,
-    "files_with_libsbml_errors": 0,
-    "n": {
-     "pass": 5
-    }
-   },
-   "testsuite": {
-    "files": 804,
-    "files_with_libsbml_errors": 0,
-    "n": {
-     "pass": 804
-    },
-    "extra_ids_differ_information_only": [
-     "00953"
-    ]
-   }
-  }
- },
- "importer_fix": {
-  "cases_whose_import_changed": "00027 00471 00472 00473 00480 00481 00482 00483 00484 00485 00486 00487 00488 00492 00493 00494 00495 00496 00497 00525 00526 00527 00530 00781 00782 00783 00784 00785 00786 00794 00795 00796",
-  "newly_read": "00473 00482 00485 00488 00494 00497 00527 00783 00786 00796 (refused before)",
-  "parity_rust_python": "SBML 1589 byte-identical, 1719 both refuse, 0 different; PEtab 787 same, 255 both refuse, 0 different",
-  "newly_refused": "a PEtab condition or parameter-table value for a species whose initial value is derived from an assigned compartment size"
- },
- "earlier": {
-  "status": "fail",
-  "code": "eda7b8e, 3b1518f",
-  "N_trajectories": {
-   "status": "fail",
-   "rule": {
-    "rtol": 1e-06,
-    "atol": 1e-10
-   },
-   "compared": "every species, parameter and compartment id both files share",
-   "summary": {
-    "constructed": {
-     "files": 1,
-     "files_with_libsbml_errors": 0,
-     "n": {
-      "no_source": 1
-     }
-    },
-    "exports": {
-     "files": 127,
-     "files_with_libsbml_errors": 0,
-     "n": {
-      "pass": 127
-     }
-    },
-    "fixtures": {
-     "files": 4,
-     "files_with_libsbml_errors": 0,
-     "n": {
-      "pass": 4
-     }
-    },
-    "testsuite": {
-     "files": 794,
-     "files_with_libsbml_errors": 0,
-     "n": {
-      "pass": 783,
-      "fail": 11
-     }
-    }
-   },
-   "failing": [
-    {
-     "part": "testsuite",
-     "name": "00471",
-     "errors": [],
-     "n": "fail",
-     "n_error": "S1: max diff 0.815 (limit 1e-06); S2: max diff 2.11 (limit 2.49e-06)",
-     "n_bad": 2,
-     "variables": 5
-    },
-    {
-     "part": "testsuite",
-     "name": "00481",
-     "errors": [],
-     "n": "fail",
-     "n_error": "S1: max diff 0.00149 (limit 2.08e-09); S2: max diff 0.0022 (limit 3.08e-09); S3: max diff 0.000714 (limit 1.1e-09)",
-     "n_bad": 3,
-     "variables": 7
-    },
-    {
-     "part": "testsuite",
-     "name": "00484",
-     "errors": [],
-     "n": "fail",
-     "n_error": "S1: max diff 0.0834 (limit 1.2e-07); S2: max diff 0.155 (limit 2.2e-07); S3: max diff 0.0714 (limit 1e-07)",
-     "n_bad": 3,
-     "variables": 7
-    },
-    {
-     "part": "testsuite",
-     "name": "00487",
-     "errors": [],
-     "n": "fail",
-     "n_error": "S1: max diff 0.714 (limit 1e-06); S2: max diff 1.43 (limit 2e-06); S3: max diff 1.24 (limit 1.55e-06)",
-     "n_bad": 3,
-     "variables": 7
-    },
-    {
-     "part": "testsuite",
-     "name": "00492",
-     "errors": [],
-     "n": "fail",
-     "n_error": "S1: max diff 0.00519 (limit 1.8e-07); S2: max diff 0.013 (limit 3.84e-07)",
-     "n_bad": 2,
-     "variables": 5
-    },
-    {
-     "part": "testsuite",
-     "name": "00496",
-     "errors": [],
-     "n": "fail",
-     "n_error": "S1: max diff 0.0303 (limit 3.45e-08); S2: max diff 0.0474 (limit 5.45e-08); S3: max diff 0.0171 (limit 2.01e-08)",
-     "n_bad": 3,
-     "variables": 7
-    },
-    {
-     "part": "testsuite",
-     "name": "00525",
-     "errors": [],
-     "n": "fail",
-     "n_error": "S1: max diff 0.815 (limit 1e-06); S2: max diff 2.11 (limit 2.49e-06)",
-     "n_bad": 2,
-     "variables": 4
-    },
-    {
-     "part": "testsuite",
-     "name": "00781",
-     "errors": [],
-     "n": "fail",
-     "n_error": "S1: max diff 0.0104 (limit 1e-06); S2: max diff 0.0104 (limit 2.49e-06)",
-     "n_bad": 2,
-     "variables": 5
-    },
-    {
-     "part": "testsuite",
-     "name": "00785",
-     "errors": [],
-     "n": "fail",
-     "n_error": "S1: max diff 0.000609 (limit 2.06e-09); S2: max diff 0.000609 (limit 3.06e-09); S3: max diff 0.000609 (limit 1.1e-09)",
-     "n_bad": 3,
-     "variables": 7
-    },
-    {
-     "part": "testsuite",
-     "name": "00794",
-     "errors": [],
-     "n": "fail",
-     "n_error": "S1: max diff 0.555 (limit 1e-06); S2: max diff 0.555 (limit 2.48e-06)",
-     "n_bad": 2,
-     "variables": 5
-    },
-    {
-     "part": "testsuite",
-     "name": "00953",
-     "errors": [],
-     "n": "fail",
-     "n_error": "Q: max diff 0.65 (limit 4.96e-05); R: max diff 0.65 (limit 5.04e-05)",
-     "n_bad": 2,
-     "variables": 5
-    }
-   ]
-  }
- },
- "rerun_writer_validates": {
-  "what": "the writer validates its output (ACCEPTANCE X3) and refuses it on any error",
-  "status": "pass",
-  "E_round_trip": "Test Suite 804 of 804; core exports under runs/ 36943 of 36943; 127 of 127 gate exports; fixtures identical",
-  "validity": "files with libSBML errors outside units: 0",
-  "N_trajectories": {
-   "testsuite": "804 of 804 pass",
-   "exports": "127 of 127 pass",
-   "fixtures": "5 of 5 pass",
-   "constructed": "1, no source"
-  }
- },
- "rerun_event_queue": {
-  "what": "writer with event delay, priority and the delay csymbol (2026-12-29, core ca6ae27)",
-  "status": "fail",
-  "E_round_trip": "cargo test -p pkt-sbml --release --test write -- --include-ignored: 9 of 9 pass (Test Suite, fixtures, the core exports under runs/)",
-  "N_trajectories": {
-   "constructed": {
-    "files": 1,
-    "files_with_libsbml_errors": 0,
-    "n": {
-     "no_source": 1
-    }
-   },
-   "exports": {
-    "files": 6084,
-    "files_with_libsbml_errors": 0,
-    "n": {
-     "fail": 3410,
-     "pass": 2610,
-     "no_source": 64
-    }
-   },
-   "fixtures": {
-    "files": 5,
-    "files_with_libsbml_errors": 0,
-    "n": {
-     "pass": 5
-    }
-   },
-   "testsuite": {
-    "files": 1004,
-    "files_with_libsbml_errors": 0,
-    "n": {
-     "pass": 974,
-     "reference_failed": 30
-    },
-    "extra_ids_differ_information_only": [
-     "00952",
-     "00953",
-     "00962",
-     "00964",
-     "00965",
-     "00966",
-     "01466",
-     "01588",
-     "01590",
-     "01591",
-     "01599"
-    ]
-   }
-  },
-  "note": "30 Test Suite cases are reference_failed: libroadrunner has no delay(). All 3410 failing exports are models with a steady_state start, which SBML cannot hold (the writer lists it as left out), and all 2610 passing exports have none; no export has events. runs/ now holds steady-start draws that the earlier 127-export set did not include."
- },
- "exports_premerge_check": {
-  "what": "the exports part on e15e925 (develop before event delays, priorities and delay()), on one snapshot of the core exports under runs/ that was also written by develop a235f57",
+  "code": "a700eb7 (importer fix), 15c95f2 (no annotation; Test Suite on its listed variables)",
+  "protocol": "ACCEPTANCE.md R-X1, owner decisions 2026-12-27 (b218e18)",
   "commands": [
-   "PKT_SBML_EXPORTS=<snapshot> PKT_SBML_WRITE_DIR=<out> cargo test -p pkt-sbml --release --test write -- --ignored exported_models_round_trip",
-   ".ref-env-074/bin/python -I gates/x1_sbml_writer.py <out> --out <results> --jobs 32"
+    "PKT_SBML_TEST_SUITE=<Test Suite 3.5.0 semantic> PKT_SBML_EXPORTS=<runs/> PKT_SBML_WRITE_DIR=<out> cargo test -p pkt-sbml --release --test write -- --include-ignored",
+    ".ref-env-074/bin/python -I gates/x1_sbml_writer.py <out> --out runs/x1/x1_after_fix.json"
   ],
-  "written_files": "6084 of 6084 byte-identical between e15e925 and a235f57, same names and sources",
-  "N_trajectories_at_e15e925": {
-   "files": 6084,
-   "files_with_libsbml_errors": 0,
-   "n": {
-    "fail": 3410,
-    "pass": 2610,
-    "no_source": 64
-   }
+  "E_round_trip": {
+    "status": "pass",
+    "testsuite": "804 read, 804 identical outside the fields SBML cannot hold (only source left out)",
+    "fixtures": "5 + 1 constructed identical",
+    "core_exports": "35063 of 35063; left out: source 35063, state_order 35061, steady_state 18167"
   },
-  "by_start": {
-   "fail": "3410 of 3410 have steady_state in the core model",
-   "pass": "0 of 2610 have it"
-  },
-  "same_verdict_per_export": "6022 distinct sources, 0 differ from the 2026-12-29 run with delays and priorities",
-  "compared": "libroadrunner on the written file, which starts from the core model's initial values (for these: PhosKinTime's data-built guess; the writer leaves steady_state out and lists it), against libroadrunner on the exporter's model.xml, whose initial amounts are PhosKinTime's rest state at theta: two different start states. The 64 no_source have no model.core.json/model.xml pair.",
-  "verdict": "unchanged (fail)"
- },
- "rerun_steady_start": {
-  "what": "writer emits the steady-state start (rest state in the initial values plus annotation; owner decision 31); X1 comparison unchanged; same 6084 core exports under runs/ (2026-12-29)",
-  "status": "fail",
-  "commands": [
-   "PKT_SBML_TEST_SUITE=<Test Suite 3.5.0 semantic> PKT_SBML_EXPORTS=<runs/> PKT_SBML_WRITE_DIR=<out> cargo test -p pkt-sbml --release --test write -- --include-ignored",
-   ".ref-env-074/bin/python -I gates/x1_sbml_writer.py <out> --out <results> --jobs 32"
-  ],
-  "E_round_trip": "11 of 11 tests pass: Test Suite, fixtures, constructed and every core export under runs/ written (steady-state ones included: every one has an accepted rest state) and read back identical in every field SBML or its annotation holds",
-  "N_trajectories": {
-   "constructed": {
-    "files": 1,
-    "files_with_libsbml_errors": 0,
-    "n": {
-     "no_source": 1
-    }
-   },
-   "exports": {
-    "files": 6084,
-    "files_with_libsbml_errors": 0,
-    "n": {
-     "pass": 5605,
-     "fail": 415,
-     "no_source": 64
-    }
-   },
-   "fixtures": {
-    "files": 5,
-    "files_with_libsbml_errors": 0,
-    "n": {
-     "pass": 5
-    }
-   },
-   "testsuite": {
-    "files": 1004,
-    "files_with_libsbml_errors": 0,
-    "n": {
-     "pass": 974,
-     "reference_failed": 30
-    },
-    "extra_ids_differ_information_only": [
-     "00952",
-     "00953",
-     "00962",
-     "00964",
-     "00965",
-     "00966",
-     "01466",
-     "01588",
-     "01590",
-     "01591",
-     "01599"
-    ]
-   }
-  },
-  "fail_cause": {
-   "finding": "all 415 failing exports start from a steady state whose source file holds PhosKinTime's \"simulation\" rest state (all 3410 steady exports use that method)",
-   "sampled": "52 of the 415 (every 8th): max |dy/dt| at the source start 5.9e-9 to 1e-8 (its tolerance 1e-8), at the written start 8.9e-15 to 7.5e-9 (median 1.7e-12), smaller in 51 of 52; initial states differ by 1.3e-6 to 2.9e-4 relative (median 8.2e-6), above the N rule"
-  },
-  "not_passed": [
-   "archive/g1-steady-diag/g1sd/acetylation_mm/variants/v0/draw029/model.xml",
-   "archive/g1-steady-diag/g1sd/acetylation_mm/variants/v0/draw032/model.xml",
-   "archive/g1-steady-diag/g1sd/acetylation_mm/variants/v0/draw053/model.xml",
-   "archive/g1-steady-diag/g1sd/acetylation_mm/variants/v0/draw087/model.xml",
-   "archive/g1-steady-diag/g1sd/acetylation_mm/variants/v0/draw089/model.xml",
-   "archive/g1-steady-diag/g1sd/acetylation_mm/variants/v1/draw029/model.xml",
-   "archive/g1-steady-diag/g1sd/acetylation_mm/variants/v1/draw032/model.xml",
-   "archive/g1-steady-diag/g1sd/acetylation_mm/variants/v1/draw053/model.xml",
-   "archive/g1-steady-diag/g1sd/acetylation_mm/variants/v1/draw087/model.xml",
-   "archive/g1-steady-diag/g1sd/acetylation_mm/variants/v1/draw089/model.xml",
-   "archive/g1-steady-diag/g1sd/activator_repressor/variants/v0/draw076/model.xml",
-   "archive/g1-steady-diag/g1sd/activator_repressor/variants/v1/draw076/model.xml",
-   "archive/g1-steady-diag/g1sd/activator_repressor_n2/variants/v0/draw038/model.xml",
-   "archive/g1-steady-diag/g1sd/activator_repressor_n2/variants/v0/draw042/model.xml",
-   "archive/g1-steady-diag/g1sd/activator_repressor_n2/variants/v0/draw061/model.xml",
-   "archive/g1-steady-diag/g1sd/activator_repressor_n2/variants/v0/draw092/model.xml",
-   "archive/g1-steady-diag/g1sd/activator_repressor_n2/variants/v0/draw098/model.xml",
-   "archive/g1-steady-diag/g1sd/activator_repressor_n2/variants/v1/draw038/model.xml",
-   "archive/g1-steady-diag/g1sd/activator_repressor_n2/variants/v1/draw042/model.xml",
-   "archive/g1-steady-diag/g1sd/activator_repressor_n2/variants/v1/draw061/model.xml",
-   "archive/g1-steady-diag/g1sd/activator_repressor_n2/variants/v1/draw092/model.xml",
-   "archive/g1-steady-diag/g1sd/activator_repressor_n2/variants/v1/draw098/model.xml",
-   "archive/g1-steady-diag/g1sd/combinatorial/variants/v0/draw029/model.xml",
-   "archive/g1-steady-diag/g1sd/combinatorial/variants/v0/draw032/model.xml",
-   "archive/g1-steady-diag/g1sd/combinatorial/variants/v0/draw053/model.xml",
-   "archive/g1-steady-diag/g1sd/combinatorial/variants/v0/draw087/model.xml",
-   "archive/g1-steady-diag/g1sd/combinatorial/variants/v0/draw089/model.xml",
-   "archive/g1-steady-diag/g1sd/combinatorial/variants/v0/draw091/model.xml",
-   "archive/g1-steady-diag/g1sd/combinatorial/variants/v1/draw029/model.xml",
-   "archive/g1-steady-diag/g1sd/combinatorial/variants/v1/draw032/model.xml",
-   "archive/g1-steady-diag/g1sd/combinatorial/variants/v1/draw053/model.xml",
-   "archive/g1-steady-diag/g1sd/combinatorial/variants/v1/draw087/model.xml",
-   "archive/g1-steady-diag/g1sd/combinatorial/variants/v1/draw089/model.xml",
-   "archive/g1-steady-diag/g1sd/combinatorial/variants/v1/draw091/model.xml",
-   "archive/g1-steady-diag/g1sd/constant_mrna/variants/v0/draw004/model.xml",
-   "archive/g1-steady-diag/g1sd/constant_mrna/variants/v0/draw068/model.xml",
-   "archive/g1-steady-diag/g1sd/constant_mrna/variants/v1/draw004/model.xml",
-   "archive/g1-steady-diag/g1sd/constant_mrna/variants/v1/draw068/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_tf_weights/variants/v0/draw023/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_tf_weights/variants/v0/draw030/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_tf_weights/variants/v0/draw036/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_tf_weights/variants/v0/draw038/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_tf_weights/variants/v0/draw054/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_tf_weights/variants/v0/draw060/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_tf_weights/variants/v0/draw079/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_tf_weights/variants/v0/draw084/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_tf_weights/variants/v1/draw023/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_tf_weights/variants/v1/draw030/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_tf_weights/variants/v1/draw036/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_tf_weights/variants/v1/draw038/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_tf_weights/variants/v1/draw054/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_tf_weights/variants/v1/draw060/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_tf_weights/variants/v1/draw079/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_tf_weights/variants/v1/draw084/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v0/draw001/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v0/draw022/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v0/draw031/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v0/draw037/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v0/draw041/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v0/draw050/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v0/draw058/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v0/draw059/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v0/draw064/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v0/draw070/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v0/draw077/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v0/draw084/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v0/draw090/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v0/draw098/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v1/draw001/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v1/draw022/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v1/draw031/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v1/draw037/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v1/draw041/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v1/draw050/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v1/draw058/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v1/draw059/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v1/draw064/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v1/draw070/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v1/draw077/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v1/draw084/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v1/draw090/model.xml",
-   "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v1/draw098/model.xml",
-   "archive/g1-steady-diag/g1sd/distributive/variants/v0/draw029/model.xml",
-   "archive/g1-steady-diag/g1sd/distributive/variants/v0/draw032/model.xml",
-   "archive/g1-steady-diag/g1sd/distributive/variants/v0/draw053/model.xml",
-   "archive/g1-steady-diag/g1sd/distributive/variants/v0/draw087/model.xml",
-   "archive/g1-steady-diag/g1sd/distributive/variants/v0/draw089/model.xml",
-   "archive/g1-steady-diag/g1sd/distributive/variants/v0/draw091/model.xml",
-   "archive/g1-steady-diag/g1sd/distributive/variants/v1/draw029/model.xml",
-   "archive/g1-steady-diag/g1sd/distributive/variants/v1/draw032/model.xml",
-   "archive/g1-steady-diag/g1sd/distributive/variants/v1/draw053/model.xml",
-   "archive/g1-steady-diag/g1sd/distributive/variants/v1/draw087/model.xml",
-   "archive/g1-steady-diag/g1sd/distributive/variants/v1/draw089/model.xml",
-   "archive/g1-steady-diag/g1sd/distributive/variants/v1/draw091/model.xml",
-   "archive/g1-steady-diag/g1sd/drive_without_gain/variants/v0/draw012/model.xml",
-   "archive/g1-steady-diag/g1sd/drive_without_gain/variants/v0/draw015/model.xml",
-   "archive/g1-steady-diag/g1sd/drive_without_gain/variants/v0/draw018/model.xml",
-   "archive/g1-steady-diag/g1sd/drive_without_gain/variants/v0/draw030/model.xml",
-   "archive/g1-steady-diag/g1sd/drive_without_gain/variants/v0/draw073/model.xml",
-   "archive/g1-steady-diag/g1sd/drive_without_gain/variants/v0/draw093/model.xml",
-   "archive/g1-steady-diag/g1sd/drive_without_gain/variants/v1/draw012/model.xml",
-   "archive/g1-steady-diag/g1sd/drive_without_gain/variants/v1/draw015/model.xml",
-   "archive/g1-steady-diag/g1sd/drive_without_gain/variants/v1/draw018/model.xml",
-   "archive/g1-steady-diag/g1sd/drive_without_gain/variants/v1/draw030/model.xml",
-   "archive/g1-steady-diag/g1sd/drive_without_gain/variants/v1/draw073/model.xml",
-   "archive/g1-steady-diag/g1sd/drive_without_gain/variants/v1/draw093/model.xml",
-   "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v0/draw011/model.xml",
-   "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v0/draw031/model.xml",
-   "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v0/draw038/model.xml",
-   "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v0/draw040/model.xml",
-   "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v0/draw048/model.xml",
-   "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v0/draw049/model.xml",
-   "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v0/draw057/model.xml",
-   "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v0/draw058/model.xml",
-   "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v0/draw071/model.xml",
-   "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v0/draw076/model.xml",
-   "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v0/draw083/model.xml",
-   "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v0/draw085/model.xml",
-   "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v0/draw096/model.xml",
-   "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v1/draw011/model.xml",
-   "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v1/draw031/model.xml",
-   "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v1/draw038/model.xml",
-   "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v1/draw040/model.xml",
-   "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v1/draw048/model.xml",
-   "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v1/draw049/model.xml",
-   "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v1/draw057/model.xml",
-   "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v1/draw058/model.xml",
-   "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v1/draw071/model.xml",
-   "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v1/draw076/model.xml",
-   "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v1/draw083/model.xml",
-   "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v1/draw096/model.xml",
-   "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v1/start/model.xml",
-   "archive/g1-steady-diag/g1sd/fitted_mrna_start/variants/v0/draw001/model.xml",
-   "archive/g1-steady-diag/g1sd/fitted_mrna_start/variants/v0/draw011/model.xml",
-   "archive/g1-steady-diag/g1sd/fitted_mrna_start/variants/v0/draw059/model.xml",
-   "archive/g1-steady-diag/g1sd/fitted_mrna_start/variants/v0/draw073/model.xml",
-   "archive/g1-steady-diag/g1sd/fitted_mrna_start/variants/v0/draw087/model.xml",
-   "archive/g1-steady-diag/g1sd/fitted_mrna_start/variants/v0/draw093/model.xml",
-   "archive/g1-steady-diag/g1sd/fitted_mrna_start/variants/v0/draw096/model.xml",
-   "archive/g1-steady-diag/g1sd/fitted_mrna_start/variants/v1/draw001/model.xml",
-   "archive/g1-steady-diag/g1sd/fitted_mrna_start/variants/v1/draw011/model.xml",
-   "archive/g1-steady-diag/g1sd/fitted_mrna_start/variants/v1/draw059/model.xml",
-   "archive/g1-steady-diag/g1sd/fitted_mrna_start/variants/v1/draw073/model.xml",
-   "archive/g1-steady-diag/g1sd/fitted_mrna_start/variants/v1/draw087/model.xml",
-   "archive/g1-steady-diag/g1sd/fitted_mrna_start/variants/v1/draw093/model.xml",
-   "archive/g1-steady-diag/g1sd/fitted_mrna_start/variants/v1/draw096/model.xml",
-   "archive/g1-steady-diag/g1sd/kinase_complex/variants/v0/draw016/model.xml",
-   "archive/g1-steady-diag/g1sd/kinase_complex/variants/v0/draw028/model.xml",
-   "archive/g1-steady-diag/g1sd/kinase_complex/variants/v0/draw047/model.xml",
-   "archive/g1-steady-diag/g1sd/kinase_complex/variants/v1/draw008/model.xml",
-   "archive/g1-steady-diag/g1sd/kinase_complex/variants/v1/draw016/model.xml",
-   "archive/g1-steady-diag/g1sd/kinase_complex/variants/v1/draw024/model.xml",
-   "archive/g1-steady-diag/g1sd/kinase_complex/variants/v1/draw028/model.xml",
-   "archive/g1-steady-diag/g1sd/kinase_complex/variants/v1/draw047/model.xml",
-   "archive/g1-steady-diag/g1sd/ligand_receptor/variants/v0/draw029/model.xml",
-   "archive/g1-steady-diag/g1sd/ligand_receptor/variants/v0/draw032/model.xml",
-   "archive/g1-steady-diag/g1sd/ligand_receptor/variants/v0/draw053/model.xml",
-   "archive/g1-steady-diag/g1sd/ligand_receptor/variants/v0/draw087/model.xml",
-   "archive/g1-steady-diag/g1sd/ligand_receptor/variants/v0/draw089/model.xml",
-   "archive/g1-steady-diag/g1sd/ligand_receptor/variants/v0/draw091/model.xml",
-   "archive/g1-steady-diag/g1sd/ligand_receptor/variants/v1/draw029/model.xml",
-   "archive/g1-steady-diag/g1sd/ligand_receptor/variants/v1/draw032/model.xml",
-   "archive/g1-steady-diag/g1sd/ligand_receptor/variants/v1/draw053/model.xml",
-   "archive/g1-steady-diag/g1sd/ligand_receptor/variants/v1/draw087/model.xml",
-   "archive/g1-steady-diag/g1sd/ligand_receptor/variants/v1/draw089/model.xml",
-   "archive/g1-steady-diag/g1sd/ligand_receptor/variants/v1/draw091/model.xml",
-   "archive/g1-steady-diag/g1sd/no_mrna_layer/variants/v0/draw029/model.xml",
-   "archive/g1-steady-diag/g1sd/no_mrna_layer/variants/v0/draw032/model.xml",
-   "archive/g1-steady-diag/g1sd/no_mrna_layer/variants/v0/draw053/model.xml",
-   "archive/g1-steady-diag/g1sd/no_mrna_layer/variants/v0/draw087/model.xml",
-   "archive/g1-steady-diag/g1sd/no_mrna_layer/variants/v0/draw089/model.xml",
-   "archive/g1-steady-diag/g1sd/no_mrna_layer/variants/v0/draw091/model.xml",
-   "archive/g1-steady-diag/g1sd/no_mrna_layer/variants/v1/draw029/model.xml",
-   "archive/g1-steady-diag/g1sd/no_mrna_layer/variants/v1/draw032/model.xml",
-   "archive/g1-steady-diag/g1sd/no_mrna_layer/variants/v1/draw053/model.xml",
-   "archive/g1-steady-diag/g1sd/no_mrna_layer/variants/v1/draw087/model.xml",
-   "archive/g1-steady-diag/g1sd/no_mrna_layer/variants/v1/draw089/model.xml",
-   "archive/g1-steady-diag/g1sd/no_mrna_layer/variants/v1/draw091/model.xml",
-   "archive/g1-steady-diag/g1sd/nuclear_transport/variants/v0/draw006/model.xml",
-   "archive/g1-steady-diag/g1sd/nuclear_transport/variants/v0/draw014/model.xml",
-   "archive/g1-steady-diag/g1sd/nuclear_transport/variants/v0/draw022/model.xml",
-   "archive/g1-steady-diag/g1sd/nuclear_transport/variants/v0/draw074/model.xml",
-   "archive/g1-steady-diag/g1sd/nuclear_transport/variants/v0/draw086/model.xml",
-   "archive/g1-steady-diag/g1sd/nuclear_transport/variants/v1/draw006/model.xml",
-   "archive/g1-steady-diag/g1sd/nuclear_transport/variants/v1/draw014/model.xml",
-   "archive/g1-steady-diag/g1sd/nuclear_transport/variants/v1/draw022/model.xml",
-   "archive/g1-steady-diag/g1sd/nuclear_transport/variants/v1/draw074/model.xml",
-   "archive/g1-steady-diag/g1sd/nuclear_transport/variants/v1/draw086/model.xml",
-   "archive/g1-steady-diag/g1sd/observation_noise/variants/v0/draw011/model.xml",
-   "archive/g1-steady-diag/g1sd/observation_noise/variants/v0/draw031/model.xml",
-   "archive/g1-steady-diag/g1sd/observation_noise/variants/v0/draw038/model.xml",
-   "archive/g1-steady-diag/g1sd/observation_noise/variants/v0/draw057/model.xml",
-   "archive/g1-steady-diag/g1sd/observation_noise/variants/v0/draw058/model.xml",
-   "archive/g1-steady-diag/g1sd/observation_noise/variants/v0/draw076/model.xml",
-   "archive/g1-steady-diag/g1sd/observation_noise/variants/v0/draw083/model.xml",
-   "archive/g1-steady-diag/g1sd/observation_noise/variants/v0/draw096/model.xml",
-   "archive/g1-steady-diag/g1sd/observation_noise/variants/v1/draw011/model.xml",
-   "archive/g1-steady-diag/g1sd/observation_noise/variants/v1/draw031/model.xml",
-   "archive/g1-steady-diag/g1sd/observation_noise/variants/v1/draw038/model.xml",
-   "archive/g1-steady-diag/g1sd/observation_noise/variants/v1/draw057/model.xml",
-   "archive/g1-steady-diag/g1sd/observation_noise/variants/v1/draw058/model.xml",
-   "archive/g1-steady-diag/g1sd/observation_noise/variants/v1/draw076/model.xml",
-   "archive/g1-steady-diag/g1sd/observation_noise/variants/v1/draw083/model.xml",
-   "archive/g1-steady-diag/g1sd/observation_noise/variants/v1/draw096/model.xml",
-   "archive/g1-steady-diag/g1sd/observation_scale/variants/v0/draw013/model.xml",
-   "archive/g1-steady-diag/g1sd/observation_scale/variants/v0/draw055/model.xml",
-   "archive/g1-steady-diag/g1sd/observation_scale/variants/v0/draw060/model.xml",
-   "archive/g1-steady-diag/g1sd/observation_scale/variants/v0/draw083/model.xml",
-   "archive/g1-steady-diag/g1sd/observation_scale/variants/v0/draw088/model.xml",
-   "archive/g1-steady-diag/g1sd/observation_scale/variants/v0/draw098/model.xml",
-   "archive/g1-steady-diag/g1sd/observation_scale/variants/v1/draw013/model.xml",
-   "archive/g1-steady-diag/g1sd/observation_scale/variants/v1/draw055/model.xml",
-   "archive/g1-steady-diag/g1sd/observation_scale/variants/v1/draw060/model.xml",
-   "archive/g1-steady-diag/g1sd/observation_scale/variants/v1/draw083/model.xml",
-   "archive/g1-steady-diag/g1sd/observation_scale/variants/v1/draw088/model.xml",
-   "archive/g1-steady-diag/g1sd/observation_scale/variants/v1/draw098/model.xml",
-   "archive/g1-steady-diag/g1sd/primed_site/variants/v0/draw001/model.xml",
-   "archive/g1-steady-diag/g1sd/primed_site/variants/v0/draw011/model.xml",
-   "archive/g1-steady-diag/g1sd/primed_site/variants/v0/draw059/model.xml",
-   "archive/g1-steady-diag/g1sd/primed_site/variants/v0/draw073/model.xml",
-   "archive/g1-steady-diag/g1sd/primed_site/variants/v0/draw087/model.xml",
-   "archive/g1-steady-diag/g1sd/primed_site/variants/v0/draw093/model.xml",
-   "archive/g1-steady-diag/g1sd/primed_site/variants/v1/draw001/model.xml",
-   "archive/g1-steady-diag/g1sd/primed_site/variants/v1/draw011/model.xml",
-   "archive/g1-steady-diag/g1sd/primed_site/variants/v1/draw059/model.xml",
-   "archive/g1-steady-diag/g1sd/primed_site/variants/v1/draw073/model.xml",
-   "archive/g1-steady-diag/g1sd/primed_site/variants/v1/draw087/model.xml",
-   "archive/g1-steady-diag/g1sd/primed_site/variants/v1/draw093/model.xml",
-   "archive/g1-steady-diag/g1sd/saturating_drive/variants/v0/draw014/model.xml",
-   "archive/g1-steady-diag/g1sd/saturating_drive/variants/v0/draw021/model.xml",
-   "archive/g1-steady-diag/g1sd/saturating_drive/variants/v0/draw087/model.xml",
-   "archive/g1-steady-diag/g1sd/saturating_drive/variants/v1/draw014/model.xml",
-   "archive/g1-steady-diag/g1sd/saturating_drive/variants/v1/draw021/model.xml",
-   "archive/g1-steady-diag/g1sd/saturating_drive/variants/v1/draw087/model.xml",
-   "archive/g1-steady-diag/g1sd/saturation/variants/v0/draw007/model.xml",
-   "archive/g1-steady-diag/g1sd/saturation/variants/v0/draw017/model.xml",
-   "archive/g1-steady-diag/g1sd/saturation/variants/v0/draw029/model.xml",
-   "archive/g1-steady-diag/g1sd/saturation/variants/v0/draw032/model.xml",
-   "archive/g1-steady-diag/g1sd/saturation/variants/v0/draw033/model.xml",
-   "archive/g1-steady-diag/g1sd/saturation/variants/v0/draw052/model.xml",
-   "archive/g1-steady-diag/g1sd/saturation/variants/v0/draw053/model.xml",
-   "archive/g1-steady-diag/g1sd/saturation/variants/v0/draw087/model.xml",
-   "archive/g1-steady-diag/g1sd/saturation/variants/v0/draw094/model.xml",
-   "archive/g1-steady-diag/g1sd/saturation/variants/v1/draw007/model.xml",
-   "archive/g1-steady-diag/g1sd/saturation/variants/v1/draw017/model.xml",
-   "archive/g1-steady-diag/g1sd/saturation/variants/v1/draw029/model.xml",
-   "archive/g1-steady-diag/g1sd/saturation/variants/v1/draw032/model.xml",
-   "archive/g1-steady-diag/g1sd/saturation/variants/v1/draw033/model.xml",
-   "archive/g1-steady-diag/g1sd/saturation/variants/v1/draw052/model.xml",
-   "archive/g1-steady-diag/g1sd/saturation/variants/v1/draw053/model.xml",
-   "archive/g1-steady-diag/g1sd/saturation/variants/v1/draw087/model.xml",
-   "archive/g1-steady-diag/g1sd/saturation/variants/v1/draw094/model.xml",
-   "archive/g1-steady-diag/g1sd/sequential/variants/v0/draw015/model.xml",
-   "archive/g1-steady-diag/g1sd/sequential/variants/v0/draw029/model.xml",
-   "archive/g1-steady-diag/g1sd/sequential/variants/v0/draw032/model.xml",
-   "archive/g1-steady-diag/g1sd/sequential/variants/v0/draw053/model.xml",
-   "archive/g1-steady-diag/g1sd/sequential/variants/v0/draw087/model.xml",
-   "archive/g1-steady-diag/g1sd/sequential/variants/v0/draw089/model.xml",
-   "archive/g1-steady-diag/g1sd/sequential/variants/v1/draw015/model.xml",
-   "archive/g1-steady-diag/g1sd/sequential/variants/v1/draw029/model.xml",
-   "archive/g1-steady-diag/g1sd/sequential/variants/v1/draw032/model.xml",
-   "archive/g1-steady-diag/g1sd/sequential/variants/v1/draw053/model.xml",
-   "archive/g1-steady-diag/g1sd/sequential/variants/v1/draw087/model.xml",
-   "archive/g1-steady-diag/g1sd/sequential/variants/v1/draw089/model.xml",
-   "archive/g1-steady-diag/g1sd/two_site_groups/variants/v0/draw029/model.xml",
-   "archive/g1-steady-diag/g1sd/two_site_groups/variants/v0/draw032/model.xml",
-   "archive/g1-steady-diag/g1sd/two_site_groups/variants/v0/draw053/model.xml",
-   "archive/g1-steady-diag/g1sd/two_site_groups/variants/v0/draw087/model.xml",
-   "archive/g1-steady-diag/g1sd/two_site_groups/variants/v0/draw089/model.xml",
-   "archive/g1-steady-diag/g1sd/two_site_groups/variants/v1/draw029/model.xml",
-   "archive/g1-steady-diag/g1sd/two_site_groups/variants/v1/draw032/model.xml",
-   "archive/g1-steady-diag/g1sd/two_site_groups/variants/v1/draw053/model.xml",
-   "archive/g1-steady-diag/g1sd/two_site_groups/variants/v1/draw087/model.xml",
-   "archive/g1-steady-diag/g1sd/two_site_groups/variants/v1/draw089/model.xml",
-   "g1_12_steady/acetylation_mm/draws/draw029/model.xml",
-   "g1_12_steady/acetylation_mm/draws/draw032/model.xml",
-   "g1_12_steady/acetylation_mm/draws/draw053/model.xml",
-   "g1_12_steady/acetylation_mm/draws/draw087/model.xml",
-   "g1_12_steady/acetylation_mm/draws/draw089/model.xml",
-   "g1_12_steady/activator_repressor/draws/draw076/model.xml",
-   "g1_12_steady/activator_repressor_n2/draws/draw038/model.xml",
-   "g1_12_steady/activator_repressor_n2/draws/draw042/model.xml",
-   "g1_12_steady/activator_repressor_n2/draws/draw061/model.xml",
-   "g1_12_steady/activator_repressor_n2/draws/draw092/model.xml",
-   "g1_12_steady/activator_repressor_n2/draws/draw098/model.xml",
-   "g1_12_steady/combinatorial/draws/draw029/model.xml",
-   "g1_12_steady/combinatorial/draws/draw032/model.xml",
-   "g1_12_steady/combinatorial/draws/draw053/model.xml",
-   "g1_12_steady/combinatorial/draws/draw087/model.xml",
-   "g1_12_steady/combinatorial/draws/draw089/model.xml",
-   "g1_12_steady/combinatorial/draws/draw091/model.xml",
-   "g1_12_steady/constant_mrna/draws/draw004/model.xml",
-   "g1_12_steady/constant_mrna/draws/draw068/model.xml",
-   "g1_12_steady/dirichlet_tf_weights/draws/draw023/model.xml",
-   "g1_12_steady/dirichlet_tf_weights/draws/draw030/model.xml",
-   "g1_12_steady/dirichlet_tf_weights/draws/draw036/model.xml",
-   "g1_12_steady/dirichlet_tf_weights/draws/draw038/model.xml",
-   "g1_12_steady/dirichlet_tf_weights/draws/draw054/model.xml",
-   "g1_12_steady/dirichlet_tf_weights/draws/draw060/model.xml",
-   "g1_12_steady/dirichlet_tf_weights/draws/draw079/model.xml",
-   "g1_12_steady/dirichlet_tf_weights/draws/draw084/model.xml",
-   "g1_12_steady/dirichlet_weights/draws/draw001/model.xml",
-   "g1_12_steady/dirichlet_weights/draws/draw022/model.xml",
-   "g1_12_steady/dirichlet_weights/draws/draw031/model.xml",
-   "g1_12_steady/dirichlet_weights/draws/draw037/model.xml",
-   "g1_12_steady/dirichlet_weights/draws/draw041/model.xml",
-   "g1_12_steady/dirichlet_weights/draws/draw050/model.xml",
-   "g1_12_steady/dirichlet_weights/draws/draw058/model.xml",
-   "g1_12_steady/dirichlet_weights/draws/draw059/model.xml",
-   "g1_12_steady/dirichlet_weights/draws/draw064/model.xml",
-   "g1_12_steady/dirichlet_weights/draws/draw070/model.xml",
-   "g1_12_steady/dirichlet_weights/draws/draw077/model.xml",
-   "g1_12_steady/dirichlet_weights/draws/draw084/model.xml",
-   "g1_12_steady/dirichlet_weights/draws/draw090/model.xml",
-   "g1_12_steady/dirichlet_weights/draws/draw098/model.xml",
-   "g1_12_steady/distributive/draws/draw029/model.xml",
-   "g1_12_steady/distributive/draws/draw032/model.xml",
-   "g1_12_steady/distributive/draws/draw053/model.xml",
-   "g1_12_steady/distributive/draws/draw087/model.xml",
-   "g1_12_steady/distributive/draws/draw089/model.xml",
-   "g1_12_steady/distributive/draws/draw091/model.xml",
-   "g1_12_steady/drive_without_gain/draws/draw012/model.xml",
-   "g1_12_steady/drive_without_gain/draws/draw015/model.xml",
-   "g1_12_steady/drive_without_gain/draws/draw018/model.xml",
-   "g1_12_steady/drive_without_gain/draws/draw030/model.xml",
-   "g1_12_steady/drive_without_gain/draws/draw073/model.xml",
-   "g1_12_steady/drive_without_gain/draws/draw093/model.xml",
-   "g1_12_steady/drug_inhibitor/draws/draw011/model.xml",
-   "g1_12_steady/drug_inhibitor/draws/draw031/model.xml",
-   "g1_12_steady/drug_inhibitor/draws/draw038/model.xml",
-   "g1_12_steady/drug_inhibitor/draws/draw040/model.xml",
-   "g1_12_steady/drug_inhibitor/draws/draw048/model.xml",
-   "g1_12_steady/drug_inhibitor/draws/draw049/model.xml",
-   "g1_12_steady/drug_inhibitor/draws/draw057/model.xml",
-   "g1_12_steady/drug_inhibitor/draws/draw058/model.xml",
-   "g1_12_steady/drug_inhibitor/draws/draw071/model.xml",
-   "g1_12_steady/drug_inhibitor/draws/draw076/model.xml",
-   "g1_12_steady/drug_inhibitor/draws/draw083/model.xml",
-   "g1_12_steady/drug_inhibitor/draws/draw085/model.xml",
-   "g1_12_steady/drug_inhibitor/draws/draw096/model.xml",
-   "g1_12_steady/fitted_mrna_start/draws/draw001/model.xml",
-   "g1_12_steady/fitted_mrna_start/draws/draw011/model.xml",
-   "g1_12_steady/fitted_mrna_start/draws/draw059/model.xml",
-   "g1_12_steady/fitted_mrna_start/draws/draw073/model.xml",
-   "g1_12_steady/fitted_mrna_start/draws/draw087/model.xml",
-   "g1_12_steady/fitted_mrna_start/draws/draw093/model.xml",
-   "g1_12_steady/fitted_mrna_start/draws/draw096/model.xml",
-   "g1_12_steady/kinase_complex/draws/draw016/model.xml",
-   "g1_12_steady/kinase_complex/draws/draw028/model.xml",
-   "g1_12_steady/kinase_complex/draws/draw047/model.xml",
-   "g1_12_steady/ligand_receptor/draws/draw029/model.xml",
-   "g1_12_steady/ligand_receptor/draws/draw032/model.xml",
-   "g1_12_steady/ligand_receptor/draws/draw053/model.xml",
-   "g1_12_steady/ligand_receptor/draws/draw087/model.xml",
-   "g1_12_steady/ligand_receptor/draws/draw089/model.xml",
-   "g1_12_steady/ligand_receptor/draws/draw091/model.xml",
-   "g1_12_steady/methylation_chain/draws/draw032/model.xml",
-   "g1_12_steady/methylation_chain/draws/draw053/model.xml",
-   "g1_12_steady/methylation_chain/draws/draw087/model.xml",
-   "g1_12_steady/methylation_chain/draws/draw089/model.xml",
-   "g1_12_steady/methylation_chain/draws/draw091/model.xml",
-   "g1_12_steady/no_mrna_layer/draws/draw029/model.xml",
-   "g1_12_steady/no_mrna_layer/draws/draw032/model.xml",
-   "g1_12_steady/no_mrna_layer/draws/draw053/model.xml",
-   "g1_12_steady/no_mrna_layer/draws/draw087/model.xml",
-   "g1_12_steady/no_mrna_layer/draws/draw089/model.xml",
-   "g1_12_steady/no_mrna_layer/draws/draw091/model.xml",
-   "g1_12_steady/nuclear_transport/draws/draw006/model.xml",
-   "g1_12_steady/nuclear_transport/draws/draw014/model.xml",
-   "g1_12_steady/nuclear_transport/draws/draw022/model.xml",
-   "g1_12_steady/nuclear_transport/draws/draw074/model.xml",
-   "g1_12_steady/nuclear_transport/draws/draw086/model.xml",
-   "g1_12_steady/observation_noise/draws/draw011/model.xml",
-   "g1_12_steady/observation_noise/draws/draw031/model.xml",
-   "g1_12_steady/observation_noise/draws/draw038/model.xml",
-   "g1_12_steady/observation_noise/draws/draw057/model.xml",
-   "g1_12_steady/observation_noise/draws/draw058/model.xml",
-   "g1_12_steady/observation_noise/draws/draw076/model.xml",
-   "g1_12_steady/observation_noise/draws/draw083/model.xml",
-   "g1_12_steady/observation_noise/draws/draw096/model.xml",
-   "g1_12_steady/observation_scale/draws/draw013/model.xml",
-   "g1_12_steady/observation_scale/draws/draw055/model.xml",
-   "g1_12_steady/observation_scale/draws/draw060/model.xml",
-   "g1_12_steady/observation_scale/draws/draw083/model.xml",
-   "g1_12_steady/observation_scale/draws/draw088/model.xml",
-   "g1_12_steady/observation_scale/draws/draw098/model.xml",
-   "g1_12_steady/primed_site/draws/draw001/model.xml",
-   "g1_12_steady/primed_site/draws/draw011/model.xml",
-   "g1_12_steady/primed_site/draws/draw059/model.xml",
-   "g1_12_steady/primed_site/draws/draw073/model.xml",
-   "g1_12_steady/primed_site/draws/draw087/model.xml",
-   "g1_12_steady/primed_site/draws/draw093/model.xml",
-   "g1_12_steady/saturating_drive/draws/draw014/model.xml",
-   "g1_12_steady/saturating_drive/draws/draw021/model.xml",
-   "g1_12_steady/saturating_drive/draws/draw087/model.xml",
-   "g1_12_steady/saturation/draws/draw007/model.xml",
-   "g1_12_steady/saturation/draws/draw017/model.xml",
-   "g1_12_steady/saturation/draws/draw029/model.xml",
-   "g1_12_steady/saturation/draws/draw032/model.xml",
-   "g1_12_steady/saturation/draws/draw033/model.xml",
-   "g1_12_steady/saturation/draws/draw052/model.xml",
-   "g1_12_steady/saturation/draws/draw053/model.xml",
-   "g1_12_steady/saturation/draws/draw087/model.xml",
-   "g1_12_steady/saturation/draws/draw094/model.xml",
-   "g1_12_steady/sequential/draws/draw015/model.xml",
-   "g1_12_steady/sequential/draws/draw029/model.xml",
-   "g1_12_steady/sequential/draws/draw032/model.xml",
-   "g1_12_steady/sequential/draws/draw053/model.xml",
-   "g1_12_steady/sequential/draws/draw087/model.xml",
-   "g1_12_steady/sequential/draws/draw089/model.xml",
-   "g1_12_steady/two_site_groups/draws/draw029/model.xml",
-   "g1_12_steady/two_site_groups/draws/draw032/model.xml",
-   "g1_12_steady/two_site_groups/draws/draw053/model.xml",
-   "g1_12_steady/two_site_groups/draws/draw087/model.xml",
-   "g1_12_steady/two_site_groups/draws/draw089/model.xml"
-  ]
- },
- "rerun_reference_newton": {
-  "what": "reference rest state by simulation followed by Newton (owner decision 32, ACCEPTANCE R-X1); pkt-sbml takes the rest state from its caller (decision 33); same 6084 core exports under runs/ (2026-12-29)",
-  "status": "fail",
-  "commands": [
-   "PKT_SBML_TEST_SUITE=<Test Suite 3.5.0 semantic> PKT_SBML_EXPORTS=<runs/> PKT_SBML_WRITE_DIR=<out> cargo test -p pkt-sbml --release --test write -- --include-ignored",
-   ".ref-env-074/bin/python -I gates/x1_sbml_writer.py <out> --out <results> --jobs 32"
-  ],
-  "E_round_trip": "11 of 11 tests pass; the 7094 written files are byte-identical to those of 14bf709 (writer depending on pkt-sim), and the Python reader restores steady_state, states and initial assignments of all 3410 steady-state files (0 differ)",
-  "reference_polish": {
-   "sources": 3410,
-   "kept": 3409,
-   "not_kept": "the polished point did not lower max |dy/dt|: the simulated point stays"
+  "validity": {
+    "status": "pass",
+    "files_with_errors": 0,
+    "rule": "libSBML consistency, every category except units"
   },
   "N_trajectories": {
-   "constructed": {
-    "files": 1,
-    "files_with_libsbml_errors": 0,
-    "n": {
-     "no_source": 1
-    }
-   },
-   "exports": {
-    "files": 6084,
-    "files_with_libsbml_errors": 0,
-    "n": {
-     "pass": 6020,
-     "no_source": 64
-    }
-   },
-   "fixtures": {
-    "files": 5,
-    "files_with_libsbml_errors": 0,
-    "n": {
-     "pass": 5
-    }
-   },
-   "testsuite": {
-    "files": 1004,
-    "files_with_libsbml_errors": 0,
-    "n": {
-     "pass": 973,
-     "reference_failed": 30,
-     "fail": 1
+    "status": "pass",
+    "rule": {
+      "rtol": 1e-06,
+      "atol": 1e-10
     },
-    "extra_ids_differ_information_only": [
-     "00952",
-     "00953",
-     "00962",
-     "00964",
-     "00965",
-     "00966",
-     "01466",
-     "01588",
-     "01590",
-     "01591",
-     "01599"
-    ]
-   }
+    "summary": {
+      "constructed": {
+        "files": 1,
+        "files_with_libsbml_errors": 0,
+        "n": {
+          "no_source": 1
+        }
+      },
+      "exports": {
+        "files": 127,
+        "files_with_libsbml_errors": 0,
+        "n": {
+          "pass": 127
+        }
+      },
+      "fixtures": {
+        "files": 5,
+        "files_with_libsbml_errors": 0,
+        "n": {
+          "pass": 5
+        }
+      },
+      "testsuite": {
+        "files": 804,
+        "files_with_libsbml_errors": 0,
+        "n": {
+          "pass": 804
+        },
+        "extra_ids_differ_information_only": [
+          "00953"
+        ]
+      }
+    }
   },
-  "fail_cause": {
-   "finding": "testsuite 01599 (errorHigh differs): a case the Test Suite marks STOCHASTIC (competing events of equal priority; \"may fail periodically\"); it passed in rerun_steady_start and in 6 of 6 separate reruns of the same two files after this run. The run is recorded as it came out."
+  "importer_fix": {
+    "cases_whose_import_changed": "00027 00471 00472 00473 00480 00481 00482 00483 00484 00485 00486 00487 00488 00492 00493 00494 00495 00496 00497 00525 00526 00527 00530 00781 00782 00783 00784 00785 00786 00794 00795 00796",
+    "newly_read": "00473 00482 00485 00488 00494 00497 00527 00783 00786 00796 (refused before)",
+    "parity_rust_python": "SBML 1589 byte-identical, 1719 both refuse, 0 different; PEtab 787 same, 255 both refuse, 0 different",
+    "newly_refused": "a PEtab condition or parameter-table value for a species whose initial value is derived from an assigned compartment size"
   },
-  "not_passed": [
-   "testsuite/01599"
-  ],
-  "stochastic_case": {
-   "case": "testsuite/01599",
-   "suite_tags": "testTags RandomEventExecution; synopsis: STOCHASTIC TEST, only expected to succeed in the majority of cases",
-   "determinism": "10 of 10 writes identical (core model and every level and version); 10 of 10 core engine runs bit-identical at 1 lane and at 4 lanes; libroadrunner gives 10 different trajectories in 10 runs of the source file, and of the written file",
-   "status": "the run keeps its recorded verdict; only the reference side varies"
-  }
- },
- "rerun_random_event": {
-  "what": "Test Suite part only, with RandomEventExecution cases as not run (owner decision 35, ACCEPTANCE R-X1; rule committed b46d01e before the rerun), on erekose (CPUs 0-39, jobs 32, nice 10, BLAS threads 1); exports, fixtures and constructed as recorded in rerun_reference_newton (crates/pkt-sbml and pkt-model unchanged since)",
-  "status": "not run",
-  "code": "6949581 + b46d01e + the gate script of this commit",
-  "commands": [
-   "PKT_SBML_TEST_SUITE=<Test Suite 3.5.0 semantic> PKT_SBML_WRITE_DIR=<out> cargo test -p pkt-sbml --release --test write test_suite_round_trip -- --ignored --exact",
-   ".ref-env-074/bin/python -I gates/x1_sbml_writer.py <out> --out <results> --jobs 32"
-  ],
-  "E_round_trip": "test_suite_round_trip: 1004 read, 1004 written and read back equal, 0 failed",
-  "N_trajectories": {
-   "testsuite": {
-    "files": 1004,
-    "files_with_libsbml_errors": 0,
-    "n": {
-     "pass": 965,
-     "reference_failed": 28,
-     "not_run": 11
-    },
-    "not_run": {
-     "00952": "test tag RandomEventExecution",
-     "00962": "test tag RandomEventExecution",
-     "00964": "test tag RandomEventExecution",
-     "00965": "test tag RandomEventExecution",
-     "00966": "test tag RandomEventExecution",
-     "01466": "test tag RandomEventExecution",
-     "01590": "test tag RandomEventExecution",
-     "01591": "test tag RandomEventExecution",
-     "01592": "test tag RandomEventExecution",
-     "01593": "test tag RandomEventExecution",
-     "01599": "test tag RandomEventExecution"
-    },
-    "extra_ids_differ_information_only": [
-     "00953",
-     "01588"
-    ]
-   },
-   "reference_failed": [
-    "00937",
-    "00938",
-    "00939",
-    "00940",
-    "00941",
-    "00942",
-    "00943",
-    "00981",
-    "00982",
-    "00984",
-    "00985",
-    "01318",
-    "01319",
-    "01320",
-    "01411",
-    "01412",
-    "01413",
-    "01414",
-    "01415",
-    "01518",
-    "01519",
-    "01520",
-    "01521",
-    "01522",
-    "01523",
-    "01524",
-    "01537",
-    "01538"
-   ],
-   "exports": {
-    "files": 6084,
-    "files_with_libsbml_errors": 0,
-    "n": {
-     "pass": 6020,
-     "no_source": 64
+  "earlier": {
+    "status": "fail",
+    "code": "eda7b8e, 3b1518f",
+    "N_trajectories": {
+      "status": "fail",
+      "rule": {
+        "rtol": 1e-06,
+        "atol": 1e-10
+      },
+      "compared": "every species, parameter and compartment id both files share",
+      "summary": {
+        "constructed": {
+          "files": 1,
+          "files_with_libsbml_errors": 0,
+          "n": {
+            "no_source": 1
+          }
+        },
+        "exports": {
+          "files": 127,
+          "files_with_libsbml_errors": 0,
+          "n": {
+            "pass": 127
+          }
+        },
+        "fixtures": {
+          "files": 4,
+          "files_with_libsbml_errors": 0,
+          "n": {
+            "pass": 4
+          }
+        },
+        "testsuite": {
+          "files": 794,
+          "files_with_libsbml_errors": 0,
+          "n": {
+            "pass": 783,
+            "fail": 11
+          }
+        }
+      },
+      "failing": [
+        {
+          "part": "testsuite",
+          "name": "00471",
+          "errors": [],
+          "n": "fail",
+          "n_error": "S1: max diff 0.815 (limit 1e-06); S2: max diff 2.11 (limit 2.49e-06)",
+          "n_bad": 2,
+          "variables": 5
+        },
+        {
+          "part": "testsuite",
+          "name": "00481",
+          "errors": [],
+          "n": "fail",
+          "n_error": "S1: max diff 0.00149 (limit 2.08e-09); S2: max diff 0.0022 (limit 3.08e-09); S3: max diff 0.000714 (limit 1.1e-09)",
+          "n_bad": 3,
+          "variables": 7
+        },
+        {
+          "part": "testsuite",
+          "name": "00484",
+          "errors": [],
+          "n": "fail",
+          "n_error": "S1: max diff 0.0834 (limit 1.2e-07); S2: max diff 0.155 (limit 2.2e-07); S3: max diff 0.0714 (limit 1e-07)",
+          "n_bad": 3,
+          "variables": 7
+        },
+        {
+          "part": "testsuite",
+          "name": "00487",
+          "errors": [],
+          "n": "fail",
+          "n_error": "S1: max diff 0.714 (limit 1e-06); S2: max diff 1.43 (limit 2e-06); S3: max diff 1.24 (limit 1.55e-06)",
+          "n_bad": 3,
+          "variables": 7
+        },
+        {
+          "part": "testsuite",
+          "name": "00492",
+          "errors": [],
+          "n": "fail",
+          "n_error": "S1: max diff 0.00519 (limit 1.8e-07); S2: max diff 0.013 (limit 3.84e-07)",
+          "n_bad": 2,
+          "variables": 5
+        },
+        {
+          "part": "testsuite",
+          "name": "00496",
+          "errors": [],
+          "n": "fail",
+          "n_error": "S1: max diff 0.0303 (limit 3.45e-08); S2: max diff 0.0474 (limit 5.45e-08); S3: max diff 0.0171 (limit 2.01e-08)",
+          "n_bad": 3,
+          "variables": 7
+        },
+        {
+          "part": "testsuite",
+          "name": "00525",
+          "errors": [],
+          "n": "fail",
+          "n_error": "S1: max diff 0.815 (limit 1e-06); S2: max diff 2.11 (limit 2.49e-06)",
+          "n_bad": 2,
+          "variables": 4
+        },
+        {
+          "part": "testsuite",
+          "name": "00781",
+          "errors": [],
+          "n": "fail",
+          "n_error": "S1: max diff 0.0104 (limit 1e-06); S2: max diff 0.0104 (limit 2.49e-06)",
+          "n_bad": 2,
+          "variables": 5
+        },
+        {
+          "part": "testsuite",
+          "name": "00785",
+          "errors": [],
+          "n": "fail",
+          "n_error": "S1: max diff 0.000609 (limit 2.06e-09); S2: max diff 0.000609 (limit 3.06e-09); S3: max diff 0.000609 (limit 1.1e-09)",
+          "n_bad": 3,
+          "variables": 7
+        },
+        {
+          "part": "testsuite",
+          "name": "00794",
+          "errors": [],
+          "n": "fail",
+          "n_error": "S1: max diff 0.555 (limit 1e-06); S2: max diff 0.555 (limit 2.48e-06)",
+          "n_bad": 2,
+          "variables": 5
+        },
+        {
+          "part": "testsuite",
+          "name": "00953",
+          "errors": [],
+          "n": "fail",
+          "n_error": "Q: max diff 0.65 (limit 4.96e-05); R: max diff 0.65 (limit 5.04e-05)",
+          "n_bad": 2,
+          "variables": 5
+        }
+      ]
     }
-   },
-   "fixtures": {
-    "files": 5,
-    "files_with_libsbml_errors": 0,
-    "n": {
-     "pass": 5
-    }
-   },
-   "constructed": {
-    "files": 1,
-    "files_with_libsbml_errors": 0,
-    "n": {
-     "no_source": 1
-    }
-   }
   },
-  "verdict_reason": "0 fail, but 28 Test Suite cases are reference_failed (libroadrunner has no delay()) and 11 are not run by their tag: not compared is not a pass"
- },
- "rerun_suite_results": {
-  "what": "Test Suite part only, cases libroadrunner refuses judged against the Test Suite's results (owner decision 36, ACCEPTANCE R-X1, committed before the rerun), with decision 35; on erekose (CPUs 0-39, jobs 32, nice 10, BLAS threads 1); exports, fixtures and constructed as recorded in rerun_reference_newton (crates/pkt-sbml and pkt-model unchanged since)",
-  "status": "not run",
-  "code": "8676ded + the ACCEPTANCE and gate-script commits of decision 36",
-  "commands": [
-   "PKT_SBML_TEST_SUITE=<Test Suite 3.5.0 semantic> PKT_SBML_WRITE_DIR=<out> cargo test -p pkt-sbml --release --test write test_suite_round_trip -- --ignored --exact",
-   "cargo build -p pkt-sbml --release --example l2_dump; cargo build -p pkt-cli --release --bin pktcore-run",
-   ".ref-env-074/bin/python -I gates/x1_sbml_writer.py <out> --out <results> --jobs 32 --dump <l2_dump> --runner <pktcore-run>"
-  ],
-  "E_round_trip": "test_suite_round_trip: 1004 read, 1004 written and read back equal, 0 failed",
-  "N_trajectories": {
-   "testsuite": {
-    "files": 1004,
-    "files_with_libsbml_errors": 0,
-    "n": {
-     "pass": 965,
-     "suite_pass": 28,
-     "not_run": 11
+  "rerun_writer_validates": {
+    "what": "the writer validates its output (ACCEPTANCE X3) and refuses it on any error",
+    "status": "pass",
+    "E_round_trip": "Test Suite 804 of 804; core exports under runs/ 36943 of 36943; 127 of 127 gate exports; fixtures identical",
+    "validity": "files with libSBML errors outside units: 0",
+    "N_trajectories": {
+      "testsuite": "804 of 804 pass",
+      "exports": "127 of 127 pass",
+      "fixtures": "5 of 5 pass",
+      "constructed": "1, no source"
+    }
+  },
+  "rerun_event_queue": {
+    "what": "writer with event delay, priority and the delay csymbol (2026-12-29, core ca6ae27)",
+    "status": "fail",
+    "E_round_trip": "cargo test -p pkt-sbml --release --test write -- --include-ignored: 9 of 9 pass (Test Suite, fixtures, the core exports under runs/)",
+    "N_trajectories": {
+      "constructed": {
+        "files": 1,
+        "files_with_libsbml_errors": 0,
+        "n": {
+          "no_source": 1
+        }
+      },
+      "exports": {
+        "files": 6084,
+        "files_with_libsbml_errors": 0,
+        "n": {
+          "fail": 3410,
+          "pass": 2610,
+          "no_source": 64
+        }
+      },
+      "fixtures": {
+        "files": 5,
+        "files_with_libsbml_errors": 0,
+        "n": {
+          "pass": 5
+        }
+      },
+      "testsuite": {
+        "files": 1004,
+        "files_with_libsbml_errors": 0,
+        "n": {
+          "pass": 974,
+          "reference_failed": 30
+        },
+        "extra_ids_differ_information_only": [
+          "00952",
+          "00953",
+          "00962",
+          "00964",
+          "00965",
+          "00966",
+          "01466",
+          "01588",
+          "01590",
+          "01591",
+          "01599"
+        ]
+      }
     },
-    "not_run": {
-     "00952": "test tag RandomEventExecution",
-     "00962": "test tag RandomEventExecution",
-     "00964": "test tag RandomEventExecution",
-     "00965": "test tag RandomEventExecution",
-     "00966": "test tag RandomEventExecution",
-     "01466": "test tag RandomEventExecution",
-     "01590": "test tag RandomEventExecution",
-     "01591": "test tag RandomEventExecution",
-     "01592": "test tag RandomEventExecution",
-     "01593": "test tag RandomEventExecution",
-     "01599": "test tag RandomEventExecution"
-    },
-    "extra_ids_differ_information_only": [
-     "00953",
-     "01588"
-    ]
-   },
-   "suite_class": {
-    "suite_pass": [
-     "00937",
-     "00938",
-     "00939",
-     "00940",
-     "00941",
-     "00942",
-     "00943",
-     "00981",
-     "00982",
-     "00984",
-     "00985",
-     "01318",
-     "01319",
-     "01320",
-     "01411",
-     "01412",
-     "01413",
-     "01414",
-     "01415",
-     "01518",
-     "01519",
-     "01520",
-     "01521",
-     "01522",
-     "01523",
-     "01524",
-     "01537",
-     "01538"
+    "note": "30 Test Suite cases are reference_failed: libroadrunner has no delay(). All 3410 failing exports are models with a steady_state start, which SBML cannot hold (the writer lists it as left out), and all 2610 passing exports have none; no export has events. runs/ now holds steady-start draws that the earlier 127-export set did not include."
+  },
+  "exports_premerge_check": {
+    "what": "the exports part on e15e925 (develop before event delays, priorities and delay()), on one snapshot of the core exports under runs/ that was also written by develop a235f57",
+    "commands": [
+      "PKT_SBML_EXPORTS=<snapshot> PKT_SBML_WRITE_DIR=<out> cargo test -p pkt-sbml --release --test write -- --ignored exported_models_round_trip",
+      ".ref-env-074/bin/python -I gates/x1_sbml_writer.py <out> --out <results> --jobs 32"
     ],
-    "suite_fail": [],
-    "worst_fraction_of_limit": 0.003994620628554336
-   },
-   "exports": {
-    "files": 6084,
-    "files_with_libsbml_errors": 0,
-    "n": {
-     "pass": 6020,
-     "no_source": 64
-    }
-   },
-   "fixtures": {
-    "files": 5,
-    "files_with_libsbml_errors": 0,
-    "n": {
-     "pass": 5
-    }
-   },
-   "constructed": {
-    "files": 1,
-    "files_with_libsbml_errors": 0,
-    "n": {
-     "no_source": 1
-    }
-   }
+    "written_files": "6084 of 6084 byte-identical between e15e925 and a235f57, same names and sources",
+    "N_trajectories_at_e15e925": {
+      "files": 6084,
+      "files_with_libsbml_errors": 0,
+      "n": {
+        "fail": 3410,
+        "pass": 2610,
+        "no_source": 64
+      }
+    },
+    "by_start": {
+      "fail": "3410 of 3410 have steady_state in the core model",
+      "pass": "0 of 2610 have it"
+    },
+    "same_verdict_per_export": "6022 distinct sources, 0 differ from the 2026-12-29 run with delays and priorities",
+    "compared": "libroadrunner on the written file, which starts from the core model's initial values (for these: PhosKinTime's data-built guess; the writer leaves steady_state out and lists it), against libroadrunner on the exporter's model.xml, whose initial amounts are PhosKinTime's rest state at theta: two different start states. The 64 no_source have no model.core.json/model.xml pair.",
+    "verdict": "unchanged (fail)"
   },
-  "verdict_reason": "0 fail; 11 Test Suite cases are not run by their tag (decision 35), so the gate is not run as a whole"
- },
- "owner_decision_38": "2026-12-29: X1 counts as pass when its only not-run cases are Test Suite cases tagged RandomEventExecution (11, listed under not_passed); 0 fail. The status was 'not run' before this decision.",
- "rerun_issue5": {
-  "what": "issue #5 reader features, writer compartment for models without constants, comp sources named by their flat form (2026-12-30)",
-  "status": "fail",
-  "E_round_trip": "cargo test -p pkt-sbml --release --test write -- --include-ignored (Test Suite, fixtures, core exports under runs/): 11 of 11 pass",
-  "N_trajectories": {
-   "note": "Test Suite and fixtures; core exports not compared in this rerun",
-   "summary": {
-    "constructed": {
-     "files": 1,
-     "files_with_libsbml_errors": 0,
-     "n": {
-      "no_source": 1
-     }
+  "rerun_steady_start": {
+    "what": "writer emits the steady-state start (rest state in the initial values plus annotation; owner decision 31); X1 comparison unchanged; same 6084 core exports under runs/ (2026-12-29)",
+    "status": "fail",
+    "commands": [
+      "PKT_SBML_TEST_SUITE=<Test Suite 3.5.0 semantic> PKT_SBML_EXPORTS=<runs/> PKT_SBML_WRITE_DIR=<out> cargo test -p pkt-sbml --release --test write -- --include-ignored",
+      ".ref-env-074/bin/python -I gates/x1_sbml_writer.py <out> --out <results> --jobs 32"
+    ],
+    "E_round_trip": "11 of 11 tests pass: Test Suite, fixtures, constructed and every core export under runs/ written (steady-state ones included: every one has an accepted rest state) and read back identical in every field SBML or its annotation holds",
+    "N_trajectories": {
+      "constructed": {
+        "files": 1,
+        "files_with_libsbml_errors": 0,
+        "n": {
+          "no_source": 1
+        }
+      },
+      "exports": {
+        "files": 6084,
+        "files_with_libsbml_errors": 0,
+        "n": {
+          "pass": 5605,
+          "fail": 415,
+          "no_source": 64
+        }
+      },
+      "fixtures": {
+        "files": 5,
+        "files_with_libsbml_errors": 0,
+        "n": {
+          "pass": 5
+        }
+      },
+      "testsuite": {
+        "files": 1004,
+        "files_with_libsbml_errors": 0,
+        "n": {
+          "pass": 974,
+          "reference_failed": 30
+        },
+        "extra_ids_differ_information_only": [
+          "00952",
+          "00953",
+          "00962",
+          "00964",
+          "00965",
+          "00966",
+          "01466",
+          "01588",
+          "01590",
+          "01591",
+          "01599"
+        ]
+      }
     },
-    "fixtures": {
-     "files": 5,
-     "files_with_libsbml_errors": 0,
-     "n": {
-      "pass": 5
-     }
+    "fail_cause": {
+      "finding": "all 415 failing exports start from a steady state whose source file holds PhosKinTime's \"simulation\" rest state (all 3410 steady exports use that method)",
+      "sampled": "52 of the 415 (every 8th): max |dy/dt| at the source start 5.9e-9 to 1e-8 (its tolerance 1e-8), at the written start 8.9e-15 to 7.5e-9 (median 1.7e-12), smaller in 51 of 52; initial states differ by 1.3e-6 to 2.9e-4 relative (median 8.2e-6), above the N rule"
     },
-    "testsuite": {
-     "files": 1663,
-     "files_with_libsbml_errors": 0,
-     "n": {
-      "pass": 1603,
-      "suite_pass": 41,
-      "not_run": 16,
-      "fail": 2,
-      "suite_fail": 1
-     },
-     "extra_ids_differ_information_only": [
-      "00953",
-      "01588"
-     ]
+    "not_passed": [
+      "archive/g1-steady-diag/g1sd/acetylation_mm/variants/v0/draw029/model.xml",
+      "archive/g1-steady-diag/g1sd/acetylation_mm/variants/v0/draw032/model.xml",
+      "archive/g1-steady-diag/g1sd/acetylation_mm/variants/v0/draw053/model.xml",
+      "archive/g1-steady-diag/g1sd/acetylation_mm/variants/v0/draw087/model.xml",
+      "archive/g1-steady-diag/g1sd/acetylation_mm/variants/v0/draw089/model.xml",
+      "archive/g1-steady-diag/g1sd/acetylation_mm/variants/v1/draw029/model.xml",
+      "archive/g1-steady-diag/g1sd/acetylation_mm/variants/v1/draw032/model.xml",
+      "archive/g1-steady-diag/g1sd/acetylation_mm/variants/v1/draw053/model.xml",
+      "archive/g1-steady-diag/g1sd/acetylation_mm/variants/v1/draw087/model.xml",
+      "archive/g1-steady-diag/g1sd/acetylation_mm/variants/v1/draw089/model.xml",
+      "archive/g1-steady-diag/g1sd/activator_repressor/variants/v0/draw076/model.xml",
+      "archive/g1-steady-diag/g1sd/activator_repressor/variants/v1/draw076/model.xml",
+      "archive/g1-steady-diag/g1sd/activator_repressor_n2/variants/v0/draw038/model.xml",
+      "archive/g1-steady-diag/g1sd/activator_repressor_n2/variants/v0/draw042/model.xml",
+      "archive/g1-steady-diag/g1sd/activator_repressor_n2/variants/v0/draw061/model.xml",
+      "archive/g1-steady-diag/g1sd/activator_repressor_n2/variants/v0/draw092/model.xml",
+      "archive/g1-steady-diag/g1sd/activator_repressor_n2/variants/v0/draw098/model.xml",
+      "archive/g1-steady-diag/g1sd/activator_repressor_n2/variants/v1/draw038/model.xml",
+      "archive/g1-steady-diag/g1sd/activator_repressor_n2/variants/v1/draw042/model.xml",
+      "archive/g1-steady-diag/g1sd/activator_repressor_n2/variants/v1/draw061/model.xml",
+      "archive/g1-steady-diag/g1sd/activator_repressor_n2/variants/v1/draw092/model.xml",
+      "archive/g1-steady-diag/g1sd/activator_repressor_n2/variants/v1/draw098/model.xml",
+      "archive/g1-steady-diag/g1sd/combinatorial/variants/v0/draw029/model.xml",
+      "archive/g1-steady-diag/g1sd/combinatorial/variants/v0/draw032/model.xml",
+      "archive/g1-steady-diag/g1sd/combinatorial/variants/v0/draw053/model.xml",
+      "archive/g1-steady-diag/g1sd/combinatorial/variants/v0/draw087/model.xml",
+      "archive/g1-steady-diag/g1sd/combinatorial/variants/v0/draw089/model.xml",
+      "archive/g1-steady-diag/g1sd/combinatorial/variants/v0/draw091/model.xml",
+      "archive/g1-steady-diag/g1sd/combinatorial/variants/v1/draw029/model.xml",
+      "archive/g1-steady-diag/g1sd/combinatorial/variants/v1/draw032/model.xml",
+      "archive/g1-steady-diag/g1sd/combinatorial/variants/v1/draw053/model.xml",
+      "archive/g1-steady-diag/g1sd/combinatorial/variants/v1/draw087/model.xml",
+      "archive/g1-steady-diag/g1sd/combinatorial/variants/v1/draw089/model.xml",
+      "archive/g1-steady-diag/g1sd/combinatorial/variants/v1/draw091/model.xml",
+      "archive/g1-steady-diag/g1sd/constant_mrna/variants/v0/draw004/model.xml",
+      "archive/g1-steady-diag/g1sd/constant_mrna/variants/v0/draw068/model.xml",
+      "archive/g1-steady-diag/g1sd/constant_mrna/variants/v1/draw004/model.xml",
+      "archive/g1-steady-diag/g1sd/constant_mrna/variants/v1/draw068/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_tf_weights/variants/v0/draw023/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_tf_weights/variants/v0/draw030/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_tf_weights/variants/v0/draw036/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_tf_weights/variants/v0/draw038/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_tf_weights/variants/v0/draw054/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_tf_weights/variants/v0/draw060/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_tf_weights/variants/v0/draw079/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_tf_weights/variants/v0/draw084/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_tf_weights/variants/v1/draw023/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_tf_weights/variants/v1/draw030/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_tf_weights/variants/v1/draw036/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_tf_weights/variants/v1/draw038/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_tf_weights/variants/v1/draw054/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_tf_weights/variants/v1/draw060/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_tf_weights/variants/v1/draw079/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_tf_weights/variants/v1/draw084/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v0/draw001/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v0/draw022/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v0/draw031/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v0/draw037/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v0/draw041/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v0/draw050/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v0/draw058/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v0/draw059/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v0/draw064/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v0/draw070/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v0/draw077/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v0/draw084/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v0/draw090/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v0/draw098/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v1/draw001/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v1/draw022/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v1/draw031/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v1/draw037/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v1/draw041/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v1/draw050/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v1/draw058/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v1/draw059/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v1/draw064/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v1/draw070/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v1/draw077/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v1/draw084/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v1/draw090/model.xml",
+      "archive/g1-steady-diag/g1sd/dirichlet_weights/variants/v1/draw098/model.xml",
+      "archive/g1-steady-diag/g1sd/distributive/variants/v0/draw029/model.xml",
+      "archive/g1-steady-diag/g1sd/distributive/variants/v0/draw032/model.xml",
+      "archive/g1-steady-diag/g1sd/distributive/variants/v0/draw053/model.xml",
+      "archive/g1-steady-diag/g1sd/distributive/variants/v0/draw087/model.xml",
+      "archive/g1-steady-diag/g1sd/distributive/variants/v0/draw089/model.xml",
+      "archive/g1-steady-diag/g1sd/distributive/variants/v0/draw091/model.xml",
+      "archive/g1-steady-diag/g1sd/distributive/variants/v1/draw029/model.xml",
+      "archive/g1-steady-diag/g1sd/distributive/variants/v1/draw032/model.xml",
+      "archive/g1-steady-diag/g1sd/distributive/variants/v1/draw053/model.xml",
+      "archive/g1-steady-diag/g1sd/distributive/variants/v1/draw087/model.xml",
+      "archive/g1-steady-diag/g1sd/distributive/variants/v1/draw089/model.xml",
+      "archive/g1-steady-diag/g1sd/distributive/variants/v1/draw091/model.xml",
+      "archive/g1-steady-diag/g1sd/drive_without_gain/variants/v0/draw012/model.xml",
+      "archive/g1-steady-diag/g1sd/drive_without_gain/variants/v0/draw015/model.xml",
+      "archive/g1-steady-diag/g1sd/drive_without_gain/variants/v0/draw018/model.xml",
+      "archive/g1-steady-diag/g1sd/drive_without_gain/variants/v0/draw030/model.xml",
+      "archive/g1-steady-diag/g1sd/drive_without_gain/variants/v0/draw073/model.xml",
+      "archive/g1-steady-diag/g1sd/drive_without_gain/variants/v0/draw093/model.xml",
+      "archive/g1-steady-diag/g1sd/drive_without_gain/variants/v1/draw012/model.xml",
+      "archive/g1-steady-diag/g1sd/drive_without_gain/variants/v1/draw015/model.xml",
+      "archive/g1-steady-diag/g1sd/drive_without_gain/variants/v1/draw018/model.xml",
+      "archive/g1-steady-diag/g1sd/drive_without_gain/variants/v1/draw030/model.xml",
+      "archive/g1-steady-diag/g1sd/drive_without_gain/variants/v1/draw073/model.xml",
+      "archive/g1-steady-diag/g1sd/drive_without_gain/variants/v1/draw093/model.xml",
+      "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v0/draw011/model.xml",
+      "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v0/draw031/model.xml",
+      "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v0/draw038/model.xml",
+      "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v0/draw040/model.xml",
+      "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v0/draw048/model.xml",
+      "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v0/draw049/model.xml",
+      "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v0/draw057/model.xml",
+      "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v0/draw058/model.xml",
+      "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v0/draw071/model.xml",
+      "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v0/draw076/model.xml",
+      "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v0/draw083/model.xml",
+      "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v0/draw085/model.xml",
+      "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v0/draw096/model.xml",
+      "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v1/draw011/model.xml",
+      "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v1/draw031/model.xml",
+      "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v1/draw038/model.xml",
+      "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v1/draw040/model.xml",
+      "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v1/draw048/model.xml",
+      "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v1/draw049/model.xml",
+      "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v1/draw057/model.xml",
+      "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v1/draw058/model.xml",
+      "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v1/draw071/model.xml",
+      "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v1/draw076/model.xml",
+      "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v1/draw083/model.xml",
+      "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v1/draw096/model.xml",
+      "archive/g1-steady-diag/g1sd/drug_inhibitor/variants/v1/start/model.xml",
+      "archive/g1-steady-diag/g1sd/fitted_mrna_start/variants/v0/draw001/model.xml",
+      "archive/g1-steady-diag/g1sd/fitted_mrna_start/variants/v0/draw011/model.xml",
+      "archive/g1-steady-diag/g1sd/fitted_mrna_start/variants/v0/draw059/model.xml",
+      "archive/g1-steady-diag/g1sd/fitted_mrna_start/variants/v0/draw073/model.xml",
+      "archive/g1-steady-diag/g1sd/fitted_mrna_start/variants/v0/draw087/model.xml",
+      "archive/g1-steady-diag/g1sd/fitted_mrna_start/variants/v0/draw093/model.xml",
+      "archive/g1-steady-diag/g1sd/fitted_mrna_start/variants/v0/draw096/model.xml",
+      "archive/g1-steady-diag/g1sd/fitted_mrna_start/variants/v1/draw001/model.xml",
+      "archive/g1-steady-diag/g1sd/fitted_mrna_start/variants/v1/draw011/model.xml",
+      "archive/g1-steady-diag/g1sd/fitted_mrna_start/variants/v1/draw059/model.xml",
+      "archive/g1-steady-diag/g1sd/fitted_mrna_start/variants/v1/draw073/model.xml",
+      "archive/g1-steady-diag/g1sd/fitted_mrna_start/variants/v1/draw087/model.xml",
+      "archive/g1-steady-diag/g1sd/fitted_mrna_start/variants/v1/draw093/model.xml",
+      "archive/g1-steady-diag/g1sd/fitted_mrna_start/variants/v1/draw096/model.xml",
+      "archive/g1-steady-diag/g1sd/kinase_complex/variants/v0/draw016/model.xml",
+      "archive/g1-steady-diag/g1sd/kinase_complex/variants/v0/draw028/model.xml",
+      "archive/g1-steady-diag/g1sd/kinase_complex/variants/v0/draw047/model.xml",
+      "archive/g1-steady-diag/g1sd/kinase_complex/variants/v1/draw008/model.xml",
+      "archive/g1-steady-diag/g1sd/kinase_complex/variants/v1/draw016/model.xml",
+      "archive/g1-steady-diag/g1sd/kinase_complex/variants/v1/draw024/model.xml",
+      "archive/g1-steady-diag/g1sd/kinase_complex/variants/v1/draw028/model.xml",
+      "archive/g1-steady-diag/g1sd/kinase_complex/variants/v1/draw047/model.xml",
+      "archive/g1-steady-diag/g1sd/ligand_receptor/variants/v0/draw029/model.xml",
+      "archive/g1-steady-diag/g1sd/ligand_receptor/variants/v0/draw032/model.xml",
+      "archive/g1-steady-diag/g1sd/ligand_receptor/variants/v0/draw053/model.xml",
+      "archive/g1-steady-diag/g1sd/ligand_receptor/variants/v0/draw087/model.xml",
+      "archive/g1-steady-diag/g1sd/ligand_receptor/variants/v0/draw089/model.xml",
+      "archive/g1-steady-diag/g1sd/ligand_receptor/variants/v0/draw091/model.xml",
+      "archive/g1-steady-diag/g1sd/ligand_receptor/variants/v1/draw029/model.xml",
+      "archive/g1-steady-diag/g1sd/ligand_receptor/variants/v1/draw032/model.xml",
+      "archive/g1-steady-diag/g1sd/ligand_receptor/variants/v1/draw053/model.xml",
+      "archive/g1-steady-diag/g1sd/ligand_receptor/variants/v1/draw087/model.xml",
+      "archive/g1-steady-diag/g1sd/ligand_receptor/variants/v1/draw089/model.xml",
+      "archive/g1-steady-diag/g1sd/ligand_receptor/variants/v1/draw091/model.xml",
+      "archive/g1-steady-diag/g1sd/no_mrna_layer/variants/v0/draw029/model.xml",
+      "archive/g1-steady-diag/g1sd/no_mrna_layer/variants/v0/draw032/model.xml",
+      "archive/g1-steady-diag/g1sd/no_mrna_layer/variants/v0/draw053/model.xml",
+      "archive/g1-steady-diag/g1sd/no_mrna_layer/variants/v0/draw087/model.xml",
+      "archive/g1-steady-diag/g1sd/no_mrna_layer/variants/v0/draw089/model.xml",
+      "archive/g1-steady-diag/g1sd/no_mrna_layer/variants/v0/draw091/model.xml",
+      "archive/g1-steady-diag/g1sd/no_mrna_layer/variants/v1/draw029/model.xml",
+      "archive/g1-steady-diag/g1sd/no_mrna_layer/variants/v1/draw032/model.xml",
+      "archive/g1-steady-diag/g1sd/no_mrna_layer/variants/v1/draw053/model.xml",
+      "archive/g1-steady-diag/g1sd/no_mrna_layer/variants/v1/draw087/model.xml",
+      "archive/g1-steady-diag/g1sd/no_mrna_layer/variants/v1/draw089/model.xml",
+      "archive/g1-steady-diag/g1sd/no_mrna_layer/variants/v1/draw091/model.xml",
+      "archive/g1-steady-diag/g1sd/nuclear_transport/variants/v0/draw006/model.xml",
+      "archive/g1-steady-diag/g1sd/nuclear_transport/variants/v0/draw014/model.xml",
+      "archive/g1-steady-diag/g1sd/nuclear_transport/variants/v0/draw022/model.xml",
+      "archive/g1-steady-diag/g1sd/nuclear_transport/variants/v0/draw074/model.xml",
+      "archive/g1-steady-diag/g1sd/nuclear_transport/variants/v0/draw086/model.xml",
+      "archive/g1-steady-diag/g1sd/nuclear_transport/variants/v1/draw006/model.xml",
+      "archive/g1-steady-diag/g1sd/nuclear_transport/variants/v1/draw014/model.xml",
+      "archive/g1-steady-diag/g1sd/nuclear_transport/variants/v1/draw022/model.xml",
+      "archive/g1-steady-diag/g1sd/nuclear_transport/variants/v1/draw074/model.xml",
+      "archive/g1-steady-diag/g1sd/nuclear_transport/variants/v1/draw086/model.xml",
+      "archive/g1-steady-diag/g1sd/observation_noise/variants/v0/draw011/model.xml",
+      "archive/g1-steady-diag/g1sd/observation_noise/variants/v0/draw031/model.xml",
+      "archive/g1-steady-diag/g1sd/observation_noise/variants/v0/draw038/model.xml",
+      "archive/g1-steady-diag/g1sd/observation_noise/variants/v0/draw057/model.xml",
+      "archive/g1-steady-diag/g1sd/observation_noise/variants/v0/draw058/model.xml",
+      "archive/g1-steady-diag/g1sd/observation_noise/variants/v0/draw076/model.xml",
+      "archive/g1-steady-diag/g1sd/observation_noise/variants/v0/draw083/model.xml",
+      "archive/g1-steady-diag/g1sd/observation_noise/variants/v0/draw096/model.xml",
+      "archive/g1-steady-diag/g1sd/observation_noise/variants/v1/draw011/model.xml",
+      "archive/g1-steady-diag/g1sd/observation_noise/variants/v1/draw031/model.xml",
+      "archive/g1-steady-diag/g1sd/observation_noise/variants/v1/draw038/model.xml",
+      "archive/g1-steady-diag/g1sd/observation_noise/variants/v1/draw057/model.xml",
+      "archive/g1-steady-diag/g1sd/observation_noise/variants/v1/draw058/model.xml",
+      "archive/g1-steady-diag/g1sd/observation_noise/variants/v1/draw076/model.xml",
+      "archive/g1-steady-diag/g1sd/observation_noise/variants/v1/draw083/model.xml",
+      "archive/g1-steady-diag/g1sd/observation_noise/variants/v1/draw096/model.xml",
+      "archive/g1-steady-diag/g1sd/observation_scale/variants/v0/draw013/model.xml",
+      "archive/g1-steady-diag/g1sd/observation_scale/variants/v0/draw055/model.xml",
+      "archive/g1-steady-diag/g1sd/observation_scale/variants/v0/draw060/model.xml",
+      "archive/g1-steady-diag/g1sd/observation_scale/variants/v0/draw083/model.xml",
+      "archive/g1-steady-diag/g1sd/observation_scale/variants/v0/draw088/model.xml",
+      "archive/g1-steady-diag/g1sd/observation_scale/variants/v0/draw098/model.xml",
+      "archive/g1-steady-diag/g1sd/observation_scale/variants/v1/draw013/model.xml",
+      "archive/g1-steady-diag/g1sd/observation_scale/variants/v1/draw055/model.xml",
+      "archive/g1-steady-diag/g1sd/observation_scale/variants/v1/draw060/model.xml",
+      "archive/g1-steady-diag/g1sd/observation_scale/variants/v1/draw083/model.xml",
+      "archive/g1-steady-diag/g1sd/observation_scale/variants/v1/draw088/model.xml",
+      "archive/g1-steady-diag/g1sd/observation_scale/variants/v1/draw098/model.xml",
+      "archive/g1-steady-diag/g1sd/primed_site/variants/v0/draw001/model.xml",
+      "archive/g1-steady-diag/g1sd/primed_site/variants/v0/draw011/model.xml",
+      "archive/g1-steady-diag/g1sd/primed_site/variants/v0/draw059/model.xml",
+      "archive/g1-steady-diag/g1sd/primed_site/variants/v0/draw073/model.xml",
+      "archive/g1-steady-diag/g1sd/primed_site/variants/v0/draw087/model.xml",
+      "archive/g1-steady-diag/g1sd/primed_site/variants/v0/draw093/model.xml",
+      "archive/g1-steady-diag/g1sd/primed_site/variants/v1/draw001/model.xml",
+      "archive/g1-steady-diag/g1sd/primed_site/variants/v1/draw011/model.xml",
+      "archive/g1-steady-diag/g1sd/primed_site/variants/v1/draw059/model.xml",
+      "archive/g1-steady-diag/g1sd/primed_site/variants/v1/draw073/model.xml",
+      "archive/g1-steady-diag/g1sd/primed_site/variants/v1/draw087/model.xml",
+      "archive/g1-steady-diag/g1sd/primed_site/variants/v1/draw093/model.xml",
+      "archive/g1-steady-diag/g1sd/saturating_drive/variants/v0/draw014/model.xml",
+      "archive/g1-steady-diag/g1sd/saturating_drive/variants/v0/draw021/model.xml",
+      "archive/g1-steady-diag/g1sd/saturating_drive/variants/v0/draw087/model.xml",
+      "archive/g1-steady-diag/g1sd/saturating_drive/variants/v1/draw014/model.xml",
+      "archive/g1-steady-diag/g1sd/saturating_drive/variants/v1/draw021/model.xml",
+      "archive/g1-steady-diag/g1sd/saturating_drive/variants/v1/draw087/model.xml",
+      "archive/g1-steady-diag/g1sd/saturation/variants/v0/draw007/model.xml",
+      "archive/g1-steady-diag/g1sd/saturation/variants/v0/draw017/model.xml",
+      "archive/g1-steady-diag/g1sd/saturation/variants/v0/draw029/model.xml",
+      "archive/g1-steady-diag/g1sd/saturation/variants/v0/draw032/model.xml",
+      "archive/g1-steady-diag/g1sd/saturation/variants/v0/draw033/model.xml",
+      "archive/g1-steady-diag/g1sd/saturation/variants/v0/draw052/model.xml",
+      "archive/g1-steady-diag/g1sd/saturation/variants/v0/draw053/model.xml",
+      "archive/g1-steady-diag/g1sd/saturation/variants/v0/draw087/model.xml",
+      "archive/g1-steady-diag/g1sd/saturation/variants/v0/draw094/model.xml",
+      "archive/g1-steady-diag/g1sd/saturation/variants/v1/draw007/model.xml",
+      "archive/g1-steady-diag/g1sd/saturation/variants/v1/draw017/model.xml",
+      "archive/g1-steady-diag/g1sd/saturation/variants/v1/draw029/model.xml",
+      "archive/g1-steady-diag/g1sd/saturation/variants/v1/draw032/model.xml",
+      "archive/g1-steady-diag/g1sd/saturation/variants/v1/draw033/model.xml",
+      "archive/g1-steady-diag/g1sd/saturation/variants/v1/draw052/model.xml",
+      "archive/g1-steady-diag/g1sd/saturation/variants/v1/draw053/model.xml",
+      "archive/g1-steady-diag/g1sd/saturation/variants/v1/draw087/model.xml",
+      "archive/g1-steady-diag/g1sd/saturation/variants/v1/draw094/model.xml",
+      "archive/g1-steady-diag/g1sd/sequential/variants/v0/draw015/model.xml",
+      "archive/g1-steady-diag/g1sd/sequential/variants/v0/draw029/model.xml",
+      "archive/g1-steady-diag/g1sd/sequential/variants/v0/draw032/model.xml",
+      "archive/g1-steady-diag/g1sd/sequential/variants/v0/draw053/model.xml",
+      "archive/g1-steady-diag/g1sd/sequential/variants/v0/draw087/model.xml",
+      "archive/g1-steady-diag/g1sd/sequential/variants/v0/draw089/model.xml",
+      "archive/g1-steady-diag/g1sd/sequential/variants/v1/draw015/model.xml",
+      "archive/g1-steady-diag/g1sd/sequential/variants/v1/draw029/model.xml",
+      "archive/g1-steady-diag/g1sd/sequential/variants/v1/draw032/model.xml",
+      "archive/g1-steady-diag/g1sd/sequential/variants/v1/draw053/model.xml",
+      "archive/g1-steady-diag/g1sd/sequential/variants/v1/draw087/model.xml",
+      "archive/g1-steady-diag/g1sd/sequential/variants/v1/draw089/model.xml",
+      "archive/g1-steady-diag/g1sd/two_site_groups/variants/v0/draw029/model.xml",
+      "archive/g1-steady-diag/g1sd/two_site_groups/variants/v0/draw032/model.xml",
+      "archive/g1-steady-diag/g1sd/two_site_groups/variants/v0/draw053/model.xml",
+      "archive/g1-steady-diag/g1sd/two_site_groups/variants/v0/draw087/model.xml",
+      "archive/g1-steady-diag/g1sd/two_site_groups/variants/v0/draw089/model.xml",
+      "archive/g1-steady-diag/g1sd/two_site_groups/variants/v1/draw029/model.xml",
+      "archive/g1-steady-diag/g1sd/two_site_groups/variants/v1/draw032/model.xml",
+      "archive/g1-steady-diag/g1sd/two_site_groups/variants/v1/draw053/model.xml",
+      "archive/g1-steady-diag/g1sd/two_site_groups/variants/v1/draw087/model.xml",
+      "archive/g1-steady-diag/g1sd/two_site_groups/variants/v1/draw089/model.xml",
+      "g1_12_steady/acetylation_mm/draws/draw029/model.xml",
+      "g1_12_steady/acetylation_mm/draws/draw032/model.xml",
+      "g1_12_steady/acetylation_mm/draws/draw053/model.xml",
+      "g1_12_steady/acetylation_mm/draws/draw087/model.xml",
+      "g1_12_steady/acetylation_mm/draws/draw089/model.xml",
+      "g1_12_steady/activator_repressor/draws/draw076/model.xml",
+      "g1_12_steady/activator_repressor_n2/draws/draw038/model.xml",
+      "g1_12_steady/activator_repressor_n2/draws/draw042/model.xml",
+      "g1_12_steady/activator_repressor_n2/draws/draw061/model.xml",
+      "g1_12_steady/activator_repressor_n2/draws/draw092/model.xml",
+      "g1_12_steady/activator_repressor_n2/draws/draw098/model.xml",
+      "g1_12_steady/combinatorial/draws/draw029/model.xml",
+      "g1_12_steady/combinatorial/draws/draw032/model.xml",
+      "g1_12_steady/combinatorial/draws/draw053/model.xml",
+      "g1_12_steady/combinatorial/draws/draw087/model.xml",
+      "g1_12_steady/combinatorial/draws/draw089/model.xml",
+      "g1_12_steady/combinatorial/draws/draw091/model.xml",
+      "g1_12_steady/constant_mrna/draws/draw004/model.xml",
+      "g1_12_steady/constant_mrna/draws/draw068/model.xml",
+      "g1_12_steady/dirichlet_tf_weights/draws/draw023/model.xml",
+      "g1_12_steady/dirichlet_tf_weights/draws/draw030/model.xml",
+      "g1_12_steady/dirichlet_tf_weights/draws/draw036/model.xml",
+      "g1_12_steady/dirichlet_tf_weights/draws/draw038/model.xml",
+      "g1_12_steady/dirichlet_tf_weights/draws/draw054/model.xml",
+      "g1_12_steady/dirichlet_tf_weights/draws/draw060/model.xml",
+      "g1_12_steady/dirichlet_tf_weights/draws/draw079/model.xml",
+      "g1_12_steady/dirichlet_tf_weights/draws/draw084/model.xml",
+      "g1_12_steady/dirichlet_weights/draws/draw001/model.xml",
+      "g1_12_steady/dirichlet_weights/draws/draw022/model.xml",
+      "g1_12_steady/dirichlet_weights/draws/draw031/model.xml",
+      "g1_12_steady/dirichlet_weights/draws/draw037/model.xml",
+      "g1_12_steady/dirichlet_weights/draws/draw041/model.xml",
+      "g1_12_steady/dirichlet_weights/draws/draw050/model.xml",
+      "g1_12_steady/dirichlet_weights/draws/draw058/model.xml",
+      "g1_12_steady/dirichlet_weights/draws/draw059/model.xml",
+      "g1_12_steady/dirichlet_weights/draws/draw064/model.xml",
+      "g1_12_steady/dirichlet_weights/draws/draw070/model.xml",
+      "g1_12_steady/dirichlet_weights/draws/draw077/model.xml",
+      "g1_12_steady/dirichlet_weights/draws/draw084/model.xml",
+      "g1_12_steady/dirichlet_weights/draws/draw090/model.xml",
+      "g1_12_steady/dirichlet_weights/draws/draw098/model.xml",
+      "g1_12_steady/distributive/draws/draw029/model.xml",
+      "g1_12_steady/distributive/draws/draw032/model.xml",
+      "g1_12_steady/distributive/draws/draw053/model.xml",
+      "g1_12_steady/distributive/draws/draw087/model.xml",
+      "g1_12_steady/distributive/draws/draw089/model.xml",
+      "g1_12_steady/distributive/draws/draw091/model.xml",
+      "g1_12_steady/drive_without_gain/draws/draw012/model.xml",
+      "g1_12_steady/drive_without_gain/draws/draw015/model.xml",
+      "g1_12_steady/drive_without_gain/draws/draw018/model.xml",
+      "g1_12_steady/drive_without_gain/draws/draw030/model.xml",
+      "g1_12_steady/drive_without_gain/draws/draw073/model.xml",
+      "g1_12_steady/drive_without_gain/draws/draw093/model.xml",
+      "g1_12_steady/drug_inhibitor/draws/draw011/model.xml",
+      "g1_12_steady/drug_inhibitor/draws/draw031/model.xml",
+      "g1_12_steady/drug_inhibitor/draws/draw038/model.xml",
+      "g1_12_steady/drug_inhibitor/draws/draw040/model.xml",
+      "g1_12_steady/drug_inhibitor/draws/draw048/model.xml",
+      "g1_12_steady/drug_inhibitor/draws/draw049/model.xml",
+      "g1_12_steady/drug_inhibitor/draws/draw057/model.xml",
+      "g1_12_steady/drug_inhibitor/draws/draw058/model.xml",
+      "g1_12_steady/drug_inhibitor/draws/draw071/model.xml",
+      "g1_12_steady/drug_inhibitor/draws/draw076/model.xml",
+      "g1_12_steady/drug_inhibitor/draws/draw083/model.xml",
+      "g1_12_steady/drug_inhibitor/draws/draw085/model.xml",
+      "g1_12_steady/drug_inhibitor/draws/draw096/model.xml",
+      "g1_12_steady/fitted_mrna_start/draws/draw001/model.xml",
+      "g1_12_steady/fitted_mrna_start/draws/draw011/model.xml",
+      "g1_12_steady/fitted_mrna_start/draws/draw059/model.xml",
+      "g1_12_steady/fitted_mrna_start/draws/draw073/model.xml",
+      "g1_12_steady/fitted_mrna_start/draws/draw087/model.xml",
+      "g1_12_steady/fitted_mrna_start/draws/draw093/model.xml",
+      "g1_12_steady/fitted_mrna_start/draws/draw096/model.xml",
+      "g1_12_steady/kinase_complex/draws/draw016/model.xml",
+      "g1_12_steady/kinase_complex/draws/draw028/model.xml",
+      "g1_12_steady/kinase_complex/draws/draw047/model.xml",
+      "g1_12_steady/ligand_receptor/draws/draw029/model.xml",
+      "g1_12_steady/ligand_receptor/draws/draw032/model.xml",
+      "g1_12_steady/ligand_receptor/draws/draw053/model.xml",
+      "g1_12_steady/ligand_receptor/draws/draw087/model.xml",
+      "g1_12_steady/ligand_receptor/draws/draw089/model.xml",
+      "g1_12_steady/ligand_receptor/draws/draw091/model.xml",
+      "g1_12_steady/methylation_chain/draws/draw032/model.xml",
+      "g1_12_steady/methylation_chain/draws/draw053/model.xml",
+      "g1_12_steady/methylation_chain/draws/draw087/model.xml",
+      "g1_12_steady/methylation_chain/draws/draw089/model.xml",
+      "g1_12_steady/methylation_chain/draws/draw091/model.xml",
+      "g1_12_steady/no_mrna_layer/draws/draw029/model.xml",
+      "g1_12_steady/no_mrna_layer/draws/draw032/model.xml",
+      "g1_12_steady/no_mrna_layer/draws/draw053/model.xml",
+      "g1_12_steady/no_mrna_layer/draws/draw087/model.xml",
+      "g1_12_steady/no_mrna_layer/draws/draw089/model.xml",
+      "g1_12_steady/no_mrna_layer/draws/draw091/model.xml",
+      "g1_12_steady/nuclear_transport/draws/draw006/model.xml",
+      "g1_12_steady/nuclear_transport/draws/draw014/model.xml",
+      "g1_12_steady/nuclear_transport/draws/draw022/model.xml",
+      "g1_12_steady/nuclear_transport/draws/draw074/model.xml",
+      "g1_12_steady/nuclear_transport/draws/draw086/model.xml",
+      "g1_12_steady/observation_noise/draws/draw011/model.xml",
+      "g1_12_steady/observation_noise/draws/draw031/model.xml",
+      "g1_12_steady/observation_noise/draws/draw038/model.xml",
+      "g1_12_steady/observation_noise/draws/draw057/model.xml",
+      "g1_12_steady/observation_noise/draws/draw058/model.xml",
+      "g1_12_steady/observation_noise/draws/draw076/model.xml",
+      "g1_12_steady/observation_noise/draws/draw083/model.xml",
+      "g1_12_steady/observation_noise/draws/draw096/model.xml",
+      "g1_12_steady/observation_scale/draws/draw013/model.xml",
+      "g1_12_steady/observation_scale/draws/draw055/model.xml",
+      "g1_12_steady/observation_scale/draws/draw060/model.xml",
+      "g1_12_steady/observation_scale/draws/draw083/model.xml",
+      "g1_12_steady/observation_scale/draws/draw088/model.xml",
+      "g1_12_steady/observation_scale/draws/draw098/model.xml",
+      "g1_12_steady/primed_site/draws/draw001/model.xml",
+      "g1_12_steady/primed_site/draws/draw011/model.xml",
+      "g1_12_steady/primed_site/draws/draw059/model.xml",
+      "g1_12_steady/primed_site/draws/draw073/model.xml",
+      "g1_12_steady/primed_site/draws/draw087/model.xml",
+      "g1_12_steady/primed_site/draws/draw093/model.xml",
+      "g1_12_steady/saturating_drive/draws/draw014/model.xml",
+      "g1_12_steady/saturating_drive/draws/draw021/model.xml",
+      "g1_12_steady/saturating_drive/draws/draw087/model.xml",
+      "g1_12_steady/saturation/draws/draw007/model.xml",
+      "g1_12_steady/saturation/draws/draw017/model.xml",
+      "g1_12_steady/saturation/draws/draw029/model.xml",
+      "g1_12_steady/saturation/draws/draw032/model.xml",
+      "g1_12_steady/saturation/draws/draw033/model.xml",
+      "g1_12_steady/saturation/draws/draw052/model.xml",
+      "g1_12_steady/saturation/draws/draw053/model.xml",
+      "g1_12_steady/saturation/draws/draw087/model.xml",
+      "g1_12_steady/saturation/draws/draw094/model.xml",
+      "g1_12_steady/sequential/draws/draw015/model.xml",
+      "g1_12_steady/sequential/draws/draw029/model.xml",
+      "g1_12_steady/sequential/draws/draw032/model.xml",
+      "g1_12_steady/sequential/draws/draw053/model.xml",
+      "g1_12_steady/sequential/draws/draw087/model.xml",
+      "g1_12_steady/sequential/draws/draw089/model.xml",
+      "g1_12_steady/two_site_groups/draws/draw029/model.xml",
+      "g1_12_steady/two_site_groups/draws/draw032/model.xml",
+      "g1_12_steady/two_site_groups/draws/draw053/model.xml",
+      "g1_12_steady/two_site_groups/draws/draw087/model.xml",
+      "g1_12_steady/two_site_groups/draws/draw089/model.xml"
+    ]
+  },
+  "rerun_reference_newton": {
+    "what": "reference rest state by simulation followed by Newton (owner decision 32, ACCEPTANCE R-X1); pkt-sbml takes the rest state from its caller (decision 33); same 6084 core exports under runs/ (2026-12-29)",
+    "status": "fail",
+    "commands": [
+      "PKT_SBML_TEST_SUITE=<Test Suite 3.5.0 semantic> PKT_SBML_EXPORTS=<runs/> PKT_SBML_WRITE_DIR=<out> cargo test -p pkt-sbml --release --test write -- --include-ignored",
+      ".ref-env-074/bin/python -I gates/x1_sbml_writer.py <out> --out <results> --jobs 32"
+    ],
+    "E_round_trip": "11 of 11 tests pass; the 7094 written files are byte-identical to those of 14bf709 (writer depending on pkt-sim), and the Python reader restores steady_state, states and initial assignments of all 3410 steady-state files (0 differ)",
+    "reference_polish": {
+      "sources": 3410,
+      "kept": 3409,
+      "not_kept": "the polished point did not lower max |dy/dt|: the simulated point stays"
+    },
+    "N_trajectories": {
+      "constructed": {
+        "files": 1,
+        "files_with_libsbml_errors": 0,
+        "n": {
+          "no_source": 1
+        }
+      },
+      "exports": {
+        "files": 6084,
+        "files_with_libsbml_errors": 0,
+        "n": {
+          "pass": 6020,
+          "no_source": 64
+        }
+      },
+      "fixtures": {
+        "files": 5,
+        "files_with_libsbml_errors": 0,
+        "n": {
+          "pass": 5
+        }
+      },
+      "testsuite": {
+        "files": 1004,
+        "files_with_libsbml_errors": 0,
+        "n": {
+          "pass": 973,
+          "reference_failed": 30,
+          "fail": 1
+        },
+        "extra_ids_differ_information_only": [
+          "00952",
+          "00953",
+          "00962",
+          "00964",
+          "00965",
+          "00966",
+          "01466",
+          "01588",
+          "01590",
+          "01591",
+          "01599"
+        ]
+      }
+    },
+    "fail_cause": {
+      "finding": "testsuite 01599 (errorHigh differs): a case the Test Suite marks STOCHASTIC (competing events of equal priority; \"may fail periodically\"); it passed in rerun_steady_start and in 6 of 6 separate reruns of the same two files after this run. The run is recorded as it came out."
+    },
+    "not_passed": [
+      "testsuite/01599"
+    ],
+    "stochastic_case": {
+      "case": "testsuite/01599",
+      "suite_tags": "testTags RandomEventExecution; synopsis: STOCHASTIC TEST, only expected to succeed in the majority of cases",
+      "determinism": "10 of 10 writes identical (core model and every level and version); 10 of 10 core engine runs bit-identical at 1 lane and at 4 lanes; libroadrunner gives 10 different trajectories in 10 runs of the source file, and of the written file",
+      "status": "the run keeps its recorded verdict; only the reference side varies"
     }
-   },
-   "not_passed": {
-    "00983": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)",
-    "01174": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)",
-    "01480": "against the Test Suite results: 3.34 of the limit"
-   }
+  },
+  "rerun_random_event": {
+    "what": "Test Suite part only, with RandomEventExecution cases as not run (owner decision 35, ACCEPTANCE R-X1; rule committed b46d01e before the rerun), on erekose (CPUs 0-39, jobs 32, nice 10, BLAS threads 1); exports, fixtures and constructed as recorded in rerun_reference_newton (crates/pkt-sbml and pkt-model unchanged since)",
+    "status": "not run",
+    "code": "6949581 + b46d01e + the gate script of this commit",
+    "commands": [
+      "PKT_SBML_TEST_SUITE=<Test Suite 3.5.0 semantic> PKT_SBML_WRITE_DIR=<out> cargo test -p pkt-sbml --release --test write test_suite_round_trip -- --ignored --exact",
+      ".ref-env-074/bin/python -I gates/x1_sbml_writer.py <out> --out <results> --jobs 32"
+    ],
+    "E_round_trip": "test_suite_round_trip: 1004 read, 1004 written and read back equal, 0 failed",
+    "N_trajectories": {
+      "testsuite": {
+        "files": 1004,
+        "files_with_libsbml_errors": 0,
+        "n": {
+          "pass": 965,
+          "reference_failed": 28,
+          "not_run": 11
+        },
+        "not_run": {
+          "00952": "test tag RandomEventExecution",
+          "00962": "test tag RandomEventExecution",
+          "00964": "test tag RandomEventExecution",
+          "00965": "test tag RandomEventExecution",
+          "00966": "test tag RandomEventExecution",
+          "01466": "test tag RandomEventExecution",
+          "01590": "test tag RandomEventExecution",
+          "01591": "test tag RandomEventExecution",
+          "01592": "test tag RandomEventExecution",
+          "01593": "test tag RandomEventExecution",
+          "01599": "test tag RandomEventExecution"
+        },
+        "extra_ids_differ_information_only": [
+          "00953",
+          "01588"
+        ]
+      },
+      "reference_failed": [
+        "00937",
+        "00938",
+        "00939",
+        "00940",
+        "00941",
+        "00942",
+        "00943",
+        "00981",
+        "00982",
+        "00984",
+        "00985",
+        "01318",
+        "01319",
+        "01320",
+        "01411",
+        "01412",
+        "01413",
+        "01414",
+        "01415",
+        "01518",
+        "01519",
+        "01520",
+        "01521",
+        "01522",
+        "01523",
+        "01524",
+        "01537",
+        "01538"
+      ],
+      "exports": {
+        "files": 6084,
+        "files_with_libsbml_errors": 0,
+        "n": {
+          "pass": 6020,
+          "no_source": 64
+        }
+      },
+      "fixtures": {
+        "files": 5,
+        "files_with_libsbml_errors": 0,
+        "n": {
+          "pass": 5
+        }
+      },
+      "constructed": {
+        "files": 1,
+        "files_with_libsbml_errors": 0,
+        "n": {
+          "no_source": 1
+        }
+      }
+    },
+    "verdict_reason": "0 fail, but 28 Test Suite cases are reference_failed (libroadrunner has no delay()) and 11 are not run by their tag: not compared is not a pass"
+  },
+  "rerun_suite_results": {
+    "what": "Test Suite part only, cases libroadrunner refuses judged against the Test Suite's results (owner decision 36, ACCEPTANCE R-X1, committed before the rerun), with decision 35; on erekose (CPUs 0-39, jobs 32, nice 10, BLAS threads 1); exports, fixtures and constructed as recorded in rerun_reference_newton (crates/pkt-sbml and pkt-model unchanged since)",
+    "status": "not run",
+    "code": "8676ded + the ACCEPTANCE and gate-script commits of decision 36",
+    "commands": [
+      "PKT_SBML_TEST_SUITE=<Test Suite 3.5.0 semantic> PKT_SBML_WRITE_DIR=<out> cargo test -p pkt-sbml --release --test write test_suite_round_trip -- --ignored --exact",
+      "cargo build -p pkt-sbml --release --example l2_dump; cargo build -p pkt-cli --release --bin pktcore-run",
+      ".ref-env-074/bin/python -I gates/x1_sbml_writer.py <out> --out <results> --jobs 32 --dump <l2_dump> --runner <pktcore-run>"
+    ],
+    "E_round_trip": "test_suite_round_trip: 1004 read, 1004 written and read back equal, 0 failed",
+    "N_trajectories": {
+      "testsuite": {
+        "files": 1004,
+        "files_with_libsbml_errors": 0,
+        "n": {
+          "pass": 965,
+          "suite_pass": 28,
+          "not_run": 11
+        },
+        "not_run": {
+          "00952": "test tag RandomEventExecution",
+          "00962": "test tag RandomEventExecution",
+          "00964": "test tag RandomEventExecution",
+          "00965": "test tag RandomEventExecution",
+          "00966": "test tag RandomEventExecution",
+          "01466": "test tag RandomEventExecution",
+          "01590": "test tag RandomEventExecution",
+          "01591": "test tag RandomEventExecution",
+          "01592": "test tag RandomEventExecution",
+          "01593": "test tag RandomEventExecution",
+          "01599": "test tag RandomEventExecution"
+        },
+        "extra_ids_differ_information_only": [
+          "00953",
+          "01588"
+        ]
+      },
+      "suite_class": {
+        "suite_pass": [
+          "00937",
+          "00938",
+          "00939",
+          "00940",
+          "00941",
+          "00942",
+          "00943",
+          "00981",
+          "00982",
+          "00984",
+          "00985",
+          "01318",
+          "01319",
+          "01320",
+          "01411",
+          "01412",
+          "01413",
+          "01414",
+          "01415",
+          "01518",
+          "01519",
+          "01520",
+          "01521",
+          "01522",
+          "01523",
+          "01524",
+          "01537",
+          "01538"
+        ],
+        "suite_fail": [],
+        "worst_fraction_of_limit": 0.003994620628554336
+      },
+      "exports": {
+        "files": 6084,
+        "files_with_libsbml_errors": 0,
+        "n": {
+          "pass": 6020,
+          "no_source": 64
+        }
+      },
+      "fixtures": {
+        "files": 5,
+        "files_with_libsbml_errors": 0,
+        "n": {
+          "pass": 5
+        }
+      },
+      "constructed": {
+        "files": 1,
+        "files_with_libsbml_errors": 0,
+        "n": {
+          "no_source": 1
+        }
+      }
+    },
+    "verdict_reason": "0 fail; 11 Test Suite cases are not run by their tag (decision 35), so the gate is not run as a whole"
+  },
+  "owner_decision_38": "2026-12-29: X1 counts as pass when its only not-run cases are Test Suite cases tagged RandomEventExecution (11, listed under not_passed); 0 fail. The status was 'not run' before this decision.",
+  "rerun_issue5": {
+    "what": "issue #5 reader features, writer compartment for models without constants, comp sources named by their flat form (2026-12-30)",
+    "status": "fail",
+    "E_round_trip": "cargo test -p pkt-sbml --release --test write -- --include-ignored (Test Suite, fixtures, core exports under runs/): 11 of 11 pass",
+    "N_trajectories": {
+      "note": "Test Suite and fixtures; core exports not compared in this rerun",
+      "summary": {
+        "constructed": {
+          "files": 1,
+          "files_with_libsbml_errors": 0,
+          "n": {
+            "no_source": 1
+          }
+        },
+        "fixtures": {
+          "files": 5,
+          "files_with_libsbml_errors": 0,
+          "n": {
+            "pass": 5
+          }
+        },
+        "testsuite": {
+          "files": 1663,
+          "files_with_libsbml_errors": 0,
+          "n": {
+            "pass": 1603,
+            "suite_pass": 41,
+            "not_run": 16,
+            "fail": 2,
+            "suite_fail": 1
+          },
+          "extra_ids_differ_information_only": [
+            "00953",
+            "01588"
+          ]
+        }
+      },
+      "not_passed": {
+        "00983": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)",
+        "01174": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)",
+        "01480": "against the Test Suite results: 3.34 of the limit"
+      }
+    }
   }
- }
 }
