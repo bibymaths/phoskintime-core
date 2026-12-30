@@ -162,7 +162,12 @@ fn derive(
         m.assignments.push(Assign { target: target.clone(), math: replace(formula, target, &base) });
         rename.insert(target.clone(), base);
     }
-    let document = serde_json::to_string(&m).map_err(|e| Error::Invalid(format!("{at}: {e}")))?;
+    let mut document = serde_json::to_value(&m).map_err(|e| Error::Invalid(format!("{at}: {e}")))?;
+    // the optional keys of the format are left out when unset (its schema does not take null)
+    if let Some(o) = document.as_object_mut() {
+        o.retain(|_, v| !v.is_null());
+    }
+    let document = document.to_string();
     Ok((document, rename))
 }
 

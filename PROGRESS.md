@@ -1,5 +1,12 @@
 # PROGRESS
 
+## 2026-12-30: web front end and panels, `pkt-app` (branch `pkt-app`, not merged)
+
+- `pkt-app` (`pktbundle/1`, `schema/pktbundle-1.schema.json`), `web/index.html` + `web/app/`, `phoskintime_core.app`
+  (`docs/APP.md`, including what of sbmlsim-web's run app is left out). No gate.
+- `web/test/app.mjs` (headless Chromium, invented model): drawn values against `pktcore run`, largest difference
+  2.2e-16; isolated server and coi-serviceworker.
+
 ## 2026-12-30: gate PB rerun after the PEtab follow-ups
 
 - Gate PB **fail** (GATES.md, `gates/results/pb.json`, core `776385a`): 37 cases, 37 read, 30 pass, 7 fail.
