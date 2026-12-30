@@ -222,6 +222,15 @@ impl Compiled {
         // every distinct `delay(x, d)` becomes a symbol that the run's history fills (`delay`)
         let (rewritten, calls) = take_delays(model);
         let model = rewritten.as_ref().unwrap_or(model);
+        // switch times that are expressions of constants: assignments of their own, read at the start of each run
+        let switches = super::switches::switch_times(model);
+        let switch_ids: Vec<String> = (0..switches.len()).map(|k| format!("__switch{k}")).collect();
+        let switched = (!switches.is_empty()).then(|| {
+            let mut m = model.clone();
+            m.assignments.extend(switch_ids.iter().zip(switches).map(|(t, math)| pkt_model::model::Assign { target: t.clone(), math }));
+            m
+        });
+        let model = switched.as_ref().unwrap_or(model);
         // faer runs sequentially inside a solve: parallelism is across batches, so results do not depend on threads
         faer::set_global_parallelism(faer::Par::Seq);
         let mut regs = Regs::default();
@@ -1247,7 +1256,21 @@ impl Compiled {
         }
         held_regs.sort_unstable();
         held_regs.dedup();
+        // the switch times are read by the solver, not selections of the model
+        let mut switch_regs = vec![];
+        let (assign_ids, assign_regs): (Vec<_>, Vec<_>) = assign_ids
+            .into_iter()
+            .zip(assign_regs)
+            .filter(|(id, r)| {
+                let switch = switch_ids.contains(id);
+                if switch {
+                    switch_regs.push(*r);
+                }
+                !switch
+            })
+            .unzip();
         let mut c = Compiled {
+            switch_regs,
             delays,
             held_regs,
             id: NEXT_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed),

@@ -170,7 +170,7 @@ impl Compiled {
         let vars: Vec<usize> = (0..self.n_states()).filter(|&i| self.algebraic[i]).collect();
         let old: Vec<[f64; W]> = vars.iter().map(|&i| w.r[self.state_regs[i] as usize]).collect();
         self.refresh(w);
-        self.breakpoints.contains(&stop)
+        self.knots(&w.r).any(|t| t == stop)
             || vars.iter().zip(&old).any(|(&i, o)| {
                 (0..W).any(|q| (w.r[self.state_regs[i] as usize][q] - o[q]).abs() > 1e-7 * o[q].abs() + 1e-12)
             })

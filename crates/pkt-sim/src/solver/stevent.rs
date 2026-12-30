@@ -407,7 +407,8 @@ impl Compiled {
             seed,
         );
         self.delay_stops(w, t0, &mut run.stops);
-        for &b in &self.breakpoints {
+        let knots: Vec<f64> = self.knots(&w.r).collect();
+        for b in knots {
             self.delay_stops(w, b, &mut run.stops);
         }
         let ran = self.cascade(w, t0, &mut run, &due)?;

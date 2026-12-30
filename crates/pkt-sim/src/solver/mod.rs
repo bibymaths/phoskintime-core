@@ -29,6 +29,7 @@ pub use splu::batched_sparse_lu;
 mod run;
 mod sdirk;
 mod stevent;
+mod switches;
 pub(crate) use stevent::EventRun;
 pub(crate) use stevent::EVENT_TOL;
 mod work;
@@ -587,6 +588,8 @@ pub struct Compiled {
     pub(crate) held_regs: Vec<u32>,
     /// model times the integration stops at exactly (sorted, no duplicates)
     pub breakpoints: Vec<f64>,
+    /// registers of the switch times that are expressions of constants ([`switches`]): more stops, per run and lane
+    pub(crate) switch_regs: Vec<u32>,
     pub(crate) max_block: usize,
     /// per state: the index (into `blocks`) of the block that holds it
     pub block_of_state: Vec<usize>,
