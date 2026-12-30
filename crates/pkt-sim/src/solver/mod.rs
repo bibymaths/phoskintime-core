@@ -343,9 +343,37 @@ pub(crate) struct TimeEvent {
     pub(crate) consts: Vec<usize>,
     /// of a `TriggerKind::State` event (else unused)
     pub(crate) state: StateTrigger,
+    /// reverse mode of `value_tape` through every assignment (the seeds in `adj_value_seeds`, one per assignment)
+    /// into the registers of `Compiled::event_adj`
+    pub(crate) adj_value: Tape,
+    pub(crate) adj_value_seeds: Vec<u32>,
+    /// reverse mode of the trigger (a time event: of `time_tape`'s event time; a state event: of the margin) from
+    /// the seed `adj_trig_seed`
+    pub(crate) adj_trig: Tape,
+    pub(crate) adj_trig_seed: u32,
     /// writes the delay to the register (`delay`), and the priority (`priority`)
     pub(crate) delay: Option<(Tape, u32)>,
     pub(crate) priority: Option<(Tape, u32)>,
+}
+
+/// The events that ran at one instant, as a recorded run (`record_states`) keeps them for the adjoint.
+#[derive(Debug, Clone)]
+pub(crate) struct Jump<const W: usize> {
+    pub(crate) t: f64,
+    /// the states and discrete variables before each execution, and after the last (`ops.len() + 1` entries)
+    pub(crate) snaps: Vec<(Vec<[f64; W]>, Vec<[f64; W]>)>,
+    pub(crate) ops: Vec<JumpOp<W>>,
+    /// the events whose trigger's switch sets the instant (not those made true by another event's assignments),
+    /// per lane
+    pub(crate) roots: Vec<(usize, [bool; W])>,
+}
+
+/// One execution of an event: in the lanes of `mask`, the targets of `event` take its values at snapshot `src`.
+#[derive(Debug, Clone)]
+pub(crate) struct JumpOp<const W: usize> {
+    pub(crate) event: usize,
+    pub(crate) src: [usize; W],
+    pub(crate) mask: [bool; W],
 }
 
 /// No tangent register (in `Compiled::tan`).
@@ -527,6 +555,9 @@ pub struct Compiled {
     /// the blocks, each after the blocks it depends on
     pub blocks: Vec<Block>,
     pub(crate) events: Vec<TimeEvent>,
+    /// (input register, its adjoint register) of the events' reverse tapes: time, states, constants, discrete
+    /// variables (empty without events)
+    pub(crate) event_adj: Vec<(u32, u32)>,
     /// the `delay()` calls of the model, and the registers events set (held in their history)
     pub(crate) delays: Vec<delay::DelaySpec>,
     pub(crate) held_regs: Vec<u32>,
@@ -601,7 +632,7 @@ impl Compiled {
             ]);
         }
         for e in &mut self.events {
-            all.extend([&mut e.time_tape, &mut e.value_tape, &mut e.value_jvp, &mut e.state.tape]);
+            all.extend([&mut e.time_tape, &mut e.value_tape, &mut e.value_jvp, &mut e.state.tape, &mut e.adj_value, &mut e.adj_trig]);
         }
         // a private temporary (`Tape::with_private`) is one register of one tape: one another tape reads or writes
         // is not private (none is, by construction: a guard)
@@ -747,6 +778,8 @@ pub struct SimResult<const W: usize> {
     pub step_log: Vec<(f64, f64)>,
     /// recorded states `(accepted steps so far, states)` (see [`SimOptions::record_states`] for when)
     pub step_y: Vec<(usize, Vec<[f64; W]>)>,
+    /// the events that ran, in order (recorded runs of models with events)
+    pub(crate) jumps: Vec<Jump<W>>,
     /// when recorded (`record_stages`), for every accepted step in turn: its stage values, then its end state
     /// (before events), `n_states` entries each: `(stages + 1) * n_states` entries a step, the stages of the run's
     /// tableau

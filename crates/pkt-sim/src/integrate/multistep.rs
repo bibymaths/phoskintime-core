@@ -1203,6 +1203,18 @@ impl Compiled {
                     }
                     w.y.copy_from_slice(&y_new);
                     self.eval_at(w, t, &y_new);
+                    if event && !res.record_truncated {
+                        if o.record_steps {
+                            if let Some(s) = res.step_log.last_mut() {
+                                *s = (t_old, t - t_old);
+                            }
+                        }
+                        if o.record_states > 0 {
+                            if let Some(s) = res.step_y.last_mut() {
+                                s.1.copy_from_slice(&w.y);
+                            }
+                        }
+                    }
                 }
                 // outputs inside (t_old, t]: the interpolant; at t itself: the registers
                 while ctx.next_out < ctx.times.len() && ctx.times[ctx.next_out] < t && ctx.times[ctx.next_out] > t_old {

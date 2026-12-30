@@ -145,6 +145,7 @@ impl Compiled {
             lane_errors: vec![None; W],
             steady: None,
             step_log: vec![],
+            jumps: vec![],
             step_y: vec![],
             step_stages: vec![],
             ms: None,
