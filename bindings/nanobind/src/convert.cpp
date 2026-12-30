@@ -51,6 +51,33 @@ int on_progress(void *user, size_t done, size_t total) {
     }
 }
 
+// a fit's `progress`: the callable gets one dict per event
+int on_fit(void *user, const PktFitEvent *e) {
+    Control &c = *static_cast<Control *>(user);
+    nb::gil_scoped_acquire gil;
+    try {
+        nb::dict d;
+        const bool done = e->kind == PKT_FIT_START_DONE;
+        d["event"] = done ? "start_done" : "start_begun";
+        d["index"] = e->index;
+        d["done"] = e->done;
+        d["total"] = e->total;
+        if (done) {
+            d["cost"] = e->cost;
+            d["status"] = e->status;
+            d["converged"] = e->converged;
+            d["residual_evals"] = e->residual_evals;
+            d["jacobian_evals"] = e->jacobian_evals;
+        }
+        c.progress(d);
+        return 0;
+    } catch (...) {
+        std::lock_guard<std::mutex> g(c.lock);
+        if (!c.error) c.error = std::current_exception();
+        return 1;
+    }
+}
+
 int on_cancel(void *user) {
     Control &c = *static_cast<Control *>(user);
     nb::gil_scoped_acquire gil;
@@ -116,6 +143,7 @@ PktControl Control::abi() {
     PktControl c{};
     c.progress = progress.is_none() ? nullptr : on_progress;
     c.cancel = cancel.is_none() ? nullptr : on_cancel;
+    c.fit = progress.is_none() ? nullptr : on_fit;
     c.user = this;
     return c;
 }

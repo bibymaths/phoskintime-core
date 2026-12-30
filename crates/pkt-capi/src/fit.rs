@@ -1,10 +1,13 @@
 //! Fits of `Problem` and the start designs.
 
 use crate::common::{check_x, optimizer_names, SimArgs};
+use crate::control::{Control, PktFitEvent, PktFitEventKind};
 use crate::problem::PktProblem;
 use crate::value::{Args, Dict, Value};
 use crate::{input, Failure};
-use pktcore::fit::{fit_start_held, fit_starts, FitOptions, LossKind, Optimizer, PtrfStructure, PtrfTrSolver, StartResult};
+#[cfg(test)]
+use pktcore::fit::fit_start_held;
+use pktcore::fit::{fit_start_with, fit_starts_with, FitEvent, FitHook, FitOptions, LossKind, Optimizer, PtrfStructure, PtrfTrSolver, StartResult};
 use pktcore::optima::{distinct_optima, Optima, OptimaSettings};
 use pktcore::problem::Problem;
 use pktcore::starts::{design, start_values, Sampling};
@@ -173,8 +176,20 @@ pub fn thread_count(threads: usize, starts: usize) -> usize {
     t.clamp(1, starts.max(1))
 }
 
+#[cfg(test)]
 /// Fits from every start ([`fit_starts`]; each fit on one thread, `threads` at a time).
 pub fn fit_multistart(p: &Problem, starts: &[Vec<f64>], o: &FitOptions, threads: usize) -> Result<MultiFit, CoreError> {
+    Ok(multistart(p, starts, o, threads, &())?.expect("a fit without callbacks is not cancelled"))
+}
+
+/// [`fit_multistart`] with callbacks: None when cancelled.
+fn multistart(
+    p: &Problem,
+    starts: &[Vec<f64>],
+    o: &FitOptions,
+    threads: usize,
+    hook: &dyn FitHook,
+) -> Result<Option<MultiFit>, CoreError> {
     if starts.is_empty() {
         return Err(CoreError::Input("no starts".into()));
     }
@@ -182,14 +197,22 @@ pub fn fit_multistart(p: &Problem, starts: &[Vec<f64>], o: &FitOptions, threads:
         check_x(p, s, &format!("start {k}"))?;
     }
     let threads = thread_count(threads, starts.len());
-    let results = fit_starts(p, starts, o, threads);
+    let Some(results) = fit_starts_with(p, starts, o, threads, hook) else {
+        return Ok(None);
+    };
     let optima = distinct_optima(p, &results, &OptimaSettings::default())?;
-    Ok(MultiFit { results, optima, options: o.clone(), threads })
+    Ok(Some(MultiFit { results, optima, options: o.clone(), threads }))
 }
 
+#[cfg(test)]
 /// One fit from x0 with the parameters `held` (indices into x) kept at their x0 values ([`fit_start_held`]; a
 /// profile refit). Errors: x0 of the wrong length or not finite, a held index outside x or given twice.
 pub fn fit_one(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions) -> Result<StartResult, CoreError> {
+    check_one(p, x0, held)?;
+    Ok(fit_start_held(p, x0, held, o))
+}
+
+fn check_one(p: &Problem, x0: &[f64], held: &[usize]) -> Result<(), CoreError> {
     check_x(p, x0, "x0")?;
     if let Some(&i) = held.iter().find(|&&i| i >= p.n_x()) {
         return Err(CoreError::Input(format!("held index {i} is outside x (n = {})", p.n_x())));
@@ -199,7 +222,7 @@ pub fn fit_one(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions) -> Resul
     if seen.windows(2).any(|w| w[0] == w[1]) {
         return Err(CoreError::Input("a held index is given twice".into()));
     }
-    Ok(fit_start_held(p, x0, held, o))
+    Ok(())
 }
 
 impl FitArgs {
@@ -232,6 +255,55 @@ impl FitArgs {
             loss_scale: a.opt_f64("loss_scale")?,
             sim: SimArgs::of(a)?,
         })
+    }
+}
+
+/// The C callbacks of a fit.
+struct Hook<'a>(&'a Control);
+
+impl FitHook for Hook<'_> {
+    fn cancelled(&self) -> bool {
+        !self.0.go_on()
+    }
+
+    fn event(&self, event: FitEvent<'_>) -> bool {
+        let e = match event {
+            FitEvent::Begun { index, done, total } => PktFitEvent {
+                kind: PktFitEventKind::PKT_FIT_START_BEGUN,
+                index,
+                done,
+                total,
+                cost: f64::NAN,
+                status: std::ptr::null(),
+                converged: false,
+                residual_evals: 0,
+                jacobian_evals: 0,
+            },
+            FitEvent::Done { index, done, total, result: r } => PktFitEvent {
+                kind: PktFitEventKind::PKT_FIT_START_DONE,
+                index,
+                done,
+                total,
+                cost: r.cost,
+                status: status_name(r.status).as_ptr(),
+                converged: r.converged,
+                residual_evals: r.residual_evals,
+                jacobian_evals: r.jacobian_evals,
+            },
+        };
+        self.0.fit_event(&e)
+    }
+}
+
+/// A [`StartResult::status`] as a C string.
+fn status_name(status: &str) -> &'static std::ffi::CStr {
+    match status {
+        "converged" => c"converged",
+        "xtol" => c"xtol",
+        "limit" => c"limit",
+        "max_time" => c"max_time",
+        "stalled" => c"stalled",
+        _ => c"failed",
     }
 }
 
@@ -292,14 +364,16 @@ pub(crate) fn options_dict(o: &FitOptions) -> Value {
     d.value()
 }
 
-pub(crate) fn fit(h: &PktProblem, a: &Args) -> Result<Value, Failure> {
+pub(crate) fn fit(h: &PktProblem, a: &Args, control: &Control) -> Result<Value, Failure> {
     let starts = a.rows("starts")?;
     let args = FitArgs::of(a)?;
     let threads = a.usize("threads")?;
     let o = args.options()?;
     let p = &h.problem;
     let t = std::time::Instant::now();
-    let mf = fit_multistart(p, &starts, &o, threads)?;
+    let mf = multistart(p, &starts, &o, threads, &Hook(control))?;
+    control.raised()?;
+    let mf = mf.ok_or_else(|| control.failure())?;
     let wall = t.elapsed().as_secs_f64();
     let mut d = Dict::new();
     d.set("starts", Value::List(mf.results.iter().enumerate().map(|(k, r)| start_dict(k, r)).collect()));
@@ -322,11 +396,14 @@ pub(crate) fn fit(h: &PktProblem, a: &Args) -> Result<Value, Failure> {
     Ok(d.value())
 }
 
-pub(crate) fn fit_start(h: &PktProblem, a: &Args) -> Result<Value, Failure> {
+pub(crate) fn fit_start(h: &PktProblem, a: &Args, control: &Control) -> Result<Value, Failure> {
     let x0 = a.vec("x0")?;
     let held = a.usizes("held")?;
     let o = FitArgs::of(a)?.options()?;
-    let r = fit_one(&h.problem, &x0, &held, &o)?;
+    check_one(&h.problem, &x0, &held)?;
+    let r = fit_start_with(&h.problem, &x0, &held, &o, &Hook(control));
+    control.raised()?;
+    let r = r.ok_or_else(|| control.failure())?;
     Ok(start_dict(0, &r))
 }
 

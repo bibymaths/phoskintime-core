@@ -1,11 +1,41 @@
 //! The callbacks of a long call: C function pointers, which may be called from worker threads.
 
 use crate::{Failure, PktStatus};
-use std::ffi::c_void;
+use std::ffi::{c_char, c_void};
 use std::sync::Mutex;
 
+/// The kind of a [`PktFitEvent`].
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(non_camel_case_types)]
+pub enum PktFitEventKind {
+    /// a start begins
+    PKT_FIT_START_BEGUN = 0,
+    /// a start has finished
+    PKT_FIT_START_DONE = 1,
+}
+
+/// An event of a fit (`fit`, `fit_start`), valid during the callback. `done` of `total` starts have finished (this
+/// one included for `PKT_FIT_START_DONE`). For `PKT_FIT_START_BEGUN`: `cost` is NaN, `status` null, `converged` false,
+/// the counts 0.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct PktFitEvent {
+    pub kind: PktFitEventKind,
+    pub index: usize,
+    pub done: usize,
+    pub total: usize,
+    pub cost: f64,
+    /// the start's status (`converged`, `xtol`, `limit`, ...), NUL-terminated
+    pub status: *const c_char,
+    pub converged: bool,
+    pub residual_evals: u64,
+    pub jacobian_evals: u64,
+}
+
 /// The callbacks of a long call. `progress` returns 0, or non-zero when it raised; `cancel` returns 0 (go on), 1
-/// (cancel) or -1 (raised). Either pointer may be null. They are called from any thread, one call at a time per
+/// (cancel) or -1 (raised). `fit` is a fit's `progress`: one call per [`PktFitEvent`], 0 or non-zero when it
+/// raised. Any pointer may be null. They are called from any thread, one call at a time per
 /// thread; the caller keeps the raised exception (`user`) and rethrows it on [`PktStatus::PKT_CALLBACK`].
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -13,6 +43,7 @@ pub struct PktControl {
     pub progress: Option<unsafe extern "C" fn(user: *mut c_void, done: usize, total: usize) -> i32>,
     pub cancel: Option<unsafe extern "C" fn(user: *mut c_void) -> i32>,
     pub user: *mut c_void,
+    pub fit: Option<unsafe extern "C" fn(user: *mut c_void, event: *const PktFitEvent) -> i32>,
 }
 
 /// A [`PktControl`] and why the call ended, if a callback ended it.
@@ -29,7 +60,7 @@ impl Control {
     /// # Safety
     /// `c` is null or a valid control.
     pub unsafe fn of(c: *const PktControl) -> Control {
-        let none = PktControl { progress: None, cancel: None, user: std::ptr::null_mut() };
+        let none = PktControl { progress: None, cancel: None, user: std::ptr::null_mut(), fit: None };
         Control { c: c.as_ref().copied().unwrap_or(none), stop: Mutex::new(None) }
     }
 
@@ -65,6 +96,17 @@ impl Control {
         }
         match self.c.progress {
             Some(f) if unsafe { f(self.c.user, done, total) } != 0 => self.end(PktStatus::PKT_CALLBACK),
+            _ => true,
+        }
+    }
+
+    /// `fit(event)`; whether the call goes on.
+    pub fn fit_event(&self, event: &PktFitEvent) -> bool {
+        if self.ended() {
+            return false;
+        }
+        match self.c.fit {
+            Some(f) if unsafe { f(self.c.user, event) } != 0 => self.end(PktStatus::PKT_CALLBACK),
             _ => true,
         }
     }

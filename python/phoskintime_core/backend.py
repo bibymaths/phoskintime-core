@@ -1089,7 +1089,8 @@ class CoreProblem:
         likelihood fits the problem without its priors) from ``starts`` (rows in the model's units; default one start
         at the parameters' ``start_value``), each moved into the bounds (``clip``, as PhosKinTime's SciPy engine does)
         on x. ``options``: the compiled module's ``fit`` keywords (``optimizer`` default ``ptrf``, ``ptrf_structure``,
-        ``ftol``, ``xtol``, ``gtol``, ``max_nfev``, ``max_iter``; tolerances of the simulation from the settings).
+        ``ftol``, ``xtol``, ``gtol``, ``max_nfev``, ``max_iter``, ``progress``, ``cancel`` (see
+        :mod:`phoskintime_core.fit_progress`); tolerances of the simulation from the settings).
         Returns its dict; each start also has ``values`` (the fitted point by pid, in the model's units). Under the
         posterior with a bound where sbmlsim's uniform prior has density 0 (:func:`_uniform_rows`), only ``ptrf``
         and ``trf`` (and ``de``, whose members are drawn inside the bounds) are taken: the others can end exactly on

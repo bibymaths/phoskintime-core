@@ -73,7 +73,7 @@ fn key(s: &str) -> *mut PktValue {
 fn steady(cancel: unsafe extern "C" fn(*mut c_void) -> i32) -> PktStatus {
     let m = model();
     let mut calls = AtomicUsize::new(1);
-    let control = PktControl { progress: None, cancel: Some(cancel), user: (&mut calls as *mut AtomicUsize).cast() };
+    let control = PktControl { progress: None, cancel: Some(cancel), user: (&mut calls as *mut AtomicUsize).cast(), fit: None };
     unsafe {
         let args = pkt_value_dict();
         pkt_value_set(args, key("t0"), pkt_value_float(0.0));

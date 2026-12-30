@@ -35,6 +35,20 @@ typedef enum PktStatus {
 } PktStatus;
 
 /**
+ * The kind of a [`PktFitEvent`].
+ */
+typedef enum PktFitEventKind {
+  /**
+   * a start begins
+   */
+  PKT_FIT_START_BEGUN = 0,
+  /**
+   * a start has finished
+   */
+  PKT_FIT_START_DONE = 1,
+} PktFitEventKind;
+
+/**
  * The lists of strings of a model; `PKT_JSON` is the one string of its document.
  */
 typedef enum PktModelList {
@@ -120,14 +134,36 @@ typedef struct Value Value;
 typedef struct Value PktValue;
 
 /**
+ * An event of a fit (`fit`, `fit_start`), valid during the callback. `done` of `total` starts have finished (this
+ * one included for `PKT_FIT_START_DONE`). For `PKT_FIT_START_BEGUN`: `cost` is NaN, `status` null, `converged` false,
+ * the counts 0.
+ */
+typedef struct PktFitEvent {
+  enum PktFitEventKind kind;
+  uintptr_t index;
+  uintptr_t done;
+  uintptr_t total;
+  double cost;
+  /**
+   * the start's status (`converged`, `xtol`, `limit`, ...), NUL-terminated
+   */
+  const char *status;
+  bool converged;
+  uint64_t residual_evals;
+  uint64_t jacobian_evals;
+} PktFitEvent;
+
+/**
  * The callbacks of a long call. `progress` returns 0, or non-zero when it raised; `cancel` returns 0 (go on), 1
- * (cancel) or -1 (raised). Either pointer may be null. They are called from any thread, one call at a time per
+ * (cancel) or -1 (raised). `fit` is a fit's `progress`: one call per [`PktFitEvent`], 0 or non-zero when it
+ * raised. Any pointer may be null. They are called from any thread, one call at a time per
  * thread; the caller keeps the raised exception (`user`) and rethrows it on [`PktStatus::PKT_CALLBACK`].
  */
 typedef struct PktControl {
   int32_t (*progress)(void *user, uintptr_t done, uintptr_t total);
   int32_t (*cancel)(void *user);
   void *user;
+  int32_t (*fit)(void *user, const struct PktFitEvent *event);
 } PktControl;
 
 /**
