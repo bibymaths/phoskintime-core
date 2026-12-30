@@ -742,11 +742,11 @@ the call takes them):
    scale is 1). Bootstrap intervals come from different random streams and are not compared point by point.
 2. **Independent samples.** Each engine draws its own design with the fixed seed. For every parameter and response the
    intervals `[v - conf, v + conf]` of the two engines overlap: Morris `mu_star`, Sobol `S1` and `ST` (`mu` and `sigma`
-   have no interval).
+   have no interval). The rule takes rule 1's resolution (owner decision 2026-12-30, taken after the first
+   measurement): intervals are compared for the indices above 1e-6 of the response's largest index; an index below that
+   on both engines is an agreeing zero.
 
-
-Measured after the rules were fixed (wheel of `385a2b5`): rule 1 holds (outputs within 1.8e-9, Morris within 5.0e-9 of
-the largest `mu_star`, Sobol within 2.1e-9). Rule 2 as written fails where a parameter does not move a response: both
-engines give indices of the solver's noise (`mu_star` <= 6e-10 beside 0.42, `ST` <= 3e-17 beside 1) whose intervals need
-not overlap. It holds for every index above rule 1's resolution; the rule as written is a strict expected failure in the
-test. Owner decision open: whether rule 2 takes rule 1's resolution.
+Measured (wheel of `385a2b5`): rule 1 holds (outputs within 1.8e-9, Morris within 5.0e-9 of the largest `mu_star`,
+Sobol within 2.1e-9) and rule 2 holds. Without its resolution rule 2 failed only where a parameter does not move a
+response: both engines give indices of the solver's noise (`mu_star` <= 6e-10 beside 0.42, `ST` <= 3e-17 beside 1)
+whose intervals need not overlap.
