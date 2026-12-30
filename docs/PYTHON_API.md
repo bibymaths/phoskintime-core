@@ -217,6 +217,13 @@ fn report_escape(text: &str, language: &str) -> PyResult<String>
 
 Defined in `crates/pkt-capi/src/misc.rs`.
 
+#### `sbml_write` / `sbml_validate`
+
+`phoskintime_core.write_sbml(model, *, level=3, version=2, rest=None, metadata=None)` gives the SBML document of a core
+model as `{text, left_out, warnings}`; `phoskintime_core.validate_sbml(text, **categories)` gives libSBML's consistency
+rules as a list of `{id, severity, category, package, line, column, message}`. The metadata form and the categories are
+in the docstrings of `phoskintime_core.sbml`.
+
 ### Classes
 
 #### `Model`

@@ -6,6 +6,7 @@ use crate::fit::options_dict;
 use crate::value::{as_list, as_str, Args, Dict, Value};
 use crate::{input, Failure, PktStatus};
 use pkt_report::{Block, Document, Inline, ReportError, Table};
+use pkt_sbml::json::J;
 use pkt_sbml::validate::{validate, Issue, Options};
 use pkt_sbml::write::{to_sbml_at_rest, to_sbml_level, to_sbml_with, Metadata};
 use pktcore::fit::FitOptions;
@@ -111,9 +112,21 @@ fn issue(i: &Issue) -> Value {
     d.value()
 }
 
+/// Integers as floats: the format has one kind of number, and the writer compares its document with the reader's
+/// (floats) to the letter.
+fn floats(j: &mut J) {
+    match j {
+        J::Int(_) => *j = J::Float(j.as_f64().expect("a number")),
+        J::Arr(v) => v.iter_mut().for_each(floats),
+        J::Obj(kv) => kv.iter_mut().for_each(|(_, v)| floats(v)),
+        _ => {}
+    }
+}
+
 /// The SBML document of a core model (`pkt_sbml::write`).
 fn sbml_write(a: &Args) -> Result<Value, Failure> {
-    let doc = pkt_sbml::json::parse(a.str("model")?).map_err(|e| Failure::from(CoreError::Invalid(e)))?;
+    let mut doc = pkt_sbml::json::parse(a.str("model")?).map_err(|e| Failure::from(CoreError::Invalid(e)))?;
+    floats(&mut doc);
     let level = |name| -> Result<u8, Failure> {
         let v = a.u64(name)?;
         u8::try_from(v).map_err(|_| input(format!("{name} = {v} is no SBML {name}")))

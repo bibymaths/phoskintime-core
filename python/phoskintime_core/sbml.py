@@ -51,6 +51,7 @@ def validate_sbml(text: str, **categories: bool) -> list[dict]:
     Each is ``{"id", "severity", "category", "package", "line", "column", "message"}``; ``severity`` is ``info``,
     ``warning``, ``error`` or ``fatal`` and ``id`` libSBML's error id. ``identifier``, ``general``, ``sbo``, ``mathml``,
     ``units``, ``strict_units``, ``overdetermined`` and ``modeling_practice`` (all ``True``) switch the categories.
+    libSBML's ``checkConsistency`` leaves ``strict_units`` off (with it on, a unit warning can be listed twice).
     Packages other than core are not validated.
     """
     return _core.sbml_validate(text, **categories)

@@ -116,7 +116,7 @@ def test_the_written_model_simulates_as_the_model():
     model = Model.from_json(json.dumps(model_document()))
     back = Model.from_sbml(write_sbml(model, metadata=METADATA)["text"])
     times = [0.5, 2.0, 8.0]
-    a, b = (m.simulate(times, ["A", "B"]) for m in (model, back))
+    a, b = (m.simulate(times, selections=["A", "B"]) for m in (model, back))
     np.testing.assert_array_equal(np.asarray(a), np.asarray(b))
 
 
@@ -156,7 +156,8 @@ BROKEN = {
 
 @pytest.mark.parametrize("name", BROKEN)
 def test_the_validator_finds_libsbmls_errors(name):
-    found = validate_sbml(BROKEN[name])
+    # libSBML's checkConsistency leaves the strict unit category off
+    found = validate_sbml(BROKEN[name], strict_units=False)
     assert found and all(f["message"] and f["severity"] in ("info", "warning", "error", "fatal") for f in found)
     severity = {"info": 0, "warning": 1, "error": 2, "fatal": 3}
     assert sorted([f["id"], severity[f["severity"]]] for f in found) == sorted(libsbml_report(BROKEN[name])["errors"])
