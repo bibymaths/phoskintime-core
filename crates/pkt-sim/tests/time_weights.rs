@@ -112,9 +112,10 @@ fn breakpoints_with_coinciding_and_distinct_knots() {
         // as a caller concatenates them: unsorted, the shared knots twice
         let twice: Vec<f64> = drives.iter().chain(&WEIGHT_KNOTS).copied().collect();
         // the weight knots recomputed from τ: up to an ulp off the drive knots
-        // and a knot a rounding error above t0 (at t0 = 0 a denormal one, 0.next_up(), is not solvable: see issue #12)
+        // and knots a rounding error above t0, a denormal one among them: they are t0
         let mut near: Vec<f64> = union.iter().filter(|&&t| t > 0.0).flat_map(|&t| [t, t.next_up(), libm::expm1(tau(t))]).collect();
         near.push(1e-15);
+        near.push(0f64.next_up());
         let reference = values(&compiled(Weights::Varying, &drives, &union), &SimOptions {
             method: Method::Radau5, rtol: 1e-13, atol: 1e-15, ..Default::default() });
         for m in METHODS {
@@ -126,6 +127,33 @@ fn breakpoints_with_coinciding_and_distinct_knots() {
             let (ea, en) = (worst(&a, &reference), worst(&n, &reference));
             eprintln!("{m:?} shared={} union {ea:.1e} near-coinciding {en:.1e}", drives == WEIGHT_KNOTS);
             assert!(ea < 1e-6 && en < 1e-6, "{m:?} {drives:?}: {ea:e} {en:e}");
+        }
+    }
+}
+
+/// A breakpoint within the smallest step after t0 is t0, for simulations and for both gradient sweeps.
+#[test]
+fn a_knot_a_rounding_error_above_t0_is_t0() {
+    let base = union_knots(&OTHER_KNOTS);
+    for extra in [0f64.next_up(), 1e-300, 1e-15] {
+        let mut knots = base.clone();
+        knots.push(extra);
+        let (a, b) = (compiled(Weights::Varying, &OTHER_KNOTS, &base), compiled(Weights::Varying, &OTHER_KNOTS, &knots));
+        let s = states(&b);
+        for m in METHODS {
+            let o = options(m);
+            assert_eq!(bits(&values(&a, &o)), bits(&values(&b, &o)), "{m:?} {extra:e}");
+        }
+        for (m, adj) in [(Method::Kvaerno5, Adjoint::Interpolated), (Method::KenCarp5, Adjoint::Discrete(Checkpoint::All))] {
+            let g = |c: &Compiled| c.gradient::<1>(Some(&P), &TIMES, &s, &options(m), adj, &loss).unwrap().grad;
+            assert_eq!(g(&a), g(&b), "{m:?} {adj:?} {extra:e}");
+        }
+        for m in [Method::KenCarp5, Method::Sdirk4, Method::Bdf] {
+            let d = |c: &Compiled| c.sensitivities::<1>(Some(&P), &TIMES, &s, &options(m));
+            match (d(&a), d(&b)) {
+                (Ok(x), Ok(y)) => assert_eq!(x.dvalues, y.dvalues, "{m:?} {extra:e}"),
+                (x, y) => assert_eq!(x.is_err(), y.is_err(), "{m:?} {extra:e}"),
+            }
         }
     }
 }

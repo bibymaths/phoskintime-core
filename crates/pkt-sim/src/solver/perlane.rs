@@ -792,7 +792,7 @@ impl Compiled {
         let ns = self.n_states();
         let tend = times.last().copied().unwrap_or(t0);
         let mut common: Vec<f64> = times.iter().copied().filter(|&t| t > t0).collect();
-        common.extend(self.breakpoints.iter().copied().filter(|&t| t > t0 && t < tend));
+        common.extend(self.knots(t0, tend));
         common.extend(changes.iter().map(|c| c.0).filter(|&t| t <= tend));
         common.sort_by(|a, b| a.partial_cmp(b).unwrap());
         common.dedup();

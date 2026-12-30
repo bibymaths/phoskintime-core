@@ -602,6 +602,13 @@ pub struct Compiled {
 }
 
 impl Compiled {
+    /// The breakpoints a run from `t0` to `tend` stops at. One within the solver's smallest step after `t0`
+    /// (1e-13 max(|t0|, 1)) is `t0`: a step to it cannot be solved (issue #12, ACCEPTANCE.md).
+    pub(crate) fn knots(&self, t0: f64, tend: f64) -> impl Iterator<Item = f64> + '_ {
+        let min = 1e-13 * t0.abs().max(1.0);
+        self.breakpoints.iter().copied().filter(move |&t| t - t0 > min && t < tend)
+    }
+
     /// Compile the tapes that run on one lane in a simulation and in the broadcast sensitivities' primal work (the
     /// start, constant, time, all-assignment and flux tapes, the rest iteration's, every block's value, Jacobian and
     /// post tapes, every event's time and value tapes) to native code with the JIT ([`pkt_kernels::jit`]; the same

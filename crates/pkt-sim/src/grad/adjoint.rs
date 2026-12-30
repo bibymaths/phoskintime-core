@@ -974,7 +974,7 @@ impl Compiled {
     /// Backward stops: outputs, knots, t0 (descending, from t_end).
     fn back_stops(&self, times: &[f64], jumps: &[f64], t0: f64, t_end: f64) -> Vec<f64> {
         let mut s: Vec<f64> = times.iter().copied().filter(|&t| t > t0 && t < t_end).collect();
-        s.extend(self.breakpoints.iter().copied().filter(|&t| t > t0 && t < t_end));
+        s.extend(self.knots(t0, t_end));
         s.extend(jumps.iter().copied().filter(|&t| t > t0 && t < t_end));
         s.push(t0);
         s.sort_by(|a, b| b.partial_cmp(a).unwrap());
