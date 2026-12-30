@@ -57,3 +57,16 @@ fn metadata_that_cannot_be_written_is_refused() {
     let written = to_sbml_with(&doc(), 2, 4, None, &meta("{}").unwrap());
     assert!(matches!(written, Err(Error::Unsupported { .. })));
 }
+
+/// The model's annotation element is shared by the steady-state record and the RDF.
+#[test]
+fn metadata_and_a_steady_state_start_share_the_annotation() {
+    let mut steady = doc();
+    steady.set("steady_state", parse(r#"{"t_hold":0.0,"tol":1e-8}"#).unwrap());
+    let meta = Metadata::from_json(METADATA).unwrap();
+    let written = to_sbml_with(&steady, 3, 2, Some(&[0.0]), &meta).unwrap();
+    let model = written.text.split("<listOfCompartments>").next().unwrap();
+    assert!(model.contains("steadyState") && model.contains("pkt_meta_model"));
+    assert_eq!(model.matches("</annotation>").count(), 1, "{model}");
+    assert_ne!(from_sbml(&written.text).unwrap().get("steady_state"), Some(&J::Null));
+}
