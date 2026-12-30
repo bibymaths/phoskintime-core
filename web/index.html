@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'none'">
+<title>Model app</title>
+<link rel="stylesheet" href="app/style.css">
+<!-- for a static host without COOP/COEP headers; does nothing where the page is isolated already -->
+<script src="coi-serviceworker.js"></script>
+<script type="module" src="app/main.js"></script>
+</head>
+<body>
+<header>
+<h1 id="title">Model app</h1>
+<p id="subtitle"></p>
+<label>Open a bundle folder <input type="file" id="folder" webkitdirectory></label>
+<div id="controls"></div>
+<p id="message" role="status"></p>
+</header>
+<main>
+<div id="figure"></div>
+<div id="app"></div>
+</main>
+<footer><p id="engine"></p></footer>
+</body>
+</html>

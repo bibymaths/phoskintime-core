@@ -1,0 +1,142 @@
+{
+ "format": "phoskintime-core-model/1",
+ "id": "no_phos",
+ "source": {},
+ "constants": [
+  {
+   "id": "k_syn",
+   "value": 0.6
+  },
+  {
+   "id": "d_r",
+   "value": 0.5
+  },
+  {
+   "id": "stim",
+   "value": 2.0
+  },
+  {
+   "id": "k_tl",
+   "value": 0.4
+  },
+  {
+   "id": "d_p",
+   "value": 0.3
+  },
+  {
+   "id": "K",
+   "value": 1.0
+  },
+  {
+   "id": "k_phos",
+   "value": 0.7
+  },
+  {
+   "id": "k_dephos",
+   "value": 0.9
+  }
+ ],
+ "discrete": [],
+ "states": [
+  {
+   "id": "R",
+   "initial": 1.0
+  },
+  {
+   "id": "P",
+   "initial": 1.0
+  },
+  {
+   "id": "Pp",
+   "initial": 0.5
+  }
+ ],
+ "assignments": [
+  {
+   "target": "Ptot",
+   "math": [
+    "+",
+    "P",
+    "Pp"
+   ]
+  }
+ ],
+ "initial_assignments": [],
+ "reactions": [],
+ "rate_rules": [
+  {
+   "target": "R",
+   "math": [
+    "-",
+    [
+     "*",
+     "k_syn",
+     [
+      "+",
+      1,
+      [
+       "*",
+       "stim",
+       [
+        "exp",
+        [
+         "*",
+         -0.2,
+         "time"
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "*",
+     "d_r",
+     "R"
+    ]
+   ]
+  },
+  {
+   "target": "P",
+   "math": [
+    "+",
+    [
+     "-",
+     [
+      "-",
+      [
+       "*",
+       "k_tl",
+       "R"
+      ],
+      [
+       "*",
+       "d_p",
+       "P"
+      ]
+     ],
+     0
+    ],
+    [
+     "*",
+     "k_dephos",
+     "Pp"
+    ]
+   ]
+  },
+  {
+   "target": "Pp",
+   "math": [
+    "-",
+    0,
+    [
+     "*",
+     "k_dephos",
+     "Pp"
+    ]
+   ]
+  }
+ ],
+ "events": [],
+ "observables": [],
+ "breakpoints": []
+}
