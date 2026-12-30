@@ -111,8 +111,9 @@ fn generic_sdirk4_is_bit_identical() {
     let c = cycle();
     let sel = [c.reg_of("x").unwrap(), c.reg_of("y").unwrap()];
     let times: Vec<f64> = (0..=20).map(|i| i as f64 * 0.5).collect();
-    let new = c.simulate::<4>(None, &times, &sel, &SimOptions::default()).unwrap();
-    let old = c.simulate::<4>(None, &times, &sel, &SimOptions { legacy_sdirk4: true, ..Default::default() }).unwrap();
+    let sdirk4 = SimOptions { method: Method::Sdirk4, ..Default::default() };
+    let new = c.simulate::<4>(None, &times, &sel, &sdirk4).unwrap();
+    let old = c.simulate::<4>(None, &times, &sel, &SimOptions { legacy_sdirk4: true, ..sdirk4.clone() }).unwrap();
     assert_eq!(new.steps, old.steps);
     assert_eq!(new.rejected, old.rejected);
     for (a, b) in new.values.iter().zip(&old.values) {

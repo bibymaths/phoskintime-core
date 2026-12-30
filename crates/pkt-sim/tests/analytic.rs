@@ -56,6 +56,10 @@ fn logistic_nonlinear_lanes() {
         }
     }
     // a lane's result does not depend on the scalar/SIMD build: W=1 gives the same lane-0 result within 1e-9
+    // (SDIRK4, named since the default became KenCarp5: with shared step control the 4-lane run takes the worst
+    // lane's steps, and KenCarp5's two step sequences differ by more than 1e-9 here)
+    let o = SimOptions { method: pkt_sim::rk::Method::Sdirk4, ..o };
+    let r = c.simulate::<4>(Some(&ks), &times, &sel, &o).unwrap();
     let r1 = c.simulate::<1>(Some(&[[0.5]]), &times, &sel, &o).unwrap();
     for i in 0..times.len() {
         assert!((r1.values[i][0][0] - r.values[i][0][0]).abs() < 1e-9);

@@ -328,7 +328,9 @@ fn noise_rows_are_the_two_terms_of_the_data_rows() {
     let x = vec![(0.6f64).ln(), 0.4, -2.5, (0.2f64).ln()];
     let n = p.n_x();
     let nm = p.n_measurements();
-    let o = SimOptions { rtol: 1e-11, atol: 1e-13, ..Default::default() };
+    // SDIRK4 (named since the default became KenCarp5): the Richardson references of a structural zero below are
+    // solver noise, 1.6e-9 with KenCarp5 at rtol 1e-12 against the 1e-9 floor of the check
+    let o = SimOptions { rtol: 1e-11, atol: 1e-13, method: Method::Sdirk4, ..Default::default() };
     let (e, j, rows) = p.jacobian_noise_auto(&x, &o).unwrap();
     let (e0, j0) = p.jacobian_auto(&x, &o).unwrap();
     // the residuals and the Jacobian are jacobian_auto's bits
@@ -338,8 +340,8 @@ fn noise_rows_are_the_two_terms_of_the_data_rows() {
     assert_eq!(rows.measurements, varies);
     assert_eq!(rows.mean.len(), varies.len() * n);
     assert_eq!(rows.log_sigma.len(), varies.len() * n);
-    let sig = |v: &[f64]| p.evaluate(v, &tight()).unwrap().sigma;
-    let res = |v: &[f64]| p.evaluate(v, &tight()).unwrap().residuals[..nm].to_vec();
+    let sig = |v: &[f64]| p.evaluate(v, &SimOptions { method: Method::Sdirk4, ..tight() }).unwrap().sigma;
+    let res = |v: &[f64]| p.evaluate(v, &SimOptions { method: Method::Sdirk4, ..tight() }).unwrap().residuals[..nm].to_vec();
     for k in 0..n {
         let ds = richardson(&sig, &x, k);
         let dr = richardson(&res, &x, k);
