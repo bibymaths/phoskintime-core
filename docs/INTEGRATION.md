@@ -304,6 +304,9 @@ reviewer's three and three more, at rtol 1e-12, atol 1e-14).
     `normal(0.4, 0.2)` at z = 0.5 and 1; 1.0 for a uniform prior inside it; 1e3 where the density is 0). The core
     has one row per measurement in document order, then one per prior of an estimated parameter that has one
     (`crates/pkt-problem/src/prior.rs`: `(u - μ') / σ` for the normal family, an offset row for the others).
+    The core reports what these rows (and the constant difference of the prior
+    rows) add to `½ Σ r²` as `cost_constant` (`evaluate`, a fit's dict, `CoreProblem.cost_constant()`): core
+    `½ Σ r²` + `cost_constant` = sbmlsim's `½ Σ r²` (2026-12-30, `python/tests/test_sbmlsim_fit.py`, 1e-12).
     Constant rows do not
     move an optimum while σ is not estimated. Where the noise varies with x (2026-12-27: a noise formula that
     reads an estimated parameter, a state, a discrete variable or a constant an initial assignment or event sets,
