@@ -7,6 +7,11 @@
 //! solve, columns from the last, the diagonal entry last, times its reciprocal; the inverse column permutation) on
 //! the factors' arrays directly: the same bits as faer's solve (`tests::solve_is_faers`), without its per-call
 //! scratch allocation and indexing checks. A supernodal structure keeps faer's `solvers::Lu` (`Work::splu`).
+//!
+//! The integrators and sensitivity sweeps use [`SpLanes`]: the pivot order and the structure of L and U from one
+//! factorisation are replayed for every lane and later step with the values interleaved across lanes (checked per
+//! lane and column: a lane that would pivot otherwise is factored alone), and one factorisation solves many
+//! right-hand sides across the lanes. `batched_sparse_lu(false)` switches it off (same bits).
 
 use faer::dyn_stack::{MemBuffer, MemStack, StackReq};
 use faer::sparse::linalg::lu::{simplicial, SymbolicLu};
