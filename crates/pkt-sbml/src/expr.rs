@@ -394,9 +394,49 @@ fn is_time(e: &J) -> bool {
     false
 }
 
-/// `time_breakpoints`: the times `c` of the comparisons `time <op> c` (or `c <op> time`), appended to `out`
-/// if not there yet (a Python set of floats: equal values once, the first kept).
-pub fn time_breakpoints(e: &J, out: &mut Vec<f64>) -> Result<(), Error> {
+/// The `c` of `e` if it is tau = ln(1 + time/c) with a literal c > 0 (c = 1 for ln(1 + time)), directly or through
+/// assignment rules (`rules`: target -> math; `depth` ends a cycle, which `validate` refuses later).
+fn tau_scale(e: &J, rules: &HashMap<&str, &J>, depth: usize) -> Option<f64> {
+    if depth > rules.len() {
+        return None;
+    }
+    if let J::Str(s) = e {
+        return tau_scale(rules.get(s.as_str())?, rules, depth + 1);
+    }
+    let J::Arr(v) = e else { return None };
+    if v.len() != 2 || v[0] != J::s("ln") {
+        return None;
+    }
+    let J::Arr(sum) = &v[1] else { return None };
+    if sum.len() != 3 || sum[0] != J::s("+") {
+        return None;
+    }
+    let x = match (&sum[1], &sum[2]) {
+        (J::Float(one), x) | (x, J::Float(one)) if *one == 1.0 => x,
+        _ => return None,
+    };
+    if x == &J::s("time") {
+        return Some(1.0);
+    }
+    match x {
+        J::Arr(q) if q.len() == 3 && q[0] == J::s("/") && q[1] == J::s("time") => match q[2] {
+            J::Float(c) if c > 0.0 && c.is_finite() => Some(c),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// The time of the knot tau = k: c (exp(k) - 1) rounded to 12 significant digits, so that the last bits of the
+/// platform's `exp_m1` (and of the Python exporter's) do not show and a data time comes back as written.
+fn tau_time(k: f64, c: f64) -> f64 {
+    format!("{:.11e}", c * k.exp_m1()).parse().expect("a formatted number")
+}
+
+/// `time_breakpoints`: the times `c` of the comparisons `time <op> c` (or `c <op> time`), and the times of the
+/// knots of comparisons of tau = ln(1 + time/c) with a literal ([`tau_scale`]), appended to `out` if not there yet
+/// (a Python set of floats: equal values once, the first kept).
+pub fn time_breakpoints(e: &J, rules: &HashMap<&str, &J>, out: &mut Vec<f64>) -> Result<(), Error> {
     if let J::Arr(v) = e {
         if v.len() == 3 {
             if let Some(op) = v[0].as_str() {
@@ -404,6 +444,8 @@ pub fn time_breakpoints(e: &J, out: &mut Vec<f64>) -> Result<(), Error> {
                     let c = match (&v[1], &v[2]) {
                         (a, J::Float(b)) if is_time(a) => Some(*b),
                         (J::Float(a), b) if is_time(b) => Some(*a),
+                        (a, J::Float(k)) => tau_scale(a, rules, 0).map(|s| if k.is_nan() { *k } else { tau_time(*k, s) }),
+                        (J::Float(k), b) => tau_scale(b, rules, 0).map(|s| if k.is_nan() { *k } else { tau_time(*k, s) }),
                         _ => None,
                     };
                     if let Some(c) = c {
@@ -419,7 +461,7 @@ pub fn time_breakpoints(e: &J, out: &mut Vec<f64>) -> Result<(), Error> {
             }
         }
         for x in v.iter().skip(1) {
-            time_breakpoints(x, out)?;
+            time_breakpoints(x, rules, out)?;
         }
     }
     Ok(())

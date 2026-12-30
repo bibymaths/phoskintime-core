@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -195,20 +196,64 @@ def _is_time(e: Any) -> bool:
                            and e[2] == 1.0)
 
 
-def time_breakpoints(expr: Any, out: set | None = None) -> set[float]:
-    """Times ``c`` of the comparisons ``time <op> c`` (or ``c <op> time``) in an expression: where a piecewise
-    input changes its piece, so the integrator can stop there."""
+def _tau_scale(e: Any, rules: dict, depth: int = 0) -> float | None:
+    """``c`` if ``e`` is tau = ln(1 + time/c) with a literal c > 0 (c = 1 for ln(1 + time)), directly or through
+    assignment rules (``rules``: target -> math; ``depth`` ends a cycle, which ``validate`` refuses later)."""
+    if depth > len(rules):
+        return None
+    if isinstance(e, str):
+        return _tau_scale(rules[e], rules, depth + 1) if e in rules else None
+    if not (isinstance(e, list) and len(e) == 2 and e[0] == "ln"):
+        return None
+    s = e[1]
+    if not (isinstance(s, list) and len(s) == 3 and s[0] == "+"):
+        return None
+    if isinstance(s[1], float) and s[1] == 1.0:
+        x = s[2]
+    elif isinstance(s[2], float) and s[2] == 1.0:
+        x = s[1]
+    else:
+        return None
+    if x == "time":
+        return 1.0
+    if isinstance(x, list) and len(x) == 3 and x[0] == "/" and x[1] == "time" and isinstance(x[2], float) \
+            and 0.0 < x[2] < math.inf:
+        return x[2]
+    return None
+
+
+def _tau_time(k: float, c: float) -> float:
+    """The time of the knot tau = k: c (exp(k) - 1) rounded to 12 significant digits, as the native import."""
+    try:
+        t = c * math.expm1(k)
+    except OverflowError:
+        t = math.inf
+    return float(f"{t:.11e}")
+
+
+def time_breakpoints(expr: Any, out: set | None = None, rules: dict | None = None) -> set[float]:
+    """Times ``c`` of the comparisons ``time <op> c`` (or ``c <op> time``) in an expression, and the times of the
+    knots of comparisons of tau = ln(1 + time/c) with a literal: where a piecewise input changes its piece, so the
+    integrator can stop there. ``rules``: the assignment rules tau may be defined by (target -> math)."""
     out = set() if out is None else out
+    rules = {} if rules is None else rules
     if isinstance(expr, list):
         if expr[0] in ("lt", "leq", "gt", "geq", "eq", "neq") and len(expr) == 3:
             a, b = expr[1], expr[2]
             c = b if _is_time(a) and isinstance(b, float) else a if _is_time(b) and isinstance(a, float) else None
+            if c is None:
+                for g, k in ((a, b), (b, a)):
+                    if isinstance(k, float):
+                        scale = _tau_scale(g, rules)
+                        if scale is not None:
+                            c = k if k != k else _tau_time(k, scale)
+                            break
             if c is not None:
                 if c != c:
                     raise Unsupported("a comparison of the time with NaN")
                 out.add(c)
         for e in expr[1:]:
-            time_breakpoints(e, out)
+            time_breakpoints(e, out, rules)
     return out
 
 
@@ -500,9 +545,9 @@ def from_sbml(sbml: str | Path, *, extras: dict | None = None) -> dict:
     }
     found: set[float] = set()
     for a in model["assignments"] + model["rate_rules"]:
-        time_breakpoints(a["math"], found)
+        time_breakpoints(a["math"], found, assignments)
     for r in model["reactions"]:
-        time_breakpoints(r["rate"], found)
+        time_breakpoints(r["rate"], found, assignments)
     model["breakpoints"] = sorted(found)
     if extras:
         for k, v in extras.items():
