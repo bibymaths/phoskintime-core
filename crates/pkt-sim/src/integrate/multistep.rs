@@ -868,7 +868,7 @@ impl Compiled {
                     jac_current = false;
                 }
             }
-            let changed = if self.has_state_events() {
+            let changed = if self.event_path(o) {
                 let c = self.state_stop(w, stop, ctx.changes, &mut ctx.next_change, ctx.ev_time, ctx.fired, ctx.events)?;
                 c
             } else {
@@ -1252,7 +1252,7 @@ impl Compiled {
                 }
                 // state events: the switch located on the interpolant; the step then ends there
                 let mut event = false;
-                if self.has_state_events() {
+                if self.event_path(o) {
                     let span = t - t_old;
                     let y_end = w.y.clone();
                     let base = self.has_algebraic_rules().then(|| w.r.clone());
@@ -1356,7 +1356,7 @@ impl Compiled {
                 }
             }
             log_op(res, o, MsOp::Stop { t: stop }, &w.y);
-            let changed = if self.has_state_events() {
+            let changed = if self.event_path(o) {
                 let c = self.state_stop(w, stop, ctx.changes, &mut ctx.next_change, ctx.ev_time, ctx.fired, ctx.events)?;
                 c
             } else {

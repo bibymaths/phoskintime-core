@@ -185,3 +185,40 @@ fn history_before_t0_and_a_delayed_delay_argument() {
         }
     }
 }
+
+/// Without a priority SBML leaves the order open: declaration order unless `event_seed` is given, then a draw per
+/// instant, the same for the same seed.
+#[test]
+fn an_event_seed_draws_the_order_of_events_without_priority() {
+    // two events at every whole time; x takes the value of the one that ran last, y counts x = 1
+    let events: Vec<String> = (1..=40)
+        .map(|k| {
+            let ev = |id: &str, v: f64| {
+                format!(r#"{{"id":"{id}{k}","trigger":["geq","time",{k}.0],"persistent":true,"initial_value":true,
+                    "use_values_from_trigger_time":true,"assignments":[{{"target":"x","math":{v:?}}}]}}"#)
+            };
+            format!("{},{}", ev("a", 1.0), ev("b", 2.0))
+        })
+        .collect();
+    let c = Compiled::from_json(&format!(
+        r#"{{"format":"phoskintime-core-model/1","id":"o","source":{{"sbml_sha256":"0"}},
+        "constants":[],"discrete":[{{"id":"x","value":0.0}}],"states":[{{"id":"A","initial":1.0}}],"assignments":[],
+        "initial_assignments":[],"reactions":[{{"id":"d","rate":"A","stoichiometry":[["A",-1]]}}],"rate_rules":[],
+        "events":[{}],"observables":[],"breakpoints":[]}}"#,
+        events.join(",")
+    ))
+    .unwrap();
+    let times: Vec<f64> = (1..=40).map(|k| k as f64 + 0.5).collect();
+    let x = c.reg_of("x").unwrap();
+    let run = |event_seed| {
+        let o = SimOptions { method: Method::KenCarp5, event_seed, ..Default::default() };
+        let r = c.simulate::<1>(None, &times, &[x], &o).unwrap();
+        r.values.iter().map(|row| row[0][0]).collect::<Vec<f64>>()
+    };
+    assert!(run(None).iter().all(|&v| v == 2.0));
+    let drawn = run(Some(1));
+    assert_eq!(drawn, run(Some(1)));
+    assert_ne!(drawn, run(Some(2)));
+    let ones = drawn.iter().filter(|&&v| v == 1.0).count();
+    assert!((8..=32).contains(&ones), "{ones} of 40");
+}

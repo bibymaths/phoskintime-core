@@ -55,13 +55,15 @@ pub(crate) struct EventRun<const W: usize> {
     pending: Vec<Pending<W>>,
     /// times where a discontinuity comes back through `delay()`
     pub(crate) stops: Vec<f64>,
-    /// the state of the tie-break's generator (fixed seed: a run is reproducible)
+    /// the state of the tie-break's generator (`SimOptions::event_seed`, default 0: a run is reproducible)
     rng: u64,
+    /// events without a priority run in a drawn order too (`event_seed` given)
+    shuffle: bool,
 }
 
 impl<const W: usize> EventRun<W> {
-    pub(crate) fn new(prev: Vec<bool>) -> Self {
-        EventRun { prev, pending: Vec::new(), stops: Vec::new(), rng: 0 }
+    pub(crate) fn new(prev: Vec<bool>, seed: Option<u64>) -> Self {
+        EventRun { prev, pending: Vec::new(), stops: Vec::new(), rng: seed.unwrap_or(0), shuffle: seed.is_some() }
     }
 
     /// The next time after `t` this run must stop at for itself (infinity: none).
@@ -90,6 +92,12 @@ impl Compiled {
     /// priority, or a `delay()`.
     pub fn has_state_events(&self) -> bool {
         self.has_event_queue() || self.events.iter().any(|e| e.kind == TriggerKind::State)
+    }
+
+    /// Whether a run under `o` takes the event path: [`Compiled::has_state_events`], or a seeded order of events
+    /// that could fire together.
+    pub(crate) fn event_path(&self, o: &SimOptions) -> bool {
+        self.has_state_events() || (o.event_seed.is_some() && self.events.len() > 1)
     }
 
     /// Whether the model has a `delay()`.
@@ -239,6 +247,7 @@ impl Compiled {
             }
         }
         match top.len() {
+            0 if run.shuffle && pool.len() > 1 => run.draw(pool.len()),
             0 => (0..pool.len()).min_by_key(|&i| (pool[i].event, i)).unwrap_or(0),
             1 => top[0],
             n => top[run.draw(n)],
@@ -375,6 +384,7 @@ impl Compiled {
         t0: f64,
         ev_time: &[[f64; W]],
         fired: &mut [[bool; W]],
+        seed: Option<u64>,
     ) -> Result<(EventRun<W>, bool), CoreError> {
         for (_, q) in self.equalities() {
             Self::set_forced(w, q, false);
@@ -394,6 +404,7 @@ impl Compiled {
         }
         let mut run = EventRun::new(
             self.events.iter().map(|e| e.kind == TriggerKind::State && e.initial_value).collect(),
+            seed,
         );
         self.delay_stops(w, t0, &mut run.stops);
         for &b in &self.breakpoints {
