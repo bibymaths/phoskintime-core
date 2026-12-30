@@ -64,7 +64,7 @@ fn writes_the_v2_tables_and_keeps_the_objective() {
     assert_eq!(yaml, out.join("problem.yaml"));
     let read = |f: &str| std::fs::read_to_string(out.join(f)).expect(f);
     assert_eq!(read("model.xml"), SBML);
-    assert_eq!(read("conditions.tsv"), t("conditionId|targetId|targetValue\nrest|u|0.5\nhigh|u|3.0\n").replace("3.0", "3.0"));
+    assert_eq!(read("conditions.tsv"), t("conditionId|targetId|targetValue\nrest|u|0.5\nhigh|u|3.0\n"));
     assert_eq!(
         read("experiments.tsv"),
         t("experimentId|time|conditionId\nexperiment__rest___high|-inf|rest\nexperiment__rest___high|0.0|high\n")
