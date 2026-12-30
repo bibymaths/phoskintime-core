@@ -1,5 +1,19 @@
 # PROGRESS
 
+## 2026-12-30: release 0.1.0 prep (owner decision 52; no subagents from this evening, owner)
+
+- `.github/workflows/release.yml`: sdist + cp312-abi3 wheels for Linux x86-64/aarch64 (manylinux_2_28), macOS
+  arm64/x86-64, Windows x86-64, each tested on its runner against the installed wheel; publishes (PyPI trusted
+  publishing, `cargo publish --workspace`) only from a manual start with `publish`. A push to `release-check` builds
+  and tests. Run 52822845166 (0618d4f): both Linux wheels built and tested; macOS and Windows pending.
+- `cargo package --workspace --exclude pkt-capi --no-verify`: all 15 crates package; none carries `data/` files.
+- README (GitHub, PyPI and crates.io page); one-line description and GitHub topics (owner); `pktcore` usage errors
+  exit 2 instead of panicking.
+- Running: the final gate rerun on 1ea5fca (gates-final-0.1.0 worktree). Paused with handoffs: web front end
+  (`web2` 8332f20, phase 1 WIP, untested), #7 BioModels (worktree branch d5edfbf WIP; timings in its ignored
+  runs/biomodels/, `.git/worktrees/agent-a0da3a931e85a182a/HANDOFF_BIOMODELS.md`).
+- Open for 0.1.0: the gate results, the review (harness /code-review at high), the owner's go to publish and tag.
+
 ## 2026-12-30: web front end and panels, `pkt-app` (merged; owner decision 50 widens it)
 
 - `pkt-app` (`pktbundle/1`, `schema/pktbundle-1.schema.json`), `web/index.html` + `web/app/`, `phoskintime_core.app`
