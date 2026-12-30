@@ -1,0 +1,230 @@
+{
+ "gate": "PW",
+ "petab": "0.11.0",
+ "pandas": "3.1.2",
+ "rel_cell": 1e-15,
+ "rel_objective": 1e-12,
+ "status": "pass",
+ "cases": {
+  "full": {
+   "files": [
+    "conditions.tsv",
+    "experiments.tsv",
+    "measurements.tsv",
+    "model.xml",
+    "observables.tsv",
+    "parameters.tsv",
+    "problem.yaml"
+   ],
+   "differences": [],
+   "tables": 5,
+   "byte_identical_tables": 5,
+   "lint_errors": [],
+   "core_reader_same_document": true,
+   "core_reader_refused": null,
+   "objective": {
+    "same_order": true,
+    "points": [
+     {
+      "factor": 1.0,
+      "nll_v1": 190.18209589184443,
+      "nll_v2": 190.18209589184443,
+      "max_rel": 2.164375682381939e-16
+     },
+     {
+      "factor": 1.3,
+      "nll_v1": 120.80502948055091,
+      "nll_v2": 120.8050294805509,
+      "max_rel": 3.3306690738754696e-16
+     },
+     {
+      "factor": 0.6,
+      "nll_v1": 500.81277340393274,
+      "nll_v2": 500.81277340393274,
+      "max_rel": 3.1543632598695416e-16
+     }
+    ],
+    "bit_identical": 0,
+    "within": true
+   },
+   "pass": true
+  },
+  "priors": {
+   "files": [
+    "conditions.tsv",
+    "experiments.tsv",
+    "measurements.tsv",
+    "model.xml",
+    "observables.tsv",
+    "parameters.tsv",
+    "problem.yaml"
+   ],
+   "differences": [],
+   "tables": 5,
+   "byte_identical_tables": 5,
+   "lint_errors": [],
+   "core_reader_same_document": true,
+   "core_reader_refused": "UnsupportedError: unsupported by phoskintime-core-model/1: priorDistribution \"log-normal\" (k1)",
+   "pass": true
+  },
+  "normal": {
+   "files": [
+    "conditions.tsv",
+    "experiments.tsv",
+    "measurements.tsv",
+    "model.xml",
+    "observables.tsv",
+    "parameters.tsv",
+    "problem.yaml"
+   ],
+   "differences": [],
+   "tables": 5,
+   "byte_identical_tables": 5,
+   "lint_errors": [],
+   "core_reader_same_document": true,
+   "core_reader_refused": null,
+   "objective": {
+    "same_order": true,
+    "points": [
+     {
+      "factor": 1.0,
+      "nll_v1": 191.22577148299342,
+      "nll_v2": 191.22577148299342,
+      "max_rel": 2.164375682381939e-16
+     },
+     {
+      "factor": 1.3,
+      "nll_v1": 121.8911550716999,
+      "nll_v2": 121.89115507169988,
+      "max_rel": 3.3306690738754696e-16
+     },
+     {
+      "factor": 0.6,
+      "nll_v1": 501.9132489950817,
+      "nll_v2": 501.9132489950817,
+      "max_rel": 3.1543632598695416e-16
+     }
+    ],
+    "bit_identical": 0,
+    "within": true
+   },
+   "pass": true
+  },
+  "export": {
+   "files": [
+    "measurements.tsv",
+    "model.xml",
+    "observables.tsv",
+    "parameters.tsv",
+    "problem.yaml"
+   ],
+   "differences": [],
+   "tables": 3,
+   "byte_identical_tables": 3,
+   "lint_errors": [],
+   "core_reader_same_document": true,
+   "core_reader_refused": null,
+   "objective": {
+    "same_order": true,
+    "points": [
+     {
+      "factor": 1.0,
+      "nll_v1": 10.997336449159619,
+      "nll_v2": 10.997336449159619,
+      "max_rel": 0.0
+     },
+     {
+      "factor": 1.3,
+      "nll_v1": 10.769770635230985,
+      "nll_v2": 10.769770635230985,
+      "max_rel": 0.0
+     },
+     {
+      "factor": 0.6,
+      "nll_v1": 9.365762988853037,
+      "nll_v2": 9.365762988853037,
+      "max_rel": 0.0
+     }
+    ],
+    "bit_identical": 3,
+    "within": true
+   },
+   "pass": true
+  },
+  "formats": {
+   "files": [
+    "conditions.tsv",
+    "experiments.tsv",
+    "measurements.tsv",
+    "model.xml",
+    "observables.tsv",
+    "parameters.tsv",
+    "problem.yaml"
+   ],
+   "differences": [],
+   "tables": 5,
+   "byte_identical_tables": 5,
+   "lint_errors": [],
+   "core_reader_same_document": true,
+   "core_reader_refused": null,
+   "pass": true
+  },
+  "nested": {
+   "files": [
+    "experiments.tsv",
+    "net.v1.xml",
+    "problem.yaml",
+    "tables/conditions.tsv",
+    "tables/m1.tsv",
+    "tables/m2.tsv",
+    "tables/observables.tsv",
+    "tables/parameters.tsv"
+   ],
+   "differences": [],
+   "tables": 6,
+   "byte_identical_tables": 6,
+   "lint_errors": [],
+   "core_reader_same_document": true,
+   "core_reader_refused": null,
+   "pass": true
+  }
+ },
+ "refusals": {
+  "unknown_condition": {
+   "reference": "ValueError: Provided PEtab problem does not pass linting.",
+   "core": "InvalidError: measurements: condition \"nowhere\" is not in the condition table",
+   "core_wrote_nothing": true,
+   "pass": true
+  },
+  "no_parameter_scale": {
+   "reference": "ValueError: Provided PEtab problem does not pass linting.",
+   "core": "InvalidError: parameters (petab1to2 needs the column): no column 'parameterScale'",
+   "core_wrote_nothing": true,
+   "pass": true
+  },
+  "placeholder_gap": {
+   "reference": "ValueError: Provided PEtab problem does not pass linting.",
+   "core": "InvalidError: observable obsB: noise placeholders not numbered 1..n",
+   "core_wrote_nothing": true,
+   "pass": true
+  },
+  "bad_transformation": {
+   "reference": "ValueError: Unrecognized observable transformation in observable table: sqrt.",
+   "core": "UnsupportedError: unsupported by phoskintime-core-model/1: noise distribution \"sqrt-normal\" (obsA)",
+   "core_wrote_nothing": true,
+   "pass": true
+  },
+  "version_2": {
+   "reference": "ValidationError: 'parameter_files' is a required property\n\nFailed validating 'required' in schema:\n    {'$schema': 'https://json-schema.org/draft/2020-12/schema',\n     'description': 'PEtab 2.0 parame",
+   "core": "InvalidError: PEtab problem is not version 1 (format_version \"2.0.0\")",
+   "core_wrote_nothing": true,
+   "pass": true
+  },
+  "bad_prior": {
+   "reference": "ValueError: Provided PEtab problem does not pass linting.",
+   "core": "UnsupportedError: unsupported by phoskintime-core-model/1: objectivePriorType \"gamma\" (a7)",
+   "core_wrote_nothing": true,
+   "pass": true
+  }
+ }
+}

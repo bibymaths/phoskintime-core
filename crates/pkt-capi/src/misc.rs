@@ -6,6 +6,7 @@ use crate::value::{as_list, as_str, Args, Value};
 use crate::{input, Failure, PktStatus};
 use pkt_report::{Block, Document, Inline, ReportError, Table};
 use pktcore::fit::FitOptions;
+use std::path::Path;
 
 /// `values` mapped one by one with libm for the scales `scales` (`lin`, `log`, `log10`): the values sbmlsim-core
 /// 0.99 checks its priors' supports with (see `libm_from_scale`).
@@ -118,6 +119,18 @@ pub(crate) fn call(name: &str, a: &Args) -> Result<Value, Failure> {
             "log10" => Some(libm::log10(v)),
             _ => None,
         })?,
+        // PEtab v1 -> v2 on disk (`pkt_sbml::petab_v1_to_v2`): the written problem file's path
+        "petab_v1_to_v2" => {
+            let (v1, out_dir) = (Path::new(a.str("v1")?), Path::new(a.str("out_dir")?));
+            let path = pkt_sbml::petab_v1_to_v2(v1, out_dir).map_err(|e| {
+                let status = match e {
+                    pkt_sbml::Error::Unsupported { .. } => PktStatus::PKT_UNSUPPORTED,
+                    pkt_sbml::Error::Invalid(_) | pkt_sbml::Error::NotValid { .. } => PktStatus::PKT_INVALID,
+                };
+                Failure(status, e.to_string())
+            })?;
+            Value::str(path.to_str().ok_or_else(|| input("the path is not valid UTF-8"))?)
+        }
         // pkt-bif's messages as they are (no "input: " prefix)
         "bif_continue" => Value::Str(
             pkt_bif::api::continue_json(a.str("model")?, a.str("request")?)

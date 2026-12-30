@@ -1187,3 +1187,25 @@ atol 1e-12 (one evaluator for both).
 - **pass** thread invariance: the core's 10 runs (x, cost, evaluations, status) bit-identical on 1, 8 and 16 threads.
 
 Script `gates/de_gate.py`, result `gates/results/de_gate.json`.
+
+## PEtab v1 to v2 writer (gate PW, written before measuring)
+
+`pkt_sbml::petab_v1_to_v2` (C ABI and nanobind `petab_v1_to_v2`) against `petab.v2.petab1to2` of the `petab` 0.11.0
+library in `.ref-env-074` (validation on, `reparametrize="none"`, as `sbmlsim.fit.petab_v2.conversion.convert_v1`
+calls it), on invented PEtab v1 problems that the reference accepts.
+
+- **E files**: the same set of files; model files byte for byte; YAML files equal once parsed; every table has the
+  same columns in the same order and the same rows in the same order. A cell is equal when its text is the same, or
+  when both are numbers within 1e-15 relative (the reference's `numpy` `exp`/`log` may differ from the C library's
+  in the last bit). No other difference is allowed. Byte-identical tables are counted, not required.
+- **E lint and read**: the reference's v2 reader loads the core's output and `petab.v2.lint_problem` reports no
+  error; the core's v2 import gives the same problem document from the core's output as from the reference's (the
+  `source` record aside), for the problems it can express.
+- **E objective**: for the problems whose priors the conversion preserves (none, or normal priors on linear
+  parameters on every estimated one), the core's nll and residuals at the same linear parameter values from the v1
+  problem and from the converted v2 problem agree within 1e-12 relative (of max(1, |value|)); the number that agree
+  bit for bit is recorded.
+- **E refusals**: each invented input the reference refuses is refused by the core, which writes nothing.
+
+Script `gates/petab_v2_writer.py`, result `gates/results/petab_v2_writer.json`.
+
