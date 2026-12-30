@@ -182,6 +182,11 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
     not converge get another reference (the files' own expected results, or a second reference simulator, never the
     core); without one they stay not run; L1 and L3 rerun after #5.
 
+45. **2026-12-30: integration step 10 accuracy accepted (owner).** At the MCMC runs' tolerances (1e-8) the core's
+    log density differs from libroadrunner's by up to 3.7e-5 relative at sampled points (solver error, the core's
+    about 5x libroadrunner's there; 2.5e-6 absolute at 1e-12). Accepted as tolerance-proportional error: no
+    investigation, no default changed; users tighten tolerances when they need more.
+
 ## Provisional
 
 - 2026-12-28 `libm` (merge `e3ba95d`): `hypot` was also routed through `libm` and banned by the lint test,
