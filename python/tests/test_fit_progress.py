@@ -10,6 +10,7 @@ import pytest
 
 from conftest import decay_document, hexes
 from phoskintime_core import _core
+from phoskintime_core import progress as events
 from phoskintime_core.fit_progress import fit_activity
 
 
@@ -28,9 +29,9 @@ def key(start: dict) -> tuple:
             start["jacobian_evals"], start["iterations"], start["termination"])
 
 
-@pytest.mark.parametrize("optimizer", ["ptrf", "de"])
-def test_callbacks_change_nothing_and_events_count_the_starts(problem, starts, optimizer):
-    kw = {"optimizer": optimizer}
+@pytest.mark.parametrize("kw", [{"optimizer": "ptrf"}, {"optimizer": "de"}, {"optimizer": "de", "de_lanes": 4}],
+                         ids=["ptrf", "de", "de_lanes"])
+def test_callbacks_change_nothing_and_events_count_the_starts(problem, starts, kw):
     plain = [key(s) for s in problem.fit(starts, threads=1, **kw)["starts"]]
     for threads in (1, 8, 16):
         seen: list[dict] = []
@@ -81,7 +82,6 @@ def test_cancel_and_a_raising_progress_end_the_fit(problem, starts, threads):
 
 
 def test_fit_activity_records_the_events(problem, starts, tmp_path):
-    events = pytest.importorskip("phoskintime_core.progress")
     seen: list[dict] = []
     with events.monitoring(tmp_path), fit_activity(workers=4, progress=seen.append) as callback:
         problem.fit(starts, threads=4, progress=callback)
