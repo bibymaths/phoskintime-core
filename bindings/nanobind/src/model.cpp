@@ -89,6 +89,11 @@ void register_model(nb::module_ &module) {
             sim)
                .c_str(),
            "Outputs and their derivatives with respect to `parameters`: `(values, jac)`.");
+    method(cls, "adjoint_gradient",
+           ("times:vec, weights:rows, parameters:strs, adjoint:str, *, selections:strs?, constants:map?, t0:f64=0.0, " +
+            sim)
+               .c_str(),
+           "The gradient of `sum(weights * values)` with respect to `parameters` by an adjoint: `(values, grad)`.");
     method(cls, "design_rows",
            ("rows:design, parameters:strs, *, constants:map?, changes:changes=[], y0:vec?, t0:f64=0.0, "
             "log_parameters:bool=True, fold_change:f64?, log_values:bool=False, floor:f64=0.0, lanes:u64=4, " +

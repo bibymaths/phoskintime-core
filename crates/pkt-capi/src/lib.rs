@@ -158,6 +158,7 @@ pub unsafe extern "C" fn pkt_model_call(
         let method = string(method, "method")?;
         match method {
             "sensitivities" => sens::sensitivities(m, &a),
+            "adjoint_gradient" => sens::adjoint_gradient(m, &a),
             "design_rows" => sens::design_rows(m, &a),
             "scan" => scan::scan(m, &a, &control),
             _ => model::call(m, method, &a, &control),
