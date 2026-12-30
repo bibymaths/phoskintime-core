@@ -232,6 +232,15 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
     Static vs time-resolved: at the same θ, plus an optional `weights_static_run`; no automatic refit. Kept: edges a
     bundle leaves unresolved keep whole static rows (Σα kept); `kinopt_alpha_source` other than workbook and a
     renormalising `remove_edge` are refused in time-resolved mode. Parameter tables and loop gains show α(t).
+50. **2026-12-30: the web front end for any SBML model (owner, two rounds of questions).** Own contract `pktbundle/1`
+    (no `panelbundle/8` reader); sbmlsim-web's scope (PK/PD-shaped) is not the limit. Inputs opened in the page (the
+    Rust readers in wasm): SBML files, COMBINE/OMEX with SED-ML (its experiments and plots), PEtab problems (data per
+    condition, fits in the page), and `pktbundle/1`. Views: network diagram (values/fluxes over time), steady states
+    and 1-D/2-D scans and phase planes, bifurcation (pkt-bif), sensitivity (local, Morris/Sobol) and control
+    coefficients (decision 47). Uncertainty: bands from parameter sets, draws from declared distributions (incl.
+    PEtab priors), per-set readouts with histograms and box spreads, stochastic ensembles once SSA lands (decision
+    43). Fitting in the page with progress and cancel. Keeping and sharing: OPFS workspace, export as OMEX/SED-ML,
+    state in the link, CSV and SVG/PNG figures.
 
 ## Provisional
 
