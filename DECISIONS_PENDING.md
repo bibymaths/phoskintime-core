@@ -199,7 +199,15 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
     drive proxy, identifiability over time), with outputs for each: a handover table (dominant kinase per site and
     time, changes only where bands do not overlap), a drive-correction view (spread of α_ik(t) across a kinase's
     sites), and a resolved-edge mask (edges with bands wider than a set fraction marked unresolved, optionally held
-    static). Input tables: ptmweight is asked to propose them first; the owner decides.
+    static). Input tables (owner, after ptmweight's proposal): PhosKinTime reads ptmweight's bundle contract 1.3 as
+    it exists (tables/edge_weights_t.parquet, tables/regulator_weights_t.parquet, manifest.json `smooth` and
+    `selected` blocks, sha256 per file); 1.2 bundles keep working. Proposed additions used when present: `time_index`
+    (join on it, else exact match of time labels), `t1` and `time_unit` (else t1 = first positive data time in minutes,
+    with a warning), an `interpolation` note (a bundle naming another rule is refused). Adding them to ptmweight is
+    for ptmweight's own session, on the owner's word there. PEtab benchmark follow-ups (#11, owner): per-measurement
+    observable/noise parameters, parameter-valued conditions, condition/event/initial-assigned values, t = inf data,
+    parameter-valued piecewise switch times as breakpoints, Giordano with the collection's own atol where it gives
+    one (written before rerunning), Borghans investigated.
 
 ## Provisional
 
