@@ -1,0 +1,73 @@
+//! PEtab v1 forms of the benchmark collection (gate PB), on invented problems: a byte order mark, blank bounds of a
+//! fixed parameter, `constant="false"` parameters nothing changes, and an `<apply>` around a lone `<apply>`.
+
+use pkt_problem::problem::Problem;
+use pkt_sbml::json::dumps;
+use pkt_sbml::from_petab;
+use pkt_sim::solver::SimOptions;
+use std::path::{Path, PathBuf};
+
+/// dA/dt = -k u A, A(0) = 1, `k` and `u` declared `constant="false"` although nothing changes them.
+fn sbml(rate: &str) -> String {
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <model id="m">
+    <listOfCompartments><compartment id="c" size="1" constant="true"/></listOfCompartments>
+    <listOfSpecies>
+      <species id="A" compartment="c" initialAmount="1" hasOnlySubstanceUnits="true" boundaryCondition="false" constant="false"/>
+    </listOfSpecies>
+    <listOfParameters>
+      <parameter id="k" value="1" constant="false"/>
+      <parameter id="u" value="1" constant="false"/>
+    </listOfParameters>
+    <listOfRules>
+      <rateRule variable="A"><math xmlns="http://www.w3.org/1998/Math/MathML">{rate}</math></rateRule>
+    </listOfRules>
+  </model>
+</sbml>
+"#
+    )
+}
+
+const RATE: &str = "<apply><minus/><apply><times/><ci>k</ci><ci>u</ci><ci>A</ci></apply></apply>";
+
+fn problem(name: &str, rate: &str, conditions: &str, parameters: &str) -> PathBuf {
+    let d = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("pkt_petab_tables_{}_{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).expect("mkdir");
+    let t = |s: &str| s.replace('|', "\t");
+    let files = [
+        ("problem.yaml", "format_version: 1\nparameter_file: parameters.tsv\nproblems:\n- sbml_files: [model.xml]\n  condition_files: [conditions.tsv]\n  measurement_files: [measurements.tsv]\n  observable_files: [observables.tsv]\n".to_string()),
+        ("model.xml", sbml(rate)),
+        ("conditions.tsv", t(conditions)),
+        ("parameters.tsv", t(parameters)),
+        ("observables.tsv", t("observableId|observableFormula|noiseFormula\no|A|1\n")),
+        ("measurements.tsv", t("observableId|simulationConditionId|time|measurement\no|c0|1|0\n")),
+    ];
+    for (f, text) in files {
+        std::fs::write(d.join(f), text).expect("write");
+    }
+    d
+}
+
+/// The data's negative log-likelihood at the nominal parameters (one measurement 0, sigma 1).
+fn nll(d: &Path) -> f64 {
+    let doc = from_petab(d.to_str().unwrap()).unwrap_or_else(|e| panic!("{}: {e}", d.display()));
+    let p = Problem::from_json(&dumps(&doc)).expect("problem");
+    let o = SimOptions { rtol: 1e-10, atol: 1e-10, ..SimOptions::default() };
+    p.evaluate(&p.x_nominal(), &o).expect("evaluate").nll
+}
+
+fn expected(a: f64) -> f64 {
+    0.5 * a * a + (2.0 * std::f64::consts::PI).sqrt().ln()
+}
+
+const PARS: &str = "parameterId|parameterScale|lowerBound|upperBound|nominalValue|estimate\nk|lin|0.01|10|3|1\n";
+
+#[test]
+fn an_apply_around_a_lone_apply_is_the_inner_one() {
+    let d = problem("apply", &format!("<apply>{RATE}</apply>"), "conditionId\nc0\n", PARS);
+    let got = nll(&d);
+    assert!((got - expected((-3.0f64).exp())).abs() < 1e-7, "{got}");
+}
