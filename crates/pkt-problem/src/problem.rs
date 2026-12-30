@@ -300,6 +300,8 @@ pub struct Problem {
     indep: Vec<usize>,
     /// the scale rows: (measurement index, offset c), in measurement order (see the module docs)
     scale_rows: Vec<(usize, f64)>,
+    /// the priors' part of [`Problem::cost_constant`]
+    prior_constant: f64,
 }
 
 /// sbmlsim's `LIKELIHOOD_OFFSET`: the offset of a scale row (a scale down to `e^-50` keeps its square positive).
@@ -458,18 +460,7 @@ impl Problem {
             .iter()
             .enumerate()
             .filter(|(_, m)| varies[m.obs])
-            .map(|(k, m)| {
-                let extra = match transform[m.obs] {
-                    Scale::Lin => 0.0,
-                    // sbmlsim's offset of a log distribution (log10 is log-normal there): -2 ln y where it is
-                    // finite and positive
-                    Scale::Log | Scale::Log10 => {
-                        let l = libm::log(m.y);
-                        if l.is_finite() { (-2.0 * l).max(0.0) } else { 0.0 }
-                    }
-                };
-                (k, SCALE_ROW_OFFSET + extra)
-            })
+            .map(|(k, m)| (k, scale_row_offset(transform[m.obs], m.y)))
             .collect();
         // priors only on estimated parameters (and the fixed members of the correlated block, whose values the
         // estimated members' conditional prior reads)
@@ -493,10 +484,38 @@ impl Problem {
         if let Some(c) = &correlated {
             prior_rows.extend(c.rows.iter().cloned());
         }
+        let prior_constant = prior_constant(&params, &p.parameters, &indep, correlated.as_ref());
         Ok(Problem {
+            prior_constant,
             compiled, params, est, times, experiments, t0: p.t0, sel, transform, obs_ids, meas, base, reference: p.reference,
             correlated, col, prior_rows, indep, scale_rows,
         })
+    }
+
+    /// What `cost = ½ Σ r²` leaves out of `½ Σ r²` over sbmlsim's residual vector of the same problem
+    /// (likelihood or posterior objective; sbmlsim 0.84.0 with sbmlsim-core 0.99.0): `e.cost() + cost_constant(e)`
+    /// is that sum. It does not depend on x and is no part of the objective the core optimizes.
+    ///
+    /// sbmlsim has a row for the noise of every measurement, the core only where the noise varies with x (module
+    /// docs); the others add `½ max(2 t + c, 0)` each. sbmlsim's prior row is `sqrt(c - 2 ln p)` (`c` twice the
+    /// largest log density on a grid of the bounds, at least 0, plus 1), the core's differs from it by a constant.
+    /// NaN with a correlated prior whose difference is not a constant (a member that is not `normal`). `e`: an
+    /// evaluation of this problem (its `sigma` of the fixed noise, the same at every x).
+    pub fn cost_constant(&self, e: &Eval) -> f64 {
+        let ln2pi = libm::log(2.0 * std::f64::consts::PI);
+        let mut varying = self.scale_rows.iter().map(|&(k, _)| k).peekable();
+        let mut sum = 0.0;
+        for (k, (m, &sigma)) in self.meas.iter().zip(&e.sigma).enumerate() {
+            if varying.next_if_eq(&k).is_some() {
+                continue;
+            }
+            let tr = self.transform[m.obs];
+            let t = libm::log(sigma) + 0.5 * ln2pi + transformation_term(tr, m.y);
+            let v = 2.0 * t + scale_row_offset(tr, m.y);
+            // NaN stays NaN, as the row of `Problem::scale_row`
+            sum += if v < 0.0 { 0.0 } else { 0.5 * v };
+        }
+        sum + self.prior_constant
     }
 
     /// Number of scale rows: one per measurement of an observable whose noise varies with x (module docs).
@@ -1000,6 +1019,77 @@ fn transformation_term(tr: Scale, y: f64) -> f64 {
         Scale::Log => libm::log(y),
         Scale::Log10 => libm::log(y * std::f64::consts::LN_10),
     }
+}
+
+/// The offset `c` of a scale row: [`SCALE_ROW_OFFSET`], and for a log distribution (log10 is log-normal there)
+/// `-2 ln y` where that is finite and positive (sbmlsim's `likelihood_offsets`).
+fn scale_row_offset(tr: Scale, y: f64) -> f64 {
+    let extra = match tr {
+        Scale::Lin => 0.0,
+        Scale::Log | Scale::Log10 => {
+            let l = libm::log(y);
+            if l.is_finite() { (-2.0 * l).max(0.0) } else { 0.0 }
+        }
+    };
+    SCALE_ROW_OFFSET + extra
+}
+
+/// The priors' part of [`Problem::cost_constant`]: per independent prior, `½ r²` of sbmlsim's row
+/// `sqrt(c - 2 ln p)` less `½ r²` of the core's row. `c = 2 max(largest ln p, 0) + 1`, the largest on sbmlsim
+/// 0.84.0's (MIT) grid (`sbmlsim/fit/priors.py:_independent_term`, reimplemented from reading it): 2001 points
+/// between the linear bounds, 2001 more spaced by ratio if the lower one is positive, and the prior's parameters.
+/// A correlated block of `normal` priors has sbmlsim's rows (0); any other has rows which vary with x: NaN.
+fn prior_constant(params: &[Param], given: &[ParamJson], indep: &[usize], correlated: Option<&Correlated>) -> f64 {
+    const N: usize = 2001;
+    if correlated.is_some_and(|c| c.members.iter().any(|&i| params[i].prior.as_ref().is_some_and(|p| p.var != Variable::Linear)))
+    {
+        return f64::NAN;
+    }
+    let mut sum = 0.0;
+    for &i in indep {
+        let pr = params[i].prior.as_ref().expect("an independent prior");
+        let q = &given[i];
+        let (lb, ub) = (q.lower, q.upper);
+        let normal = pr.family == Family::Normal;
+        // ln p of the linear value v; None where it is 0 or not finite
+        let ln_p = |v: f64| {
+            if !(v >= lb && v <= ub) {
+                return None;
+            }
+            let u = pr.var.of_linear(v);
+            let neg = if normal {
+                let r = (u - pr.row_mean()) / pr.scale;
+                0.5 * r * r + pr.square_constant()
+            } else if pr.outside(0.0, 0.0, 0.0, u) {
+                return None;
+            } else {
+                pr.term(u).0 + pr.norm
+            };
+            neg.is_finite().then_some(-neg)
+        };
+        let step = (ub - lb) / (N - 1) as f64;
+        let linear = (0..N).map(|k| if k == N - 1 { ub } else { lb + k as f64 * step });
+        let ratio = if lb > 0.0 { N } else { 0 };
+        let (a, b) = (libm::log(lb), libm::log(ub));
+        let geometric = (0..ratio).map(|k| match k {
+            0 => lb,
+            k if k == N - 1 => ub,
+            k => libm::exp(a + k as f64 * ((b - a) / (N - 1) as f64)),
+        });
+        let own = q.prior.iter().flat_map(|p| p.parameters.iter().copied());
+        let largest = own.chain(linear).chain(geometric).filter_map(ln_p).fold(0.0, f64::max);
+        let c = 2.0 * largest + 1.0;
+        // -ln p - ½ (core row)², constant in x
+        let beyond = if normal {
+            pr.square_constant()
+        } else if pr.has_row() {
+            pr.t_min + pr.norm - 0.5 * PRIOR_ROW_OFFSET
+        } else {
+            pr.norm
+        };
+        sum += beyond + 0.5 * c;
+    }
+    sum
 }
 
 /// Whether an observable's noise can vary with x: its formula reads, directly or through assignment rules, a

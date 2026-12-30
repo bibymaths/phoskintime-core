@@ -29,8 +29,9 @@ def key(start: dict) -> tuple:
             start["jacobian_evals"], start["iterations"], start["termination"])
 
 
-@pytest.mark.parametrize("kw", [{"optimizer": "ptrf"}, {"optimizer": "de"}, {"optimizer": "de", "de_lanes": 4}],
-                         ids=["ptrf", "de", "de_lanes"])
+@pytest.mark.parametrize("kw", [{"optimizer": "ptrf"}, {"optimizer": "de"}, {"optimizer": "de", "de_lanes": 4},
+                                {"optimizer": "de", "de_lanes": 4, "de_threads": 4}],
+                         ids=["ptrf", "de", "de_lanes", "de_threads"])
 def test_callbacks_change_nothing_and_events_count_the_starts(problem, starts, kw):
     plain = [key(s) for s in problem.fit(starts, threads=1, **kw)["starts"]]
     for threads in (1, 8, 16):

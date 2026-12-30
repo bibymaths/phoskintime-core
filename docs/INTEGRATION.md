@@ -304,6 +304,9 @@ reviewer's three and three more, at rtol 1e-12, atol 1e-14).
     `normal(0.4, 0.2)` at z = 0.5 and 1; 1.0 for a uniform prior inside it; 1e3 where the density is 0). The core
     has one row per measurement in document order, then one per prior of an estimated parameter that has one
     (`crates/pkt-problem/src/prior.rs`: `(u - μ') / σ` for the normal family, an offset row for the others).
+    The core reports what these rows (and the constant difference of the prior
+    rows) add to `½ Σ r²` as `cost_constant` (`evaluate`, a fit's dict, `CoreProblem.cost_constant()`): core
+    `½ Σ r²` + `cost_constant` = sbmlsim's `½ Σ r²` (2026-12-30, `python/tests/test_sbmlsim_fit.py`, 1e-12).
     Constant rows do not
     move an optimum while σ is not estimated. Where the noise varies with x (2026-12-27: a noise formula that
     reads an estimated parameter, a state, a discrete variable or a constant an initial assignment or event sets,
@@ -312,8 +315,12 @@ reviewer's three and three more, at rtol 1e-12, atol 1e-14).
     term and `c = 100` (`+ max(0, -2 ln y)` under log / log10, sbmlsim's `likelihood_offsets`), after the data rows
     in measurement order and before the prior rows (`Eval::scale_cost`, `Problem::n_scale_rows`): the core's
     least-squares cost is then the PEtab `nll` plus a constant, so its fits minimise the reference's objective.
-    This backend's sbmlsim surface refuses such a problem by name (its row arithmetic is that of the data and prior
-    rows). The Laplace approximation (`pkt-fit` `laplace`, B7) takes it: the expected Fisher information of a normal
+    This backend's sbmlsim surface has these problems too (2026-12-30; before it refused them): the data rows, then
+    the scale rows, then the prior rows, and `J'J` of data and scale rows as its Fisher information and the data part
+    of its Laplace precision, which is sbmlsim's (measured, `python/tests/test_sbmlsim_fit.py`, 1e-6). sbmlsim's own
+    `optimizer_jacobian` is up to 2e-3 off the central differences of its residuals on those problems (with a fixed
+    noise too); the backend's agrees with the differences to 1e-6. The core's Laplace approximation (`pkt-fit`
+    `laplace`, B7) takes such noise differently: the expected Fisher information of a normal approximation (`pkt-fit` `laplace`, B7) takes it: the expected Fisher information of a normal
     whose mean and σ vary with x, `Σ m mᵀ + 2 ℓ ℓᵀ` with `m` the mean's derivative over σ and `ℓ = ∂ ln σ`
     (`noise="exact"`, the default; `noise="mean"` keeps only the mean's term); the scale rows are a fit device and
     no part of it.

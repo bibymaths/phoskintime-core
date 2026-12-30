@@ -67,7 +67,7 @@ void register_problem(nb::module_ &module) {
         sim;
     const std::string de =
         ", de_seed:u64?, de_run:u64?, de_popsize:u64?, de_cr:f64?, de_dither:vec?, de_tol:f64?, de_atol:f64?, "
-        "de_max_generations:u64?, de_polish:bool?, de_lanes:u64?";
+        "de_max_generations:u64?, de_polish:bool?, de_lanes:u64?, de_threads:u64?";
     const std::string callbacks = ", progress:callback?, cancel:callback?";
     const std::string only_x = "x:vec, *, " + sim;
     method(cls, "to_scale", "values:vec", "Linear values of the estimated parameters on their scales.");
@@ -101,6 +101,8 @@ void register_problem(nb::module_ &module) {
         },
         "The Laplace posterior at x as sbmlsim writes it (`posterior.json`), as a dict.");
     property(cls, "experiments", "");
+    property(cls, "scale_row_measurements",
+             "The measurements with a scale row (their noise varies with x), in the rows' order.");
     register_typed_problem(cls, only_x,
                            "xs:rows, *, value:str='nll', bounds:bool=True, threads:u64=0, lanes:u64=0, "
                            "step_control:str='shared', progress:callback?, cancel:callback?, " +

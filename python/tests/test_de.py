@@ -32,6 +32,11 @@ def test_de():
     fits = [p.fit(starts, optimizer="de", de_seed=1, threads=t) for t in (1, 8, 16)]
     key = [[(s["x"].tobytes(), s["cost"], s["residual_evals"], s["status"]) for s in f["starts"]] for f in fits]
     assert key[0] == key[1] == key[2]
+    # a generation across threads: one fit with its own, and a multistart's spare ones
+    for t in (4, 8, 16):
+        for out in (p.fit_start([0.0], optimizer="de", de_seed=1, de_threads=t),
+                    p.fit(starts[:1], optimizer="de", de_seed=1, threads=t)["starts"][0]):
+            assert (out["x"].tobytes(), out["cost"], out["residual_evals"], out["status"]) == key[0][0]
     ptrf = p.fit_start([0.0])
     assert all(s["converged"] and s["cost"] <= ptrf["cost"] * (1 + 1e-6) for s in fits[0]["starts"])
     assert fits[0]["options"]["optimizer"] == "de" and fits[0]["options"]["de_popsize"] == 5

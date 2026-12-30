@@ -219,6 +219,7 @@ pub(crate) fn call(h: &PktProblem, method: &str, a: &Args) -> Result<Value, Fail
         "n_x" => Value::uint(p.n_x()),
         "n_residuals" => Value::uint(p.n_residuals()),
         "n_scale_rows" => Value::uint(p.n_scale_rows()),
+        "scale_row_measurements" => Value::uints(&p.scale_row_measurements().collect::<Vec<_>>()),
         "n_measurements" => Value::uint(p.n_measurements()),
         "parameter_ids" => ids(&|i| Value::str(p.params[i].id.clone())),
         "parameter_scales" => ids(&|i| Value::str(scale_name(p.params[i].scale))),
@@ -272,6 +273,7 @@ pub(crate) fn call(h: &PktProblem, method: &str, a: &Args) -> Result<Value, Fail
             d.set("scale_cost", Value::float(e.scale_cost));
             d.set("cost", Value::float(e.cost()));
             d.set("nll", Value::float(e.nll));
+            d.set("cost_constant", Value::float(p.cost_constant(&e)));
             let by = p.observable_ids().iter().zip(&e.data_by_obs).map(|(k, v)| (Value::str(k.as_str()), Value::float(*v)));
             d.set("data_by_observable", Value::Dict(by.collect()));
             d.set("residuals", Value::vec_f64(e.residuals));

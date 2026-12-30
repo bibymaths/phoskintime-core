@@ -189,3 +189,17 @@ shared, 1-minute load average 7-93 during the runs), median of 3, lanes interlea
 | cascade102 (102 parameters, 20 generations, no polish) | 10710 | 24.7 s | 39.3 s | 36.6 s |
 
 No width saved the 2 % the perf rule asks, so the default stays one member at a time.
+
+## Differential evolution across threads
+
+`de_threads` evaluates a generation's members across threads; same bits for any count (`crates/pkt-fit/tests/de.rs`).
+One run (`bench/de_threads.py 12 3`, seed 1), `taskset -c 0-11`, marvin (48 CPUs, shared, 1-minute load average
+12-15), median of 3, interleaved:
+
+| problem | evaluations | 1 thread | 12 threads |
+|---|---|---|---|
+| cascade24 (24 parameters, full run) | 120272 | 51.01 s | 8.35 s |
+| cascade102 (102 parameters, 30 generations, no polish) | 15810 | 24.58 s | 3.34 s |
+
+Above the 2 % the perf rule asks, so it is on by default: a multistart with more threads than starts gives the spare
+ones to its generations (`de_threads` 0, the default; 1 turns it off). The default `threads=1` is one thread as before.

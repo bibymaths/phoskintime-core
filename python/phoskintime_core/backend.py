@@ -49,7 +49,10 @@ Objectives: ``posterior`` uses every residual row of the problem (measurements, 
 parameters);
 ``likelihood`` the measurement rows (the core's problem without its priors). ``residuals`` and
 ``optimizer_jacobian`` give the measurement rows in sbmlsim's sign, prediction minus data (the negative of the
-core's own calls, ``evaluate`` and ``core``). sbmlsim's weighted least squares, its
+core's own calls, ``evaluate`` and ``core``). With a noise which depends on the estimated parameters or the states,
+the rows of its scale (sbmlsim's ``sqrt(2 t + c)``, the core's scale rows) follow the measurement rows, and
+:func:`fisher_information` and :func:`posterior_laplace` take ``J'J`` of both, as sbmlsim does (not the expected
+information of the core's own ``laplace``). sbmlsim's weighted least squares, its
 weights, losses other than ``linear``, error models, a first step and data before
 a change are not in the core: a setting other than its default raises ``UnsupportedError`` naming it, as does a
 field :class:`Settings` does not know. ``residual`` is sbmlsim's: under both objectives ``normalized`` gives the same
@@ -641,12 +644,6 @@ class CoreProblem:
         parameters keep their start values. A new start value is the nominal value clipped into the bounds, as
         sbmlsim's PEtab reader does."""
         core = Problem.from_json(json.dumps(doc)) if core is None else core
-        if core.n_scale_rows:
-            # the surface's rows are the measurements' and the priors' (sbmlsim's likelihood rows of a noise that
-            # depends on x are not reproduced here): refused by name, not computed without them
-            raise UnsupportedError("unsupported: noise that depends on the estimated parameters or the states (the "
-                                   "core's scale rows; this backend's sbmlsim surface has the measurement and prior "
-                                   "rows only)")
         uniform = _uniform_rows(doc, core, self._scales == "sbmlsim")
         self._uniform_shift = 0.0
         if uniform:
@@ -683,7 +680,7 @@ class CoreProblem:
             self.parameters.append(Parameter(pid, a, b, float(starts.get(pid, c)), sc))
 
     def _prior_rows_of(self, doc: dict) -> dict[str, list[int]]:
-        """Per parameter id, its prior rows (indices after the measurement rows): the core's rows are one per prior
+        """Per parameter id, its prior rows (indices after the measurement and scale rows): the core's rows are one per prior
         of an estimated parameter with a row (normal and Laplace types, a uniform one of a log-scale parameter) in
         table order, then the correlated block's, one per estimated member, which every estimated member's score
         enters (``crates/pkt-problem/src/prior.rs``)."""
@@ -705,13 +702,28 @@ class CoreProblem:
         block = [q["id"] for q in doc["parameters"] if q["id"] in members and q.get("estimate")]
         for pid in block:
             rows[pid] = list(range(k, k + len(block)))
-        if k + len(block) != self.core.n_residuals - self.core.n_measurements:  # pragma: no cover - a layout change
-            every = list(range(self.core.n_residuals - self.core.n_measurements))
+        n = self.core.n_residuals - self._data_rows()
+        if k + len(block) != n:  # pragma: no cover - a layout change
+            every = list(range(n))
             rows = {q["id"]: every for q in doc["parameters"]}
-        n = self.core.n_residuals - self.core.n_measurements
         for i, (_, pid, _, _) in enumerate(self._uniform):  # the uniform rows follow the core's
             rows[pid] = rows.get(pid, []) + [n + i]
         return rows
+
+    def _implicit_uniform_widths(self) -> list[float]:
+        """The widths ``ub - lb`` of the uniform priors sbmlsim has and the problem document does not: under the
+        posterior on sbmlsim's scales with an estimated parameter's prior, PEtab v2's conversion (petab1to2) gives
+        every other estimated parameter the uniform prior of its bounds (:meth:`_has_estimated_priors`). Such a
+        prior is constant: the backend has no row for it and adds it to the cost and to :meth:`cost_constant`."""
+        if self._scales != "sbmlsim" or self.settings.objective != "posterior" or not self._has_estimated_priors():
+            return []
+        lo, hi = self.core.bounds_linear
+        by_id = {q["id"]: q for q in self._effective["parameters"]}
+        return [float(b) - float(a) for pid, a, b in zip(self.core.parameter_ids, lo, hi) if not by_id[pid].get("prior")]
+
+    def _data_rows(self) -> int:
+        """The rows of the data: one per measurement, then the scale rows of a noise which varies with x."""
+        return self.core.n_measurements + self.core.n_scale_rows
 
     def _has_estimated_priors(self) -> bool:
         """Whether an estimated parameter has a prior: then PEtab v2's conversion (petab1to2) gives every other
@@ -757,6 +769,7 @@ class CoreProblem:
                 return (single if c is None else c, m.get("preequilibration"))
 
             out = []
+            n, scale_rows = self.core.n_measurements, self.core.scale_row_measurements
             for ex in self.core.experiments:
                 key = (ex["condition"], ex["preequilibration_condition"])
                 rows = np.array([k for k, m in enumerate(meas) if key_of(m) == key], dtype=int)
@@ -767,7 +780,10 @@ class CoreProblem:
                         q["prior"] = None
                     doc.pop("prior_correlation", None)
 
-                out.append((rows, self._derive(("experiment", key), only)))
+                # its rows in the problem's: its measurements', then their scale rows
+                rows_of = set(rows.tolist())
+                scale = [n + i for i, k in enumerate(scale_rows) if k in rows_of]
+                out.append((np.concatenate([rows, np.array(scale, dtype=int)]), self._derive(("experiment", key), only)))
             self._derived["experiments"] = out
         return self._derived["experiments"]
 
@@ -778,16 +794,16 @@ class CoreProblem:
     # rule measured on invented problems; reimplemented.
     def _failed(self, x: Any, jacobian: bool) -> np.ndarray:
         """The rows of a failed evaluation, as sbmlsim makes them: per experiment whose simulation fails, its
-        measurements' residuals ``FAILED_RESIDUAL`` and Jacobian rows 0; the other experiments' rows and the prior
+        measurements' and scale rows' residuals ``FAILED_RESIDUAL`` and Jacobian rows 0; the other experiments' rows and the prior
         rows computed."""
         sim = self.settings.simulation()
-        n = self.core.n_measurements
-        m = self._core_rows
+        n, m = self._data_rows(), self._core_rows
         out = np.zeros((m, self.core.n_x)) if jacobian else np.full(m, FAILED_RESIDUAL)
         if len(self.core.experiments) > 1:
             for rows, sub in self._experiment_problems():
-                try:  # measurement rows: sbmlsim's sign (see _sbmlsim_sign)
-                    out[rows] = -(sub.jacobian(x, **sim) if jacobian else sub.residuals(x, **sim))
+                try:  # sbmlsim's sign (see _sbmlsim_sign)
+                    part = sub.jacobian(x, **sim) if jacobian else sub.residuals(x, **sim)
+                    out[rows] = self._sbmlsim_sign(part, sub.n_measurements)
                 except SolveFailedError:
                     pass
         if m > n:
@@ -848,12 +864,13 @@ class CoreProblem:
 
     # The sign of the residuals of the compiled sbmlsim-core 0.99.0 (MIT; no source read): prediction minus data,
     # measured on invented problems.
-    def _sbmlsim_sign(self, a: np.ndarray) -> np.ndarray:
+    def _sbmlsim_sign(self, a: np.ndarray, n_measurements: int | None = None) -> np.ndarray:
         """Residual rows (or Jacobian rows) in sbmlsim's orientation: its measurement residuals are prediction minus
         data, ``(T(h) - T(y)) / σ``, the negative of the core's ``(T(y) - T(h)) / σ``; the prior rows are the core's
-        (``(v - μ) / sd``; sbmlsim's prior rows have a form of their own). Negation is exact."""
+        (``(v - μ) / sd``; sbmlsim's prior rows have a form of their own), and so are the scale rows of a noise which
+        varies with x (sbmlsim's ``sqrt(2 t + c)``). Negation is exact."""
         a = np.array(a, dtype=float)
-        a[: self.core.n_measurements] *= -1.0
+        a[: self.core.n_measurements if n_measurements is None else n_measurements] *= -1.0
         return a
 
     # Priors truncated at the bounds, NaN outside: sbmlsim 0.84.0 (MIT) `fit/priors.py` (read from its Python source);
@@ -875,7 +892,7 @@ class CoreProblem:
         outside = np.flatnonzero((xa < lo) | (xa > hi))
         if not outside.size:
             return None
-        n = self.core.n_measurements
+        n = self._data_rows()
         return sorted({n + k for j in outside for k in self._prior_rows.get(self.pids[j], [])})
 
     # sbmlsim 0.84.0 (MIT) `fit/optimization.py:_sanitized`, reimplemented from reading its Python source.
@@ -936,7 +953,7 @@ class CoreProblem:
         if self._effective is None or doc != self._effective:
             self._use(doc)
         self.settings = s
-        self._core_rows = self.core.n_measurements if s.objective == "likelihood" else self.core.n_residuals
+        self._core_rows = self._data_rows() if s.objective == "likelihood" else self.core.n_residuals
         self._rows = self._core_rows + (0 if s.objective == "likelihood" else len(self._uniform))
 
     @property
@@ -1023,7 +1040,24 @@ class CoreProblem:
         # sbmlsim's uniform prior with density 0 at a bound (see _uniform_rows): its row 1e3 instead of `inside`
         # (measured from the compiled sbmlsim-core 0.99.0 (MIT; no source read))
         shift = self._uniform_shift if self.settings.objective == "posterior" else 0.0
+        shift += sum(math.log(w) for w in self._implicit_uniform_widths())
         return float(e["nll"]) + shift + sum(edge.penalty for edge in self._zero_density(x))
+
+    def cost_constant(self, x: Any = None) -> float:
+        """What ``½ Σ residuals(x)²`` of this problem leaves out of sbmlsim's ``½ Σ residuals(x)²`` under the
+        settings' objective: sbmlsim's rows of a fixed noise, which the core does not have, and the constants by
+        which its prior rows differ (the core's ``Problem::cost_constant``). The sum does not depend on x; x
+        (default: the start values) is where the problem is simulated to read it. Raises ``SolveFailedError`` when
+        that simulation fails; NaN with a correlated prior whose difference is not a constant.
+        :meth:`cost_least_square` is sbmlsim's cost without sbmlsim's offset of these rows and needs no constant."""
+        if x is None:
+            x = self.to_scale([p.start_value for p in self.parameters])
+        value = float(self._objective_problem().evaluate(x, **self.settings.simulation())["cost_constant"])
+        if self.settings.objective == "posterior":
+            # a row of :func:`_uniform_rows` is in ``residuals`` as sbmlsim's, so it is not left out
+            value -= sum(0.5 * inside * inside for _, _, inside, _ in self._uniform)
+        # sbmlsim's row of such a prior: ½ r² = ½ + max(ln w, 0)
+        return value + sum(0.5 + max(math.log(w), 0.0) for w in self._implicit_uniform_widths())
 
     # The signature, defaults and None per run of another algorithm: sbmlsim 0.84.0 (MIT)
     # `fit/optimization.py:OptimizationProblem.start_values`, reimplemented from reading its Python source (only the
@@ -1126,7 +1160,8 @@ class CoreProblem:
         its index, so the runs of a resumed fit are those of the whole one. ``options``: sbmlsim's arguments of the
         optimizer (``maxiter``, ``popsize``, ``tol``, ``atol``, ``mutation`` as ``(min, max)``, ``recombination``,
         ``polish`` of ``"least_squares"`` or False; ``updating``, ``strategy`` and ``init`` of their one value) and
-        the core's ``ftol``, ``xtol``, ``gtol``, ``max_nfev`` (of the polish), ``max_seconds`` and ``de_lanes``. Returns the dict
+        the core's ``ftol``, ``xtol``, ``gtol``, ``max_nfev`` (of the polish), ``max_seconds``, ``de_lanes`` and
+        ``de_threads``. Returns the dict
         of :meth:`fit`, each start with its ``run`` index, ``options["optimizer_kwargs"]`` what sbmlsim records; of
         runs which are not one block, without ``optima`` and ``unconverged_starts``."""
         if starts is not None:
@@ -1150,7 +1185,7 @@ class CoreProblem:
                  "recombination": "de_cr"}
         fixed = {"updating": "deferred", "strategy": "best1bin", "init": "latinhypercube"}
         for key, value in options.items():
-            if key in ("ftol", "xtol", "gtol", "max_nfev", "max_seconds", "de_lanes"):
+            if key in ("ftol", "xtol", "gtol", "max_nfev", "max_seconds", "de_lanes", "de_threads"):
                 core[key] = value
                 continue
             if key == "optimizer" and value == "de":
@@ -1431,6 +1466,22 @@ def _simulated(problem: CoreProblem, core: Any, ps: Any, x: np.ndarray) -> dict:
             "failed), so the Fisher information of the complete data cannot be evaluated.") from e
 
 
+# sbmlsim's Fisher information of a noise which varies with x is J'J of every row of the data, its scale rows too:
+# measured on invented problems (the compiled sbmlsim-core 0.99.0 (MIT; no source read)). The core's own Laplace takes
+# the expected information of a normal instead (pkt-fit's laplace.rs), which is not sbmlsim's.
+def _scale_row_fisher(problem: CoreProblem, core: Any, ps: Any, x: np.ndarray) -> np.ndarray | None:
+    """``J'J`` of the measurement and scale rows at x, or None for a problem without scale rows; a failed
+    simulation raises as :func:`_simulated`'s."""
+    if not problem.core.n_scale_rows:
+        return None
+    try:
+        j = core.jacobian(_core_point(problem, ps, x), **problem.settings.simulation())[: problem._data_rows()]
+    except SolveFailedError as e:
+        _simulated(problem, core, ps, x)  # sbmlsim's error
+        raise SimulationFailedError(f"'{problem.opid}': the Jacobian of the parameter set '{_sid(ps)}' failed") from e
+    return j.T @ j
+
+
 # The `step` of sbmlsim 0.84.0 (MIT) `fit/fisher.py:fisher_information` (central differences when given), read from its
 # Python source.
 def _no_step(step: Any, where: str) -> None:
@@ -1458,8 +1509,10 @@ def fisher_information(problem: CoreProblem, settings: Any, ps: Any, alpha: floa
     del alpha, rank_tolerance, n_cores, require_sensitivities
     _no_step(step, "fisher_information")
     x = _point(problem, settings, ps)[0]
-    lap = _simulated(problem, problem.core, ps, x)
-    return FisherResult(matrix=np.asarray(lap["fisher"]), pids=problem.pids, x=x, sid=_sid(ps),
+    matrix = _scale_row_fisher(problem, problem.core, ps, x)
+    if matrix is None:
+        matrix = np.asarray(_simulated(problem, problem.core, ps, x)["fisher"])
+    return FisherResult(matrix=matrix, pids=problem.pids, x=x, sid=_sid(ps),
                         values=np.asarray(problem.from_scale(x), dtype=float), objective=problem.settings.objective)
 
 
@@ -1731,6 +1784,9 @@ def posterior_laplace(problem: CoreProblem, settings: Any, ps: Any, *, fisher: A
     if not 0.0 <= tol < 1.0:
         raise InputError(f"input: rank_tolerance is in [0, 1), not {rank_tolerance!r}")
     precision = np.asarray(lap["precision"], dtype=float)
+    scaled = None if fisher is not None else _scale_row_fisher(problem, core, ps, x)
+    if scaled is not None:
+        precision = scaled + (precision - np.asarray(lap["fisher"], dtype=float))
     if fisher is not None:  # sbmlsim reuses the matrix given (on whatever scale it was taken): the core's prior part
         precision = given + (precision - np.asarray(lap["fisher"], dtype=float))
     weak = _unconstrained(precision, problem.pids, tol)
@@ -1745,7 +1801,7 @@ def posterior_laplace(problem: CoreProblem, settings: Any, ps: Any, *, fisher: A
     # positive definite: the core keeps every direction (cutoff 0), its covariance is the inverse; with a fisher given,
     # the document is the given precision's (its inverse, symmetrised as the core's), not the core's own curvature,
     # which may be singular where the matrix given is not
-    given_cov = None if fisher is None else np.linalg.inv(precision)
+    given_cov = None if fisher is None and scaled is None else np.linalg.inv(precision)
     doc = core.posterior_json(_core_point(problem, ps, x), opid=problem.opid, sid=_sid(ps), rank_tolerance=0.0, covariance=given_cov, **sim)
     cov = np.asarray(doc["covariance"], dtype=float)
     sd = np.sqrt(np.diag(cov))
@@ -1774,7 +1830,8 @@ SBMLSIM_SURFACE: dict[str, str] = {
     "problem.residuals(x)": "covered (sbmlsim's sign, prediction minus data; a failed experiment's rows 1e3 and "
                             "_last_evaluation_failed, as sbmlsim; x outside the bounds fails with an estimated "
                             "parameter's prior, as sbmlsim; the row order is the problem's, without sbmlsim's "
-                            "constant rows of the noise; a uniform prior short of a bound by rounding has sbmlsim's "
+                            "constant rows of the noise (with a noise which varies with x, sbmlsim's scale rows "
+                            "after the measurement rows); a uniform prior short of a bound by rounding has sbmlsim's "
                             "row after the core's)",
     "problem.optimizer_jacobian(x)": "covered (forward sensitivities, the sign of residuals; a failed experiment's "
                                      "rows 0, as sbmlsim; a uniform row's, sbmlsim's difference quotient)",
