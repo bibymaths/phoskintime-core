@@ -14,12 +14,12 @@ name = "pktcore"
 jit = ["pkt-sim/jit", "pkt-kernels/jit"]
 
 [dependencies]
-pkt-model = { path = "../pkt-model" }
-pkt-linalg = { path = "../pkt-linalg" }
-pkt-kernels = { path = "../pkt-kernels" }
-pkt-sim = { path = "../pkt-sim" }
-pkt-problem = { path = "../pkt-problem" }
-pkt-fit = { path = "../pkt-fit" }
+pkt-model = { version = "0.1.0", path = "../pkt-model" }
+pkt-linalg = { version = "0.1.0", path = "../pkt-linalg" }
+pkt-kernels = { version = "0.1.0", path = "../pkt-kernels" }
+pkt-sim = { version = "0.1.0", path = "../pkt-sim" }
+pkt-problem = { version = "0.1.0", path = "../pkt-problem" }
+pkt-fit = { version = "0.1.0", path = "../pkt-fit" }
 
 [dev-dependencies]
 serde_json = { version = "1", features = ["float_roundtrip"] }

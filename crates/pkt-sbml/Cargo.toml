@@ -8,13 +8,13 @@ repository.workspace = true
 include = ["src/**", "tests/**", "data/**", "Cargo.toml"]
 
 [dependencies]
-pkt-model = { path = "../pkt-model" }
+pkt-model = { version = "0.1.0", path = "../pkt-model" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 roxmltree = "0.21"
 
 [dev-dependencies]
-pkt-problem = { path = "../pkt-problem" }
-pkt-sim = { path = "../pkt-sim" }
+pkt-problem = { version = "0.1.0", path = "../pkt-problem" }
+pkt-sim = { version = "0.1.0", path = "../pkt-sim" }
 # tests: the rest state the writer is given
-phoskintime-core = { path = "../core" }
+phoskintime-core = { version = "0.1.0", path = "../core" }

@@ -7,11 +7,11 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-pkt-model = { path = "../pkt-model" }
-pkt-kernels = { path = "../pkt-kernels" }
-pkt-sim = { path = "../pkt-sim" }
-pkt-problem = { path = "../pkt-problem" }
-pkt-trf = { path = "../pkt-trf" }
+pkt-model = { version = "0.1.0", path = "../pkt-model" }
+pkt-kernels = { version = "0.1.0", path = "../pkt-kernels" }
+pkt-sim = { version = "0.1.0", path = "../pkt-sim" }
+pkt-problem = { version = "0.1.0", path = "../pkt-problem" }
+pkt-trf = { version = "0.1.0", path = "../pkt-trf" }
 basin = { version = "4.2", default-features = false, features = ["faer", "serde"] }
 web-time = "1"
 # the start designs: the same bits on every platform (already in the tree)

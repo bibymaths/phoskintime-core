@@ -21,9 +21,9 @@ default = ["jit"]
 jit = ["phoskintime-core/jit"]
 
 [dependencies]
-phoskintime-core = { path = "../core" }
-pkt-model = { path = "../pkt-model" }
-pkt-sbml = { path = "../pkt-sbml" }
-pkt-standards = { path = "../pkt-standards" }
-pkt-bif = { path = "../pkt-bif" }
+phoskintime-core = { version = "0.1.0", path = "../core" }
+pkt-model = { version = "0.1.0", path = "../pkt-model" }
+pkt-sbml = { version = "0.1.0", path = "../pkt-sbml" }
+pkt-standards = { version = "0.1.0", path = "../pkt-standards" }
+pkt-bif = { version = "0.1.0", path = "../pkt-bif" }
 serde_json = { version = "1", features = ["float_roundtrip"] }

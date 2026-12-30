@@ -12,7 +12,7 @@ faer = { version = "0.24", default-features = false, features = ["std", "linalg"
 libm = "0.2"
 # std::time::Instant panics on wasm32-unknown-unknown (as in pkt-fit)
 web-time = "1"
-pkt-linalg = { path = "../pkt-linalg" }
+pkt-linalg = { version = "0.1.0", path = "../pkt-linalg" }
 
 [dev-dependencies]
 serde_json = { version = "1", features = ["float_roundtrip"] }

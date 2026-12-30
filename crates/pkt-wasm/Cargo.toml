@@ -14,10 +14,10 @@ crate-type = ["cdylib", "rlib"]
 simd128-wide = ["pkt-kernels/simd128-wide"]
 
 [dependencies]
-pkt-kernels = { path = "../pkt-kernels" }
-pkt-sim = { path = "../pkt-sim" }
-pkt-problem = { path = "../pkt-problem" }
-pkt-fit = { path = "../pkt-fit" }
+pkt-kernels = { version = "0.1.0", path = "../pkt-kernels" }
+pkt-sim = { version = "0.1.0", path = "../pkt-sim" }
+pkt-problem = { version = "0.1.0", path = "../pkt-problem" }
+pkt-fit = { version = "0.1.0", path = "../pkt-fit" }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 # the version of the `wasm-bindgen` command line tool must be the same
 wasm-bindgen = "=0.2.130"

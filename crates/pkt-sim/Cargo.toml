@@ -11,9 +11,9 @@ repository.workspace = true
 jit = ["pkt-kernels/jit"]
 
 [dependencies]
-pkt-model = { path = "../pkt-model" }
-pkt-linalg = { path = "../pkt-linalg" }
-pkt-kernels = { path = "../pkt-kernels" }
+pkt-model = { version = "0.1.0", path = "../pkt-model" }
+pkt-linalg = { version = "0.1.0", path = "../pkt-linalg" }
+pkt-kernels = { version = "0.1.0", path = "../pkt-kernels" }
 faer = { version = "0.24", default-features = false, features = ["std", "linalg"] }
 libm = "0.2"
 
