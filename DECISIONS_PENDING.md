@@ -241,6 +241,27 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
     PEtab priors), per-set readouts with histograms and box spreads, stochastic ensembles once SSA lands (decision
     43). Fitting in the page with progress and cancel. Keeping and sharing: OPFS workspace, export as OMEX/SED-ML,
     state in the link, CSV and SVG/PNG figures.
+51. **2026-12-30: beyond the sbmlsim stack (owner, two rounds of questions after inspecting sbmlsim, sbmlutils,
+    sbmlsim-core), all before the release (added to the queue before the final gate rerun).**
+    - Structure: structural identifiability (Lie-derivative/rank tests on the tapes), stoichiometric analysis
+      (moieties, null spaces, dead ends, elementary flux modes for small networks), model reduction (time-scale
+      separation, lumping, pruning, with an error bound checked by simulation), run diagnostics (stiffness ratio,
+      step-limiting states, conditioning, failure reasons, a suggested solver).
+    - Inference: HMC/NUTS on the adjoints (chains on lanes, R-hat, ESS), SMC/ABC, Bayesian optimal design (expected
+      information gain), model selection (AIC/BIC with profiles, evidence by bridge sampling, cross-validation
+      across conditions).
+    - Hybrid and authoring: neural-network terms in rate laws trained with the adjoints (PEtab SciML read and
+      written), SBML units checked in Rust, a model authoring API (Rust, Python, the page) writing valid SBML,
+      annotations kept and edited and SBML validation rules checked natively.
+    - Populations: virtual populations (distributions, copulas, covariates, acceptance on outputs), polynomial
+      chaos, rare-event estimation (importance sampling, subset simulation).
+    - Reproducibility: run certificates (hash of model, options, engine version and output bits), semantic model
+      diff with the outputs a change moves, regression verify (bit for bit or within a tolerance), credibility
+      records (ASME V&V 40) with a scorecard.
+    - Interop: `pktcore serve` (JSON-RPC jobs, progress, results), a Jupyter widget of the page's panels, Antimony
+      read/write, CellML import, BioNetGen network expansion, R and Julia bindings over the C ABI.
+    - Scale: checkpoint/resume of long fits, samplers and scans; a content-addressed result store keyed by the run
+      certificate. Not chosen: many hosts.
 
 ## Provisional
 
