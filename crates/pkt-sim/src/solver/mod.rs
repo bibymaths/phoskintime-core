@@ -73,8 +73,9 @@ pub struct SimOptions {
     /// exceed this many numbers, recording stops, what was recorded is dropped and the result is marked
     /// `record_truncated`; 0: no limit
     pub record_limit: usize,
-    /// integration method (default [`crate::rk::Method::KenCarp5`], owner: the simulation default flips to it before the
-    /// release, as the fits')
+    /// integration method (default [`crate::rk::Method::Sdirk4`]; the fits' default is KenCarp5. Owner decision 54
+    /// kept SDIRK4 for simulations in 0.1.0: KenCarp5 at the default tolerances fails gate G1, its per-step errors adding
+    /// up past the bound on small states, while SDIRK4's cautious error estimate takes ~12x more steps and passes)
     pub method: crate::rk::Method,
     /// step-size control. The Runge-Kutta methods use all of it; Radau5, BDF and LSODA take only `dtmax` (no step
     /// larger than it) and refuse any other non-default setting
@@ -173,7 +174,7 @@ impl Default for SimOptions {
             record_stages: false,
             event_seed: None,
             record_limit: 0,
-            method: crate::rk::Method::KenCarp5,
+            method: crate::rk::Method::Sdirk4,
             controller: crate::rk::Controller::default(),
             legacy_sdirk4: false,
             preequilibration: None,

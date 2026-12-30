@@ -349,3 +349,15 @@ The two tests that reproduce sbmlsim with `scales="sbmlsim"` from glibc-measured
 fail on macOS and Windows, whose `log` differs from glibc's by an ulp at some bounds. Decision: run them on Linux only
 (`GLIBC_ONLY` in python/tests/test_backend.py), documented in docs/INTEGRATION.md; the compat mode keeps the platform's
 `log`. Found by release run 52822845166.
+
+## 54 (owner 2026-12-30): simulation default stays SDIRK4 for 0.1.0
+
+The final rerun's G1 default start failed with KenCarp5 as simulation default (sequential 21, combinatorial 5 of 101
+draws; worst 6.2x of the bound). Diagnosis (sequential's 21 failing + 10 passing draws, combinatorial's 5 + 10,
+libroadrunner 1e-12): KenCarp5 controls each step to tolerance, but over ~300 steps the errors add up on small states
+(1.8e-9 against a bound of ~3e-10 near 2e-4); SDIRK4 passes (worst 0.18) with ~12x more steps (3682 vs 308), its
+error estimate being cautious. Newton tolerance 1e-5: no change; KenCarp4: 9 of 31 fail; KenCarp5 at atol 1e-12: 4
+of 31 fail scored with the gate's floor (which follows the core's atol). The same cause is behind PB's four KenCarp5
+global-error cases. Decision: simulations default to SDIRK4, fits stay KenCarp5 (G3); KenCarp5 stays selectable. 0.2:
+a default that accounts for global error (calibrated tolerance per method). `pktcore run` jobs take `newton_tol`.
+

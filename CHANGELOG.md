@@ -20,7 +20,8 @@ and its default numerical backend there.
 ### Simulation (`pkt-sim`)
 - Lane-batched SIMD integration (AVX2, wasm simd128) over many parameter sets: SDIRK4, KenCarp3/4/5, Kvaerno5,
   Tsit5 and other Runge-Kutta tableaux, Radau5, BDF, LSODA; shared or per-lane step control (each lane bit for bit
-  its set alone). Default method KenCarp5.
+  its set alone). Default method: SDIRK4 for simulations, KenCarp5 for fits (owner decision 54: KenCarp5 at
+  the default tolerances fails gate G1).
 - Batched sparse LU above 16 states; block-triangular structure with dense small blocks.
 - `OutputMode::Step`: steps independent of the output times (outputs from side steps), so a time shared by two
   grids gets the same bits.

@@ -313,7 +313,7 @@ def test_defaults_are_the_cli_defaults(cli, tmp_path):
         assert hexes(m.simulate(c["times"], constants=c["constants"], **kw)) == want, c["name"]
         assert hexes(m.simulate(c["times"], constants=c["constants"], **named, **kw)) == want, c["name"]
         assert hexes(m.simulate_batch(c["times"], [c["constants"]], **kw)[0]) == want, c["name"]
-        for other in ({"method": "sdirk4"}, {"rtol": 1e-7}, {"atol": 1e-6}):  # sdirk4: not the default (KenCarp5)
+        for other in ({"method": "kencarp5"}, {"rtol": 1e-7}, {"atol": 1e-6}):  # kencarp5: not the default (SDIRK4)
             assert hexes(m.simulate(c["times"], constants=c["constants"], **other, **kw)) != want, other
 
 

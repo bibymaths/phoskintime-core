@@ -143,6 +143,8 @@ pub fn main(args: Vec<String>) {
         method,
         controller: controller(&job["controller"]),
         event_seed: job["event_seed"].as_u64(),
+        // the implicit stages' Newton test on the scaled correction (SimOptions' default when absent)
+        newton_tol: job["newton_tol"].as_f64().unwrap_or(SimOptions::default().newton_tol),
         ..Default::default()
     };
     let c = match Compiled::from_json(&model_text) {

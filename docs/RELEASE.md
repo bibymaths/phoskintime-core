@@ -12,8 +12,9 @@ Nothing here is run until the owner asks for a release (CLAUDE.md rule 2). Prepa
    file list hold no file from `data/`, `runs/` or `.ref-env*`.
 4. **Version**: one workspace version (`Cargo.toml` `[workspace.package] version`) and the internal dependencies'
    `version = "..."` (all `0.1.0` now) changed together; `pyproject.toml` reads it (`dynamic = ["version"]`).
-5. **Defaults**: the simulation default method is KenCarp5 (`SimOptions::default`, as the fits'; flipped
-   2026-12-30, owner); the gates are rerun on it in the final gate rerun.
+5. **Defaults**: simulations SDIRK4 (`SimOptions::default`), fits KenCarp5 (`FitOptions::default`). The flip of the
+   simulation default to KenCarp5 (2026-12-30) was reverted by owner decision 54 after the final rerun's G1 failed
+   on it; the gates run on SDIRK4.
 6. **Changelog**: `CHANGELOG.md`, the release's section dated.
 
 ## Publishing (only when asked)

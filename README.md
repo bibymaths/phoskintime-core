@@ -12,9 +12,9 @@ solver. It is standalone: PhosKinTime uses it as its default backend, but nothin
 - **Import**: SBML Level 1-3 core (events with delays, priorities and persistence; algebraic rules as index-1 DAEs;
   `delay()`; comp flattening) and PEtab v1, plus a PEtab v2 writer; SED-ML L1V3/L1V4 and COMBINE/OMEX archives.
   Constructs the core does not implement are refused by name, never approximated.
-- **Simulation**: lane-batched integration (AVX2, NEON, wasm simd128) with KenCarp3/4/5 (default KenCarp5), SDIRK4,
-  Kvaerno5, Tsit5 and other Runge-Kutta tableaux, Radau5, BDF and LSODA; shared or per-lane step control; batched
-  sparse LU for larger systems; breakpoints, timed changes, state events; steady states and pre-equilibration.
+- **Simulation**: lane-batched integration (AVX2, NEON, wasm simd128) with SDIRK4 (the simulation default),
+  KenCarp3/4/5 (KenCarp5 the fits' default), Kvaerno5, Tsit5 and other Runge-Kutta tableaux, Radau5, BDF and LSODA;
+  shared or per-lane step control; batched sparse LU for larger systems; breakpoints, timed changes, state events; steady states and pre-equilibration.
 - **Sensitivities**: forward sensitivities and discrete, interpolated and backsolve adjoints, including events,
   steady-state starts and multistep methods.
 - **Fitting**: trust-region reflective least squares (`ptrf`; dense, sparse QR or LSMR), robust losses, multistart,
