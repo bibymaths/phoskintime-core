@@ -909,8 +909,8 @@ pub fn from_petab(petab_dir: &str) -> Result<J, Error> {
             return Err(unsupported("measurement of an unknown observable", oid));
         }
         let t = py_float(need(r, "time", "measurements")?)?;
-        if !t.is_finite() {
-            return Err(unsupported("measurement at infinite time (steady-state data)", oid));
+        if !t.is_finite() && t != f64::INFINITY {
+            return Err(unsupported("a measurement time that is not a number", oid));
         }
         let mut m = J::obj(vec![
             ("observable", J::s(oid)),

@@ -188,3 +188,15 @@ fn a_pre_equilibration_condition_may_name_a_parameter() {
     assert!((r[0] + 2.0 * (-3.0f64).exp()).abs() < 1e-7, "{}", r[0]);
     assert!(worst < 1e-5, "{worst}");
 }
+
+#[test]
+fn measurements_at_infinite_time_are_the_steady_state() {
+    // dA/dt = k (u - A): at rest A = u, at time 1 A = u + (1 - u) exp(-k)
+    let rate = "<apply><times/><ci>k</ci><apply><minus/><ci>u</ci><ci>A</ci></apply></apply>";
+    let d = problem("infinite", rate, "conditionId|u\nc0|p\n", "parameterId|parameterScale|lowerBound|upperBound|nominalValue|estimate\nk|lin|0.01|10|3|1\np|log10|0.1|10|2|1\n");
+    std::fs::write(d.join("measurements.tsv"), "observableId\tsimulationConditionId\ttime\tmeasurement\no\tc0\tinf\t0\no\tc0\t1\t0\n").unwrap();
+    let (r, worst) = residuals(&d);
+    assert!((r[0] + 2.0).abs() < 1e-7, "{}", r[0]);
+    assert!((r[1] + 2.0 - (-3.0f64).exp()).abs() < 1e-7, "{}", r[1]);
+    assert!(worst < 1e-5, "{worst}");
+}

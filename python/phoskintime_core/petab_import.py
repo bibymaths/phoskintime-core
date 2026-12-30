@@ -494,8 +494,8 @@ def from_petab(petab_dir: str | Path) -> dict:
         if r["observableId"] not in obs_ids:
             raise Unsupported("measurement of an unknown observable", r["observableId"])
         t = _float(r["time"])
-        if not math.isfinite(t):
-            raise Unsupported("measurement at infinite time (steady-state data)", r["observableId"])
+        if math.isnan(t) or t == -math.inf:
+            raise Unsupported("a measurement time that is not a number", r["observableId"])
         m = {"observable": r["observableId"], "time": t, "value": _float(r["measurement"])}
         m["condition"] = sim
         if pre is not None:

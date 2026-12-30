@@ -89,7 +89,7 @@ fn options(args: &[String]) -> SimOptions {
 /// Per measurement of the problem document `text`, in document order: the simulated observable and noise at x, the
 /// values [`Problem::evaluate`] scores.
 fn simulations(p: &Problem, text: &str, x: &[f64], o: &SimOptions) -> Result<Vec<Value>, String> {
-    let doc: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
+    let doc: Value = pkt_model::pyjson::from_str(text).map_err(|e| e.to_string())?;
     let conds = doc["conditions"].as_array();
     // a measurement without a condition takes the problem's only one
     let only = conds.filter(|c| c.len() == 1).and_then(|c| c[0]["id"].as_str());
@@ -99,15 +99,21 @@ fn simulations(p: &Problem, text: &str, x: &[f64], o: &SimOptions) -> Result<Vec
     for m in doc["measurements"].as_array().ok_or("no measurements")? {
         let obs = m["observable"].as_str().ok_or("a measurement without observable")?;
         let k = ids.iter().position(|i| i == obs).ok_or("unknown observable")?;
-        let time = m["time"].as_f64().ok_or("a measurement without time")?;
+        // serde_json's Value holds no infinity: null is one
+        let time = if m["time"].is_null() { f64::INFINITY } else { m["time"].as_f64().ok_or("a measurement without time")? };
         let cond = m["condition"].as_str().or(only);
         let pre = m["preequilibration"].as_str();
         let e = p
             .experiments
             .iter()
-            .position(|e| e.condition.as_deref() == cond && e.preequilibration_condition.as_deref() == pre)
+            .position(|e| {
+                e.condition.as_deref() == cond
+                    && e.preequilibration_condition.as_deref() == pre
+                    && e.steady_state == time.is_infinite()
+            })
             .ok_or("a measurement without experiment")?;
-        let t = p.experiments[e].times.iter().position(|&t| t == time).ok_or("a measurement time not simulated")?;
+        let at = if time.is_finite() { time } else { p.t0 };
+        let t = p.experiments[e].times.iter().position(|&t| t == at).ok_or("a measurement time not simulated")?;
         if let Some(err) = &res[e].lane_errors[0] {
             return Err(err.clone());
         }

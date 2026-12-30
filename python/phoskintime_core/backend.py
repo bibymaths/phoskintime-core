@@ -766,12 +766,12 @@ class CoreProblem:
 
             def key_of(m: dict) -> tuple:
                 c = m.get("condition")
-                return (single if c is None else c, m.get("preequilibration"))
+                return (single if c is None else c, m.get("preequilibration"), math.isinf(m["time"]))
 
             out = []
             n, scale_rows = self.core.n_measurements, self.core.scale_row_measurements
             for ex in self.core.experiments:
-                key = (ex["condition"], ex["preequilibration_condition"])
+                key = (ex["condition"], ex["preequilibration_condition"], ex["steady_state"])
                 rows = np.array([k for k, m in enumerate(meas) if key_of(m) == key], dtype=int)
 
                 def only(doc: dict, rows=rows) -> None:

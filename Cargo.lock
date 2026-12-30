@@ -1259,6 +1259,7 @@ version = "0.1.0"
 dependencies = [
  "phoskintime-core",
  "pkt-bif",
+ "pkt-model",
  "pkt-sbml",
  "pkt-standards",
  "serde_json",
