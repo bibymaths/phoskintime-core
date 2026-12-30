@@ -94,7 +94,16 @@ pub(crate) fn matching(
     }
     free.retain(|id| !assigned.contains_key(*id) && !ruled.contains_key(*id));
 
-    // candidates of each rule, those no event or initial assignment sets first
+    // candidates of each rule: first those the document gives neither a value nor an assignment of any kind, then
+    // those no event or initial assignment sets, then all (a Level 1 file has no `constant` to tell them apart)
+    let mut valued: HashSet<&str> = HashSet::new();
+    for (list, item) in [("listOfParameters", "parameter"), ("listOfCompartments", "compartment"), ("listOfSpecies", "species")] {
+        valued.extend(
+            children(m, list, item)
+                .filter(|n| ["value", "size", "initialAmount", "initialConcentration"].iter().any(|k| n.attribute(*k).is_some()))
+                .filter_map(|n| n.attribute("id")),
+        );
+    }
     let initial: HashSet<&str> =
         children(m, "listOfInitialAssignments", "initialAssignment").filter_map(|a| a.attribute("symbol")).collect();
     let mut names: Vec<&str> = vec![];
@@ -117,19 +126,28 @@ pub(crate) fn matching(
         }
         adj.push(mine);
     }
-    let preferred: Vec<Vec<usize>> = adj
-        .iter()
-        .map(|a| a.iter().copied().filter(|&v| !initial.contains(names[v]) && !event_targets.contains(names[v])).collect())
-        .collect();
+    let tier = |with_value: bool| -> Vec<Vec<usize>> {
+        adj.iter()
+            .map(|a| {
+                a.iter()
+                    .copied()
+                    .filter(|&v| !initial.contains(names[v]) && !event_targets.contains(names[v]))
+                    .filter(|&v| with_value || !valued.contains(names[v]))
+                    .collect()
+            })
+            .collect()
+    };
     let mut owner: Vec<Option<usize>> = vec![None; names.len()];
-    let unmatched: Vec<usize> = (0..algebraic.len()).filter(|&r| !augment(r, &preferred, &mut owner)).collect();
-    for r in unmatched {
-        if !augment(r, &adj, &mut owner) {
-            return Err(unsupported(
-                "algebraic rule that determines no variable (the model is overdetermined or of index above 1)",
-                &format!("rule {}", algebraic[r].0),
-            ));
-        }
+    let mut unmatched: Vec<usize> = (0..algebraic.len()).collect();
+    for graph in [tier(false), tier(true)] {
+        unmatched.retain(|&r| !augment(r, &graph, &mut owner));
+    }
+    unmatched.retain(|&r| !augment(r, &adj, &mut owner));
+    if let Some(&r) = unmatched.first() {
+        return Err(unsupported(
+            "algebraic rule that determines no variable (the model is overdetermined or of index above 1)",
+            &format!("rule {}", algebraic[r].0),
+        ));
     }
     let mut out = vec![String::new(); algebraic.len()];
     for (v, o) in owner.iter().enumerate() {

@@ -589,6 +589,8 @@ impl Compiled {
                         for k in 0..n {
                             wv[k] = [[0.0; W]; 3];
                         }
+                        // a rule's residual is rounding noise once solved: the corrections then stop shrinking
+                        let rules = blk.states.iter().any(|&st| self.algebraic[st]);
                         let mut old: Option<f64> = None;
                         let mut ok_block = false;
                         let mut rate = 0.0;
@@ -652,7 +654,9 @@ impl Compiled {
                             if let Some(od) = old {
                                 rate = dwn / od;
                             }
+                            let solved = rules && dwn <= tol;
                             if old.is_some()
+                                && !solved
                                 && (rate >= 1.0
                                     || rate.powi((RADAU_NEWTON_MAXITER - k) as i32) / (1.0 - rate) * dwn > tol)
                             {
@@ -670,7 +674,7 @@ impl Compiled {
                                     }
                                 }
                             }
-                            if dwn == 0.0 || (old.is_some() && rate / (1.0 - rate) * dwn < tol) {
+                            if dwn == 0.0 || solved || (old.is_some() && rate / (1.0 - rate) * dwn < tol) {
                                 ok_block = true;
                                 break;
                             }
@@ -1027,6 +1031,7 @@ impl Compiled {
                     let mut n_iter = 0;
                     'blocks: for (bi, blk) in self.blocks.iter().enumerate() {
                         let n = blk.states.len();
+                        let rules = blk.states.iter().any(|&st| self.algebraic[st]);
                         let mut fresh = false;
                         if w.have[bi] && w.g_fact[bi] != c {
                             w.have[bi] = false;
@@ -1078,7 +1083,8 @@ impl Compiled {
                                 let dyn_ = nrm.iter().map(|x| (x / n as f64).sqrt()).fold(0.0f64, |a, b| if b.is_nan() { f64::INFINITY } else { a.max(b) });
                                 culprit = Some(worst_lane(&nrm));
                                 let rate = old.map(|od| dyn_ / od);
-                                if let Some(r) = rate {
+                                let solved = rules && dyn_ <= tol;
+                                if let Some(r) = rate.filter(|_| !solved) {
                                     if r >= 1.0 || r.powi((BDF_NEWTON_MAXITER - k) as i32) / (1.0 - r) * dyn_ > tol {
                                         break;
                                     }
@@ -1090,7 +1096,7 @@ impl Compiled {
                                         dd[st][q] += w.rhs[kk][q];
                                     }
                                 }
-                                if dyn_ == 0.0 || rate.is_some_and(|r| r / (1.0 - r) * dyn_ < tol) {
+                                if dyn_ == 0.0 || solved || rate.is_some_and(|r| r / (1.0 - r) * dyn_ < tol) {
                                     ok = true;
                                     break;
                                 }
