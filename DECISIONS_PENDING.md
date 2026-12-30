@@ -262,6 +262,11 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
       read/write, CellML import, BioNetGen network expansion, R and Julia bindings over the C ABI.
     - Scale: checkpoint/resume of long fits, samplers and scans; a content-addressed result store keyed by the run
       certificate. Not chosen: many hosts.
+52. **2026-12-30: release 0.1.0 with the current scope (owner, one round of questions).** Decisions 43, 47 and 51 move
+    to 0.2+; the web phases and the BioModels benchmark go in only if finished and reviewed before the final gates.
+    The final gate rerun, the review and the packaging start now, beside the running work. Wheels for Linux x86-64
+    and aarch64 (manylinux_2_28), macOS arm64 and x86-64, Windows x86-64, each built and tested in CI. The crate
+    `pkt-wasm` is published as `pkt-wasmism` (`pkt-wasm` is taken on crates.io; the library keeps `pkt_wasm`).
 
 ## Provisional
 

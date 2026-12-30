@@ -20,7 +20,7 @@ Nothing here is run until the owner asks for a release (CLAUDE.md rule 2). Prepa
 
 - **crates.io**, in dependency order (each must be on crates.io before the next is packaged):
   `pkt-linalg`, `pkt-model`, `pkt-report`, `pkt-kernels`, `pkt-sbml`, `pkt-trf`, `pkt-sim`, `pkt-bif`,
-  `pkt-problem`, `pkt-fit`, `phoskintime-core`, `pkt-wasm`, `pkt-standards`, `pkt-cli`. `pkt-capi` is not
+  `pkt-problem`, `pkt-fit`, `phoskintime-core`, `pkt-wasmism` (the crate in `crates/pkt-wasm`; `pkt-wasm` is taken on crates.io), `pkt-standards`, `pkt-cli`. `pkt-capi` is not
   published (`publish = false`; it is built into the wheel). Checked 2026-12-30: `cargo package` of the leaf crates
   `pkt-linalg`, `pkt-model`, `pkt-report` succeeds; the others need their dependencies on crates.io first.
 - **PyPI**: the sdist (`uv build --sdist`) and manylinux_2_28 x86-64 wheels (`tools/nanobind_manylinux.sh`, release

@@ -1,5 +1,6 @@
 [package]
-name = "pkt-wasm"
+# crates.io name (owner decision 52: `pkt-wasm` is taken there); the library and the built .wasm keep `pkt_wasm`
+name = "pkt-wasmism"
 description = "WebAssembly bindings of the core: load a phoskintime-core-model/1 document and simulate batches of constant sets"
 version.workspace = true
 edition.workspace = true
@@ -7,6 +8,7 @@ license.workspace = true
 repository.workspace = true
 
 [lib]
+name = "pkt_wasm"
 crate-type = ["cdylib", "rlib"]
 
 [features]

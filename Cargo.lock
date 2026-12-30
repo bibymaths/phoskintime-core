@@ -1389,7 +1389,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "pkt-wasm"
+name = "pkt-wasmism"
 version = "0.1.0"
 dependencies = [
  "pkt-fit",

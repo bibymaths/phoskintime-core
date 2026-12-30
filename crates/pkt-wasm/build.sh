@@ -9,7 +9,7 @@ out=${1:-$target/pkt-wasm}
 for build in simd128 scalar; do
     if [ "$build" = simd128 ]; then feature=+simd128; else feature=-simd128; fi
     RUSTFLAGS="-C target-feature=$feature" CARGO_TARGET_DIR="$target/wasm-$build" \
-        cargo build --manifest-path "$root/Cargo.toml" -p pkt-wasm --lib --release --target wasm32-unknown-unknown \
+        cargo build --manifest-path "$root/Cargo.toml" -p pkt-wasmism --lib --release --target wasm32-unknown-unknown \
         --features "${PKT_WASM_FEATURES:-}"
     wasm-bindgen --target web --out-dir "$out/pkg-$build" \
         "$target/wasm-$build/wasm32-unknown-unknown/release/pkt_wasm.wasm"
