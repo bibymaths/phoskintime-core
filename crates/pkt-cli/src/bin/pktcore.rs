@@ -1,4 +1,4 @@
-//! `pktcore <command> ...`: `run <job.json>` (as `pktcore-run`), `bif ...` (bifurcation analysis, `bif_cmd`), or `eval | fit | jaccheck | ...` (as `pktcore-fit`).
+//! `pktcore <command> ...`: `run <job.json>` (as `pktcore-run`), `bif ...` (bifurcation analysis, `bif_cmd`), `sedml ...` / `omex ...` (`standards_cmd`), or `eval | fit | jaccheck | ...` (as `pktcore-fit`).
 
 fn main() {
     let mut args: Vec<String> = std::env::args().collect();
@@ -13,8 +13,12 @@ fn main() {
             args[0] = "pktcore-bif".into();
             pkt_cli::bif_cmd::main(args)
         }
+        Some("sedml" | "omex") => {
+            args.remove(0);
+            pkt_cli::standards_cmd::main(args)
+        }
         Some("-h" | "--help") | None => {
-            eprintln!("usage: pktcore run [job.json] | pktcore bif continue|hybrid <model> <request.json> [-o out.json] | pktcore <eval|fit|jaccheck|...> <problem.json> [options]");
+            eprintln!("usage: pktcore run [job.json] | pktcore bif continue|hybrid <model> <request.json> [-o out.json] | pktcore sedml run|convert ... | pktcore omex list|extract|pack ... | pktcore <eval|fit|jaccheck|...> <problem.json> [options]");
             std::process::exit(2)
         }
         Some(_) => {

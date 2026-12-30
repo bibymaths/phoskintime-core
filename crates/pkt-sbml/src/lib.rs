@@ -121,6 +121,15 @@ pub fn formula(text: &str) -> Result<J, Error> {
     expr::walk(&a, "formula", &Default::default(), &Default::default())
 }
 
+/// A MathML `<math>` element (a document of its own) as the format's expression tree, with the MathML of SBML Level 3
+/// Version 2 (`max`, `min`): SED-ML's data generators, computed changes and ranges. Symbols are the `<ci>` names.
+pub fn mathml_expr(xml: &str) -> Result<J, Error> {
+    let options = roxmltree::ParsingOptions { allow_dtd: false, ..Default::default() };
+    let doc = roxmltree::Document::parse_with_options(xml, options).map_err(|e| Error::Invalid(format!("cannot read the MathML: {e}")))?;
+    let ast = mathml::read(doc.root_element(), "math", true)?;
+    expr::walk(&ast, "math", &Default::default(), &Default::default())
+}
+
 /// SHA-256 of `data`, lower-case hex (FIPS 180-4).
 pub fn sha256_hex(data: &[u8]) -> String {
     const K: [u32; 64] = [

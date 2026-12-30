@@ -1,0 +1,18 @@
+[package]
+name = "pkt-standards"
+description = "COMBINE/OMEX archives and SED-ML L1V3/L1V4: read, write and run on phoskintime-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+include = ["src/**", "tests/**", "Cargo.toml"]
+
+[dependencies]
+phoskintime-core = { path = "../core" }
+pkt-sbml = { path = "../pkt-sbml" }
+roxmltree = "0.21"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+# zip with the deflate of flate2's Rust backend (miniz_oxide): no C library, no other compression methods
+zip = { version = "7", default-features = false, features = ["deflate-flate2"] }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
