@@ -19,12 +19,13 @@ Nothing here is run until the owner asks for a release (CLAUDE.md rule 2). Prepa
 ## Publishing (only when asked)
 
 - **crates.io**, in dependency order (each must be on crates.io before the next is packaged):
-  `pkt-linalg`, `pkt-model`, `pkt-report`, `pkt-kernels`, `pkt-sbml`, `pkt-trf`, `pkt-sim`, `pkt-bif`,
+  `pkt-linalg`, `pkt-model`, `pkt-report`, `pkt-kernels`, `pkt-sbml`, `pkt-trf`, `pkt-sim`, `pkt-app`, `pkt-bif`,
   `pkt-problem`, `pkt-fit`, `phoskintime-core`, `pkt-wasmism` (the crate in `crates/pkt-wasm`; `pkt-wasm` is taken on crates.io), `pkt-standards`, `pkt-cli`. `pkt-capi` is not
   published (`publish = false`; it is built into the wheel). Checked 2026-12-30: `cargo package` of the leaf crates
   `pkt-linalg`, `pkt-model`, `pkt-report` succeeds; the others need their dependencies on crates.io first.
-- **PyPI**: the sdist (`uv build --sdist`) and manylinux_2_28 x86-64 wheels (`tools/nanobind_manylinux.sh`, release
-  profile with `PKT_FEATURES=jit`), each built in a fresh work dir. The publishing environment (crates.io secret, PyPI
+- **PyPI**: the sdist and cp312-abi3 wheels for Linux x86-64 and aarch64 (manylinux_2_28), macOS arm64 and x86-64,
+  Windows x86-64 (decision 52), built and tested by `.github/workflows/wheels.yml` (started by hand; publishes only
+  with its `publish` input). Locally: `tools/nanobind_manylinux.sh` in a fresh work dir. The publishing environment (crates.io secret, PyPI
   trusted publishing) is set up; the release workflow is written at release time, and the owner runs it.
 - **Tag** `v<version>` on `main` after `develop` is merged into it, by the owner's request only.
 - **PhosKinTime**: after the core is released, its `core-replacement` branch takes the released version as a
