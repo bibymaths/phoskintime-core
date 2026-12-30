@@ -270,7 +270,7 @@ def one(core_file: str, source: str, runner: str) -> dict:
         ref = x1.simulate(source, [writer.selection(model, n) for n in names], grid)[:, 1:]
     except Exception as e:  # noqa: BLE001 - recorded
         if kv is None:
-            return {"n": "reference_failed", "n_error": str(e)[:300]}
+            return against_amici(core, core_file, source, names, grid, runner, writer, str(e))
         return against_suite(core, core_file, source, model, kv, names, grid, runner, str(e))
     values, status, error = core_trajectories(core, names, grid, Path(core_file).with_suffix(""), runner)
     if values is None:
@@ -325,6 +325,31 @@ def against_suite(core, core_file, source, model, kv, names, grid, runner, refus
     if worst <= 1.0:
         return {"n": "suite_pass", "n_suite_worst": worst}
     return {"n": "suite_fail", "n_error": f"against the Test Suite results: {worst:.3g} of the limit"}
+
+
+def against_amici(core, core_file, source, names, grid, runner, writer, refusal_text) -> dict:
+    """ACCEPTANCE, "Reader L1: files libroadrunner cannot simulate": AMICI as the reference."""
+    import numpy as np
+
+    work = Path(core_file).with_suffix(".amici")
+    r = subprocess.run([str(ROOT / ".ref-env-amici" / "bin" / "python"), "-I", str(ROOT / "gates" / "amici_reference.py"),
+                        source, str(work), json.dumps({"names": names, "grid": grid})],
+                       capture_output=True, text=True, timeout=1500)
+    try:
+        out = json.loads(r.stdout.strip().splitlines()[-1])
+    except (IndexError, json.JSONDecodeError):
+        out = {"error": "AMICI process failed"}
+    if "values" not in out:
+        return {"n": "reference_failed", "n_error": f"libroadrunner: {refusal_text[:150]}; AMICI: {out['error'][:150]}"}
+    values, status, error = core_trajectories(core, names, grid, Path(core_file).with_suffix(""), runner)
+    if values is None:
+        return {"n": status, "n_error": error[:300]}
+    ref = np.array([[float(v) for v in row] for row in out["values"]])
+    if values.shape != ref.shape:
+        return {"n": "fail", "n_error": f"shape {values.shape} against {ref.shape}"}
+    ok, worst = writer.judge(values, ref)
+    return {"n": "pass", "n_worst": worst, "reference": "amici"} if ok else {
+        "n": "fail", "n_error": "trajectories differ from AMICI"}
 
 
 def load(name: str, path: Path):
