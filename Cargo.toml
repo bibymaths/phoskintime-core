@@ -15,6 +15,7 @@ members = [
     "crates/pkt-wasm",
     "crates/pkt-bif",
     "crates/pkt-report",
+    "crates/pkt-app",
     "crates/pkt-capi",
 ]
 

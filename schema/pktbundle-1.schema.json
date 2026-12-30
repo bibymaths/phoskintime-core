@@ -1,0 +1,574 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://github.com/bibymaths/phoskintime-core/schema/pktbundle-1.schema.json",
+ "title": "pktbundle/1",
+ "description": "bundle.json of an app bundle of phoskintime-core (crates/pkt-app, docs/APP.md). The model documents it names are phoskintime-core-model/1. Cross-references (ids, selections, constants) are checked by the reader, not here.",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "contract",
+  "generator",
+  "models",
+  "runs",
+  "app"
+ ],
+ "properties": {
+  "contract": {
+   "const": "pktbundle/1"
+  },
+  "generator": {
+   "type": "string"
+  },
+  "models": {
+   "type": "object",
+   "additionalProperties": {
+    "$ref": "#/$defs/modelFile"
+   },
+   "propertyNames": {
+    "$ref": "#/$defs/id"
+   }
+  },
+  "runs": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "additionalProperties": {
+     "$ref": "#/$defs/id"
+    }
+   },
+   "propertyNames": {
+    "$ref": "#/$defs/id"
+   }
+  },
+  "app": {
+   "$ref": "#/$defs/app"
+  }
+ },
+ "$defs": {
+  "text": {
+   "type": "string",
+   "maxLength": 512
+  },
+  "id": {
+   "type": "string",
+   "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,127}$"
+  },
+  "numbers": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "number"
+   }
+  },
+  "modelFile": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "file"
+   ],
+   "properties": {
+    "file": {
+     "type": "string",
+     "pattern": "^models/[A-Za-z0-9_-][A-Za-z0-9_.-]*\\.json$"
+    },
+    "rename": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "app": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "title",
+    "variants",
+    "pages",
+    "panels"
+   ],
+   "properties": {
+    "title": {
+     "$ref": "#/$defs/text"
+    },
+    "subtitle": {
+     "$ref": "#/$defs/text"
+    },
+    "variants": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "id",
+       "label",
+       "model"
+      ],
+      "properties": {
+       "id": {
+        "$ref": "#/$defs/id"
+       },
+       "label": {
+        "$ref": "#/$defs/text"
+       },
+       "model": {
+        "$ref": "#/$defs/id"
+       }
+      }
+     },
+     "minItems": 1,
+     "maxItems": 64
+    },
+    "scenarios": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "id",
+       "label"
+      ],
+      "properties": {
+       "id": {
+        "$ref": "#/$defs/id"
+       },
+       "label": {
+        "$ref": "#/$defs/text"
+       },
+       "constants": {
+        "$ref": "#/$defs/numbers"
+       },
+       "changes": {
+        "type": "array",
+        "items": {
+         "type": "array",
+         "prefixItems": [
+          {
+           "type": "number",
+           "minimum": 0,
+           "maximum": 1000000.0
+          },
+          {
+           "$ref": "#/$defs/numbers"
+          }
+         ],
+         "items": false,
+         "minItems": 2
+        },
+        "maxItems": 1000
+       }
+      }
+     },
+     "maxItems": 64
+    },
+    "draws": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "names",
+      "rows"
+     ],
+     "properties": {
+      "names": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "uniqueItems": true,
+       "minItems": 1,
+       "maxItems": 4096
+      },
+      "rows": {
+       "type": "array",
+       "items": {
+        "type": "array",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 1,
+        "maxItems": 4096
+       },
+       "minItems": 1,
+       "maxItems": 4096
+      }
+     }
+    },
+    "datasets": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "columns",
+       "rows"
+      ],
+      "properties": {
+       "columns": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "uniqueItems": true,
+        "minItems": 1,
+        "maxItems": 64
+       },
+       "rows": {
+        "type": "array",
+        "items": {
+         "type": "array",
+         "items": {
+          "type": [
+           "number",
+           "string",
+           "null"
+          ]
+         }
+        },
+        "maxItems": 200000
+       }
+      }
+     },
+     "propertyNames": {
+      "$ref": "#/$defs/id"
+     }
+    },
+    "pages": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/page"
+     },
+     "minItems": 1,
+     "maxItems": 1024
+    },
+    "panels": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/panel"
+     },
+     "minItems": 1,
+     "maxItems": 4096
+    },
+    "figure": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "svg"
+     ],
+     "properties": {
+      "svg": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 524288
+      },
+      "title": {
+       "$ref": "#/$defs/text"
+      },
+      "panels": {
+       "type": "object",
+       "additionalProperties": {
+        "type": "array",
+        "items": {
+         "$ref": "#/$defs/id"
+        }
+       }
+      }
+     }
+    },
+    "solver": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [],
+     "properties": {
+      "rtol": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      "atol": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      "method": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  },
+  "page": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "title",
+    "panels"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/id"
+    },
+    "title": {
+     "$ref": "#/$defs/text"
+    },
+    "panels": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "uniqueItems": true,
+     "minItems": 1,
+     "maxItems": 4096
+    },
+    "scan": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "knob",
+      "values"
+     ],
+     "properties": {
+      "knob": {
+       "$ref": "#/$defs/id"
+      },
+      "values": {
+       "type": "array",
+       "items": {
+        "type": "number"
+       },
+       "minItems": 1,
+       "maxItems": 16
+      },
+      "on": {
+       "type": "boolean"
+      }
+     }
+    },
+    "figure": {
+     "type": "boolean"
+    }
+   }
+  },
+  "panel": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "title",
+    "curves",
+    "simulation"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/id"
+    },
+    "title": {
+     "$ref": "#/$defs/text"
+    },
+    "subtitle": {
+     "$ref": "#/$defs/text"
+    },
+    "x_label": {
+     "$ref": "#/$defs/text"
+    },
+    "y_label": {
+     "$ref": "#/$defs/text"
+    },
+    "curves": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "id",
+       "label"
+      ],
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "label": {
+        "$ref": "#/$defs/text"
+       },
+       "factor": {
+        "type": "number"
+       },
+       "offset": {
+        "type": "number"
+       },
+       "unit": {
+        "$ref": "#/$defs/text"
+       }
+      }
+     },
+     "minItems": 1,
+     "maxItems": 16
+    },
+    "simulation": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "end",
+      "points"
+     ],
+     "properties": {
+      "start": {
+       "type": "number",
+       "minimum": 0
+      },
+      "end": {
+       "type": "number",
+       "exclusiveMinimum": 0,
+       "maximum": 1000000.0
+      },
+      "points": {
+       "type": "integer",
+       "minimum": 2,
+       "maximum": 2000
+      },
+      "uncertainty": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "max_draws",
+        "level"
+       ],
+       "properties": {
+        "max_draws": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 256
+        },
+        "level": {
+         "type": "number",
+         "exclusiveMinimum": 0,
+         "exclusiveMaximum": 1
+        }
+       }
+      },
+      "derived": {
+       "type": "object",
+       "additionalProperties": {
+        "$ref": "phoskintime-core-model-1.schema.json#/$defs/expr"
+       }
+      }
+     }
+    },
+    "data": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "id",
+       "label",
+       "dataset",
+       "x",
+       "y",
+       "curve"
+      ],
+      "properties": {
+       "id": {
+        "$ref": "#/$defs/id"
+       },
+       "label": {
+        "$ref": "#/$defs/text"
+       },
+       "dataset": {
+        "$ref": "#/$defs/id"
+       },
+       "x": {
+        "type": "string"
+       },
+       "y": {
+        "type": "string"
+       },
+       "error": {
+        "type": "string"
+       },
+       "sel": {
+        "type": "object",
+        "additionalProperties": {
+         "type": "string"
+        }
+       },
+       "curve": {
+        "type": "string"
+       }
+      }
+     },
+     "maxItems": 64
+    },
+    "knobs": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/knob"
+     },
+     "maxItems": 16
+    }
+   }
+  },
+  "knob": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "label",
+    "default"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/id"
+    },
+    "label": {
+     "$ref": "#/$defs/text"
+    },
+    "default": {
+     "type": "number"
+    },
+    "kind": {
+     "enum": [
+      "range",
+      "choice"
+     ]
+    },
+    "min": {
+     "type": "number"
+    },
+    "max": {
+     "type": "number"
+    },
+    "steps": {
+     "type": "integer",
+     "minimum": 2,
+     "maximum": 64
+    },
+    "log": {
+     "type": "boolean"
+    },
+    "choices": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "label",
+       "value"
+      ],
+      "properties": {
+       "label": {
+        "$ref": "#/$defs/text"
+       },
+       "value": {
+        "type": "number"
+       }
+      }
+     },
+     "minItems": 1,
+     "maxItems": 64
+    },
+    "unit": {
+     "$ref": "#/$defs/text"
+    }
+   }
+  }
+ }
+}
