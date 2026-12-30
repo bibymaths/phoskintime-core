@@ -188,8 +188,8 @@ pub fn walk(n: &Ast, at: &str, rename: &HashMap<String, String>, functions: &Fun
         Ast::E => J::Float(std::f64::consts::E),
         Ast::True => J::Float(1.0),
         Ast::False => J::Float(0.0),
-        // SBML's value of the csymbol (Level 3 specification)
-        Ast::Avogadro => J::Float(6.022_141_79e23),
+        // PEtab formulas only, as the Python exporter (SBML's csymbol is read as its value, `mathml`)
+        Ast::Avogadro => return Err(unsupported("csymbol avogadro", at)),
         Ast::Lambda(..) => return Err(unsupported("MathML element 'lambda'", at)),
         Ast::Call(name, _) => {
             let Some((args, body)) = functions.get(name) else {

@@ -114,8 +114,11 @@ fn refusals() {
     refused(&l1(2, r#"<listOfCompartments><compartment id="c"/></listOfCompartments>"#), "attribute 'id'");
     refused(&l1(2, r#"<listOfParameters><parameter name="p" value="1" constant="true"/></listOfParameters>"#), "attribute 'constant'");
     let c = r#"<listOfCompartments><compartment name="c"/></listOfCompartments>"#;
-    refused(&l1(2, &format!(r#"{c}<listOfRules><compartmentVolumeRule compartment="c" formula="1"/></listOfRules>"#)), "compartment size set by an assignment rule");
-    refused(&l1(2, &format!(r#"{c}<listOfRules><compartmentVolumeRule compartment="c" type="rate" formula="1"/></listOfRules>"#)), "compartment of changing size");
+    // a compartment a rule sets or changes is read
+    for kind in ["", r#" type="rate""#] {
+        let rules = format!(r#"{c}<listOfRules><compartmentVolumeRule compartment="c"{kind} formula="1"/></listOfRules>"#);
+        assert!(from_sbml(&l1(2, &rules)).is_ok(), "{rules}");
+    }
     refused(&l1(2, r#"<listOfRules><algebraicRule formula="1"/></listOfRules>"#), "algebraic rule");
     refused(&l1(3, ""), "version 3");
 }
