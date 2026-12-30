@@ -3,7 +3,7 @@ invented inputs only (nothing from data/). Run from the repository root with the
 
     .ref-env-074/bin/python -I tools/gen_sbml_fixtures.py
 
-Writes under crates/pkt-sbml/tests/fixtures/: model_*.expected.json (``from_sbml``), formulas.json (``_formula``
+Writes under crates/pkt-sbml/tests/fixtures/: model_w.xml, model_*.expected.json (``from_sbml``), formulas.json (``_formula``
 of each invented formula: its tree, or null where the exporter refuses it), petab_a.json (an invented PEtab v1
 problem as {file name: text}; tables are not stored as files, see tools/check_no_data.py) and
 petab_a.expected.json (``from_petab`` of that folder written out, its recorded ``source.petab_v1`` set to
@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import csv
 import json
+import math
 import tempfile
 import sys
 from pathlib import Path
@@ -56,6 +57,95 @@ FORMULAS = [
 # formulas the native import refuses on purpose although libsbml reads them (the Rust test expects an error)
 NATIVE_REFUSES = {"max()", "3 mole", "a < b <= c", "a == b == c", "a % b", "1.5e400", "1e309", "eq(a,b,c)", "2e3e4",
                   "a=b", "a===b", "a=<b"}
+
+
+def write_model_w() -> None:
+    """model_w.xml: time-resolved network weights as PhosKinTime writes them into SBML (issue #12), invented values.
+    Each weight is ``piecewise`` linear in tau = ln(1 + time/min) between the data times, the end values held: the
+    site inflows S_i = sum_k w_ik c_k u_k use weights read through the rule ``tau``; the TF input alpha * beta has
+    beta written with the logarithm in place."""
+    import libsbml
+
+    def lit(v):
+        return f"{float(v)!r} dimensionless"
+
+    def linear(x, knots, v):
+        terms = [lit(v[0]), f"lt({x}, {lit(knots[0])})"]
+        for i in range(len(knots) - 1):
+            s = f"(({x} - {lit(knots[i])}) / ({lit(knots[i + 1])} - {lit(knots[i])}))"
+            terms += [f"{lit(v[i])} + ({lit(v[i + 1])} - {lit(v[i])}) * {s}", f"lt({x}, {lit(knots[i + 1])})"]
+        return f"piecewise({', '.join(terms + [lit(v[-1])])})"
+
+    data = [0.0, 1.0, 4.0, 15.0]
+    tau = [math.log1p(t) for t in data]
+    inline = "ln(1 dimensionless + time / 1 min)"
+    doc = libsbml.SBMLDocument(3, 2)
+    m = doc.createModel()
+    m.setId("invented_w")
+    unit = m.createUnitDefinition()
+    unit.setId("min")
+    u = unit.createUnit()
+    u.setKind(libsbml.UNIT_KIND_SECOND)
+    u.setExponent(1)
+    u.setScale(0)
+    u.setMultiplier(60)
+    m.setTimeUnits("min")
+    c = m.createCompartment()
+    c.setId("cell")
+    c.setSize(1.0)
+    c.setConstant(True)
+    for sid, v in (("PA", 1.0), ("PS1", 0.1), ("PS2", 0.2), ("RB", 0.5)):
+        sp = m.createSpecies()
+        sp.setId(sid)
+        sp.setCompartment("cell")
+        sp.setInitialAmount(v)
+        sp.setHasOnlySubstanceUnits(True)
+        sp.setBoundaryCondition(False)
+        sp.setConstant(False)
+    for pid, v in (("c1", 0.8), ("c2", 1.3), ("kd", 0.5), ("ks", 0.7)):
+        par = m.createParameter()
+        par.setId(pid)
+        par.setValue(v)
+        par.setConstant(True)
+
+    def rule(target, formula):
+        par = m.createParameter()
+        par.setId(target)
+        par.setConstant(False)
+        r = m.createAssignmentRule()
+        r.setVariable(target)
+        math_ = libsbml.parseL3Formula(formula)
+        assert math_ is not None, libsbml.getLastParseL3Error()
+        r.setMath(math_)
+
+    rule("tau", inline)
+    rule("u1", "piecewise(1 dimensionless, lt(time, 0 min), 1 dimensionless + 0.5 dimensionless * time / 2.5 min, "
+               "lt(time, 2.5 min), 1.5 dimensionless)")
+    rule("u2", "1 dimensionless")
+    rule("w11", linear("tau", tau, [0.7, 0.9, 0.4, 0.6]))
+    rule("w12", linear("tau", tau, [0.3, 0.1, 0.6, 0.4]))
+    rule("w21", linear("tau", tau, [0.9, 0.9, 0.9, 0.9]))
+    rule("alpha", linear("tau", tau, [0.5, 0.65, 0.3, 0.4]))
+    rule("beta", linear(inline, tau, [0.8, -0.2, -0.6, 0.3]))
+    rule("S1", "w11 * c1 * u1 + w12 * c2 * u2")
+    rule("S2", "w21 * c1 * u1")
+    for rid, reactant, product, formula in (
+            ("r1", "PA", "PS1", "S1 * PA"), ("r2", "PA", "PS2", "S2 * PA"), ("r3", "PS1", "PA", "kd * PS1"),
+            ("r4", "PS2", "PA", "kd * PS2"), ("r5", None, "RB", "ks * exp(alpha * beta * PS1)"),
+            ("r6", "RB", None, "kd * RB")):
+        rx = m.createReaction()
+        rx.setId(rid)
+        rx.setReversible(False)
+        for name, make in ((reactant, rx.createReactant), (product, rx.createProduct)):
+            if name:
+                ref = make()
+                ref.setSpecies(name)
+                ref.setStoichiometry(1.0)
+                ref.setConstant(True)
+        if rid == "r5":
+            rx.createModifier().setSpecies("PS1")
+        rx.createKineticLaw().setMath(libsbml.parseL3Formula(formula))
+    libsbml.writeSBMLToFile(doc, str(FIX / "model_w.xml"))
 
 
 def formula_or_none(text: str):
@@ -190,6 +280,7 @@ def refusals(base: Path) -> list[dict]:
 
 
 def main() -> int:
+    write_model_w()
     for m in sorted(FIX.glob("model_*.xml")):
         (m.parent / (m.stem + ".expected.json")).write_text(json.dumps(from_sbml(m)))
     out = [[f, formula_or_none(f), f in NATIVE_REFUSES] for f in FORMULAS]
