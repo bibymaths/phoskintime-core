@@ -155,17 +155,5 @@ pub(crate) fn matching(
             out[r] = names[v].to_string();
         }
     }
-    // a compartment whose size a rule determines: only without species whose values its size converts
-    for c in children(m, "listOfCompartments", "compartment") {
-        let Some(cid) = c.attribute("id") else { continue };
-        if out.iter().any(|t| t == cid)
-            && children(m, "listOfSpecies", "species").any(|s| {
-                s.attribute("compartment") == Some(cid)
-                    && !(flag(s, "hasOnlySubstanceUnits", false) && s.attribute("initialConcentration").is_none())
-            })
-        {
-            return Err(unsupported("compartment of changing size", cid));
-        }
-    }
     Ok(out)
 }

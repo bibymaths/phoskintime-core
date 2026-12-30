@@ -35,6 +35,7 @@ mod l3;
 mod mathml;
 mod metadata;
 mod petab;
+mod rates;
 mod sbml;
 mod steady;
 
