@@ -183,7 +183,7 @@ impl Compiled {
                 side = -1;
             }
         }
-        Ok(((at_hi - at_lo).abs() <= 1e-6 * size).then_some(hi))
+        Ok((at_hi == 0.0 || (at_hi - at_lo).abs() <= 1e-6 * size).then_some(hi))
     }
 
     /// An event has triggered: its values (when taken now), then its execution queued after its delay, or added to
@@ -502,7 +502,8 @@ impl Compiled {
                 for &q in &here {
                     Self::set_forced(w, q, false);
                 }
-                let fires = (0..taken.len()).any(|e| (taken[e] && !cur[e]) || (!taken[e] && plain[e]));
+                // (`now`: the truths after the crossing, for a `neq` that fires as the sides part)
+                let fires = (0..taken.len()).any(|e| (taken[e] && !cur[e]) || (!taken[e] && now[e]));
                 if !fires {
                     continue;
                 }
