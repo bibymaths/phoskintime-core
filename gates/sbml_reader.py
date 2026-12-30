@@ -238,18 +238,10 @@ def core_trajectories(core: dict, names: list[str], grid, work: Path, runner: st
 
 def one(core_file: str, source: str, runner: str) -> dict:
     """The core engine on the core model against libroadrunner on the file it was read from."""
-    import libsbml
-
     x1 = load("x1", X1)
     writer = load("levels", ROOT / "gates" / "sbml_writer_levels.py")
     core = json.loads(Path(core_file).read_text())
-    document = libsbml.readSBMLFromFile(source)
-    if document.getPlugin("comp") is not None and document.getPackageRequired("comp"):
-        # the ids of a comp model are those of its flat form (libroadrunner flattens it the same way)
-        props = libsbml.ConversionProperties()
-        props.addOption("flatten comp", True)
-        props.addOption("performValidation", False)
-        document.convert(props)
+    document = x1.read_flat(source)
     model = document.getModel()
     symbols = {x["id"] for part in ("constants", "discrete", "states") for x in core[part]}
     symbols |= {a["target"] for a in core["assignments"]} | {r["id"] for r in core["reactions"]}

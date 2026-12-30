@@ -10,1615 +10,1406 @@
    "baseline_inputs": 3320,
    "identical": false,
    "pass": true,
-   "read_before_and_after": 1596,
+   "read_before_and_after": 1992,
    "read_before_changed_or_lost": [],
-   "newly_read": 396,
+   "newly_read": 1215,
    "newly_read_files": [
-    "sbml 00071-sbml-l3v1.xml",
-    "sbml 00071-sbml-l3v2.xml",
-    "sbml 00072-sbml-l3v1.xml",
-    "sbml 00072-sbml-l3v2.xml",
-    "sbml 00073-sbml-l3v1.xml",
-    "sbml 00073-sbml-l3v2.xml",
-    "sbml 00405-sbml-l3v1.xml",
-    "sbml 00405-sbml-l3v2.xml",
-    "sbml 00406-sbml-l3v1.xml",
-    "sbml 00406-sbml-l3v2.xml",
-    "sbml 00407-sbml-l3v1.xml",
-    "sbml 00407-sbml-l3v2.xml",
-    "sbml 00408-sbml-l3v1.xml",
-    "sbml 00408-sbml-l3v2.xml",
-    "sbml 00409-sbml-l3v1.xml",
-    "sbml 00409-sbml-l3v2.xml",
-    "sbml 00410-sbml-l3v1.xml",
-    "sbml 00410-sbml-l3v2.xml",
-    "sbml 00411-sbml-l3v1.xml",
-    "sbml 00411-sbml-l3v2.xml",
-    "sbml 00412-sbml-l3v1.xml",
-    "sbml 00412-sbml-l3v2.xml",
-    "sbml 00413-sbml-l3v1.xml",
-    "sbml 00413-sbml-l3v2.xml",
-    "sbml 00414-sbml-l3v1.xml",
-    "sbml 00414-sbml-l3v2.xml",
-    "sbml 00415-sbml-l3v1.xml",
-    "sbml 00415-sbml-l3v2.xml",
-    "sbml 00416-sbml-l3v1.xml",
-    "sbml 00416-sbml-l3v2.xml",
-    "sbml 00417-sbml-l3v1.xml",
-    "sbml 00417-sbml-l3v2.xml",
-    "sbml 00418-sbml-l3v1.xml",
-    "sbml 00418-sbml-l3v2.xml",
-    "sbml 00420-sbml-l3v1.xml",
-    "sbml 00420-sbml-l3v2.xml",
-    "sbml 00421-sbml-l3v1.xml",
-    "sbml 00421-sbml-l3v2.xml",
-    "sbml 00423-sbml-l3v1.xml",
-    "sbml 00423-sbml-l3v2.xml",
-    "sbml 00424-sbml-l3v1.xml",
-    "sbml 00424-sbml-l3v2.xml",
-    "sbml 00426-sbml-l3v1.xml",
-    "sbml 00426-sbml-l3v2.xml",
-    "sbml 00427-sbml-l3v1.xml",
-    "sbml 00427-sbml-l3v2.xml",
-    "sbml 00428-sbml-l3v1.xml",
-    "sbml 00428-sbml-l3v2.xml",
-    "sbml 00429-sbml-l3v1.xml",
-    "sbml 00429-sbml-l3v2.xml",
-    "sbml 00430-sbml-l3v1.xml",
-    "sbml 00430-sbml-l3v2.xml",
-    "sbml 00431-sbml-l3v1.xml",
-    "sbml 00431-sbml-l3v2.xml",
-    "sbml 00432-sbml-l3v1.xml",
-    "sbml 00432-sbml-l3v2.xml",
-    "sbml 00433-sbml-l3v1.xml",
-    "sbml 00433-sbml-l3v2.xml",
-    "sbml 00434-sbml-l3v1.xml",
-    "sbml 00434-sbml-l3v2.xml",
-    "sbml 00435-sbml-l3v1.xml",
-    "sbml 00435-sbml-l3v2.xml",
-    "sbml 00436-sbml-l3v1.xml",
-    "sbml 00436-sbml-l3v2.xml",
-    "sbml 00437-sbml-l3v1.xml",
-    "sbml 00437-sbml-l3v2.xml",
-    "sbml 00438-sbml-l3v1.xml",
-    "sbml 00438-sbml-l3v2.xml",
-    "sbml 00439-sbml-l3v1.xml",
-    "sbml 00439-sbml-l3v2.xml",
-    "sbml 00440-sbml-l3v1.xml",
-    "sbml 00440-sbml-l3v2.xml",
-    "sbml 00441-sbml-l3v1.xml",
-    "sbml 00441-sbml-l3v2.xml",
-    "sbml 00442-sbml-l3v1.xml",
-    "sbml 00442-sbml-l3v2.xml",
-    "sbml 00443-sbml-l3v1.xml",
-    "sbml 00443-sbml-l3v2.xml",
-    "sbml 00444-sbml-l3v1.xml",
-    "sbml 00444-sbml-l3v2.xml",
-    "sbml 00446-sbml-l3v1.xml",
-    "sbml 00446-sbml-l3v2.xml",
-    "sbml 00447-sbml-l3v1.xml",
-    "sbml 00447-sbml-l3v2.xml",
-    "sbml 00449-sbml-l3v1.xml",
-    "sbml 00449-sbml-l3v2.xml",
-    "sbml 00450-sbml-l3v1.xml",
-    "sbml 00450-sbml-l3v2.xml",
-    "sbml 00452-sbml-l3v1.xml",
-    "sbml 00452-sbml-l3v2.xml",
-    "sbml 00453-sbml-l3v1.xml",
-    "sbml 00453-sbml-l3v2.xml",
-    "sbml 00454-sbml-l3v1.xml",
-    "sbml 00454-sbml-l3v2.xml",
-    "sbml 00455-sbml-l3v1.xml",
-    "sbml 00455-sbml-l3v2.xml",
-    "sbml 00456-sbml-l3v1.xml",
-    "sbml 00456-sbml-l3v2.xml",
-    "sbml 00457-sbml-l3v1.xml",
-    "sbml 00457-sbml-l3v2.xml",
-    "sbml 00458-sbml-l3v1.xml",
-    "sbml 00458-sbml-l3v2.xml",
-    "sbml 00459-sbml-l3v1.xml",
-    "sbml 00459-sbml-l3v2.xml",
-    "sbml 00460-sbml-l3v1.xml",
-    "sbml 00460-sbml-l3v2.xml",
-    "sbml 00461-sbml-l3v1.xml",
-    "sbml 00461-sbml-l3v2.xml",
-    "sbml 00622-sbml-l3v1.xml",
-    "sbml 00622-sbml-l3v2.xml",
-    "sbml 00623-sbml-l3v1.xml",
-    "sbml 00623-sbml-l3v2.xml",
-    "sbml 00624-sbml-l3v1.xml",
-    "sbml 00624-sbml-l3v2.xml",
-    "sbml 00637-sbml-l3v1.xml",
-    "sbml 00637-sbml-l3v2.xml",
-    "sbml 00638-sbml-l3v1.xml",
-    "sbml 00638-sbml-l3v2.xml",
-    "sbml 00639-sbml-l3v1.xml",
-    "sbml 00639-sbml-l3v2.xml",
-    "sbml 00649-sbml-l3v1.xml",
-    "sbml 00649-sbml-l3v2.xml",
-    "sbml 00650-sbml-l3v1.xml",
-    "sbml 00650-sbml-l3v2.xml",
-    "sbml 00651-sbml-l3v1.xml",
-    "sbml 00651-sbml-l3v2.xml",
-    "sbml 00655-sbml-l3v1.xml",
-    "sbml 00655-sbml-l3v2.xml",
-    "sbml 00656-sbml-l3v1.xml",
-    "sbml 00656-sbml-l3v2.xml",
-    "sbml 00657-sbml-l3v1.xml",
-    "sbml 00657-sbml-l3v2.xml",
-    "sbml 00682-sbml-l3v1.xml",
-    "sbml 00682-sbml-l3v2.xml",
-    "sbml 00683-sbml-l3v1.xml",
-    "sbml 00683-sbml-l3v2.xml",
-    "sbml 00684-sbml-l3v1.xml",
-    "sbml 00684-sbml-l3v2.xml",
-    "sbml 00690-sbml-l3v1.xml",
-    "sbml 00690-sbml-l3v2.xml",
-    "sbml 00701-sbml-l3v1.xml",
-    "sbml 00701-sbml-l3v2.xml",
-    "sbml 00702-sbml-l3v1.xml",
-    "sbml 00702-sbml-l3v2.xml",
-    "sbml 00708-sbml-l3v1.xml",
-    "sbml 00708-sbml-l3v2.xml",
-    "sbml 00724-sbml-l3v1.xml",
-    "sbml 00724-sbml-l3v2.xml",
-    "sbml 00737-sbml-l3v1.xml",
-    "sbml 00737-sbml-l3v2.xml",
-    "sbml 00757-sbml-l3v1.xml",
-    "sbml 00757-sbml-l3v2.xml",
-    "sbml 00758-sbml-l3v1.xml",
-    "sbml 00758-sbml-l3v2.xml",
-    "sbml 00759-sbml-l3v1.xml",
-    "sbml 00759-sbml-l3v2.xml",
-    "sbml 00763-sbml-l3v1.xml",
-    "sbml 00763-sbml-l3v2.xml",
-    "sbml 00764-sbml-l3v1.xml",
-    "sbml 00764-sbml-l3v2.xml",
-    "sbml 00765-sbml-l3v1.xml",
-    "sbml 00765-sbml-l3v2.xml",
-    "sbml 00766-sbml-l3v1.xml",
-    "sbml 00766-sbml-l3v2.xml",
-    "sbml 00767-sbml-l3v1.xml",
-    "sbml 00767-sbml-l3v2.xml",
-    "sbml 00768-sbml-l3v1.xml",
-    "sbml 00768-sbml-l3v2.xml",
-    "sbml 00769-sbml-l3v1.xml",
-    "sbml 00769-sbml-l3v2.xml",
-    "sbml 00770-sbml-l3v1.xml",
-    "sbml 00770-sbml-l3v2.xml",
-    "sbml 00771-sbml-l3v1.xml",
-    "sbml 00771-sbml-l3v2.xml",
-    "sbml 00772-sbml-l3v1.xml",
-    "sbml 00772-sbml-l3v2.xml",
-    "sbml 00773-sbml-l3v1.xml",
-    "sbml 00773-sbml-l3v2.xml",
-    "sbml 00774-sbml-l3v1.xml",
-    "sbml 00774-sbml-l3v2.xml",
-    "sbml 00775-sbml-l3v1.xml",
-    "sbml 00775-sbml-l3v2.xml",
-    "sbml 00776-sbml-l3v1.xml",
-    "sbml 00776-sbml-l3v2.xml",
-    "sbml 00848-sbml-l3v1.xml",
-    "sbml 00848-sbml-l3v2.xml",
-    "sbml 00849-sbml-l3v1.xml",
-    "sbml 00849-sbml-l3v2.xml",
-    "sbml 00850-sbml-l3v1.xml",
-    "sbml 00850-sbml-l3v2.xml",
-    "sbml 00886-sbml-l3v1.xml",
-    "sbml 00886-sbml-l3v2.xml",
-    "sbml 00887-sbml-l3v1.xml",
-    "sbml 00887-sbml-l3v2.xml",
-    "sbml 00930-sbml-l3v1.xml",
-    "sbml 00930-sbml-l3v2.xml",
-    "sbml 00931-sbml-l3v1.xml",
-    "sbml 00931-sbml-l3v2.xml",
-    "sbml 00932-sbml-l3v1.xml",
-    "sbml 00932-sbml-l3v2.xml",
-    "sbml 00933-sbml-l3v1.xml",
-    "sbml 00933-sbml-l3v2.xml",
-    "sbml 00934-sbml-l3v1.xml",
-    "sbml 00934-sbml-l3v2.xml",
-    "sbml 00935-sbml-l3v1.xml",
-    "sbml 00935-sbml-l3v2.xml",
-    "sbml 00936-sbml-l3v1.xml",
-    "sbml 00936-sbml-l3v2.xml",
-    "sbml 00937-sbml-l3v1.xml",
-    "sbml 00937-sbml-l3v2.xml",
-    "sbml 00938-sbml-l3v1.xml",
-    "sbml 00938-sbml-l3v2.xml",
-    "sbml 00939-sbml-l3v1.xml",
-    "sbml 00939-sbml-l3v2.xml",
-    "sbml 00940-sbml-l3v1.xml",
-    "sbml 00940-sbml-l3v2.xml",
-    "sbml 00941-sbml-l3v1.xml",
-    "sbml 00941-sbml-l3v2.xml",
-    "sbml 00942-sbml-l3v1.xml",
-    "sbml 00942-sbml-l3v2.xml",
-    "sbml 00943-sbml-l3v1.xml",
-    "sbml 00943-sbml-l3v2.xml",
-    "sbml 00952-sbml-l3v1.xml",
-    "sbml 00952-sbml-l3v2.xml",
-    "sbml 00962-sbml-l3v1.xml",
-    "sbml 00962-sbml-l3v2.xml",
-    "sbml 00963-sbml-l3v1.xml",
-    "sbml 00963-sbml-l3v2.xml",
-    "sbml 00964-sbml-l3v1.xml",
-    "sbml 00964-sbml-l3v2.xml",
-    "sbml 00965-sbml-l3v1.xml",
-    "sbml 00965-sbml-l3v2.xml",
-    "sbml 00966-sbml-l3v1.xml",
-    "sbml 00966-sbml-l3v2.xml",
-    "sbml 00967-sbml-l3v1.xml",
-    "sbml 00967-sbml-l3v2.xml",
-    "sbml 00978-sbml-l3v1.xml",
-    "sbml 00978-sbml-l3v2.xml",
-    "sbml 00980-sbml-l3v1.xml",
-    "sbml 00980-sbml-l3v2.xml",
-    "sbml 00981-sbml-l3v1.xml",
-    "sbml 00981-sbml-l3v2.xml",
-    "sbml 00982-sbml-l3v1.xml",
-    "sbml 00982-sbml-l3v2.xml",
-    "sbml 00984-sbml-l3v1.xml",
-    "sbml 00984-sbml-l3v2.xml",
-    "sbml 00985-sbml-l3v1.xml",
-    "sbml 00985-sbml-l3v2.xml",
-    "sbml 00997-sbml-l3v1.xml",
-    "sbml 00997-sbml-l3v2.xml",
-    "sbml 01048-sbml-l3v1.xml",
-    "sbml 01048-sbml-l3v2.xml",
-    "sbml 01049-sbml-l3v1.xml",
-    "sbml 01049-sbml-l3v2.xml",
-    "sbml 01050-sbml-l3v1.xml",
-    "sbml 01050-sbml-l3v2.xml",
-    "sbml 01119-sbml-l3v1.xml",
-    "sbml 01119-sbml-l3v2.xml",
-    "sbml 01212-sbml-l3v1.xml",
-    "sbml 01212-sbml-l3v2.xml",
-    "sbml 01213-sbml-l3v1.xml",
-    "sbml 01213-sbml-l3v2.xml",
-    "sbml 01241-sbml-l3v2.xml",
-    "sbml 01242-sbml-l3v2.xml",
-    "sbml 01286-sbml-l3v2.xml",
-    "sbml 01287-sbml-l3v2.xml",
-    "sbml 01318-sbml-l3v1.xml",
-    "sbml 01318-sbml-l3v2.xml",
-    "sbml 01319-sbml-l3v1.xml",
-    "sbml 01319-sbml-l3v2.xml",
-    "sbml 01320-sbml-l3v1.xml",
-    "sbml 01320-sbml-l3v2.xml",
-    "sbml 01324-sbml-l3v1.xml",
-    "sbml 01324-sbml-l3v2.xml",
-    "sbml 01325-sbml-l3v1.xml",
-    "sbml 01325-sbml-l3v2.xml",
-    "sbml 01326-sbml-l3v1.xml",
-    "sbml 01326-sbml-l3v2.xml",
-    "sbml 01327-sbml-l3v1.xml",
-    "sbml 01327-sbml-l3v2.xml",
-    "sbml 01328-sbml-l3v1.xml",
-    "sbml 01328-sbml-l3v2.xml",
-    "sbml 01329-sbml-l3v1.xml",
-    "sbml 01329-sbml-l3v2.xml",
-    "sbml 01330-sbml-l3v1.xml",
-    "sbml 01330-sbml-l3v2.xml",
-    "sbml 01331-sbml-l3v1.xml",
-    "sbml 01331-sbml-l3v2.xml",
-    "sbml 01332-sbml-l3v1.xml",
-    "sbml 01332-sbml-l3v2.xml",
-    "sbml 01333-sbml-l3v1.xml",
-    "sbml 01333-sbml-l3v2.xml",
-    "sbml 01334-sbml-l3v1.xml",
-    "sbml 01334-sbml-l3v2.xml",
-    "sbml 01335-sbml-l3v1.xml",
-    "sbml 01335-sbml-l3v2.xml",
-    "sbml 01336-sbml-l3v1.xml",
-    "sbml 01336-sbml-l3v2.xml",
-    "sbml 01337-sbml-l3v1.xml",
-    "sbml 01337-sbml-l3v2.xml",
-    "sbml 01411-sbml-l3v1.xml",
-    "sbml 01411-sbml-l3v2.xml",
-    "sbml 01412-sbml-l3v1.xml",
-    "sbml 01412-sbml-l3v2.xml",
-    "sbml 01413-sbml-l3v1.xml",
-    "sbml 01413-sbml-l3v2.xml",
-    "sbml 01414-sbml-l3v1.xml",
-    "sbml 01414-sbml-l3v2.xml",
-    "sbml 01415-sbml-l3v1.xml",
-    "sbml 01415-sbml-l3v2.xml",
-    "sbml 01466-sbml-l3v1.xml",
-    "sbml 01466-sbml-l3v2.xml",
-    "sbml 01518-sbml-l3v1.xml",
-    "sbml 01518-sbml-l3v2.xml",
-    "sbml 01519-sbml-l3v1.xml",
-    "sbml 01519-sbml-l3v2.xml",
-    "sbml 01520-sbml-l3v1.xml",
-    "sbml 01520-sbml-l3v2.xml",
-    "sbml 01521-sbml-l3v1.xml",
-    "sbml 01521-sbml-l3v2.xml",
-    "sbml 01522-sbml-l3v1.xml",
-    "sbml 01522-sbml-l3v2.xml",
-    "sbml 01523-sbml-l3v1.xml",
-    "sbml 01523-sbml-l3v2.xml",
-    "sbml 01524-sbml-l3v1.xml",
-    "sbml 01524-sbml-l3v2.xml",
-    "sbml 01537-sbml-l3v1.xml",
-    "sbml 01537-sbml-l3v2.xml",
-    "sbml 01538-sbml-l3v1.xml",
-    "sbml 01538-sbml-l3v2.xml",
-    "sbml 01588-sbml-l3v1.xml",
-    "sbml 01588-sbml-l3v2.xml",
-    "sbml 01590-sbml-l3v1.xml",
-    "sbml 01590-sbml-l3v2.xml",
-    "sbml 01591-sbml-l3v1.xml",
-    "sbml 01591-sbml-l3v2.xml",
-    "sbml 01592-sbml-l3v1.xml",
-    "sbml 01592-sbml-l3v2.xml",
-    "sbml 01593-sbml-l3v1.xml",
-    "sbml 01593-sbml-l3v2.xml",
-    "sbml 01594-sbml-l3v1.xml",
-    "sbml 01594-sbml-l3v2.xml",
-    "sbml 01595-sbml-l3v1.xml",
-    "sbml 01595-sbml-l3v2.xml",
-    "sbml 01597-sbml-l3v1.xml",
-    "sbml 01597-sbml-l3v2.xml",
-    "sbml 01598-sbml-l3v1.xml",
-    "sbml 01598-sbml-l3v2.xml",
-    "sbml 01599-sbml-l3v1.xml",
-    "sbml 01599-sbml-l3v2.xml",
-    "sbml 01604-sbml-l3v1.xml",
-    "sbml 01604-sbml-l3v2.xml",
-    "sbml 01701-sbml-l3v1.xml",
-    "sbml 01701-sbml-l3v2.xml",
-    "sbml 01702-sbml-l3v1.xml",
-    "sbml 01702-sbml-l3v2.xml",
-    "sbml 01703-sbml-l3v1.xml",
-    "sbml 01703-sbml-l3v2.xml",
-    "sbml 01704-sbml-l3v1.xml",
-    "sbml 01704-sbml-l3v2.xml",
-    "sbml 01705-sbml-l3v1.xml",
-    "sbml 01705-sbml-l3v2.xml",
-    "sbml 01706-sbml-l3v1.xml",
-    "sbml 01706-sbml-l3v2.xml",
-    "sbml 01707-sbml-l3v1.xml",
-    "sbml 01707-sbml-l3v2.xml",
-    "sbml 01708-sbml-l3v1.xml",
-    "sbml 01708-sbml-l3v2.xml",
-    "sbml 01709-sbml-l3v1.xml",
-    "sbml 01709-sbml-l3v2.xml",
-    "sbml 01710-sbml-l3v1.xml",
-    "sbml 01710-sbml-l3v2.xml",
-    "sbml 01711-sbml-l3v1.xml",
-    "sbml 01711-sbml-l3v2.xml",
-    "sbml 01712-sbml-l3v1.xml",
-    "sbml 01712-sbml-l3v2.xml",
-    "sbml 01713-sbml-l3v1.xml",
-    "sbml 01713-sbml-l3v2.xml",
-    "sbml 01714-sbml-l3v1.xml",
-    "sbml 01714-sbml-l3v2.xml",
-    "sbml 01715-sbml-l3v1.xml",
-    "sbml 01715-sbml-l3v2.xml",
-    "sbml 01716-sbml-l3v1.xml",
-    "sbml 01716-sbml-l3v2.xml",
-    "sbml 01754-sbml-l3v1.xml",
-    "sbml 01754-sbml-l3v2.xml",
-    "sbml 01755-sbml-l3v1.xml",
-    "sbml 01755-sbml-l3v2.xml",
-    "sbml 01756-sbml-l3v1.xml",
-    "sbml 01756-sbml-l3v2.xml",
-    "sbml 01757-sbml-l3v1.xml",
-    "sbml 01757-sbml-l3v2.xml",
-    "sbml 01758-sbml-l3v1.xml",
-    "sbml 01758-sbml-l3v2.xml",
-    "sbml 01759-sbml-l3v1.xml",
-    "sbml 01759-sbml-l3v2.xml"
+    "sbml 00028-sbml-l3v1.xml",
+    "sbml 00028-sbml-l3v2.xml",
+    "sbml 00039-sbml-l3v1.xml",
+    "sbml 00039-sbml-l3v2.xml",
+    "sbml 00040-sbml-l3v1.xml",
+    "sbml 00040-sbml-l3v2.xml",
+    "sbml 00048-sbml-l3v1.xml",
+    "sbml 00048-sbml-l3v2.xml",
+    "sbml 00049-sbml-l3v1.xml",
+    "sbml 00049-sbml-l3v2.xml",
+    "sbml 00050-sbml-l3v1.xml",
+    "sbml 00050-sbml-l3v2.xml",
+    "sbml 00051-sbml-l3v1.xml",
+    "sbml 00051-sbml-l3v2.xml",
+    "sbml 00052-sbml-l3v1.xml",
+    "sbml 00052-sbml-l3v2.xml",
+    "sbml 00053-sbml-l3v1.xml",
+    "sbml 00053-sbml-l3v2.xml",
+    "sbml 00097-sbml-l3v1.xml",
+    "sbml 00097-sbml-l3v2.xml",
+    "sbml 00100-sbml-l3v1.xml",
+    "sbml 00100-sbml-l3v2.xml",
+    "sbml 00103-sbml-l3v1.xml",
+    "sbml 00103-sbml-l3v2.xml",
+    "sbml 00104-sbml-l3v1.xml",
+    "sbml 00104-sbml-l3v2.xml",
+    "sbml 00105-sbml-l3v1.xml",
+    "sbml 00105-sbml-l3v2.xml",
+    "sbml 00106-sbml-l3v1.xml",
+    "sbml 00106-sbml-l3v2.xml",
+    "sbml 00139-sbml-l3v1.xml",
+    "sbml 00139-sbml-l3v2.xml",
+    "sbml 00140-sbml-l3v1.xml",
+    "sbml 00140-sbml-l3v2.xml",
+    "sbml 00141-sbml-l3v1.xml",
+    "sbml 00141-sbml-l3v2.xml",
+    "sbml 00142-sbml-l3v1.xml",
+    "sbml 00142-sbml-l3v2.xml",
+    "sbml 00143-sbml-l3v1.xml",
+    "sbml 00143-sbml-l3v2.xml",
+    "sbml 00144-sbml-l3v1.xml",
+    "sbml 00144-sbml-l3v2.xml",
+    "sbml 00155-sbml-l3v1.xml",
+    "sbml 00155-sbml-l3v2.xml",
+    "sbml 00156-sbml-l3v1.xml",
+    "sbml 00156-sbml-l3v2.xml",
+    "sbml 00173-sbml-l3v1.xml",
+    "sbml 00173-sbml-l3v2.xml",
+    "sbml 00182-sbml-l3v1.xml",
+    "sbml 00182-sbml-l3v2.xml",
+    "sbml 00184-sbml-l3v1.xml",
+    "sbml 00184-sbml-l3v2.xml",
+    "sbml 00238-sbml-l3v1.xml",
+    "sbml 00238-sbml-l3v2.xml",
+    "sbml 00239-sbml-l3v1.xml",
+    "sbml 00239-sbml-l3v2.xml",
+    "sbml 00240-sbml-l3v1.xml",
+    "sbml 00240-sbml-l3v2.xml",
+    "sbml 00241-sbml-l3v1.xml",
+    "sbml 00241-sbml-l3v2.xml",
+    "sbml 00242-sbml-l3v1.xml",
+    "sbml 00242-sbml-l3v2.xml",
+    "sbml 00243-sbml-l3v1.xml",
+    "sbml 00243-sbml-l3v2.xml",
+    "sbml 00244-sbml-l3v1.xml",
+    "sbml 00244-sbml-l3v2.xml",
+    "sbml 00245-sbml-l3v1.xml",
+    "sbml 00245-sbml-l3v2.xml",
+    "sbml 00246-sbml-l3v1.xml",
+    "sbml 00246-sbml-l3v2.xml",
+    "sbml 00247-sbml-l3v1.xml",
+    "sbml 00247-sbml-l3v2.xml",
+    "sbml 00257-sbml-l3v1.xml",
+    "sbml 00257-sbml-l3v2.xml",
+    "sbml 00258-sbml-l3v1.xml",
+    "sbml 00258-sbml-l3v2.xml",
+    "sbml 00259-sbml-l3v1.xml",
+    "sbml 00259-sbml-l3v2.xml",
+    "sbml 00262-sbml-l3v1.xml",
+    "sbml 00262-sbml-l3v2.xml",
+    "sbml 00265-sbml-l3v1.xml",
+    "sbml 00265-sbml-l3v2.xml",
+    "sbml 00268-sbml-l3v1.xml",
+    "sbml 00268-sbml-l3v2.xml",
+    "sbml 00269-sbml-l3v1.xml",
+    "sbml 00269-sbml-l3v2.xml",
+    "sbml 00310-sbml-l3v1.xml",
+    "sbml 00310-sbml-l3v2.xml",
+    "sbml 00311-sbml-l3v1.xml",
+    "sbml 00311-sbml-l3v2.xml",
+    "sbml 00312-sbml-l3v1.xml",
+    "sbml 00312-sbml-l3v2.xml",
+    "sbml 00313-sbml-l3v1.xml",
+    "sbml 00313-sbml-l3v2.xml",
+    "sbml 00314-sbml-l3v1.xml",
+    "sbml 00314-sbml-l3v2.xml",
+    "sbml 00315-sbml-l3v1.xml",
+    "sbml 00315-sbml-l3v2.xml",
+    "sbml 00316-sbml-l3v1.xml",
+    "sbml 00316-sbml-l3v2.xml",
+    "sbml 00317-sbml-l3v1.xml",
+    "sbml 00317-sbml-l3v2.xml",
+    "sbml 00318-sbml-l3v1.xml",
+    "sbml 00318-sbml-l3v2.xml",
+    "sbml 00321-sbml-l3v1.xml",
+    "sbml 00321-sbml-l3v2.xml",
+    "sbml 00324-sbml-l3v1.xml",
+    "sbml 00324-sbml-l3v2.xml",
+    "sbml 00327-sbml-l3v1.xml",
+    "sbml 00327-sbml-l3v2.xml",
+    "sbml 00362-sbml-l3v1.xml",
+    "sbml 00362-sbml-l3v2.xml",
+    "sbml 00365-sbml-l3v1.xml",
+    "sbml 00365-sbml-l3v2.xml",
+    "sbml 00368-sbml-l3v1.xml",
+    "sbml 00368-sbml-l3v2.xml",
+    "sbml 00419-sbml-l3v1.xml",
+    "sbml 00419-sbml-l3v2.xml",
+    "sbml 00422-sbml-l3v1.xml",
+    "sbml 00422-sbml-l3v2.xml",
+    "sbml 00425-sbml-l3v1.xml",
+    "sbml 00425-sbml-l3v2.xml",
+    "sbml 00489-sbml-l3v1.xml",
+    "sbml 00489-sbml-l3v2.xml",
+    "sbml 00490-sbml-l3v1.xml",
+    "sbml 00490-sbml-l3v2.xml",
+    "sbml 00491-sbml-l3v1.xml",
+    "sbml 00491-sbml-l3v2.xml",
+    "sbml 00531-sbml-l3v1.xml",
+    "sbml 00531-sbml-l3v2.xml",
+    "sbml 00532-sbml-l3v1.xml",
+    "sbml 00532-sbml-l3v2.xml",
+    "sbml 00533-sbml-l3v1.xml",
+    "sbml 00533-sbml-l3v2.xml",
+    "sbml 00534-sbml-l3v1.xml",
+    "sbml 00534-sbml-l3v2.xml",
+    "sbml 00535-sbml-l3v1.xml",
+    "sbml 00535-sbml-l3v2.xml",
+    "sbml 00536-sbml-l3v1.xml",
+    "sbml 00536-sbml-l3v2.xml",
+    "sbml 00537-sbml-l3v1.xml",
+    "sbml 00537-sbml-l3v2.xml",
+    "sbml 00538-sbml-l3v1.xml",
+    "sbml 00538-sbml-l3v2.xml",
+    "sbml 00539-sbml-l3v1.xml",
+    "sbml 00539-sbml-l3v2.xml",
+    "sbml 00540-sbml-l3v1.xml",
+    "sbml 00540-sbml-l3v2.xml",
+    "sbml 00541-sbml-l3v1.xml",
+    "sbml 00541-sbml-l3v2.xml",
+    "sbml 00542-sbml-l3v1.xml",
+    "sbml 00542-sbml-l3v2.xml",
+    "sbml 00543-sbml-l3v1.xml",
+    "sbml 00543-sbml-l3v2.xml",
+    "sbml 00544-sbml-l3v1.xml",
+    "sbml 00544-sbml-l3v2.xml",
+    "sbml 00545-sbml-l3v1.xml",
+    "sbml 00545-sbml-l3v2.xml",
+    "sbml 00546-sbml-l3v1.xml",
+    "sbml 00546-sbml-l3v2.xml",
+    "sbml 00547-sbml-l3v1.xml",
+    "sbml 00547-sbml-l3v2.xml",
+    "sbml 00548-sbml-l3v1.xml",
+    "sbml 00548-sbml-l3v2.xml",
+    "sbml 00549-sbml-l3v1.xml",
+    "sbml 00549-sbml-l3v2.xml",
+    "sbml 00550-sbml-l3v1.xml",
+    "sbml 00550-sbml-l3v2.xml",
+    "sbml 00551-sbml-l3v1.xml",
+    "sbml 00551-sbml-l3v2.xml",
+    "sbml 00552-sbml-l3v1.xml",
+    "sbml 00552-sbml-l3v2.xml",
+    "sbml 00553-sbml-l3v1.xml",
+    "sbml 00553-sbml-l3v2.xml",
+    "sbml 00554-sbml-l3v1.xml",
+    "sbml 00554-sbml-l3v2.xml",
+    "sbml 00555-sbml-l3v1.xml",
+    "sbml 00555-sbml-l3v2.xml",
+    "sbml 00556-sbml-l3v1.xml",
+    "sbml 00556-sbml-l3v2.xml",
+    "sbml 00557-sbml-l3v1.xml",
+    "sbml 00557-sbml-l3v2.xml",
+    "sbml 00558-sbml-l3v1.xml",
+    "sbml 00558-sbml-l3v2.xml",
+    "sbml 00559-sbml-l3v1.xml",
+    "sbml 00559-sbml-l3v2.xml",
+    "sbml 00560-sbml-l3v1.xml",
+    "sbml 00560-sbml-l3v2.xml",
+    "sbml 00565-sbml-l3v1.xml",
+    "sbml 00565-sbml-l3v2.xml",
+    "sbml 00566-sbml-l3v1.xml",
+    "sbml 00566-sbml-l3v2.xml",
+    "sbml 00567-sbml-l3v1.xml",
+    "sbml 00567-sbml-l3v2.xml",
+    "sbml 00568-sbml-l3v1.xml",
+    "sbml 00568-sbml-l3v2.xml",
+    "sbml 00569-sbml-l3v1.xml",
+    "sbml 00569-sbml-l3v2.xml",
+    "sbml 00570-sbml-l3v1.xml",
+    "sbml 00570-sbml-l3v2.xml",
+    "sbml 00571-sbml-l3v1.xml",
+    "sbml 00571-sbml-l3v2.xml",
+    "sbml 00572-sbml-l3v1.xml",
+    "sbml 00572-sbml-l3v2.xml",
+    "sbml 00573-sbml-l3v1.xml",
+    "sbml 00573-sbml-l3v2.xml",
+    "sbml 00574-sbml-l3v1.xml",
+    "sbml 00574-sbml-l3v2.xml",
+    "sbml 00575-sbml-l3v1.xml",
+    "sbml 00575-sbml-l3v2.xml",
+    "sbml 00576-sbml-l3v1.xml",
+    "sbml 00576-sbml-l3v2.xml",
+    "sbml 00613-sbml-l3v1.xml",
+    "sbml 00613-sbml-l3v2.xml",
+    "sbml 00614-sbml-l3v1.xml",
+    "sbml 00614-sbml-l3v2.xml",
+    "sbml 00615-sbml-l3v1.xml",
+    "sbml 00615-sbml-l3v2.xml",
+    "sbml 00628-sbml-l3v1.xml",
+    "sbml 00628-sbml-l3v2.xml",
+    "sbml 00629-sbml-l3v1.xml",
+    "sbml 00629-sbml-l3v2.xml",
+    "sbml 00630-sbml-l3v1.xml",
+    "sbml 00630-sbml-l3v2.xml",
+    "sbml 00658-sbml-l3v1.xml",
+    "sbml 00658-sbml-l3v2.xml",
+    "sbml 00659-sbml-l3v1.xml",
+    "sbml 00659-sbml-l3v2.xml",
+    "sbml 00660-sbml-l3v1.xml",
+    "sbml 00660-sbml-l3v2.xml",
+    "sbml 00661-sbml-l3v1.xml",
+    "sbml 00661-sbml-l3v2.xml",
+    "sbml 00662-sbml-l3v1.xml",
+    "sbml 00662-sbml-l3v2.xml",
+    "sbml 00663-sbml-l3v1.xml",
+    "sbml 00663-sbml-l3v2.xml",
+    "sbml 00664-sbml-l3v1.xml",
+    "sbml 00664-sbml-l3v2.xml",
+    "sbml 00665-sbml-l3v1.xml",
+    "sbml 00665-sbml-l3v2.xml",
+    "sbml 00666-sbml-l3v1.xml",
+    "sbml 00666-sbml-l3v2.xml",
+    "sbml 00673-sbml-l3v1.xml",
+    "sbml 00673-sbml-l3v2.xml",
+    "sbml 00674-sbml-l3v1.xml",
+    "sbml 00674-sbml-l3v2.xml",
+    "sbml 00675-sbml-l3v1.xml",
+    "sbml 00675-sbml-l3v2.xml",
+    "sbml 00687-sbml-l3v1.xml",
+    "sbml 00687-sbml-l3v2.xml",
+    "sbml 00695-sbml-l3v1.xml",
+    "sbml 00695-sbml-l3v2.xml",
+    "sbml 00696-sbml-l3v1.xml",
+    "sbml 00696-sbml-l3v2.xml",
+    "sbml 00705-sbml-l3v1.xml",
+    "sbml 00705-sbml-l3v2.xml",
+    "sbml 00760-sbml-l3v1.xml",
+    "sbml 00760-sbml-l3v2.xml",
+    "sbml 00761-sbml-l3v1.xml",
+    "sbml 00761-sbml-l3v2.xml",
+    "sbml 00762-sbml-l3v1.xml",
+    "sbml 00762-sbml-l3v2.xml",
+    "sbml 00777-sbml-l3v1.xml",
+    "sbml 00777-sbml-l3v2.xml",
+    "sbml 00778-sbml-l3v1.xml",
+    "sbml 00778-sbml-l3v2.xml",
+    "sbml 00779-sbml-l3v1.xml",
+    "sbml 00779-sbml-l3v2.xml",
+    "sbml 00780-sbml-l3v1.xml",
+    "sbml 00780-sbml-l3v2.xml",
+    "sbml 00844-sbml-l3v1.xml",
+    "sbml 00844-sbml-l3v2.xml",
+    "sbml 00876-sbml-l3v1.xml",
+    "sbml 00876-sbml-l3v2.xml",
+    "sbml 00901-sbml-l3v1.xml",
+    "sbml 00901-sbml-l3v2.xml",
+    "sbml 00902-sbml-l3v1.xml",
+    "sbml 00902-sbml-l3v2.xml",
+    "sbml 00903-sbml-l3v1.xml",
+    "sbml 00903-sbml-l3v2.xml",
+    "sbml 00904-sbml-l3v1.xml",
+    "sbml 00904-sbml-l3v2.xml",
+    "sbml 00905-sbml-l3v1.xml",
+    "sbml 00905-sbml-l3v2.xml",
+    "sbml 00906-sbml-l3v1.xml",
+    "sbml 00906-sbml-l3v2.xml",
+    "sbml 00907-sbml-l3v1.xml",
+    "sbml 00907-sbml-l3v2.xml",
+    "sbml 00908-sbml-l3v1.xml",
+    "sbml 00908-sbml-l3v2.xml",
+    "sbml 00909-sbml-l3v1.xml",
+    "sbml 00909-sbml-l3v2.xml",
+    "sbml 00910-sbml-l3v1.xml",
+    "sbml 00910-sbml-l3v2.xml",
+    "sbml 00911-sbml-l3v1.xml",
+    "sbml 00911-sbml-l3v2.xml",
+    "sbml 00912-sbml-l3v1.xml",
+    "sbml 00912-sbml-l3v2.xml",
+    "sbml 00913-sbml-l3v1.xml",
+    "sbml 00913-sbml-l3v2.xml",
+    "sbml 00914-sbml-l3v1.xml",
+    "sbml 00914-sbml-l3v2.xml",
+    "sbml 00915-sbml-l3v1.xml",
+    "sbml 00915-sbml-l3v2.xml",
+    "sbml 00916-sbml-l3v1.xml",
+    "sbml 00916-sbml-l3v2.xml",
+    "sbml 00917-sbml-l3v1.xml",
+    "sbml 00917-sbml-l3v2.xml",
+    "sbml 00918-sbml-l3v1.xml",
+    "sbml 00918-sbml-l3v2.xml",
+    "sbml 00919-sbml-l3v1.xml",
+    "sbml 00919-sbml-l3v2.xml",
+    "sbml 00926-sbml-l3v1.xml",
+    "sbml 00926-sbml-l3v2.xml",
+    "sbml 00927-sbml-l3v1.xml",
+    "sbml 00927-sbml-l3v2.xml",
+    "sbml 00945-sbml-l3v1.xml",
+    "sbml 00945-sbml-l3v2.xml",
+    "sbml 00946-sbml-l3v1.xml",
+    "sbml 00946-sbml-l3v2.xml",
+    "sbml 00947-sbml-l3v1.xml",
+    "sbml 00947-sbml-l3v2.xml",
+    "sbml 00948-sbml-l3v1.xml",
+    "sbml 00948-sbml-l3v2.xml",
+    "sbml 00954-sbml-l3v1.xml",
+    "sbml 00954-sbml-l3v2.xml",
+    "sbml 00955-sbml-l3v1.xml",
+    "sbml 00955-sbml-l3v2.xml",
+    "sbml 00956-sbml-l3v1.xml",
+    "sbml 00956-sbml-l3v2.xml",
+    "sbml 00957-sbml-l3v1.xml",
+    "sbml 00957-sbml-l3v2.xml",
+    "sbml 00958-sbml-l3v1.xml",
+    "sbml 00958-sbml-l3v2.xml",
+    "sbml 00959-sbml-l3v1.xml",
+    "sbml 00959-sbml-l3v2.xml",
+    "sbml 00960-sbml-l3v1.xml",
+    "sbml 00960-sbml-l3v2.xml",
+    "sbml 00961-sbml-l3v1.xml",
+    "sbml 00961-sbml-l3v2.xml",
+    "sbml 00969-sbml-l3v1.xml",
+    "sbml 00969-sbml-l3v2.xml",
+    "sbml 00970-sbml-l3v1.xml",
+    "sbml 00970-sbml-l3v2.xml",
+    "sbml 00971-sbml-l3v1.xml",
+    "sbml 00971-sbml-l3v2.xml",
+    "sbml 00972-sbml-l3v1.xml",
+    "sbml 00972-sbml-l3v2.xml",
+    "sbml 00974-sbml-l3v1.xml",
+    "sbml 00974-sbml-l3v2.xml",
+    "sbml 00975-sbml-l3v1.xml",
+    "sbml 00975-sbml-l3v2.xml",
+    "sbml 00976-sbml-l3v1.xml",
+    "sbml 00976-sbml-l3v2.xml",
+    "sbml 00977-sbml-l3v1.xml",
+    "sbml 00977-sbml-l3v2.xml",
+    "sbml 00983-sbml-l3v1.xml",
+    "sbml 00983-sbml-l3v2.xml",
+    "sbml 00999-sbml-l3v1.xml",
+    "sbml 00999-sbml-l3v2.xml",
+    "sbml 01000-sbml-l3v1.xml",
+    "sbml 01000-sbml-l3v2.xml",
+    "sbml 01044-sbml-l3v1.xml",
+    "sbml 01044-sbml-l3v2.xml",
+    "sbml 01054-sbml-l3v1.xml",
+    "sbml 01054-sbml-l3v2.xml",
+    "sbml 01064-sbml-l3v1.xml",
+    "sbml 01064-sbml-l3v2.xml",
+    "sbml 01065-sbml-l3v1.xml",
+    "sbml 01065-sbml-l3v2.xml",
+    "sbml 01066-sbml-l3v1.xml",
+    "sbml 01066-sbml-l3v2.xml",
+    "sbml 01067-sbml-l3v1.xml",
+    "sbml 01067-sbml-l3v2.xml",
+    "sbml 01068-sbml-l3v1.xml",
+    "sbml 01068-sbml-l3v2.xml",
+    "sbml 01069-sbml-l3v1.xml",
+    "sbml 01069-sbml-l3v2.xml",
+    "sbml 01070-sbml-l3v1.xml",
+    "sbml 01070-sbml-l3v2.xml",
+    "sbml 01071-sbml-l3v1.xml",
+    "sbml 01071-sbml-l3v2.xml",
+    "sbml 01072-sbml-l3v1.xml",
+    "sbml 01072-sbml-l3v2.xml",
+    "sbml 01073-sbml-l3v1.xml",
+    "sbml 01073-sbml-l3v2.xml",
+    "sbml 01074-sbml-l3v1.xml",
+    "sbml 01074-sbml-l3v2.xml",
+    "sbml 01075-sbml-l3v1.xml",
+    "sbml 01075-sbml-l3v2.xml",
+    "sbml 01076-sbml-l3v1.xml",
+    "sbml 01076-sbml-l3v2.xml",
+    "sbml 01077-sbml-l3v1.xml",
+    "sbml 01077-sbml-l3v2.xml",
+    "sbml 01078-sbml-l3v1.xml",
+    "sbml 01078-sbml-l3v2.xml",
+    "sbml 01079-sbml-l3v1.xml",
+    "sbml 01079-sbml-l3v2.xml",
+    "sbml 01080-sbml-l3v1.xml",
+    "sbml 01080-sbml-l3v2.xml",
+    "sbml 01081-sbml-l3v1.xml",
+    "sbml 01081-sbml-l3v2.xml",
+    "sbml 01082-sbml-l3v1.xml",
+    "sbml 01082-sbml-l3v2.xml",
+    "sbml 01083-sbml-l3v1.xml",
+    "sbml 01083-sbml-l3v2.xml",
+    "sbml 01084-sbml-l3v1.xml",
+    "sbml 01084-sbml-l3v2.xml",
+    "sbml 01085-sbml-l3v1.xml",
+    "sbml 01085-sbml-l3v2.xml",
+    "sbml 01086-sbml-l3v1.xml",
+    "sbml 01086-sbml-l3v2.xml",
+    "sbml 01087-sbml-l3v1.xml",
+    "sbml 01087-sbml-l3v2.xml",
+    "sbml 01088-sbml-l3v1.xml",
+    "sbml 01088-sbml-l3v2.xml",
+    "sbml 01089-sbml-l3v1.xml",
+    "sbml 01089-sbml-l3v2.xml",
+    "sbml 01090-sbml-l3v1.xml",
+    "sbml 01090-sbml-l3v2.xml",
+    "sbml 01091-sbml-l3v1.xml",
+    "sbml 01091-sbml-l3v2.xml",
+    "sbml 01092-sbml-l3v1.xml",
+    "sbml 01092-sbml-l3v2.xml",
+    "sbml 01093-sbml-l3v1.xml",
+    "sbml 01093-sbml-l3v2.xml",
+    "sbml 01094-sbml-l3v1.xml",
+    "sbml 01094-sbml-l3v2.xml",
+    "sbml 01095-sbml-l3v1.xml",
+    "sbml 01095-sbml-l3v2.xml",
+    "sbml 01096-sbml-l3v1.xml",
+    "sbml 01096-sbml-l3v2.xml",
+    "sbml 01097-sbml-l3v1.xml",
+    "sbml 01097-sbml-l3v2.xml",
+    "sbml 01098-sbml-l3v1.xml",
+    "sbml 01098-sbml-l3v2.xml",
+    "sbml 01099-sbml-l3v1.xml",
+    "sbml 01099-sbml-l3v2.xml",
+    "sbml 01100-sbml-l3v1.xml",
+    "sbml 01100-sbml-l3v2.xml",
+    "sbml 01101-sbml-l3v1.xml",
+    "sbml 01101-sbml-l3v2.xml",
+    "sbml 01102-sbml-l3v1.xml",
+    "sbml 01102-sbml-l3v2.xml",
+    "sbml 01103-sbml-l3v1.xml",
+    "sbml 01103-sbml-l3v2.xml",
+    "sbml 01104-sbml-l3v1.xml",
+    "sbml 01104-sbml-l3v2.xml",
+    "sbml 01105-sbml-l3v1.xml",
+    "sbml 01105-sbml-l3v2.xml",
+    "sbml 01106-sbml-l3v1.xml",
+    "sbml 01106-sbml-l3v2.xml",
+    "sbml 01107-sbml-l3v1.xml",
+    "sbml 01107-sbml-l3v2.xml",
+    "sbml 01108-sbml-l3v1.xml",
+    "sbml 01108-sbml-l3v2.xml",
+    "sbml 01109-sbml-l3v1.xml",
+    "sbml 01109-sbml-l3v2.xml",
+    "sbml 01110-sbml-l3v1.xml",
+    "sbml 01110-sbml-l3v2.xml",
+    "sbml 01111-sbml-l3v1.xml",
+    "sbml 01111-sbml-l3v2.xml",
+    "sbml 01112-sbml-l3v1.xml",
+    "sbml 01112-sbml-l3v2.xml",
+    "sbml 01114-sbml-l3v1.xml",
+    "sbml 01114-sbml-l3v2.xml",
+    "sbml 01117-sbml-l3v1.xml",
+    "sbml 01117-sbml-l3v2.xml",
+    "sbml 01118-sbml-l3v1.xml",
+    "sbml 01118-sbml-l3v2.xml",
+    "sbml 01120-sbml-l3v1.xml",
+    "sbml 01120-sbml-l3v2.xml",
+    "sbml 01121-sbml-l3v1.xml",
+    "sbml 01121-sbml-l3v2.xml",
+    "sbml 01122-sbml-l3v1.xml",
+    "sbml 01122-sbml-l3v2.xml",
+    "sbml 01123-sbml-l3v1.xml",
+    "sbml 01123-sbml-l3v2.xml",
+    "sbml 01124-sbml-l3v1.xml",
+    "sbml 01124-sbml-l3v2.xml",
+    "sbml 01125-sbml-l3v1.xml",
+    "sbml 01125-sbml-l3v2.xml",
+    "sbml 01126-sbml-l3v1.xml",
+    "sbml 01126-sbml-l3v2.xml",
+    "sbml 01127-sbml-l3v1.xml",
+    "sbml 01127-sbml-l3v2.xml",
+    "sbml 01128-sbml-l3v1.xml",
+    "sbml 01128-sbml-l3v2.xml",
+    "sbml 01129-sbml-l3v1.xml",
+    "sbml 01129-sbml-l3v2.xml",
+    "sbml 01130-sbml-l3v1.xml",
+    "sbml 01130-sbml-l3v2.xml",
+    "sbml 01131-sbml-l3v1.xml",
+    "sbml 01131-sbml-l3v2.xml",
+    "sbml 01132-sbml-l3v1.xml",
+    "sbml 01132-sbml-l3v2.xml",
+    "sbml 01133-sbml-l3v1.xml",
+    "sbml 01133-sbml-l3v2.xml",
+    "sbml 01134-sbml-l3v1.xml",
+    "sbml 01134-sbml-l3v2.xml",
+    "sbml 01135-sbml-l3v1.xml",
+    "sbml 01135-sbml-l3v2.xml",
+    "sbml 01136-sbml-l3v1.xml",
+    "sbml 01136-sbml-l3v2.xml",
+    "sbml 01137-sbml-l3v1.xml",
+    "sbml 01137-sbml-l3v2.xml",
+    "sbml 01138-sbml-l3v1.xml",
+    "sbml 01138-sbml-l3v2.xml",
+    "sbml 01139-sbml-l3v1.xml",
+    "sbml 01139-sbml-l3v2.xml",
+    "sbml 01140-sbml-l3v1.xml",
+    "sbml 01140-sbml-l3v2.xml",
+    "sbml 01141-sbml-l3v1.xml",
+    "sbml 01141-sbml-l3v2.xml",
+    "sbml 01142-sbml-l3v1.xml",
+    "sbml 01142-sbml-l3v2.xml",
+    "sbml 01143-sbml-l3v1.xml",
+    "sbml 01143-sbml-l3v2.xml",
+    "sbml 01144-sbml-l3v1.xml",
+    "sbml 01144-sbml-l3v2.xml",
+    "sbml 01145-sbml-l3v1.xml",
+    "sbml 01145-sbml-l3v2.xml",
+    "sbml 01146-sbml-l3v1.xml",
+    "sbml 01146-sbml-l3v2.xml",
+    "sbml 01147-sbml-l3v1.xml",
+    "sbml 01147-sbml-l3v2.xml",
+    "sbml 01148-sbml-l3v1.xml",
+    "sbml 01148-sbml-l3v2.xml",
+    "sbml 01149-sbml-l3v1.xml",
+    "sbml 01149-sbml-l3v2.xml",
+    "sbml 01150-sbml-l3v1.xml",
+    "sbml 01150-sbml-l3v2.xml",
+    "sbml 01151-sbml-l3v1.xml",
+    "sbml 01151-sbml-l3v2.xml",
+    "sbml 01152-sbml-l3v1.xml",
+    "sbml 01152-sbml-l3v2.xml",
+    "sbml 01153-sbml-l3v1.xml",
+    "sbml 01153-sbml-l3v2.xml",
+    "sbml 01154-sbml-l3v1.xml",
+    "sbml 01154-sbml-l3v2.xml",
+    "sbml 01155-sbml-l3v1.xml",
+    "sbml 01155-sbml-l3v2.xml",
+    "sbml 01156-sbml-l3v1.xml",
+    "sbml 01156-sbml-l3v2.xml",
+    "sbml 01157-sbml-l3v1.xml",
+    "sbml 01157-sbml-l3v2.xml",
+    "sbml 01158-sbml-l3v1.xml",
+    "sbml 01158-sbml-l3v2.xml",
+    "sbml 01159-sbml-l3v1.xml",
+    "sbml 01159-sbml-l3v2.xml",
+    "sbml 01160-sbml-l3v1.xml",
+    "sbml 01160-sbml-l3v2.xml",
+    "sbml 01161-sbml-l3v1.xml",
+    "sbml 01161-sbml-l3v2.xml",
+    "sbml 01162-sbml-l3v1.xml",
+    "sbml 01162-sbml-l3v2.xml",
+    "sbml 01163-sbml-l3v1.xml",
+    "sbml 01163-sbml-l3v2.xml",
+    "sbml 01164-sbml-l3v1.xml",
+    "sbml 01164-sbml-l3v2.xml",
+    "sbml 01165-sbml-l3v1.xml",
+    "sbml 01165-sbml-l3v2.xml",
+    "sbml 01166-sbml-l3v1.xml",
+    "sbml 01166-sbml-l3v2.xml",
+    "sbml 01167-sbml-l3v1.xml",
+    "sbml 01167-sbml-l3v2.xml",
+    "sbml 01168-sbml-l3v1.xml",
+    "sbml 01168-sbml-l3v2.xml",
+    "sbml 01169-sbml-l3v1.xml",
+    "sbml 01169-sbml-l3v2.xml",
+    "sbml 01170-sbml-l3v1.xml",
+    "sbml 01170-sbml-l3v2.xml",
+    "sbml 01171-sbml-l3v1.xml",
+    "sbml 01171-sbml-l3v2.xml",
+    "sbml 01172-sbml-l3v1.xml",
+    "sbml 01172-sbml-l3v2.xml",
+    "sbml 01173-sbml-l3v1.xml",
+    "sbml 01173-sbml-l3v2.xml",
+    "sbml 01174-sbml-l3v1.xml",
+    "sbml 01174-sbml-l3v2.xml",
+    "sbml 01175-sbml-l3v1.xml",
+    "sbml 01175-sbml-l3v2.xml",
+    "sbml 01176-sbml-l3v1.xml",
+    "sbml 01176-sbml-l3v2.xml",
+    "sbml 01177-sbml-l3v1.xml",
+    "sbml 01177-sbml-l3v2.xml",
+    "sbml 01178-sbml-l3v1.xml",
+    "sbml 01178-sbml-l3v2.xml",
+    "sbml 01179-sbml-l3v1.xml",
+    "sbml 01179-sbml-l3v2.xml",
+    "sbml 01180-sbml-l3v1.xml",
+    "sbml 01180-sbml-l3v2.xml",
+    "sbml 01181-sbml-l3v1.xml",
+    "sbml 01181-sbml-l3v2.xml",
+    "sbml 01182-sbml-l3v1.xml",
+    "sbml 01182-sbml-l3v2.xml",
+    "sbml 01183-sbml-l3v1.xml",
+    "sbml 01183-sbml-l3v2.xml",
+    "sbml 01198-sbml-l3v1.xml",
+    "sbml 01198-sbml-l3v2.xml",
+    "sbml 01206-sbml-l3v1.xml",
+    "sbml 01206-sbml-l3v2.xml",
+    "sbml 01207-sbml-l3v1.xml",
+    "sbml 01207-sbml-l3v2.xml",
+    "sbml 01208-sbml-l3v1.xml",
+    "sbml 01208-sbml-l3v2.xml",
+    "sbml 01221-sbml-l3v1.xml",
+    "sbml 01221-sbml-l3v2.xml",
+    "sbml 01222-sbml-l3v1.xml",
+    "sbml 01222-sbml-l3v2.xml",
+    "sbml 01223-sbml-l3v1.xml",
+    "sbml 01223-sbml-l3v2.xml",
+    "sbml 01224-sbml-l3v1.xml",
+    "sbml 01224-sbml-l3v2.xml",
+    "sbml 01225-sbml-l3v1.xml",
+    "sbml 01225-sbml-l3v2.xml",
+    "sbml 01226-sbml-l3v1.xml",
+    "sbml 01226-sbml-l3v2.xml",
+    "sbml 01227-sbml-l3v1.xml",
+    "sbml 01227-sbml-l3v2.xml",
+    "sbml 01228-sbml-l3v1.xml",
+    "sbml 01228-sbml-l3v2.xml",
+    "sbml 01229-sbml-l3v1.xml",
+    "sbml 01229-sbml-l3v2.xml",
+    "sbml 01230-sbml-l3v1.xml",
+    "sbml 01230-sbml-l3v2.xml",
+    "sbml 01231-sbml-l3v1.xml",
+    "sbml 01231-sbml-l3v2.xml",
+    "sbml 01233-sbml-l3v1.xml",
+    "sbml 01233-sbml-l3v2.xml",
+    "sbml 01234-sbml-l3v2.xml",
+    "sbml 01235-sbml-l3v2.xml",
+    "sbml 01236-sbml-l3v2.xml",
+    "sbml 01237-sbml-l3v2.xml",
+    "sbml 01238-sbml-l3v2.xml",
+    "sbml 01239-sbml-l3v2.xml",
+    "sbml 01243-sbml-l3v2.xml",
+    "sbml 01244-sbml-l3v2.xml",
+    "sbml 01248-sbml-l3v2.xml",
+    "sbml 01249-sbml-l3v2.xml",
+    "sbml 01250-sbml-l3v2.xml",
+    "sbml 01251-sbml-l3v2.xml",
+    "sbml 01252-sbml-l3v2.xml",
+    "sbml 01253-sbml-l3v2.xml",
+    "sbml 01254-sbml-l3v2.xml",
+    "sbml 01255-sbml-l3v2.xml",
+    "sbml 01256-sbml-l3v2.xml",
+    "sbml 01257-sbml-l3v2.xml",
+    "sbml 01258-sbml-l3v2.xml",
+    "sbml 01259-sbml-l3v2.xml",
+    "sbml 01260-sbml-l3v2.xml",
+    "sbml 01261-sbml-l3v2.xml",
+    "sbml 01262-sbml-l3v2.xml",
+    "sbml 01263-sbml-l3v2.xml",
+    "sbml 01264-sbml-l3v2.xml",
+    "sbml 01265-sbml-l3v2.xml",
+    "sbml 01266-sbml-l3v2.xml",
+    "sbml 01267-sbml-l3v2.xml",
+    "sbml 01268-sbml-l3v2.xml",
+    "sbml 01269-sbml-l3v2.xml",
+    "sbml 01270-sbml-l3v2.xml",
+    "sbml 01271-sbml-l3v2.xml",
+    "sbml 01272-sbml-l3v2.xml",
+    "sbml 01273-sbml-l3v2.xml",
+    "sbml 01274-sbml-l3v2.xml",
+    "sbml 01277-sbml-l3v2.xml",
+    "sbml 01278-sbml-l3v2.xml",
+    "sbml 01279-sbml-l3v2.xml",
+    "sbml 01292-sbml-l3v2.xml",
+    "sbml 01293-sbml-l3v2.xml",
+    "sbml 01294-sbml-l3v2.xml",
+    "sbml 01295-sbml-l3v2.xml",
+    "sbml 01296-sbml-l3v2.xml",
+    "sbml 01297-sbml-l3v2.xml",
+    "sbml 01298-sbml-l3v2.xml",
+    "sbml 01299-sbml-l3v2.xml",
+    "sbml 01300-sbml-l3v2.xml",
+    "sbml 01301-sbml-l3v2.xml",
+    "sbml 01302-sbml-l3v2.xml",
+    "sbml 01303-sbml-l3v2.xml",
+    "sbml 01304-sbml-l3v2.xml",
+    "sbml 01305-sbml-l3v2.xml",
+    "sbml 01306-sbml-l3v2.xml",
+    "sbml 01309-sbml-l3v1.xml",
+    "sbml 01309-sbml-l3v2.xml",
+    "sbml 01316-sbml-l3v1.xml",
+    "sbml 01316-sbml-l3v2.xml",
+    "sbml 01321-sbml-l3v2.xml",
+    "sbml 01322-sbml-l3v2.xml",
+    "sbml 01323-sbml-l3v1.xml",
+    "sbml 01323-sbml-l3v2.xml",
+    "sbml 01344-sbml-l3v1.xml",
+    "sbml 01344-sbml-l3v2.xml",
+    "sbml 01345-sbml-l3v1.xml",
+    "sbml 01345-sbml-l3v2.xml",
+    "sbml 01346-sbml-l3v1.xml",
+    "sbml 01346-sbml-l3v2.xml",
+    "sbml 01347-sbml-l3v1.xml",
+    "sbml 01347-sbml-l3v2.xml",
+    "sbml 01348-sbml-l3v1.xml",
+    "sbml 01348-sbml-l3v2.xml",
+    "sbml 01349-sbml-l3v1.xml",
+    "sbml 01349-sbml-l3v2.xml",
+    "sbml 01350-sbml-l3v1.xml",
+    "sbml 01350-sbml-l3v2.xml",
+    "sbml 01351-sbml-l3v1.xml",
+    "sbml 01351-sbml-l3v2.xml",
+    "sbml 01352-sbml-l3v1.xml",
+    "sbml 01352-sbml-l3v2.xml",
+    "sbml 01353-sbml-l3v1.xml",
+    "sbml 01353-sbml-l3v2.xml",
+    "sbml 01354-sbml-l3v1.xml",
+    "sbml 01354-sbml-l3v2.xml",
+    "sbml 01355-sbml-l3v1.xml",
+    "sbml 01355-sbml-l3v2.xml",
+    "sbml 01356-sbml-l3v1.xml",
+    "sbml 01356-sbml-l3v2.xml",
+    "sbml 01357-sbml-l3v1.xml",
+    "sbml 01357-sbml-l3v2.xml",
+    "sbml 01358-sbml-l3v1.xml",
+    "sbml 01358-sbml-l3v2.xml",
+    "sbml 01359-sbml-l3v1.xml",
+    "sbml 01359-sbml-l3v2.xml",
+    "sbml 01360-sbml-l3v1.xml",
+    "sbml 01360-sbml-l3v2.xml",
+    "sbml 01361-sbml-l3v1.xml",
+    "sbml 01361-sbml-l3v2.xml",
+    "sbml 01362-sbml-l3v1.xml",
+    "sbml 01362-sbml-l3v2.xml",
+    "sbml 01363-sbml-l3v1.xml",
+    "sbml 01363-sbml-l3v2.xml",
+    "sbml 01364-sbml-l3v1.xml",
+    "sbml 01364-sbml-l3v2.xml",
+    "sbml 01365-sbml-l3v1.xml",
+    "sbml 01365-sbml-l3v2.xml",
+    "sbml 01366-sbml-l3v1.xml",
+    "sbml 01366-sbml-l3v2.xml",
+    "sbml 01367-sbml-l3v1.xml",
+    "sbml 01367-sbml-l3v2.xml",
+    "sbml 01368-sbml-l3v1.xml",
+    "sbml 01368-sbml-l3v2.xml",
+    "sbml 01369-sbml-l3v1.xml",
+    "sbml 01369-sbml-l3v2.xml",
+    "sbml 01370-sbml-l3v1.xml",
+    "sbml 01370-sbml-l3v2.xml",
+    "sbml 01371-sbml-l3v1.xml",
+    "sbml 01371-sbml-l3v2.xml",
+    "sbml 01372-sbml-l3v1.xml",
+    "sbml 01372-sbml-l3v2.xml",
+    "sbml 01373-sbml-l3v1.xml",
+    "sbml 01373-sbml-l3v2.xml",
+    "sbml 01374-sbml-l3v1.xml",
+    "sbml 01374-sbml-l3v2.xml",
+    "sbml 01375-sbml-l3v1.xml",
+    "sbml 01375-sbml-l3v2.xml",
+    "sbml 01376-sbml-l3v1.xml",
+    "sbml 01376-sbml-l3v2.xml",
+    "sbml 01377-sbml-l3v1.xml",
+    "sbml 01377-sbml-l3v2.xml",
+    "sbml 01378-sbml-l3v1.xml",
+    "sbml 01378-sbml-l3v2.xml",
+    "sbml 01379-sbml-l3v1.xml",
+    "sbml 01379-sbml-l3v2.xml",
+    "sbml 01380-sbml-l3v1.xml",
+    "sbml 01380-sbml-l3v2.xml",
+    "sbml 01381-sbml-l3v1.xml",
+    "sbml 01381-sbml-l3v2.xml",
+    "sbml 01382-sbml-l3v1.xml",
+    "sbml 01382-sbml-l3v2.xml",
+    "sbml 01383-sbml-l3v1.xml",
+    "sbml 01383-sbml-l3v2.xml",
+    "sbml 01384-sbml-l3v1.xml",
+    "sbml 01384-sbml-l3v2.xml",
+    "sbml 01385-sbml-l3v1.xml",
+    "sbml 01385-sbml-l3v2.xml",
+    "sbml 01386-sbml-l3v1.xml",
+    "sbml 01386-sbml-l3v2.xml",
+    "sbml 01387-sbml-l3v1.xml",
+    "sbml 01387-sbml-l3v2.xml",
+    "sbml 01388-sbml-l3v1.xml",
+    "sbml 01388-sbml-l3v2.xml",
+    "sbml 01389-sbml-l3v1.xml",
+    "sbml 01389-sbml-l3v2.xml",
+    "sbml 01390-sbml-l3v1.xml",
+    "sbml 01390-sbml-l3v2.xml",
+    "sbml 01391-sbml-l3v1.xml",
+    "sbml 01391-sbml-l3v2.xml",
+    "sbml 01392-sbml-l3v1.xml",
+    "sbml 01392-sbml-l3v2.xml",
+    "sbml 01393-sbml-l3v1.xml",
+    "sbml 01393-sbml-l3v2.xml",
+    "sbml 01394-sbml-l3v1.xml",
+    "sbml 01394-sbml-l3v2.xml",
+    "sbml 01402-sbml-l3v2.xml",
+    "sbml 01404-sbml-l3v1.xml",
+    "sbml 01404-sbml-l3v2.xml",
+    "sbml 01405-sbml-l3v2.xml",
+    "sbml 01407-sbml-l3v1.xml",
+    "sbml 01407-sbml-l3v2.xml",
+    "sbml 01408-sbml-l3v2.xml",
+    "sbml 01410-sbml-l3v1.xml",
+    "sbml 01410-sbml-l3v2.xml",
+    "sbml 01416-sbml-l3v2.xml",
+    "sbml 01417-sbml-l3v1.xml",
+    "sbml 01417-sbml-l3v2.xml",
+    "sbml 01418-sbml-l3v1.xml",
+    "sbml 01418-sbml-l3v2.xml",
+    "sbml 01419-sbml-l3v1.xml",
+    "sbml 01419-sbml-l3v2.xml",
+    "sbml 01434-sbml-l3v1.xml",
+    "sbml 01434-sbml-l3v2.xml",
+    "sbml 01436-sbml-l3v1.xml",
+    "sbml 01436-sbml-l3v2.xml",
+    "sbml 01438-sbml-l3v1.xml",
+    "sbml 01438-sbml-l3v2.xml",
+    "sbml 01440-sbml-l3v1.xml",
+    "sbml 01440-sbml-l3v2.xml",
+    "sbml 01442-sbml-l3v1.xml",
+    "sbml 01442-sbml-l3v2.xml",
+    "sbml 01444-sbml-l3v1.xml",
+    "sbml 01444-sbml-l3v2.xml",
+    "sbml 01445-sbml-l3v1.xml",
+    "sbml 01445-sbml-l3v2.xml",
+    "sbml 01446-sbml-l3v1.xml",
+    "sbml 01446-sbml-l3v2.xml",
+    "sbml 01447-sbml-l3v1.xml",
+    "sbml 01447-sbml-l3v2.xml",
+    "sbml 01448-sbml-l3v1.xml",
+    "sbml 01448-sbml-l3v2.xml",
+    "sbml 01449-sbml-l3v1.xml",
+    "sbml 01449-sbml-l3v2.xml",
+    "sbml 01450-sbml-l3v1.xml",
+    "sbml 01450-sbml-l3v2.xml",
+    "sbml 01451-sbml-l3v1.xml",
+    "sbml 01451-sbml-l3v2.xml",
+    "sbml 01452-sbml-l3v1.xml",
+    "sbml 01452-sbml-l3v2.xml",
+    "sbml 01453-sbml-l3v1.xml",
+    "sbml 01453-sbml-l3v2.xml",
+    "sbml 01454-sbml-l3v1.xml",
+    "sbml 01454-sbml-l3v2.xml",
+    "sbml 01455-sbml-l3v2.xml",
+    "sbml 01456-sbml-l3v2.xml",
+    "sbml 01457-sbml-l3v2.xml",
+    "sbml 01458-sbml-l3v2.xml",
+    "sbml 01459-sbml-l3v2.xml",
+    "sbml 01460-sbml-l3v2.xml",
+    "sbml 01461-sbml-l3v2.xml",
+    "sbml 01462-sbml-l3v2.xml",
+    "sbml 01463-sbml-l3v2.xml",
+    "sbml 01464-sbml-l3v2.xml",
+    "sbml 01465-sbml-l3v2.xml",
+    "sbml 01467-sbml-l3v1.xml",
+    "sbml 01467-sbml-l3v2.xml",
+    "sbml 01468-sbml-l3v1.xml",
+    "sbml 01468-sbml-l3v2.xml",
+    "sbml 01469-sbml-l3v1.xml",
+    "sbml 01469-sbml-l3v2.xml",
+    "sbml 01470-sbml-l3v1.xml",
+    "sbml 01470-sbml-l3v2.xml",
+    "sbml 01471-sbml-l3v1.xml",
+    "sbml 01471-sbml-l3v2.xml",
+    "sbml 01472-sbml-l3v1.xml",
+    "sbml 01472-sbml-l3v2.xml",
+    "sbml 01473-sbml-l3v1.xml",
+    "sbml 01473-sbml-l3v2.xml",
+    "sbml 01474-sbml-l3v1.xml",
+    "sbml 01474-sbml-l3v2.xml",
+    "sbml 01475-sbml-l3v1.xml",
+    "sbml 01475-sbml-l3v2.xml",
+    "sbml 01476-sbml-l3v1.xml",
+    "sbml 01476-sbml-l3v2.xml",
+    "sbml 01477-sbml-l3v1.xml",
+    "sbml 01477-sbml-l3v2.xml",
+    "sbml 01478-sbml-l3v1.xml",
+    "sbml 01478-sbml-l3v2.xml",
+    "sbml 01479-sbml-l3v1.xml",
+    "sbml 01479-sbml-l3v2.xml",
+    "sbml 01480-sbml-l3v1.xml",
+    "sbml 01480-sbml-l3v2.xml",
+    "sbml 01482-sbml-l3v2.xml",
+    "sbml 01483-sbml-l3v2.xml",
+    "sbml 01484-sbml-l3v1.xml",
+    "sbml 01484-sbml-l3v2.xml",
+    "sbml 01485-sbml-l3v1.xml",
+    "sbml 01485-sbml-l3v2.xml",
+    "sbml 01486-sbml-l3v1.xml",
+    "sbml 01486-sbml-l3v2.xml",
+    "sbml 01487-sbml-l3v1.xml",
+    "sbml 01487-sbml-l3v2.xml",
+    "sbml 01488-sbml-l3v1.xml",
+    "sbml 01488-sbml-l3v2.xml",
+    "sbml 01489-sbml-l3v1.xml",
+    "sbml 01489-sbml-l3v2.xml",
+    "sbml 01491-sbml-l3v1.xml",
+    "sbml 01491-sbml-l3v2.xml",
+    "sbml 01495-sbml-l3v2.xml",
+    "sbml 01496-sbml-l3v2.xml",
+    "sbml 01497-sbml-l3v2.xml",
+    "sbml 01498-sbml-l3v1.xml",
+    "sbml 01498-sbml-l3v2.xml",
+    "sbml 01499-sbml-l3v1.xml",
+    "sbml 01499-sbml-l3v2.xml",
+    "sbml 01500-sbml-l3v1.xml",
+    "sbml 01500-sbml-l3v2.xml",
+    "sbml 01501-sbml-l3v1.xml",
+    "sbml 01501-sbml-l3v2.xml",
+    "sbml 01502-sbml-l3v1.xml",
+    "sbml 01502-sbml-l3v2.xml",
+    "sbml 01503-sbml-l3v1.xml",
+    "sbml 01503-sbml-l3v2.xml",
+    "sbml 01504-sbml-l3v1.xml",
+    "sbml 01504-sbml-l3v2.xml",
+    "sbml 01505-sbml-l3v1.xml",
+    "sbml 01505-sbml-l3v2.xml",
+    "sbml 01506-sbml-l3v1.xml",
+    "sbml 01506-sbml-l3v2.xml",
+    "sbml 01507-sbml-l3v1.xml",
+    "sbml 01507-sbml-l3v2.xml",
+    "sbml 01508-sbml-l3v1.xml",
+    "sbml 01508-sbml-l3v2.xml",
+    "sbml 01509-sbml-l3v1.xml",
+    "sbml 01509-sbml-l3v2.xml",
+    "sbml 01510-sbml-l3v1.xml",
+    "sbml 01510-sbml-l3v2.xml",
+    "sbml 01511-sbml-l3v1.xml",
+    "sbml 01511-sbml-l3v2.xml",
+    "sbml 01512-sbml-l3v1.xml",
+    "sbml 01512-sbml-l3v2.xml",
+    "sbml 01513-sbml-l3v1.xml",
+    "sbml 01513-sbml-l3v2.xml",
+    "sbml 01514-sbml-l3v1.xml",
+    "sbml 01514-sbml-l3v2.xml",
+    "sbml 01515-sbml-l3v1.xml",
+    "sbml 01515-sbml-l3v2.xml",
+    "sbml 01516-sbml-l3v1.xml",
+    "sbml 01516-sbml-l3v2.xml",
+    "sbml 01525-sbml-l3v2.xml",
+    "sbml 01526-sbml-l3v2.xml",
+    "sbml 01527-sbml-l3v2.xml",
+    "sbml 01528-sbml-l3v2.xml",
+    "sbml 01529-sbml-l3v2.xml",
+    "sbml 01530-sbml-l3v1.xml",
+    "sbml 01530-sbml-l3v2.xml",
+    "sbml 01531-sbml-l3v1.xml",
+    "sbml 01531-sbml-l3v2.xml",
+    "sbml 01532-sbml-l3v1.xml",
+    "sbml 01532-sbml-l3v2.xml",
+    "sbml 01533-sbml-l3v1.xml",
+    "sbml 01533-sbml-l3v2.xml",
+    "sbml 01534-sbml-l3v1.xml",
+    "sbml 01534-sbml-l3v2.xml",
+    "sbml 01535-sbml-l3v1.xml",
+    "sbml 01535-sbml-l3v2.xml",
+    "sbml 01536-sbml-l3v1.xml",
+    "sbml 01536-sbml-l3v2.xml",
+    "sbml 01540-sbml-l3v2.xml",
+    "sbml 01541-sbml-l3v2.xml",
+    "sbml 01542-sbml-l3v2.xml",
+    "sbml 01543-sbml-l3v2.xml",
+    "sbml 01552-sbml-l3v2.xml",
+    "sbml 01553-sbml-l3v2.xml",
+    "sbml 01554-sbml-l3v2.xml",
+    "sbml 01555-sbml-l3v2.xml",
+    "sbml 01556-sbml-l3v2.xml",
+    "sbml 01557-sbml-l3v2.xml",
+    "sbml 01561-sbml-l3v1.xml",
+    "sbml 01561-sbml-l3v2.xml",
+    "sbml 01563-sbml-l3v1.xml",
+    "sbml 01563-sbml-l3v2.xml",
+    "sbml 01564-sbml-l3v1.xml",
+    "sbml 01564-sbml-l3v2.xml",
+    "sbml 01566-sbml-l3v1.xml",
+    "sbml 01566-sbml-l3v2.xml",
+    "sbml 01574-sbml-l3v1.xml",
+    "sbml 01574-sbml-l3v2.xml",
+    "sbml 01575-sbml-l3v1.xml",
+    "sbml 01575-sbml-l3v2.xml",
+    "sbml 01576-sbml-l3v1.xml",
+    "sbml 01576-sbml-l3v2.xml",
+    "sbml 01577-sbml-l3v1.xml",
+    "sbml 01577-sbml-l3v2.xml",
+    "sbml 01578-sbml-l3v1.xml",
+    "sbml 01578-sbml-l3v2.xml",
+    "sbml 01579-sbml-l3v1.xml",
+    "sbml 01579-sbml-l3v2.xml",
+    "sbml 01580-sbml-l3v1.xml",
+    "sbml 01580-sbml-l3v2.xml",
+    "sbml 01582-sbml-l3v1.xml",
+    "sbml 01582-sbml-l3v2.xml",
+    "sbml 01583-sbml-l3v1.xml",
+    "sbml 01583-sbml-l3v2.xml",
+    "sbml 01584-sbml-l3v1.xml",
+    "sbml 01584-sbml-l3v2.xml",
+    "sbml 01586-sbml-l3v1.xml",
+    "sbml 01586-sbml-l3v2.xml",
+    "sbml 01589-sbml-l3v1.xml",
+    "sbml 01589-sbml-l3v2.xml",
+    "sbml 01600-sbml-l3v2.xml",
+    "sbml 01601-sbml-l3v2.xml",
+    "sbml 01602-sbml-l3v2.xml",
+    "sbml 01603-sbml-l3v2.xml",
+    "sbml 01605-sbml-l3v2.xml",
+    "sbml 01626-sbml-l3v1.xml",
+    "sbml 01626-sbml-l3v2.xml",
+    "sbml 01627-sbml-l3v1.xml",
+    "sbml 01627-sbml-l3v2.xml",
+    "sbml 01631-sbml-l3v1.xml",
+    "sbml 01631-sbml-l3v2.xml",
+    "sbml 01633-sbml-l3v1.xml",
+    "sbml 01633-sbml-l3v2.xml",
+    "sbml 01635-sbml-l3v1.xml",
+    "sbml 01635-sbml-l3v2.xml",
+    "sbml 01637-sbml-l3v1.xml",
+    "sbml 01641-sbml-l3v1.xml",
+    "sbml 01641-sbml-l3v2.xml",
+    "sbml 01642-sbml-l3v1.xml",
+    "sbml 01642-sbml-l3v2.xml",
+    "sbml 01643-sbml-l3v1.xml",
+    "sbml 01643-sbml-l3v2.xml",
+    "sbml 01644-sbml-l3v1.xml",
+    "sbml 01644-sbml-l3v2.xml",
+    "sbml 01645-sbml-l3v1.xml",
+    "sbml 01645-sbml-l3v2.xml",
+    "sbml 01646-sbml-l3v1.xml",
+    "sbml 01646-sbml-l3v2.xml",
+    "sbml 01647-sbml-l3v1.xml",
+    "sbml 01647-sbml-l3v2.xml",
+    "sbml 01648-sbml-l3v1.xml",
+    "sbml 01648-sbml-l3v2.xml",
+    "sbml 01649-sbml-l3v1.xml",
+    "sbml 01649-sbml-l3v2.xml",
+    "sbml 01650-sbml-l3v1.xml",
+    "sbml 01650-sbml-l3v2.xml",
+    "sbml 01651-sbml-l3v1.xml",
+    "sbml 01651-sbml-l3v2.xml",
+    "sbml 01652-sbml-l3v1.xml",
+    "sbml 01652-sbml-l3v2.xml",
+    "sbml 01653-sbml-l3v1.xml",
+    "sbml 01653-sbml-l3v2.xml",
+    "sbml 01654-sbml-l3v1.xml",
+    "sbml 01654-sbml-l3v2.xml",
+    "sbml 01655-sbml-l3v1.xml",
+    "sbml 01655-sbml-l3v2.xml",
+    "sbml 01656-sbml-l3v1.xml",
+    "sbml 01657-sbml-l3v2.xml",
+    "sbml 01658-sbml-l3v1.xml",
+    "sbml 01658-sbml-l3v2.xml",
+    "sbml 01659-sbml-l3v1.xml",
+    "sbml 01659-sbml-l3v2.xml",
+    "sbml 01660-sbml-l3v1.xml",
+    "sbml 01660-sbml-l3v2.xml",
+    "sbml 01661-sbml-l3v1.xml",
+    "sbml 01661-sbml-l3v2.xml",
+    "sbml 01662-sbml-l3v1.xml",
+    "sbml 01662-sbml-l3v2.xml",
+    "sbml 01663-sbml-l3v1.xml",
+    "sbml 01663-sbml-l3v2.xml",
+    "sbml 01664-sbml-l3v1.xml",
+    "sbml 01664-sbml-l3v2.xml",
+    "sbml 01665-sbml-l3v1.xml",
+    "sbml 01665-sbml-l3v2.xml",
+    "sbml 01666-sbml-l3v1.xml",
+    "sbml 01666-sbml-l3v2.xml",
+    "sbml 01667-sbml-l3v1.xml",
+    "sbml 01667-sbml-l3v2.xml",
+    "sbml 01668-sbml-l3v1.xml",
+    "sbml 01668-sbml-l3v2.xml",
+    "sbml 01669-sbml-l3v1.xml",
+    "sbml 01669-sbml-l3v2.xml",
+    "sbml 01670-sbml-l3v1.xml",
+    "sbml 01670-sbml-l3v2.xml",
+    "sbml 01671-sbml-l3v1.xml",
+    "sbml 01671-sbml-l3v2.xml",
+    "sbml 01672-sbml-l3v1.xml",
+    "sbml 01672-sbml-l3v2.xml",
+    "sbml 01673-sbml-l3v1.xml",
+    "sbml 01673-sbml-l3v2.xml",
+    "sbml 01674-sbml-l3v1.xml",
+    "sbml 01674-sbml-l3v2.xml",
+    "sbml 01675-sbml-l3v1.xml",
+    "sbml 01675-sbml-l3v2.xml",
+    "sbml 01676-sbml-l3v1.xml",
+    "sbml 01676-sbml-l3v2.xml",
+    "sbml 01677-sbml-l3v1.xml",
+    "sbml 01677-sbml-l3v2.xml",
+    "sbml 01678-sbml-l3v1.xml",
+    "sbml 01678-sbml-l3v2.xml",
+    "sbml 01679-sbml-l3v1.xml",
+    "sbml 01679-sbml-l3v2.xml",
+    "sbml 01680-sbml-l3v1.xml",
+    "sbml 01680-sbml-l3v2.xml",
+    "sbml 01681-sbml-l3v1.xml",
+    "sbml 01681-sbml-l3v2.xml",
+    "sbml 01682-sbml-l3v1.xml",
+    "sbml 01682-sbml-l3v2.xml",
+    "sbml 01683-sbml-l3v1.xml",
+    "sbml 01683-sbml-l3v2.xml",
+    "sbml 01684-sbml-l3v1.xml",
+    "sbml 01684-sbml-l3v2.xml",
+    "sbml 01685-sbml-l3v1.xml",
+    "sbml 01685-sbml-l3v2.xml",
+    "sbml 01686-sbml-l3v1.xml",
+    "sbml 01686-sbml-l3v2.xml",
+    "sbml 01687-sbml-l3v1.xml",
+    "sbml 01687-sbml-l3v2.xml",
+    "sbml 01688-sbml-l3v1.xml",
+    "sbml 01688-sbml-l3v2.xml",
+    "sbml 01689-sbml-l3v1.xml",
+    "sbml 01689-sbml-l3v2.xml",
+    "sbml 01690-sbml-l3v1.xml",
+    "sbml 01690-sbml-l3v2.xml",
+    "sbml 01691-sbml-l3v1.xml",
+    "sbml 01691-sbml-l3v2.xml",
+    "sbml 01692-sbml-l3v1.xml",
+    "sbml 01692-sbml-l3v2.xml",
+    "sbml 01717-sbml-l3v1.xml",
+    "sbml 01717-sbml-l3v2.xml",
+    "sbml 01718-sbml-l3v1.xml",
+    "sbml 01718-sbml-l3v2.xml",
+    "sbml 01719-sbml-l3v1.xml",
+    "sbml 01719-sbml-l3v2.xml",
+    "sbml 01720-sbml-l3v1.xml",
+    "sbml 01720-sbml-l3v2.xml",
+    "sbml 01721-sbml-l3v1.xml",
+    "sbml 01721-sbml-l3v2.xml",
+    "sbml 01722-sbml-l3v1.xml",
+    "sbml 01722-sbml-l3v2.xml",
+    "sbml 01723-sbml-l3v1.xml",
+    "sbml 01723-sbml-l3v2.xml",
+    "sbml 01724-sbml-l3v1.xml",
+    "sbml 01724-sbml-l3v2.xml",
+    "sbml 01725-sbml-l3v1.xml",
+    "sbml 01725-sbml-l3v2.xml",
+    "sbml 01726-sbml-l3v1.xml",
+    "sbml 01726-sbml-l3v2.xml",
+    "sbml 01727-sbml-l3v1.xml",
+    "sbml 01727-sbml-l3v2.xml",
+    "sbml 01728-sbml-l3v1.xml",
+    "sbml 01728-sbml-l3v2.xml",
+    "sbml 01729-sbml-l3v1.xml",
+    "sbml 01729-sbml-l3v2.xml",
+    "sbml 01730-sbml-l3v1.xml",
+    "sbml 01730-sbml-l3v2.xml",
+    "sbml 01731-sbml-l3v1.xml",
+    "sbml 01731-sbml-l3v2.xml",
+    "sbml 01732-sbml-l3v1.xml",
+    "sbml 01732-sbml-l3v2.xml",
+    "sbml 01733-sbml-l3v1.xml",
+    "sbml 01733-sbml-l3v2.xml",
+    "sbml 01734-sbml-l3v1.xml",
+    "sbml 01734-sbml-l3v2.xml",
+    "sbml 01735-sbml-l3v1.xml",
+    "sbml 01735-sbml-l3v2.xml",
+    "sbml 01736-sbml-l3v1.xml",
+    "sbml 01736-sbml-l3v2.xml",
+    "sbml 01737-sbml-l3v1.xml",
+    "sbml 01737-sbml-l3v2.xml",
+    "sbml 01738-sbml-l3v1.xml",
+    "sbml 01738-sbml-l3v2.xml",
+    "sbml 01739-sbml-l3v1.xml",
+    "sbml 01739-sbml-l3v2.xml",
+    "sbml 01740-sbml-l3v1.xml",
+    "sbml 01740-sbml-l3v2.xml",
+    "sbml 01741-sbml-l3v1.xml",
+    "sbml 01741-sbml-l3v2.xml",
+    "sbml 01742-sbml-l3v1.xml",
+    "sbml 01742-sbml-l3v2.xml",
+    "sbml 01744-sbml-l3v1.xml",
+    "sbml 01744-sbml-l3v2.xml",
+    "sbml 01746-sbml-l3v1.xml",
+    "sbml 01746-sbml-l3v2.xml",
+    "sbml 01748-sbml-l3v1.xml",
+    "sbml 01748-sbml-l3v2.xml",
+    "sbml 01750-sbml-l3v1.xml",
+    "sbml 01753-sbml-l3v1.xml",
+    "sbml 01762-sbml-l3v1.xml",
+    "sbml 01762-sbml-l3v2.xml",
+    "sbml 01763-sbml-l3v1.xml",
+    "sbml 01763-sbml-l3v2.xml",
+    "sbml 01764-sbml-l3v1.xml",
+    "sbml 01765-sbml-l3v1.xml",
+    "sbml 01766-sbml-l3v1.xml",
+    "sbml 01766-sbml-l3v2.xml",
+    "sbml 01767-sbml-l3v1.xml",
+    "sbml 01767-sbml-l3v2.xml",
+    "sbml 01768-sbml-l3v1.xml",
+    "sbml 01768-sbml-l3v2.xml",
+    "sbml 01769-sbml-l3v1.xml",
+    "sbml 01769-sbml-l3v2.xml",
+    "sbml 01770-sbml-l3v1.xml",
+    "sbml 01770-sbml-l3v2.xml",
+    "sbml 01771-sbml-l3v1.xml",
+    "sbml 01771-sbml-l3v2.xml",
+    "sbml 01772-sbml-l3v1.xml",
+    "sbml 01772-sbml-l3v2.xml",
+    "sbml 01773-sbml-l3v1.xml",
+    "sbml 01773-sbml-l3v2.xml",
+    "sbml 01774-sbml-l3v1.xml",
+    "sbml 01774-sbml-l3v2.xml",
+    "sbml 01775-sbml-l3v1.xml",
+    "sbml 01775-sbml-l3v2.xml",
+    "sbml 01776-sbml-l3v1.xml",
+    "sbml 01776-sbml-l3v2.xml",
+    "sbml 01777-sbml-l3v1.xml",
+    "sbml 01777-sbml-l3v2.xml",
+    "sbml 01778-sbml-l3v1.xml",
+    "sbml 01778-sbml-l3v2.xml",
+    "sbml 01779-sbml-l3v1.xml",
+    "sbml 01779-sbml-l3v2.xml",
+    "sbml 01780-sbml-l3v1.xml",
+    "sbml 01780-sbml-l3v2.xml",
+    "sbml 01822-sbml-l3v2.xml",
+    "sbml 01823-sbml-l3v2.xml",
+    "sbml model.xml"
    ],
-   "refused_both_with_another_message": 244,
+   "refused_both_with_another_message": 11,
    "refused_both_message_changes": {
-    "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state] -> ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]": 64,
-    "ERR[unsupported by phoskintime-core-model/1: event delay] -> ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]": 16,
-    "ERR[unsupported by phoskintime-core-model/1: event delay] -> ERR[unsupported by phoskintime-core-model/1: compartment of changing size]": 10,
-    "ERR[unsupported by phoskintime-core-model/1: event delay] -> ERR[unsupported by phoskintime-core-model/1: rateOf()]": 10,
-    "ERR[unsupported by phoskintime-core-model/1: event delay] -> ERR[unsupported by phoskintime-core-model/1: species conversionFactor]": 10,
-    "ERR[unsupported by phoskintime-core-model/1: event delay] -> ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]": 8,
-    "ERR[unsupported by phoskintime-core-model/1: delay()] -> ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]": 8,
-    "ERR[initial assignment k0: unknown symbol 'S1_stoich'] -> ERR[unsupported by phoskintime-core-model/1: species reference id in math]": 7,
-    "ERR[unsupported by phoskintime-core-model/1: event delay] -> ERR[unsupported by phoskintime-core-model/1: value not set and no initial assignment]": 6,
-    "ERR[initial assignment to 'A1_sr', which is no constant, discrete or state] -> ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]": 6,
-    "ERR[unsupported by phoskintime-core-model/1: event delay] -> ERR[unsupported by phoskintime-core-model/1: csymbol avogadro]": 6,
-    "ERR[initial assignment p1: unknown symbol 'J0'] -> ERR[unsupported by phoskintime-core-model/1: reaction id in math]": 5,
-    "ERR[event _E0: unknown symbol 'J0'] -> ERR[unsupported by phoskintime-core-model/1: reaction id in math]": 5,
-    "ERR[initial assignment to 'Xref', which is no constant, discrete or state] -> ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]": 4,
-    "ERR[assignment p1: unknown symbol 'J0'] -> ERR[unsupported by phoskintime-core-model/1: reaction id in math]": 4,
-    "ERR[unsupported by phoskintime-core-model/1: event priority] -> ERR[unsupported by phoskintime-core-model/1: rateOf()]": 4,
-    "ERR[unsupported by phoskintime-core-model/1: delay()] -> ERR[unsupported by phoskintime-core-model/1: species reference id in math]": 4,
-    "ERR[initial assignment to 'A_sr1', which is no constant, discrete or state] -> ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]": 4,
-    "ERR[unsupported by phoskintime-core-model/1: event priority] -> ERR[unsupported by phoskintime-core-model/1: compartment of changing size]": 4,
-    "ERR[unsupported by phoskintime-core-model/1: event priority] -> ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]": 4,
-    "ERR[unsupported by phoskintime-core-model/1: event delay] -> ERR[unsupported by phoskintime-core-model/1: missing math]": 4,
-    "ERR[event E0: unknown symbol 'S1_stoich'] -> ERR[unsupported by phoskintime-core-model/1: species reference id in math]": 4,
-    "ERR[rate rule p1: unknown symbol 'J0'] -> ERR[unsupported by phoskintime-core-model/1: reaction id in math]": 3,
-    "ERR[unsupported by phoskintime-core-model/1: event delay] -> ERR[unsupported by phoskintime-core-model/1: reaction id in math]": 3,
-    "ERR[reaction J0: unknown symbol 'S1_stoich'] -> ERR[unsupported by phoskintime-core-model/1: species reference id in math]": 3,
-    "ERR[assignment k0: unknown symbol 'S1_stoich'] -> ERR[unsupported by phoskintime-core-model/1: species reference id in math]": 3,
-    "ERR[rate rule k0: unknown symbol 'S1_stoich'] -> ERR[unsupported by phoskintime-core-model/1: species reference id in math]": 3,
-    "ERR[assignment Z: unknown symbol 'Xref'] -> ERR[unsupported by phoskintime-core-model/1: species reference id in math]": 2,
-    "ERR[unsupported by phoskintime-core-model/1: event priority] -> ERR[unsupported by phoskintime-core-model/1: reaction id in math]": 2,
-    "ERR[reaction J1: unknown symbol 'J0'] -> ERR[unsupported by phoskintime-core-model/1: reaction id in math]": 2,
-    "ERR[unsupported by phoskintime-core-model/1: delay()] -> ERR[unsupported by phoskintime-core-model/1: species conversionFactor]": 2,
-    "ERR[unsupported by phoskintime-core-model/1: delay()] -> ERR[unsupported by phoskintime-core-model/1: compartment of changing size]": 2,
-    "ERR[unsupported by phoskintime-core-model/1: event delay] -> ERR[unsupported by phoskintime-core-model/1: MathML element 'arccos']": 2,
-    "ERR[unsupported by phoskintime-core-model/1: event priority] -> ERR[unsupported by phoskintime-core-model/1: MathML element 'arccos']": 2,
-    "ERR[unsupported by phoskintime-core-model/1: delay()] -> ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]": 2,
-    "ERR[unsupported by phoskintime-core-model/1: event priority] -> ERR[unsupported by phoskintime-core-model/1: csymbol avogadro]": 2,
-    "ERR[unsupported by phoskintime-core-model/1: event priority] -> ERR[unsupported by phoskintime-core-model/1: species conversionFactor]": 2,
-    "ERR[initial assignment to 'S1_stoich', which is no constant, discrete or state] -> ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]": 2,
-    "ERR[unsupported by phoskintime-core-model/1: event delay] -> ERR[unsupported by phoskintime-core-model/1: species reference id in math]": 2,
-    "ERR[unsupported by phoskintime-core-model/1: event priority] -> ERR[unsupported by phoskintime-core-model/1: species reference id in math]": 2,
-    "ERR[reaction J2: unknown symbol 'S1_stoich'] -> ERR[unsupported by phoskintime-core-model/1: species reference id in math]": 2,
-    "ERR[unsupported by phoskintime-core-model/1: event delay] -> ERR[unsupported by phoskintime-core-model/1: fast reaction]": 1,
-    "ERR[event E0: unknown symbol 'J0'] -> ERR[unsupported by phoskintime-core-model/1: reaction id in math]": 1,
-    "ERR[unsupported by phoskintime-core-model/1: delay()] -> ERR[unsupported by phoskintime-core-model/1: fast reaction]": 1,
-    "ERR[unsupported by phoskintime-core-model/1: event priority] -> ERR[unsupported by phoskintime-core-model/1: missing math]": 1
+    "ERR[unsupported by phoskintime-core-model/1: rateOf()] -> ERR[unsupported by phoskintime-core-model/1: delay() of a rateOf()]": 3,
+    "ERR[unsupported by phoskintime-core-model/1: model conversionFactor] -> ERR[unsupported by phoskintime-core-model/1: delay() of a rateOf()]": 2,
+    "ERR[unsupported by phoskintime-core-model/1: model conversionFactor] -> ERR[unsupported by phoskintime-core-model/1: fast reaction]": 2,
+    "ERR[unsupported by phoskintime-core-model/1: species conversionFactor] -> ERR[unsupported by phoskintime-core-model/1: fast reaction]": 1,
+    "ERR[unsupported by phoskintime-core-model/1: algebraic rule] -> ERR[unsupported by phoskintime-core-model/1: fast reaction]": 1,
+    "ERR[unsupported by phoskintime-core-model/1: missing math] -> ERR[unsupported by phoskintime-core-model/1: reaction without kinetic law]": 1,
+    "ERR[sha256:a254910c64fe6ca7a6523fe2a90b758f771bba646e1d9cafdf11431213ca13cd] -> ERR[sha256:9027d1ad1f41e7efba21cfaef074dc5dca204fd9d7874e60941ea1ee90afcc00]": 1
    },
    "refused_both_files": {
-    "sbml 00419-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: value not set and no initial assignment]"
+    "petab Armistead_CellDeathDis2024/v1": [
+     "ERR[sha256:a254910c64fe6ca7a6523fe2a90b758f771bba646e1d9cafdf11431213ca13cd]",
+     "ERR[sha256:9027d1ad1f41e7efba21cfaef074dc5dca204fd9d7874e60941ea1ee90afcc00]"
     ],
-    "sbml 00419-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: value not set and no initial assignment]"
+    "sbml 01400-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: rateOf()]",
+     "ERR[unsupported by phoskintime-core-model/1: delay() of a rateOf()]"
     ],
-    "sbml 00422-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: value not set and no initial assignment]"
+    "sbml 01401-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: rateOf()]",
+     "ERR[unsupported by phoskintime-core-model/1: delay() of a rateOf()]"
     ],
-    "sbml 00422-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: value not set and no initial assignment]"
+    "sbml 01403-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: model conversionFactor]",
+     "ERR[unsupported by phoskintime-core-model/1: delay() of a rateOf()]"
     ],
-    "sbml 00425-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: value not set and no initial assignment]"
+    "sbml 01406-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: rateOf()]",
+     "ERR[unsupported by phoskintime-core-model/1: delay() of a rateOf()]"
     ],
-    "sbml 00425-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: value not set and no initial assignment]"
+    "sbml 01409-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: model conversionFactor]",
+     "ERR[unsupported by phoskintime-core-model/1: delay() of a rateOf()]"
     ],
-    "sbml 00969-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'Xref', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 00969-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'Xref', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 00974-sbml-l3v1.xml": [
-     "ERR[assignment Z: unknown symbol 'Xref']",
-     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
-    ],
-    "sbml 00974-sbml-l3v2.xml": [
-     "ERR[assignment Z: unknown symbol 'Xref']",
-     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
-    ],
-    "sbml 00988-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
+    "sbml 01544-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: model conversionFactor]",
      "ERR[unsupported by phoskintime-core-model/1: fast reaction]"
     ],
-    "sbml 01064-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01064-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01065-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01065-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01066-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01066-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01067-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01067-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01068-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01068-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01069-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01069-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01070-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01070-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01071-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01071-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01072-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01072-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01073-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01073-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01074-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01074-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01075-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01075-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01076-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01076-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01077-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01077-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01078-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01078-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01079-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01079-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01080-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01080-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01081-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01081-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01082-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01082-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01087-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01087-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01088-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01088-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01089-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01089-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01090-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01090-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01091-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01091-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01092-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01092-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01093-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01093-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01094-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01094-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01095-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01095-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01096-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01096-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01097-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01097-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01098-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01098-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01099-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01099-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01100-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01100-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01101-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01101-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01102-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'Xref', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01102-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'Xref', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01110-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01110-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01111-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01111-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'generatedId_0', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01120-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: compartment of changing size]"
-    ],
-    "sbml 01120-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: compartment of changing size]"
-    ],
-    "sbml 01224-sbml-l3v1.xml": [
-     "ERR[initial assignment p1: unknown symbol 'J0']",
-     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
-    ],
-    "sbml 01224-sbml-l3v2.xml": [
-     "ERR[initial assignment p1: unknown symbol 'J0']",
-     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
-    ],
-    "sbml 01225-sbml-l3v1.xml": [
-     "ERR[assignment p1: unknown symbol 'J0']",
-     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
-    ],
-    "sbml 01225-sbml-l3v2.xml": [
-     "ERR[assignment p1: unknown symbol 'J0']",
-     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
-    ],
-    "sbml 01226-sbml-l3v1.xml": [
-     "ERR[rate rule p1: unknown symbol 'J0']",
-     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
-    ],
-    "sbml 01226-sbml-l3v2.xml": [
-     "ERR[rate rule p1: unknown symbol 'J0']",
-     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
-    ],
-    "sbml 01227-sbml-l3v1.xml": [
-     "ERR[event _E0: unknown symbol 'J0']",
-     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
-    ],
-    "sbml 01227-sbml-l3v2.xml": [
-     "ERR[event _E0: unknown symbol 'J0']",
-     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
-    ],
-    "sbml 01228-sbml-l3v1.xml": [
-     "ERR[event _E0: unknown symbol 'J0']",
-     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
-    ],
-    "sbml 01228-sbml-l3v2.xml": [
-     "ERR[event _E0: unknown symbol 'J0']",
-     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
-    ],
-    "sbml 01229-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event priority]",
-     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
-    ],
-    "sbml 01229-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event priority]",
-     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
-    ],
-    "sbml 01230-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
-    ],
-    "sbml 01230-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
-    ],
-    "sbml 01231-sbml-l3v1.xml": [
-     "ERR[reaction J1: unknown symbol 'J0']",
-     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
-    ],
-    "sbml 01231-sbml-l3v2.xml": [
-     "ERR[reaction J1: unknown symbol 'J0']",
-     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
-    ],
-    "sbml 01233-sbml-l3v1.xml": [
-     "ERR[initial assignment p1: unknown symbol 'J0']",
-     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
-    ],
-    "sbml 01233-sbml-l3v2.xml": [
-     "ERR[initial assignment p1: unknown symbol 'J0']",
-     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
-    ],
-    "sbml 01262-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event priority]",
-     "ERR[unsupported by phoskintime-core-model/1: rateOf()]"
-    ],
-    "sbml 01263-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: rateOf()]"
-    ],
-    "sbml 01267-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event priority]",
-     "ERR[unsupported by phoskintime-core-model/1: rateOf()]"
-    ],
-    "sbml 01268-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: rateOf()]"
-    ],
-    "sbml 01269-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: rateOf()]"
-    ],
-    "sbml 01270-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: rateOf()]"
-    ],
-    "sbml 01294-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event priority]",
-     "ERR[unsupported by phoskintime-core-model/1: rateOf()]"
-    ],
-    "sbml 01295-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: rateOf()]"
-    ],
-    "sbml 01298-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event priority]",
-     "ERR[unsupported by phoskintime-core-model/1: rateOf()]"
-    ],
-    "sbml 01299-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: rateOf()]"
-    ],
-    "sbml 01300-sbml-l3v2.xml": [
-     "ERR[initial assignment p1: unknown symbol 'J0']",
-     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
-    ],
-    "sbml 01301-sbml-l3v2.xml": [
-     "ERR[assignment p1: unknown symbol 'J0']",
-     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
-    ],
-    "sbml 01302-sbml-l3v2.xml": [
-     "ERR[rate rule p1: unknown symbol 'J0']",
-     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
-    ],
-    "sbml 01303-sbml-l3v2.xml": [
-     "ERR[event _E0: unknown symbol 'J0']",
-     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
-    ],
-    "sbml 01304-sbml-l3v2.xml": [
-     "ERR[event E0: unknown symbol 'J0']",
-     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
-    ],
-    "sbml 01305-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
-    ],
-    "sbml 01306-sbml-l3v2.xml": [
-     "ERR[assignment p1: unknown symbol 'J0']",
-     "ERR[unsupported by phoskintime-core-model/1: reaction id in math]"
-    ],
-    "sbml 01407-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: delay()]",
-     "ERR[unsupported by phoskintime-core-model/1: species conversionFactor]"
-    ],
-    "sbml 01407-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: delay()]",
-     "ERR[unsupported by phoskintime-core-model/1: species conversionFactor]"
-    ],
-    "sbml 01417-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: delay()]",
-     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
-    ],
-    "sbml 01417-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: delay()]",
-     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
-    ],
-    "sbml 01418-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: delay()]",
-     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
-    ],
-    "sbml 01418-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: delay()]",
-     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
-    ],
-    "sbml 01419-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: delay()]",
-     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
-    ],
-    "sbml 01419-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: delay()]",
-     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
-    ],
-    "sbml 01434-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'A1_sr', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01434-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'A1_sr', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01436-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'A1_sr', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01436-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'A1_sr', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01438-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'A1_sr', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01438-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'A1_sr', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01440-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'A_sr1', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01440-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'A_sr1', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01442-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'A_sr1', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01442-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'A_sr1', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01454-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: delay()]",
-     "ERR[unsupported by phoskintime-core-model/1: compartment of changing size]"
-    ],
-    "sbml 01454-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: delay()]",
-     "ERR[unsupported by phoskintime-core-model/1: compartment of changing size]"
-    ],
-    "sbml 01480-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: delay()]",
-     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
-    ],
-    "sbml 01480-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: delay()]",
-     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
-    ],
-    "sbml 01507-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: compartment of changing size]"
-    ],
-    "sbml 01507-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: compartment of changing size]"
-    ],
-    "sbml 01508-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: compartment of changing size]"
-    ],
-    "sbml 01508-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: compartment of changing size]"
-    ],
-    "sbml 01509-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: compartment of changing size]"
-    ],
-    "sbml 01509-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: compartment of changing size]"
-    ],
-    "sbml 01511-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: compartment of changing size]"
-    ],
-    "sbml 01511-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: compartment of changing size]"
-    ],
-    "sbml 01512-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event priority]",
-     "ERR[unsupported by phoskintime-core-model/1: compartment of changing size]"
-    ],
-    "sbml 01512-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event priority]",
-     "ERR[unsupported by phoskintime-core-model/1: compartment of changing size]"
-    ],
-    "sbml 01525-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: rateOf()]"
-    ],
-    "sbml 01526-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: rateOf()]"
-    ],
-    "sbml 01528-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: rateOf()]"
-    ],
-    "sbml 01529-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: rateOf()]"
-    ],
-    "sbml 01532-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: MathML element 'arccos']"
-    ],
-    "sbml 01532-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: MathML element 'arccos']"
-    ],
-    "sbml 01533-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event priority]",
-     "ERR[unsupported by phoskintime-core-model/1: MathML element 'arccos']"
-    ],
-    "sbml 01533-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event priority]",
-     "ERR[unsupported by phoskintime-core-model/1: MathML element 'arccos']"
-    ],
-    "sbml 01534-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: delay()]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01534-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: delay()]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01535-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: delay()]",
-     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
-    ],
-    "sbml 01535-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: delay()]",
-     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
-    ],
-    "sbml 01536-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: delay()]",
-     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
-    ],
-    "sbml 01536-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: delay()]",
-     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
-    ],
-    "sbml 01539-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: delay()]",
+    "sbml 01545-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: species conversionFactor]",
      "ERR[unsupported by phoskintime-core-model/1: fast reaction]"
     ],
-    "sbml 01580-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
-    ],
-    "sbml 01580-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
-    ],
-    "sbml 01582-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
-    ],
-    "sbml 01582-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
-    ],
-    "sbml 01583-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event priority]",
-     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
-    ],
-    "sbml 01583-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event priority]",
-     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
-    ],
-    "sbml 01584-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
-    ],
-    "sbml 01584-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
-    ],
-    "sbml 01586-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
-    ],
-    "sbml 01586-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
-    ],
-    "sbml 01600-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: missing math]"
-    ],
-    "sbml 01601-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: missing math]"
-    ],
-    "sbml 01602-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: missing math]"
-    ],
-    "sbml 01603-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: missing math]"
-    ],
-    "sbml 01605-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event priority]",
-     "ERR[unsupported by phoskintime-core-model/1: missing math]"
-    ],
-    "sbml 01626-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event priority]",
-     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
-    ],
-    "sbml 01626-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event priority]",
-     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
-    ],
-    "sbml 01627-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event priority]",
-     "ERR[unsupported by phoskintime-core-model/1: compartment of changing size]"
-    ],
-    "sbml 01627-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event priority]",
-     "ERR[unsupported by phoskintime-core-model/1: compartment of changing size]"
-    ],
-    "sbml 01654-sbml-l3v1.xml": [
-     "ERR[initial assignment k0: unknown symbol 'S1_stoich']",
-     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
-    ],
-    "sbml 01654-sbml-l3v2.xml": [
-     "ERR[initial assignment k0: unknown symbol 'S1_stoich']",
-     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
-    ],
-    "sbml 01655-sbml-l3v1.xml": [
-     "ERR[initial assignment k0: unknown symbol 'S1_stoich']",
-     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
-    ],
-    "sbml 01655-sbml-l3v2.xml": [
-     "ERR[initial assignment k0: unknown symbol 'S1_stoich']",
-     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
-    ],
-    "sbml 01656-sbml-l3v1.xml": [
-     "ERR[initial assignment k0: unknown symbol 'S1_stoich']",
-     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
-    ],
-    "sbml 01659-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: csymbol avogadro]"
-    ],
-    "sbml 01659-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: csymbol avogadro]"
-    ],
-    "sbml 01660-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: csymbol avogadro]"
-    ],
-    "sbml 01660-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: csymbol avogadro]"
-    ],
-    "sbml 01661-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: csymbol avogadro]"
-    ],
-    "sbml 01661-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: csymbol avogadro]"
-    ],
-    "sbml 01662-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event priority]",
-     "ERR[unsupported by phoskintime-core-model/1: csymbol avogadro]"
-    ],
-    "sbml 01662-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event priority]",
-     "ERR[unsupported by phoskintime-core-model/1: csymbol avogadro]"
-    ],
-    "sbml 01673-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: species conversionFactor]"
-    ],
-    "sbml 01673-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: species conversionFactor]"
-    ],
-    "sbml 01676-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: species conversionFactor]"
-    ],
-    "sbml 01676-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: species conversionFactor]"
-    ],
-    "sbml 01679-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: species conversionFactor]"
-    ],
-    "sbml 01679-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: species conversionFactor]"
-    ],
-    "sbml 01682-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event priority]",
-     "ERR[unsupported by phoskintime-core-model/1: species conversionFactor]"
-    ],
-    "sbml 01682-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event priority]",
-     "ERR[unsupported by phoskintime-core-model/1: species conversionFactor]"
-    ],
-    "sbml 01688-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: species conversionFactor]"
-    ],
-    "sbml 01688-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: species conversionFactor]"
-    ],
-    "sbml 01691-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: species conversionFactor]"
-    ],
-    "sbml 01691-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: species conversionFactor]"
-    ],
-    "sbml 01717-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
-    ],
-    "sbml 01717-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
-    ],
-    "sbml 01718-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
-    ],
-    "sbml 01718-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
-    ],
-    "sbml 01720-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
-    ],
-    "sbml 01720-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
-    ],
-    "sbml 01721-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
-    ],
-    "sbml 01721-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: variable stoichiometry]"
-    ],
-    "sbml 01746-sbml-l3v1.xml": [
-     "ERR[initial assignment to 'S1_stoich', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01746-sbml-l3v2.xml": [
-     "ERR[initial assignment to 'S1_stoich', which is no constant, discrete or state]",
-     "ERR[unsupported by phoskintime-core-model/1: initial assignment to a species reference]"
-    ],
-    "sbml 01753-sbml-l3v1.xml": [
-     "ERR[reaction J0: unknown symbol 'S1_stoich']",
-     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
-    ],
-    "sbml 01764-sbml-l3v1.xml": [
-     "ERR[assignment k0: unknown symbol 'S1_stoich']",
-     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
-    ],
-    "sbml 01765-sbml-l3v1.xml": [
-     "ERR[rate rule k0: unknown symbol 'S1_stoich']",
-     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
-    ],
-    "sbml 01766-sbml-l3v1.xml": [
-     "ERR[initial assignment k0: unknown symbol 'S1_stoich']",
-     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
-    ],
-    "sbml 01766-sbml-l3v2.xml": [
-     "ERR[initial assignment k0: unknown symbol 'S1_stoich']",
-     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
-    ],
-    "sbml 01767-sbml-l3v1.xml": [
-     "ERR[assignment k0: unknown symbol 'S1_stoich']",
-     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
-    ],
-    "sbml 01767-sbml-l3v2.xml": [
-     "ERR[assignment k0: unknown symbol 'S1_stoich']",
-     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
-    ],
-    "sbml 01768-sbml-l3v1.xml": [
-     "ERR[rate rule k0: unknown symbol 'S1_stoich']",
-     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
-    ],
-    "sbml 01768-sbml-l3v2.xml": [
-     "ERR[rate rule k0: unknown symbol 'S1_stoich']",
-     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
-    ],
-    "sbml 01769-sbml-l3v1.xml": [
-     "ERR[event E0: unknown symbol 'S1_stoich']",
-     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
-    ],
-    "sbml 01769-sbml-l3v2.xml": [
-     "ERR[event E0: unknown symbol 'S1_stoich']",
-     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
-    ],
-    "sbml 01770-sbml-l3v1.xml": [
-     "ERR[event E0: unknown symbol 'S1_stoich']",
-     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
-    ],
-    "sbml 01770-sbml-l3v2.xml": [
-     "ERR[event E0: unknown symbol 'S1_stoich']",
-     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
-    ],
-    "sbml 01771-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
-    ],
-    "sbml 01771-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event delay]",
-     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
-    ],
-    "sbml 01772-sbml-l3v1.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event priority]",
-     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
-    ],
-    "sbml 01772-sbml-l3v2.xml": [
-     "ERR[unsupported by phoskintime-core-model/1: event priority]",
-     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
-    ],
-    "sbml 01773-sbml-l3v1.xml": [
-     "ERR[reaction J0: unknown symbol 'S1_stoich']",
-     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
-    ],
-    "sbml 01773-sbml-l3v2.xml": [
-     "ERR[reaction J0: unknown symbol 'S1_stoich']",
-     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
-    ],
-    "sbml 01774-sbml-l3v1.xml": [
-     "ERR[reaction J2: unknown symbol 'S1_stoich']",
-     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
-    ],
-    "sbml 01774-sbml-l3v2.xml": [
-     "ERR[reaction J2: unknown symbol 'S1_stoich']",
-     "ERR[unsupported by phoskintime-core-model/1: species reference id in math]"
+    "sbml 01546-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: model conversionFactor]",
+     "ERR[unsupported by phoskintime-core-model/1: fast reaction]"
+    ],
+    "sbml 01567-sbml-l3v1.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: algebraic rule]",
+     "ERR[unsupported by phoskintime-core-model/1: fast reaction]"
+    ],
+    "sbml 01630-sbml-l3v2.xml": [
+     "ERR[unsupported by phoskintime-core-model/1: missing math]",
+     "ERR[unsupported by phoskintime-core-model/1: reaction without kinetic law]"
     ]
    },
-   "refused_before_and_after": 1328,
-   "new_baseline": "gates/sbml_reader_e.baseline (this run's output)"
+   "refused_before_and_after": 113
   },
   "level": 3,
   "files": 3305,
   "cases": 1738,
-  "files_read": 1982,
-  "cases_read": 1004,
+  "files_read": 3196,
+  "cases_read": 1663,
   "files_not_writable": [],
   "refused_files_by_feature": {
-   "required SBML package 'comp'": 248,
-   "algebraic rule": 197,
-   "compartment of changing size": 118,
-   "model conversionFactor": 102,
-   "initial assignment to a species reference": 90,
-   "variable stoichiometry": 84,
-   "value not set and no initial assignment": 74,
-   "reaction without kinetic law": 64,
-   "rateOf()": 54,
-   "species conversionFactor": 45,
-   "compartment size set by an assignment rule": 36,
-   "csymbol avogadro": 34,
-   "species reference id in math": 32,
-   "MathML element 'arccos'": 30,
-   "fast reaction": 29,
-   "reaction id in math": 25,
-   "missing math": 21,
-   "MathML element 'factorial'": 12,
-   "operator 'xor' with 0 argument(s)": 8,
+   "reaction without kinetic law": 65,
+   "fast reaction": 33,
+   "delay() of a rateOf()": 5,
    "invalid: _ is reserved": 4,
-   "MathML element 'quotient'": 3,
-   "MathML element 'rem'": 3,
-   "MathML element 'implies'": 3,
-   "MathML element 'arccoth'": 2,
-   "event without trigger": 2,
-   "MathML element 'sec'": 2,
-   "function definition 'foo' without lambda": 1
+   "value not set and no initial assignment": 2
   },
   "by_version": {
    "l3v1": {
     "files": 1613,
-    "read": 985,
+    "read": 1546,
     "refused_by_feature": {
-     "required SBML package 'comp'": 123,
-     "algebraic rule": 97,
-     "compartment of changing size": 59,
-     "model conversionFactor": 50,
-     "initial assignment to a species reference": 45,
-     "variable stoichiometry": 43,
-     "value not set and no initial assignment": 37,
+     "fast reaction": 33,
      "reaction without kinetic law": 31,
-     "fast reaction": 29,
-     "species conversionFactor": 23,
-     "compartment size set by an assignment rule": 18,
-     "species reference id in math": 18,
-     "csymbol avogadro": 17,
-     "MathML element 'arccos'": 15,
-     "reaction id in math": 9,
-     "MathML element 'factorial'": 6,
-     "operator 'xor' with 0 argument(s)": 4,
      "invalid: _ is reserved": 2,
-     "MathML element 'arccoth'": 1,
-     "MathML element 'sec'": 1
+     "value not set and no initial assignment": 1
     }
    },
    "l3v2": {
     "files": 1692,
-    "read": 997,
+    "read": 1650,
     "refused_by_feature": {
-     "required SBML package 'comp'": 125,
-     "algebraic rule": 100,
-     "compartment of changing size": 59,
-     "rateOf()": 54,
-     "model conversionFactor": 52,
-     "initial assignment to a species reference": 45,
-     "variable stoichiometry": 41,
-     "value not set and no initial assignment": 37,
-     "reaction without kinetic law": 33,
-     "species conversionFactor": 22,
-     "missing math": 21,
-     "compartment size set by an assignment rule": 18,
-     "csymbol avogadro": 17,
-     "reaction id in math": 16,
-     "MathML element 'arccos'": 15,
-     "species reference id in math": 14,
-     "MathML element 'factorial'": 6,
-     "operator 'xor' with 0 argument(s)": 4,
-     "MathML element 'quotient'": 3,
-     "MathML element 'rem'": 3,
-     "MathML element 'implies'": 3,
-     "event without trigger": 2,
+     "reaction without kinetic law": 34,
+     "delay() of a rateOf()": 5,
      "invalid: _ is reserved": 2,
-     "MathML element 'arccoth'": 1,
-     "function definition 'foo' without lambda": 1,
-     "MathML element 'sec'": 1
+     "value not set and no initial assignment": 1
     }
    }
   },
   "N": {
    "files": 3305,
-   "read": 1982,
+   "read": 3196,
    "not_writable": 0,
-   "compared": 1982,
+   "compared": 3196,
    "not_run_by_reason": {
-    "core engine refuses the model: unsupported: event trigger with an equality or inequality (eq, neq), which a run cannot locate (_E0)": 2
+    "core engine refuses the model: unsupported: a delay() inside the value of a delay() (delay)": 2
    },
    "results": {
-    "pass": 1920,
-    "suite_pass": 60,
-    "not_run": 2
+    "pass": 3073,
+    "fail": 34,
+    "suite_pass": 85,
+    "not_run": 2,
+    "suite_fail": 2
    },
-   "worst_fraction_of_limit": 0.0006366933007673784,
-   "worst_at": "00684 l3v2"
+   "worst_fraction_of_limit": 0.0011301513081827595,
+   "worst_at": "01148 l3v2"
   },
   "across_versions": {
-   "pairs_compared": 10216,
-   "identical": 9625,
-   "differ": 452,
-   "equal_up_to_order": 139,
+   "pairs_compared": 13013,
+   "identical": 12348,
+   "differ": 498,
+   "equal_up_to_order": 167,
    "differ_by_cause": {
-    "number_literals": 199,
-    "operator_nesting": 127,
+    "number_literals": 213,
+    "operator_nesting": 141,
+    "parameter_only_in_one_file": 54,
     "number_literals+operator_nesting": 50,
-    "parameter_only_in_one_file": 48,
-    "no_initial_assignments_at_this_level_the_file_states_values": 18,
+    "no_initial_assignments_at_this_level_the_file_states_values": 22,
+    "other": 8,
     "number_written_as_quotient": 6,
     "non_constant_that_nothing_changes+parameter_only_in_one_file": 2,
     "non_constant_that_nothing_changes": 2
    },
    "by_pair": {
     "l1v2~l3v1": {
-     "identical": 191,
-     "differ": 33
+     "identical": 233,
+     "differ": 42
     },
     "l1v2~l3v2": {
-     "identical": 188,
-     "differ": 33
+     "identical": 230,
+     "differ": 42
     },
     "l2v1~l3v1": {
-     "identical": 753,
-     "equal_up_to_order": 3,
+     "identical": 941,
+     "equal_up_to_order": 7,
      "differ": 5
     },
     "l2v1~l3v2": {
-     "identical": 751,
+     "identical": 943,
      "differ": 5
     },
     "l2v2~l3v1": {
-     "identical": 902,
-     "equal_up_to_order": 3,
+     "identical": 1116,
+     "equal_up_to_order": 7,
      "differ": 1
     },
     "l2v2~l3v2": {
-     "identical": 901
+     "identical": 1119
     },
     "l2v3~l3v1": {
-     "differ": 187,
-     "identical": 716,
-     "equal_up_to_order": 3
+     "differ": 201,
+     "identical": 916,
+     "equal_up_to_order": 7
     },
     "l2v3~l3v2": {
-     "differ": 185,
-     "identical": 716
+     "differ": 199,
+     "identical": 920
     },
     "l2v4~l3v1": {
-     "identical": 852,
-     "equal_up_to_order": 65,
+     "identical": 1065,
+     "equal_up_to_order": 73,
      "differ": 1
     },
     "l2v4~l3v2": {
-     "identical": 913
+     "identical": 1134
     },
     "l2v5~l3v1": {
-     "identical": 852,
-     "equal_up_to_order": 65,
+     "identical": 1065,
+     "equal_up_to_order": 73,
      "differ": 1
     },
     "l2v5~l3v2": {
-     "identical": 913
+     "identical": 1134
     },
     "l3v1~l3v2": {
-     "identical": 977,
+     "identical": 1532,
      "differ": 1
     }
    }
@@ -1637,7 +1428,7 @@
     "Armistead_CellDeathDis2024": {
      "sbml_level": "3",
      "imported": false,
-     "reason": "unsupported by phoskintime-core-model/1: required SBML package 'comp'"
+     "reason": "unsupported by phoskintime-core-model/1: condition _ sets the initial value of species _ _"
     },
     "Bachmann_MSB2011": {
      "sbml_level": "2",
@@ -1647,7 +1438,7 @@
     "Beer_MolBioSystems2014": {
      "sbml_level": "2",
      "imported": false,
-     "reason": "unsupported by phoskintime-core-model/1: MathML element 'apply' _"
+     "reason": "unsupported by phoskintime-core-model/1: MathML element 'apply' with 0 arguments _"
     },
     "Bertozzi_PNAS2020": {
      "sbml_level": "3",
@@ -1809,14 +1600,194 @@
  },
  "n_not_passed": [
   {
-   "file": "00966 l3v1",
-   "n": "not_run",
-   "n_error": "core engine refuses the model: unsupported: event trigger with an equality or inequality (eq, neq), which a run cannot locate (_E0)"
+   "file": "00028 l3v1",
+   "n": "fail",
+   "n_error": "core engine: solve failed in lane 0 at t = 0.2604166666666269: Newton failed at the smallest step"
   },
   {
-   "file": "00966 l3v2",
+   "file": "00028 l3v2",
+   "n": "fail",
+   "n_error": "core engine: solve failed in lane 0 at t = 0.2604166666666269: Newton failed at the smallest step"
+  },
+  {
+   "file": "00173 l3v1",
+   "n": "fail",
+   "n_error": "core engine: solve failed in lane 0 at t = 0.2604166666666269: Newton failed at the smallest step"
+  },
+  {
+   "file": "00173 l3v2",
+   "n": "fail",
+   "n_error": "core engine: solve failed in lane 0 at t = 0.2604166666666269: Newton failed at the smallest step"
+  },
+  {
+   "file": "00269 l3v1",
+   "n": "fail",
+   "n_error": "core engine: solve failed in lane 0 at t = 0.2604166666666269: Newton failed at the smallest step"
+  },
+  {
+   "file": "00269 l3v2",
+   "n": "fail",
+   "n_error": "core engine: solve failed in lane 0 at t = 0.2604166666666269: Newton failed at the smallest step"
+  },
+  {
+   "file": "00664 l3v1",
+   "n": "fail",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+  },
+  {
+   "file": "00664 l3v2",
+   "n": "fail",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+  },
+  {
+   "file": "00665 l3v1",
+   "n": "fail",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+  },
+  {
+   "file": "00665 l3v2",
+   "n": "fail",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+  },
+  {
+   "file": "00666 l3v1",
+   "n": "fail",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+  },
+  {
+   "file": "00666 l3v2",
+   "n": "fail",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+  },
+  {
+   "file": "00777 l3v1",
+   "n": "fail",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+  },
+  {
+   "file": "00777 l3v2",
+   "n": "fail",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+  },
+  {
+   "file": "00778 l3v1",
+   "n": "fail",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+  },
+  {
+   "file": "00778 l3v2",
+   "n": "fail",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+  },
+  {
+   "file": "00779 l3v1",
+   "n": "fail",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+  },
+  {
+   "file": "00779 l3v2",
+   "n": "fail",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+  },
+  {
+   "file": "00780 l3v1",
+   "n": "fail",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+  },
+  {
+   "file": "00780 l3v2",
+   "n": "fail",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+  },
+  {
+   "file": "00983 l3v1",
+   "n": "fail",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+  },
+  {
+   "file": "00983 l3v2",
+   "n": "fail",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+  },
+  {
+   "file": "01142 l3v1",
    "n": "not_run",
-   "n_error": "core engine refuses the model: unsupported: event trigger with an equality or inequality (eq, neq), which a run cannot locate (_E0)"
+   "n_error": "core engine refuses the model: unsupported: a delay() inside the value of a delay() (delay)"
+  },
+  {
+   "file": "01142 l3v2",
+   "n": "not_run",
+   "n_error": "core engine refuses the model: unsupported: a delay() inside the value of a delay() (delay)"
+  },
+  {
+   "file": "01174 l3v1",
+   "n": "fail",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+  },
+  {
+   "file": "01174 l3v2",
+   "n": "fail",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+  },
+  {
+   "file": "01480 l3v1",
+   "n": "suite_fail",
+   "n_error": "against the Test Suite results: 3.34 of the limit"
+  },
+  {
+   "file": "01480 l3v2",
+   "n": "suite_fail",
+   "n_error": "against the Test Suite results: 3.34 of the limit"
+  },
+  {
+   "file": "01575 l3v1",
+   "n": "fail",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+  },
+  {
+   "file": "01575 l3v2",
+   "n": "fail",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+  },
+  {
+   "file": "01576 l3v1",
+   "n": "fail",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+  },
+  {
+   "file": "01576 l3v2",
+   "n": "fail",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+  },
+  {
+   "file": "01577 l3v1",
+   "n": "fail",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+  },
+  {
+   "file": "01577 l3v2",
+   "n": "fail",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+  },
+  {
+   "file": "01579 l3v1",
+   "n": "fail",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+  },
+  {
+   "file": "01579 l3v2",
+   "n": "fail",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+  },
+  {
+   "file": "01589 l3v1",
+   "n": "fail",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+  },
+  {
+   "file": "01589 l3v2",
+   "n": "fail",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
   }
  ],
  "differ_across_versions": [
@@ -2044,6 +2015,17 @@
    ]
   },
   {
+   "case": "00097",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
    "case": "00107",
    "cause": "number_literals",
    "parts": [
@@ -2089,6 +2071,39 @@
   },
   {
    "case": "00138",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00142",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00143",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00144",
    "cause": "number_literals",
    "parts": [
     "states"
@@ -2353,6 +2368,17 @@
    ]
   },
   {
+   "case": "00173",
+   "cause": "operator_nesting",
+   "parts": [
+    "rate_rules"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
    "case": "00174",
    "cause": "parameter_only_in_one_file",
    "parts": [
@@ -2566,6 +2592,39 @@
    "cause": "number_literals",
    "parts": [
     "constants"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00238",
+   "cause": "number_literals",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00239",
+   "cause": "number_literals",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00262",
+   "cause": "number_literals",
+   "parts": [
+    "states"
    ],
    "pairs": [
     "l2v3~l3v1",
@@ -2968,6 +3027,127 @@
    "pairs": [
     "l2v3~l3v1",
     "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00539",
+   "cause": "other",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "00540",
+   "cause": "other",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "00547",
+   "cause": "other",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "00548",
+   "cause": "other",
+   "parts": [
+    "states"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "00573",
+   "cause": "operator_nesting",
+   "parts": [
+    "rate_rules"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00574",
+   "cause": "operator_nesting",
+   "parts": [
+    "rate_rules"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00574",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "00575",
+   "cause": "operator_nesting",
+   "parts": [
+    "rate_rules"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00575",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "00576",
+   "cause": "operator_nesting",
+   "parts": [
+    "rate_rules"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00576",
+   "cause": "parameter_only_in_one_file",
+   "parts": [
+    "constants"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
    ]
   },
   {
@@ -3869,6 +4049,17 @@
    ]
   },
   {
+   "case": "00844",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
    "case": "00845",
    "cause": "operator_nesting",
    "parts": [
@@ -3983,6 +4174,17 @@
    "cause": "number_literals",
    "parts": [
     "states"
+   ],
+   "pairs": [
+    "l2v3~l3v1",
+    "l2v3~l3v2"
+   ]
+  },
+  {
+   "case": "00876",
+   "cause": "operator_nesting",
+   "parts": [
+    "reactions"
    ],
    "pairs": [
     "l2v3~l3v1",
@@ -4155,6 +4357,31 @@
     "l2v4~l3v1",
     "l2v5~l3v1",
     "l3v1~l3v2"
+   ]
+  },
+  {
+   "case": "01117",
+   "cause": "no_initial_assignments_at_this_level_the_file_states_values",
+   "parts": [
+    "constants",
+    "initial_assignments",
+    "states"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
+   ]
+  },
+  {
+   "case": "01118",
+   "cause": "no_initial_assignments_at_this_level_the_file_states_values",
+   "parts": [
+    "constants",
+    "initial_assignments"
+   ],
+   "pairs": [
+    "l1v2~l3v1",
+    "l1v2~l3v2"
    ]
   },
   {
