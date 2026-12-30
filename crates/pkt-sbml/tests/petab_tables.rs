@@ -177,3 +177,14 @@ fn a_parameter_named_like_a_placeholder_of_no_observable_is_a_parameter() {
     let want = 0.5 * a * a + (2.0 * (2.0 * std::f64::consts::PI).sqrt()).ln();
     assert!((got - want).abs() < 1e-7, "{got} {want}");
 }
+
+#[test]
+fn a_pre_equilibration_condition_may_name_a_parameter() {
+    // dA/dt = k (u - A): pre-equilibrated at u = p, so A = p, then u = 0 and A(1) = p exp(-k)
+    let rate = "<apply><times/><ci>k</ci><apply><minus/><ci>u</ci><ci>A</ci></apply></apply>";
+    let d = problem("preeqpar", rate, "conditionId|u\npre|p\nc0|0\n", "parameterId|parameterScale|lowerBound|upperBound|nominalValue|estimate\nk|lin|0.01|10|3|1\np|log10|0.1|10|2|1\n");
+    std::fs::write(d.join("measurements.tsv"), "observableId\tsimulationConditionId\tpreequilibrationConditionId\ttime\tmeasurement\no\tc0\tpre\t1\t0\n").unwrap();
+    let (r, worst) = residuals(&d);
+    assert!((r[0] + 2.0 * (-3.0f64).exp()).abs() < 1e-7, "{}", r[0]);
+    assert!(worst < 1e-5, "{worst}");
+}
