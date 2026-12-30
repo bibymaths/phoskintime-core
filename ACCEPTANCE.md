@@ -1310,3 +1310,17 @@ No tolerance of any earlier section changes; the reader gates keep their rules (
 - **Reader gate N, models with algebraic rules** (read since issue #3, after the last L3 run): the core runs them
   with `bdf`, KenCarp5 refusing them by name; rule, tolerances and reference are unchanged. A comp document's ids
   are those of its flat form (libSBML's flattening), for the reference and the listed variables.
+
+## Reader L1: files libroadrunner cannot simulate (owner decision 44, 2026-12-30; written before measuring)
+
+- Applies only to a file the core reads on which libroadrunner fails (today 13 Level 1 Version 1 files of libSBML's
+  own validator tests). Every other file is judged as before; no tolerance changes.
+- Reference, in this order; the core is never a reference:
+  1. expected results shipped with the file (libSBML's test data has none for these; a Test Suite case's
+     `-results.csv`, at its tolerances);
+  2. else AMICI (BSD-3, `.ref-env-amici`, test-only), rtol = atol = 1e-12, on the same file, variables and output
+     times. It counts only if AMICI imports the file and its run reports success. Judged by G1's rule of the gate
+     (NaN agrees only with NaN);
+  3. else the file stays **not run** (`reference_failed`, both errors recorded).
+- The gate passes only if no file is `fail` and none is `reference_failed`; otherwise it is `fail` or `not run`.
+
