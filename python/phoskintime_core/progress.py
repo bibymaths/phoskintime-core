@@ -57,7 +57,9 @@ _DROPPED: dict[int, object] = {}
 
 
 def _now() -> float:
-    return time.monotonic()
+    # monotonic and high-resolution everywhere: time.monotonic() ticks every ~16 ms on Windows, so a fast activity
+    # showed no elapsed time and no eta there
+    return time.perf_counter()
 
 
 def _clean(value: Any) -> Any:
