@@ -617,7 +617,16 @@ pub fn from_sbml_at(text: &str, base: Option<&std::path::Path>) -> Result<Read, 
     let read_in_math: HashSet<&str> = m
         .descendants()
         .filter(|n| n.tag_name().name() == "ci")
-        .filter_map(|n| n.text().map(str::trim))
+        .filter_map(|n| {
+            let id = n.text()?.trim();
+            // a local parameter of the kinetic law around it hides the symbol of the same name
+            let hidden = n.ancestors().find(|a| a.tag_name().name() == "kineticLaw").is_some_and(|law| {
+                law.descendants().any(|p| {
+                    matches!(p.tag_name().name(), "localParameter" | "parameter") && p.attribute("id") == Some(id)
+                })
+            });
+            (!hidden).then_some(id)
+        })
         .collect();
     let mut variable_references: HashSet<String> = HashSet::new();
 
