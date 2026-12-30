@@ -15,12 +15,15 @@
 //! Vector-Jacobian products run on the reverse-mode tapes over the lanes: every parameter set of the batch gets
 //! its gradient in the same sweep. Step sizes are not differentiated (as diffrax). Events (`events.rs`): the jump
 //! conditions, with the trigger time's sensitivity where it depends on the parameters. Not yet: event delays and
-//! `delay()`, timed changes and steady-state starts with adjoints (refused by name).
+//! `delay()` and timed changes with adjoints (refused by name). A steady-state or pre-equilibrated start's rest state
+//! is differentiated by the implicit function theorem, one transposed solve on the conservation-reduced blocks
+//! (as AMICI's steady-state adjoint).
 
 use super::events::Jumps;
 use pkt_model::error::CoreError;
 use pkt_kernels::lanes;
 use crate::multistep::ShiftLu;
+use crate::grad::sens::Seeds;
 use crate::rk::{Method, Tableau};
 use crate::solver::{Compiled, SimOptions, Work};
 
@@ -314,12 +317,8 @@ impl Compiled {
                 self.discrete_ids.get(j).map(|s| s.as_str()).unwrap_or("discrete"),
             ));
         }
-        if self.steady.is_some() {
-            return Err(CoreError::unsupported("gradient (adjoint) from a steady-state start", "steady_state"));
-        }
-        if o.preequilibration.is_some() {
-            return Err(CoreError::unsupported("gradient (adjoint) from a pre-equilibrated start", "preequilibration"));
-        }
+        // the rest phase of a steady-state or pre-equilibrated start (`(t_hold, tol)`)
+        let rest = self.rest_phase(o)?;
         let c: Vec<[f64; W]> = match consts {
             Some(c) => c.to_vec(),
             None => self.const_default.iter().map(|&v| [v; W]).collect(),
@@ -369,6 +368,16 @@ impl Compiled {
         };
         let mut w = self.take_work::<W>();
         self.start(&mut w, Some(&c), o.t0)?;
+        // the rest state itself (before the events at t0); a model's own steady-state start with initial assignments
+        // to constants reads those of the rest state
+        let y_rest = fwd.start_y.clone();
+        let settle = rest.is_some() && o.preequilibration.is_none() && !self.rest_ia_tape.is_empty();
+        if rest.is_some() && y_rest.len() != ns {
+            return Err(CoreError::Input("internal: rest state not recorded".into()));
+        }
+        if settle {
+            self.set_rest_constants(&mut w, o.t0, &y_rest);
+        }
         let steps: Vec<(f64, f64)> = fwd.step_log.clone();
         let n = steps.len();
         let d_start = self.discrete_regs.iter().map(|&r| w.r[r as usize]).collect();
@@ -458,9 +467,304 @@ impl Compiled {
             }
         }
         g.grad.truncate(np);
+        let Some((t_hold, _)) = rest else {
+            g.grad_y0 = ybar.clone();
+            self.init_adj_into(&mut w, &c, &ybar, &mut g.grad, o.t0)?;
+            return Ok(g);
+        };
+        // the start is the rest state y*(p): through it to the guess and the constants, then the guess's initial
+        // values (under the pre-equilibration's constants; what it overrides is not the run's constant)
+        let start_c = match &o.preequilibration {
+            Some(pre) => self.pre_consts(&c, pre),
+            None => c.clone(),
+        };
+        let mut pstart = self.rest_adjoint(&mut w, &start_c, o, t_hold, &y_rest, settle, &mut ybar, &mut g.grad)?;
         g.grad_y0 = ybar.clone();
-        self.init_adj_into(&mut w, &c, &ybar, &mut g.grad, o.t0)?;
+        self.init_adj_into(&mut w, &start_c, &ybar, &mut pstart, o.t0)?;
+        if let Some(pre) = &o.preequilibration {
+            for &(i, _) in &pre.constants {
+                pstart[i] = [0.0; W];
+            }
+        }
+        for (a, b) in g.grad.iter_mut().zip(&pstart) {
+            for q in 0..W {
+                a[q] += b[q];
+            }
+        }
         Ok(g)
+    }
+
+    /// The constants the initial assignments set, at the rest state `y` (as the forward run evaluates them), and what
+    /// reads them.
+    fn set_rest_constants<const W: usize>(&self, w: &mut Work<W>, t0: f64, y: &[[f64; W]]) {
+        w.r[0] = [t0; W];
+        for (i, &reg) in self.state_regs.iter().enumerate() {
+            w.r[reg as usize] = y[i];
+        }
+        lanes::run::<W>(&self.rest_ia_tape, &mut w.r);
+        lanes::run::<W>(&self.const_tape, &mut w.r);
+    }
+
+    /// The adjoint of the rest state y*(p) (implicit function theorem on the conservation-reduced blocks, as
+    /// `steady_tan`): `ybar` is dL/dy* on entry and dL/dy0 (the guess of the rest search) on return, and the
+    /// result is the constants' part through the rest equations, evaluated under `start_c`. `pbar` is the run's
+    /// adjoint of the constants: with `settle` (initial assignments to constants read at the rest state) the
+    /// entries of those constants are taken out of it, through c = C(y*, θ) and into θ and y*.
+    #[allow(clippy::too_many_arguments)]
+    fn rest_adjoint<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        start_c: &[[f64; W]],
+        o: &SimOptions,
+        t_hold: f64,
+        y: &[[f64; W]],
+        settle: bool,
+        ybar: &mut Vec<[f64; W]>,
+        pbar: &mut [[f64; W]],
+    ) -> Result<Vec<[f64; W]>, CoreError> {
+        let np = self.const_regs.len();
+        let ns = self.n_states();
+        let mut guess = None;
+        self.start(w, Some(start_c), o.t0)?;
+        if o.preequilibration.is_some() {
+            guess = Some(w.y.clone());
+        }
+        if settle {
+            self.set_rest_constants(w, o.t0, y);
+        }
+        self.eval_at(w, t_hold, y);
+        // per block: the reduced matrix (Zᵀ J Z)ᵀ, factored (None per lane: a neutral state, no sensitivity)
+        let mut red = Vec::with_capacity(self.blocks.len());
+        for (bi, blk) in self.blocks.iter().enumerate() {
+            lanes::run::<W>(&blk.inner_jac, &mut w.r);
+            let jv: Vec<[f64; W]> = blk.jreg.iter().map(|&r| w.r[r as usize]).collect();
+            let r = blk.range_rank;
+            let mut per_lane = Vec::with_capacity(W);
+            for q in 0..W {
+                let m = self.rest_reduced(bi, &jv, q);
+                let mut t = vec![[0.0f64; 1]; r * r];
+                for i in 0..r {
+                    for j in 0..r {
+                        t[i * r + j] = m[j * r + i];
+                    }
+                }
+                let mut piv = vec![[0.0f64; 1]; r];
+                if pkt_linalg::linalg::lu_factor_lanes::<1>(r, &mut t, &mut piv)[0] {
+                    per_lane.push(Some((t, piv)));
+                } else if blk.states.len() == 1 && self.neutral_adjoint(w, q, blk.states[0], start_c, o, guess.as_deref())? {
+                    per_lane.push(None);
+                } else {
+                    return Err(CoreError::SolveFailed {
+                        lane: Some(q),
+                        reason: format!(
+                            "steady-state gradient (adjoint): singular reduced Jacobian in block {bi} ({}): the rest \
+                             state is not isolated, its derivative is not defined",
+                            self.block_names(bi)
+                        ),
+                        time: t_hold,
+                    });
+                }
+            }
+            red.push(per_lane);
+        }
+        // neutral_adjoint ran the initial tapes: the registers again
+        self.eval_at(w, t_hold, y);
+        let run_ybar = ybar.clone();
+        if !settle {
+            let (y0bar, mut p) = self.rest_pass_adj(w, y, &red, &run_ybar);
+            *ybar = y0bar;
+            // the constants an initial assignment sets keep their start values: the run's adjoint of them goes
+            // to the initial tapes with the rest equations' (`init_adj_into`)
+            for &reg in &self.ia_const_regs {
+                let i = self.const_regs.iter().position(|&r| r == reg).expect("an initial assignment's constant");
+                for q in 0..W {
+                    p[i][q] += pbar[i][q];
+                }
+                pbar[i] = [0.0; W];
+            }
+            return Ok(p);
+        }
+        // settle: c = C(y*, θ). The targets' adjoint c̄ solves (I - H) c̄ = c̄_run + R(ȳ) with R the rest pass's
+        // adjoint of the targets and H = R C_yᵀ
+        let ia: Vec<usize> = self
+            .ia_const_regs
+            .iter()
+            .map(|r| self.const_regs.iter().position(|c| c == r).expect("an initial assignment's constant"))
+            .collect();
+        if ia.len() != self.ia_target_regs.len() {
+            return Err(CoreError::unsupported("gradient (adjoint) of an initial assignment to a discrete variable", "discrete"));
+        }
+        let m = ia.len();
+        let none: Seeds<W> = std::array::from_fn(|_| vec![]);
+        let zero_sd = vec![[0.0; W]; self.discrete_regs.len() + self.ia_const_regs.len()];
+        // C_y (targets x states) and C_θ (targets x constants), a column per tangent pass
+        let slot_of: Vec<usize> = self
+            .ia_const_regs
+            .iter()
+            .map(|r| self.ia_target_regs.iter().position(|t| t == r).expect("a constant target"))
+            .collect();
+        let mut cy: Vec<Vec<[f64; W]>> = Vec::with_capacity(ns);
+        for i in 0..ns {
+            let mut s = vec![[0.0; W]; ns];
+            s[i] = [1.0; W];
+            self.seed_tan(w, &none, &zero_sd);
+            let t = self.ia_tangents(w, o.t0, t_hold, y, &s);
+            cy.push(slot_of.iter().map(|&k| t[k]).collect());
+        }
+        let mut cth: Vec<Vec<[f64; W]>> = Vec::with_capacity(np);
+        for k in 0..np {
+            if ia.contains(&k) {
+                cth.push(vec![[0.0; W]; m]);
+                continue;
+            }
+            let dir: Seeds<W> = std::array::from_fn(|_| vec![k]);
+            self.seed_tan(w, &dir, &zero_sd);
+            let s = vec![[0.0; W]; ns];
+            let t = self.ia_tangents(w, o.t0, t_hold, y, &s);
+            cth.push(slot_of.iter().map(|&k| t[k]).collect());
+        }
+        let cyt = |v: &[[f64; W]]| -> Vec<[f64; W]> {
+            (0..ns).map(|i| std::array::from_fn(|q| (0..m).map(|j| cy[i][j][q] * v[j][q]).sum())).collect()
+        };
+        let mut h = Vec::with_capacity(m);
+        for j in 0..m {
+            let mut e = vec![[0.0; W]; m];
+            e[j] = [1.0; W];
+            let (_, p) = self.rest_pass_adj(w, y, &red, &cyt(&e));
+            h.push(ia.iter().map(|&c| p[c]).collect::<Vec<_>>());
+        }
+        let (_, p) = self.rest_pass_adj(w, y, &red, &run_ybar);
+        let mut cbar = vec![[0.0f64; W]; m];
+        for q in 0..W {
+            let mut a = vec![[0.0f64; 1]; m * m];
+            for i in 0..m {
+                for (j, col) in h.iter().enumerate() {
+                    a[i * m + j] = [f64::from(u8::from(i == j)) - col[i][q]];
+                }
+            }
+            let mut piv = vec![[0.0f64; 1]; m];
+            if !pkt_linalg::linalg::lu_factor_lanes::<1>(m, &mut a, &mut piv)[0] {
+                return Err(CoreError::SolveFailed {
+                    lane: Some(q),
+                    reason: "steady-state gradient (adjoint): the rest state and its initial assignments are singular \
+                             (I - dC/dc)"
+                        .into(),
+                    time: t_hold,
+                });
+            }
+            let mut v: Vec<[f64; 1]> = ia.iter().map(|&c| [pbar[c][q] + p[c][q]]).collect();
+            pkt_linalg::linalg::lu_solve_lanes::<1>(m, &a, &piv, &mut v);
+            for (c, v) in cbar.iter_mut().zip(&v) {
+                c[q] = v[0];
+            }
+        }
+        let total: Vec<[f64; W]> =
+            run_ybar.iter().zip(cyt(&cbar)).map(|(a, b)| std::array::from_fn(|q| a[q] + b[q])).collect();
+        let (y0bar, mut p) = self.rest_pass_adj(w, y, &red, &total);
+        *ybar = y0bar;
+        for &c in &ia {
+            p[c] = [0.0; W];
+            pbar[c] = [0.0; W];
+        }
+        for (k, col) in cth.iter().enumerate() {
+            for q in 0..W {
+                p[k][q] += (0..m).map(|j| col[j][q] * cbar[j][q]).sum::<f64>();
+            }
+        }
+        Ok(p)
+    }
+
+    /// Whether the singular one-state block of state `s` is a pre-equilibration's neutral state with every constant
+    /// free (`neutral_state`; its initial value, zero, must not depend on a constant).
+    fn neutral_adjoint<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        q: usize,
+        s: usize,
+        start_c: &[[f64; W]],
+        o: &SimOptions,
+        guess: Option<&[[f64; W]]>,
+    ) -> Result<bool, CoreError> {
+        let Some(y0) = guess else { return Ok(false) };
+        let overridden: Vec<usize> = o.preequilibration.iter().flat_map(|p| p.constants.iter().map(|&(i, _)| i)).collect();
+        // the states whose initial values depend on a constant
+        let mut depends = vec![false; self.n_states()];
+        let zero_sd = vec![[0.0; W]; self.discrete_regs.len() + self.ia_const_regs.len()];
+        let mut scratch = self.take_work::<W>();
+        self.start(&mut scratch, Some(start_c), o.t0)?;
+        for k in (0..self.const_regs.len()).filter(|k| !overridden.contains(k)) {
+            let dir: Seeds<W> = std::array::from_fn(|_| vec![k]);
+            self.seed_tan(&mut scratch, &dir, &zero_sd);
+            lanes::run::<W>(&self.init_jvp, &mut scratch.r);
+            for (i, &reg) in self.state_regs.iter().enumerate() {
+                depends[i] |= scratch.r[self.tan[reg as usize] as usize][q] != 0.0;
+            }
+        }
+        let free: Vec<u32> =
+            (0..self.const_regs.len()).filter(|k| !overridden.contains(k)).map(|k| self.const_regs[k]).collect();
+        Ok(self.neutral_state(w, q, s, |i| y0[i][q] == 0.0 && !depends[i], &free))
+    }
+
+    /// One transposed pass of the rest state's implicit derivative: from `ybar` (dL/dy*), blocks in reverse order,
+    /// (Zᵀ J_bb Z)ᵀ μ = Zᵀ (ȳ_b + what later blocks give), ν_b = -Z μ on the block's rates; returns
+    /// (dL/dy0 = ȳ + J^T ν, f_θ^T ν). A state at 0 (clamped by the rest start) has no derivative.
+    fn rest_pass_adj<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        y: &[[f64; W]],
+        red: &[Vec<Option<(Vec<[f64; 1]>, Vec<[f64; 1]>)>>],
+        ybar: &[[f64; W]],
+    ) -> (Vec<[f64; W]>, Vec<[f64; W]>) {
+        let mut ybar: Vec<[f64; W]> =
+            ybar.iter().zip(y).map(|(a, y)| std::array::from_fn(|q| if y[q] == 0.0 { 0.0 } else { a[q] })).collect();
+        self.zero_adj(w);
+        for (bi, blk) in self.blocks.iter().enumerate().rev() {
+            let (n, r) = (blk.states.len(), blk.range_rank);
+            lanes::run::<W>(&blk.post_adj, &mut w.r);
+            lanes::run::<W>(&blk.inner_jac, &mut w.r);
+            let a: Vec<[f64; W]> = blk
+                .states
+                .iter()
+                .enumerate()
+                .map(|(k, &s)| {
+                    let a = w.r[self.adj_of[&blk.sreg[k]] as usize];
+                    std::array::from_fn(|q| if y[s][q] == 0.0 { 0.0 } else { ybar[s][q] + a[q] })
+                })
+                .collect();
+            let z = &blk.range_basis;
+            let mut nu = vec![[0.0f64; W]; n];
+            for q in 0..W {
+                let Some((m, piv)) = &red[bi][q] else { continue };
+                let mut v: Vec<[f64; 1]> = (0..r).map(|c| [(0..n).map(|k| z[c * n + k] * a[k][q]).sum::<f64>()]).collect();
+                pkt_linalg::linalg::lu_solve_lanes::<1>(r, m, piv, &mut v);
+                for (k, nu) in nu.iter_mut().enumerate() {
+                    nu[q] = -(0..r).map(|c| z[c * n + k] * v[c][0]).sum::<f64>();
+                }
+            }
+            for (k, &f) in blk.freg.iter().enumerate() {
+                w.r[self.adj_of[&f] as usize] = nu[k];
+            }
+            for (e, &(i, j)) in blk.jent.iter().enumerate() {
+                let jv = w.r[blk.jreg[e] as usize];
+                let ni = nu[i as usize];
+                let a = self.adj_of[&blk.sreg[j as usize]] as usize;
+                for q in 0..W {
+                    w.r[a][q] += jv[q] * ni[q];
+                }
+            }
+            lanes::run::<W>(&blk.val_adj, &mut w.r);
+        }
+        lanes::run::<W>(&self.time_adj, &mut w.r);
+        let mut pbar = vec![[0.0; W]; self.const_regs.len() + self.discrete_regs.len()];
+        self.collect(w, None, &mut pbar);
+        pbar.truncate(self.const_regs.len());
+        for (i, &reg) in self.state_regs.iter().enumerate() {
+            let a = self.adj(w, reg);
+            for q in 0..W {
+                ybar[i][q] += a[q];
+            }
+        }
+        (ybar, pbar)
     }
 
     /// [`Compiled::gradient`] lane by lane (state events): the forward run of the batch and its loss, then each set

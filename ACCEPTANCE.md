@@ -1266,3 +1266,9 @@ section refuses.
   at rtol 1e-10 / atol 1e-12 against finite differences (BDF's and LSODA's derivatives are those of the run's
   discrete map with its step and order decisions held).
 - Command: `PKT_GATE_OUT=$PWD/gates/results/rest_and_multistep_sens.json cargo test --release -p pkt-sim --test rest_multistep_grad`.
+- Amendment after the first run (reference only; no bound, case or step changed): S3's simulation to rest first ran
+  the events (the rest start is taken before any) and, for a model's own start with initial assignments to constants,
+  kept the constants of the initial values instead of those of the rest state. It failed two cases for that reason
+  (rel 0.64, 0.76; every S1, S2 and M row passed). The reference now simulates the model without events, and without a
+  pre-equilibration simulates on from its end state (state mode evaluates the initial assignments again) until no
+  state changes by more than 1e-13.
