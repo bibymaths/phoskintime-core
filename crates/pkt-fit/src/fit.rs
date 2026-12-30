@@ -45,7 +45,7 @@
 
 use pkt_problem::problem::Problem;
 use pkt_sim::solver::SimOptions;
-use crate::de::{population_converged, DeOptions, AUTO_LANES};
+use crate::de::{population_converged, DeOptions};
 use basin::core::parallel::CostBatch;
 use pkt_sim::solver::StepControl;
 use basin::{
@@ -917,7 +917,7 @@ fn fit_de(
         .with_cr(o.de.cr)
         .with_pop_size(population.len());
     let problem = DeCost { fit, lower: lo.to_vec(), upper: hi.to_vec(), evals: &evals,
-        lanes: if o.de.lanes == 0 { AUTO_LANES } else { o.de.lanes } };
+        lanes: o.de.lanes };
     let (tol, atol) = (o.de.tol, o.de.atol);
     let mut boundary = 0u64;
     let res = Executor::new(problem, solver, PopulationProgress::from_population(population))

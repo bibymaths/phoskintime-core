@@ -180,11 +180,11 @@ def main() -> int:
             key = {k: [(s["x"].tobytes(), s["cost"], s["residual_evals"], s["jacobian_evals"], s["status"])
                        for s in f["starts"]] for k, f in runs.items()}
             invariant = key[1] == key[8] == key[16]
-            # one member at a time (de_lanes=1) against the lanes of the default: the same bits
-            alone = {threads: core.fit(starts, optimizer="de", de_seed=SEED, de_lanes=1, threads=threads)
+            # members in lanes (de_lanes=8) against the default, one at a time: the same bits
+            lanes = {threads: core.fit(starts, optimizer="de", de_seed=SEED, de_lanes=8, threads=threads)
                      for threads in (1, 8, 16)}
             same = all([(s["x"].tobytes(), s["cost"], s["residual_evals"], s["jacobian_evals"], s["status"])
-                        for s in f["starts"]] == key[1] for f in alone.values())
+                        for s in f["starts"]] == key[1] for f in lanes.values())
             ours = [cost(s["x"]) for s in runs[1]["starts"]]
             best = (min(ours), min(theirs))
             median = (float(np.median(ours)), float(np.median(theirs)))

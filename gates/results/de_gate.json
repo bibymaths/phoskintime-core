@@ -46,9 +46,9 @@
      2644
     ],
     "wall_seconds_1_8_16": [
-     7.816164296120405,
-     1.6978125378955156,
-     1.089770233957097
+     8.049715485889465,
+     1.6637109040748328,
+     1.2069152269978076
     ]
    },
    "sbmlsim": {
@@ -90,10 +90,11 @@
      2483,
      2763
     ],
-    "wall_seconds": 4.344024560181424
+    "wall_seconds": 4.210625153966248
    },
    "cost_gate": "pass",
-   "thread_invariance": "pass"
+   "thread_invariance": "pass",
+   "lanes_same_bits": "pass"
   },
   "cascade24": {
    "parameters": 24,
@@ -138,9 +139,9 @@
      120367
     ],
     "wall_seconds_1_8_16": [
-     706.7740544639528,
-     144.2677675099112,
-     83.68816817598417
+     773.4212355641648,
+     154.59558266284876,
+     95.37930933386087
     ]
    },
    "sbmlsim": {
@@ -182,10 +183,11 @@
      120175,
      120206
     ],
-    "wall_seconds": 260.93933128006756
+    "wall_seconds": 243.65349499112926
    },
    "cost_gate": "pass",
-   "thread_invariance": "pass"
+   "thread_invariance": "pass",
+   "lanes_same_bits": "pass"
   }
  },
  "result": "pass"

@@ -98,7 +98,7 @@ fn de_lanes_change_no_bit() {
         o.de.lanes = 1;
         let alone: Vec<_> = fit_starts(&p, &starts, &o, 1).iter().map(key).collect();
         assert_eq!(max_steps == 60, alone.iter().any(|k| k.4 > 0), "failed simulations at {max_steps} steps");
-        for lanes in [0, 2, 4, 8] {
+        for lanes in [2, 4, 8] {
             o.de.lanes = lanes;
             for threads in [1, 3] {
                 let got: Vec<_> = fit_starts(&p, &starts, &o, threads).iter().map(key).collect();
