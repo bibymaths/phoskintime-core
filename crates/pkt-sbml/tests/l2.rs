@@ -183,15 +183,11 @@ fn what_level_2_does_not_have_is_refused() {
     refused(&l2(4, r#"<listOfCompartments><compartment id="c" volume="2"/></listOfCompartments>"#), "attribute 'volume'");
     refused(&l2(4, "<listOfParameters/><listOfParameters/>"), "a second <listOfParameters>");
     refused(&l2(4, r#"<listOfParameters xmlns="urn:x"/>"#), "another namespace");
-    refused(
-        &l2(4, &format!(r#"<listOfCompartments><compartment id="c" size="1"/></listOfCompartments><listOfRules><rateRule variable="c">{one}</rateRule></listOfRules>"#)),
-        "compartment of changing size",
-    );
-    refused(
-        &l2(4, &format!(r#"<listOfCompartments><compartment id="c" size="1"/></listOfCompartments>{}"#,
-            ev("", "", &format!(r#"<listOfEventAssignments><eventAssignment variable="c">{one}</eventAssignment></listOfEventAssignments>"#)))),
-        "compartment of changing size",
-    );
+    // a compartment a rule or an event changes (`constant` is true where absent, but it then changes)
+    let c = r#"<listOfCompartments><compartment id="c" size="1"/></listOfCompartments>"#;
+    assert!(model(&l2(4, &format!(r#"{c}<listOfRules><rateRule variable="c">{one}</rateRule></listOfRules>"#))).contains(r#"{"id": "c", "initial": 1.0}"#));
+    let resize = format!(r#"<listOfEventAssignments><eventAssignment variable="c">{one}</eventAssignment></listOfEventAssignments>"#);
+    assert!(model(&l2(4, &format!("{c}{}", ev("", "", &resize)))).contains(r#""discrete": [{"id": "c""#));
     // level and version must be the namespace's
     refused(&l2(4, "").replace(r#"version="4">"#, r#"version="3">"#), "namespace");
     refused(&l2(6, ""), "Levels 1, 2 and 3");
