@@ -1,0 +1,13 @@
+[package]
+name = "pkt-app"
+description = "Panel and app declarations with limits, and the pktbundle/1 bundle (writer and reader) of the web front end"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pkt-model = { version = "0.1.0", path = "../pkt-model" }
+pkt-sim = { version = "0.1.0", path = "../pkt-sim" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }

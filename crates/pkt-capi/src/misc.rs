@@ -163,11 +163,41 @@ fn sbml_validate(a: &Args) -> Result<Value, Failure> {
     Ok(Value::List(validate(a.str("text")?, &options).iter().map(issue).collect()))
 }
 
+/// `phoskintime_core.app.write_bundle`: the declaration and `{name: model document}` as JSON; the written
+/// `bundle.json` text.
+fn app_write(a: &Args) -> Result<Value, Failure> {
+    let app: pkt_app::App =
+        serde_json::from_str(a.str("app")?).map_err(|e| Failure::from(CoreError::Invalid(format!("app: {e}"))))?;
+    let models = serde_json::from_str(a.str("models")?)
+        .map_err(|e| Failure::from(CoreError::Invalid(format!("models: {e}"))))?;
+    let bundle = pkt_app::write(&app, &models, Path::new(a.str("out_dir")?)).map_err(app_error)?;
+    manifest_text(&bundle)
+}
+
+/// `phoskintime_core.app.read_bundle`: the checked `bundle.json` text.
+fn app_read(a: &Args) -> Result<Value, Failure> {
+    manifest_text(&pkt_app::read(Path::new(a.str("path")?)).map_err(app_error)?)
+}
+
+fn manifest_text(bundle: &pkt_app::Bundle) -> Result<Value, Failure> {
+    serde_json::to_string(&bundle.manifest).map(Value::Str).map_err(|e| input(e.to_string()))
+}
+
+fn app_error(e: pkt_app::Error) -> Failure {
+    let status = match e {
+        pkt_app::Error::Invalid(_) => PktStatus::PKT_INVALID,
+        pkt_app::Error::Io(_) => PktStatus::PKT_OS_ERROR,
+    };
+    Failure(status, e.to_string())
+}
+
 pub(crate) fn call(name: &str, a: &Args) -> Result<Value, Failure> {
     Ok(match name {
         "version" => Value::str(pktcore::VERSION),
         "sbml_write" => sbml_write(a)?,
         "sbml_validate" => sbml_validate(a)?,
+        "app_write" => app_write(a)?,
+        "app_read" => app_read(a)?,
         "default_options" => options_dict(&FitOptions::default()),
         "method_names" => Value::strs(&method_names()),
         "optimizer_names" => Value::strs(&optimizer_names()),

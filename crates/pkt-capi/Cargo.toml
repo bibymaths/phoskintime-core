@@ -20,6 +20,8 @@ jit = ["phoskintime-core/jit"]
 phoskintime-core = { version = "0.1.0", path = "../core" }
 # report documents (phoskintime_core.report): the LaTeX and Typst renderers
 pkt-report = { version = "0.1.0", path = "../pkt-report" }
+# app declarations and pktbundle/1 (app_write, app_read)
+pkt-app = { version = "0.1.0", path = "../pkt-app" }
 # the native PEtab import (Problem.from_petab) and SBML reader (Model.from_sbml)
 pkt-sbml = { version = "0.1.0", path = "../pkt-sbml" }
 # SED-ML and COMBINE/OMEX (sedml_*, omex_*)

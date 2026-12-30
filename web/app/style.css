@@ -1,0 +1,35 @@
+:root { --ink: #1c2126; --muted: #5b6670; --line: #d8dde2; --back: #f6f7f8; --card: #fff; }
+@media (prefers-color-scheme: dark) { :root { --ink: #e6e9ec; --muted: #9aa5af; --line: #333b43; --back: #14171a; --card: #1c2126; } }
+body { margin: 0; font: 14px/1.45 system-ui, sans-serif; color: var(--ink); background: var(--back); }
+header, main, footer { max-width: 1400px; margin: 0 auto; padding: 0 16px; }
+h1 { font-size: 20px; margin: 14px 0 2px; }
+h2 { font-size: 15px; margin: 0 0 4px; }
+.pkt-sub, footer, #subtitle { color: var(--muted); margin: 0 0 6px; }
+#controls, .pkt-tools { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 8px 0; }
+.pkt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr)); gap: 12px; }
+pkt-panel { display: block; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 12px; min-height: 420px; }
+.pkt-knobs { display: flex; flex-direction: column; gap: 4px; }
+.pkt-knob { display: grid; grid-template-columns: 11em 1fr 8em; gap: 8px; align-items: center; }
+.pkt-status:empty { display: none; }
+.pkt-status, #message { color: #b35c00; }
+.pkt-chart { width: 100%; height: auto; max-height: 460px; }
+.pkt-axis line { stroke: var(--muted); }
+.pkt-axis .pkt-gridline { stroke: var(--line); }
+.pkt-axis text { fill: var(--muted); font-size: 11px; }
+.pkt-curve { fill: none; stroke-width: 1.8; }
+.pkt-band { opacity: 0.18; }
+.pkt-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; padding: 0; }
+.pkt-swatch { display: inline-block; margin-right: 5px; vertical-align: middle; }
+.pkt-swatch.line { width: 14px; height: 3px; }
+.pkt-swatch.dot { width: 8px; height: 8px; border-radius: 50%; }
+.pkt-table { overflow-x: auto; }
+table { border-collapse: collapse; font-size: 12px; width: 100%; }
+th, td { border-bottom: 1px solid var(--line); padding: 2px 6px; text-align: right; }
+th:first-child { text-align: left; }
+.pkt-figure { margin: 0 0 12px; overflow-x: auto; }
+.pkt-figure svg { width: 100%; max-height: 420px; }
+.pkt-figure [data-k] { cursor: pointer; }
+.pkt-figure rect, .pkt-figure circle, .pkt-figure ellipse { fill: var(--card); stroke: var(--muted); }
+.pkt-figure [aria-current] rect { stroke: #0072b2; stroke-width: 2.5; }
+.pkt-figure path, .pkt-figure line { fill: none; stroke: var(--line); }
+.pkt-figure text { fill: var(--ink); font-size: 12px; }

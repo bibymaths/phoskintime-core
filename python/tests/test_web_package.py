@@ -3,6 +3,8 @@ import re
 from importlib.resources import files
 
 FILES = ["host/isolation.js", "host/pool.js", "host/runtime.js", "host/store.js", "host/worker.js", "serve.mjs",
+         "index.html", "app/bundle.js", "app/dom.js", "app/figure.js", "app/main.js", "app/panel.js", "app/plot.js",
+         "app/quantities.js", "app/requests.js", "app/style.css",
          "package.json", "coi-serviceworker.js", "node/run.mjs"]
 
 

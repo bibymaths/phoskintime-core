@@ -1227,6 +1227,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
+name = "pkt-app"
+version = "0.1.0"
+dependencies = [
+ "pkt-model",
+ "pkt-sim",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "pkt-bif"
 version = "0.1.0"
 dependencies = [
@@ -1245,6 +1255,7 @@ version = "0.1.0"
 dependencies = [
  "libm",
  "phoskintime-core",
+ "pkt-app",
  "pkt-bif",
  "pkt-report",
  "pkt-sbml",

@@ -1,5 +1,12 @@
 # PROGRESS
 
+## 2026-12-30: web front end and panels, `pkt-app` (merged; owner decision 50 widens it)
+
+- `pkt-app` (`pktbundle/1`, `schema/pktbundle-1.schema.json`), `web/index.html` + `web/app/`, `phoskintime_core.app`
+  (`docs/APP.md`, including what of sbmlsim-web's run app is left out). No gate.
+- `web/test/app.mjs` (headless Chromium, invented model): drawn values against `pktcore run`, largest difference
+  2.2e-16; isolated server and coi-serviceworker.
+
 ## 2026-12-30: integration step 13 done; #12, #125, PB follow-ups merged (develop efd658c, pushed)
 
 - **PhosKinTime's default backend is the core** (`core-replacement` f69afc27, pushed). The 47 core-forced failures

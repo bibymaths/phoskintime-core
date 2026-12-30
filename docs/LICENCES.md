@@ -307,9 +307,10 @@ Kinase Library data (CC BY-NC-SA), DoRothEA (GPL-3).
 | what | version | licence | shipped? |
 |---|---|---|---|
 | `coi-serviceworker` (Guido Zuidhof and contributors), `web/coi-serviceworker.js` | 0.1.7 | MIT (header kept in the file) | yes: in the wheel and exported bundles |
-| `playwright`, `playwright-core` (npm, `web/test/package.json` devDependencies) | 1.65.1 | Apache-2.0 | no: test-only (`gates/b9_browser.py`) |
+| `playwright`, `playwright-core` (npm, `web/test/package.json` devDependencies) | 1.65.1 | Apache-2.0 | no: test-only (`gates/b9_browser.py`, `web/test/app.mjs`) |
 
-The vendored file is the npm package's (copied from the alignwave repository, its comment about that app replaced).
+The front end (`web/index.html`, `web/app/`) is plain JavaScript modules and SVG: no framework and no plotting
+library. The vendored file is the npm package's (copied from the alignwave repository, its comment about that app replaced).
 The browsers Playwright downloads stay in the user's cache (`~/.cache/ms-playwright`) and are never packaged.
 
 ## Python bindings: nanobind
