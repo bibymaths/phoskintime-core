@@ -1,5 +1,22 @@
 # PROGRESS
 
+## 2026-12-30: integration step 13 done; #12, #125, PB follow-ups merged (develop efd658c, pushed)
+
+- **PhosKinTime's default backend is the core** (`core-replacement` f69afc27, pushed). The 47 core-forced failures
+  were re-judged: 39 sbmlsim/roadrunner records now name their engine, 4 asserted the engine, 3 were the output-grid
+  check (closed by `OutputMode::Step`, decision 48), 1 `log_det_F` (now -inf when F is singular). Suites on the wheel
+  of e108413: default (core) 3390 passed, 0 failed, 114 skipped; sbmlsim forced: only the 3 default-dependent tests
+  fail. `test_workers_exit_with_parent[spawn]` failed once under load (3/3 alone).
+- **`OutputMode::Step`** (1999d3b): Runge-Kutta steps independent of the output times; outputs from side steps.
+  Invented stiff model: shared times bit-identical across grids; error vs rtol 1e-12 at rtol 1e-8: step 6.3e-8,
+  stop 5.3e-8.
+- **#12** merged (032a591), **#125** merged on `core-replacement` (decisions 46, 49), **PB follow-ups** merged
+  (ac85bd3): gate PB 30 pass / 7 fail of 37, still **fail**.
+- Checks: develop ac85bd3 Rust 751 passed, 0 failed; Python 276 passed, 33 skipped.
+- Release prep (efd658c): versions on internal dependencies, `docs/RELEASE.md`. Open: core CHANGELOG.md, the
+  simulation default to KenCarp5.
+- Running: #7 BioModels benchmark, web front end (pkt-app).
+
 ## 2026-12-30: gate PB rerun after the PEtab follow-ups
 
 - Gate PB **fail** (GATES.md, `gates/results/pb.json`, core `776385a`): 37 cases, 37 read, 30 pass, 7 fail.
