@@ -1349,6 +1349,7 @@ dependencies = [
  "pkt-kernels",
  "pkt-linalg",
  "pkt-model",
+ "serde_json",
 ]
 
 [[package]]
