@@ -85,6 +85,10 @@ def amici_one(directory: Path, work: Path, out: Path) -> None:
 
         problem = petab.v1.Problem.from_yaml(yaml_file)
         problem.measurement_df = problem.measurement_df.reset_index(drop=True)
+        # AMICI takes one value per observable, condition and placeholder: per-time-point values become observables
+        # of their own (the petab library's rewrite; the rows keep their order)
+        if petab.v1.lint.measurement_table_has_timepoint_specific_mappings(problem.measurement_df):
+            petab.v1.core.flatten_timepoint_specific_output_overrides(problem)
         model = import_petab_problem(problem, output_dir=work, generate_sensitivity_code=False)
         solver = model.create_solver()
         configure(solver)

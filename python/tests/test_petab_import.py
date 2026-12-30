@@ -122,14 +122,10 @@ def test_one_number_in_every_row_goes_into_the_formula(tmp_path):
 
 
 @pytest.mark.parametrize("change, feature", [
-    # values that differ within one condition
-    (lambda rows: rows[0].update(noiseParameters="0.9"), "differ between measurements of one condition"),
     # too many values for the placeholders
     (lambda rows: rows[0].update(observableParameters="2;3"), "observableParameters for 1 placeholders"),
     # a value that is neither a number nor a parameter
     (lambda rows: rows[2].update(noiseParameters="nope"), "neither a number nor a parameter"),
-    # parameters that differ between rows
-    (lambda rows: rows[2].update(noiseParameters="k"), "name parameters"),
     # a value that is not finite
     (lambda rows: rows[0].update(noiseParameters="inf"), "not finite"),
 ])
@@ -138,6 +134,27 @@ def test_refused_by_name(tmp_path, change, feature):
     change(rows)
     with pytest.raises(Unsupported, match=feature):
         from_petab(write(tmp_path / "p", rows))
+
+
+@pytest.mark.parametrize("row, value", [
+    # values that differ within one condition
+    (0, "0.9"),
+    # parameters that differ between rows
+    (2, "k"),
+])
+def test_values_one_observable_cannot_hold_split_it(tmp_path, row, value):
+    rows = measurements()
+    rows[row]["noiseParameters"] = value
+    oid = rows[row]["observableId"]
+    doc = from_petab(write(tmp_path / "p", rows))
+    obs = {o["id"]: o for o in doc["model"]["observables"]}
+    assert oid not in obs and {f"{oid}__1", f"{oid}__2"} <= set(obs)
+    # every measurement names an observable of the model; a split one's noise is that of its row
+    for given, m in zip(rows, doc["measurements"]):
+        noise = obs[m["observable"]]["noise"]
+        if given["observableId"] == oid:
+            value = given["noiseParameters"]
+            assert noise == (float(value) if oid == "oa" else ["+", value, 0.1])
 
 
 def test_placeholder_of_another_observable_is_refused(tmp_path):
@@ -192,3 +209,17 @@ def test_a_formula_with_a_non_ascii_character_is_refused():
     for text in ("a \u2013 b", "x\u00e9", "a+\u00b5"):
         with pytest.raises(Unsupported, match="non-ASCII"):
             _formula(text, "observable o")
+
+
+def test_a_condition_names_parameters_and_sets_a_species(tmp_path):
+    d = write(tmp_path / "p", measurements())
+    (d / "conditions.tsv").write_text("conditionId\tu\tA\nc1\ts_c\t4\nc2\t1\t\n")
+    doc = from_petab(d)
+    consts = {c["id"]: c["value"] for c in doc["model"]["constants"]}
+    assert "u" not in consts and consts["u__cond"] == 0.0 and consts["u__cond_is_s_c"] == 0.0
+    assert {"target": "u", "math": ["+", "u__cond", ["*", "u__cond_is_s_c", "s_c"]]} in doc["model"]["assignments"]
+    assert {"target": "A", "math": ["piecewise", "A__cond", ["eq", "A__cond_set", 1.0], 2.0]} \
+        in doc["model"]["initial_assignments"]
+    conds = {c["id"]: c["constants"] for c in doc["conditions"]}
+    assert conds["c1"]["u__cond_is_s_c"] == 1.0 and conds["c1"]["A__cond"] == 4.0 and conds["c1"]["A__cond_set"] == 1.0
+    assert conds["c2"]["u__cond"] == 1.0 and "A__cond_set" not in conds["c2"]

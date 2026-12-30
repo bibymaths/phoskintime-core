@@ -22,6 +22,7 @@ jit = ["phoskintime-core/jit"]
 
 [dependencies]
 phoskintime-core = { path = "../core" }
+pkt-model = { path = "../pkt-model" }
 pkt-sbml = { path = "../pkt-sbml" }
 pkt-standards = { path = "../pkt-standards" }
 pkt-bif = { path = "../pkt-bif" }

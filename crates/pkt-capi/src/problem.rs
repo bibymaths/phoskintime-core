@@ -250,6 +250,7 @@ pub(crate) fn call(h: &PktProblem, method: &str, a: &Args) -> Result<Value, Fail
                     d.set("condition", Value::opt(ex.condition.clone(), Value::Str));
                     d.set("preequilibration_condition", Value::opt(ex.preequilibration_condition.clone(), Value::Str));
                     d.set("times", Value::vec_f64(ex.times.clone()));
+                    d.set("steady_state", Value::Bool(ex.steady_state));
                     d.value()
                 })
                 .collect(),

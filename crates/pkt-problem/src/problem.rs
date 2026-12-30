@@ -190,6 +190,9 @@ pub struct Experiment {
     pub preequilibration: Option<PreEquilibration>,
     /// sorted, with t0
     pub times: Vec<f64>,
+    /// True for the measurements at infinite time: the experiment's rest state (a pre-equilibration under its own
+    /// constants), read at t0.
+    pub steady_state: bool,
 }
 
 /// The correlated normal priors of a problem: the members (indices into `params`, table order, fixed ones
@@ -402,10 +405,14 @@ impl Problem {
             });
         }
         let est: Vec<usize> = (0..params.len()).filter(|&i| params[i].estimate).collect();
-        if let Some(m) = p.measurements.iter().find(|m| !m.time.is_finite() || !m.value.is_finite()) {
+        if let Some(m) = p.measurements.iter().find(|m| (!m.time.is_finite() && m.time != f64::INFINITY) || !m.value.is_finite()) {
             return Err(CoreError::Input(format!("a measurement of '{}' with a time or value that is not finite", m.observable)));
         }
-        let mut times: Vec<f64> = p.measurements.iter().map(|m| m.time).collect();
+        let steady = p.measurements.iter().any(|m| m.time.is_infinite());
+        if steady {
+            refuse_steady_state(&p.model)?;
+        }
+        let mut times: Vec<f64> = p.measurements.iter().map(|m| m.time).filter(|t| t.is_finite()).collect();
         times.push(p.t0);
         times.sort_by(|a, b| a.partial_cmp(b).unwrap());
         times.dedup();
@@ -413,9 +420,13 @@ impl Problem {
             return Err(CoreError::Input("a measurement before t0".into()));
         }
         let pre_tol = p.preequilibration_tol.unwrap_or(1e-10);
-        let (mut experiments, exp_of) = experiments(&p, &compiled, &params, pre_tol)?;
+        let (mut experiments, mut exp_of) = experiments(&p, &compiled, &params, pre_tol)?;
+        if steady {
+            steady_experiments(&p, &mut experiments, &mut exp_of, pre_tol)?;
+        }
         for (e, ex) in experiments.iter_mut().enumerate() {
-            let mut t: Vec<f64> = p.measurements.iter().zip(&exp_of).filter(|(_, &k)| k == e).map(|(m, _)| m.time).collect();
+            let mut t: Vec<f64> =
+                p.measurements.iter().zip(&exp_of).filter(|(m, &k)| k == e && m.time.is_finite()).map(|(m, _)| m.time).collect();
             t.push(p.t0);
             t.sort_by(|a, b| a.partial_cmp(b).unwrap());
             t.dedup();
@@ -428,7 +439,8 @@ impl Problem {
             let obs = *obs_index
                 .get(x.observable.as_str())
                 .ok_or_else(|| CoreError::Invalid(format!("measurement of unknown observable '{}'", x.observable)))?;
-            let time = experiments[exp].times.binary_search_by(|t| t.partial_cmp(&x.time).unwrap()).unwrap();
+            let at = if x.time.is_finite() { x.time } else { p.t0 };
+            let time = experiments[exp].times.binary_search_by(|t| t.partial_cmp(&at).unwrap()).unwrap();
             meas.push(Meas { obs, exp, time, y: x.value });
         }
         let mut sel = vec![];
@@ -1303,7 +1315,7 @@ fn experiments(
         if p.measurements.iter().any(|m| m.condition.is_some() || m.preequilibration.is_some()) {
             return Err(CoreError::Invalid("a measurement names a condition, the problem has no conditions".into()));
         }
-        let one = Experiment { condition: None, preequilibration_condition: None, overrides: vec![], preequilibration: None, times: vec![] };
+        let one = Experiment { condition: None, preequilibration_condition: None, overrides: vec![], preequilibration: None, times: vec![], steady_state: false };
         return Ok((vec![one], vec![0; p.measurements.len()]));
     }
     if !(pre_tol > 0.0 && pre_tol.is_finite()) {
@@ -1382,13 +1394,77 @@ fn experiments(
             overrides: ov.clone(),
             preequilibration,
             times: vec![],
+            steady_state: false,
         });
     }
     if exps.is_empty() {
-        let one = Experiment { condition: only, preequilibration_condition: None, overrides: vec![], preequilibration: None, times: vec![] };
+        let one = Experiment { condition: only, preequilibration_condition: None, overrides: vec![], preequilibration: None, times: vec![], steady_state: false };
         exps.push(one);
     }
     Ok((exps, exp_of))
+}
+
+/// A steady state is the rest state with time held at t0: a model whose rates or outputs read the time, or with
+/// events, has none of that meaning.
+fn refuse_steady_state(model: &Model) -> Result<(), CoreError> {
+    let exprs = model
+        .reactions
+        .iter()
+        .map(|r| &r.rate)
+        .chain(model.rate_rules.iter().map(|a| &a.math))
+        .chain(model.assignments.iter().map(|a| &a.math))
+        .chain(model.algebraic_rules.iter().map(|a| &a.math))
+        .chain(model.observables.iter().map(|o| &o.math))
+        .chain(model.observables.iter().filter_map(|o| o.noise.as_ref()));
+    let mut symbols = vec![];
+    for e in exprs {
+        e.symbols(&mut symbols);
+    }
+    if symbols.contains(&"time") {
+        return Err(CoreError::unsupported("a measurement at infinite time of a model that reads the time", "time"));
+    }
+    if let Some(e) = model.events.first() {
+        return Err(CoreError::unsupported("a measurement at infinite time of a model with events", &e.id));
+    }
+    Ok(())
+}
+
+/// The measurements at infinite time get an experiment of their own: the rest state of their condition (a
+/// pre-equilibration with no constants of its own), read at t0.
+fn steady_experiments(
+    p: &ProblemJson,
+    experiments: &mut Vec<Experiment>,
+    exp_of: &mut [usize],
+    tol: f64,
+) -> Result<(), CoreError> {
+    if !(tol > 0.0 && tol.is_finite()) {
+        return Err(CoreError::Invalid(format!("preequilibration_tol {tol} must be > 0")));
+    }
+    for e in 0..experiments.len() {
+        let of = |inf: bool| p.measurements.iter().zip(exp_of.iter()).any(|(m, &k)| k == e && m.time.is_infinite() == inf);
+        if !of(true) {
+            continue;
+        }
+        if experiments[e].preequilibration.is_some() {
+            return Err(CoreError::unsupported("a measurement at infinite time after a pre-equilibration", "time"));
+        }
+        let mut steady = experiments[e].clone();
+        steady.steady_state = true;
+        steady.preequilibration = Some(PreEquilibration { constants: vec![], tol });
+        let at = if of(false) {
+            experiments.push(steady);
+            experiments.len() - 1
+        } else {
+            experiments[e] = steady;
+            e
+        };
+        for (m, k) in p.measurements.iter().zip(exp_of.iter_mut()) {
+            if *k == e && m.time.is_infinite() {
+                *k = at;
+            }
+        }
+    }
+    Ok(())
 }
 
 /// The lane width for `colours` shared lanes (see [`Problem::jacobian_width`]): 8 up to 8 colours (as before the
