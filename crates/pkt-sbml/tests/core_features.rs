@@ -136,3 +136,39 @@ fn a_constant_species_keeps_its_amount() {
     let v = run(&text, &[3.0], &["S"]);
     assert!(close(v[0][0], 0.5), "{v:?}");
 }
+
+/// Every state written as a species of a model without constants: the writer adds the compartment they need.
+#[test]
+fn species_without_a_constant_compartment_are_written_back() {
+    let c = r#"<compartment id="C" size="1" constant="false"/>"#;
+    let body = format!(
+        r#"<listOfCompartments>{c}</listOfCompartments><listOfSpecies>{SPECIES}</listOfSpecies><listOfRules><rateRule variable="C">{}</rateRule></listOfRules>"#,
+        math("<ci>C</ci>")
+    );
+    let model = from_sbml(&doc("", &body)).unwrap();
+    let written = pkt_sbml::write::to_sbml_document(&model).unwrap().text;
+    let without = |mut j: pkt_sbml::json::J| {
+        j.remove("source");
+        dumps(&j)
+    };
+    assert_eq!(without(from_sbml(&written).unwrap()), without(model), "{written}");
+}
+
+/// Species and size assigned by one event: the concentration is one in the size before it (Test Suite 01779).
+#[test]
+fn an_event_assigning_species_and_size_uses_the_old_size() {
+    let c = r#"<compartment id="C" size="0.5" constant="false"/>"#;
+    for (rules, before) in [(String::new(), 2.0), (format!("<listOfRules><rateRule variable=\"S\">{}</rateRule></listOfRules>", math("<cn>0</cn>")), 2.0)] {
+        let assign = |v: &str| format!(r#"<eventAssignment variable="{v}">{}</eventAssignment>"#, math("<cn>0.2</cn>"));
+        let body = format!(
+            r#"<listOfCompartments>{c}</listOfCompartments><listOfSpecies>{SPECIES}</listOfSpecies>{rules}<listOfEvents>
+            <event useValuesFromTriggerTime="true"><trigger initialValue="true" persistent="true">{}</trigger>
+            <listOfEventAssignments>{}{}</listOfEventAssignments></event></listOfEvents>"#,
+            math(r#"<apply><geq/><csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/time">t</csymbol><cn>1</cn></apply>"#),
+            assign("S"),
+            assign("C")
+        );
+        let v = run(&doc("", &body), &[0.5, 2.0], &["S"]);
+        assert!(close(v[0][0], before) && close(v[1][0], 0.5), "{v:?}");
+    }
+}

@@ -130,9 +130,9 @@ fn taken_symbol(id: &str, constants: &Dict, discrete: &Dict, states: &[(String, 
     constants.vals.contains_key(id) || discrete.vals.contains_key(id) || assigned.contains_key(id) || states.iter().any(|s| s.0 == id)
 }
 
-/// The event assignments to species of compartments of changing size. `as_amount`: species held as amounts, whose
-/// assigned concentration is one in the compartment's size after the event. `ruled`: rate-ruled concentrations,
-/// which keep their amount where an event changes the size.
+/// The event assignments to species of compartments of changing size. An assigned concentration is one in the size
+/// before the event, also where the same event assigns the size (Test Suite 01506, 01779): the amount follows from it
+/// and stays. `as_amount`: species held as amounts. `ruled`: rate-ruled concentrations.
 fn resize_events(events: &mut [J], as_amount: &HashMap<String, (String, String)>, ruled: &[(String, String)]) -> Result<(), Error> {
     for ev in events {
         let delayed = ev.get("delay").is_some();
@@ -140,24 +140,30 @@ fn resize_events(events: &mut [J], as_amount: &HashMap<String, (String, String)>
         let target = |a: &J| a.get("target").and_then(J::as_str).unwrap_or("").to_string();
         let assigned: HashMap<String, J> = list.iter().filter_map(|a| Some((target(a), a.get("math")?.clone()))).collect();
         let mut out = vec![];
+        // the concentration after the event of a rate-ruled species whose amount is `conc` times the old size
+        let kept = |conc: J, comp: &str| {
+            let held = J::Arr(vec![J::s("*"), conc, J::s(comp)]);
+            assigned.get(comp).map(|size| J::Arr(vec![J::s("/"), held, size.clone()]))
+        };
         for a in &list {
             let t = target(a);
+            let math = a.get("math").cloned().expect("math");
             match as_amount.get(&t) {
                 Some((amount, comp)) => {
-                    if delayed && !assigned.contains_key(comp) {
+                    if delayed {
                         return Err(unsupported("delayed event assignment to a species in a compartment of changing size", &t));
                     }
-                    let size = assigned.get(comp).cloned().unwrap_or_else(|| J::s(comp));
-                    let math = J::Arr(vec![J::s("*"), a.get("math").cloned().expect("math"), size]);
+                    let math = J::Arr(vec![J::s("*"), math, J::s(comp)]);
                     out.push(J::obj(vec![("target", J::s(amount)), ("math", math)]));
                 }
-                None => out.push(a.clone()),
+                None => match ruled.iter().find(|r| r.0 == t).and_then(|r| kept(math, &r.1)) {
+                    Some(math) => out.push(J::obj(vec![("target", J::s(&t)), ("math", math)])),
+                    None => out.push(a.clone()),
+                },
             }
         }
         for (species, comp) in ruled {
-            if let Some(size) = assigned.get(comp).filter(|_| !assigned.contains_key(species)) {
-                let held = J::Arr(vec![J::s("*"), J::s(species), J::s(comp)]);
-                let math = J::Arr(vec![J::s("/"), held, size.clone()]);
+            if let Some(math) = kept(J::s(species), comp).filter(|_| !assigned.contains_key(species)) {
                 out.push(J::obj(vec![("target", J::s(species)), ("math", math)]));
             }
         }
