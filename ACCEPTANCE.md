@@ -1190,7 +1190,8 @@ Script `gates/de_gate.py`, result `gates/results/de_gate.json`.
 
 ## Adjoint gradients with events (issue #9, 2026-12-30, written before measuring)
 
-No tolerance of any earlier section changes. `Compiled::gradient` accepts models with events (time events whose times
+No tolerance of any earlier section changes. Replaces, for gradients only, the refusals in the scope of the state
+event and delay sections (forward sensitivities and delays stay refused). `Compiled::gradient` accepts models with events (time events whose times
 may depend on parameters; state events with one-comparison triggers, priorities, cascades, `persistent`,
 `useValuesFromTriggerTime`). It refuses event delays and `delay()`, state triggers that are not one comparison, events
 that assign constants, and two trigger times at one instant with different derivatives; steady-state and
