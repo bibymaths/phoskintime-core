@@ -48,6 +48,10 @@ target_link_libraries(_core PRIVATE "${PKT_CAPI_LIB}" Threads::Threads ${CMAKE_D
 if(UNIX)
   target_link_libraries(_core PRIVATE m)
 endif()
+if(WIN32)
+  # the system libraries Rust's std links on Windows (`cargo rustc -- --print native-static-libs`)
+  target_link_libraries(_core PRIVATE ntdll kernel32 advapi32 userenv ws2_32 bcrypt)
+endif()
 
 # the package: the pure-Python part (python/phoskintime_core) around the compiled module. Its _web files are symlinks
 # into web/ and crates/pkt-wasm: each is installed as the file it points to (install(DIRECTORY) would keep the link).
