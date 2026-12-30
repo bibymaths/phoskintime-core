@@ -1,0 +1,895 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <model id="invented_w" timeUnits="min">
+    <listOfUnitDefinitions>
+      <unitDefinition id="min">
+        <listOfUnits>
+          <unit kind="second" exponent="1" scale="0" multiplier="60"/>
+        </listOfUnits>
+      </unitDefinition>
+    </listOfUnitDefinitions>
+    <listOfCompartments>
+      <compartment id="cell" size="1" constant="true"/>
+    </listOfCompartments>
+    <listOfSpecies>
+      <species id="PA" compartment="cell" initialAmount="1" hasOnlySubstanceUnits="true" boundaryCondition="false" constant="false"/>
+      <species id="PS1" compartment="cell" initialAmount="0.1" hasOnlySubstanceUnits="true" boundaryCondition="false" constant="false"/>
+      <species id="PS2" compartment="cell" initialAmount="0.2" hasOnlySubstanceUnits="true" boundaryCondition="false" constant="false"/>
+      <species id="RB" compartment="cell" initialAmount="0.5" hasOnlySubstanceUnits="true" boundaryCondition="false" constant="false"/>
+    </listOfSpecies>
+    <listOfParameters>
+      <parameter id="c1" value="0.8" constant="true"/>
+      <parameter id="c2" value="1.3" constant="true"/>
+      <parameter id="kd" value="0.5" constant="true"/>
+      <parameter id="ks" value="0.7" constant="true"/>
+      <parameter id="tau" constant="false"/>
+      <parameter id="u1" constant="false"/>
+      <parameter id="u2" constant="false"/>
+      <parameter id="w11" constant="false"/>
+      <parameter id="w12" constant="false"/>
+      <parameter id="w21" constant="false"/>
+      <parameter id="alpha" constant="false"/>
+      <parameter id="beta" constant="false"/>
+      <parameter id="S1" constant="false"/>
+      <parameter id="S2" constant="false"/>
+    </listOfParameters>
+    <listOfRules>
+      <assignmentRule variable="tau">
+        <math xmlns="http://www.w3.org/1998/Math/MathML" xmlns:sbml="http://www.sbml.org/sbml/level3/version2/core">
+          <apply>
+            <ln/>
+            <apply>
+              <plus/>
+              <cn sbml:units="dimensionless" type="integer"> 1 </cn>
+              <apply>
+                <divide/>
+                <csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/time"> time </csymbol>
+                <cn sbml:units="min" type="integer"> 1 </cn>
+              </apply>
+            </apply>
+          </apply>
+        </math>
+      </assignmentRule>
+      <assignmentRule variable="u1">
+        <math xmlns="http://www.w3.org/1998/Math/MathML" xmlns:sbml="http://www.sbml.org/sbml/level3/version2/core">
+          <piecewise>
+            <piece>
+              <cn sbml:units="dimensionless" type="integer"> 1 </cn>
+              <apply>
+                <lt/>
+                <csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/time"> time </csymbol>
+                <cn sbml:units="min" type="integer"> 0 </cn>
+              </apply>
+            </piece>
+            <piece>
+              <apply>
+                <plus/>
+                <cn sbml:units="dimensionless" type="integer"> 1 </cn>
+                <apply>
+                  <divide/>
+                  <apply>
+                    <times/>
+                    <cn sbml:units="dimensionless"> 0.5 </cn>
+                    <csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/time"> time </csymbol>
+                  </apply>
+                  <cn sbml:units="min"> 2.5 </cn>
+                </apply>
+              </apply>
+              <apply>
+                <lt/>
+                <csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/time"> time </csymbol>
+                <cn sbml:units="min"> 2.5 </cn>
+              </apply>
+            </piece>
+            <otherwise>
+              <cn sbml:units="dimensionless"> 1.5 </cn>
+            </otherwise>
+          </piecewise>
+        </math>
+      </assignmentRule>
+      <assignmentRule variable="u2">
+        <math xmlns="http://www.w3.org/1998/Math/MathML" xmlns:sbml="http://www.sbml.org/sbml/level3/version2/core">
+          <cn sbml:units="dimensionless" type="integer"> 1 </cn>
+        </math>
+      </assignmentRule>
+      <assignmentRule variable="w11">
+        <math xmlns="http://www.w3.org/1998/Math/MathML" xmlns:sbml="http://www.sbml.org/sbml/level3/version2/core">
+          <piecewise>
+            <piece>
+              <cn sbml:units="dimensionless"> 0.7 </cn>
+              <apply>
+                <lt/>
+                <ci> tau </ci>
+                <cn sbml:units="dimensionless"> 0 </cn>
+              </apply>
+            </piece>
+            <piece>
+              <apply>
+                <plus/>
+                <cn sbml:units="dimensionless"> 0.7 </cn>
+                <apply>
+                  <times/>
+                  <apply>
+                    <minus/>
+                    <cn sbml:units="dimensionless"> 0.9 </cn>
+                    <cn sbml:units="dimensionless"> 0.7 </cn>
+                  </apply>
+                  <apply>
+                    <divide/>
+                    <apply>
+                      <minus/>
+                      <ci> tau </ci>
+                      <cn sbml:units="dimensionless"> 0 </cn>
+                    </apply>
+                    <apply>
+                      <minus/>
+                      <cn sbml:units="dimensionless"> 0.693147180559945 </cn>
+                      <cn sbml:units="dimensionless"> 0 </cn>
+                    </apply>
+                  </apply>
+                </apply>
+              </apply>
+              <apply>
+                <lt/>
+                <ci> tau </ci>
+                <cn sbml:units="dimensionless"> 0.693147180559945 </cn>
+              </apply>
+            </piece>
+            <piece>
+              <apply>
+                <plus/>
+                <cn sbml:units="dimensionless"> 0.9 </cn>
+                <apply>
+                  <times/>
+                  <apply>
+                    <minus/>
+                    <cn sbml:units="dimensionless"> 0.4 </cn>
+                    <cn sbml:units="dimensionless"> 0.9 </cn>
+                  </apply>
+                  <apply>
+                    <divide/>
+                    <apply>
+                      <minus/>
+                      <ci> tau </ci>
+                      <cn sbml:units="dimensionless"> 0.693147180559945 </cn>
+                    </apply>
+                    <apply>
+                      <minus/>
+                      <cn sbml:units="dimensionless"> 1.6094379124341 </cn>
+                      <cn sbml:units="dimensionless"> 0.693147180559945 </cn>
+                    </apply>
+                  </apply>
+                </apply>
+              </apply>
+              <apply>
+                <lt/>
+                <ci> tau </ci>
+                <cn sbml:units="dimensionless"> 1.6094379124341 </cn>
+              </apply>
+            </piece>
+            <piece>
+              <apply>
+                <plus/>
+                <cn sbml:units="dimensionless"> 0.4 </cn>
+                <apply>
+                  <times/>
+                  <apply>
+                    <minus/>
+                    <cn sbml:units="dimensionless"> 0.6 </cn>
+                    <cn sbml:units="dimensionless"> 0.4 </cn>
+                  </apply>
+                  <apply>
+                    <divide/>
+                    <apply>
+                      <minus/>
+                      <ci> tau </ci>
+                      <cn sbml:units="dimensionless"> 1.6094379124341 </cn>
+                    </apply>
+                    <apply>
+                      <minus/>
+                      <cn sbml:units="dimensionless"> 2.77258872223978 </cn>
+                      <cn sbml:units="dimensionless"> 1.6094379124341 </cn>
+                    </apply>
+                  </apply>
+                </apply>
+              </apply>
+              <apply>
+                <lt/>
+                <ci> tau </ci>
+                <cn sbml:units="dimensionless"> 2.77258872223978 </cn>
+              </apply>
+            </piece>
+            <otherwise>
+              <cn sbml:units="dimensionless"> 0.6 </cn>
+            </otherwise>
+          </piecewise>
+        </math>
+      </assignmentRule>
+      <assignmentRule variable="w12">
+        <math xmlns="http://www.w3.org/1998/Math/MathML" xmlns:sbml="http://www.sbml.org/sbml/level3/version2/core">
+          <piecewise>
+            <piece>
+              <cn sbml:units="dimensionless"> 0.3 </cn>
+              <apply>
+                <lt/>
+                <ci> tau </ci>
+                <cn sbml:units="dimensionless"> 0 </cn>
+              </apply>
+            </piece>
+            <piece>
+              <apply>
+                <plus/>
+                <cn sbml:units="dimensionless"> 0.3 </cn>
+                <apply>
+                  <times/>
+                  <apply>
+                    <minus/>
+                    <cn sbml:units="dimensionless"> 0.1 </cn>
+                    <cn sbml:units="dimensionless"> 0.3 </cn>
+                  </apply>
+                  <apply>
+                    <divide/>
+                    <apply>
+                      <minus/>
+                      <ci> tau </ci>
+                      <cn sbml:units="dimensionless"> 0 </cn>
+                    </apply>
+                    <apply>
+                      <minus/>
+                      <cn sbml:units="dimensionless"> 0.693147180559945 </cn>
+                      <cn sbml:units="dimensionless"> 0 </cn>
+                    </apply>
+                  </apply>
+                </apply>
+              </apply>
+              <apply>
+                <lt/>
+                <ci> tau </ci>
+                <cn sbml:units="dimensionless"> 0.693147180559945 </cn>
+              </apply>
+            </piece>
+            <piece>
+              <apply>
+                <plus/>
+                <cn sbml:units="dimensionless"> 0.1 </cn>
+                <apply>
+                  <times/>
+                  <apply>
+                    <minus/>
+                    <cn sbml:units="dimensionless"> 0.6 </cn>
+                    <cn sbml:units="dimensionless"> 0.1 </cn>
+                  </apply>
+                  <apply>
+                    <divide/>
+                    <apply>
+                      <minus/>
+                      <ci> tau </ci>
+                      <cn sbml:units="dimensionless"> 0.693147180559945 </cn>
+                    </apply>
+                    <apply>
+                      <minus/>
+                      <cn sbml:units="dimensionless"> 1.6094379124341 </cn>
+                      <cn sbml:units="dimensionless"> 0.693147180559945 </cn>
+                    </apply>
+                  </apply>
+                </apply>
+              </apply>
+              <apply>
+                <lt/>
+                <ci> tau </ci>
+                <cn sbml:units="dimensionless"> 1.6094379124341 </cn>
+              </apply>
+            </piece>
+            <piece>
+              <apply>
+                <plus/>
+                <cn sbml:units="dimensionless"> 0.6 </cn>
+                <apply>
+                  <times/>
+                  <apply>
+                    <minus/>
+                    <cn sbml:units="dimensionless"> 0.4 </cn>
+                    <cn sbml:units="dimensionless"> 0.6 </cn>
+                  </apply>
+                  <apply>
+                    <divide/>
+                    <apply>
+                      <minus/>
+                      <ci> tau </ci>
+                      <cn sbml:units="dimensionless"> 1.6094379124341 </cn>
+                    </apply>
+                    <apply>
+                      <minus/>
+                      <cn sbml:units="dimensionless"> 2.77258872223978 </cn>
+                      <cn sbml:units="dimensionless"> 1.6094379124341 </cn>
+                    </apply>
+                  </apply>
+                </apply>
+              </apply>
+              <apply>
+                <lt/>
+                <ci> tau </ci>
+                <cn sbml:units="dimensionless"> 2.77258872223978 </cn>
+              </apply>
+            </piece>
+            <otherwise>
+              <cn sbml:units="dimensionless"> 0.4 </cn>
+            </otherwise>
+          </piecewise>
+        </math>
+      </assignmentRule>
+      <assignmentRule variable="w21">
+        <math xmlns="http://www.w3.org/1998/Math/MathML" xmlns:sbml="http://www.sbml.org/sbml/level3/version2/core">
+          <piecewise>
+            <piece>
+              <cn sbml:units="dimensionless"> 0.9 </cn>
+              <apply>
+                <lt/>
+                <ci> tau </ci>
+                <cn sbml:units="dimensionless"> 0 </cn>
+              </apply>
+            </piece>
+            <piece>
+              <apply>
+                <plus/>
+                <cn sbml:units="dimensionless"> 0.9 </cn>
+                <apply>
+                  <times/>
+                  <apply>
+                    <minus/>
+                    <cn sbml:units="dimensionless"> 0.9 </cn>
+                    <cn sbml:units="dimensionless"> 0.9 </cn>
+                  </apply>
+                  <apply>
+                    <divide/>
+                    <apply>
+                      <minus/>
+                      <ci> tau </ci>
+                      <cn sbml:units="dimensionless"> 0 </cn>
+                    </apply>
+                    <apply>
+                      <minus/>
+                      <cn sbml:units="dimensionless"> 0.693147180559945 </cn>
+                      <cn sbml:units="dimensionless"> 0 </cn>
+                    </apply>
+                  </apply>
+                </apply>
+              </apply>
+              <apply>
+                <lt/>
+                <ci> tau </ci>
+                <cn sbml:units="dimensionless"> 0.693147180559945 </cn>
+              </apply>
+            </piece>
+            <piece>
+              <apply>
+                <plus/>
+                <cn sbml:units="dimensionless"> 0.9 </cn>
+                <apply>
+                  <times/>
+                  <apply>
+                    <minus/>
+                    <cn sbml:units="dimensionless"> 0.9 </cn>
+                    <cn sbml:units="dimensionless"> 0.9 </cn>
+                  </apply>
+                  <apply>
+                    <divide/>
+                    <apply>
+                      <minus/>
+                      <ci> tau </ci>
+                      <cn sbml:units="dimensionless"> 0.693147180559945 </cn>
+                    </apply>
+                    <apply>
+                      <minus/>
+                      <cn sbml:units="dimensionless"> 1.6094379124341 </cn>
+                      <cn sbml:units="dimensionless"> 0.693147180559945 </cn>
+                    </apply>
+                  </apply>
+                </apply>
+              </apply>
+              <apply>
+                <lt/>
+                <ci> tau </ci>
+                <cn sbml:units="dimensionless"> 1.6094379124341 </cn>
+              </apply>
+            </piece>
+            <piece>
+              <apply>
+                <plus/>
+                <cn sbml:units="dimensionless"> 0.9 </cn>
+                <apply>
+                  <times/>
+                  <apply>
+                    <minus/>
+                    <cn sbml:units="dimensionless"> 0.9 </cn>
+                    <cn sbml:units="dimensionless"> 0.9 </cn>
+                  </apply>
+                  <apply>
+                    <divide/>
+                    <apply>
+                      <minus/>
+                      <ci> tau </ci>
+                      <cn sbml:units="dimensionless"> 1.6094379124341 </cn>
+                    </apply>
+                    <apply>
+                      <minus/>
+                      <cn sbml:units="dimensionless"> 2.77258872223978 </cn>
+                      <cn sbml:units="dimensionless"> 1.6094379124341 </cn>
+                    </apply>
+                  </apply>
+                </apply>
+              </apply>
+              <apply>
+                <lt/>
+                <ci> tau </ci>
+                <cn sbml:units="dimensionless"> 2.77258872223978 </cn>
+              </apply>
+            </piece>
+            <otherwise>
+              <cn sbml:units="dimensionless"> 0.9 </cn>
+            </otherwise>
+          </piecewise>
+        </math>
+      </assignmentRule>
+      <assignmentRule variable="alpha">
+        <math xmlns="http://www.w3.org/1998/Math/MathML" xmlns:sbml="http://www.sbml.org/sbml/level3/version2/core">
+          <piecewise>
+            <piece>
+              <cn sbml:units="dimensionless"> 0.5 </cn>
+              <apply>
+                <lt/>
+                <ci> tau </ci>
+                <cn sbml:units="dimensionless"> 0 </cn>
+              </apply>
+            </piece>
+            <piece>
+              <apply>
+                <plus/>
+                <cn sbml:units="dimensionless"> 0.5 </cn>
+                <apply>
+                  <times/>
+                  <apply>
+                    <minus/>
+                    <cn sbml:units="dimensionless"> 0.65 </cn>
+                    <cn sbml:units="dimensionless"> 0.5 </cn>
+                  </apply>
+                  <apply>
+                    <divide/>
+                    <apply>
+                      <minus/>
+                      <ci> tau </ci>
+                      <cn sbml:units="dimensionless"> 0 </cn>
+                    </apply>
+                    <apply>
+                      <minus/>
+                      <cn sbml:units="dimensionless"> 0.693147180559945 </cn>
+                      <cn sbml:units="dimensionless"> 0 </cn>
+                    </apply>
+                  </apply>
+                </apply>
+              </apply>
+              <apply>
+                <lt/>
+                <ci> tau </ci>
+                <cn sbml:units="dimensionless"> 0.693147180559945 </cn>
+              </apply>
+            </piece>
+            <piece>
+              <apply>
+                <plus/>
+                <cn sbml:units="dimensionless"> 0.65 </cn>
+                <apply>
+                  <times/>
+                  <apply>
+                    <minus/>
+                    <cn sbml:units="dimensionless"> 0.3 </cn>
+                    <cn sbml:units="dimensionless"> 0.65 </cn>
+                  </apply>
+                  <apply>
+                    <divide/>
+                    <apply>
+                      <minus/>
+                      <ci> tau </ci>
+                      <cn sbml:units="dimensionless"> 0.693147180559945 </cn>
+                    </apply>
+                    <apply>
+                      <minus/>
+                      <cn sbml:units="dimensionless"> 1.6094379124341 </cn>
+                      <cn sbml:units="dimensionless"> 0.693147180559945 </cn>
+                    </apply>
+                  </apply>
+                </apply>
+              </apply>
+              <apply>
+                <lt/>
+                <ci> tau </ci>
+                <cn sbml:units="dimensionless"> 1.6094379124341 </cn>
+              </apply>
+            </piece>
+            <piece>
+              <apply>
+                <plus/>
+                <cn sbml:units="dimensionless"> 0.3 </cn>
+                <apply>
+                  <times/>
+                  <apply>
+                    <minus/>
+                    <cn sbml:units="dimensionless"> 0.4 </cn>
+                    <cn sbml:units="dimensionless"> 0.3 </cn>
+                  </apply>
+                  <apply>
+                    <divide/>
+                    <apply>
+                      <minus/>
+                      <ci> tau </ci>
+                      <cn sbml:units="dimensionless"> 1.6094379124341 </cn>
+                    </apply>
+                    <apply>
+                      <minus/>
+                      <cn sbml:units="dimensionless"> 2.77258872223978 </cn>
+                      <cn sbml:units="dimensionless"> 1.6094379124341 </cn>
+                    </apply>
+                  </apply>
+                </apply>
+              </apply>
+              <apply>
+                <lt/>
+                <ci> tau </ci>
+                <cn sbml:units="dimensionless"> 2.77258872223978 </cn>
+              </apply>
+            </piece>
+            <otherwise>
+              <cn sbml:units="dimensionless"> 0.4 </cn>
+            </otherwise>
+          </piecewise>
+        </math>
+      </assignmentRule>
+      <assignmentRule variable="beta">
+        <math xmlns="http://www.w3.org/1998/Math/MathML" xmlns:sbml="http://www.sbml.org/sbml/level3/version2/core">
+          <piecewise>
+            <piece>
+              <cn sbml:units="dimensionless"> 0.8 </cn>
+              <apply>
+                <lt/>
+                <apply>
+                  <ln/>
+                  <apply>
+                    <plus/>
+                    <cn sbml:units="dimensionless" type="integer"> 1 </cn>
+                    <apply>
+                      <divide/>
+                      <csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/time"> time </csymbol>
+                      <cn sbml:units="min" type="integer"> 1 </cn>
+                    </apply>
+                  </apply>
+                </apply>
+                <cn sbml:units="dimensionless"> 0 </cn>
+              </apply>
+            </piece>
+            <piece>
+              <apply>
+                <plus/>
+                <cn sbml:units="dimensionless"> 0.8 </cn>
+                <apply>
+                  <times/>
+                  <apply>
+                    <minus/>
+                    <apply>
+                      <minus/>
+                      <cn sbml:units="dimensionless"> 0.2 </cn>
+                    </apply>
+                    <cn sbml:units="dimensionless"> 0.8 </cn>
+                  </apply>
+                  <apply>
+                    <divide/>
+                    <apply>
+                      <minus/>
+                      <apply>
+                        <ln/>
+                        <apply>
+                          <plus/>
+                          <cn sbml:units="dimensionless" type="integer"> 1 </cn>
+                          <apply>
+                            <divide/>
+                            <csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/time"> time </csymbol>
+                            <cn sbml:units="min" type="integer"> 1 </cn>
+                          </apply>
+                        </apply>
+                      </apply>
+                      <cn sbml:units="dimensionless"> 0 </cn>
+                    </apply>
+                    <apply>
+                      <minus/>
+                      <cn sbml:units="dimensionless"> 0.693147180559945 </cn>
+                      <cn sbml:units="dimensionless"> 0 </cn>
+                    </apply>
+                  </apply>
+                </apply>
+              </apply>
+              <apply>
+                <lt/>
+                <apply>
+                  <ln/>
+                  <apply>
+                    <plus/>
+                    <cn sbml:units="dimensionless" type="integer"> 1 </cn>
+                    <apply>
+                      <divide/>
+                      <csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/time"> time </csymbol>
+                      <cn sbml:units="min" type="integer"> 1 </cn>
+                    </apply>
+                  </apply>
+                </apply>
+                <cn sbml:units="dimensionless"> 0.693147180559945 </cn>
+              </apply>
+            </piece>
+            <piece>
+              <apply>
+                <plus/>
+                <apply>
+                  <minus/>
+                  <cn sbml:units="dimensionless"> 0.2 </cn>
+                </apply>
+                <apply>
+                  <times/>
+                  <apply>
+                    <minus/>
+                    <apply>
+                      <minus/>
+                      <cn sbml:units="dimensionless"> 0.6 </cn>
+                    </apply>
+                    <apply>
+                      <minus/>
+                      <cn sbml:units="dimensionless"> 0.2 </cn>
+                    </apply>
+                  </apply>
+                  <apply>
+                    <divide/>
+                    <apply>
+                      <minus/>
+                      <apply>
+                        <ln/>
+                        <apply>
+                          <plus/>
+                          <cn sbml:units="dimensionless" type="integer"> 1 </cn>
+                          <apply>
+                            <divide/>
+                            <csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/time"> time </csymbol>
+                            <cn sbml:units="min" type="integer"> 1 </cn>
+                          </apply>
+                        </apply>
+                      </apply>
+                      <cn sbml:units="dimensionless"> 0.693147180559945 </cn>
+                    </apply>
+                    <apply>
+                      <minus/>
+                      <cn sbml:units="dimensionless"> 1.6094379124341 </cn>
+                      <cn sbml:units="dimensionless"> 0.693147180559945 </cn>
+                    </apply>
+                  </apply>
+                </apply>
+              </apply>
+              <apply>
+                <lt/>
+                <apply>
+                  <ln/>
+                  <apply>
+                    <plus/>
+                    <cn sbml:units="dimensionless" type="integer"> 1 </cn>
+                    <apply>
+                      <divide/>
+                      <csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/time"> time </csymbol>
+                      <cn sbml:units="min" type="integer"> 1 </cn>
+                    </apply>
+                  </apply>
+                </apply>
+                <cn sbml:units="dimensionless"> 1.6094379124341 </cn>
+              </apply>
+            </piece>
+            <piece>
+              <apply>
+                <plus/>
+                <apply>
+                  <minus/>
+                  <cn sbml:units="dimensionless"> 0.6 </cn>
+                </apply>
+                <apply>
+                  <times/>
+                  <apply>
+                    <minus/>
+                    <cn sbml:units="dimensionless"> 0.3 </cn>
+                    <apply>
+                      <minus/>
+                      <cn sbml:units="dimensionless"> 0.6 </cn>
+                    </apply>
+                  </apply>
+                  <apply>
+                    <divide/>
+                    <apply>
+                      <minus/>
+                      <apply>
+                        <ln/>
+                        <apply>
+                          <plus/>
+                          <cn sbml:units="dimensionless" type="integer"> 1 </cn>
+                          <apply>
+                            <divide/>
+                            <csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/time"> time </csymbol>
+                            <cn sbml:units="min" type="integer"> 1 </cn>
+                          </apply>
+                        </apply>
+                      </apply>
+                      <cn sbml:units="dimensionless"> 1.6094379124341 </cn>
+                    </apply>
+                    <apply>
+                      <minus/>
+                      <cn sbml:units="dimensionless"> 2.77258872223978 </cn>
+                      <cn sbml:units="dimensionless"> 1.6094379124341 </cn>
+                    </apply>
+                  </apply>
+                </apply>
+              </apply>
+              <apply>
+                <lt/>
+                <apply>
+                  <ln/>
+                  <apply>
+                    <plus/>
+                    <cn sbml:units="dimensionless" type="integer"> 1 </cn>
+                    <apply>
+                      <divide/>
+                      <csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/time"> time </csymbol>
+                      <cn sbml:units="min" type="integer"> 1 </cn>
+                    </apply>
+                  </apply>
+                </apply>
+                <cn sbml:units="dimensionless"> 2.77258872223978 </cn>
+              </apply>
+            </piece>
+            <otherwise>
+              <cn sbml:units="dimensionless"> 0.3 </cn>
+            </otherwise>
+          </piecewise>
+        </math>
+      </assignmentRule>
+      <assignmentRule variable="S1">
+        <math xmlns="http://www.w3.org/1998/Math/MathML">
+          <apply>
+            <plus/>
+            <apply>
+              <times/>
+              <ci> w11 </ci>
+              <ci> c1 </ci>
+              <ci> u1 </ci>
+            </apply>
+            <apply>
+              <times/>
+              <ci> w12 </ci>
+              <ci> c2 </ci>
+              <ci> u2 </ci>
+            </apply>
+          </apply>
+        </math>
+      </assignmentRule>
+      <assignmentRule variable="S2">
+        <math xmlns="http://www.w3.org/1998/Math/MathML">
+          <apply>
+            <times/>
+            <ci> w21 </ci>
+            <ci> c1 </ci>
+            <ci> u1 </ci>
+          </apply>
+        </math>
+      </assignmentRule>
+    </listOfRules>
+    <listOfReactions>
+      <reaction id="r1" reversible="false">
+        <listOfReactants>
+          <speciesReference species="PA" stoichiometry="1" constant="true"/>
+        </listOfReactants>
+        <listOfProducts>
+          <speciesReference species="PS1" stoichiometry="1" constant="true"/>
+        </listOfProducts>
+        <kineticLaw>
+          <math xmlns="http://www.w3.org/1998/Math/MathML">
+            <apply>
+              <times/>
+              <ci> S1 </ci>
+              <ci> PA </ci>
+            </apply>
+          </math>
+        </kineticLaw>
+      </reaction>
+      <reaction id="r2" reversible="false">
+        <listOfReactants>
+          <speciesReference species="PA" stoichiometry="1" constant="true"/>
+        </listOfReactants>
+        <listOfProducts>
+          <speciesReference species="PS2" stoichiometry="1" constant="true"/>
+        </listOfProducts>
+        <kineticLaw>
+          <math xmlns="http://www.w3.org/1998/Math/MathML">
+            <apply>
+              <times/>
+              <ci> S2 </ci>
+              <ci> PA </ci>
+            </apply>
+          </math>
+        </kineticLaw>
+      </reaction>
+      <reaction id="r3" reversible="false">
+        <listOfReactants>
+          <speciesReference species="PS1" stoichiometry="1" constant="true"/>
+        </listOfReactants>
+        <listOfProducts>
+          <speciesReference species="PA" stoichiometry="1" constant="true"/>
+        </listOfProducts>
+        <kineticLaw>
+          <math xmlns="http://www.w3.org/1998/Math/MathML">
+            <apply>
+              <times/>
+              <ci> kd </ci>
+              <ci> PS1 </ci>
+            </apply>
+          </math>
+        </kineticLaw>
+      </reaction>
+      <reaction id="r4" reversible="false">
+        <listOfReactants>
+          <speciesReference species="PS2" stoichiometry="1" constant="true"/>
+        </listOfReactants>
+        <listOfProducts>
+          <speciesReference species="PA" stoichiometry="1" constant="true"/>
+        </listOfProducts>
+        <kineticLaw>
+          <math xmlns="http://www.w3.org/1998/Math/MathML">
+            <apply>
+              <times/>
+              <ci> kd </ci>
+              <ci> PS2 </ci>
+            </apply>
+          </math>
+        </kineticLaw>
+      </reaction>
+      <reaction id="r5" reversible="false">
+        <listOfProducts>
+          <speciesReference species="RB" stoichiometry="1" constant="true"/>
+        </listOfProducts>
+        <listOfModifiers>
+          <modifierSpeciesReference species="PS1"/>
+        </listOfModifiers>
+        <kineticLaw>
+          <math xmlns="http://www.w3.org/1998/Math/MathML">
+            <apply>
+              <times/>
+              <ci> ks </ci>
+              <apply>
+                <exp/>
+                <apply>
+                  <times/>
+                  <ci> alpha </ci>
+                  <ci> beta </ci>
+                  <ci> PS1 </ci>
+                </apply>
+              </apply>
+            </apply>
+          </math>
+        </kineticLaw>
+      </reaction>
+      <reaction id="r6" reversible="false">
+        <listOfReactants>
+          <speciesReference species="RB" stoichiometry="1" constant="true"/>
+        </listOfReactants>
+        <kineticLaw>
+          <math xmlns="http://www.w3.org/1998/Math/MathML">
+            <apply>
+              <times/>
+              <ci> kd </ci>
+              <ci> RB </ci>
+            </apply>
+          </math>
+        </kineticLaw>
+      </reaction>
+    </listOfReactions>
+  </model>
+</sbml>
