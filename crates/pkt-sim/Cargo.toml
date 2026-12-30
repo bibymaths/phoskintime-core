@@ -16,3 +16,6 @@ pkt-linalg = { path = "../pkt-linalg" }
 pkt-kernels = { path = "../pkt-kernels" }
 faer = { version = "0.24", default-features = false, features = ["std", "linalg"] }
 libm = "0.2"
+
+[dev-dependencies]
+serde_json = { version = "1", features = ["float_roundtrip"] }
