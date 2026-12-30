@@ -325,6 +325,17 @@ pub(crate) struct StateTrigger {
     pub(crate) margin_reg: Option<u32>,
     pub(crate) persistent: bool,
     pub(crate) use_values_at_trigger: bool,
+    /// the trigger's `eq` and `neq` comparisons
+    pub(crate) equalities: Vec<Equality>,
+}
+
+/// An `eq` or `neq` comparison of a state trigger: `tape` also writes `lhs - rhs` to `margin`, whose change of sign
+/// is located (`stevent`). While `forced` is nonzero the comparison is taken at its instant: `eq` true, `neq` false.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Equality {
+    pub(crate) margin: u32,
+    pub(crate) forced: u32,
+    pub(crate) neq: bool,
 }
 
 #[derive(Debug, Clone)]

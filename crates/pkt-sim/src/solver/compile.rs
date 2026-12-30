@@ -167,11 +167,23 @@ pub(crate) fn topo(items: &[(String, Vec<String>)]) -> Result<Vec<usize>, String
     Ok(order)
 }
 
-/// Whether `e` holds an `eq` or `neq`: a state trigger with one is refused, a run cannot locate its instant.
-fn has_equality(e: &Expr) -> bool {
-    match e {
-        Expr::Op(op, args) => matches!(op, Op::Eq | Op::Neq) || args.iter().any(has_equality),
-        _ => false,
+/// `e` with every `eq(a, b)` as `eq(a, b) or f` and every `neq(a, b)` as `neq(a, b) and not f`, `f` a symbol per
+/// comparison (0 except at its instant, see [`Equality`]); the comparisons as `(a - b, f, is neq)` in `out`.
+fn take_equalities(e: &Expr, event: usize, out: &mut Vec<(Expr, String, bool)>) -> Expr {
+    let Expr::Op(op, args) = e else { return e.clone() };
+    let args: Vec<Expr> = args.iter().map(|a| take_equalities(a, event, out)).collect();
+    if !matches!(op, Op::Eq | Op::Neq) || args.len() != 2 {
+        return Expr::Op(*op, args);
+    }
+    let neq = *op == Op::Neq;
+    let name = format!("__eq{event}_{}", out.len());
+    out.push((Expr::Op(Op::Sub, vec![args[0].clone(), args[1].clone()]), name.clone(), neq));
+    let f = Expr::Sym(name);
+    let cmp = Expr::Op(*op, args);
+    if neq {
+        Expr::Op(Op::And, vec![cmp, Expr::Op(Op::Not, vec![f])])
+    } else {
+        Expr::Op(Op::Or, vec![cmp, f])
     }
 }
 
@@ -741,16 +753,20 @@ impl Compiled {
                     (kind, texpr, StateTrigger { use_values_at_trigger: ev.use_values_from_trigger_time, persistent: ev.persistent, ..Default::default() })
                 }
                 None => {
-                    if has_equality(&ev.trigger) {
-                        return Err(CoreError::unsupported(
-                            "event trigger with an equality or inequality (eq, neq), which a run cannot locate",
-                            &ev.id,
-                        ));
-                    }
+                    let mut atoms = Vec::new();
+                    let trigger = take_equalities(&ev.trigger, events.len(), &mut atoms);
+                    let forced: Vec<u32> = atoms.iter().map(|a| regs.named(&a.1)).collect();
                     let mut b = Builder::new(&mut regs);
-                    let v = b.expr(&ev.trigger, &ev.id)?;
+                    let v = b.expr(&trigger, &ev.id)?;
                     let reg = b.regs.alloc();
                     b.store(reg, v);
+                    let mut equalities = Vec::new();
+                    for ((diff, _, neq), forced) in atoms.iter().zip(forced) {
+                        let v = b.expr(diff, &ev.id)?;
+                        let margin = b.regs.alloc();
+                        b.store(margin, v);
+                        equalities.push(Equality { margin, forced, neq: *neq });
+                    }
                     let margin_reg = match &ev.trigger {
                         Expr::Op(op @ (Op::Geq | Op::Gt | Op::Lt | Op::Leq), args) if args.len() == 2 => {
                             let (hi, lo) = if matches!(op, Op::Geq | Op::Gt) { (0, 1) } else { (1, 0) };
@@ -768,6 +784,7 @@ impl Compiled {
                         margin_reg,
                         persistent: ev.persistent,
                         use_values_at_trigger: ev.use_values_from_trigger_time,
+                        equalities,
                     };
                     (TriggerKind::State, Expr::Num(f64::INFINITY), st)
                 }

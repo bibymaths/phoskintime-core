@@ -9,6 +9,11 @@
 //! state has the method's own order; BDF reads its interpolant. The events fire at the right end of the bracket.
 //! Two switches of one trigger between two samples are not seen.
 //!
+//! `eq` and `neq` are true (false) at single instants only: the change of sign of `lhs - rhs` between two samples is
+//! located (Illinois), and there `eq` is taken as true and `neq` as false (an `eq` event fires at the instant; a
+//! `neq` event fires as the sides part again). A change of sign by a jump of `lhs - rhs` is no crossing, and a
+//! touch without a change of sign is not seen.
+//!
 //! Firing is SBML's: on a change from false to true (`initialValue` before `t0`). An event with a delay is queued
 //! and runs at that time (a stop). Events of one instant run one at a time: the highest priority first (equal
 //! priorities in a pseudo-random order of fixed seed), then those without one in declaration order; a later one sees
@@ -117,6 +122,70 @@ impl Compiled {
         self.truths_now(w)
     }
 
+    fn equalities(&self) -> impl Iterator<Item = (usize, Equality)> + '_ {
+        self.events.iter().enumerate().flat_map(|(e, ev)| ev.state.equalities.iter().map(move |&q| (e, q)))
+    }
+
+    fn set_forced<const W: usize>(w: &mut Work<W>, q: Equality, on: bool) {
+        w.r[q.forced as usize] = splat(if on { 1.0 } else { 0.0 });
+    }
+
+    /// The `lhs - rhs` of every equality, after the triggers' tapes ran (`truths_now`).
+    fn margins<const W: usize>(&self, w: &Work<W>) -> Vec<f64> {
+        self.equalities().map(|(_, q)| w.r[q.margin as usize][0]).collect()
+    }
+
+    /// The first point of `(lo, hi]` where the `k`-th equality's `lhs - rhs` (`m_lo` at `lo`, `m_hi` of the other
+    /// sign at `hi`) has changed sign, or None where it jumps over zero.
+    #[allow(clippy::too_many_arguments)]
+    fn cross<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        t: f64,
+        h: f64,
+        (mut lo, mut hi): (f64, f64),
+        (mut m_lo, mut m_hi): (f64, f64),
+        k: usize,
+        exact: &mut dyn FnMut(&mut Work<W>, f64) -> Result<Vec<[f64; W]>, CoreError>,
+    ) -> Result<Option<f64>, CoreError> {
+        let size = m_lo.abs().max(m_hi.abs());
+        let tol = EVENT_TOL * t.abs().max(1.0) / h.abs();
+        // the margins as they are (Illinois halves its copies)
+        let (mut at_lo, mut at_hi) = (m_lo, m_hi);
+        let mut side = 0i8;
+        for _ in 0..MAX_LOCATE {
+            if hi - lo <= tol || at_hi == 0.0 {
+                break;
+            }
+            let delta = 0.5 * tol;
+            let mut c = hi - m_hi * (hi - lo) / (m_hi - m_lo);
+            c = if c.is_finite() && 2.0 * delta < hi - lo { c.clamp(lo + delta, hi - delta) } else { 0.5 * (lo + hi) };
+            if !(c > lo && c < hi) {
+                break;
+            }
+            let y = exact(w, c)?;
+            self.truths_at(w, t + c * h, &y);
+            let m = self.margins(w)[k];
+            if m.is_nan() {
+                return Ok(None);
+            }
+            if m == 0.0 || (m < 0.0) == (at_hi < 0.0) {
+                (hi, m_hi, at_hi) = (c, m, m);
+                if side == 1 {
+                    m_lo *= 0.5;
+                }
+                side = 1;
+            } else {
+                (lo, m_lo, at_lo) = (c, m, m);
+                if side == -1 {
+                    m_hi *= 0.5;
+                }
+                side = -1;
+            }
+        }
+        Ok(((at_hi - at_lo).abs() <= 1e-6 * size).then_some(hi))
+    }
+
     /// An event has triggered: its values (when taken now), then its execution queued after its delay, or added to
     /// the instant's `pool`.
     fn trigger<const W: usize>(
@@ -203,6 +272,12 @@ impl Compiled {
                 i += 1;
             }
         }
+        // equalities taken at their instant, and their margins then: released once an assignment moves them
+        let mut held: Vec<(Equality, u64)> = self
+            .equalities()
+            .filter(|(_, q)| w.r[q.forced as usize][0] != 0.0)
+            .map(|(_, q)| (q, w.r[q.margin as usize][0].to_bits()))
+            .collect();
         let mut jump = w.jrec.is_some().then(|| Jump { t, snaps: vec![self.snapshot(w)], ops: vec![], roots: vec![] });
         for e in 0..self.events.len() {
             if due.contains(&e) || (now[e] && !run.prev[e]) {
@@ -246,7 +321,18 @@ impl Compiled {
                 j.snaps.push(self.snapshot(w));
             }
             let y = w.y.clone();
-            let now = self.truths_at(w, t, &y);
+            let mut now = self.truths_at(w, t, &y);
+            let before = held.len();
+            held.retain(|&(q, m)| {
+                let same = w.r[q.margin as usize][0].to_bits() == m;
+                if !same {
+                    Self::set_forced(w, q, false);
+                }
+                same
+            });
+            if held.len() != before {
+                now = self.truths_at(w, t, &y);
+            }
             for k in 0..self.events.len() {
                 if self.events[k].kind != TriggerKind::State {
                     continue;
@@ -259,6 +345,17 @@ impl Compiled {
                     run.pending.retain(|q| q.event != k);
                 }
             }
+            run.prev.copy_from_slice(&now);
+        }
+        // the instant is over
+        let forced: Vec<Equality> =
+            self.equalities().map(|(_, q)| q).filter(|q| w.r[q.forced as usize][0] != 0.0).collect();
+        if !forced.is_empty() || !held.is_empty() {
+            for q in forced {
+                Self::set_forced(w, q, false);
+            }
+            let y = w.y.clone();
+            let now = self.truths_at(w, t, &y);
             run.prev.copy_from_slice(&now);
         }
         if ran > 0 {
@@ -279,6 +376,9 @@ impl Compiled {
         ev_time: &[[f64; W]],
         fired: &mut [[bool; W]],
     ) -> Result<(EventRun<W>, bool), CoreError> {
+        for (_, q) in self.equalities() {
+            Self::set_forced(w, q, false);
+        }
         let mut due = Vec::new();
         for (e, ev) in self.events.iter().enumerate() {
             let te = ev_time[e][0];
@@ -360,9 +460,67 @@ impl Compiled {
     ) -> Result<Option<Found<W>>, CoreError> {
         let mut cur = run.prev.clone();
         let mut lo = 0.0;
+        let atoms: Vec<(usize, Equality)> = self.equalities().collect();
+        let mut margins = Vec::new();
+        if !atoms.is_empty() {
+            let y = exact(w, 0.0)?;
+            self.truths_at(w, t, &y);
+            margins = self.margins(w);
+        }
         for theta in SAMPLES {
             let y = sample(theta);
             let now = self.truths_at(w, t + theta * h, &y);
+            let next = if atoms.is_empty() { Vec::new() } else { self.margins(w) };
+            // the equalities' crossings in this interval, in order
+            let mut roots: Vec<(f64, usize)> = Vec::new();
+            for k in 0..atoms.len() {
+                let (a, b) = (margins[k], next[k]);
+                if (a < 0.0 && b > 0.0) || (a > 0.0 && b < 0.0) {
+                    if let Some(c) = self.cross(w, t, h, (lo, theta), (a, b), k, exact)? {
+                        roots.push((c, k));
+                    }
+                }
+            }
+            roots.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+            let same = EVENT_TOL * t.abs().max(1.0) / h.abs();
+            let mut i = 0;
+            while i < roots.len() {
+                let c = roots[i].0;
+                let mut j = i + 1;
+                while j < roots.len() && roots[j].0 - c <= same {
+                    j += 1;
+                }
+                let here: Vec<Equality> = roots[i..j].iter().map(|r| atoms[r.1].1).collect();
+                let at = roots[j - 1].0;
+                i = j;
+                let y = exact(w, at)?;
+                let plain = self.truths_at(w, t + at * h, &y);
+                for &q in &here {
+                    Self::set_forced(w, q, true);
+                }
+                let taken = self.truths_at(w, t + at * h, &y);
+                for &q in &here {
+                    Self::set_forced(w, q, false);
+                }
+                let fires = (0..taken.len()).any(|e| (taken[e] && !cur[e]) || (!taken[e] && plain[e]));
+                if !fires {
+                    continue;
+                }
+                // a switch of another trigger before the crossing comes first
+                let cands: Vec<usize> = (0..plain.len()).filter(|&e| plain[e] && !cur[e]).collect();
+                if !cands.is_empty() && at - same > lo {
+                    if let Some(found) = self.locate(w, t, h, (lo, at - same), &cur, &cands, exact)? {
+                        return Ok(Some(found));
+                    }
+                }
+                let before = (0..taken.len()).map(|e| taken[e] && cur[e]).collect();
+                // `neq` needs no holding: it is true again just after, where the events run
+                for &q in here.iter().filter(|q| !q.neq) {
+                    Self::set_forced(w, q, true);
+                }
+                return Ok(Some((at, y, before)));
+            }
+            margins = next;
             let cands: Vec<usize> = (0..now.len()).filter(|&e| now[e] && !cur[e]).collect();
             if !cands.is_empty() {
                 if let Some(found) = self.locate(w, t, h, (lo, theta), &cur, &cands, exact)? {
