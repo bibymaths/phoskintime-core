@@ -138,7 +138,7 @@ fn constructs_the_format_cannot_express_are_refused_by_name() {
     let ok = doc("");
     assert!(from_sbml(&ok).is_ok());
     let cases = [
-        (format!(r#"<listOfRules><algebraicRule><math {M}><ci>A</ci></math></algebraicRule></listOfRules>"#), "algebraic rule"),
+        (format!(r#"<listOfRules><algebraicRule><math {M}><ci>k</ci></math></algebraicRule></listOfRules>"#), "algebraic rule"),
         (
             format!(r#"<listOfReactions><reaction id="r" reversible="false" fast="true"><kineticLaw><math {M}><ci>k</ci></math></kineticLaw></reaction></listOfReactions>"#),
             "fast reaction",

@@ -1,5 +1,6 @@
 //! The reader's matching of algebraic rules to variables (invented documents).
 use pkt_sbml::from_sbml;
+use pkt_sbml::write::to_sbml_document;
 use pkt_sbml::json::dumps;
 
 fn document(parameters: &str, rules: &str) -> String {
@@ -37,4 +38,13 @@ fn a_rule_without_a_variable_is_refused() {
         let e = from_sbml(&document(&p, &rules)).unwrap_err().to_string();
         assert!(e.contains("index above 1"), "{e}");
     }
+}
+
+#[test]
+fn the_writer_writes_the_rules_back() {
+    let p = parameter("x", false) + &parameter("y", false) + &parameter("c", true);
+    let model = from_sbml(&document(&p, &(rule("x", "y") + &rule("x", "c")))).unwrap();
+    let written = to_sbml_document(&model).unwrap().text;
+    let again = dumps(&from_sbml(&written).unwrap());
+    assert!(again.contains(r#""algebraic_rules": [{"target": "y""#), "{written}\n{again}");
 }

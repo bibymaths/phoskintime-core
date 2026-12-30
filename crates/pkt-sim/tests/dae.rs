@@ -93,7 +93,7 @@ fn refusals_name_the_construct() {
         assert!(e.contains("algebraic rules"), "{method:?}: {e}");
     }
     let o = options(Method::Bdf);
-    let e = c.sensitivities::<1>(None, &[], &[1.0], &sel, &[0], &o).map(|_| ()).unwrap_err().to_string();
+    let e = c.sensitivities::<1>(None, &[1.0], &sel, &o).map(|_| ()).unwrap_err().to_string();
     assert!(e.contains("algebraic rules"), "{e}");
     let e = c.rhs::<1>(None, 0.0, 0.0, &[[1.0], [2.0], [1.0]]).unwrap_err().to_string();
     assert!(e.contains("algebraic rules"), "{e}");
