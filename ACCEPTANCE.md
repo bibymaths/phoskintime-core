@@ -1254,3 +1254,42 @@ bipartite matching of rules to undetermined variables leaves without a variable 
   refusal). A file the case does not have is not a file.
 
 Script `gates/dae_algebraic.py`, result `gates/results/dae_algebraic.json`.
+
+## Gradients from steady-state starts and multistep forward sensitivities (issue #9, 2026-12-30, written before measuring)
+
+No tolerance of any earlier section changes. Replaces these refusals: adjoint gradients from a steady-state start and
+from a pre-equilibrated start; forward sensitivities under BDF with timed changes or a given start state; forward
+sensitivities under LSODA. Rest state y*(p): f(y*, p) = 0 on the conservation-reduced blocks, so
+dy*/dp = dy0/dp - Z (Z^T J Z)^{-1} Z^T (df/dp + J dy0/dp) (implicit function theorem; Z the range of the block's
+stoichiometry, as the rest search). A singular reduced Jacobian is refused by name. Still refused: forward
+sensitivities under Radau5, forward sensitivities of a constant the pre-equilibration overrides, what the events
+section refuses.
+
+- **Rule** (G2's Jacobian rule, 1e-5 relative): adjoint gradients as one column,
+  `||g - g_ref||_2 <= 1e-5 max(||g_ref||_2, 1e-12)`; forward sensitivities per constant's column of all outputs at
+  all times, `||J[:,j] - R[:,j]||_2 <= 1e-5 max(||R[:,j]||_2, 1e-12)`.
+- **Finite differences**: Richardson-extrapolated central differences `R(h) = (4 D(h/2) - D(h)) / 3`, KenCarp5 solves
+  at rtol 1e-13 / atol 1e-15, rest states at tol 1e-12, first step `h = 1e-3 max(|theta|, 1e-3)`, halved (at most 20
+  times) until two successive `R` columns agree to 1e-7 relative; else the column with the smallest change, if that
+  change is <= 1e-6; else not converged (a fail).
+- **S, rest starts** (at least five invented models, covering: a model's own steady-state start without and with
+  conservation laws, block-to-block dependence, initial assignments to constants read at the rest state,
+  pre-equilibration without and with conservation laws, and events after t0): each case
+  S1 adjoint (discrete all / every / bisection, interpolated, backsolve; rtol 1e-11 / atol 1e-13) against finite
+  differences of the rest-start run;
+  S2 the same adjoints against forward sensitivities (`g_ref = J^T dL/dy`, forward at rtol 1e-11 / atol 1e-13);
+  S3 the discrete adjoint against finite differences of a long simulation to rest: the model without the
+  steady-state start, simulated from its initial values (under the pre-equilibration's constants) until time `T` (at
+  least 40 slowest time constants), and the run started from that state (`y0`, state mode). Independent of the rest
+  search and of the implicit function theorem.
+- **M, multistep forward sensitivities** (at least five invented models, covering: a plain stiff nonlinear model,
+  events, timed changes of constants, a given start state, a steady-state start): BDF and LSODA forward sensitivities
+  at rtol 1e-10 / atol 1e-12 against finite differences (BDF's and LSODA's derivatives are those of the run's
+  discrete map with its step and order decisions held).
+- Command: `PKT_GATE_OUT=$PWD/gates/results/rest_and_multistep_sens.json cargo test --release -p pkt-sim --test rest_multistep_grad`.
+- Amendment after the first run (reference only; no bound, case or step changed): S3's simulation to rest first ran
+  the events (the rest start is taken before any) and, for a model's own start with initial assignments to constants,
+  kept the constants of the initial values instead of those of the rest state. It failed two cases for that reason
+  (rel 0.64, 0.76; every S1, S2 and M row passed). The reference now simulates the model without events, and without a
+  pre-equilibration simulates on from its end state (state mode evaluates the initial assignments again) until no
+  state changes by more than 1e-13.

@@ -379,7 +379,7 @@ def test_errors_raise_with_the_cores_messages(decay, decay_doc, tmp_path):
         decay.residuals(x, rtol=0.0)
     with pytest.raises(_core.SolveFailedError, match="too many steps"):
         decay.residuals(x, max_steps=2)
-    with pytest.raises(_core.InputError, match="forward sensitivities need a Runge-Kutta method or BDF, not radau"):
+    with pytest.raises(_core.InputError, match="forward sensitivities need a Runge-Kutta method, BDF or LSODA, not radau"):
         decay.jacobian(x, method="radau")
     with pytest.raises(TypeError):
         decay.simulate(x, selections="A")  # a string is not a list of names

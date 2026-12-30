@@ -106,7 +106,7 @@ fn recorded_evaluations_and_the_jacobian_from_them() {
     let (p, _) = problem();
     let bits = |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
     for x in [vec![(0.6f64).ln(), 0.4], vec![(1.3f64).ln(), 0.2]] {
-        for m in [Method::KenCarp5, Method::Tsit5, Method::Sdirk4, Method::Bdf] {
+        for m in [Method::KenCarp5, Method::Tsit5, Method::Sdirk4, Method::Bdf, Method::Lsoda] {
             let o = SimOptions { method: m, rtol: 1e-8, atol: 1e-10, ..Default::default() };
             let plain = p.evaluate(&x, &o).unwrap();
             let (rec, fwd) = p.evaluate_recorded(&x, &o).unwrap();
@@ -118,7 +118,7 @@ fn recorded_evaluations_and_the_jacobian_from_them() {
             assert!(pkt_sim::sens::forward_records_used() > used, "{m:?}: the records were not used");
         }
         // methods without forward sensitivities keep no records and give evaluate's residuals
-        for m in [Method::Lsoda, Method::Radau5] {
+        for m in [Method::Radau5] {
             let o = SimOptions { method: m, rtol: 1e-8, atol: 1e-10, ..Default::default() };
             let (rec, fwd) = p.evaluate_recorded(&x, &o).unwrap();
             assert!(fwd.is_empty(), "{m:?}");

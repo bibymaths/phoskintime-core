@@ -1,5 +1,7 @@
 //! Forward sensitivities: d(outputs)/d(constants), the exact derivative of the Runge-Kutta discretisation
-//! (the tangent of every step, consistent with the discrete adjoint), on the lanes.
+//! (the tangent of every step, consistent with the discrete adjoint), on the lanes. BDF and LSODA: the tangent of
+//! the run's recorded multistep operations, the corrector solved directly for each direction with the exact
+//! Jacobian at the accepted state (CVODES's staggered direct method, with step and order decisions held).
 //!
 //! For each stage, in block order: `(I - g J_bb) dk_b = J_bb dr_b + c_b`, where `c_b` is the rates' tangent from
 //! everything except the block's own states (earlier blocks' stage tangents, assignments, constants) by the
@@ -9,10 +11,9 @@
 //! (`eval_at`, the start, the value tapes of events).
 //! Covered: time-triggered events (times equal in every lane and not depending on a differentiated constant; no event
 //! that assigns a constant) and steady-state starts (`steady_tan`, implicit function theorem on the
-//! conservation-reduced blocks), timed changes of constants and a given start state (Runge-Kutta methods,
-//! [`Compiled::jacobian_flat_changes`]: a changed constant's direction stops entering the rates at its change).
-//! Not yet: events whose time depends on a differentiated constant, timed changes under BDF, the multistep methods
-//! Radau5/LSODA (use the interpolated adjoint).
+//! conservation-reduced blocks), timed changes of constants and a given start state
+//! ([`Compiled::jacobian_flat_changes`]: a changed constant's direction stops entering the rates at its change).
+//! Not yet: events whose time depends on a differentiated constant, Radau5 (use the interpolated adjoint).
 
 use crate::steady::Border;
 
@@ -202,9 +203,9 @@ struct SweepBufs<'a, const W: usize> {
     w: &'a mut Work<W>,
     w1: &'a mut Work<1>,
     bcast: bool,
-    dirs: &'a [Seeds<W>],
+    dirs: std::borrow::Cow<'a, [Seeds<W>]>,
     sd: &'a mut Vec<Vec<[f64; W]>>,
-    const_tan: &'a [Vec<[f64; W]>],
+    const_tan: &'a mut [Vec<[f64; W]>],
     lu: &'a mut [ShiftLu<W>],
     vals: &'a mut [Vec<[f64; W]>],
     lu1: &'a mut [ShiftLu<1>],
@@ -311,22 +312,70 @@ impl Compiled {
         Ok(())
     }
 
-    /// The step loop of the sweep for BDF: the run's recorded operations ([`MsOp`], and the states they carry, on
+    /// The timed changes up to `tl` in the sweep: the constants take their values (which depend on no direction: the
+    /// constant's seed is dropped from here on, and so is the tangent of a constant an initial assignment set), the
+    /// constant assignments are evaluated again and their tangents per direction.
+    #[allow(clippy::too_many_arguments)]
+    fn change_tan<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        w1: &mut Work<1>,
+        bcast: bool,
+        (changes, next_change): (&[(f64, Vec<(usize, [f64; W])>)], &mut usize),
+        tl: f64,
+        dirs: &mut std::borrow::Cow<'_, [Seeds<W>]>,
+        sd: &mut [Vec<[f64; W]>],
+        const_tan: &mut [Vec<[f64; W]>],
+    ) {
+        let nd = self.discrete_regs.len();
+        while *next_change < changes.len() && changes[*next_change].0 <= tl {
+            for &(i, v) in &changes[*next_change].1 {
+                let reg = self.const_regs[i];
+                w.r[reg as usize] = v;
+                if bcast {
+                    w1.r[reg as usize] = [v[0]];
+                }
+                for dir in dirs.to_mut().iter_mut() {
+                    for lane in dir.iter_mut() {
+                        lane.retain(|&k| k != i);
+                    }
+                }
+                if let Some(k) = self.ia_const_regs.iter().position(|&r| r == reg) {
+                    for sdd in sd.iter_mut() {
+                        sdd[nd + k] = [0.0; W];
+                    }
+                }
+            }
+            *next_change += 1;
+        }
+        lanes::run::<W>(&self.const_tape, &mut w.r);
+        if bcast {
+            lanes::run::<1>(&self.const_tape, &mut w1.r);
+            lanes::broadcast_regs::<W>(&mut w.r, &w1.r, &self.tangent_reads);
+        }
+        for (d, tan) in const_tan.iter_mut().enumerate() {
+            self.seed_tan(w, &dirs[d], &sd[d]);
+            lanes::run::<W>(&self.const_jvp, &mut w.r);
+            *tan = self.stage_const_tan.iter().map(|&r| w.r[r as usize]).collect();
+        }
+    }
+
+    /// The step loop of the sweep for BDF and LSODA: the run's recorded operations ([`MsOp`], and the states they carry, on
     /// one lane when bcast) applied in order to the tangents of its differences `D` (per direction, the same rows as
     /// the run's): a restart sets D[0] = s, D[1] = h ṡ (the explicit stage tangent at the state); a rescale is
     /// `change_d`; an accepted step solves the corrector's tangent, Y = (ypred - psi) + c f(t, Y) at the new state
     /// ([`Self::ms_stage_tan`]), and updates D as the run does; outputs come from the interpolant's tangent or the
     /// state's; at a stop the rising events due there jump the tangents (`fire_tan`, as in the Runge-Kutta sweep).
-    /// `s` holds the state tangents after the setup (t0) and is kept current.
+    /// LSODA's operations are the same on the Nordsieck array z (the corrector in `Y - h l0 f(Y)` form). Timed
+    /// changes apply at the stops. `s` holds the state tangents after the setup (t0) and is kept current.
     #[allow(clippy::too_many_arguments)]
-    fn bdf_sweep<const W: usize>(
+    fn ms_sweep<const W: usize>(
         &self,
         x: &mut SweepBufs<'_, W>,
         o: &SimOptions,
         selections: &[u32],
-        ops: &[MsOp],
-        states: &[[f64; W]],
-        states1: &[[f64; 1]],
+        (ops, states, states1): (&[MsOp], &[[f64; W]], &[[f64; 1]]),
+        changes: &[(f64, Vec<(usize, [f64; W])>)],
         s: &mut [Vec<[f64; W]>],
         ev_t: &[f64],
         fired: &mut [bool],
@@ -335,9 +384,14 @@ impl Compiled {
         let ns = self.n_states();
         let np = x.dirs.len();
         let (gamma, alpha) = crate::multistep::bdf_gamma_alpha();
-        // the run's D has MAX_ORDER + 3 rows
-        let rows = gamma.len() + 2;
+        // the run's D has MAX_ORDER + 3 rows; LSODA's z has its largest Adams order + 2
+        let rows = if o.method == crate::rk::Method::Lsoda { 14 } else { gamma.len() + 2 };
+        // LSODA: the correction's coefficients per family and order, and the last step's correction tangents
+        let ells: [Vec<Vec<f64>>; 2] =
+            [false, true].map(|bdf| (0..rows - 1).map(|q| if q == 0 { vec![] } else { crate::lsoda::ell(bdf, q) }).collect());
+        let mut next_change = 0usize;
         let zero = || vec![vec![[0.0f64; W]; ns]; np];
+        let mut de = zero();
         let mut dd: Vec<Vec<Vec<[f64; W]>>> = vec![vec![vec![[0.0; W]; ns]; rows]; np];
         let (mut dr, mut dk, mut ynew, mut ypred, mut sout) = (zero(), zero(), zero(), zero(), zero());
         let mut yb: Vec<[f64; W]> = vec![[0.0; W]; ns];
@@ -346,7 +400,7 @@ impl Compiled {
         let mut at = 0usize;
         for op in ops {
             // the state the operation carries, on the lanes (and on one lane when bcast)
-            let carries = !matches!(op, MsOp::Rescale { .. });
+            let carries = !matches!(op, MsOp::Rescale { .. } | MsOp::NordsieckScale { .. } | MsOp::NordsieckOrder { .. });
             let (y, y1): (&[[f64; W]], &[[f64; 1]]) = if !carries {
                 (&[], &[])
             } else if x.bcast {
@@ -439,9 +493,96 @@ impl Compiled {
                             sout[d][i] = v;
                         }
                     }
-                    self.out_tan(x.w, to, y, &sout, selections, x.dirs, x.sd, dvalues);
+                    self.out_tan(x.w, to, y, &sout, selections, &x.dirs, x.sd, dvalues);
                 }
-                MsOp::At { t } => self.out_tan(x.w, t, y, s, selections, x.dirs, x.sd, dvalues),
+                MsOp::NordsieckRestart { t, h } => {
+                    for d in 0..np {
+                        dr[d].copy_from_slice(&s[d]);
+                    }
+                    self.ms_stage_tan(x, t, y, y1, 0.0, &dr, &mut dk, &mut ynew)?;
+                    for d in 0..np {
+                        dd[d].iter_mut().for_each(|row| row.fill([0.0; W]));
+                        dd[d][0].copy_from_slice(&s[d]);
+                        for (v, k) in dd[d][1].iter_mut().zip(&dk[d]) {
+                            *v = k.map(|z| z * h);
+                        }
+                    }
+                }
+                MsOp::NordsieckScale { order, factor } => {
+                    for d_d in dd.iter_mut() {
+                        let mut f = 1.0;
+                        for row in d_d.iter_mut().take(order + 1).skip(1) {
+                            f *= factor;
+                            for v in row.iter_mut() {
+                                *v = v.map(|z| z * f);
+                            }
+                        }
+                    }
+                }
+                MsOp::NordsieckAccept { t, h, order, bdf } => {
+                    let l = &ells[usize::from(bdf)][order];
+                    // z <- z P (Pascal), then dY - h l0 (J dY + f_p) = dypred - l0 dz1pred
+                    for d in 0..np {
+                        for k in 0..order {
+                            for j in (k..order).rev() {
+                                for i in 0..ns {
+                                    let up = dd[d][j + 1][i];
+                                    for q in 0..W {
+                                        dd[d][j][i][q] += up[q];
+                                    }
+                                }
+                            }
+                        }
+                        for i in 0..ns {
+                            ypred[d][i] = dd[d][0][i];
+                            dr[d][i] = std::array::from_fn(|q| dd[d][0][i][q] - l[0] * dd[d][1][i][q]);
+                        }
+                    }
+                    self.ms_stage_tan(x, t, y, y1, h * l[0], &dr, &mut dk, &mut ynew)?;
+                    for d in 0..np {
+                        for i in 0..ns {
+                            de[d][i] = std::array::from_fn(|q| (ynew[d][i][q] - ypred[d][i][q]) / l[0]);
+                        }
+                        for j in 0..=order {
+                            for i in 0..ns {
+                                for q in 0..W {
+                                    dd[d][j][i][q] += l[j] * de[d][i][q];
+                                }
+                            }
+                        }
+                        s[d].copy_from_slice(&dd[d][0]);
+                    }
+                }
+                MsOp::NordsieckOrder { from, to, bdf } => {
+                    let lq = ells[usize::from(bdf)][from][from];
+                    for d in 0..np {
+                        if to == from + 1 {
+                            for i in 0..ns {
+                                dd[d][from + 1][i] = de[d][i].map(|v| lq * v / (from + 1) as f64);
+                            }
+                        } else if to + 1 == from {
+                            dd[d][from].fill([0.0; W]);
+                        }
+                    }
+                }
+                MsOp::NordsieckInterp { to, t, h, order } => {
+                    let u = (to - t) / h;
+                    for d in 0..np {
+                        for i in 0..ns {
+                            let mut v = [0.0f64; W];
+                            let mut p = 1.0;
+                            for row in dd[d].iter().take(order + 1) {
+                                for q in 0..W {
+                                    v[q] += row[i][q] * p;
+                                }
+                                p *= u;
+                            }
+                            sout[d][i] = v;
+                        }
+                    }
+                    self.out_tan(x.w, to, y, &sout, selections, &x.dirs, x.sd, dvalues);
+                }
+                MsOp::At { t } => self.out_tan(x.w, t, y, s, selections, &x.dirs, x.sd, dvalues),
                 MsOp::Stop { t } => {
                     // rising events due at the stop, as in the Runge-Kutta sweep
                     let tl = t + 1e-14 * t.abs();
@@ -454,7 +595,12 @@ impl Compiled {
                     for &e in &due {
                         fired[e] = true;
                     }
-                    self.fire_tan(x.w, t, y, &due, s, x.sd, x.dirs)?;
+                    // timed changes due at the stop, before the events
+                    if changes.get(next_change).is_some_and(|c| c.0 <= t) {
+                        let ch = (changes, &mut next_change);
+                        self.change_tan(x.w, x.w1, x.bcast, ch, t, &mut x.dirs, x.sd, x.const_tan);
+                    }
+                    self.fire_tan(x.w, t, y, &due, s, x.sd, &x.dirs)?;
                     if x.bcast && !due.is_empty() {
                         for &reg in &self.discrete_regs {
                             x.w1.r[reg as usize] = [x.w.r[reg as usize][0]];
@@ -476,7 +622,7 @@ impl Compiled {
     }
 
     /// Zero every tangent, then: the unit tangents of the direction's constants, the discrete variables' tangents
-    fn seed_tan<const W: usize>(&self, w: &mut Work<W>, dir: &Seeds<W>, sd: &[[f64; W]]) {
+    pub(crate) fn seed_tan<const W: usize>(&self, w: &mut Work<W>, dir: &Seeds<W>, sd: &[[f64; W]]) {
         self.zero_tan(w);
         self.seed_only(w, dir, sd);
     }
@@ -712,7 +858,7 @@ impl Compiled {
 
     /// The one-lane forward run [`Compiled::jacobian_lanes_from`] can start from: [`Compiled::simulate`] at
     /// `consts` with the run recorded (at most [`FORWARD_RECORD_LIMIT`] numbers). Its outputs are the same bits as
-    /// `simulate`'s. Only Runge-Kutta methods have forward sensitivities: for another the record is never used.
+    /// `simulate`'s. For a method without forward sensitivities (Radau5) the record is never used.
     pub fn forward_recorded(
         &self,
         consts: &[f64],
@@ -768,7 +914,7 @@ impl Compiled {
     /// differentiated: from the change on, the constant's own direction no longer enters the rates (its tangent is
     /// zero), the states keep their tangents (states are continuous at a change), and the outputs at the change's time
     /// show the new values, as the forward run's do. With `y0` the states' tangents at `t0` are zero and the initial
-    /// assignments evaluated again from them get theirs. Runge-Kutta methods only (BDF: refused by name). Without
+    /// assignments evaluated again from them get theirs. Runge-Kutta methods, BDF and LSODA. Without
     /// changes and `y0` this is [`Compiled::jacobian_flat_from`] without a record, the same bits.
     pub fn jacobian_flat_changes<const W: usize>(
         &self,
@@ -944,26 +1090,9 @@ impl Compiled {
             lanes::run::<W>(&blk.inner_jac, &mut w.r);
             let jv: Vec<[f64; W]> = blk.jreg.iter().map(|&r| w.r[r as usize]).collect();
             let (n, r) = (blk.states.len(), blk.range_rank);
-            let z = &blk.range_basis;
             let mut per_lane = Vec::with_capacity(W);
             for q in 0..W {
-                // J Z (n x r), then Zᵀ (J Z)
-                let mut jz = vec![0.0; n * r];
-                for (e, &(a, b)) in blk.jent.iter().enumerate() {
-                    for c in 0..r {
-                        jz[a as usize * r + c] += jv[e][q] * z[c * n + b as usize];
-                    }
-                }
-                let mut m = vec![[0.0f64; 1]; r * r];
-                for i in 0..r {
-                    for c in 0..r {
-                        let mut acc = 0.0;
-                        for k in 0..n {
-                            acc += z[i * n + k] * jz[k * r + c];
-                        }
-                        m[i * r + c] = [acc];
-                    }
-                }
+                let mut m = self.rest_reduced(bi, &jv, q);
                 let mut piv = vec![[0.0f64; 1]; r];
                 let mut good = pkt_linalg::linalg::lu_factor_lanes::<1>(r, &mut m, &mut piv)[0];
                 // a pre-equilibration's neutral state (`steady.rs`), neutral too with the differentiated constants
@@ -981,7 +1110,10 @@ impl Compiled {
                 if !good {
                     return Err(CoreError::SolveFailed {
                         lane: Some(q),
-                        reason: format!("steady-state sensitivities: singular reduced Jacobian in block {bi}"),
+                        reason: format!(
+                            "steady-state sensitivities: singular reduced Jacobian in block {bi} ({}): the rest state                              is not isolated, its derivative is not defined",
+                            self.block_names(bi)
+                        ),
                         time: t_hold,
                     });
                 }
@@ -1049,6 +1181,36 @@ impl Compiled {
             sd[d] = sdd;
         }
         Ok(())
+    }
+
+    /// Block `bi`'s reduced matrix Zᵀ J_bb Z of lane `q` (row major, r x r) from its Jacobian entries `jv`.
+    pub(crate) fn rest_reduced<const W: usize>(&self, bi: usize, jv: &[[f64; W]], q: usize) -> Vec<[f64; 1]> {
+        let blk = &self.blocks[bi];
+        let (n, r) = (blk.states.len(), blk.range_rank);
+        let z = &blk.range_basis;
+        // J Z (n x r), then Zᵀ (J Z)
+        let mut jz = vec![0.0; n * r];
+        for (e, &(a, b)) in blk.jent.iter().enumerate() {
+            for c in 0..r {
+                jz[a as usize * r + c] += jv[e][q] * z[c * n + b as usize];
+            }
+        }
+        let mut m = vec![[0.0f64; 1]; r * r];
+        for i in 0..r {
+            for c in 0..r {
+                let mut acc = 0.0;
+                for k in 0..n {
+                    acc += z[i * n + k] * jz[k * r + c];
+                }
+                m[i * r + c] = [acc];
+            }
+        }
+        m
+    }
+
+    /// The names of block `bi`'s states, for a refusal.
+    pub(crate) fn block_names(&self, bi: usize) -> String {
+        self.blocks[bi].states.iter().map(|&s| self.state_ids[s].as_str()).collect::<Vec<_>>().join(", ")
     }
 
     /// The Newton step of the combined rest-state system `G(y) = f(y, c(y)) = 0` (`c` the initial assignments'
@@ -1347,7 +1509,7 @@ impl Compiled {
     /// The tangents of the initial assignments' targets (constants, discrete variables; `ia_target_regs` order) at
     /// the rest state `y` (time `t0`) from the states' tangents `s_d` and the seeds in the registers; the primal is
     /// then back at `t_hold`.
-    fn ia_tangents<const W: usize>(&self, w: &mut Work<W>, t0: f64, t_hold: f64, y: &[[f64; W]], s_d: &[[f64; W]]) -> Vec<[f64; W]> {
+    pub(crate) fn ia_tangents<const W: usize>(&self, w: &mut Work<W>, t0: f64, t_hold: f64, y: &[[f64; W]], s_d: &[[f64; W]]) -> Vec<[f64; W]> {
         w.r[0] = [t0; W];
         for (i, &reg) in self.state_regs.iter().enumerate() {
             w.r[reg as usize] = y[i];
@@ -1362,7 +1524,7 @@ impl Compiled {
 
     /// Where each target of `ia_target_regs` keeps its tangent in a direction's `sd`: a discrete variable at its
     /// own index, a constant after the discrete variables (`seed_tan`).
-    fn ia_slots(&self) -> Vec<usize> {
+    pub(crate) fn ia_slots(&self) -> Vec<usize> {
         let nd = self.discrete_regs.len();
         self.ia_target_regs
             .iter()
@@ -1666,8 +1828,8 @@ impl Compiled {
         bcast: bool,
         fwd1: Option<Forward1>,
     ) -> Result<SensFlat<W>, CoreError> {
-        // BDF's sweep is its own copy of the body (`MS`): the Runge-Kutta one has none of its code
-        if o.method == crate::rk::Method::Bdf {
+        // the multistep sweep is its own copy of the body (`MS`): the Runge-Kutta one has none of its code
+        if matches!(o.method, crate::rk::Method::Bdf | crate::rk::Method::Lsoda) {
             #[cfg(target_arch = "x86_64")]
             if W > 1 && lanes::has_avx2() {
                 // SAFETY: AVX2 was detected at run time
@@ -1703,7 +1865,7 @@ impl Compiled {
     }
 
     /// The sweep: the forward run, the setup (initial tangents, steady start, events at t0, outputs at t0), then
-    /// the step loop of the method's family: `MS` BDF (`bdf_sweep`), otherwise Runge-Kutta.
+    /// the step loop of the method's family: `MS` BDF and LSODA (`ms_sweep`), otherwise Runge-Kutta.
     #[inline(always)]
     #[allow(clippy::too_many_arguments)]
     fn seeded_body<const W: usize, const MS: bool>(
@@ -1720,20 +1882,14 @@ impl Compiled {
         self.refuse_rate_derivatives(selections, "forward sensitivities")?;
         if !o.method.has_forward_sensitivities() {
             return Err(CoreError::Input(format!(
-                "forward sensitivities need a Runge-Kutta method or BDF, not {}",
+                "forward sensitivities need a Runge-Kutta method, BDF or LSODA, not {}",
                 o.method.name()
             )));
         }
-        // None: BDF (the sweep replays its recorded operations, `bdf_sweep`)
+        // None: BDF or LSODA (the sweep replays the run's recorded operations, `ms_sweep`)
         let tab = o.method.tableau();
         if MS != tab.is_none() {
             return Err(CoreError::Input(format!("internal: the sweep for {} taken with the wrong step loop", o.method.name())));
-        }
-        if MS && !inp.is_plain() {
-            return Err(CoreError::unsupported(
-                "forward sensitivities with timed changes or a start state under BDF (use a Runge-Kutta method)",
-                "BDF",
-            ));
         }
         let c: Vec<[f64; W]> = match consts {
             Some(c) => c.to_vec(),
@@ -2041,9 +2197,9 @@ impl Compiled {
                 w: &mut w,
                 w1: &mut w1,
                 bcast,
-                dirs,
+                dirs: std::borrow::Cow::Borrowed(dirs),
                 sd: &mut sd,
-                const_tan: &const_tan,
+                const_tan: &mut const_tan,
                 lu: &mut lu,
                 vals: &mut vals,
                 lu1: &mut lu1,
@@ -2057,7 +2213,8 @@ impl Compiled {
                 scratch: &mut scratch,
                 col: &mut col,
             };
-            self.bdf_sweep(&mut x, o, selections, &ms_ops, &ms_states, &ms_states1, &mut s, &ev_t, &mut fired, &mut dvalues)?;
+            let record = (ms_ops.as_slice(), ms_states.as_slice(), ms_states1.as_slice());
+            self.ms_sweep(&mut x, o, selections, record, inp.changes, &mut s, &ev_t, &mut fired, &mut dvalues)?;
             if dvalues.len() != times.len() * per_t {
                 // no operations: the forward run recorded none (its recording dropped); outputs at t0 only need none
                 return Err(if ms_ops.is_empty() {
@@ -2283,43 +2440,10 @@ impl Compiled {
                 &y_end_b
             };
             // timed changes due at the step's end (applied before the events, as the forward run's `at_stop`)
-            let mut changed = false;
-            while next_change < inp.changes.len() && inp.changes[next_change].0 <= tl {
-                for &(i, v) in &inp.changes[next_change].1 {
-                    let reg = self.const_regs[i];
-                    w.r[reg as usize] = v;
-                    if bcast {
-                        w1.r[reg as usize] = [v[0]];
-                    }
-                    // the new value does not depend on any direction: the constant's seed is dropped from here on,
-                    // and so is the tangent of a constant an initial assignment set
-                    let cur = dirs_cur.to_mut();
-                    for dir in cur.iter_mut() {
-                        for lane in dir.iter_mut() {
-                            lane.retain(|&k| k != i);
-                        }
-                    }
-                    if let Some(k) = self.ia_const_regs.iter().position(|&r| r == reg) {
-                        for sdd in sd.iter_mut() {
-                            sdd[nd + k] = [0.0; W];
-                        }
-                    }
-                }
-                next_change += 1;
-                changed = true;
-            }
+            let changed = inp.changes.get(next_change).is_some_and(|c| c.0 <= tl);
             if changed {
-                // the constant assignments at the new constants, their tangents per direction
-                lanes::run::<W>(&self.const_tape, &mut w.r);
-                if bcast {
-                    lanes::run::<1>(&self.const_tape, &mut w1.r);
-                    lanes::broadcast_regs::<W>(&mut w.r, &w1.r, reads);
-                }
-                for d in 0..np {
-                    self.seed_tan(&mut w, &dirs_cur[d], &sd[d]);
-                    lanes::run::<W>(&self.const_jvp, &mut w.r);
-                    const_tan[d] = self.stage_const_tan.iter().map(|&r| w.r[r as usize]).collect();
-                }
+                let ch = (inp.changes, &mut next_change);
+                self.change_tan(&mut w, &mut w1, bcast, ch, tl, &mut dirs_cur, &mut sd, &mut const_tan);
             }
             self.fire_tan(&mut w, tk, y_end, &due, &mut s, &mut sd, &dirs_cur)?;
             if !due.is_empty() || changed {

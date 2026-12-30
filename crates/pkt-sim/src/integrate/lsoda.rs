@@ -14,7 +14,7 @@
 
 use pkt_model::error::CoreError;
 use pkt_kernels::lanes;
-use crate::multistep::Ctx;
+use crate::multistep::{log_op, logs, Ctx, MsOp};
 use crate::rk::Tableau;
 use crate::solver::{Compiled, SimOptions, SimResult, Work};
 
@@ -182,6 +182,13 @@ impl Compiled {
             }
         };
         init(self, w, &mut z, h);
+        log_op(res, o, MsOp::NordsieckRestart { t, h }, &w.y);
+        // a change of the step or order, recorded for the forward sensitivities
+        let scale_op = |res: &mut SimResult<W>, order: usize, factor: f64| {
+            if logs(res, o) {
+                res.ms.get_or_insert_with(Default::default).ops.push(MsOp::NordsieckScale { order, factor });
+            }
+        };
         let rescale = |z: &mut Vec<Vec<[f64; W]>>, q: usize, r: f64| {
             let mut f = 1.0;
             for row in z.iter_mut().take(q + 1).skip(1) {
@@ -237,6 +244,7 @@ impl Compiled {
                 if t + h >= stop * (1.0 - 1e-14) {
                     let hn = stop - t;
                     rescale(&mut z, q, hn / h);
+                    scale_op(res, q, hn / h);
                     h = hn;
                     since_change = 0;
                 }
@@ -328,6 +336,7 @@ impl Compiled {
                         res.rejected += 1;
                         predict(&mut z, q, -1.0);
                         rescale(&mut z, q, 0.25);
+                        scale_op(res, q, 0.25);
                         h *= 0.25;
                         since_change = 0;
                         w.have.iter_mut().for_each(|v| *v = false);
@@ -343,6 +352,7 @@ impl Compiled {
                         predict(&mut z, q, -1.0);
                         let r = (0.9 * libm::pow(est, -1.0 / (q as f64 + 1.0))).clamp(0.2, 0.9);
                         rescale(&mut z, q, r);
+                        scale_op(res, q, r);
                         h *= r;
                         since_change = 0;
                         continue;
@@ -369,9 +379,10 @@ impl Compiled {
                     w.y[i] = z[0][i];
                     w.r[self.state_regs[i] as usize] = z[0][i];
                 }
-                if o.record_states > 0 {
+                if o.record_states > 0 && !res.record_truncated {
                     res.step_y.push((res.steps, w.y.clone()));
                 }
+                log_op(res, o, MsOp::NordsieckAccept { t, h, order: q, bdf: f.bdf }, &w.y);
                 lanes::run::<W>(&self.all_tape, &mut w.r);
                 // outputs inside (t_old, t): the Nordsieck polynomial
                 while ctx.next_out < ctx.times.len() && ctx.times[ctx.next_out] < t && ctx.times[ctx.next_out] > t_old {
@@ -392,11 +403,16 @@ impl Compiled {
                     scratch[0] = [to; W];
                     lanes::run::<W>(&self.all_tape, &mut scratch);
                     res.values.push(ctx.selections.iter().map(|&reg| scratch[reg as usize]).collect());
+                    if logs(res, o) {
+                        let yi: Vec<[f64; W]> = self.state_regs.iter().map(|&r| scratch[r as usize]).collect();
+                        log_op(res, o, MsOp::NordsieckInterp { to, t, h, order: q }, &yi);
+                    }
                     ctx.next_out += 1;
                 }
                 if t < stop {
                     while ctx.next_out < ctx.times.len() && ctx.times[ctx.next_out] == t {
                         res.values.push(ctx.selections.iter().map(|&reg| w.r[reg as usize]).collect());
+                        log_op(res, o, MsOp::At { t }, &w.y);
                         ctx.next_out += 1;
                     }
                 }
@@ -435,6 +451,10 @@ impl Compiled {
                     if rh < 1.1 && newq == q {
                         rh = 1.0;
                     }
+                }
+                if newq != q && logs(res, o) {
+                    let op = MsOp::NordsieckOrder { from: q, to: newq, bdf: f.bdf };
+                    res.ms.get_or_insert_with(Default::default).ops.push(op);
                 }
                 if newq == q + 1 {
                     let lq = f.ells[q][q];
@@ -491,12 +511,14 @@ impl Compiled {
                     q = newq;
                     mode = newmode;
                     rescale(&mut z, q, rh);
+                    scale_op(res, q, rh);
                     h *= rh;
                     since_change = 0;
                     have_prev = false;
                     w.have.iter_mut().for_each(|v| *v = false);
                 }
             }
+            log_op(res, o, MsOp::Stop { t: stop }, &w.y);
             if self.at_stop(w, stop, ctx.changes, &mut ctx.next_change, ctx.ev_time, ctx.fired) {
                 q = 1;
                 since_change = 0;
@@ -507,9 +529,11 @@ impl Compiled {
                     }
                 }
                 init(self, w, &mut z, h);
+                log_op(res, o, MsOp::NordsieckRestart { t: stop, h }, &w.y);
             }
             while ctx.next_out < ctx.times.len() && ctx.times[ctx.next_out] <= stop {
                 res.values.push(ctx.selections.iter().map(|&reg| w.r[reg as usize]).collect());
+                log_op(res, o, MsOp::At { t: stop }, &w.y);
                 ctx.next_out += 1;
             }
         }

@@ -44,7 +44,7 @@ fn rk_methods() -> Vec<Method> {
 #[test]
 fn forward_sensitivities_for_runge_kutta_and_bdf() {
     for m in Method::ALL {
-        assert_eq!(m.has_forward_sensitivities(), m.tableau().is_some() || m == Method::Bdf, "{m:?}");
+        assert_eq!(m.has_forward_sensitivities(), m.tableau().is_some() || matches!(m, Method::Bdf | Method::Lsoda), "{m:?}");
     }
 }
 

@@ -3,9 +3,8 @@
 //! assignment) and no rate. Pre-equilibrated at u = 1, run at u = 2:
 //! A* = kin / k, A(t) = (kin / k)(2 − e^{−k t}), B = 1 throughout (its initial assignment under the override).
 //! Checks: every method against the closed form, lanes with different constants, the reaction rate, forward
-//! sensitivities against the analytic derivatives, the same bits as the model's own steady-state start when the
+//! sensitivities against the analytic derivatives (adjoints: `rest_multistep_grad.rs`), the same bits as the model's own steady-state start when the
 //! overrides change nothing, and the refusals.
-use pkt_sim::grad::adjoint::{Adjoint, Checkpoint};
 use pkt_sim::integrate::rk::Method;
 use pkt_sim::solver::{Compiled, PreEquilibration, SimOptions};
 
@@ -121,9 +120,6 @@ fn refusals() {
     ] {
         assert!(c.simulate::<1>(None, &TIMES, &[a], &SimOptions { preequilibration: Some(p), ..o.clone() }).is_err());
     }
-    // adjoints
-    let loss = |v: &[Vec<[f64; 1]>]| ([v.iter().map(|r| r[0][0]).sum::<f64>()], v.iter().map(|_| vec![[1.0]]).collect());
-    assert!(c.gradient::<1>(None, &TIMES, &[a], &o, Adjoint::Discrete(Checkpoint::All), &loss).is_err());
 }
 
 #[test]

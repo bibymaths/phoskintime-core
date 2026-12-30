@@ -96,6 +96,54 @@ pub enum MsOp {
         /// its order
         order: usize,
     },
+    /// LSODA: `z[0] = y`, `z[1] = h f(t, y)` at the state it carries, the higher rows zero: the start, and a
+    /// restart after a stop that changed the state
+    NordsieckRestart {
+        /// the time of the restart
+        t: f64,
+        /// the step the restart starts with
+        h: f64,
+    },
+    /// LSODA: `z[j] *= factor^j` for `j` in `1..=order` (a change of the step)
+    NordsieckScale {
+        /// the method's order
+        order: usize,
+        /// the new step over the current one
+        factor: f64,
+    },
+    /// LSODA: an accepted step to `t`: predict by the Pascal matrix, correct `Y - h l0 f(t, Y) = ypred - l0 z1pred`
+    /// (`l` of `order` in the Adams or BDF family), `z = zpred + l (Y - ypred) / l0`, carrying the new state
+    NordsieckAccept {
+        /// the end of the step
+        t: f64,
+        /// the step
+        h: f64,
+        /// the step's order
+        order: usize,
+        /// the BDF family (else Adams)
+        bdf: bool,
+    },
+    /// LSODA: the order after an accepted step of `from`: one higher takes `z[from + 1] = l_from e / (from + 1)`
+    /// from the step's correction `e`, one lower zeroes `z[from]`
+    NordsieckOrder {
+        /// the order of the step
+        from: usize,
+        /// the order from here on
+        to: usize,
+        /// the BDF family (else Adams) of the step
+        bdf: bool,
+    },
+    /// LSODA: an output at `to` from the Nordsieck polynomial of the step that ended at `t`, carrying the value
+    NordsieckInterp {
+        /// the output time
+        to: f64,
+        /// the end of the step
+        t: f64,
+        /// its step
+        h: f64,
+        /// its order
+        order: usize,
+    },
     /// an output at `t` from the current state, carrying it
     At {
         /// the output time
@@ -119,13 +167,13 @@ pub struct MsRecord<const W: usize> {
 }
 
 /// Whether the run records its operations now: asked for (`record_stages`) and not dropped
-fn logs<const W: usize>(res: &SimResult<W>, o: &SimOptions) -> bool {
+pub(crate) fn logs<const W: usize>(res: &SimResult<W>, o: &SimOptions) -> bool {
     o.record_stages && !res.record_truncated
 }
 
 /// Record an operation and the state it carries (when the run records them). Past `record_limit` numbers (with the
 /// recorded states) the recording is dropped and the result marked `record_truncated`.
-fn log_op<const W: usize>(res: &mut SimResult<W>, o: &SimOptions, op: MsOp, y: &[[f64; W]]) {
+pub(crate) fn log_op<const W: usize>(res: &mut SimResult<W>, o: &SimOptions, op: MsOp, y: &[[f64; W]]) {
     if !logs(res, o) {
         return;
     }
