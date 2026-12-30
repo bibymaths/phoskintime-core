@@ -1,6 +1,7 @@
 [package]
 name = "phoskintime-core"
 description = "SBML and PEtab simulation, sensitivities and parameter fitting in Rust: SIMD-batched solvers, adjoints, Python and browser bindings — the numerical engine of PhosKinTime."
+readme = "../../README.md"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
