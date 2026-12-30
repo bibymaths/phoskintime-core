@@ -348,7 +348,7 @@ template <class T, nb::object (*F)(const T &)> void get(nb::class_<T> &cls, cons
 }  // namespace
 
 void register_typed_model(nb::class_<Model> &cls, const std::string &simulate_spec, const char *rhs_spec) {
-    simulate_signature = checked("Model.simulate", simulate_spec, 12);
+    simulate_signature = checked("Model.simulate", simulate_spec, 13);
     rhs_signature = checked("Model.rhs", rhs_spec, 5);
     fast_method<Model, simulate>(cls, "simulate", "The selections at `times`, `(len(times), len(selections))`. `y0_mode`: `state` (`y0` is the state at `t0`) "
                                     "or `initial` (`y0` sets the initial values, the initial assignments are evaluated "
