@@ -228,6 +228,9 @@ impl Compiled {
         // the lane that limited the step size last in this stop interval (a rejection's cause, or the largest error
         // of an accepted step): named when the step size falls below its minimum
         let mut culprit: Option<usize>;
+        // where the step size first fell below its minimum (time, BDF), and the attempts below it since (see below)
+        let mut below: Option<(f64, bool)> = None;
+        let mut below_attempts = 0usize;
         let mut limits = [0usize; W];
         for &stop in &hard {
             // a lane named for this interval only (never one from an earlier interval)
@@ -241,6 +244,8 @@ impl Compiled {
                     break;
                 }
                 let hmin = 1e-13 * t.abs().max(1.0);
+                // the step that still moves t; ODEPACK and CVODE have no other limit (their default hmin is 0)
+                let floor = f64::EPSILON * t.abs().max(1.0);
                 if t + h >= stop * (1.0 - 1e-14) {
                     let hn = stop - t;
                     rescale(&mut z, q, hn / h);
@@ -252,12 +257,42 @@ impl Compiled {
                 let f = &fams[mode];
                 // one accepted step
                 let est = loop {
+                    // Below hmin the history is what fails (a jump in the rates, or high-order terms that no smaller
+                    // step repairs): start again at order 1 from the last state, and go down to `floor`, the step
+                    // a jump is only passed with (h J about the tolerance). A run that does not get on (a solution
+                    // that blows up) fails as at the first hmin. A run that never reaches hmin is unchanged bit for
+                    // bit.
                     if h < hmin {
-                        return Err(CoreError::SolveFailed {
-                            lane: culprit,
-                            reason: format!("LSODA ({}): step size below its minimum", if f.bdf { "BDF" } else { "Adams" }),
-                            time: t,
-                        });
+                        if below.is_none_or(|(at, _)| t - at > 1e-9 * at.abs().max(1.0)) {
+                            below = Some((t, f.bdf));
+                            below_attempts = 0;
+                        }
+                        below_attempts += 1;
+                        if h < 0.99 * floor || below_attempts > 100 {
+                            let (at, bdf) = below.unwrap_or((t, f.bdf));
+                            return Err(CoreError::SolveFailed {
+                                lane: culprit,
+                                reason: format!("LSODA ({}): step size below its minimum", if bdf { "BDF" } else { "Adams" }),
+                                time: at,
+                            });
+                        }
+                        if q > 1 {
+                            for i in 0..ns {
+                                w.rr[i] = z[0][i];
+                            }
+                            self.rhs_at(w, t, true, 0);
+                            q = 1;
+                            since_change = 0;
+                            have_prev = false;
+                            for row in z.iter_mut().skip(2) {
+                                row.fill([0.0; W]);
+                            }
+                            for i in 0..ns {
+                                z[1][i] = w.k[i].map(|x| x * h);
+                            }
+                            w.have.iter_mut().for_each(|v| *v = false);
+                            log_op(res, o, MsOp::NordsieckRestart { t, h }, &z[0]);
+                        }
                     }
                     let tn = if (t + h - stop).abs() <= 1e-14 * stop.abs().max(1.0) { stop } else { t + h };
                     predict(&mut z, q, 1.0);
@@ -350,7 +385,11 @@ impl Compiled {
                         crate::multistep::limited_by(&mut culprit, &mut limits, Some(crate::multistep::worst_lane(&el)));
                         res.rejected += 1;
                         predict(&mut z, q, -1.0);
-                        let r = (0.9 * libm::pow(est, -1.0 / (q as f64 + 1.0))).clamp(0.2, 0.9);
+                        let mut r = (0.9 * libm::pow(est, -1.0 / (q as f64 + 1.0))).clamp(0.2, 0.9);
+                        // the smallest step is tried before giving up
+                        if h * r < floor && h > 1.001 * floor {
+                            r = floor / h;
+                        }
                         rescale(&mut z, q, r);
                         scale_op(res, q, r);
                         h *= r;

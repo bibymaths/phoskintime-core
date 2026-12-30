@@ -1,8 +1,9 @@
 """Gate S (ACCEPTANCE.md): SED-ML and COMBINE/OMEX (`pkt-standards`) on the BioSimulators test suite's SBML archives.
 
-E: each archive read, written and read again; each SED-ML file read, written and read again. H: every table the core
-produces against the archive's `reports.h5`. N: the same against libroadrunner (CVODE, rtol = atol = 1e-12), the
-SED-ML read by python-libsedml. The SED-ML specification's examples are run for information (no verdict).
+E: each archive read, written and read again; each SED-ML file read, written and read again. N: every table the core
+produces against libroadrunner (CVODE, rtol = atol = 1e-12; forward Euler against libroadrunner's Euler at the same
+step), the SED-ML read by python-libsedml. H, for information only: the same tables against the archive's
+`reports.h5`. The SED-ML specification's examples are run for information (no verdict).
 
 Run with the reference environment's Python (libroadrunner, python-libsedml, h5py) and the core's module built into
 `python/` (tools/dev_build.sh):
@@ -115,6 +116,37 @@ def selection(model: libsbml.Model, variable) -> str:
     return ident
 
 
+class NotRun(Exception):
+    """A fixed-step method the reference cannot run at the same step (ACCEPTANCE.md S, owner 2026-12-30)."""
+
+
+def kisao(sim) -> int:
+    return int(sim.getAlgorithm().getKisaoID().split(":")[1]) if sim.isSetAlgorithm() else 19
+
+
+def integrate(rr: roadrunner.RoadRunner, sim, times: list) -> None:
+    """The reference's integrator for one time course: CVODE, or the same fixed-step method at the same step."""
+    method = kisao(sim)
+    if method == 30:
+        algorithm = sim.getAlgorithm()
+        parameters = {p.getKisaoID(): p.getValue() for p in (algorithm.getAlgorithmParameter(i)
+                                                             for i in range(algorithm.getNumAlgorithmParameters()))}
+        step = float(parameters["KISAO:0000483"])
+        counts = {(b - a) / step for a, b in zip(times, times[1:])}
+        n = round(min(counts))
+        if n < 1 or any(abs(c - n) > 1e-9 * n for c in counts):
+            raise NotRun(f"the step {step} does not divide every output interval")
+        rr.setIntegrator("euler")
+        rr.integrator.setValue("subdivision_steps", n)
+    elif method in (31, 32):
+        raise NotRun(f"libroadrunner has no integrator for the fixed-step KiSAO {method}")
+    else:
+        rr.setIntegrator("cvode")
+        rr.integrator.relative_tolerance = 1e-12
+        rr.integrator.absolute_tolerance = 1e-12
+        rr.integrator.maximum_num_steps = 10_000_000
+
+
 def reference(sedml_file: Path) -> dict:
     """`output id -> data set id -> values`, for every output whose tasks are uniform time courses."""
     doc = libsedml.readSedMLFromFile(str(sedml_file))
@@ -142,14 +174,11 @@ def reference(sedml_file: Path) -> dict:
                         if name not in wanted:
                             wanted.append(name)
             rr = roadrunner.RoadRunner(text)
-            rr.setIntegrator("cvode")
-            rr.integrator.relative_tolerance = 1e-12
-            rr.integrator.absolute_tolerance = 1e-12
-            rr.integrator.maximum_num_steps = 10_000_000
             start, first, end = sim.getInitialTime(), sim.getOutputStartTime(), sim.getOutputEndTime()
             steps = sim.getNumberOfSteps()
             times = [first + (end - first) * i / steps for i in range(steps + 1)]
             lead = [start] if start < first else []
+            integrate(rr, sim, lead + times)
             result = np.array(rr.simulate(times=lead + times, selections=wanted))[len(lead):]
             traces[task_id] = (sbml, {name: result[:, k] for k, name in enumerate(wanted)})
         sbml, values = traces[task_id]
@@ -177,6 +206,8 @@ def reference(sedml_file: Path) -> dict:
                 curves = [output.getCurve(k) for k in range(output.getNumCurves())]
                 ids = [x for c in curves for x in (c.getXDataReference(), c.getYDataReference())]
                 out[output.getId()] = {x: generator(x) for x in dict.fromkeys(ids)}
+        except NotRun as err:
+            out[output.getId()] = err
         except Exception as err:  # noqa: BLE001 - recorded per output
             out[output.getId()] = f"reference not run: {err}"
     return out
@@ -203,7 +234,7 @@ def run_archive(archive: Path, work: Path) -> dict:
     references: dict = {}
     h5_path = work / "files" / "reports.h5"
     with h5py.File(h5_path) as h5:
-        h_sets, n_sets, h_missing, n_missing = {}, {}, [], []
+        h_sets, n_sets, h_missing, n_missing, fixed = {}, {}, [], [], []
         for table in result["outputs"]:
             location, ident = table["sedml"], table["id"]
             columns = {c["id"]: c for c in table["columns"]}
@@ -221,7 +252,9 @@ def run_archive(archive: Path, work: Path) -> dict:
             if location not in references:
                 references[location] = reference(work / "files" / location)
             ref = references[location][ident]
-            if isinstance(ref, str):
+            if isinstance(ref, NotRun):
+                fixed.append(f"{ident}: {ref}")
+            elif isinstance(ref, str):
                 n_missing.append(f"{ident}: {ref}")
             elif sorted(ref) != sorted(columns):
                 n_sets[ident] = {"pass": False, "why": "data set ids differ"}
@@ -229,7 +262,7 @@ def run_archive(archive: Path, work: Path) -> dict:
                 for key, values in ref.items():
                     n_sets[f"{ident}/{key}"] = judge(np.asarray(columns[key]["values"]), np.asarray(values, dtype=float))
     record["H"] = {**summary(h_sets), "not_compared": h_missing}
-    record["N"] = {**summary(n_sets), "not_compared": n_missing}
+    record["N"] = {**summary(n_sets), "not_compared": n_missing, "not_run_fixed_step": fixed}
     return record
 
 
@@ -288,11 +321,13 @@ def main() -> None:
                  for c in cases.values()) + documents.count("differs")
     totals = {k: {"sets": sum(c[k]["sets"] for c in cases.values()), "failed": sum(c[k]["failed"] for c in cases.values()),
                   "not_compared": sum(len(c[k]["not_compared"]) for c in cases.values())} for k in ("H", "N")}
+    totals["H"]["judged"] = False
+    totals["N"]["not_run_fixed_step"] = sum(len(c["N"]["not_run_fixed_step"]) for c in cases.values())
     refused = [r["reason"] for c in cases.values() for r in c["refused"]]
     # an output that does not run must be refused by name; a failing solve is not a refusal
     solve_failures = sum(not r.startswith("unsupported") for r in refused)
-    passed = e_fail == 0 and solve_failures == 0 and all(
-        t["failed"] == 0 and t["not_compared"] == 0 for t in totals.values())
+    # H is for information (owner 2026-12-30): libroadrunner is the reference
+    passed = e_fail == 0 and solve_failures == 0 and totals["N"]["failed"] == 0 and totals["N"]["not_compared"] == 0
     verdict = "pass" if passed else "fail"
     result = {
         "status": verdict,
