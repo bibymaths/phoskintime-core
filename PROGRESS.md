@@ -1129,3 +1129,5 @@ Every draw classified by script (`gates/g1_steady_diag.py` on the branch; output
 - **Cleanup** (owner: periodic): 14 finished worktrees, 8 merged branches, 4 old target dirs and scratch builds
   removed (~19 GB); their `runs/` kept under `runs/archive/<branch>/`.
 - Started: SBML Level 2 reader (+ `Infinity` bounds in `Problem::from_json`), `rest_settle` (anderson, newton).
+
+- PEtab v1 -> v2 writer (`pkt_sbml::petab_v1_to_v2`, `_core.petab_v1_to_v2`), 2026-12-30: gate PW pass (`gates/results/petab_v2_writer.json`). PhosKinTime wiring (`exchange/petab.py convert`) not done; the core v2 import still refuses log-normal / log-uniform priors.
