@@ -272,6 +272,7 @@ pub(crate) fn call(h: &PktProblem, method: &str, a: &Args) -> Result<Value, Fail
             d.set("scale_cost", Value::float(e.scale_cost));
             d.set("cost", Value::float(e.cost()));
             d.set("nll", Value::float(e.nll));
+            d.set("cost_constant", Value::float(p.cost_constant(&e)));
             let by = p.observable_ids().iter().zip(&e.data_by_obs).map(|(k, v)| (Value::str(k.as_str()), Value::float(*v)));
             d.set("data_by_observable", Value::Dict(by.collect()));
             d.set("residuals", Value::vec_f64(e.residuals));

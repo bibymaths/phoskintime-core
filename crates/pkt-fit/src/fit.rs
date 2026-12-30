@@ -819,6 +819,8 @@ struct DeCost<'a> {
     lanes: usize,
     /// set once the fit is cancelled, for the population's stopping rule (which must own what it reads)
     cancelled: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// threads of a generation's evaluation ([`DeOptions::threads`])
+    threads: usize,
 }
 
 impl DeCost<'_> {
@@ -859,10 +861,53 @@ impl DeCost<'_> {
         }
     }
 
-    /// The costs of the members of a population: full batches of lanes, the rest one by one (a padded batch costs
-    /// about as much as a full one).
+    /// The costs of the members of a population, across `threads` threads.
     fn costs(&self, xs: &[Vec<f64>]) -> Vec<f64> {
         self.evals.set(self.evals.get() + xs.len() as u64);
+        let threads = self.threads.min(xs.len().div_ceil(self.lanes));
+        // wasm32 has no threads in std
+        if cfg!(target_arch = "wasm32") || threads <= 1 {
+            return self.costs_here(xs);
+        }
+        // the fit's callbacks are asked here only, by the calling thread, once per generation
+        if self.stopped() {
+            return vec![f64::INFINITY; xs.len()];
+        }
+        // Each thread takes the next chunk (a lane batch, or the rest) and keeps its own failure count; the costs
+        // go back to their members' places and the counts are added, so neither depends on who ran what.
+        let chunks: Vec<&[Vec<f64>]> = xs.chunks(self.lanes).collect();
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        let (p, o, hold, lanes) = (self.fit.p, self.fit.o, &self.fit.hold, self.lanes);
+        let cancelled = &self.cancelled;
+        let work = || {
+            let (failed, evals) = (std::cell::Cell::new(0u64), std::cell::Cell::new(0u64));
+            let local = DeCost { fit: Fit { stop: &|| false, p, o, failed: &failed, hold: hold.clone(), last: Default::default() },
+                lower: Vec::new(), upper: Vec::new(), evals: &evals, lanes, threads: 1, cancelled: cancelled.clone() };
+            let mut done = Vec::new();
+            loop {
+                let k = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let Some(chunk) = chunks.get(k) else { break };
+                done.push((k, local.costs_here(chunk)));
+            }
+            (done, failed.get())
+        };
+        let mut out = vec![0.0; xs.len()];
+        std::thread::scope(|s| {
+            let others: Vec<_> = (1..threads).map(|_| s.spawn(work)).collect();
+            let mine = work();
+            for (done, failed) in others.into_iter().map(|h| h.join().expect("a thread of the population")).chain([mine]) {
+                self.fit.failed.set(self.fit.failed.get() + failed);
+                for (k, costs) in done {
+                    out[k * lanes..][..costs.len()].copy_from_slice(&costs);
+                }
+            }
+        });
+        out
+    }
+
+    /// The costs on the calling thread: full batches of lanes, the rest one by one (a padded batch costs about as
+    /// much as a full one).
+    fn costs_here(&self, xs: &[Vec<f64>]) -> Vec<f64> {
         let mut out = Vec::with_capacity(xs.len());
         let mut chunks = xs.chunks_exact(self.lanes);
         for c in &mut chunks {
@@ -952,7 +997,7 @@ fn fit_de(
         .with_pop_size(population.len());
     let cancelled = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let problem = DeCost { fit, lower: lo.to_vec(), upper: hi.to_vec(), evals: &evals,
-        lanes: o.de.lanes, cancelled: cancelled.clone() };
+        lanes: o.de.lanes, threads: o.de.threads.max(1), cancelled: cancelled.clone() };
     let (tol, atol) = (o.de.tol, o.de.atol);
     let mut boundary = 0u64;
     let res = Executor::new(problem, solver, PopulationProgress::from_population(population))
@@ -1082,7 +1127,9 @@ pub trait FitHook: Sync {
 
 impl FitHook for () {}
 
-/// Fits from every start on `threads` threads (each fit runs on one thread; the lanes carry its Jacobian). On
+/// Fits from every start on `threads` threads (each fit runs on one thread, the lanes carry its Jacobian; a
+/// differential evolution with fewer starts than threads evaluates its generations across the spare ones,
+/// [`DeOptions::threads`]). On
 /// wasm32 the starts run one after another on the calling thread.
 pub fn fit_starts(p: &Problem, starts: &[Vec<f64>], o: &FitOptions, threads: usize) -> Vec<StartResult> {
     fit_starts_with(p, starts, o, threads, &()).expect("a fit without callbacks is not cancelled")
@@ -1098,6 +1145,13 @@ pub fn fit_starts_with(
 ) -> Option<Vec<StartResult>> {
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     let total = starts.len();
+    let used = threads.max(1).min(total.max(1));
+    // the differential evolution gives the threads the starts leave over to its generations
+    let mut o = std::borrow::Cow::Borrowed(o);
+    if o.optimizer == Optimizer::De && o.de.threads == 0 {
+        o.to_mut().de.threads = (threads / used).max(1);
+    }
+    let o = &*o;
     let next = AtomicUsize::new(0);
     let stopped = AtomicBool::new(false);
     // starts finished; held while an event is delivered
@@ -1149,7 +1203,7 @@ pub fn fit_starts_with(
     }
     #[cfg(not(target_arch = "wasm32"))]
     std::thread::scope(|s| {
-        for _ in 0..threads.max(1).min(total.max(1)) {
+        for _ in 0..used {
             s.spawn(work);
         }
     });

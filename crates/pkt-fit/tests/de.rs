@@ -109,3 +109,35 @@ fn de_lanes_change_no_bit() {
     o.de.lanes = 3;
     assert_eq!(fit_start(&p, &[0.0, 0.0], &o).status, "failed");
 }
+
+/// A generation evaluated across threads gives the same trajectory: point, cost, counts, failures and termination,
+/// for one fit with its own threads and for a multistart's spare ones.
+#[test]
+fn de_threads_change_no_bit() {
+    let p = problem();
+    let mut o = FitOptions { optimizer: Optimizer::De, ..FitOptions::default() };
+    o.de.seed = 3;
+    o.de.popsize = 13;
+    let key = |r: &pkt_fit::fit::StartResult| {
+        (r.x.iter().map(|v| v.to_bits()).collect::<Vec<_>>(), r.cost.to_bits(), r.residual_evals, r.jacobian_evals,
+         r.failed_simulations, r.iterations, r.termination.clone())
+    };
+    let starts = vec![vec![0.0, 0.0]; 2];
+    for (max_steps, lanes) in [(o.sim.max_steps, 1), (60, 1), (60, 4)] {
+        o.sim.max_steps = max_steps;
+        o.de.lanes = lanes;
+        o.de.threads = 1;
+        let alone = key(&fit_start(&p, &starts[0], &o));
+        assert_eq!(max_steps == 60, alone.4 > 0, "failed simulations at {max_steps} steps");
+        for threads in [4, 8, 16] {
+            o.de.threads = threads;
+            assert_eq!(alone, key(&fit_start(&p, &starts[0], &o)), "{threads} threads, lanes {lanes}");
+        }
+        o.de.threads = 0;
+        let few: Vec<_> = fit_starts(&p, &starts, &o, 1).iter().map(key).collect();
+        for threads in [4, 8, 16] {
+            let got: Vec<_> = fit_starts(&p, &starts, &o, threads).iter().map(key).collect();
+            assert_eq!(few, got, "{threads} threads over 2 starts, lanes {lanes}");
+        }
+    }
+}

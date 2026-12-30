@@ -60,6 +60,8 @@ pub struct FitArgs {
     /// `de` only: polish the best member with ptrf (true)
     pub de_polish: Option<bool>,
     pub de_lanes: Option<usize>,
+    /// `de` only: `DeOptions::threads` (0: the multistart's spare threads)
+    pub de_threads: Option<usize>,
     /// the simulations of every evaluation
     pub sim: SimArgs,
 }
@@ -109,7 +111,7 @@ impl FitArgs {
         let de_given = self.de_seed.is_some() || self.de_run.is_some() || self.de_popsize.is_some() || self.de_cr.is_some()
             || self.de_dither.is_some() || self.de_tol.is_some() || self.de_atol.is_some() || self.de_max_generations.is_some()
             || self.de_polish.is_some()
-            || self.de_lanes.is_some();
+            || self.de_lanes.is_some() || self.de_threads.is_some();
         if de_given && o.optimizer != Optimizer::De {
             return Err(CoreError::Input("the de_ settings need optimizer de".into()));
         }
@@ -122,7 +124,8 @@ impl FitArgs {
         d.atol = self.de_atol.unwrap_or(d.atol);
         d.max_generations = self.de_max_generations.unwrap_or(d.max_generations);
         d.polish = self.de_polish.unwrap_or(d.polish);
-            d.lanes = self.de_lanes.unwrap_or(d.lanes);
+        d.lanes = self.de_lanes.unwrap_or(d.lanes);
+        d.threads = self.de_threads.unwrap_or(d.threads);
         if let Some(v) = &self.de_dither {
             let &[a, b] = v.as_slice() else {
                 return Err(CoreError::Input(format!("de_dither must be [min, max], got {} values", v.len())));
@@ -177,7 +180,7 @@ pub fn thread_count(threads: usize, starts: usize) -> usize {
 }
 
 #[cfg(test)]
-/// Fits from every start ([`fit_starts`]; each fit on one thread, `threads` at a time).
+/// Fits from every start ([`fit_starts_with`]; each fit on one thread, `threads` at a time).
 pub fn fit_multistart(p: &Problem, starts: &[Vec<f64>], o: &FitOptions, threads: usize) -> Result<MultiFit, CoreError> {
     Ok(multistart(p, starts, o, threads, &())?.expect("a fit without callbacks is not cancelled"))
 }
@@ -196,8 +199,9 @@ fn multistart(
     for (k, s) in starts.iter().enumerate() {
         check_x(p, s, &format!("start {k}"))?;
     }
+    let asked = thread_count(threads, usize::MAX);
     let threads = thread_count(threads, starts.len());
-    let Some(results) = fit_starts_with(p, starts, o, threads, hook) else {
+    let Some(results) = fit_starts_with(p, starts, o, asked, hook) else {
         return Ok(None);
     };
     let optima = distinct_optima(p, &results, &OptimaSettings::default())?;
@@ -250,6 +254,7 @@ impl FitArgs {
             de_max_generations: a.opt_u64("de_max_generations")?,
             de_polish: a.opt_bool("de_polish")?,
             de_lanes: a.opt_usize("de_lanes")?,
+            de_threads: a.opt_usize("de_threads")?,
             // `profile` has no loss arguments: absent, so None
             loss: a.opt_str("loss")?,
             loss_scale: a.opt_f64("loss_scale")?,
@@ -353,6 +358,7 @@ pub(crate) fn options_dict(o: &FitOptions) -> Value {
         d.set("de_max_generations", Value::UInt(o.de.max_generations));
         d.set("de_polish", Value::Bool(o.de.polish));
         d.set("de_lanes", Value::uint(o.de.lanes));
+        d.set("de_threads", Value::uint(o.de.threads));
     }
     d.set("loss", Value::str(o.loss.map_or("linear", LossKind::name)));
     d.set("loss_scale", Value::float(o.f_scale));
@@ -377,6 +383,9 @@ pub(crate) fn fit(h: &PktProblem, a: &Args, control: &Control) -> Result<Value, 
     let wall = t.elapsed().as_secs_f64();
     let mut d = Dict::new();
     d.set("starts", Value::List(mf.results.iter().enumerate().map(|(k, r)| start_dict(k, r)).collect()));
+    // one value of the problem (`Problem::cost_constant`), read at the first start with a cost; NaN without one
+    let constant = mf.results.iter().filter(|r| r.cost.is_finite()).find_map(|r| p.evaluate(&r.x, &o.sim).ok());
+    d.set("cost_constant", Value::float(constant.map_or(f64::NAN, |e| p.cost_constant(&e))));
     let optima = mf.optima.optima.iter().map(|opt| {
         let mut od = Dict::new();
         od.set("rank", Value::uint(opt.rank));

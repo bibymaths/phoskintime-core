@@ -1025,6 +1025,21 @@ class CoreProblem:
         shift = self._uniform_shift if self.settings.objective == "posterior" else 0.0
         return float(e["nll"]) + shift + sum(edge.penalty for edge in self._zero_density(x))
 
+    def cost_constant(self, x: Any = None) -> float:
+        """What ``½ Σ residuals(x)²`` of this problem leaves out of sbmlsim's ``½ Σ residuals(x)²`` under the
+        settings' objective: sbmlsim's rows of a fixed noise, which the core does not have, and the constants by
+        which its prior rows differ (the core's ``Problem::cost_constant``). The sum does not depend on x; x
+        (default: the start values) is where the problem is simulated to read it. Raises ``SolveFailedError`` when
+        that simulation fails; NaN with a correlated prior whose difference is not a constant.
+        :meth:`cost_least_square` is sbmlsim's cost without sbmlsim's offset of these rows and needs no constant."""
+        if x is None:
+            x = self.to_scale([p.start_value for p in self.parameters])
+        value = float(self._objective_problem().evaluate(x, **self.settings.simulation())["cost_constant"])
+        if self.settings.objective == "posterior":
+            # a row of :func:`_uniform_rows` is in ``residuals`` as sbmlsim's, so it is not left out
+            value -= sum(0.5 * inside * inside for _, _, inside, _ in self._uniform)
+        return value
+
     # The signature, defaults and None per run of another algorithm: sbmlsim 0.84.0 (MIT)
     # `fit/optimization.py:OptimizationProblem.start_values`, reimplemented from reading its Python source (only the
     # START sampling).
@@ -1126,7 +1141,8 @@ class CoreProblem:
         its index, so the runs of a resumed fit are those of the whole one. ``options``: sbmlsim's arguments of the
         optimizer (``maxiter``, ``popsize``, ``tol``, ``atol``, ``mutation`` as ``(min, max)``, ``recombination``,
         ``polish`` of ``"least_squares"`` or False; ``updating``, ``strategy`` and ``init`` of their one value) and
-        the core's ``ftol``, ``xtol``, ``gtol``, ``max_nfev`` (of the polish), ``max_seconds`` and ``de_lanes``. Returns the dict
+        the core's ``ftol``, ``xtol``, ``gtol``, ``max_nfev`` (of the polish), ``max_seconds``, ``de_lanes`` and
+        ``de_threads``. Returns the dict
         of :meth:`fit`, each start with its ``run`` index, ``options["optimizer_kwargs"]`` what sbmlsim records; of
         runs which are not one block, without ``optima`` and ``unconverged_starts``."""
         if starts is not None:
@@ -1150,7 +1166,7 @@ class CoreProblem:
                  "recombination": "de_cr"}
         fixed = {"updating": "deferred", "strategy": "best1bin", "init": "latinhypercube"}
         for key, value in options.items():
-            if key in ("ftol", "xtol", "gtol", "max_nfev", "max_seconds", "de_lanes"):
+            if key in ("ftol", "xtol", "gtol", "max_nfev", "max_seconds", "de_lanes", "de_threads"):
                 core[key] = value
                 continue
             if key == "optimizer" and value == "de":

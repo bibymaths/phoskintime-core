@@ -1,5 +1,5 @@
 //! [`FitHook`]: the results of a multistart and of one fit are the same bit for bit with and without callbacks at 1, 8
-//! and 16 threads (ptrf, trf, de, de in lanes); each start has one `Begun` then one `Done`, `done` counts 1..total; cancel (by
+//! and 16 threads (ptrf, trf, de, de in lanes and across threads); each start has one `Begun` then one `Done`, `done` counts 1..total; cancel (by
 //! `cancelled` or by an event returning false) ends the fit without a result.
 use pkt_fit::fit::{
     fit_start, fit_start_with, fit_starts, fit_starts_with, FitEvent, FitHook, FitOptions, Optimizer, StartResult,
@@ -67,6 +67,9 @@ fn options() -> Vec<FitOptions> {
     // and the differential evolution with its members in lanes
     let mut lanes = out[2].clone();
     lanes.de.lanes = 4;
+    out.push(lanes.clone());
+    // and with its generations across threads
+    lanes.de.threads = 4;
     out.push(lanes);
     out
 }

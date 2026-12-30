@@ -16,7 +16,7 @@ import pytest
 
 pytest.importorskip("sbmlsim")
 
-from sbmlsim.fit.options import OptimizationAlgorithmType, ResidualType, SamplingType  # noqa: E402
+from sbmlsim.fit.options import ObjectiveType, OptimizationAlgorithmType, ResidualType, SamplingType  # noqa: E402
 from sbmlsim.fit.petab_v2.conversion import convert_v1  # noqa: E402
 from sbmlsim.fit.petab_v2.reader import from_petab  # noqa: E402
 from sbmlsim.fit.result import OptimizationResult  # noqa: E402
@@ -243,3 +243,67 @@ def test_runs_of_a_differential_evolution(folders, tmp_path, case):
     assert [row["run"] for row in again["starts"]] == [1]
     if "timeout" not in case:
         assert again["starts"][0]["x"].tobytes() == out["starts"][1]["x"].tobytes()
+
+
+def _write_two_sets(folder: Path, noise: dict[str, str], priors: bool) -> Path:
+    """Two conditions (data sets) of two observables, one on the log10 scale; ``noise``: each one's formula."""
+    folder.mkdir(parents=True)
+    (folder / "model.xml").write_text(SBML.replace('<parameter id="ln_g" value="0" constant="true"/>',
+                                                   '<parameter id="ln_g" value="0" constant="true"/>'
+                                                   '<parameter id="dose" value="1" constant="true"/>'))
+    _table(folder / "observables.tsv", [
+        {"observableId": "oa", "observableFormula": "A * exp(ln_g) * dose", "observableTransformation": "lin",
+         "noiseFormula": noise["oa"]},
+        {"observableId": "ob", "observableFormula": "A * k * dose", "observableTransformation": "log10",
+         "noiseFormula": noise["ob"]}])
+    rows = [{**p, "objectivePriorType": p["objectivePriorType"] if priors else "",
+             "objectivePriorParameters": p["objectivePriorParameters"] if priors else ""} for p in PARAMETERS]
+    rows += [{"parameterId": f, "parameterScale": "log10", "lowerBound": 1e-3, "upperBound": 10, "nominalValue": 0.3,
+              "estimate": 1, "objectivePriorType": "", "objectivePriorParameters": ""}
+             for f in noise.values() if f.startswith("sd_")]
+    _table(folder / "parameters.tsv", rows)
+    _table(folder / "conditions.tsv", [{"conditionId": "c1", "dose": 1}, {"conditionId": "c2", "dose": 2.5}])
+    _table(folder / "measurements.tsv",
+           [{"observableId": o, "simulationConditionId": c, "time": t, "measurement": v * d * (1 + 0.1 * math.sin(t))}
+            for c, d in (("c1", 1.0), ("c2", 2.5)) for o, v in (("oa", 1.7), ("ob", 0.9)) for t in TIMES])
+    (folder / "problem.yaml").write_text(
+        "format_version: 1\nparameter_file: parameters.tsv\nproblems:\n- condition_files: [conditions.tsv]\n"
+        "  measurement_files: [measurements.tsv]\n  observable_files: [observables.tsv]\n  sbml_files: [model.xml]\n")
+    return folder
+
+
+@pytest.mark.parametrize("objective", [ObjectiveType.LIKELIHOOD, ObjectiveType.POSTERIOR], ids=("likelihood", "posterior"))
+@pytest.mark.parametrize("data", ["one-set", "two-sets"])
+def test_cost_constant_with_fixed_noise(folders, tmp_path, data, objective):
+    """½ Σ r² of the core's rows plus ``cost_constant`` is ½ Σ r² of sbmlsim's."""
+    if data == "two-sets":
+        v1 = _write_two_sets(tmp_path / "v1", {"oa": "0.1", "ob": "0.2"}, priors=True)
+        convert_v1(v1 / "problem.yaml", tmp_path / "v2")
+        folders = v1, next((tmp_path / "v2").glob("*.yaml"))
+    problem, _, core = _pair(folders, objective=objective)
+    constants = []
+    for x in X:
+        ours, theirs = core.residuals(np.array(x)), problem.residuals(np.array(x))
+        constants.append(core.cost_constant(np.array(x)))
+        assert 0.5 * ours @ ours + constants[-1] == pytest.approx(0.5 * theirs @ theirs, rel=1e-12)
+    assert constants[0] == pytest.approx(constants[1], rel=1e-14)
+    assert core.cost_constant() == pytest.approx(constants[0], rel=1e-14)
+
+
+@pytest.mark.parametrize("noise", [{"oa": "sd_oa", "ob": "sd_ob"}, {"oa": "0.1", "ob": "sd_ob"}],
+                         ids=("estimated", "mixed"))
+def test_cost_constant_with_estimated_noise(tmp_path, noise):
+    """The core's own ``cost`` (its scale rows included) plus ``cost_constant`` is sbmlsim's ½ Σ r²."""
+    from phoskintime_core import _core
+
+    v1 = _write_two_sets(tmp_path / "v1", noise, priors=False)
+    convert_v1(v1 / "problem.yaml", tmp_path / "v2")
+    problem, settings = from_petab(next((tmp_path / "v2").glob("*.yaml")))
+    problem.initialize(dataclasses.replace(settings, objective=ObjectiveType.LIKELIHOOD, relative_tolerance=1e-10,
+                                           absolute_tolerance=1e-12))
+    core = _core.Problem.from_petab(v1 / "problem.yaml")
+    for k, a0, ln_g, sd in ((0.6, 2.2, 0.1, 0.25), (2.0, 1.1, -0.4, 0.05)):
+        values = {"k": k, "A0": a0, "ln_g": ln_g, "sd_oa": sd, "sd_ob": 2 * sd}
+        e = core.evaluate(core.to_scale(np.array([values[p] for p in core.parameter_ids])), rtol=1e-10, atol=1e-12)
+        theirs = problem.residuals(problem.to_scale(np.array([values[p.pid] for p in problem.parameters])))
+        assert e["cost"] + e["cost_constant"] == pytest.approx(0.5 * theirs @ theirs, rel=1e-12)

@@ -8,9 +8,11 @@
 //! polished point is taken when its cost is lower, as SciPy does. The trajectory is not SciPy's or sbmlsim's (other
 //! generators): runs compare statistically.
 //!
-//! A run draws from the stream of ([`DeOptions::seed`], [`DeOptions::run`]) alone and runs on one thread, so
-//! [`fit_starts`](crate::fit::fit_starts), which gives start `k` the run `run + k`, returns the same bits for any
-//! number of threads. The start's `x0` is not used (held parameters keep their values from it).
+//! A run draws from the stream of ([`DeOptions::seed`], [`DeOptions::run`]) alone. A generation's members are
+//! drawn before any is evaluated and selected after all are, so they can be evaluated across threads
+//! ([`DeOptions::threads`]) with the same bits; [`fit_starts`](crate::fit::fit_starts), which gives start `k` the run
+//! `run + k`, returns the same bits for any number of threads. The start's `x0` is not used (held parameters keep
+//! their values from it).
 
 use crate::density::LANE_WIDTHS;
 use crate::rng::SplitMix;
@@ -40,11 +42,14 @@ pub struct DeOptions {
     /// [`LANE_WIDTHS`]; 1 (the default) is one at a time. Changes no result bit. Off by default: lanes saved no wall
     /// time (docs/BENCHMARKS.md "Differential evolution in lanes").
     pub lanes: usize,
+    /// threads that evaluate a generation's members (the polish runs on one). 0 (the default): in a multistart the
+    /// threads the starts leave over (`threads / starts`), else one. Changes no result bit.
+    pub threads: usize,
 }
 
 impl Default for DeOptions {
     fn default() -> Self {
-        DeOptions { seed: 0, run: 0, popsize: 5, cr: 0.7, dither: (0.5, 1.0), tol: 0.01, atol: 0.0, max_generations: 1000, polish: true, lanes: 1 }
+        DeOptions { seed: 0, run: 0, popsize: 5, cr: 0.7, dither: (0.5, 1.0), tol: 0.01, atol: 0.0, max_generations: 1000, polish: true, lanes: 1, threads: 0 }
     }
 }
 
