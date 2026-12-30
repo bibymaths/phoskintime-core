@@ -53,6 +53,8 @@ void register_functions(nb::module_ &m) {
            "text:str, *, identifier:bool=True, general:bool=True, sbo:bool=True, mathml:bool=True, units:bool=True, "
            "strict_units:bool=True, overdetermined:bool=True, modeling_practice:bool=True",
            "The findings of the SBML validator: a list of `{id, severity, category, package, line, column, message}`.");
+    define(m, "experiment_roundtrip", "simulation:str",
+           "A sbmlsim 0.84 Simulation dictionary (JSON) read and written back by the core (`pkt_sbml::experiment`).");
     define(m, "report_escape", "text:str, language:str", "Text escaped for LaTeX or Typst.");
 }
 

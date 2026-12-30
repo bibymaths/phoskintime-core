@@ -21,6 +21,7 @@
 //! Uses `pkt-model`. Used by `pkt-bif`, `pkt-cli` and `pkt-capi`; the facade `phoskintime-core` does not re-export it.
 
 pub mod convert;
+pub mod experiment;
 pub mod json;
 pub mod validate;
 pub mod write;
