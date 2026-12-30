@@ -42,6 +42,8 @@ pub(crate) struct Work<const W: usize> {
     pub(crate) rec_cap: usize,
     /// time held for every rate evaluation of a Runge-Kutta step (a simulation to rest, `steady`): `None` outside it
     pub(crate) hold: Option<f64>,
+    /// when Some: the events of the run, recorded for the adjoint
+    pub(crate) jrec: Option<Vec<Jump<W>>>,
 }
 
 #[inline]
@@ -172,6 +174,7 @@ impl Compiled {
         w.factor_secs = 0.0;
         w.stage_save = None;
         w.hist = None;
+        w.jrec = None;
     }
 
     pub(crate) fn work<const W: usize>(&self) -> Work<W> {
@@ -226,6 +229,7 @@ impl Compiled {
             stage_save: None,
             rec_cap: 0,
             hold: None,
+            jrec: None,
         }
     }
 

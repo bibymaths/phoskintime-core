@@ -38,6 +38,8 @@ struct Pending<const W: usize> {
     event: usize,
     /// its values, when taken at trigger time
     vals: Option<Vec<[f64; W]>>,
+    /// the snapshot (executions of this instant before the trigger) they were taken at
+    src: usize,
 }
 
 /// The events of one run.
@@ -124,6 +126,7 @@ impl Compiled {
         t: f64,
         run: &mut EventRun<W>,
         pool: &mut Vec<Pending<W>>,
+        src: usize,
     ) -> Result<(), CoreError> {
         let ev = &self.events[e];
         let vals = ev.state_values_now(w);
@@ -141,9 +144,9 @@ impl Compiled {
             time = t + d;
         }
         if time > t + EVENT_TOL * t.abs().max(1.0) {
-            run.pending.push(Pending { time, event: e, vals });
+            run.pending.push(Pending { time, event: e, vals, src: 0 });
         } else {
-            pool.push(Pending { time: t, event: e, vals });
+            pool.push(Pending { time: t, event: e, vals, src });
         }
         Ok(())
     }
@@ -200,9 +203,13 @@ impl Compiled {
                 i += 1;
             }
         }
+        let mut jump = w.jrec.is_some().then(|| Jump { t, snaps: vec![self.snapshot(w)], ops: vec![], roots: vec![] });
         for e in 0..self.events.len() {
             if due.contains(&e) || (now[e] && !run.prev[e]) {
-                self.trigger(w, e, t, run, &mut pool)?;
+                if let Some(j) = jump.as_mut() {
+                    j.roots.push((e, [true; W]));
+                }
+                self.trigger(w, e, t, run, &mut pool, 0)?;
             }
         }
         run.prev.copy_from_slice(&now);
@@ -223,6 +230,10 @@ impl Compiled {
                 Some(v) => v,
                 None => ev.values(w),
             };
+            if let Some(j) = jump.as_mut() {
+                let src = if ev.state.use_values_at_trigger { p.src } else { j.ops.len() };
+                j.ops.push(JumpOp { event: p.event, src: [src; W], mask: [true; W] });
+            }
             for (&(target, _), v) in ev.assign.iter().zip(&vals) {
                 w.r[target as usize] = *v;
             }
@@ -231,6 +242,9 @@ impl Compiled {
                 w.y[i] = w.r[reg as usize];
             }
             self.refresh(w);
+            if let Some(j) = jump.as_mut() {
+                j.snaps.push(self.snapshot(w));
+            }
             let y = w.y.clone();
             let now = self.truths_at(w, t, &y);
             for k in 0..self.events.len() {
@@ -238,7 +252,7 @@ impl Compiled {
                     continue;
                 }
                 if now[k] && !run.prev[k] {
-                    self.trigger(w, k, t, run, &mut pool)?;
+                    self.trigger(w, k, t, run, &mut pool, jump.as_ref().map_or(0, |j| j.ops.len()))?;
                 }
                 if !keep(k, &now) {
                     pool.retain(|q| q.event != k);
@@ -249,6 +263,9 @@ impl Compiled {
         }
         if ran > 0 {
             self.delay_stops(w, t, &mut run.stops);
+            if let (Some(rec), Some(j)) = (w.jrec.as_mut(), jump) {
+                rec.push(j);
+            }
         }
         Ok(ran > 0)
     }
@@ -641,6 +658,12 @@ impl Compiled {
                         hi.seg.push(Segment { t, h: t_new - t, y0: y0.clone(), f0: f0.clone(), y1: y_new.clone(), f1: f_new, held });
                     }
                 }
+                if o.record_states > 0 && (res.steps - 1) % o.record_states == 0 {
+                    res.step_y.push((res.steps - 1, y0.clone()));
+                }
+                if o.record_steps {
+                    res.step_log.push((t, t_new - t));
+                }
                 t = t_new;
                 w.y.copy_from_slice(&y_new);
                 self.eval_at(w, t, &y_new);
@@ -674,6 +697,9 @@ impl Compiled {
                 }
                 si += 1;
             }
+        }
+        if o.record_states > 0 {
+            res.step_y.push((res.steps, w.y.clone()));
         }
         Ok(())
     }

@@ -227,6 +227,7 @@ impl Compiled {
             lane_errors: vec![None; W],
             steady: None,
             step_log: vec![],
+            jumps: vec![],
             step_y: vec![],
             step_stages: vec![],
             ms: None,
@@ -312,8 +313,8 @@ impl Compiled {
         }
         let state_events = self.has_state_events();
         if state_events {
-            let what = if o.record_steps || o.record_states > 0 || o.record_stages {
-                Some("recording a run (its sensitivities and gradients) of a model with state events")
+            let what = if o.record_stages {
+                Some("recording a run's stages (forward sensitivities) of a model with state events")
             } else if self.steady.is_some() || o.preequilibration.is_some() {
                 Some("a steady-state start or pre-equilibration of a model with state events")
             } else if self.has_event_queue() && matches!(o.method, crate::rk::Method::Bdf) {
@@ -436,9 +437,12 @@ impl Compiled {
         let mut next_change = 0;
 
         let mut res = SimResult { times: times.to_vec(), values: Vec::with_capacity(times.len()), steps: 0,
-            rejected: 0, newton_failures: 0, jac_evals: 0, newton_iters: 0, factor_secs: 0.0, steady: steady_info.clone(), lane_errors: pre_err.iter().map(|f| f.as_ref().map(|(r, t)| perlane::lane_text(r, *t))).collect(), step_log: Vec::new(), step_y: Vec::new(),
+            rejected: 0, newton_failures: 0, jac_evals: 0, newton_iters: 0, factor_secs: 0.0, steady: steady_info.clone(), lane_errors: pre_err.iter().map(|f| f.as_ref().map(|(r, t)| perlane::lane_text(r, *t))).collect(), step_log: Vec::new(), step_y: Vec::new(), jumps: Vec::new(),
             step_stages: if o.record_stages { Vec::with_capacity(w.rec_cap) } else { Vec::new() }, ms: None,
             record_truncated: false, start_y: if o.record_states > 0 { w.y.clone() } else { Vec::new() } };
+        if o.record_states > 0 && !self.events.is_empty() {
+            w.jrec = Some(Vec::new());
+        }
         let mut fired = vec![[false; W]; self.events.len()];
         // events at t0: a trigger true at t0 fires only when its initial value is false
         let mut event_run = super::stevent::EventRun::new(Vec::new());
@@ -469,6 +473,7 @@ impl Compiled {
             if o.record_states > 0 {
                 res.step_y.push((0, w.y.clone()));
             }
+            res.jumps = w.jrec.take().unwrap_or_default();
             return Ok((res, pre_err));
         }
         // first step (shared: from the largest scaled state and rate over the lanes; per lane: each lane's own)
@@ -542,6 +547,7 @@ impl Compiled {
             res.jac_evals = w.jac_evals;
             res.newton_iters = w.newton_iters;
             res.factor_secs = w.factor_secs;
+            res.jumps = w.jrec.take().unwrap_or_default();
             return Ok((res, pre_err));
         };
         if state_events {
@@ -551,6 +557,7 @@ impl Compiled {
             res.jac_evals = w.jac_evals;
             res.newton_iters = w.newton_iters;
             res.factor_secs = w.factor_secs;
+            res.jumps = w.jrec.take().unwrap_or_default();
             return Ok((res, pre_err));
         }
         if per_lane {
@@ -691,6 +698,7 @@ impl Compiled {
         res.jac_evals = w.jac_evals;
         res.newton_iters = w.newton_iters;
         res.factor_secs = w.factor_secs;
+        res.jumps = w.jrec.take().unwrap_or_default();
         Ok((res, pre_err))
     }
 
@@ -788,6 +796,12 @@ impl Compiled {
             lanes::run::<W>(&ev.value_tape, &mut w.r);
             vals.push(ev.assign.iter().map(|&(_, v)| w.r[v as usize]).collect());
         }
+        let mut jump = w.jrec.is_some().then(|| super::Jump {
+            t,
+            snaps: vec![self.snapshot(w)],
+            ops: vec![],
+            roots: if at_start { vec![] } else { (0..self.events.len()).map(|e| (e, due[e])).filter(|r| r.1.contains(&true)).collect() },
+        });
         let mut done = [false; W];
         for (e, ev) in self.events.iter().enumerate() {
             let late: [bool; W] = std::array::from_fn(|q| !ev.state.use_values_at_trigger && due[e][q] && done[q]);
@@ -814,13 +828,27 @@ impl Compiled {
             for q in 0..W {
                 done[q] |= due[e][q];
             }
+            if let Some(j) = jump.as_mut().filter(|_| due[e].contains(&true)) {
+                let at = j.ops.len();
+                j.ops.push(super::JumpOp { event: e, src: std::array::from_fn(|q| if late[q] { at } else { 0 }), mask: due[e] });
+                j.snaps.push(self.snapshot(w));
+            }
         }
         self.refresh(w);
+        if let (Some(rec), Some(j)) = (w.jrec.as_mut(), jump) {
+            rec.push(j);
+        }
         lanes_fired
     }
 }
 
 impl Compiled {
+    /// The states and discrete variables in the registers.
+    pub(crate) fn snapshot<const W: usize>(&self, w: &Work<W>) -> (Vec<[f64; W]>, Vec<[f64; W]>) {
+        let read = |regs: &[u32]| regs.iter().map(|&r| w.r[r as usize]).collect();
+        (read(&self.state_regs), read(&self.discrete_regs))
+    }
+
     /// The rest phase of a run: (time held, acceptance tolerance) of the model's steady-state start or of the
     /// options' pre-equilibration; both is refused, as are bad overrides.
     pub(crate) fn rest_phase(&self, o: &SimOptions) -> Result<Option<(f64, f64)>, CoreError> {

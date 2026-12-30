@@ -795,6 +795,10 @@ impl Compiled {
                 value_tape: value_tape.into(),
                 assign,
                 value_jvp: Tape::default(),
+                adj_value: Tape::default(),
+                adj_value_seeds: vec![],
+                adj_trig: Tape::default(),
+                adj_trig_seed: 0,
                 consts: vec![],
                 state,
             });
@@ -873,7 +877,7 @@ impl Compiled {
         // reverse-mode tapes (vector-Jacobian products over the blocks, for the adjoints)
         let mut adj_of: HashMap<u32, u32> = HashMap::new();
         let mut adj_regs = vec![];
-        for &r in state_regs.iter().chain(&assign_regs).chain(&const_regs).chain(&freg) {
+        for &r in state_regs.iter().chain(&assign_regs).chain(&const_regs).chain(&freg).chain(&discrete_regs) {
             let a = regs.named(&format!("__adj{r}"));
             adj_of.insert(r, a);
             adj_regs.push(a);
@@ -913,6 +917,43 @@ impl Compiled {
         let seeds: Vec<(u32, u32)> = state_regs.iter().chain(&ia_const_regs).map(|&r| (r, adj_of[&r])).collect();
         b.adjoint(0..n, &seeds, &|r| if const_set.contains(&r) { adj_of.get(&r).copied() } else { None });
         let init_adj = b.finish();
+
+        // the events' reverse tapes: each through the whole assignment chain (constant, time and block assignments)
+        // to the inputs time, states, constants and discrete variables, in adjoint registers of their own
+        let mut event_adj: Vec<(u32, u32)> = vec![];
+        if !events.is_empty() {
+            for &r in std::iter::once(&0u32).chain(&state_regs).chain(&const_regs).chain(&discrete_regs) {
+                event_adj.push((r, regs.named(&format!("__eadj{r}"))));
+            }
+            let acc: HashMap<u32, u32> = event_adj.iter().copied().collect();
+            let chain: Vec<Ins> = const_tape
+                .iter()
+                .chain(&time_tape)
+                .chain(blocks.iter().flat_map(|b| b.inner_val.iter().chain(b.post.iter())))
+                .copied()
+                .collect();
+            let reverse = |regs: &mut Regs, tape: &[Ins], outs: &[u32]| -> (Tape, Vec<u32>) {
+                let mut b = Builder::new(regs);
+                let seeds: Vec<(u32, u32)> = outs.iter().map(|&o| (o, b.regs.alloc())).collect();
+                b.ins = chain.iter().chain(tape).copied().collect();
+                let n = b.ins.len();
+                b.adjoint(0..n, &seeds, &|r| acc.get(&r).copied());
+                b.ins.drain(0..n);
+                (b.finish().into(), seeds.into_iter().map(|s| s.1).collect())
+            };
+            for ev in events.iter_mut() {
+                let outs: Vec<u32> = ev.assign.iter().map(|&(_, v)| v).collect();
+                (ev.adj_value, ev.adj_value_seeds) = reverse(&mut regs, &ev.value_tape, &outs);
+                let (trigger, out): (&[Ins], Option<u32>) = match ev.kind {
+                    TriggerKind::State => (&ev.state.tape, ev.state.margin_reg),
+                    _ => (&ev.time_tape, Some(ev.time_reg)),
+                };
+                if let Some(out) = out {
+                    let (t, s) = reverse(&mut regs, trigger, &[out]);
+                    (ev.adj_trig, ev.adj_trig_seed) = (t, s[0]);
+                }
+            }
+        }
 
         // forward-mode tapes (Jacobian-vector products, for the forward sensitivities)
         let mut tan_of: HashMap<u32, u32> = HashMap::new();
@@ -1101,7 +1142,8 @@ impl Compiled {
             && lanes::check_tape(&rest_ia_jvp, nreg)
             && lanes::check_tape(&time_adj, nreg)
             && lanes::check_tape(&init_adj, nreg)
-            && events.iter().all(|e| lanes::check_tape(&e.time_tape, nreg) && lanes::check_tape(&e.value_tape, nreg));
+            && events.iter().all(|e| lanes::check_tape(&e.time_tape, nreg) && lanes::check_tape(&e.value_tape, nreg))
+            && events.iter().all(|e| lanes::check_tape(&e.adj_value, nreg) && lanes::check_tape(&e.adj_trig, nreg));
         if !tapes_ok {
             return Err(CoreError::Invalid("internal: a tape register is outside the register file".into()));
         }
@@ -1179,6 +1221,7 @@ impl Compiled {
             flux_tape: flux_tape.into(),
             blocks,
             events,
+            event_adj,
             breakpoints,
             steady: model.steady_state.clone(),
             adj_of,

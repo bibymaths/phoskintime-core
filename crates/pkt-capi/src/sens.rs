@@ -1,4 +1,4 @@
-//! Trajectory sensitivities, design rows, Laplace draws and bands.
+//! Trajectory sensitivities, adjoint gradients, design rows, Laplace draws and bands.
 
 use crate::common::{finite, SimArgs};
 use crate::laplace::laplace_options;
@@ -6,6 +6,7 @@ use crate::model::{changes_arg, constants_arg, without_lane, PktModel};
 use crate::problem::PktProblem;
 use crate::value::{as_list, as_str, Args, Dict, Value};
 use crate::{input, Failure};
+use pktcore::adjoint::{Adjoint, Checkpoint};
 use pktcore::laplace::laplace_with;
 use pktcore::sens::FlatJacobian;
 use pktcore::{Compiled, CoreError, StepControl};
@@ -120,6 +121,46 @@ pub(crate) fn sensitivities(m: &PktModel, a: &Args) -> Result<Value, Failure> {
     }
     let jac = Value::array3_of(vec![times.len(), sel.len(), np], d)?;
     Ok(Value::Tuple(vec![Value::matrix(times.len(), sel.len(), values)?, jac]))
+}
+
+/// The gradient of `sum(weights * values)` with respect to `parameters` by an adjoint: `(values, grad)`.
+pub(crate) fn adjoint_gradient(m: &PktModel, a: &Args) -> Result<Value, Failure> {
+    let times = a.vec("times")?;
+    let weights = a.rows("weights")?;
+    let adjoint = match a.str("adjoint")? {
+        "discrete" => Adjoint::Discrete(Checkpoint::All),
+        "interpolated" => Adjoint::Interpolated,
+        "backsolve" => Adjoint::Backsolve,
+        other => return Err(input(format!("adjoint must be 'discrete', 'interpolated' or 'backsolve', got '{other}'"))),
+    };
+    let sel = a.opt_strs("selections")?.unwrap_or_else(|| m.state_ids());
+    if weights.len() != times.len() || weights.iter().any(|r| r.len() != sel.len()) {
+        return Err(input(format!("weights must have the shape ({}, {}) of the values", times.len(), sel.len())));
+    }
+    if weights.iter().flatten().any(|w| !w.is_finite()) {
+        return Err(input("weights must be finite"));
+    }
+    let parameters = a.strs("parameters")?;
+    let common = Common {
+        parameters,
+        constants: constants_arg(a)?,
+        changes: vec![],
+        y0: None,
+        t0: a.f64("t0")?,
+        lanes: 1,
+        args: SimArgs::of(a)?,
+    };
+    let r = common.run(m, &times, &sel)?;
+    let c: Vec<[f64; 1]> = r.consts.iter().map(|&v| [v]).collect();
+    let seeds: Vec<Vec<[f64; 1]>> = weights.iter().map(|row| row.iter().map(|&w| [w]).collect()).collect();
+    let loss = |v: &[Vec<[f64; 1]>]| {
+        let l: f64 = v.iter().zip(&seeds).flat_map(|(v, w)| v.iter().zip(w)).map(|(v, w)| v[0] * w[0]).sum();
+        ([l], seeds.clone())
+    };
+    let g = m.compiled.gradient::<1>(Some(&c), &times, &r.reg, &r.o, adjoint, &loss).map_err(without_lane)?;
+    let values: Vec<f64> = g.values.iter().flatten().map(|v| v[0]).collect();
+    let grad: Vec<f64> = r.which.iter().map(|&i| g.grad[i][0]).collect();
+    Ok(Value::Tuple(vec![Value::matrix(times.len(), sel.len(), values)?, Value::vec_f64(grad)]))
 }
 
 /// `(output, time)` pairs.
