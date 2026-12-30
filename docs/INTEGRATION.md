@@ -729,3 +729,24 @@ For the core to take them over, either:
   petab 0.11 (ACCEPTANCE.md "Priors, one method": the density of the linear value, as sbmlsim), and truncates normal
   priors at the bounds (`ln Z`), which PhosKinTime's objective does not. The `log_parameters` export (priors normal
   on ℓ = ln θ, `lin`) has only the `ln Z` difference, a constant of the objective.
+
+## Morris and Sobol: statistical parity (owner 2026-12-30; rules fixed before measuring)
+
+The core's designs and bootstrap use their own random streams, so a seed does not reproduce SALib's or sbmlsim's
+points. PhosKinTime's test `tests/test_core_gsa.py` holds these rules (solver tolerances rtol 1e-10, atol 1e-12 where
+the call takes them):
+
+1. **Same sample matrix.** Both engines simulate one sample matrix, drawn with a fixed seed. A response agrees when
+   `|y_core - y_ref| <= 1e-6 * max|y_ref|` over every sample. For every response that agrees, the indices agree within
+   1e-6: Morris `mu`, `mu_star`, `sigma` relative to the response's largest `mu_star`; Sobol `S1`, `ST` absolute (their
+   scale is 1). Bootstrap intervals come from different random streams and are not compared point by point.
+2. **Independent samples.** Each engine draws its own design with the fixed seed. For every parameter and response the
+   intervals `[v - conf, v + conf]` of the two engines overlap: Morris `mu_star`, Sobol `S1` and `ST` (`mu` and `sigma`
+   have no interval).
+
+
+Measured after the rules were fixed (wheel of `385a2b5`): rule 1 holds (outputs within 1.8e-9, Morris within 5.0e-9 of
+the largest `mu_star`, Sobol within 2.1e-9). Rule 2 as written fails where a parameter does not move a response: both
+engines give indices of the solver's noise (`mu_star` <= 6e-10 beside 0.42, `ST` <= 3e-17 beside 1) whose intervals need
+not overlap. It holds for every index above rule 1's resolution; the rule as written is a strict expected failure in the
+test. Owner decision open: whether rule 2 takes rule 1's resolution.
