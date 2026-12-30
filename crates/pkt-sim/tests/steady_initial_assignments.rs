@@ -195,7 +195,7 @@ fn a_rest_state_that_does_not_settle_is_refused() {
     }
 }
 
-// ---- review cases (706ceaf): stiff blocks, t0 events, acceptance, discrete targets, decaying tangents ----
+// ---- review cases (b06d118): stiff blocks, t0 events, acceptance, discrete targets, decaying tangents ----
 
 /// Central differences of every output in every constant `which`, step 1e-4 relative (a rest state is resolved to
 /// about 1e-12: smaller steps see that, not the derivative).

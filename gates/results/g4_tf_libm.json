@@ -22,7 +22,7 @@
   "p2_check": "passed"
  },
  "commit": [
-  "a9a1306",
+  "329c636",
   "clean",
   "744790b8cb38a169d5af833f851c2b984ae29eef47c90e3173812e08d9cefd55"
  ],
@@ -1369,7 +1369,7 @@
   }
  ],
  "core_import": "native import (pktcore-fit import): the same bytes as the Python exporter's, checked before round 1",
- "binary_commit": "ad033e2 (develop, libm merge 8dffbd0 included); \"commit\" above is the branch HEAD at the run, which adds result files only",
+ "binary_commit": "f2da51e (develop, libm merge e3ba95d included); \"commit\" above is the branch HEAD at the run, which adds result files only",
  "host": {
   "name": "erekose",
   "cpu": "AMD EPYC 7451, 96 hardware threads",

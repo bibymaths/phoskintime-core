@@ -29,7 +29,7 @@
 //! part of the objective. A prior counts only for an estimated parameter (`priors_to_measurements` takes the
 //! estimated ones; a fixed parameter's prior is a constant of no fit).
 //!
-//! Every transcendental here is `libm`'s (owner rule `576b824`): `erfc` for Φ, `exp`, `expm1`, `log`, `log1p`,
+//! Every transcendental here is `libm`'s (owner rule `19d34ae`): `erfc` for Φ, `exp`, `expm1`, `log`, `log1p`,
 //! `pow`. `Z` is computed without cancellation: from the tail on the side of the interval (`Q(α) - Q(β)` with `Q(t)
 //! = ½ erfc(t / √2)` when both ends are above the mean), and `ln Z = ln_1p(-(Q(-α) + Q(β)))` when the mean is
 //! inside; a prior with no mass inside the bounds (Z rounds to 0) is refused, as is one whose negative log density

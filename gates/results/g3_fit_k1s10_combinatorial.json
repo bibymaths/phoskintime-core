@@ -2,7 +2,7 @@
  "gate": "G3 fits (best objective, convergence rate)",
  "dataset": "tgfb_net_small_k1s10_combinatorial",
  "status": "pass",
- "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g23/40f2adf_k1s10_combinatorial/g2_objective.json --summary <baselines>/tgfb_net_small_k1s10_combinatorial-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g23/40f2adf_k1s10_combinatorial/fit.json --dataset tgfb_net_small_k1s10_combinatorial --out runs/g23/40f2adf_k1s10_combinatorial/g3.json",
+ "command": "/usr/bin/python3 gates/g3_fit.py --g2 runs/g23/6ac53bd_k1s10_combinatorial/g2_objective.json --summary <baselines>/tgfb_net_small_k1s10_combinatorial-v0.7.4/optimization/multistart_summary.csv --core-fit runs/g23/6ac53bd_k1s10_combinatorial/fit.json --dataset tgfb_net_small_k1s10_combinatorial --out runs/g23/6ac53bd_k1s10_combinatorial/g3.json",
  "scored_by": "PhosKinTime Problem.terms at rtol = atol = 1e-10 (0.7.4)",
  "best": {
   "core": 0.03576900097357676,
@@ -315,8 +315,8 @@
   ]
  },
  "core_fit": {
-  "command": "PKTCORE_FIT=<binary of 40f2adf> gates/g23_dataset.sh <baselines>/40f2adf_k1s10_combinatorial-v0.7.4 40f2adf_k1s10_combinatorial 20",
-  "commit": "40f2adf",
+  "command": "PKTCORE_FIT=<binary of 6ac53bd> gates/g23_dataset.sh <baselines>/6ac53bd_k1s10_combinatorial-v0.7.4 6ac53bd_k1s10_combinatorial 20",
+  "commit": "6ac53bd",
   "tree": "clean",
   "binary_sha256": "993e3b6d1264af5144d1b99131bee4c64ee5d6552e170f46f0ae1a331dad1bc3",
   "sim": "kencarp5 rtol = 1e-08 atol = 1e-08",
@@ -327,9 +327,9 @@
   "wall_seconds": 0.542298024,
   "not_a_timing_claim": "wall time on a shared machine; G4 is the speed gate"
  },
- "note": "the fit defaults of 2026-12-27 (KenCarp5, pkt-trf, Newton 1e-3, secant off; W3 wide-JIT cache), binary 40f2adf",
+ "note": "the fit defaults of 2026-12-27 (KenCarp5, pkt-trf, Newton 1e-3, secant off; W3 wide-JIT cache), binary 6ac53bd",
  "earlier": {
-  "commit": "7fab3ce",
+  "commit": "839040c",
   "status": "pass",
   "best": {
    "core": 0.035769000975531005,
@@ -344,7 +344,7 @@
   },
   "earlier": [
    {
-    "commit": "7933b92",
+    "commit": "d35fccb",
     "status": "pass",
     "best": {
      "core": 0.035769000976660255,

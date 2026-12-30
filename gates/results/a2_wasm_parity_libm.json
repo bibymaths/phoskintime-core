@@ -7,7 +7,7 @@
   "rule": "max_t |wasm - native| <= rel_of_max * max_t |native| + abs"
  },
  "node": "v22.22.1",
- "git_head": "355ed8da2da5581ce01464f7c4b5a1e190e9814f",
+ "git_head": "196ac9d6b56915eea9429b821b706da5fb484ca0",
  "loadavg_at_start": [
   7.89111328125,
   8.03564453125,

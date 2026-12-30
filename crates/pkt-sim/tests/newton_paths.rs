@@ -9,12 +9,12 @@
 //! states), one whose states blow up in finite time (`X' = k X^2`, and `A`, `B` growing as `A B`, so lanes go
 //! non-finite), one whose state's square root goes below 0, and a linear one (a block of 2 states and one of 1, constant Jacobians). Each hash folds a model's
 //! runs of one method: the option sets below at 1 lane, or at 4 lanes. `GOLDEN_PRINT=1` prints the hashes instead
-//! of comparing them. Pinned at b36ad45 (before the dense blocks' Newton with local values). Since 2026-12-27 the 1-
+//! of comparing them. Pinned at 3b46b7a (before the dense blocks' Newton with local values). Since 2026-12-27 the 1-
 //! and 4-lane runs are hashed apart: a 4-lane run is a batch with per-lane step control (owner decision, ACCEPTANCE.md;
 //! `solver/perlane.rs`, which takes the general block path for every block and is checked lane by lane against the
 //! one-lane runs in `lane_independence.rs`); its hashes were taken then (and again when a batch whose every lane
 //! fails took lane 0's error as its set alone gives it), the one-lane hashes checked equal to the code before it
-//! (e79f747); `four_lanes_are_their_sets_alone` checks the 4-lane runs lane by lane.
+//! (881e08e); `four_lanes_are_their_sets_alone` checks the 4-lane runs lane by lane.
 use pkt_sim::integrate::rk::{Controller, Method};
 use pkt_sim::solver::{Compiled, SimOptions, StepControl};
 

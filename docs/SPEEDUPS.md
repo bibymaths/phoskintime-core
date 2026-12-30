@@ -1,8 +1,8 @@
 # Speed-up candidates
 
-State at `9c95a50` (2026-12-29). G4 on `tgfb_net_small_tf`, committed gate result (`gates/results/g4_tf_libm.json`,
-`a9a1306`, CPU 40, 5 rounds): **4.38×** (core 12.25 s vs baseline 53.64 s). A later run of the same protocol on
-`9c95a50` (arthur, CPU 13, load about 15, not a gate claim): **5.65×** (core 10.45 s vs 59.00 s; run outputs not kept). The contract floor is 2×, the stretch 10×.
+State at `8aa0619` (2026-12-29). G4 on `tgfb_net_small_tf`, committed gate result (`gates/results/g4_tf_libm.json`,
+`329c636`, CPU 40, 5 rounds): **4.38×** (core 12.25 s vs baseline 53.64 s). A later run of the same protocol on
+`8aa0619` (arthur, CPU 13, load about 15, not a gate claim): **5.65×** (core 10.45 s vs 59.00 s; run outputs not kept). The contract floor is 2×, the stretch 10×.
 
 A change is kept only if it gives at least 2% of end-to-end wall time on G4, with identical results (owner rule,
 ACCEPTANCE.md G4 protocol). Every figure below is measured unless it says *unmeasured*; experiment files are under
@@ -14,21 +14,21 @@ ACCEPTANCE.md G4 protocol). Every figure below is measured unless it says *unmea
 
 | Measurement | Value |
 |---|---|
-| Instructions, one-start fit (cachegrind, `9c95a50`) | 3,018M |
+| Instructions, one-start fit (cachegrind, `8aa0619`) | 3,018M |
 | D1 miss rate / last-level data misses (same run) | 12.2% / ~0 (116k of 1,469M references) |
-| Share of a fit: Jacobian sweep / forward runs / trust region (callgrind, `f0537ee`, old; not remeasured) | ~64% / ~26% / ~1.5% |
-| Setup (parse, compile, JIT), once per process (`f0537ee`, old) | ~0.5% of a 20-start process |
-| Core PEtab import in G4 (native, `9c95a50`) | 0.01-0.03 s of the core side's ~10.5 s |
+| Share of a fit: Jacobian sweep / forward runs / trust region (callgrind, `a27a28c`, old; not remeasured) | ~64% / ~26% / ~1.5% |
+| Setup (parse, compile, JIT), once per process (`a27a28c`, old) | ~0.5% of a 20-start process |
+| Core PEtab import in G4 (native, `8aa0619`) | 0.01-0.03 s of the core side's ~10.5 s |
 
 ## Same fitted results
 
 | Idea | Measured | Verdict |
 |---|---|---|
-| Skipped blocks zero only the registers later blocks read; stage sums and S updates over the reached states | −7.6% fit wall | kept (`42b700f`) |
+| Skipped blocks zero only the registers later blocks read; stage sums and S updates over the reached states | −7.6% fit wall | kept (`e393f1c`) |
 | Register file 64-byte aligned | −1.5%; with the stage buffers −1.1% | not kept |
 | Block tangent tapes' temporaries renumbered by linear-scan slot reuse (stage registers 604 -> 501) | no gain | not kept |
-| Rust PEtab + SBML import instead of the Python import | import 0.62 -> 0.03 s, 91 -> 6.4 MB (at `e601ce9`) | done (`pkt-sbml`) |
-| Wide JIT value cache in ymm registers; tangent tapes' private temporaries not stored | −6.9% and −6.4% fit wall (two sessions); cache alone −2.8% | kept (`363ee1c`) |
+| Rust PEtab + SBML import instead of the Python import | import 0.62 -> 0.03 s, 91 -> 6.4 MB (at `f607f69`) | done (`pkt-sbml`) |
+| Wide JIT value cache in ymm registers; tangent tapes' private temporaries not stored | −6.9% and −6.4% fit wall (two sessions); cache alone −2.8% | kept (`2d4d41e`) |
 | Wide JIT: also leave the block tapes' temporaries (value, Jacobian, post) unstored unless another tape reads them | G4 2026-12-29: core 10.45 -> 10.46 s (5 rounds), ratio 5.65× -> 5.63×; interleaved core runs, 10 each: median 10.455 -> 10.465 s; one-start cachegrind: instructions +0.05%, D writes −0.16%, D1 misses +0.65% | **dropped** (no gain) |
 
 The last row's measurement: binaries sha256 `7300493e…` (without) and `821c30dd…` (with), default release profile,

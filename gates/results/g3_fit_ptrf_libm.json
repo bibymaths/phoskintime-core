@@ -1,9 +1,9 @@
 {
  "gate": "G3 fits with --optimizer ptrf (ptrf is the fit default: the same code path as the default rerun)",
  "optimizer": "ptrf (pkt-trf, structure Auto)",
- "core_commit": "ad033e2 (develop, libm merge 8dffbd0 included)",
+ "core_commit": "f2da51e (develop, libm merge e3ba95d included)",
  "core_binary_sha256": "744790b8cb38a169d5af833f851c2b984ae29eef47c90e3173812e08d9cefd55",
- "command": "runs/g3_libm.sh: PKTCORE_FIT=runs/pktcore-fit-ad033e2 PKTCORE_FIT_ARGS='--optimizer ptrf' G23_SKIP_JAC=1 G23_WORK=runs/g3ptrf_libm/<name> gates/g23_dataset.sh <baselines>/<name>-v0.7.4 <name> 16",
+ "command": "runs/g3_libm.sh: PKTCORE_FIT=runs/pktcore-fit-f2da51e PKTCORE_FIT_ARGS='--optimizer ptrf' G23_SKIP_JAC=1 G23_WORK=runs/g3ptrf_libm/<name> gates/g23_dataset.sh <baselines>/<name>-v0.7.4 <name> 16",
  "status": "fail",
  "fits_identical_to_default_rerun": true,
  "fit_seconds_summed_per_start": {

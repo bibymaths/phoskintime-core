@@ -113,7 +113,7 @@ earlier measurement stays on record.
   stretches (measured, issue #9).
 - 2026-12-24, **owner decision**: just before the release, simulation without a fit (`SimOptions`, `pktcore-run`)
   defaults to KenCarp5 as well; G1 is then rerun with that default for the release's result files.
-- 2026-12-25, **owner decision** (G2 goldens; made after the first run, `gates/results/g2_goldens.json` at `da50278`:
+- 2026-12-25, **owner decision** (G2 goldens; made after the first run, `gates/results/g2_goldens.json` at `5799460`:
   69 pass, 5 fail, 5 refused): the reference of every golden is PhosKinTime v0.7.4 itself, as for G1, applied to
   every golden of a kind, not only the failing values:
   - values that depend on an integration (trajectories, predictions, observables, and objective terms computed
@@ -237,14 +237,14 @@ earlier measurement stays on record.
   the gate reruns. Then G2 (objective; Jacobian at θ_start and the reference best), G3, G4 (tf) and G5's threads and
   seed sub-check are rerun on the new defaults with their fixed tolerances. Simulation defaults are unchanged
   (Newton 1e-3). The old behaviour stays selectable (`--ptrf-secant 0 --newton-tol 1e-3`).
-  - k chosen (2026-12-27, before the gate reruns): **k = 2**. Binary `6541e03` (forced alignment), Newton 3e-2, 2
+  - k chosen (2026-12-27, before the gate reruns): **k = 2**. Binary `77ce08f` (forced alignment), Newton 3e-2, 2
     rounds per set: 20/20 converged on all 9 sets with both k; median over the sets of the fit wall time 11.13 s
     (k = 2) vs 11.58 s (k = 1), −3.9%, outside the 2% tie band (per set k = 2 is faster on the 5 larger sets and
     the saturation family, slower by 5-7% on k1s10's other three families).
   - k rechosen (2026-12-27, still before the gate reruns): **k = 1**. After the choice above, a unit test (pkt-fit's
-    stationarity check, |J^T r| < 1e-6, unchanged) failed on k = 2; the fix (`5cf89c1`: every stop test decided on
+    stationarity check, |J^T r| < 1e-6, unchanged) failed on k = 2; the fix (`701aa50`: every stop test decided on
     an exact Jacobian; no update after a step whose reduction is within 100 ftol cost) changes the k = 1 and k = 2
-    paths, so the choice was rerun by the same protocol on binary `5cf89c1`: 20/20 converged on all 9 sets with both
+    paths, so the choice was rerun by the same protocol on binary `701aa50`: 20/20 converged on all 9 sets with both
     k; median over the sets 12.16 s (k = 1) vs 12.96 s (k = 2), k = 2 6.6% slower (the median set is tf for both;
     k = 2 is faster on the 5 larger sets). Result files: `runs/exp/kchoice2/` (ignored).
   - **Owner decision (2026-12-27), replacing the k choice above:** the fit default is **secant updates off**
@@ -252,7 +252,7 @@ earlier measurement stays on record.
     `ptrf_secant=k`). Reason: with them on, pkt-fit's unit test `ptrf_fit_recovers_the_trf_optimum`
     (|J^T r| < 1e-6, unchanged) is not met: |g| 3.5e-6 (k = 1, ftol stop decided on an exact step), 3.5e-6 with
     gtol deciding (ftol = xtol = 1e-15), 3.1e-6 at sim rtol 1e-12, 2.1e-6 with both, every cost within ~1e-14 of the
-    exact runs'; the exact runs reach 8e-8. The 100 ftol rule of `5cf89c1` is removed (it changed one path, it was
+    exact runs'; the exact runs reach 8e-8. The 100 ftol rule of `701aa50` is removed (it changed one path, it was
     no rule of the method). The gate reruns are on this default: Newton 3e-2, secant off.
   - Which paths the Newton tolerance 3e-2 reaches (2026-12-27, a clarification of "simulation defaults are
     unchanged" above, which means `SimOptions::default()`, 1e-3): every entry point that takes the fit's simulation
@@ -261,22 +261,22 @@ earlier measurement stays on record.
     `simulate`, `laplace`, `posterior_json`, and `pktpy_dump`; so G2's objective and Jacobian checks evaluate the
     core at 3e-2 (with their fixed rtol / atol). The G2 Jacobian's FD reference keeps 1e-3 (`--fd-newton-tol`).
     `pktcore-run` and the library's `SimOptions::default()` keep 1e-3.
-  - **Owner decision (2026-12-27), after the gate reruns on `38c7890`:** the fit default Newton tolerance goes back
+  - **Owner decision (2026-12-27), after the gate reruns on `ae3f029`:** the fit default Newton tolerance goes back
     to **1e-3** (`SimOptions::default()`); 3e-2 stays selectable (`--newton-tol`, `newton_tol=`). On 3e-2, G3 failed
     on k1_combinatorial (rate 0.30 vs 0.35: one start in the second optimum) and a Python backend test failed (one
     row 1.1e-7 vs atol 1e-7); G2, G4 (4.30×) and G5 threads passed (PROGRESS.md). Fit defaults now: KenCarp5,
     pkt-trf, Newton 1e-3, secant updates off. The gates are rerun on this default.
   - Correction and confirmation (2026-12-27): the G3 fail on k1_combinatorial is not caused by Newton 3e-2; it fails
-    the same at 1e-3 (binary `40f2adf`): the known pkt-trf rate result (start 13 at the second optimum, accepted for
+    the same at 1e-3 (binary `6ac53bd`): the known pkt-trf rate result (start 13 at the second optimum, accepted for
     the default on 2026-12-25). The comparison that suggested otherwise used a basin-TRF run. Told this, the owner
     keeps Newton **1e-3** as the fit default (3e-2's measured fault: a Python backend test, 1.1e-7 vs atol 1e-7).
 - 2026-12-27, G1 steady_state_all, **owner amendment** (reference method and draws the reference cannot export;
-  made after the analysis of `a431ffa`, before any rerun; no tolerance changed):
+  made after the analysis of `bdff3c8`, before any rerun; no tolerance changed):
   - The reference's rest state is computed with PhosKinTime's own `steady_state_method = "simulation+newton"`
     (its run option: the simulation as before, then its Newton polish), set in the run config of every problem of
     the steady_state_all runs (`gates/g1_random.py --steady-method simulation+newton`). Reason: the default
     `"simulation"` stops at max |dy/dt| <= 1e-8, about 1e-4 short of the rest state on slow modes, which the 1e-6
-    rule then scores as the core's error (139 of 207 failing draws on `854a8d4`). The rule, the libroadrunner run
+    rule then scores as the core's error (139 of 207 failing draws on `e3e7be1`). The rule, the libroadrunner run
     (rtol = atol = 1e-12) and the core's settings are unchanged. The default-start runs are unaffected.
   - A draw for which PhosKinTime itself has no accepted rest state (its export raises `SteadyStateError`) is
     **excluded and recorded**: counted as `excluded_reference_no_steady_state` with the error, not compared, not a
@@ -285,7 +285,7 @@ earlier measurement stays on record.
     least one draw is compared; one with no compared draw is `no_draw_compared`, not a pass.
   - Every steady_state_all result file made before this amendment stays as recorded and is superseded by the rerun;
     it is not rescored (the reference values change).
-- 2026-12-27, G2, **owner acceptance** of the gate-script changes of `e00d0bd` (no tolerance changed): for a noise
+- 2026-12-27, G2, **owner acceptance** of the gate-script changes of `461a7d6` (no tolerance changed): for a noise
   given as a formula of the states or parameters, σ is read from the core's own output of that formula; and the
   `noise_prior` term is compared as computed from the core's prior rows. The scale rows (sbmlsim's form of a noise
   that varies with θ) are added only where σ varies.
@@ -300,12 +300,12 @@ earlier measurement stays on record.
   and their problem files must be the same bytes, else the run stops. Everything else of the protocol of
   2026-12-26 is unchanged: the core side is still two processes (import, fit), timed as their sum, its peak RSS the
   larger of the two. `gates/results/g4_tf.json` is replaced by the rerun; the earlier result (Python import, 4.22×,
-  `e92e3ad`) is kept in it as `earlier`.
+  `5236943`) is kept in it as `earlier`.
 - 2026-12-27, G1 steady_state_all, **owner decision** (a rounding floor in the core's rest-state acceptance; written
   before the code and before any measurement of it; G1's comparison rule and tolerances unchanged):
   - The core accepted a rest state only at max_i |dy_i/dt| <= `tol` (1e-8, PhosKinTime's rule). Where a state's
     rate is a sum of terms far above `tol`, the rate at the rest state cannot be evaluated below the rounding of
-    those terms (combinatorial draw043 on `7774832`: states near 1.4e9, max |dy/dt| 1.49e-8 = 2^-26, the Newton
+    those terms (combinatorial draw043 on `3c57d3b`: states near 1.4e9, max |dy/dt| 1.49e-8 = 2^-26, the Newton
     step below one ulp of the states), so no floating-point state meets the rule and the draw failed in the core.
   - Rule: state i's residual passes if `|f_i| <= max(tol, 10 eps s_i)`, `s_i = sum_j |J_ij| |y_j|` over the states
     j of i's block (the exact block Jacobian at the final point), eps = 2^-52: the size of the change of f_i that
@@ -315,7 +315,7 @@ earlier measurement stays on record.
     and each round of the settled iteration); the iteration itself (its stop test, steps, integration fallback) is
     unchanged, so every rest state is the same bits as before and only lanes refused before can be accepted. A lane
     accepted through the floor is reported (`rounding_floor` in the output).
-  - G1 steady_state_all is then rerun in full on the binary with the floor; the run on `7774832` (without it) is
+  - G1 steady_state_all is then rerun in full on the binary with the floor; the run on `3c57d3b` (without it) is
     recorded as it is and superseded.
 - 2026-12-27, G5 batch composition, **owner decision** (option 1 of the analysis of `gates/results/g5_robustness.json`;
   written before the code and before any measurement of it; no tolerance changed):
@@ -585,12 +585,12 @@ problem's nominal parameters.
     acceleration of the same fixed point) and `newton` (Newton on the combined system f(y; c(y)) = 0, c the initial
     assignments to constants, Jacobian J_y + J_c dc/dy). The default is chosen by the G1 rerun below and recorded.
   - Acceptance of a rest state unchanged for every method: the residual at the state's own initial assignments
-    within `tol` (with the rounding floor of `a3855a6`), states >= -tol, a stable Jacobian, the same reports.
+    within `tol` (with the rounding floor of `6ed0eb5`), states >= -tol, a stable Jacobian, the same reports.
   - Tests first: an invented model whose fixed point contracts slowly (factor 0.95 per round) that `fixed_point`
     does not settle in 50 rounds and the new methods do; on every invented model where `fixed_point` settles, the new
     methods reach a state within the rest state's precision (`1e-4 tol + 1e-12 |y|`) of it; `fixed_point` bits
     unchanged (`golden_bits`, the newton_paths hashes).
-  - Then G1 steady_state_all is rerun in full with the new default; the run on `9a30169` stays recorded.
+  - Then G1 steady_state_all is rerun in full with the new default; the run on `56c8e62` stays recorded.
 - **SBML Level 2 reader** (`pkt-sbml`, Levels 2 versions 1-5 into the same core model; for R-PB), fixed before code:
   - E: every Level 3 input reads exactly as before (the reader's output hash on every SBML Test Suite 3.5.0 L3
     file, fixture, and the benchmark problems' L3 models); Level 2 inputs, refused today, are new.
@@ -633,7 +633,7 @@ problem's nominal parameters.
   stays in the result file for information. Cells sbmlsim cannot produce (`huber`; `f_scale` other than 1) are
   `not run` (no reference); the SciPy comparison covers them.
 - 2026-12-27, **owner decisions** after the review of the R-PB harness (they replace the forward-sensitivity
-  decision of `39a748a`, whose reference the review found unreliable: difference-quotient right-hand side, initial
+  decision of `b5dea41`, whose reference the review found unreliable: difference-quotient right-hand side, initial
   assignment dependence ignored), written before any rerun:
   - **Priors, one method (owner: the objective may change; no option):** the PEtab specification as the `petab`
     0.11 library implements it (`petab.v1.priors`): a normal (and Laplace) prior truncated to the parameter's bounds
@@ -761,7 +761,7 @@ problem's nominal parameters.
     harness before the run, never by the outcome. Where AMICI itself has a known open defect in that area
     (AMICI-dev/AMICI issue cited), the case is `not tested`.
 - 2026-12-28, **owner decision**: per-lane step control stays the default; its overhead is cut. Measured before
-  (marvin, quiet, one binary at `fdde4e7`, both settings, 3 alternating rounds, `runs/perlane_keep_marvin/keep.json`):
+  (marvin, quiet, one binary at `c4017fc`, both settings, 3 alternating rounds, `runs/perlane_keep_marvin/keep.json`):
   total median 965 s per-lane against 934 s shared (+3.3 %); per job median +25 %, 24 of 25 jobs more than 2 %
   slower (the total is 85 % `methylation_chain`, equal in both). Fixed before code:
   - E: per-lane bits unchanged (golden hashes, `lane_independence`, B1's `simulate_batch` per-lane check: each set
@@ -853,7 +853,7 @@ problem's nominal parameters.
   catalytic cusp point), both tools are judged against it at 1e-6 and the result lists both distances. What still
   differs stays **fail** with its cause; a BifurcationKit stop stays **not run**. The tolerance is unchanged.
 - 2026-12-28, B3 batched simulation (`Model.scan`, `run_scenarios`), fixed before any B3 measurement; full text in
-  `docs/B3_ACCEPTANCE_PROPOSAL.md` at `a833af2` (accepted as written). Script `gates/b3_scan.py`, result
+  `docs/B3_ACCEPTANCE_PROPOSAL.md` at `7745709` (accepted as written). Script `gates/b3_scan.py`, result
   `gates/results/b3_scan.json`.
   - E: with per-lane step control every sample equals `Model.simulate` of that sample alone bit for bit (values and
     failure text) for lanes 1/2/4/8 and threads 1/2/4/8, with and without per-sample changes, on every G1
@@ -868,7 +868,7 @@ problem's nominal parameters.
     and 4, also `run_scenarios`); progress once per batch, strictly increasing, last = total; callbacks change no bits.
 - 2026-12-28, B4 trajectory sensitivities, design rows, bands (`Model.sensitivities`, `Model.design_rows`,
   `delta_band`, `percentile_band`, `Problem.laplace_draws`), fixed before any B4 measurement; full text in
-  `docs/B4_ACCEPTANCE_PROPOSAL.md` at `3bebb9c` (accepted as written). Script `gates/b4_sens.py`, result
+  `docs/B4_ACCEPTANCE_PROPOSAL.md` at `9a35246` (accepted as written). Script `gates/b4_sens.py`, result
   `gates/results/b4_sens.json`. Cases: the 25 G1 mechanisms at their start set, every estimated constant
   (methylation_chain: the first 8 in id order, fixed now for run time and stated in the result), each without and
   with one timed change at output index 7.

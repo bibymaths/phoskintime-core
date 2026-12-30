@@ -153,7 +153,7 @@ waits for a `pass`; status now: `not run`.
     default (integration step 1 trial, throwaway copy), about half the simulations fell back to roadrunner for this
     reason, so the default can't move to the core (step 13) without it.
   - No equation, objective, prior, bound or ordering changes: only the start state's definition is matched. The core
-    already has pieces of it: `initial_state(consts, t0)` and `rest_state_at` (`c7f70bd`, INTEGRATION.md "Initial state
+    already has pieces of it: `initial_state(consts, t0)` and `rest_state_at` (`6742281`, INTEGRATION.md "Initial state
     under per_layer"); `rest_report` evaluates initial assignments that set constants from `y` (ACCEPTANCE B2).
   - Verdict: implement it, reusing those pieces, and check it against libroadrunner's `init(...)`+`resetAll` on
     invented fixtures. Implemented in the core (2026-12-29: `python/tests/test_y0_initial.py`).
@@ -269,7 +269,7 @@ waits for a `pass`; status now: `not run`.
 
 ## Gaps: what is genuinely missing
 
-Reconciled with `docs/PHOSKINTIME_REPLACEMENT.md` (items B0-B9, S4, X, A, P) and `GATES.md` at `f259882`. Gate
+Reconciled with `docs/PHOSKINTIME_REPLACEMENT.md` (items B0-B9, S4, X, A, P) and `GATES.md` at `477efee`. Gate
 statuses are the recorded ones; none was rerun for this plan.
 
 | Call site | Item, gate (status) | Missing, and where it would go |

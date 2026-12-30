@@ -149,17 +149,17 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
 
 ## Provisional
 
-- 2026-12-28 `libm` (merge `8dffbd0`): `hypot` was also routed through `libm` and banned by the lint test,
+- 2026-12-28 `libm` (merge `e3ba95d`): `hypot` was also routed through `libm` and banned by the lint test,
   though not on the ACCEPTANCE list (it is not exactly rounded, so its bits differ by platform; same intent as the
   bullet). `crates/pkt-sbml/src/mathml.rs` keeps std `powf` for number parsing (pkt-sbml is outside the bullet's
   crate list).
 
 - **G1 floor row source (provisional, 12-28 13:40):** recorded from marvin's run, which passes 25/25. It uses the same command, binary and tolerance as arthur's run. On arthur all 101 methylation_chain reference solves hit PhosKinTime's 60 s wall limit under host load, so that mechanism is "reference timed out" there, neither pass nor fail. Both result files are kept.
 
-- 2026-12-28 B4 FD step (worker commit 1ff19a2): the ln-theta FD step started at 1e-6 for theta near 1; fixed in the
+- 2026-12-28 B4 FD step (worker commit ddb1536): the ln-theta FD step started at 1e-6 for theta near 1; fixed in the
   FD protocol, tolerances unchanged, written into ACCEPTANCE before the full run (smoke fails 9 to 7 per case).
 
-- 2026-12-28 B4 N6 reference (worker commit df9f15a): the roadrunner reference kept stale initial assignments;
+- 2026-12-28 B4 N6 reference (worker commit 2cb43e3): the roadrunner reference kept stale initial assignments;
   fixed in the reference protocol, tolerances unchanged.
 
 - 2026-12-28 B9 gate (worker): the first run's 1e7 pseudo-time limit left 600 of 624 rest states unaccepted; the
@@ -189,7 +189,7 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
   "trajectories of the core model". Either accept libroadrunner for N, or rerun N with the core engine. Until then the
   reader N verdicts carry this note. (After merging the validating writer, gates/x3_converters.py needs a rerun.)
 - 2026-12-28 G1 default start on the libm binary: kinase_complex fails 3 of 101 draws (worst 1.73 of the bound). Cause
-  (worker, checked): per-lane step control (cd95469), not libm; the same draws run alone on 9a30169 fail identically.
+  (worker, checked): per-lane step control (309ee30), not libm; the same draws run alone on 56c8e62 fail identically.
   So the per-lane default makes G1 default start fail. Options: keep per-lane and record G1 as fail, tighten the core's
   default tolerance for G1, or revert the default to shared step control. Waits for the owner.
 - 2026-12-28 B8 global sensitivity: (1) approve the tolerances in docs/B8_ACCEPTANCE_PROPOSAL.md (estimators and

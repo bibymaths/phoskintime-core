@@ -11,7 +11,7 @@ read them by 1e-3 (the fixed point settles at once); `strong`: a site's loss goe
 (total / Ptotal0)^4 (the fixed point contracts slowly).
 
 `newton` is the one method left; the comparison with `fixed_point` (`--methods fixed_point newton`) needs a
-`pktcore-run` from before the removal (commit c2ce98c has both).
+`pktcore-run` from before the removal (commit c0f8eb6 has both).
 
     python3 -I bench/rest_settle_large.py OUT [--bin pktcore-run --cpu 35 --reps 5 --lanes 1]
 """

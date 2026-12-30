@@ -101,7 +101,7 @@ fn updates_reach_the_same_optimum_with_fewer_evaluations() {
     }
 }
 
-// ---- the order of the solver's calls with updates on (686af99: a failed trial on an updated Jacobian) ----
+// ---- the order of the solver's calls with updates on (c709d4d: a failed trial on an updated Jacobian) ----
 
 use pkt_trf::{least_squares_with_callback, Status};
 use std::cell::RefCell;

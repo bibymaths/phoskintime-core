@@ -3,7 +3,7 @@
  "status": "pass",
  "tolerance": 1e-06,
  "solver_tolerance": 1e-10,
- "command": ".ref-env-074/bin/python gates/g2_objective.py --problem runs/problems/tgfb_net_small_k1.problem.json --run-dir <baselines>/tgfb_net_small_k1-v0.7.4 --core-fit runs/g23/40f2adf_k1/fit.json --bin runs/g23/40f2adf_k1/pktcore-fit --work runs/g23/40f2adf_k1 --out runs/g23/40f2adf_k1/g2_objective.json",
+ "command": ".ref-env-074/bin/python gates/g2_objective.py --problem runs/problems/tgfb_net_small_k1.problem.json --run-dir <baselines>/tgfb_net_small_k1-v0.7.4 --core-fit runs/g23/6ac53bd_k1/fit.json --bin runs/g23/6ac53bd_k1/pktcore-fit --work runs/g23/6ac53bd_k1 --out runs/g23/6ac53bd_k1/g2_objective.json",
  "counts": {
   "pass": 41
  },
@@ -19,9 +19,9 @@
   "p2_check": "passed"
  },
  "core": {
-  "bin": "runs/g23/40f2adf_k1/pktcore-fit",
+  "bin": "runs/g23/6ac53bd_k1/pktcore-fit",
   "method": "sdirk4",
-  "commit": "40f2adf"
+  "commit": "6ac53bd"
  },
  "rows": [
   {
@@ -1747,10 +1747,10 @@
    "ref_seconds": 0.006421477999538183
   }
  ],
- "core_fit_commit": "40f2adf",
- "note": "the fit defaults of 2026-12-27 (KenCarp5, pkt-trf, Newton 1e-3, secant off; W3 wide-JIT cache), binary 40f2adf",
+ "core_fit_commit": "6ac53bd",
+ "note": "the fit defaults of 2026-12-27 (KenCarp5, pkt-trf, Newton 1e-3, secant off; W3 wide-JIT cache), binary 6ac53bd",
  "earlier": {
-  "commit": "0e57fde",
+  "commit": "ca6eaf8",
   "status": "pass",
   "worst_rel": 3.673932730951561e-09
  }

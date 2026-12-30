@@ -1765,7 +1765,7 @@ def test_an_id_failing_petabs_pattern_is_jsonschemas_error_as_sbmlsims(tmp_path,
     assert isinstance(e.value, ValueError) and not isinstance(e.value, jsonschema.ValidationError)
 
 
-# --- the harness review of 40a04d4: a given fisher over a singular data Fisher; a measurement naming no condition ---
+# --- the harness review of d343df8: a given fisher over a singular data Fisher; a measurement naming no condition ---
 
 #: sbmlsim 0.84.0's posterior_laplace (likelihood, rtol 1e-12) of _independent_document("log10", 1e-3, 100, 0.5) with
 #: k3 (log10 [0.0005, 5], estimated, no prior), which the model does not use, at k = 0.48, k3 = 0.5, a full-rank matrix

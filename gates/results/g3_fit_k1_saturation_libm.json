@@ -314,8 +314,8 @@
   ]
  },
  "core_fit": {
-  "command": "PKTCORE_FIT=<binary of ad033e2> gates/g23_dataset.sh <baselines>/tgfb_net_small_k1_saturation-v0.7.4 tgfb_net_small_k1_saturation 20",
-  "commit": "ad033e2",
+  "command": "PKTCORE_FIT=<binary of f2da51e> gates/g23_dataset.sh <baselines>/tgfb_net_small_k1_saturation-v0.7.4 tgfb_net_small_k1_saturation 20",
+  "commit": "f2da51e",
   "tree": "clean",
   "binary_sha256": "744790b8cb38a169d5af833f851c2b984ae29eef47c90e3173812e08d9cefd55",
   "sim": "kencarp5 rtol = 1e-08 atol = 1e-08",

@@ -2,7 +2,7 @@
 //! block paths with the size a constant, N = 1 and 2, and the general one), simulated and differentiated with
 //! KenCarp5 (one lane, 4 lanes, the per-lane sensitivities at 8 lanes, the broadcast Jacobian at 8 and 16 lanes),
 //! Kvaerno5 (the most predictor terms) and BDF (the multistep shifted factor). The hashes were taken from the code
-//! before the speed series that keeps the bits (3ed1f0c, before 3eb237c): a change of any bit of any value, of a
+//! before the speed series that keeps the bits (945dd55, before 7872cda): a change of any bit of any value, of a
 //! step count, or of the code paths' operation order fails here, where the lane-against-lane and JIT-against-
 //! interpreter tests cannot see it. The same hashes with and without the `jit` feature, with AVX2 and portable
 //! kernels (they give the same bits). `GOLDEN_PRINT=1` prints the hashes instead of comparing them. The simulations
@@ -151,7 +151,7 @@ fn golden_bits() {
 }
 
 /// Every method (`Method::ALL`) at 1 and 4 lanes, adaptive and with constant steps, on the model above: the bits of
-/// every value and count, pinned at d60deb0 (taken before the change of the Runge-Kutta stage sums' loop order;
+/// every value and count, pinned at 48fe07e (taken before the change of the Runge-Kutta stage sums' loop order;
 /// the same with the JIT on and off and with portable kernels). The test above covers three methods; this one the
 /// explicit methods' new-state sum (not stiffly accurate), the error sums and every tableau's stage sums. A method
 /// that refuses a run (Euler without constant steps) gives its error message's hash. Equal hashes are expected
@@ -293,7 +293,7 @@ const GOLDEN: [(&str, u64); 12] = [
 ];
 
 /// `StepControl::Shared` (the default: one step size for a batch, the behaviour before per-lane step control): every 4-lane run of
-/// the two tests above gives the bits pinned before per-lane step control (`e79f747`), so the default is the earlier
+/// the two tests above gives the bits pinned before per-lane step control (`881e08e`), so the default is the earlier
 /// batch exactly.
 #[test]
 fn shared_step_control_keeps_the_earlier_batch_bits() {
@@ -340,7 +340,7 @@ fn shared_step_control_keeps_the_earlier_batch_bits() {
     assert!(bad.is_empty(), "shared step control differs from the earlier batch:\n{}", bad.join("\n"));
 }
 
-/// The 4-lane hashes of `golden_bits` and `every_method_golden_bits` at `e79f747`, before per-lane step control.
+/// The 4-lane hashes of `golden_bits` and `every_method_golden_bits` at `881e08e`, before per-lane step control.
 const SHARED_W4: [(&str, u64); 50] = [
     ("Sdirk4 W=4", 0x3200cc35bcf9ad11),
     ("Sdirk4 W=4 constant", 0x084a84c3c0ba3a15),

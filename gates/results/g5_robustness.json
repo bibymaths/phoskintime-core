@@ -7128,7 +7128,7 @@
     },
     "status": "pass"
    },
-   "note": "rerun 2026-12-27 on the fit defaults of 40f2adf (W3 wide-JIT cache merged); the other sub-checks are not rerun"
+   "note": "rerun 2026-12-27 on the fit defaults of 6ac53bd (W3 wide-JIT cache merged); the other sub-checks are not rerun"
   },
   "failed_solve": {
    "part": "failed_solve",
@@ -7579,7 +7579,7 @@
      "pktcore": "73e0814ead3f9fb7",
      "pktcore-run": "6df0e6939b50f485"
     },
-    "binaries": "3b7f4d2",
+    "binaries": "9f973f8",
     "checks": {
      "f64x4": {
       "eval_failing_x": {
@@ -8015,7 +8015,7 @@
      }
     }
    },
-   "note": "rerun 2026-12-27 on e92e3ad, after the fix of 99ebbb2 (a start whose final point cannot be evaluated is failed, every optimizer); the other sub-checks are not rerun"
+   "note": "rerun 2026-12-27 on 5236943, after the fix of 9982a07 (a start whose final point cannot be evaluated is failed, every optimizer); the other sub-checks are not rerun"
   }
  }
 }

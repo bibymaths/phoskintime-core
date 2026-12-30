@@ -187,14 +187,14 @@ tools/dev_build.sh <python>                               # _core into python/ph
 
 Every call of the inventory is ported (port order 1-8). `bindings/nanobind/tests` compares both call by call (133
 of 133); `tools/bits_b0.py` differs only in docstrings and text signatures. Measured 2026-12-29 on x86-64 Linux at
-`49065eb` plus the commits that add this paragraph:
+`a235f57` plus the commits that add this paragraph:
 
 - **Release build:** `tools/nanobind_sdist.py` makes the sdist (tracked files only); `tools/nanobind_manylinux.sh`
   builds the cp312-abi3 `manylinux_2_28_x86_64` wheel from it (PyPA image; `auditwheel repair`; newest symbol
   GLIBC_2.28). Not built: aarch64, musllinux, macOS, Windows.
 - **Installs:** the wheel on CPython 3.12 and 3.13, the sdist built from source on 3.12, and the PyO3 module:
   `python/tests` 248 passed, 1 skipped (needs the `phoskintime` package) on both bindings, after the
-  `model_a` expectation was brought up to 01d5bc9 (core models take `Infinity`).
+  `model_a` expectation was brought up to 16d7e18 (core models take `Infinity`).
 - **Deadlock found and fixed:** the first array calls of a process from several threads hung the nanobind module
   (numpy's objects were looked up under a function-local static's guard, and the lookup releases the GIL). Gate B4
   found it; `python/tests/test_first_call_threads.py` reproduces it. The PyO3 module did not have it.
@@ -226,7 +226,7 @@ This compares the bindings; it does not renew a gate's verdict.
 | B8 (`b8_gsa.py`), 24 mechanisms | 1899 | 0 | pass |
 | B8, methylation_chain | | | **not run** (stopped by owner 2026-12-29) |
 | B2-4 exact (`b2_4_exact.py`), 25 mechanisms | 1530 | 0 | 22 pass, 2 fail (site_weighted_activity, site_weighted_activity_fit_beta), 1 not run (methylation_chain: eigenvalue) |
-| B4 n (`b4_sens.py` `n_mechanism` at `e1399af`), 18 mechanisms | 558 | 0 | that script's FD reference, before the B4 reference fixes: not a verdict |
+| B4 n (`b4_sens.py` `n_mechanism` at `7b3d68b`), 18 mechanisms | 558 | 0 | that script's FD reference, before the B4 reference fixes: not a verdict |
 | B4 n, kinase_complex | | | **not run** (stopped by owner 2026-12-29) |
 | B4 n, methylation_chain, nuclear_transport, primed_site, site_weighted_activity, site_weighted_activity_fit_beta, two_site_groups | | | **not run** (unfinished at the 21:28 stop, 2026-12-29) |
 | B4 bands, 25 mechanisms | 125 | 0 | 0 fail |
@@ -235,7 +235,7 @@ This compares the bindings; it does not renew a gate's verdict.
 | B9 wasm parts that ran: simulate 1752, scans 390, steady states 624 | 26097 | 0 | 0 differ from native |
 | B9 workers and later parts | | | **not run**: Chromium with workers 0 refuses a sync compile of a wasm over 8 MB, on both trees alike (not the binding) |
 
-The B2 to B9 runs of this table compare the two bindings at `e1399af`; they do not renew a gate's verdict.
+The B2 to B9 runs of this table compare the two bindings at `7b3d68b`; they do not renew a gate's verdict.
 
 ### PyO3 removal (2026-12-29)
 

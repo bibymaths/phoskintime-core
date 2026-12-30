@@ -4,7 +4,7 @@
 - Reference: libroadrunner 2.12.0 at rtol = atol = 1e-12, petab 0.11.0 formulas and likelihood.
 - Reference gradient: AMICI 1.3.0 forward sensitivities at rtol = atol = 1e-12 (and 1e-10), at the nominal parameters shifted by uniform draws in [-0.3, 0.3] on each scale, seed 20261227.
 - Simulation reference routed to AMICI (ACCEPTANCE.md R-PB, owner decision 2026-12-28) for a case that meets a confirmed libroadrunner 2.12 defect's stated condition, decided on the model: sys-bio/roadrunner#1498 (an event trigger with an equality (eq); fixed by merged PR sys-bio/roadrunner#1503 (2026-12-10, after 2.12.0); AMICI's open AMICI-dev/AMICI#3800 in the same area: not tested); sys-bio/roadrunner#1499 (ceiling or floor in a kinetic law or rate rule, with the assignment rules and function definitions it uses; fixed by merged PR sys-bio/roadrunner#1503 (2026-12-10, after 2.12.0)). Routed cases: none.
-- Core: commit `ad033e2`, rtol = atol = 1e-10, at the nominal parameters.
+- Core: commit `f2da51e`, rtol = atol = 1e-10, at the nominal parameters.
 - Rules and outcomes: ACCEPTANCE.md, R-PB. Result file: `gates/results/petab_benchmarks.json`.
 - Harness review (R-PB): the first run was made before it and is not cited; these results are a rerun with the review's findings fixed.
 - Commands:

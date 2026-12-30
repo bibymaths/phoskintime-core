@@ -2,7 +2,7 @@
  "gate": "R-PB",
  "complete": true,
  "collection_commit": "49900951a559",
- "core_commit": "a4fc1bc",
+ "core_commit": "18161a0",
  "reference": {
   "libroadrunner": "2.12.0",
   "petab": "0.11.0",

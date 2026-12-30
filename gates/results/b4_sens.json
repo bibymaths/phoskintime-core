@@ -2209,7 +2209,7 @@
     "not_run": {
       "kinase_complex": "reference run stopped by the owner on 2026-12-29 after B4 was passed by owner decision 39; no n result"
     },
-    "activator_pair": "re-judged under the current N2 roundoff rule (c27aa1d); the first verdicts (fails) are superseded",
+    "activator_pair": "re-judged under the current N2 roundoff rule (cb234a9); the first verdicts (fails) are superseded",
     "verdict": "not run (kinase_complex); 0 fails in the 24 judged mechanisms"
   },
   "status": "pass by owner decision 39 (2026-12-29); measured: bands pass, N6 0 fails, n 0 fails on 24 mechanisms, kinase_complex not run"

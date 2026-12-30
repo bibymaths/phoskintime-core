@@ -1,6 +1,6 @@
 {
  "note": "harness defect (amount species rejected), superseded: the gate script refused nuclear_transport's compartment of size 0.25",
- "fix_commit": "f299f0d",
+ "fix_commit": "dd7a7be",
  "superseded_by": "gates/results/b1_model.json",
  "command": "python -I gates/b1_model.py --g1 <runs/g1_12_def> --bin <pktcore-run> --parts e_sbml n",
  "core_binary_sha256": "e6c0d92bbf4d795fb64f47f9e57b73ebce849b18932f3abe2e8013587cab0fd2",

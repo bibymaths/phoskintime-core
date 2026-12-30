@@ -5,7 +5,7 @@
  "points": {
   "theta_start": {
    "status": "pass",
-   "command": "runs/pktcore-ad033e2 jaccheck runs/problems/tgfb_net_small_tf.problem.json --rtol 1e-10 --atol 1e-10 --fd-rtol 1e-13 --fd-atol 1e-16",
+   "command": "runs/pktcore-f2da51e jaccheck runs/problems/tgfb_net_small_tf.problem.json --rtol 1e-10 --atol 1e-10 --fd-rtol 1e-13 --fd-atol 1e-16",
    "rule": "ACCEPTANCE.md G2 + owner decision 2026-12-23 (FD noise floor <= 1e-6 allowed)",
    "worst_rel": 4.413733837615444e-07,
    "columns_pass": 59,
@@ -644,7 +644,7 @@
   },
   "sbmlsim_18 (reference best)": {
    "status": "pass",
-   "command": "runs/pktcore-ad033e2 jaccheck runs/problems/tgfb_net_small_tf.problem.json --sbmlsim-run <baselines>/tgfb_net_small_tf-v0.7.4/optimization/sbmlsim_runs/PetabExperiment_run_18.json --rtol 1e-10 --atol 1e-10 --fd-rtol 1e-13 --fd-atol 1e-16",
+   "command": "runs/pktcore-f2da51e jaccheck runs/problems/tgfb_net_small_tf.problem.json --sbmlsim-run <baselines>/tgfb_net_small_tf-v0.7.4/optimization/sbmlsim_runs/PetabExperiment_run_18.json --rtol 1e-10 --atol 1e-10 --fd-rtol 1e-13 --fd-atol 1e-16",
    "rule": "ACCEPTANCE.md G2 + owner decision 2026-12-23 (FD noise floor <= 1e-6 allowed)",
    "worst_rel": 1.05811737583502e-07,
    "columns_pass": 59,
@@ -1249,6 +1249,6 @@
    ]
   }
  },
- "commit": "ad033e2",
+ "commit": "f2da51e",
  "status": "pass"
 }

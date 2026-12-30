@@ -15,14 +15,14 @@
   "min_rounds": 5,
   "scoring": "PhosKinTime Problem.terms at rtol = atol = 1e-10"
  },
- "command": "<local> gates/g4_score.py --work runs/g4/tgfb_net_small_tf_599774a --run-copy runs/g4/tgfb_net_small_tf_599774a/ref_run --rounds 5 --cpu 40 --name tgfb_net_small_tf --out runs/g4/tgfb_net_small_tf_599774a/g4.json",
+ "command": "<local> gates/g4_score.py --work runs/g4/tgfb_net_small_tf_dc0df08 --run-copy runs/g4/tgfb_net_small_tf_dc0df08/ref_run --rounds 5 --cpu 40 --name tgfb_net_small_tf --out runs/g4/tgfb_net_small_tf_dc0df08/g4.json",
  "cpu_pinned": "40",
  "reference": {
   "phoskintime": "0.7.4",
   "p2_check": "passed"
  },
  "commit": [
-  "599774a",
+  "dc0df08",
   "clean",
   "1db3a8e5459a7c1120690bad61959deb1df4e6fb31804fdb26d76c31a8cbad69"
  ],
@@ -1373,7 +1373,7 @@
  "earlier": [
   {
    "commit": [
-    "e92e3ad",
+    "5236943",
     "clean",
     "dc799ed27eef47e33a90d05e92c4a0e0719c9d52177b56f94d69a307a898f764"
    ],
@@ -1386,7 +1386,7 @@
   },
   {
    "commit": [
-    "40f2adf",
+    "6ac53bd",
     "clean",
     "993e3b6d1264af5144d1b99131bee4c64ee5d6552e170f46f0ae1a331dad1bc3"
    ],
@@ -1398,7 +1398,7 @@
   },
   {
    "commit": [
-    "fb9dc14",
+    "3a3bb84",
     "clean",
     "c703456c64d36370de15fe359a5d6e1def6cc55a70568c1d2754117b7703c663"
    ],
@@ -1410,7 +1410,7 @@
   },
   {
    "commit": [
-    "fbc0658",
+    "88112cc",
     "clean",
     "749b28c131ac2965e71a2bc43ba5fd2ee4080fccb8399ab15554e3cdeec6393d"
    ],
@@ -1422,7 +1422,7 @@
   },
   {
    "commit": [
-    "44311de",
+    "b1ed5df",
     "clean",
     "2e701fa5c3ac879a64b127431414590fa45800d22ddbcffc668db8acb39b24b2"
    ],

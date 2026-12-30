@@ -6,7 +6,7 @@
   59x59 R of the G4 fit: 6864 of 7021 values), and pkt-trf's portable kernels had no FMA. Now `pkt-linalg`'s one-sided
   Jacobi in `range_of` and pkt-trf's dense factorisation, and `mul_add` in the portable kernels.
 - B9 pass, E1-E7 and N (`gates/results/b9_browser.json`); G1 default start pass 25/25
-  (`gates/results/g1_random_fixed_linalg.json`), both on `6411d04`.
+  (`gates/results/g1_random_fixed_linalg.json`), both on `7445a2c`.
 - G4 fit (`tgfb_net_small_tf`, 1 thread, medians of interleaved runs): default 11.44 -> 11.55 s (+1.0%, 7 runs);
   non-default `--ptrf-structure dense` 12.25 -> 13.75 s (+12%, 5 runs).
 - SciPy comparison 'underdetermined' is now decided by rounding, compared at 16 ulp in x (owner 2026-12-28).
@@ -15,8 +15,8 @@
 ## 2026-12-28 evening: gate results on develop
 
 Results re-read from `gates/results/` for the rows in GATES.md (verdicts are each file's own status field; rows with no
-status field are `not run` as a whole, see below). Develop tip `57e5431`; libm binaries `04c193c` (G1 default start),
-`b0b99d1` (G1 steady, G2, G5), `ad033e2` (G2 commit), `355ed8d` (A2).
+status field are `not run` as a whole, see below). Develop tip `e7c7ce1`; libm binaries `27e2406` (G1 default start),
+`b0b99d1` (G1 steady, G2, G5), `f2da51e` (G2 commit), `196ac9d` (A2).
 
 - **G1 default start, shared default**: pass, 25 of 25 mechanisms (`gates/results/g1_random_libm_shared.json`).
 - **G1 steady floor** (marvin's run): pass, 25 of 25 (`gates/results/g1_random_steady_floor_libm_g5run.json`). The arthur
@@ -40,7 +40,7 @@ status field are `not run` as a whole, see below). Develop tip `57e5431`; libm b
 ## 2026-12-28: owner decisions 1, 3, 4 implemented
 
 - Default step control is shared again; `per_lane` stays an option (tests and gates that need a set's own bits pass
-  it). G1 default start rerun on the libm binary `04c193c`: **pass** 25/25 (`gates/results/g1_random_libm_shared.json`).
+  it). G1 default start rerun on the libm binary `27e2406`: **pass** 25/25 (`gates/results/g1_random_libm_shared.json`).
 - The Laplace covariance is symmetrised in the core; `scales="sbmlsim"` uses the platform's math for sbmlsim's box.
 - Tests: root workspace 646 passed, 0 failed; pkt-py 9 passed; Python 246 passed. Not run: `web/test/smoke.mjs`
   (runtime.js now chunks by sample list only with per-sample changes under shared control).
@@ -57,56 +57,56 @@ status field are `not run` as a whole, see below). Develop tip `57e5431`; libm b
 
 ## 2026-12-28 (later): gate results on develop
 
-- **Merges since `466f50f`** (develop `cb32d23`): B3 batched scan (`586b375`); B4 code (`83d74e5`, gate not run);
-  X3 converters (`58b73c0`, rerun `1227bbf`); SBML levels gaps (`38bb187`); renameSIds fix (`075e8f9`, with the
-  rerun in `95e3f2a`); upstream SBML corrections checked against libSBML 5.22 (`20ec4ba`); R-PB rerun (`3a2b9cc`).
+- **Merges since `4b3784c`** (develop `f91bcd5`): B3 batched scan (`333e8b3`); B4 code (`4f6c161`, gate not run);
+  X3 converters (`d970b71`, rerun `d449881`); SBML levels gaps (`698f473`); renameSIds fix (`594cf4d`, with the
+  rerun in `a6ce60b`); upstream SBML corrections checked against libSBML 5.22 (`a56c9ed`); R-PB rerun (`92e5491`).
 - **Gate rows** (GATES.md, each with its result file): B3 e, g5 and cancel pass; B3 n fail (one sample, stacked).
   B4 not run (no result file on develop). X3 converters not run as a whole (unclassified differences; fbc to cobra
   stacked). SBML writer at all levels fail (79 model-target pairs refused for unit errors, stacked); X1 pass on the
   rerun with the validating writer. SBML reader L1 not run as a whole (13 libSBML test cases whose reference run
   failed), L2 and L3 pass on the files read; the reader N comparison uses libroadrunner (question stacked). R-PB:
   10 verified, 1 differs (Borghans, owner: stays), 26 not tested of 37.
-- **Test totals on develop**: 631 passed, 0 failed (root workspace, run on `38bb187`; develop has moved since).
+- **Test totals on develop**: 631 passed, 0 failed (root workspace, run on `698f473`; develop has moved since).
 - **Build speed (sccache)**: warm rebuild after wiping the target 578 s vs 730 s cold; all 118 compiles hit the
   cache. The `test-fast` profile is bit-identical but not faster; not adopted.
 - **Open decisions**: 7 stacked for the owner and 1 provisional, all in DECISIONS_PENDING.md (B4 design-row rule,
   writer unit-error refusals, fbc to cobra departures, B3 n reference tolerance, reader N engine, G1 default start
   on per-lane step control, B8 tolerances and behaviour; provisional: `hypot` through libm).
 
-## 2026-12-28 merges on develop (develop `6c35804`)
+## 2026-12-28 merges on develop (develop `d3ed9e1`)
 
-- Checks: develop `904d8b2` passed 325 Rust and 167 Python tests. CI workflow disabled by the owner until release.
-- **Part 3 rewrite** (`6929546`): core/domain boundary (owner); domain crates depend on the core, never the reverse.
-- **SBML every level and version** (`0f7f013`): readers L1v1-2 and L2v1-5 (L2 3769/3769, L1v2 226/226 at G1's rule;
+- Checks: develop `f772cb6` passed 325 Rust and 167 Python tests. CI workflow disabled by the owner until release.
+- **Part 3 rewrite** (`14d8908`): core/domain boundary (owner); domain crates depend on the core, never the reverse.
+- **SBML every level and version** (`13ec72d`): readers L1v1-2 and L2v1-5 (L2 3769/3769, L1v2 226/226 at G1's rule;
   L3 hashes unchanged); writer to all 9 targets (820 models, 0 libSBML errors, 0 N failures; L3v2 default
   byte-identical); Infinity/NaN in problem documents; depth limits.
   - Gaps (GATES.md): L3 per-file N not run; L1v1 N not run; cross-version comparison only against L3; L2 0-D
     compartment refused with the wrong name.
-- **Priors, one method** (`5df3020`): PEtab spec as petab 0.11; values 569/569; gradients 439 of 456 pass, 17 not
+- **Priors, one method** (`511c67b`): PEtab spec as petab 0.11; values 569/569; gradients 439 of 456 pass, 17 not
   tested. PhosKinTime fixtures bit-identical except nll by Σ ln Z. G2 goldens script updated with a self-check (G2 not
   rerun).
-- **wasm simd128 at 4 and 8 lanes** (`b0712c3`): behind the off-by-default `simd128-wide` feature; bits equal to
+- **wasm simd128 at 4 and 8 lanes** (`eb4c6cf`): behind the off-by-default `simd128-wide` feature; bits equal to
   portable; A2 parity pass at 4 and 8 lanes; 1.79 % faster at 4 lanes, below the 2 % rule, so not default.
-- **B1 `Model` and `simulate_batch`** (`1c0dfa8`): compile, simulate with y0, rhs/values/Jacobian; batch per lane
+- **B1 `Model` and `simulate_batch`** (`cc5620d`): compile, simulate with y0, rhs/values/Jacobian; batch per lane
   bit for bit with one-lane runs. Gate pass on all four parts.
-- **B7 Laplace, log density, batched density** (`b3f5f7a`): `Problem.laplace(noise=exact|mean)`,
+- **B7 Laplace, log density, batched density** (`4918ded`): `Problem.laplace(noise=exact|mean)`,
   `Problem.log_density` (lanes, threads; bit-equal to evaluate), LogDensity for zeus. Gates E, N and S pass on the
   branch; N against the independent implementation under the 2026-12-28 correlation-scale rule; the sbmlsim
   comparison stays fail with its cause. B7 N to be rerun on develop.
-- **Bifurcation design** (`b6434db`): `docs/BIFURCATION_DESIGN.md`; the same day the owner chose bifurcata-rs (MIT,
+- **Bifurcation design** (`c02abaf`): `docs/BIFURCATION_DESIGN.md`; the same day the owner chose bifurcata-rs (MIT,
   derived code) as the one core crate.
-- **`pkt-bif`** (`47a8d7f`): bifurcata-rs adapted to the core (exact tape derivatives, conserved totals, events and
+- **`pkt-bif`** (`78f7da6`): bifurcata-rs adapted to the core (exact tape derivatives, conserved totals, events and
   hybrid cycles, JSON API, Python and CLI). Analytic gate pass 37/37. BifurcationKit gate fail: 9 pass, cat_fold
   point counts differ, cat_hopf not run (BifurcationKit stops). Owner: recorded as fail, no further reference tuning.
-- **X3 validator** (`7dcb597`): 16000 documents agree with libSBML 5.22 (Test Suite 9306, libSBML validator tests
+- **X3 validator** (`e891683`): 16000 documents agree with libSBML 5.22 (Test Suite 9306, libSBML validator tests
   6358, PEtab 40, fixtures 296); 1 fail (the recorded 10601 reproducer); 337 not run (packages, 2 libSBML crashes).
   XML entities expanded as expat does under its limit (owner), bounded at 13 MB; about 7x faster than libSBML.
-- **R-PB rerun** (`1de5513`): AMICI gradients, libroadrunner-defect routing, priors judged; 8 verified, 3 differ,
+- **R-PB rerun** (`d2de0c3`): AMICI gradients, libroadrunner-defect routing, priors judged; 8 verified, 3 differ,
   26 not tested of 37. The three differing problems are listed in the result file. Gate recorded as fail (GATES.md).
-- **R1 report** (`3cf7b80`, `08a8774`, `3332ab8`): `phoskintime_core.report` with LaTeX and Typst renderers in
+- **R1 report** (`3dee968`, `e382dcf`, `5e0c883`): `phoskintime_core.report` with LaTeX and Typst renderers in
   `pkt-report`; no bundled Typst compiler (an external Typst at run time, owner); a render that raises resets the
   renderer. Gate pass on all six checks under the owner's 2026-12-28 rules; first-rule results kept as fail.
-- **rest_settle** (`904d8b2`, `3c43bad`): `newton` the one method, with a Jacobian-free Krylov step (owner);
+- **rest_settle** (`f772cb6`, `e0c4d37`): `newton` the one method, with a Jacobian-free Krylov step (owner);
   `fixed_point` and `anderson` removed. Reference rule 296/296 within bound, 0 farther; timing grid faster than
   `fixed_point` in every row (median of 5). No G1 rerun on the new method is recorded yet.
 - **Owner decisions recorded in ACCEPTANCE.md (2026-12-28)**: X3 known libSBML upstream differences pass only when
@@ -135,7 +135,7 @@ status field are `not run` as a whole, see below). Develop tip `57e5431`; libm b
   simulation condition become model constants set by the conditions; other forms refused by name.
 - Gate scripts: the probe reports `sigma`, `scale_cost`, `n_scale_rows`; `g2_goldens.py` takes σ of a noise formula
   from the core and computes `breakdown.noise_prior` from the core's prior rows.
-- Measured (`runs/g2n/`, commit `0d09e1a`): G2 order **pass** 48/48 (was 43 + 5 refused); G2 goldens 77 pass, 2
+- Measured (`runs/g2n/`, commit `689c4f8`): G2 order **pass** 48/48 (was 43 + 5 refused); G2 goldens 77 pass, 2
   fail (the known sequential `rhs.json` Jacobian entry, 5.9e-6), 0 refused, 36 outside scope (was 72 / 2 / 5).
   The 4 likelihood-estimated goldens worst 1.0e-9, `two_conditions` 2.3e-10. `pktcore jaccheck` on two of the
   estimated golden problems (254 rows: 115 data, 115 scale, 24 prior): pass, worst 6.8e-7.
@@ -151,7 +151,7 @@ calls store what they need and clear it) and leaves unstored the private tempora
 (`Tape::with_private` / `Builder::finish_private`: the jvp builders' temporaries, checked written once and read
 only after; `jit_compile` drops any another tape touches). Same operations, order and operand bits; only memory
 traffic changes. G4 tf fit, `--threads 1`, CPU 13, forced-alignment binaries, 5 interleaved runs:
-develop 6541e03 median 13.471 s -> 12.547 s (**-6.9%**); second session 13.434 -> 12.574 (-6.4%, with a Copy
+develop 77ce08f median 13.471 s -> 12.547 s (**-6.9%**); second session 13.434 -> 12.574 (-6.4%, with a Copy
 tweak since reverted: no separate gain); cache alone, no private temporaries: 13.057 (-2.8%). Bits: `starts[i].x`,
 `cost`, `jacobian_evals`, `residual_evals` identical on tf, k1s10, k1, k1_combinatorial (`--threads 4`) and on
 every timed tf run. Tests: `cargo test --release -p pkt-kernels -p pkt-sim` (with and without the jit
@@ -162,7 +162,7 @@ mutations (the fifth, no operand pre-pin, is equivalent since evictions store wh
 
 k1s10 fit, starts 0 and 13, one thread, pinned, same bits throughout (run baselines and fit identical apart from
 timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (faer's thin SVD in basin's TRF) -> 4.39
-(stage sums in registers, stiffly accurate S) -> **2.71 (shared lanes, `8538347`) -> 2.25 (8 lanes, `f1faecb`)**.
+(stage sums in registers, stiffly accurate S) -> **2.71 (shared lanes, `563d413`) -> 2.25 (8 lanes, `c54698c`)**.
 - Shared lanes: constants whose sensitivity directions never meet (disjoint register-level supports:
   `Compiled::direction_supports`, the closure through every tangent tape, block solves, events and the initial /
   rest tapes) share one SIMD lane; each output goes to the constant whose support holds it. 7 colours for 61
@@ -172,7 +172,7 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
   non-finite derivative (0 * inf) breaks the exact-zero argument, so a shared lane with one runs again with a lane
   per constant (`tests/shared_lanes.rs` fails without it).
 - `Problem::jacobian_width`: 8 lanes when the colours fit (k1s10: 5.5 vs 7.0 ms per Jacobian), else 16 (k1: equal).
-- Own trust-region solver `crates/pkt-trf` (owner request 2026-12-25; `741c388`, `e5966d1`, `357025d`, review fixes
+- Own trust-region solver `crates/pkt-trf` (owner request 2026-12-25; `ff92bf6`, `12e10c9`, `ed7018a`, review fixes
   after): SciPy 1.18.1's `least_squares(method="trf", tr_solver="exact")` ported decision by decision (bounded and
   unbounded), its linear algebra a staircase Householder QR of the augmented Jacobian applied to f on the fly (no Q,
   no U), then faer's SVD of the n x n R; AVX2 + FMA kernels behind runtime detection, portable for wasm32. Against
@@ -184,10 +184,10 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
   default since the owner decision of 2026-12-25 (basin's TRF and the others by `--optimizer`). G3 with it (2026-12-25, `gates/results/g3_fit_ptrf.json`) passes 7 of the 8 data sets and fails
   k1_combinatorial on the rate by one start (6/20 vs 7/20: start 13 ends at the second optimum, basin's TRF at the
   best); the owner accepts that for the default. The same G3 with basin's TRF on
-  that binary (`2b8f06d`): all 160 fits bit-identical to `ba03b67`'s (before shared lanes), all pass. Phase 2: a
+  that binary (`715e416`): all 160 fits bit-identical to `868a72c`'s (before shared lanes), all pass. Phase 2: a
   block-angular QR on the Jacobian's exact zeros (per-protein factorisations, one per lane) and the secular
   equation from structured factorisations instead of the SVD of R.
-- pkt-trf phase 2 (on develop `df51694..198640d`, review fixes `d80ba72`; `Options::structure` Auto (default) / Dense /
+- pkt-trf phase 2 (on develop `54ff4da..466dfc9`, review fixes `caee391`; `Options::structure` Auto (default) / Dense /
   Forced; pkt-fit `FitOptions::ptrf_structure`, `pktcore fit --ptrf-structure`): a block-angular `J_aug` (blocks
   and global columns from the exact zeros of J, global columns chosen by a flop estimate, cached per sparsity
   pattern) is factored by a Householder QR per block and of the global rows, a one-sided Jacobi SVD per block
@@ -202,11 +202,11 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
   k1s10 fit (`--optimizer ptrf`, starts 0, 13, 3 runs each, a loaded machine): auto 1.740-1.767 s vs dense
   2.087-2.099 s, all factorisations structured; start 0 the same 132 iterations, cost within 2.9e-15; start 13
   106 vs 118 iterations (rounding-level trajectory differences: dense with portable kernels takes 107), cost
-  within 1.7e-14. Dense gives the same bits as `6c9ca11` on this fit (x, cost, counts) and the same dense factor
+  within 1.7e-14. Dense gives the same bits as `98e37b8` on this fit (x, cost, counts) and the same dense factor
   time (k1s10 1.06 ms, k1 6.73 ms); its fit wall time is 3% higher (median of 5 interleaved runs 2.094 vs 2.033 s;
   auto 1.746 s) with instructions +0.06% (callgrind, 30 evaluations): not explained, the factorisation is not it.
   k1: no sbmlsim runs folder under `runs/g2`, not run.
-- G2 order and goldens (`18c9316..da50278`, merge `090a389`; review: refused is not a pass, no false-pass paths):
+- G2 order and goldens (`b20b00f..5799460`, merge `9d8c421`; review: refused is not a pass, no false-pass paths):
   order **fail** (43 pass, 5 refused), goldens **fail** (69 pass, 5 fail, 5 refused, 36 outside scope); details in
   GATES.md. To pass: the core loads noise that depends on estimated parameters and placeholder noise / observable
   parameters; the 5 golden fails need an owner decision on the reference side (regenerated goldens or PhosKinTime's
@@ -220,67 +220,67 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
   638 random tapes at 8 and 16 lanes, 1,042,296 register values (344,379 NaN) bit for bit; all 20 k1s10 starts
   identical with trf, ptrf and `PKTCORE_JIT=0`. Callgrind start 0 (ptrf): 3,729.9M -> 3,342.4M Ir (-10.4%);
   pinned starts 0,13 median of 5: 1.355 -> 1.281 s (-5.4%). Code: k1s10 578 KB in 2.0 ms, k1 1.2 MB in 4.1 ms
-  (`examples/jit_stats.rs`). Before it (`e746c78`): one register check per broadcast / JIT call, 3,858.0M ->
+  (`examples/jit_stats.rs`). Before it (`b119a62`): one register check per broadcast / JIT call, 3,858.0M ->
   3,729.9M (-3.3%; `Iterator::max` did not vectorise and first made it worse, +0.6%).
 - After the wide code (2026-12-25), same bits on every step (20 k1s10 starts with trf and ptrf, 8 k1 saturation
   starts), callgrind start 0 (ptrf) and pinned starts 0,13 (median of 5):
-  - `3eb237c` Newton start and sweep stage sums: the predictor's nonzero terms (stage, g p) once per stage, the
+  - `7872cda` Newton start and sweep stage sums: the predictor's nonzero terms (stage, g p) once per stage, the
     Newton residual / update loops zipped (no index checks), the sensitivity stage sums per state with the sum in
     registers. 3,342.4M -> 3,170.0M; 1.282 -> 1.240 s.
-  - `370bbb6` native one-lane Cranelift code for the comparisons, And/Or/Xor/Not, Select, Min, Max, Abs, Sign
+  - `316e12c` native one-lane Cranelift code for the comparisons, And/Or/Xor/Not, Select, Min, Max, Abs, Sign
     (fcmp + select, `apply`'s results; the shims also reset the register forwarding). 3,170.0M -> 3,116.9M; 1.244
     -> 1.223 s. With the tests the wide-code review asked for (it found the code sound and bit-identical):
     several wide tapes in one module run from threads, specials at 8 lanes, every op aliased, the switches after
     compiling (`tests/jit_switch.rs`).
-  - `921cd02` one-lane LU solve inlined for blocks of 1 and 2 states (the fit models' sizes: k1s10 10 + 10, k1
+  - `972b819` one-lane LU solve inlined for blocks of 1 and 2 states (the fit models' sizes: k1s10 10 + 10, k1
     21 + 18 + three of 3-4), the pivot checked on the float. 3,116.9M -> 3,034.4M; 1.223 -> 1.182 s.
-  - `f34dcb1` one-lane LU factor and the broadcast solve (`lu_solve_bcast`) inlined for 1 and 2 states.
+  - `aa2b92a` one-lane LU factor and the broadcast solve (`lu_solve_bcast`) inlined for 1 and 2 states.
     3,034.4M -> 2,955.9M; 1.190 -> 1.179 s.
-  - `861258e` an implicit stage's Newton per block (`stage_block::<W, N>`) with the size a constant for dense blocks
+  - `212ab2f` an implicit stage's Newton per block (`stage_block::<W, N>`) with the size a constant for dense blocks
     of 1 and 2 states. 2,955.9M -> 2,832.0M; 1.176 -> 1.156 s.
-  - `a87690f` ShiftLu's dense factor / broadcast solve inline (sparse paths out of line). 2,832.0M -> 2,784.4M;
+  - `f41bc4f` ShiftLu's dense factor / broadcast solve inline (sparse paths out of line). 2,832.0M -> 2,784.4M;
     1.148 -> 1.140 s (loaded machine).
-  - `5e0ceb9` eval_at as one concatenated tape (time tape, every block's value and post tapes; 41 calls -> 1).
+  - `bec6d17` eval_at as one concatenated tape (time tape, every block's value and post tapes; 41 calls -> 1).
     2,784.4M -> 2,753.4M; 1.134 -> 1.120 s.
   Since the wide code: 3,342.4M -> 2,753.4M (-17.6%); since before it 3,729.9M (-26.2%); wall 1.355 -> 1.120 s.
-  - `e876520` runs reuse finished runs' work buffers (Compiled's pool, `take_work`); safe because nothing reads a
+  - `17e5216` runs reuse finished runs' work buffers (Compiled's pool, `take_work`); safe because nothing reads a
     buffer entry before writing it (NaN-filled buffers: all tests and fits identical; `tests/work_poison.rs`).
     2,753.2M -> 2,689.4M Ir (-2.3%); wall not measured on an idle machine (load 43-49).
-  - `c40ec89` output tangents and the lane Jacobian in flat buffers (`FlatJacobian`, `jacobian_flat_from`; the
+  - `2e9e05c` output tangents and the lane Jacobian in flat buffers (`FlatJacobian`, `jacobian_flat_from`; the
     nested results kept as conversions): ~850 allocations per Jacobian gone, the colour gather a plain loop.
     2,689.4M -> 2,577.3M Ir (-4.2%); max RSS 12.7 -> 11.8 MB; pinned 1.111 -> 1.074 s (load 14).
-  - `50f5a38` the small LU solves skip the last row's pivot (always that row), `jit::enabled` takes the "on"
+  - `a5e6e0c` the small LU solves skip the last row's pivot (always that row), `jit::enabled` takes the "on"
     state with one comparison, `lanes::run_unchecked` with one register-file check per Newton block
     (`stage_block`). 2,577.3M -> 2,524.6M Ir (-2.0%); 68 starts identical (ptrf, trf, JIT=0, k1 saturation);
     pinned fastest 1.075 -> 1.062 s (load 12-15). Harness review (high): no important findings.
   - The G5 merge's `PKTCORE_PORTABLE` check put two loads in `has_avx2` (not inlined): 2,524.6M -> 2,535.7M Ir
     on merged develop (measured in its own target dir: a target dir shared with a worktree gives the worktree's
-    binary). `fa19542` Work.k flat (stage l, state i at l * n_states + i): 2,535.7M -> 2,502.7M; `308eb88`
+    binary). `20522f5` Work.k flat (stage l, state i at l * n_states + i): 2,535.7M -> 2,502.7M; `ed860db`
     has_avx2 one load of a cached answer, inlined: -> 2,481.8M (-2.1% for both). 88 starts identical (ptrf, trf,
     JIT=0, PORTABLE=1, k1 saturation). Harness review (high): one important finding, fixed in the next commit
     (another thread's first query could cache an answer of the old switch just after a `force_portable`; now
     the cache is written only over 0 or by `force_portable` itself; 2,481.6M Ir, bits unchanged).
-  - `c064e0e` no zero fill of buffers written in full (the lane Jacobian's `d`, the residual Jacobian's
-    measurement rows): 2,481.6M -> 2,446.2M Ir (memset 56.4M -> 12.0M). `2d83b0a` the sweep's J x dr update as
-    one array per entry (8 scalar multiply-adds -> 2 + 2 AVX2): -> 2,397.1M. `204e63e` the per-stage copy checks
+  - `8f29898` no zero fill of buffers written in full (the lane Jacobian's `d`, the residual Jacobian's
+    measurement rows): 2,481.6M -> 2,446.2M Ir (memset 56.4M -> 12.0M). `7eadac5` the sweep's J x dr update as
+    one array per entry (8 scalar multiply-adds -> 2 + 2 AVX2): -> 2,397.1M. `a511865` the per-stage copy checks
     its register list once per sweep: -> 2,388.2M. Harness review (high) of the three: one important finding (the
-    bound in usize could wrap to 0 for register u32::MAX on wasm32), fixed in `c543e2a` (u64; test
+    bound in usize could wrap to 0 for register u32::MAX on wasm32), fixed in `663ddb7` (u64; test
     `broadcast_regs.rs`). 88 starts identical after each.
   - The per-stage register copy of the broadcast sweep (`tangent_reads_stage`) copied 675 registers at k1s10, 604
     of them temporaries the stage's tangent tapes write before reading. Read-only analysis by subagents (Newton
     loop, sweep, allocations, the copy) found it; the copy now leaves those out (394 registers; written as 71 in
-    `d60deb0` and here, a miscount, corrected 2026-12-26: 71 was the analysis's count, the code kept 323 more, see
+    `48fe07e` and here, a miscount, corrected 2026-12-26: 71 was the analysis's count, the code kept 323 more, see
     the entry below), the poison hook
     makes them NaN per stage and `stage_tangents.rs` (now also at W = 8) fails when a needed register is dropped
     (checked by two mutations: copy nothing; drop every 7th). 2,388.2M -> 2,314.1M Ir (-3.1%); pinned 1.036 ->
     0.983 s (fastest of 5, load ~5-6). 88 starts identical.
-  - From the same analysis, one commit each, 88 starts identical after each (k1s10 start 0, Ir): `5883689` pins
+  - From the same analysis, one commit each, 88 starts identical after each (k1s10 start 0, Ir): `04c42ae` pins
     every method's bits first (golden_bits: 23 methods, 1 and 4 lanes, adaptive and constant steps;
-    mutation-checked); `5f39792` the one-lane Runge-Kutta stage sums with the stages outside the states
-    (vectorises over states): 2,314.1M -> 2,197.9M (-5.0%); `320d26b` the error sums the same way (Work.ee):
-    -> 2,182.2M; `48db21c` ShiftLu factor / broadcast solve always inline into the AVX2 sweep (no FMA added):
-    -> 2,158.4M; `8c8a596` the stage derivative and stage_save over zipped slices: -> 2,131.2M; `44eaebd` the
-    sweep's dk row and new-S flag per stage: -> 2,116.1M; `8adaa53` pkt-trf's structure scan tests zero chunks
+    mutation-checked); `4e336bb` the one-lane Runge-Kutta stage sums with the stages outside the states
+    (vectorises over states): 2,314.1M -> 2,197.9M (-5.0%); `02e93fc` the error sums the same way (Work.ee):
+    -> 2,182.2M; `36c99fd` ShiftLu factor / broadcast solve always inline into the AVX2 sweep (no FMA added):
+    -> 2,158.4M; `08e2d32` the stage derivative and stage_save over zipped slices: -> 2,131.2M; `b5a4ff6` the
+    sweep's dk row and new-S flag per stage: -> 2,116.1M; `04994f3` pkt-trf's structure scan tests zero chunks
     first, all_finite vectorises (tests detect_nonfinite.rs, all_finite unit test): -> 2,091.6M; the lane
     colourings and not-own lists kept per model (LanePlans, the last 8 keys; test lane_plans.rs, mutation-checked):
     -> 2,035.4M. Together 2,388.2M -> 2,035.4M (-14.8%); pinned 1.036 -> 0.924 s (fastest of 5, load 3-6, not
@@ -291,7 +291,7 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
     the sweep's tangent and Jacobian tapes with their run decision taken once per sweep (a `lanes::Runner` per
     block, the register file checked once): -0.8% Ir but +1.8% pinned wall time (9 runs each, every one slower; +1.3% between builds with
     forced code alignment, 7 runs each, so not a layout effect).
-  - `a2d1aa7` pins the implicit stages' Newton paths first (newton_paths.rs: 4 invented models x 7 methods x 5
+  - `2088629` pins the implicit stages' Newton paths first (newton_paths.rs: 4 invented models x 7 methods x 5
     option sets at 1 and 4 lanes; every path of the 1- and 2-state blocks taken, counted with temporary counters:
     convergence by tolerance and by contraction rate, new factors after slow convergence, fresh factors too slow,
     a non-finite lane on old and on fresh factors, the exact linear solve, the step-size reset; mutation-checked).
@@ -329,18 +329,18 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
     data misses are 4-7% higher, in the JIT tapes and the sweep (+3.1M and +2.0M): the same code and loads on
     buffers placed differently. Candidate: fix the offsets of the sweep's hot buffers (register file, tangent
     registers, stage tangents) against each other instead of leaving them to the allocator.
-  - `99ebbb2` (G5 failed-solve finding): a start whose final point cannot be evaluated, or has a non-finite cost,
+  - `9982a07` (G5 failed-solve finding): a start whose final point cannot be evaluated, or has a non-finite cost,
     is `failed` whatever the optimizer reported (BLM called such a start converged). Test failed_start.rs (all
     five optimizers); no fit changes (88 starts identical, the same statuses). G5 stays fail.
-  - Review of 3eb237c..a87690f (2026-12-25): no high or medium finding; bits and every new unsafe precondition
-    verified. Its low points done in `8c9fc30` (N bound of the small LU, JIT doc and dead shims, `lanes::runs_code`
-    tested by `jit_switch`, MAX_PRED pinned, factor_dense assert; Ir unchanged) and `ff89323` (golden bit hashes,
-    12 cases, equal at 3ed1f0c and now; mutation-checked: the broadcast solve's and the small factors' last bits
+  - Review of 7872cda..f41bc4f (2026-12-25): no high or medium finding; bits and every new unsafe precondition
+    verified. Its low points done in `cd3cd26` (N bound of the small LU, JIT doc and dead shims, `lanes::runs_code`
+    tested by `jit_switch`, MAX_PRED pinned, factor_dense assert; Ir unchanged) and `03ab33a` (golden bit hashes,
+    12 cases, equal at 945dd55 and now; mutation-checked: the broadcast solve's and the small factors' last bits
     are seen, the Newton corrections' last bits round away). A review of the six
   commits is running. Left: `Work<8>` per Jacobian zeroes its buffers (~1.5%); the sweep's jac x dr loop
   (51M), its per-stage register broadcast (55M); `run`'s per-call checks (~65M over ~9M tape calls);
   `eval_at::<1>` (104M) and `seed_tan_stage::<8>` (63M) per stage.
-- Cranelift JIT of the one-lane tapes (issue #10; `4854835..056dd65`, merge `cc8a0f4`, follow-ups `9edce2a`): cargo
+- Cranelift JIT of the one-lane tapes (issue #10; `d9b8bca..8bfec60`, merge `04dfce4`, follow-ups `036a0e3`): cargo
   feature `jit` (pkt-kernels, forwarded by pkt-sim, phoskintime-core, pkt-cli; x86-64; default for pkt-cli's binaries,
   owner 2026-12-25, the library crates opt in; outputs record `"jit"`),
   `PKTCORE_JIT=0` / `jit::set_enabled(false)` switch it off. A `Tape` carries its native code; every one-lane
@@ -353,39 +353,39 @@ timings): 6.04 s -> 5.59 (Jacobian from the residual's forward run) -> 4.60 (fae
   pre-equilibrations, per-lane sensitivities, adjoints), a review's 150,000 aliasing tapes with NaN payloads; the
   k1s10 fit's 20 starts identical with trf and ptrf. Callgrind k1s10 start 0 (ptrf): 4,443.6M -> 3,858.0M
   (-13.2%, compile included); pinned starts 0,13 median of 5: 1.645 -> 1.405 s (-14.6%). Compile adds 11 ms to a
-  k1s10 load (67 tapes, 48 KB of code), 23 ms to k1 (133 tapes). Review fixes in `9edce2a` (see the commit), and
+  k1s10 load (67 tapes, 48 KB of code), 23 ms to k1 (133 tapes). Review fixes in `036a0e3` (see the commit), and
   the interpreter's safe entry points now check the register file (they read out of bounds on a malformed tape
   before; no caller did). Not done: the 8-lane tapes (Cranelift has 128-bit vectors only), Min/Max/Select natively
   (`s_max` alone is 1.2% of instructions through its shim).
-- pkt-trf coverage (`ef93c98`, `4b8a765`): tests for blocks of every size up to `MAX_BLOCK` (64) and above, AVX2
+- pkt-trf coverage (`44a39d3`, `9c0c720`): tests for blocks of every size up to `MAX_BLOCK` (64) and above, AVX2
   batch boundaries, and a fuzz of the fallbacks (900 degenerate runs equal to dense bit for bit, 4964 fallen-back
   factorisations; non-finite Jacobians; near-duplicate columns; structure lost mid-run); 38 tests pass. Bug found
   and fixed: the dense path's faer SVD of R does not rescale, so Jacobians with entries above about 1e154 failed
   (`NoConvergence`) and near 1e-200 gave wrong singular values; R is now scaled by a power of two when its largest
   entry is outside 2^-400..2^400 (unchanged inside: all 20 k1s10 starts identical, structure auto and dense).
-- Sensitivities, same bits (`18f1ad6`): the tape at one lane on plain f64 (`eval1`), the one-lane LU on plain f64
+- Sensitivities, same bits (`b4c3e23`): the tape at one lane on plain f64 (`eval1`), the one-lane LU on plain f64
   (`lu_factor1` / `lu_solve1`, bit for bit `lu_factor_lanes::<1>` on 400 matrices), the broadcast sensitivities
   copying per stage only the primal registers a stage can write (of 829 the tangent tapes read; a debug assertion
   checks the rest every stage), the flattened `dk`. Callgrind Ir, k1s10 `--only 0 --optimizer ptrf`: 5,707.9M ->
   5,272.6M (-7.6%); all 20 starts bit-identical with trf and ptrf; pinned starts 0,13 median 2.045 -> 2.012 s.
   With phase 2 (structured factorisation): 4,669.8M (`AugFactor::factor` 681M -> 79M). G3 with `--optimizer ptrf`
-  (Auto) at `d80ba72`: the same verdict as the dense path, 7 of 8 (k1_combinatorial's start 13, the rate 6/20 vs
+  (Auto) at `caee391`: the same verdict as the dense path, 7 of 8 (k1_combinatorial's start 13, the rate 6/20 vs
   7/20); summed per-start fit time k1 41.9 s vs 54.8 s dense ptrf vs 64.9 s basin TRF (16 threads, indicative).
-  Sensitivities compiled for AVX2 behind runtime detection (`342a55d`): 4,601.1M. The one-lane LU unrolled for
-  blocks up to 8 and the per-stage register copy inlined into the AVX2 code (`37f5d82`): 4,441.1M; all 20 starts
+  Sensitivities compiled for AVX2 behind runtime detection (`f9f0644`): 4,601.1M. The one-lane LU unrolled for
+  blocks up to 8 and the per-stage register copy inlined into the AVX2 code (`d0dc374`): 4,441.1M; all 20 starts
   bit-identical with trf and ptrf; pinned starts 0,13 median 1.665 -> 1.632 s. What is left: the tape interpreter
   at one lane (`eval1`, its op dispatch about 7% of instructions), the primal Newton loop's bookkeeping, the
   tangent tapes at 8 lanes; allocation about 3%.
 - globax (owner's JAX library, Apache-2.0, read at `1178d88`): no residual / Jacobian solver, so nothing replaces
   TRF. Taken (2026-12-25), each additive (no existing result changes):
-  - distinct multistart optima (`pkt_fit::optima`, `aa71e46`; `optima` / `unconverged_starts` in `pktcore fit`):
+  - distinct multistart optima (`pkt_fit::optima`, `cf56bc8`; `optima` / `unconverged_starts` in `pktcore fit`):
     a start joins the first optimum whose lowest start it matches in cost (1e-6 rel) and position (1e-3 e-folds);
     equal cost at a different point is marked `same_cost_as`. k1s10 20 starts: 1 optimum; k1: 3 (9 / 9 / 2 starts,
     gaps 1.6e-4 and 8.1e-4);
-  - profile diagnostics (`90bf1e9`): per point the jump from the previous point, the error of the linear predictor
+  - profile diagnostics (`10e85cc`): per point the jump from the previous point, the error of the linear predictor
     (a branch jump above `jump_tolerance`, which starts a new branch), the refits in agreement (one with restarts:
     unresolved); an opt-in predictor start (off by default: PhosKinTime's walk has none);
-  - Laplace on the free block (`18738af`): the rank analysis with the at-bound parameters held,
+  - Laplace on the free block (`3ee094f`): the rank analysis with the at-bound parameters held,
     `Laplace::free_determined()`.
   Not to take: its quasi-random starts (all on one curve in high dimension), its L-BFGS / Newton-Krylov / Anderson
   stopping and step rules, branch-and-bound.
@@ -396,29 +396,29 @@ Branch `develop`, pushed to `origin/develop` at this commit. Everything below is
 
 Done today (details in "Fit speed" above and the commits):
 - Fit default `ptrf` (owner, final): G3 7 of 8 accepted for it; every optimizer / method combination selectable.
-- Speed: one-lane LU unrolled + AVX2 register copy (`37f5d82`); Cranelift JIT of the one-lane tapes (merge
-  `cc8a0f4`, `9edce2a`): k1s10 starts 0,13 pinned median 1.645 -> 1.405 s, same bits on all 20 starts with trf and
+- Speed: one-lane LU unrolled + AVX2 register copy (`d0dc374`); Cranelift JIT of the one-lane tapes (merge
+  `04dfce4`, `036a0e3`): k1s10 starts 0,13 pinned median 1.645 -> 1.405 s, same bits on all 20 starts with trf and
   ptrf. **The JIT is a default feature of pkt-cli** (owner 2026-12-25); `PKTCORE_JIT=0` or
   `--no-default-features` without it; fit / run outputs record `"jit"`. Library crates opt in (`--features jit`).
-- pkt-trf coverage + dense-SVD rescaling (`ef93c98`, `4b8a765`); solver options checked for every method
-  (`188df9d`, `9edce2a`); the interpreter's safe tape entry points now check the register file.
-- G2 order and goldens: both **fail** (merge `090a389`, GATES.md). Owner amendment for the goldens' reference
-  (`b658313`, ACCEPTANCE.md 2026-12-25), written before any rerun.
+- pkt-trf coverage + dense-SVD rescaling (`44a39d3`, `9c0c720`); solver options checked for every method
+  (`13f4819`, `036a0e3`); the interpreter's safe tape entry points now check the register file.
+- G2 order and goldens: both **fail** (merge `9d8c421`, GATES.md). Owner amendment for the goldens' reference
+  (`64ad2ed`, ACCEPTANCE.md 2026-12-25), written before any rerun.
 
 Next, in order:
-1. Done 2026-12-25 (merge `1b9ed1b`): G2 goldens against v0.7.4 rerun: **fail**, 72 pass, 2 fail (the sequential
+1. Done 2026-12-25 (merge `591a0b7`): G2 goldens against v0.7.4 rerun: **fail**, 72 pass, 2 fail (the sequential
    rhs-Jacobian entry, which v0.7.4's own Jacobian reproduces; a central difference sides with the core), 5 refused;
    two review rounds, no false pass. Open: an owner decision on the rhs-Jacobian reference if wanted (the amendment
    says v0.7.4's derivative code); the refused noise forms for G2 order.
-2. Done 2026-12-26 (merge `d8bfef4`): **PyO3 bindings** (`crates/pkt-py`, own workspace; `python/phoskintime_core`:
+2. Done 2026-12-26 (merge `d694bb4`): **PyO3 bindings** (`crates/pkt-py`, own workspace; `python/phoskintime_core`:
    `backend.py` reproduces the sbmlsim 0.84.0 / sbmlsim-core 0.99.0 calls PhosKinTime makes). Seven custom review
-   rounds, then the harness review (high): two important findings fixed with failing-first tests (`c3c0143`);
-   attribution notes (`c7dd5f0`; their rows now in docs/LICENCES.md's adapted-from table). After the merge, in the
+   rounds, then the harness review (high): two important findings fixed with failing-first tests (`05fa7ab`);
+   attribution notes (`bc755be`; their rows now in docs/LICENCES.md's adapted-from table). After the merge, in the
    main checkout: maturin build, pytest 95 passed with the JIT on and 95 with `PKTCORE_JIT=0` (jsonschema
    installed, the `test` extra); without jsonschema 93 passed, 2 failed (the two tests import it; the backend's
    fallback works as documented); pkt-py cargo test 6 passed, clippy `-D warnings` clean, `cargo deny check
    licenses` ok (pkt-py and the workspace).
-2b. G5 (merge `2f2950d` of the work so far; the agent's worktree `.claude/worktrees/agent-a5d1e5fca39f8241e` goes on):
+2b. G5 (merge `d72e567` of the work so far; the agent's worktree `.claude/worktrees/agent-a5d1e5fca39f8241e` goes on):
    `PKTCORE_PORTABLE=1` (scalar native build), `gates/g5_robustness.py` and ACCEPTANCE's G5 protocol (2026-12-25,
    before any measurement, no tolerance changed). Run in tmux `g5` since 2026-12-25 22:19 under `runs/g5/`; its G1
    steady parts still run (2026-12-26 01:45: 15 of 25 mechanisms, on methylation_chain). G5 stays **not run** until
@@ -496,7 +496,7 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
     (61 solved, 59 with events, 17 steady starts). Removing the rescales or the event jumps fails the difference
     tests, and so do removing the restart's derivative term or the interpolant. LSODA and Radau5 still have none.
 
-- Problem layer and fits (commit 26ea662 + this one):
+- Problem layer and fits (commit 5687b6a + this one):
   - `python/phoskintime_core/petab_import.py`: PhosKinTime's PEtab v1 export -> `phoskintime-core-problem/1`;
     refuses by name what the core does not implement (several conditions, non-normal noise, noise with θ,
     placeholders, other priors).
@@ -521,15 +521,15 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
 
 - Fit speed (order item 1), k1s10, each change bit-identical fits (x, cost, iterations on starts 0 and 13),
   side-by-side single measurements on a loaded machine (not G4 numbers):
-  - constant assignments out of the per-step tape (`f0cb0bb`): 46 -> 34 s per start (sdirk4);
+  - constant assignments out of the per-step tape (`683112a`): 46 -> 34 s per start (sdirk4);
   - Jacobian primal on one lane, one factorisation per stage and block for all directions; tangent tapes without
-    the primal tape they differentiate (`15bb9f0`): 34 -> 13.7 s; tangent table, no per-stage allocation
-    (`a396b53`): 13.7 -> 12.1 s. callgrind (sdirk4, W = 16, one Jacobian + evals): 851M -> 428M instructions.
+    the primal tape they differentiate (`1ec48f7`): 34 -> 13.7 s; tangent table, no per-stage allocation
+    (`e8308b4`): 13.7 -> 12.1 s. callgrind (sdirk4, W = 16, one Jacobian + evals): 851M -> 428M instructions.
   - Jacobian at the k1s10 best (W = 16): sdirk4 0.27 -> 0.062 s, kvaerno5 0.157 -> 0.036 s, kencarp4 0.141 ->
     0.032 s.
   - Solvers at 1e-8 with TRF, 20 starts, 8 threads, scored by PhosKinTime's objective: kencarp4 15.3 s,
     kvaerno5 18.1 s, sdirk4 36.5 s wall; all G3 pass, best 7.5e-8 below the reference, 20/20 converged.
-- Optimizers (`9b8ca9b`): `--optimizer trf | blm | lbfgsb | tnc` (L-BFGS-B / TNC on ½Σr² with gradient Jᵀr).
+- Optimizers (`553396a`): `--optimizer trf | blm | lbfgsb | tnc` (L-BFGS-B / TNC on ½Σr² with gradient Jᵀr).
   Smoke (k1s10 start 13, kencarp4): BLM reaches 0.0357690017 in 9 s then basin stops with "non-finite damping"
   (status failed); L-BFGS-B converged 0.0357690021 in 293 s; TNC reaches 0.0357690017 in 62 s then "line search
   failed".
@@ -538,35 +538,35 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
   (best -5.9e-8, rate 0.45 vs 0.35); combinatorial G2 objective 41/41 (4.5e-9), G3 pass (best -7.9e-8, rate
   0.35 vs 0.35), core multistart 112 s wall on 20 threads (reference 2001 s; not G4).
 - G2/G3 on k1s10 and the four multi-site k1 families with KenCarp5 + TRF and the Newton-floor binary
-  (`0e57fde`): G2 objective 41/41 each at 1e-6 (worst 2.5e-8), every Jacobian column passes at θ_start and the
+  (`ca6eaf8`): G2 objective 41/41 each at 1e-6 (worst 2.5e-8), every Jacobian column passes at θ_start and the
   reference best, G3 pass on all five (`GATES.md`; `gates/collect_g23.py` writes the result files).
 - Engine (2026-12-24), each reviewed by a subagent before its commit:
-  - point evaluation: `rhs`, `state_jacobian`, `values_at`, `initial_state`, `rest_state_at` (`c7f70bd`); tapes
+  - point evaluation: `rhs`, `state_jacobian`, `values_at`, `initial_state`, `rest_state_at` (`6742281`); tapes
     keep zero tangents zero where a factor is not finite (a state at 0 gave NaN Jacobian rows / sensitivities);
-  - Fisher information + Laplace approximation, equilibrated rank decision, negative-curvature flag (`fae93dd`;
+  - Fisher information + Laplace approximation, equilibrated rank decision, negative-curvature flag (`5e4a46d`;
     not a gate: no reference comparison run);
-  - reaction rates as outputs, `reg_of(reaction id)` (`d039b17`); derivatives of them refused;
-  - fix: an event at t0 assigning a state was integrated from the old value (`16a2eec`; no gate had one);
-  - held-parameter fits (`fit_start_held`) and profile likelihoods, PhosKinTime's restart walk (`29a656e`);
+  - reaction rates as outputs, `reg_of(reaction id)` (`34aa561`); derivatives of them refused;
+  - fix: an event at t0 assigning a state was integrated from the old value (`d1fb60a`; no gate had one);
+  - held-parameter fits (`fit_start_held`) and profile likelihoods, PhosKinTime's restart walk (`f9d65a5`);
   - sample-matrix scans `Compiled::scan`: batches on lanes over threads, per-selection and pooled (Morris target)
-    reductions, failure flags, quantile bands (`43a45c0`); with it `simulate_changes` names every failing lane
+    reductions, failure flags, quantile bands (`96d9717`); with it `simulate_changes` names every failing lane
     (two failing samples in one batch failed the whole batch), and lane-less failures (multistep, Radau5, step
     limits) are resolved per sample in a scan;
-  - correlated priors (`prior_correlation`, PhosKinTime's fixed_tau export; `037db0b`, `a22ad59`): the PEtab
+  - correlated priors (`prior_correlation`, PhosKinTime's fixed_tau export; `c5271b3`, `21cf3b9`): the PEtab
     problem as exported; PhosKinTime's own fixed_tau term keeps mu and the bounds' truncation, so they agree only
     far from the bounds (`docs/INTEGRATION.md`). None of these is a gate: no reference comparison run.
-  - several conditions and pre-equilibration (`e4ed650`, review fixes `70fd885`): problem `conditions`, a
+  - several conditions and pre-equilibration (`d7f627f`, review fixes `d3f7f22`): problem `conditions`, a
     measurement's `condition` / `preequilibration`, the PEtab condition table; conflicts with initial assignments
     to constants and compartment sizes refused by name. PhosKinTime's steady export does not load yet (its
     `ev_rna_reference` needs compound event triggers);
-  - bands (`871f61e`): Laplace draws (`Laplace::factor`) through `scan`, `percentile_band` / `delta_band` as
+  - bands (`7084219`): Laplace draws (`Laplace::factor`) through `scan`, `percentile_band` / `delta_band` as
     PhosKinTime's `sim/bands.py` (to 1e-14 on invented inputs), `posterior_json` in sbmlsim's format (read back by
-    sbmlsim and PhosKinTime), prior contraction; review fixes `46f47d4`;
-  - global sensitivity (`27b3fdf`, review fixes `f41d886`): Sobol' sequence (SciPy's bit for bit), Saltelli design,
+    sbmlsim and PhosKinTime), prior contraction; review fixes `55a8e64`;
+  - global sensitivity (`fc5dcf9`, review fixes `d0dbf38`): Sobol' sequence (SciPy's bit for bit), Saltelli design,
     S1 / ST / S2, Morris design and effects, equal to sbmlsim-core's to 4e-16 on the same values and resamples
     (fixture from `tools/gsa_reference.py`). The direction-number table's BSD licence file is written but not
     committed: its copyright line names the table's authors (owner to decide, see below);
-  - compound event triggers `and(time comparison, conditions of constants)` (`a3e6834`), so PhosKinTime's steady
+  - compound event triggers `and(time comparison, conditions of constants)` (`93ede0e`), so PhosKinTime's steady
     export shape loads; timed changes of constants an event time reads are refused. Under review.
 - G5 robustness (2026-12-26; `PKTCORE_PORTABLE=1` switches the AVX2 kernels and wide JIT off, recorded as `portable`
   in run / fit outputs; `gates/g5_robustness.py`, `examples/g5_seeded.rs`): **fail**, see GATES.md. Findings for the
@@ -581,19 +581,19 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
   gates/results/g1_random_bdf.json`, log `runs/g1_074_bdf.log`), then `bench/sim_methods.py` (sdirk4, kencarp5, bdf,
   lsoda; 7 interleaved rounds; `runs/bench/sim_methods.json`). For the release choice of the simulation default.
   Early: BDF at rtol 1e-8 fails sequential (10 of 101 draws, 1.8e-5), which passes on the default method.
-- G1 rule amended (owner, 2026-12-24; `1badf83`, review fixes `9939c74`): `max_t |core - ref| <= 1e-6 max_t |ref| + atol_ref`.
+- G1 rule amended (owner, 2026-12-24; `1f6ffe6`, review fixes `4913826`): `max_t |core - ref| <= 1e-6 max_t |ref| + atol_ref`.
   The running gates `g1ss3` and `g1bdf` scored their first mechanisms under the old rule: rescore each result file once
   (`python3 gates/g1_rescore.py FILE`) before reading or committing it. Default start rescored: kinase_complex fail (8
   draws), methylation_chain undetermined (3 draws).
-- tmux `g1def`: waits for the timing (`runs/bench/sim_methods.log` done), then G1 default start on `76740e6` with the
+- tmux `g1def`: waits for the timing (`runs/bench/sim_methods.log` done), then G1 default start on `ff65fcc` with the
   current script (`--work runs/g1_074_v2 --out runs/g1_074_v2.json`): settles methylation_chain; replaces
   `gates/results/g1_random.json` if it is the full run.
-- (stopped 14:00, invalid: the 76740e6 projection refused 39 kinase_complex draws) tmux `g1ss3`: G1 steady_state_all on `76740e6` (binary copy `runs/pktcore-run-76740e6` via PKTCORE_GATE_BIN, so
+- (stopped 14:00, invalid: the ff65fcc projection refused 39 kinase_complex draws) tmux `g1ss3`: G1 steady_state_all on `ff65fcc` (binary copy `runs/pktcore-run-ff65fcc` via PKTCORE_GATE_BIN, so
   the BDF gate's `target/release` binary is untouched), work `runs/g1_074_steady_v3`, out
-  `gates/results/g1_random_steady.json`, log `runs/g1_074_steady_v3.log`. Replaces `g1ss2` (on `2740fe2`, stopped at
+  `gates/results/g1_random_steady.json`, log `runs/g1_074_steady_v3.log`. Replaces `g1ss2` (on `37a7b1a`, stopped at
   15 of 25: every mechanism fail; outliers sequential 110, kinase_complex 0.067, drug_inhibitor 2.5e150).
 - drug_inhibitor diagnosis (2026-12-24): 58 of 67 failing draws fail only on the inhibitor sp_I, whose exact rest state
-  is 0 (sp_I' = -k_clear sp_I). Core side (fixed in `76740e6`): the rest solve stopped at sp_I = 1e-12/k_clear (up to
+  is 0 (sp_I' = -k_clear sp_I). Core side (fixed in `ff65fcc`): the rest solve stopped at sp_I = 1e-12/k_clear (up to
   1.7e-9) where the reference is identically 0 (22 draws; now <= 1e-12). Reference side (44 draws, for the owner): the
   reference's sp_I is 8.7e-165 .. 1.1e-7 where the exact value is 0 (PhosKinTime stops at max |dy/dt| <= 1e-8, leaving
   up to 1e-8/k_clear); against a non-zero reference max the rule is relative, so a core at ~0 fails. Rest: 9 draws of
@@ -601,7 +601,7 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
 - tmux `g1diag`: `gates/g1_reference_check.py --work runs/g1_074` (default start; logs `runs/g1diag/`). The
   steady diagnosis there ran on the old binary: rerun after `g1ss2`.
 - G1 default start (v0.7.4): fail on 5 of 25 (1e-6..5e-6 of trajectories with absolute differences 1e-12..1e-29;
-  methylation_chain up to 0.13 on trajectories of size about 1e-24). Unchanged by `706ceaf` (bitwise baselines).
+  methylation_chain up to 0.13 on trajectories of size about 1e-24). Unchanged by `b06d118` (bitwise baselines).
 
 ## Next
 
@@ -616,7 +616,7 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
   forced-alignment builds (median 19.03 → 18.21 s), k1s10 unchanged (7.49 s), bits identical on both. Tried and not
   kept: 8 lanes up to 16 colours (the θ_start timing said 22.9 vs 27.0 ms; inside the fit no change, 18.97 vs 18.90 s).
   G4 was measured before this change (2.74×); rerun it after the next real gain.
-  Tests on `02c0831` (run 2026-12-26 after the wrap-up): `cargo test --workspace --release` 202 passed, 0 failed
+  Tests on `229d5db` (run 2026-12-26 after the wrap-up): `cargo test --workspace --release` 202 passed, 0 failed
   (1 ignored); `PKTCORE_JIT=0 cargo test --release -p pkt-sim` 86 passed, 0 failed. Fitted x identical on all 20 tf
   and 20 k1s10 starts against the base binary.
 
@@ -633,8 +633,8 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
   20-start fit pinned, forced-alignment builds: median 15.94 -> 14.60 s (−8.4%); x, cost and counts identical on tf,
   k1s10, k1 and k1 combinatorial (80 starts); k1s10 unchanged (one sweep reaches every block). Mutation: without the
   zeroing three sensitivity tests fail (adjoints.rs). The BDF sweep is unchanged.
-- G4 rerun at `fbc0658` (after both changes): **3.57×** (median 15.13 s vs 53.97 s), was 2.74×.
-- G4 rerun at `fb9dc14` (after `42b700f`): **3.85×** (median 14.08 s vs 54.26 s, rounds 3.79–3.97), pass.
+- G4 rerun at `88112cc` (after both changes): **3.57×** (median 15.13 s vs 53.97 s), was 2.74×.
+- G4 rerun at `3a3bb84` (after `e393f1c`): **3.85×** (median 14.08 s vs 54.26 s, rounds 3.79–3.97), pass.
 - 2026-12-26 (plan after the research report, items 1+2 as one change): a skipped block zeroes only the registers a
   later block of the stage reads (its tapes' operands, its rates' tangents), not every register it writes; the stage
   sums are kept per direction and computed, like the end-of-step S update, over the states the direction reaches
@@ -646,7 +646,7 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
     13.48 -> 13.28 s (−1.5%); with the sweep's dk and stage sums aligned too −1.1%. Below 2%.
   - the block tangent tapes' temporaries renumbered by linear-scan slot reuse (stage registers 604 -> 501):
     13.35 -> 13.51 s, no gain. Two misses in a row: the register-layout line of work stops (plan rule).
-  - Cache simulation of one tf start (cachegrind, 42b700f): D1 miss rate 14.2%, LL misses ~0; JIT code 23% of
+  - Cache simulation of one tf start (cachegrind, e393f1c): D1 miss rate 14.2%, LL misses ~0; JIT code 23% of
     instructions, 34% of the read and 60% of the write misses (the wide JIT stores every result).
 - Experiments (owner 2026-12-26; no default changed, no gate claim; files under runs/exp/):
   - 5, Newton tolerance (`--newton-tol`): tf 1e-3 13.44 s, 1e-2 13.38, 3e-2 12.81 (−4.7%), 1e-1 13.09; 20/20
@@ -657,7 +657,7 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
   - 7, secant updates in ptrf (`--ptrf-secant k`, Schubert's sparse update): tf k=2 13.59 -> 11.85 s (−12.8%),
     k1s10 k=1 7.81 -> 6.57 s (−15.9%); 20/20 converged, best cost equal to ~1e-12 rel; fewer Jacobians (tf 81.7 ->
     47.5), more residual evaluations (93.5 -> 126). G2/G3 with the option not measured.
-- Speed-up candidates after `7c5b79a` (inspection 2026-12-26; tf one-start callgrind 3,195M Ir: sweep ~64% of a
+- Speed-up candidates after `3640e59` (inspection 2026-12-26; tf one-start callgrind 3,195M Ir: sweep ~64% of a
   fit, forward runs ~26%, pkt-trf ~1.5%, setup ~0.5% of a 20-start process; G4 import 0.6 s = 4%, 0.38 s of it
   loading libsbml). Predictions are estimates, none measured:
   - same bits: zero only the skipped blocks' registers that executed work reads (1-2%); dr sums, S updates and
@@ -699,7 +699,7 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
     exact zeros on k1s10 (271 x 61) and 96.4% on k1 (608 x 132); the median parameter reaches 15 rows (one
     site's series and its prior). Colouring the parameters by disjoint output rows needs 7 colours on k1s10
     and 9 on k1 (then 64 and 144 lanes): a lower bound for sharing one SIMD lane between parameters whose
-    sensitivities never meet. **Done** (`8538347`): the register-level closure reaches the bound (7 and 9). TRF's SVD (332 x 61 with priors and the
+    sensitivities never meet. **Done** (`563d413`): the register-level closure reaches the bound (7 and 9). TRF's SVD (332 x 61 with priors and the
     diagonal): faer thin SVD 1.9 ms, a one-sided Jacobi (round-robin pairs, as proposed) 7.2 ms on one
     thread and 29 ms on 16 rayon threads (fork/join per round); fast-svd-3x3 (MIT, f32-tuned 3 x 3, four
     sweeps on A^T A): 4.5x faster than faer per 3 x 3 but the smallest singular value is 4e-2 off at
@@ -741,7 +741,7 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
   Then the wasm host and exporter, then the native SBML reader (#1).
 - Web/serve (owner 2026-12-24): OPFS, cross-origin isolation (COOP/COEP/CORP), parallel Web Workers with SIMD, following
   `~/Documents/alignwave` (`cmd_serve.rs`, `alignwave-wasm`, `web/src/lib/{scheduler,opfs,isolation}.ts`, `docs/worker-protocol.md`).
-- wasm (from the web study, `runs/study/web_capabilities.md`): ~~`pkt-fit` traps in wasm32~~ (done, `3209485`:
+- wasm (from the web study, `runs/study/web_capabilities.md`): ~~`pkt-fit` traps in wasm32~~ (done, `57b5877`:
   `web_time::Instant`, sequential starts on wasm32). simd128 serves W = 2 only; the fit's W = 16 Jacobian falls back
   to portable kernels. G5 needs G1 to pass on the wasm build.
 - After the queued work (owner, 2026-12-24): (a) docs: crate-level and item docstrings for every crate, reviewed
@@ -761,7 +761,7 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
   SBML Test Suite 3.5.0 runner (1533/1533 Core L3V2 cases read and written; round trips 1485/1485). Its reader
   and writer use python-libsbml (LGPL): the Rust XML layer is our own (permissive deps only); libsbml may serve as
   a gate reference outside the package, as libroadrunner does for G1.
-- Speed: ~~the forward run's accepted stages kept for the tangents~~ (done, `945f3bd`). Profile 2026-12-25
+- Speed: ~~the forward run's accepted stages kept for the tangents~~ (done, `e27b9e7`). Profile 2026-12-25
   (callgrind, k1s10 start 0, KenCarp5 + TRF, 130 iterations): Jacobians 69% of a fit, basin's dense SVD in TRF
   18.5%, residual evaluations 8%. ~~Constant-assignment tangents per stage, per-stage allocations, bounds checks~~
   (done 2026-12-25: Jacobian 97.3M -> 71.4M instructions, 19.7 -> 15.8 ms; fit starts 0 + 13 7.7 -> 6.6 s, bit-identical).
@@ -774,7 +774,7 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
   run and the Jacobian at that x starts from it; fit starts 0 + 13 6.04 -> 5.59 s, bit-identical). Code alignment
   moves the Jacobian microbenchmark by +-5%: judge by instructions, misses and the pinned fit time. Left: the
   tangent tapes (interpreter, 26% of a Jacobian), the stage sums, the LU solves; basin's SVD (18.5% of a fit).
-- Solver options (`188df9d`): Radau5, BDF and LSODA honour `controller.dtmax` (as SciPy's `max_step`) and refuse
+- Solver options (`13f4819`): Radau5, BDF and LSODA honour `controller.dtmax` (as SciPy's `max_step`) and refuse
   every other non-default controller setting by name (so `pktcore-run`'s `scipy` / `diffrax` presets now error with
   `radau` / `bdf` / `lsoda`); default results unchanged (2880 runs on invented models, bit for bit). LSODA's Newton
   test keeps the raw `newton_tol`: the RK floor fixed none of the failures at tight rtol and made some runs at 1e-13
@@ -784,7 +784,7 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
   order 1 after repeated error-test failures: untested). After the JIT merge (its files): the `SimOptions::controller`
   doc, `rk::check` refusing `dtmax` <= 0 or NaN, and the real time in the batched lane errors (`grad/adjoint.rs`,
   `grad/sens.rs`, now `time: 0.0` with the time only in the reason).
-- Lane naming, from review (predates `b17433a`): `implicit_stage` flags every lane above the Newton tolerance and
+- Lane naming, from review (predates `1d2b366`): `implicit_stage` flags every lane above the Newton tolerance and
   its callers name the first flagged one, not the worst. The adjoint's backward failures name no lane; the adjoint
   gradient has no production caller yet (scans and fits use forward sensitivities), so this waits for the bindings.
 - ~~G4: finished-run mode for `bench/baseline_scipy.py` under v0.7.4; >= 5 runs per side~~ (done 2026-12-26:
@@ -806,7 +806,7 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
 
 ## 2026-12-27 workstreams W2, W4, W5 (not kept; branches left for the record, not pushed)
 
-- W3 merged (`363ee1c`): measured again on develop `5cf89c1` + W3, forced alignment, tf, threads 1, CPU 13, 5
+- W3 merged (`2d4d41e`): measured again on develop `701aa50` + W3, forced alignment, tf, threads 1, CPU 13, 5
   interleaved runs, old defaults: 13.68 → 12.81 s (−6.4%); x, cost, Jacobian and residual counts identical on tf,
   k1s10, k1, k1_combinatorial (secant 0 / Newton 1e-3 and secant 2 / Newton 3e-2). JIT and interpreter suites pass.
 - W2 f32 tangents (`w2-f32-feasibility`): accuracy holds for f32 operands/results with f64 stage sums (G2 worst
@@ -819,16 +819,16 @@ starts vs a saved run (x, cost, iterations, status; ignore timings, isa, threads
 - W5: tf's 59 estimated parameters all enter the ODE rates; none is an observation scale/offset/noise parameter,
   so hierarchical optimisation does not apply.
 
-## 2026-12-27 gate reruns on the new fit defaults (binary `38c7890`: Newton 3e-2, secant off, W3 merged)
+## 2026-12-27 gate reruns on the new fit defaults (binary `ae3f029`: Newton 3e-2, secant off, W3 merged)
 
-Driver `runs/gates_38c7890.sh` (ignored); results under `runs/g23/38c7890_*`, `runs/g5/threads_38c7890/`,
-`runs/g4/tgfb_net_small_tf_38c7890/`. Not yet collected into `gates/results` / GATES.md (owner decision pending).
+Driver `runs/gates_ae3f029.sh` (ignored); results under `runs/g23/ae3f029_*`, `runs/g5/threads_ae3f029/`,
+`runs/g4/tgfb_net_small_tf_ae3f029/`. Not yet collected into `gates/results` / GATES.md (owner decision pending).
 - G2 objective: pass on all 9 sets (worst 3.0e-8, k1_saturation; bound 1e-6). G2 Jacobian: pass at θ_start and the
   reference best on all 9.
 - G3: pass on 8; **fail on k1_combinatorial**: rate 0.30 vs the reference's 0.35 (best objective passes, 7.9e-8
   below). Start 13 ends in the second optimum (+0.46%). Correction (same day): it does so at Newton 1e-3 too (G3 on
-  `40f2adf`, the known pkt-trf result of `g3_fit_ptrf.json`); the "reached the best" run was basin's TRF.
-- G4 (tf, CPU 40, 5 rounds): pass, 4.30× (12.6 s vs 54.1 s; rounds 4.25–4.38); earlier 3.85× (`fb9dc14`).
+  `6ac53bd`, the known pkt-trf result of `g3_fit_ptrf.json`); the "reached the best" run was basin's TRF.
+- G4 (tf, CPU 40, 5 rounds): pass, 4.30× (12.6 s vs 54.1 s; rounds 4.25–4.38); earlier 3.85× (`3a3bb84`).
 - G5 threads/seed: pass (both builds, both problems, identical digests at 1/2/4/8 threads and repeated; seeded parts
   exit 0).
 - Python tests (scratch venv, `maturin develop`): 90 pass. `test_measurement_rows_have_sbmlsims_sign` fails at
@@ -849,7 +849,7 @@ Driver `runs/gates_38c7890.sh` (ignored); results under `runs/g23/38c7890_*`, `r
   not a pkt-trf defect. No fix proposed: copying basin's solve would leave SciPy's algorithm. The verdict stands.
 - Diagnostics on the branch (not merged): `PKT_TRF_TRACE` iteration trace, `bench/diag/g3_start13_*.py`.
 
-## 2026-12-27 speed: profile on `c8781a3` and the stage seed image (kept)
+## 2026-12-27 speed: profile on `8ea8d54` and the stage seed image (kept)
 
 - callgrind, one tf start (`runs/prof/tf2/`): 3,071M Ir (3,195M before W3); the sensitivity sweep 52%, the forward
   runs 25%, setup 17% (about 1% of a 20-start process); cachegrind D1 miss rate 13.6% (14.2% before). In the sweep:
@@ -862,7 +862,7 @@ Driver `runs/gates_38c7890.sh` (ignored); results under `runs/g23/38c7890_*`, `r
   k1 and k1 combinatorial (every start); pkt-sim 86 tests pass. Files `runs/exp/seedimg/`.
 - Not done, by the stop rule of 2026-12-26 (two register-layout misses in a row): the compact register layout of
   the 8-lane tangent tapes that the plan listed.
-- G4 rerun at `e92e3ad`: pass, **4.22×** (median 12.82 s vs 54.15 s, rounds 4.19–4.25), was 4.11×. Of the core's
+- G4 rerun at `5236943`: pass, **4.22×** (median 12.82 s vs 54.15 s, rounds 4.19–4.25), was 4.11×. Of the core's
   12.82 s the PEtab import (Python, libsbml) is 0.59 s (4.6%).
 - Measured, not done (below 2% on tf): the broadcast stage's `eval_at` runs the whole value tape, of which tf's
   stage reads 786 of 1008 instructions (k1s10 138 of 368, k1 203 of 748): a pruned tape would save about 1% on tf,
@@ -872,8 +872,8 @@ Driver `runs/gates_38c7890.sh` (ignored); results under `runs/g23/38c7890_*`, `r
 - Docs: `RUSTDOCFLAGS="-W missing_docs" cargo doc --workspace --no-deps` gives 0 warnings (the 15 BDF record fields
   documented). CI's Python job already installs the test extra (jsonschema) and scipy; the jsonschema failure seen
   before was the scratch venv only.
-- G5 *failed solve* rerun on `e92e3ad`: pass on both builds (every optimizer, blm included, reports the start
-  whose first simulation fails as failed; the fix of `99ebbb2`). G5 stays fail: *builds* (each build reproduces
+- G5 *failed solve* rerun on `5236943`: pass on both builds (every optimizer, blm included, reports the start
+  whose first simulation fails as failed; the fix of `9982a07`). G5 stays fail: *builds* (each build reproduces
   G1, whose steady_state_all policy fails) and *batch* (shared step control), wasm builds not run.
 - Setup at scale (from the scale measurements): `Compiled::new`'s tangent passes seeded every input register (about
   7.5k at 1500 states) for every block, twice, quadratic in the size. Now the seed holds only the registers the pass
@@ -902,7 +902,7 @@ Every draw classified by script (`gates/g1_steady_diag.py` on the branch; output
 - Owner decisions: the reference's steady-state method (simulation+newton) as an amendment like G1's default-start
   one; how not-exported draws count. Core fixes, each with a named test set: conserved totals kept exactly; a
   scale-aware stability check; non-negative search or fallback to simulation; integration fallback on stalls.
-- G2 on develop `a431ffa` (after the merge of `g2-estimated-noise`, `e00d0bd`): G2 order **pass** 48/48 (was 43 + 5
+- G2 on develop `bdff3c8` (after the merge of `g2-estimated-noise`, `461a7d6`): G2 order **pass** 48/48 (was 43 + 5
   refused); G2 goldens fail 77 pass / 2 fail / 0 refused (was 72 / 2 / 5), the 2 the known sequential `rhs.json`
   entries. Fits of tf, k1s10, k1, k1 saturation identical before and after the merge; workspace tests 217 pass.
   Owner review asked: the gate-script changes (σ of a formula noise and noise_prior from the core's rows), scale
@@ -911,13 +911,13 @@ Every draw classified by script (`gates/g1_steady_diag.py` on the branch; output
 
 ## 2026-12-27 owner decisions; steady-state fixes merged; LSMR subproblem (an option)
 
-- Owner (ACCEPTANCE.md, `e6b52e9`): G1 steady_state_all's reference uses PhosKinTime's
+- Owner (ACCEPTANCE.md, `2108dfd`): G1 steady_state_all's reference uses PhosKinTime's
   `--steady-state-method simulation+newton` (a run flag through `api.problem`'s arguments; its config template has
   no line for it); draws PhosKinTime rejects (`SteadyStateError`) are excluded and recorded; G2's gate-script
   changes accepted; pkt-trf gets SciPy's LSMR subproblem as an option, the dense solve stays the default.
   `gates/g1_random.py --steady-method`, used by G5's G1 part too; smoke test (distributive, 2 draws): pass, worst
   6.2e-9 relative (about 1e-5 against the old reference).
-- Steady-state fixes merged (`f3a5c8c`, branch `steady-fixes` `49ddfaa`; tests `crates/pkt-sim/tests/steady_fixes.rs`,
+- Steady-state fixes merged (`dfa00d8`, branch `steady-fixes` `1c8fb56`; tests `crates/pkt-sim/tests/steady_fixes.rs`,
   each fix mutation-checked by reverting it): bordered step `[I/h - J, sW; sW^T, 0]` (conserved totals kept; laws
   with exact supports), conservation laws eliminated and balanced in the stability check with the small eigenvalues
   from the inverse, steps out of the non-negative region rejected, ROS2 integration when the continuation stalls (at
@@ -929,7 +929,7 @@ Every draw classified by script (`gates/g1_steady_diag.py` on the branch; output
   (methylation_chain on 8 of 99 cases). Open: site_weighted_activity draw021 (initial assignments do not settle in 50
   rounds). No gate problem pre-equilibrates; eval (setup + one evaluation) of s1500 / s500 / tf identical and as fast
   (CPU 13, 3 interleaved: 1.68 / 0.47 / 0.11 s both).
-- pkt-trf `tr_solver = lsmr` (`283c677`): ports of SciPy 1.18.1's `lsmr`, `solve_trust_region_2d` (Cholesky, else the
+- pkt-trf `tr_solver = lsmr` (`1cdde00`): ports of SciPy 1.18.1's `lsmr`, `solve_trust_region_2d` (Cholesky, else the
   quartic's real roots from faer's eigenvalues of the companion matrix, as `np.roots`), the 2-column Householder QR
   of `[g_h, gn_h]` (LAPACK's `geqr2` / `org2r`), `right_multiplied_operator` / `regularized_lsq_operator` and TRF's
   regularisation; `select_step` generic over the model, so the dense path is the same code. Checked against SciPy
@@ -941,13 +941,13 @@ Every draw classified by script (`gates/g1_steady_diag.py` on the branch; output
   runs its full 4 iterations). **After seeing that**, the case is held to the same success, status, nfev, njev and
   iterations, its cost reported (`tests/scipy_lsmr.rs` `REPORTED`); the shared criteria are unchanged for every
   other case. Exact fixture regenerated: byte-identical.
-- Identity after both (develop `f3a5c8c` vs `e6b52e9`, forced-alignment builds, `runs/exp/lsmr/ident.sh`): 20-start
+- Identity after both (develop `dfa00d8` vs `2108dfd`, forced-alignment builds, `runs/exp/lsmr/ident.sh`): 20-start
   fits of tf, k1s10, k1, k1_saturation identical (time keys and the new `ptrf_tr_solver` key aside).
 - LSMR at scale, first look (s150, one start, CPU 5): per iteration about the dense cost (20 evaluations: 1.7 s vs
   1.9 s; 140 LSMR iterations per solve), but slower convergence (cost 17.1277 vs 17.12642 after 20 evaluations); a
   full fit at `pktcore-fit`'s tolerances 1e-12 ran past 10 min (dense: 3.6 s, 30 iterations) and was stopped. SciPy's
   2-D subspace step is inexact; measured next: 20-evaluation budgets and full fits at 1e-8 at 150 / 500 / 1500 states.
-- LSMR at scale (develop `f3a5c8c`, forced-alignment build, one start, `runs/exp/lsmr/scale2.sh`, CPUs 5 / 6):
+- LSMR at scale (develop `dfa00d8`, forced-alignment build, one start, `runs/exp/lsmr/scale2.sh`, CPUs 5 / 6):
 
   | states x params | 20 evaluations, dense / lsmr | fit at ftol = xtol = gtol = 1e-8, dense | same, lsmr |
   |---|---|---|---|
@@ -962,13 +962,13 @@ Every draw classified by script (`gates/g1_steady_diag.py` on the branch; output
   solves done iteratively (LSMR with `damp = sqrt(alpha)` inside SciPy's alpha iteration), which keeps the dense
   path's iterates up to the inner tolerance; at 1500 states the Jacobian alone is about 2.8 s of the 13.8 s per
   dense iteration, so the subproblem's share bounds the gain at about 4x per iteration.
-- Review (harness `/code-review high` on `e6b52e9..` for pkt-trf and the steady fixes): one finding, fixed in
-  `7774832`: a lane that switched from continuation to integration ran ROS2's second stage in the same iteration
+- Review (harness `/code-review high` on `2108dfd..` for pkt-trf and the steady fixes): one finding, fixed in
+  `3c57d3b`: a lane that switched from continuation to integration ran ROS2's second stage in the same iteration
   with a stale `k1` and the continuation's shift (the accepted step lost, `hi` perturbed). pkt-sim tests 92 / 92
-  with and without the JIT. G1 steady_state_all restarted on `7774832` (the run on `f3a5c8c` stopped at
+  with and without the JIT. G1 steady_state_all restarted on `3c57d3b` (the run on `dfa00d8` stopped at
   methylation_chain; until then: 11 of 12 mechanisms pass, combinatorial 1 core failure, kinase_complex 98 pass +
   3 excluded).
-- **Sparse factorisation (`structure = "sparse"`, an option; `0ae4d28`, `02242e5`).** Measured first
+- **Sparse factorisation (`structure = "sparse"`, an option; `7bbf806`, `0d90ca5`).** Measured first
   (`examples/bench_sparse_qr.rs` on the dumped Jacobians of the invented scale problems, one CPU): faer's sparse
   QR (COLAMD) of `J_aug` takes 0.016 s at 3170 x 800 and 0.157 s at 8706 x 1500 against 1.16 s and 12.3 s for the
   dense QR + SVD. `pkt_trf::sparse`: `J_aug` compressed from the dense Jacobian's exact zeros, faer's supernodal QR
@@ -980,7 +980,7 @@ Every draw classified by script (`gates/g1_steady_diag.py` on the branch; output
   60 + 60 invented problems, rank-deficient and zero-row fallbacks bit for bit, 80 whole runs: counts and active
   masks equal, cost within 1e-10, x within 1e-10 relative), `tests/sparse_path.rs`, `tests/scipy_sparse.rs`
   (SciPy's 22 cases with the sparse path forced: all pass the shared criteria). pkt-trf + pkt-fit 105 / 105 before
-  the new tests. Defaults unchanged: 20-start fits of tf, k1s10, k1, k1_saturation identical to `f3a5c8c`.
+  the new tests. Defaults unchanged: 20-start fits of tf, k1s10, k1, k1_saturation identical to `dfa00d8`.
   One start, ftol = xtol = gtol = 1e-8, CPU 13, one binary (`runs/exp/sparse/cmp.sh`):
 
   | states x params | dense | sparse | iterations (both) | final cost (both) |
@@ -997,17 +997,17 @@ Every draw classified by script (`gates/g1_steady_diag.py` on the branch; output
   is at its bound there; further gains at scale need fewer sweeps (reverse mode / bicolouring for the dense rows)
   or sweeps on several threads. Not in `auto` (the gate problems have 59-132 parameters, below any threshold
   considered; a default change is the owner's).
-- G1 steady_state_all rerun on `7774832` in progress (tmux `g1steady`): until ligand_receptor every mechanism passes
+- G1 steady_state_all rerun on `3c57d3b` in progress (tmux `g1steady`): until ligand_receptor every mechanism passes
   except combinatorial (draw043 core_failed: block of 2 states near 1.4e9, max |dy/dt| 1.49e-8 = 2^-26, one rounding
   unit of its rate terms, against the absolute 1e-8; the Newton step there is below one ulp of the state; the rule
   is kept, so it is a fail). kinase_complex's worst relative difference 0.95 is at values under the absolute floor
   (its worst draw at 4.2e-5 of the bound).
 - **Owner 2026-12-27: `auto` takes the sparse factorisation from 256 parameters** (`SPARSE_MIN_N`; below it, and
   when the sparse path declines, the earlier block / dense choice). Tests 114 / 114 (pkt-trf + pkt-fit, with
-  `auto_uses_sparse_from_threshold`); the four 20-start gate-size fits (59-132 parameters) identical to `f3a5c8c`;
+  `auto_uses_sparse_from_threshold`); the four 20-start gate-size fits (59-132 parameters) identical to `dfa00d8`;
   s500 with the default options: 14 sparse factorisations, cost 54.2528809668 as with `sparse` forced.
 
-## 2026-12-27 native SBML / PEtab import (crate `pkt-sbml`, `e601ce9`; G4 candidate 4.42×)
+## 2026-12-27 native SBML / PEtab import (crate `pkt-sbml`, `f607f69`; G4 candidate 4.42×)
 
 - G4 speed item 2 (owner "go ahead"): the same-results candidates left in `docs/SPEEDUPS.md` were #4 (the import)
   and register-layout work already stopped (3a, 3b; the private tape temporaries are 709 of 8178 registers, their
@@ -1029,11 +1029,11 @@ Every draw classified by script (`gates/g1_steady_diag.py` on the branch; output
   PhosKinTime export uses either: their outputs are unchanged (parity above, rerun after the fix).
 - Measured, tf export, CPU 13, 3 runs: import 0.62 s / 91 MB (Python, libsbml) -> 0.03 s / 6.4 MB.
 - G4 with the native import (`G4_IMPORT=native gates/g4_speed.sh <run> tgfb_net_small_tf 5 40`, byte check
-  before round 1; `runs/g4/tgfb_net_small_tf_native_e601ce9/g4.json`, binary `e601ce9`): **pass, 4.42×** (median
+  before round 1; `runs/g4/tgfb_net_small_tf_native_f607f69/g4.json`, binary `f607f69`): **pass, 4.42×** (median
   12.18 s vs 53.81 s, rounds 4.38-4.44; core peak RSS 18.4 MiB vs 456 MiB, was 89 MiB with the Python import;
   best objective 3.3e-5 rel below the baseline's in every round). The committed G4 result (4.22×, Python import)
   is unchanged: switching the gate's import is an owner decision.
-- Review (harness /code-review high on `e601ce9`, 8 findings, all fixed): a lexer panic on a non-ASCII character
+- Review (harness /code-review high on `f607f69`, 8 findings, all fixed): a lexer panic on a non-ASCII character
   (now refused; libsbml itself silently cut such formulas off, 'a \u2013 b' -> 'a', so the exporter refuses them
   too), short and long table rows as csv.DictReader reads them (an extra field ignored outside the condition
   table; a short row's missing estimate refused), prior_correlation values converted as str() / float(),
@@ -1046,84 +1046,84 @@ Every draw classified by script (`gates/g1_steady_diag.py` on the branch; output
 
 ## 2026-12-27 owner decisions: G4 native import, G1 rest-state rounding floor
 
-- **G4, native import (owner):** protocol amended in ACCEPTANCE.md (`a3855a6`), `gates/g4_speed.sh` defaults to
-  `G4_IMPORT=native` (`599774a`). Rerun, binary `9a30169`: **pass, 4.39×** (median 12.25 s vs 53.72 s, rounds
+- **G4, native import (owner):** protocol amended in ACCEPTANCE.md (`6ed0eb5`), `gates/g4_speed.sh` defaults to
+  `G4_IMPORT=native` (`dc0df08`). Rerun, binary `56c8e62`: **pass, 4.39×** (median 12.25 s vs 53.72 s, rounds
   4.35-4.44, core peak RSS 18.8 MiB vs 456 MiB) -> `gates/results/g4_tf.json` (the Python-import result 4.22× kept
-  as `earlier`). The experiment at `e601ce9` gave 4.42×: the two are within the rounds' spread.
-- **G1 steady, rounding floor (owner):** rule fixed in ACCEPTANCE.md before code or measurement (`a3855a6`):
+  as `earlier`). The experiment at `f607f69` gave 4.42×: the two are within the rounds' spread.
+- **G1 steady, rounding floor (owner):** rule fixed in ACCEPTANCE.md before code or measurement (`6ed0eb5`):
   `|f_i| <= max(tol, 10 eps sum_j |J_ij||y_j|)` over the block's states; the factor from the Newton floor's
-  precedent. Implemented in `9a30169` (`pkt-sim/src/steady.rs`; only acceptance, the iteration unchanged, so rest
+  precedent. Implemented in `56c8e62` (`pkt-sim/src/steady.rs`; only acceptance, the iteration unchanged, so rest
   states are the same bits; `rounding_floor` reported by `pktcore run`, counted by `g1_random.py`). Test with no
-  floating-point rest state below |f| = 32; pkt-sim 93/93; workspace 246/246 (+3 ignored) on `f0d1aca`.
-  Full steady_state_all rerun on `9a30169` running (tmux `g1floor`, `runs/g1_steady_floor.log`, CPUs
-  5,21,37,53,69,85); the run on `7774832` (tmux `g1steady`) continues and is recorded as superseded.
-- **G1 steady on `7774832` (superseded run) ended:** fail — one draw the core failed in each of combinatorial,
-  site_weighted_activity and two_site_groups (`runs/g1_steady_nm2.log`). The floor run on `9a30169` already passes
+  floating-point rest state below |f| = 32; pkt-sim 93/93; workspace 246/246 (+3 ignored) on `4f29567`.
+  Full steady_state_all rerun on `56c8e62` running (tmux `g1floor`, `runs/g1_steady_floor.log`, CPUs
+  5,21,37,53,69,85); the run on `3c57d3b` (tmux `g1steady`) continues and is recorded as superseded.
+- **G1 steady on `3c57d3b` (superseded run) ended:** fail — one draw the core failed in each of combinatorial,
+  site_weighted_activity and two_site_groups (`runs/g1_steady_nm2.log`). The floor run on `56c8e62` already passes
   combinatorial; it is still running.
 
 ## 2026-12-27 per-lane step control (G5 batch, owner option 1); replacement program started
 
-- **Per-lane step control** (`perlane.rs`, `cd95469`; review fixes `8084057`; Newton save/branchless `08a070d`):
+- **Per-lane step control** (`perlane.rs`, `309ee30`; review fixes `7352c0d`; Newton save/branchless `73f61ab`):
   every lane of a batch without step recording is bit for bit its set alone (`tests/lane_independence.rs`, 8352
   lanes; `newton_paths` `four_lanes_are_their_sets_alone`); one-lane, sensitivity and Jacobian bits unchanged
-  (golden hashes split by width, the one-lane hashes equal to `e79f747`'s). Review at high found two defects
+  (golden hashes split by width, the one-lane hashes equal to `881e08e`'s). Review at high found two defects
   (all-lanes-failed error text, pre-equilibration trigger check per lane), fixed with tests that fail before.
 - **Keep criterion not met so far**: single pinned runs of G1 default-start batched jobs, per-lane / shared:
-  distributive 6.78 / 5.50 s, combinatorial 20.1 / 17.9 s, primed_site 19.9 / 17.7 s (`08a070d`); the first build
-  (`cd95469`) took 1528 / 1411 s per pass vs shared 1248 / 1367 s (noisy machine). Profile: tape and solve work equal,
+  distributive 6.78 / 5.50 s, combinatorial 20.1 / 17.9 s, primed_site 19.9 / 17.7 s (`73f61ab`); the first build
+  (`309ee30`) took 1528 / 1411 s per pass vs shared 1248 / 1367 s (noisy machine). Profile: tape and solve work equal,
   the per-lane Newton bookkeeping is the difference, spread thin; per-lane dense 1/2-state paths gained nothing and
-  were dropped. Full 3-round measurement on `08a070d` running (tmux `perlane`, `runs/perlane_keep/`, CPU 45); the
+  were dropped. Full 3-round measurement on `73f61ab` running (tmux `perlane`, `runs/perlane_keep/`, CPU 45); the
   result goes to the owner (ACCEPTANCE: not kept or dropped silently). G1/G5 reruns wait for that decision.
-- **Replacement program** (owner decision): `docs/PHOSKINTIME_REPLACEMENT.md` (`c3a2e3d` survey, `c3b7ddc` full
+- **Replacement program** (owner decision): `docs/PHOSKINTIME_REPLACEMENT.md` (`3cee8c0` survey, `90f8a53` full
   replacement), plan approved; owner: PhosKinTime working branch, no PR until the core is released; ports exact, as
-  SIMD/AVX2 Rust crates; libroadrunner/AMICI test-only references. ACCEPTANCE section R (`7502f05`): parity classes,
+  SIMD/AVX2 Rust crates; libroadrunner/AMICI test-only references. ACCEPTANCE section R (`14af397`): parity classes,
   references, oracle freeze, first items. Workers started in worktrees: B0 binding split + call control, X1 SBML
   writer (first increment), A2 `pkt-wasm` engine (first increment).
-- **R-X1 SBML writer merged** (`4488461`; gate **fail**, `dc71ac3`): round trip and libSBML validity pass;
+- **R-X1 SBML writer merged** (`6ed022d`; gate **fail**, `c439e50`): round trip and libSBML validity pass;
   trajectories fail on 11 of 794 Test Suite cases. Ten come from a bug in both importers (Rust `pkt-sbml` reader and
   the Python exporter, checked on 00471): concentration species are converted with the compartment's `size`
   attribute when an initial assignment sets the size. **Owner (2026-12-27): a bug, fix it in both**; worker started
   (tests first, Rust/Python parity, only affected cases may change, X1 trajectories rerun). 00953 (random event
   order by design; the suite checks only S, which matches) and the writer's model annotation wait for the owner.
-- **R-B0 merged** (`0d634b5`): `crates/pkt-py` is one module per area (`common`, `problem`, `fit`, `laplace`; empty
+- **R-B0 merged** (`c08d398`): `crates/pkt-py` is one module per area (`common`, `problem`, `fit`, `laplace`; empty
   `model`, `scan`, `sens`, `profile`, `gsa` for the next items), PyO3 `multiple-pymethods` (adds `inventory`,
   MIT/Apache), `phoskintime_core.Cancelled` (an `Exception`, not a `CoreError`), `common::Control` (progress/cancel,
   not wired yet). Same bits checked by me: `tools/bits_b0.py` gives the same 398-entry hash for the bindings built
   from develop and from the branch; `python/tests` 94 passed, 5 skipped (python-libsbml). Two stale tests fixed
-  (`sparse` is a ptrf structure since `0ae4d28`). GATES row R-B0 not run as a whole (python/tests output hash; cancel
+  (`sparse` is a ptrf structure since `7bbf806`). GATES row R-B0 not run as a whole (python/tests output hash; cancel
   and progress behaviour once wired).
-- **Owner decisions on X1** (ACCEPTANCE `482a863`): no model annotation (the writer lists the fields SBML cannot
+- **Owner decisions on X1** (ACCEPTANCE `b218e18`): no model annotation (the writer lists the fields SBML cannot
   hold); Test Suite trajectories judged on the suite's listed variables. Given to the importer-fix worker, whose
   rerun of the X1 checks covers all three changes.
-- **R-X1 pass** (`06a34cc`): importer fix in both importers (a compartment size set by an initial assignment is the
+- **R-X1 pass** (`4419915`): importer fix in both importers (a compartment size set by an initial assignment is the
   compartment's symbol: derived initial assignments, extra reaction `<rid>__per_<C>` for rate/C; newly refused: a
   PEtab override of such a derived species), no model annotation (`Written { text, left_out }`), Test Suite on its
   listed variables. Checked by me: pkt-sbml tests, 00471 imported as 1/C, the gate summary (804/804).
-- **StepControl** (`2cfe852`, owner: keep both): `per_lane` (default) or `shared`; `shared` reproduces the 50 pinned
-  4-lane hashes of `e79f747`. The keep measurement now only chooses the default; the running one is disturbed by the
+- **StepControl** (`82e267a`, owner: keep both): `per_lane` (default) or `shared`; `shared` reproduces the 50 pinned
+  4-lane hashes of `881e08e`. The keep measurement now only chooses the default; the running one is disturbed by the
   workers' load (round 1 per-lane 1935 s against 1245 s in round 0) and is redone on a quiet machine with one binary.
-- **R-PB** (owner): the whole PEtab benchmark collection (v1 and v2) as a gate (ACCEPTANCE `7a36b06`), collection
+- **R-PB** (owner): the whole PEtab benchmark collection (v1 and v2) as a gate (ACCEPTANCE `fd3a900`), collection
   at `49900951a559` in `data/benchmarks/` (ignored); harness worker started. PEtab v2 import: next item for pkt-sbml.
 - Owner, 2026-12-27: goal better mathematically, faster, more efficient; the core stays tunable and standalone
-  (`158e770`, `db05aff`). `Model.simulate_batch` brought into B1 (`779c986`). Random streams: the core's own (`9766177`).
+  (`063fe66`, `ce4c7e1`). `Model.simulate_batch` brought into B1 (`3baae05`). Random streams: the core's own (`d2ff28f`).
 - Workspace test runs `cargo test --workspace` broke twice from two cargo processes sharing `target-floor` (my
   mistake) and stale objects on the NFS home; now run in a fresh local target under the scratchpad.
-- **G1 steady_state_all with the rounding floor** (`9a30169`, ended): **fail**, 24 of 25 mechanisms pass; the one
+- **G1 steady_state_all with the rounding floor** (`56c8e62`, ended): **fail**, 24 of 25 mechanisms pass; the one
   failure is site_weighted_activity draw021, core-side: the outer loop (initial assignments re-evaluated from the
   rest state) did not settle in 50 solves (last change 2.6e-8 > 1e-8): a linearly converging fixed point, not a
   wrong state. Candidate fix (better maths, acceptance unchanged): accelerate that outer iteration (Anderson /
   Newton on the combined fixed point) — to be fixed in ACCEPTANCE before code. `gates/results/g1_random_steady_floor.json`.
-- **Merged** A2 `pkt-wasm` (`c997c88`: parity pass, 32 conformance cases + 25 mechanisms, worst 0.256 of the
+- **Merged** A2 `pkt-wasm` (`bc1d604`: parity pass, 32 conformance cases + 25 mechanisms, worst 0.256 of the
   bound; simd128 = scalar bit for bit; wasm ≠ native in the last bits from the platform `pow` in step control),
-  B6 `Problem.profile` (`5759dd3`: bits = Rust walk for any thread count; SciPy refits within 1e-6 only at rtol
-  1e-11, 3.3e-6 at the defaults — recorded as such), PEtab v2 import (`e20e3dd`: v1 output unchanged on 9877 inputs;
+  B6 `Problem.profile` (`0e867ec`: bits = Rust walk for any thread count; SciPy refits within 1e-6 only at rtol
+  1e-11, 3.3e-6 at the defaults — recorded as such), PEtab v2 import (`7fed6ba`: v1 output unchanged on 9877 inputs;
   the collection's two v2 problems are SBML L2, refused until the L2 reader).
 - **R-PB harness reviewed** (after its first run, which is not cited): defects 1-3, 5-7 sent back for fixing;
   roadrunner's forward sensitivities unreliable; the gradient at the nominal point is a cancellation residue.
-  Owner decisions (`8c3c50a`): AMICI reference gradient (test-only `.ref-env-amici`, being built), gradient at a
+  Owner decisions (`aaa6d9d`): AMICI reference gradient (test-only `.ref-env-amici`, being built), gradient at a
   seeded shifted point, priors as the PEtab specification (one method; the objective may change).
-- **Owner decisions** also: libm for every transcendental outside the tapes (`576b824`, after B1/B5 merge); B5 loss
-  check against sbmlsim on least-squares costs with σ = 1 (`30d584a`, `55431ae`; 36/36 pass, 45 not run, SciPy
+- **Owner decisions** also: libm for every transcendental outside the tapes (`19d34ae`, after B1/B5 merge); B5 loss
+  check against sbmlsim on least-squares costs with σ = 1 (`382e1c2`, `51de666`; 36/36 pass, 45 not run, SciPy
   comparison fail 169/176 recorded); Chen_MSB2009: upstream issue #175 is about its measurement table, our 0.3 %
   trajectory difference from its `simulations.tsv` is settled by R-PB once L2 imports.
 - **Cleanup** (owner: periodic): 14 finished worktrees, 8 merged branches, 4 old target dirs and scratch builds

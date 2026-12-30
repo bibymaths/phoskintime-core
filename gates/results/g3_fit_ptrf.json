@@ -1,14 +1,14 @@
 {
  "gate": "G3 fits with --optimizer ptrf (informs the optimizer default, not the gate of the default)",
  "optimizer": "ptrf (pkt-trf, structure Auto: the block-angular factorisation where certified, else dense)",
- "core_commit": "d80ba72",
+ "core_commit": "caee391",
  "core_binary_sha256": "7a7f8ccde13db21fd9e1cfa4dadd98676633ae57103367f062936adb09a6f8be",
- "command": "runs/g3ptrf2/run_all.sh: PKTCORE_FIT=runs/g3ptrf2/pktcore-fit-d80ba72 PKTCORE_FIT_ARGS='--optimizer ptrf' G23_SKIP_JAC=1 G23_WORK=runs/g3ptrf2/<name> gates/g23_dataset.sh <baselines>/<name>-v0.7.4 <name> 16",
+ "command": "runs/g3ptrf2/run_all.sh: PKTCORE_FIT=runs/g3ptrf2/pktcore-fit-caee391 PKTCORE_FIT_ARGS='--optimizer ptrf' G23_SKIP_JAC=1 G23_WORK=runs/g3ptrf2/<name> gates/g23_dataset.sh <baselines>/<name>-v0.7.4 <name> 16",
  "status": "fail",
  "note": "k1_combinatorial: start 13 again ends at the second optimum (the best is reached by starts 3, 7, 10, 17, 18, 19; basin TRF also by 13)",
  "earlier": {
-  "commit": "d147889",
-  "core_commit": "2b8f06d",
+  "commit": "d41e63b",
+  "core_commit": "715e416",
   "optimizer": "ptrf (pkt-trf, dense path)",
   "status": "fail",
   "summary": {

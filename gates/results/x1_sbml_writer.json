@@ -1,8 +1,8 @@
 {
   "gate": "R-X1 SBML writer, first increment",
   "status": "pass",
-  "code": "36458aa (importer fix), 9631c4f (no annotation; Test Suite on its listed variables)",
-  "protocol": "ACCEPTANCE.md R-X1, owner decisions 2026-12-27 (482a863)",
+  "code": "a700eb7 (importer fix), 15c95f2 (no annotation; Test Suite on its listed variables)",
+  "protocol": "ACCEPTANCE.md R-X1, owner decisions 2026-12-27 (b218e18)",
   "commands": [
     "PKT_SBML_TEST_SUITE=<Test Suite 3.5.0 semantic> PKT_SBML_EXPORTS=<runs/> PKT_SBML_WRITE_DIR=<out> cargo test -p pkt-sbml --release --test write -- --include-ignored",
     ".ref-env-074/bin/python -I gates/x1_sbml_writer.py <out> --out runs/x1/x1_after_fix.json"
@@ -66,7 +66,7 @@
   },
   "earlier": {
     "status": "fail",
-    "code": "9f0f36c, 52f47ee",
+    "code": "eda7b8e, 3b1518f",
     "N_trajectories": {
       "status": "fail",
       "rule": {
@@ -221,7 +221,7 @@
     }
   },
   "rerun_event_queue": {
-    "what": "writer with event delay, priority and the delay csymbol (2026-12-29, core bf8cdf1)",
+    "what": "writer with event delay, priority and the delay csymbol (2026-12-29, core ca6ae27)",
     "status": "fail",
     "E_round_trip": "cargo test -p pkt-sbml --release --test write -- --include-ignored: 9 of 9 pass (Test Suite, fixtures, the core exports under runs/)",
     "N_trajectories": {
@@ -273,13 +273,13 @@
     "note": "30 Test Suite cases are reference_failed: libroadrunner has no delay(). All 3410 failing exports are models with a steady_state start, which SBML cannot hold (the writer lists it as left out), and all 2610 passing exports have none; no export has events. runs/ now holds steady-start draws that the earlier 127-export set did not include."
   },
   "exports_premerge_check": {
-    "what": "the exports part on ae2613d (develop before event delays, priorities and delay()), on one snapshot of the core exports under runs/ that was also written by develop 49065eb",
+    "what": "the exports part on e15e925 (develop before event delays, priorities and delay()), on one snapshot of the core exports under runs/ that was also written by develop a235f57",
     "commands": [
       "PKT_SBML_EXPORTS=<snapshot> PKT_SBML_WRITE_DIR=<out> cargo test -p pkt-sbml --release --test write -- --ignored exported_models_round_trip",
       ".ref-env-074/bin/python -I gates/x1_sbml_writer.py <out> --out <results> --jobs 32"
     ],
-    "written_files": "6084 of 6084 byte-identical between ae2613d and 49065eb, same names and sources",
-    "N_trajectories_at_ae2613d": {
+    "written_files": "6084 of 6084 byte-identical between e15e925 and a235f57, same names and sources",
+    "N_trajectories_at_e15e925": {
       "files": 6084,
       "files_with_libsbml_errors": 0,
       "n": {
@@ -779,7 +779,7 @@
       "PKT_SBML_TEST_SUITE=<Test Suite 3.5.0 semantic> PKT_SBML_EXPORTS=<runs/> PKT_SBML_WRITE_DIR=<out> cargo test -p pkt-sbml --release --test write -- --include-ignored",
       ".ref-env-074/bin/python -I gates/x1_sbml_writer.py <out> --out <results> --jobs 32"
     ],
-    "E_round_trip": "11 of 11 tests pass; the 7094 written files are byte-identical to those of 4bbe4a2 (writer depending on pkt-sim), and the Python reader restores steady_state, states and initial assignments of all 3410 steady-state files (0 differ)",
+    "E_round_trip": "11 of 11 tests pass; the 7094 written files are byte-identical to those of 14bf709 (writer depending on pkt-sim), and the Python reader restores steady_state, states and initial assignments of all 3410 steady-state files (0 differ)",
     "reference_polish": {
       "sources": 3410,
       "kept": 3409,
@@ -845,9 +845,9 @@
     }
   },
   "rerun_random_event": {
-    "what": "Test Suite part only, with RandomEventExecution cases as not run (owner decision 35, ACCEPTANCE R-X1; rule committed 0a73ac1 before the rerun), on erekose (CPUs 0-39, jobs 32, nice 10, BLAS threads 1); exports, fixtures and constructed as recorded in rerun_reference_newton (crates/pkt-sbml and pkt-model unchanged since)",
+    "what": "Test Suite part only, with RandomEventExecution cases as not run (owner decision 35, ACCEPTANCE R-X1; rule committed b46d01e before the rerun), on erekose (CPUs 0-39, jobs 32, nice 10, BLAS threads 1); exports, fixtures and constructed as recorded in rerun_reference_newton (crates/pkt-sbml and pkt-model unchanged since)",
     "status": "not run",
-    "code": "c50500d + 0a73ac1 + the gate script of this commit",
+    "code": "6949581 + b46d01e + the gate script of this commit",
     "commands": [
       "PKT_SBML_TEST_SUITE=<Test Suite 3.5.0 semantic> PKT_SBML_WRITE_DIR=<out> cargo test -p pkt-sbml --release --test write test_suite_round_trip -- --ignored --exact",
       ".ref-env-074/bin/python -I gates/x1_sbml_writer.py <out> --out <results> --jobs 32"
@@ -938,7 +938,7 @@
   "rerun_suite_results": {
     "what": "Test Suite part only, cases libroadrunner refuses judged against the Test Suite's results (owner decision 36, ACCEPTANCE R-X1, committed before the rerun), with decision 35; on erekose (CPUs 0-39, jobs 32, nice 10, BLAS threads 1); exports, fixtures and constructed as recorded in rerun_reference_newton (crates/pkt-sbml and pkt-model unchanged since)",
     "status": "not run",
-    "code": "f1c82cc + the ACCEPTANCE and gate-script commits of decision 36",
+    "code": "8676ded + the ACCEPTANCE and gate-script commits of decision 36",
     "commands": [
       "PKT_SBML_TEST_SUITE=<Test Suite 3.5.0 semantic> PKT_SBML_WRITE_DIR=<out> cargo test -p pkt-sbml --release --test write test_suite_round_trip -- --ignored --exact",
       "cargo build -p pkt-sbml --release --example l2_dump; cargo build -p pkt-cli --release --bin pktcore-run",

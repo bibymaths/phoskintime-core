@@ -8,8 +8,8 @@ None of these timings is G4. G4 needs at least 5 runs per side on an idle machin
 - **What each cell is:** one `pktcore-run` call on one G1 batch (the 101 random-θ draws of one mechanism, 4 lanes,
   rtol = atol = 1e-10), wall time in seconds, median of 7 runs. Methods ran interleaved, the order rotated each
   round. Bold: the fastest method on that row. "lanes solved" is the same for every method on every row.
-- **Binary:** sha256 `a30529518aa1…` = `target/release/pktcore-run` built by the script at its start from `854a8d4`
-  (the rest solve that projects only its polishing steps). Results file recorded at `ed01a51`.
+- **Binary:** sha256 `a30529518aa1…` = `target/release/pktcore-run` built by the script at its start from `e3e7be1`
+  (the rest solve that projects only its polishing steps). Results file recorded at `5e22c1b`.
 - **Machine:** AMD EPYC 7451 24-Core Processor (96 threads), shared with other sessions (load 7.3 before,
   2.0 after). Not G4.
 - **Accuracy is not in this table.** G1 accuracy per method: SDIRK4 (the default) is `gates/results/g1_random.json`
@@ -76,8 +76,8 @@ None of these timings is G4. G4 needs at least 5 runs per side on an idle machin
 | site_weighted_activity_fit_beta | 26/45 | 0.899 | 0.903 | **0.897** | 0.905 |
 | two_site_groups | 95/96 | 4.78 | 0.857 | **0.359** | 1.11 |
 
-Steady-start rows use the `runs/g1_074_steady` batches; their lanes-solved counts are those of `854a8d4`'s rest solve
-(kinase_complex 94 of 98, where `76740e6` found 59).
+Steady-start rows use the `runs/g1_074_steady` batches; their lanes-solved counts are those of `e3e7be1`'s rest solve
+(kinase_complex 94 of 98, where `ff65fcc` found 59).
 
 ### BDF accuracy (G1, default start, v0.7.4, amended rule)
 
@@ -105,7 +105,7 @@ same time for every method: the time there is the rest solve, not the method.
   kencarp4, sdirk4 and the fastest stage-1 method), then `python3 bench/fit_matrix_summary.py runs/fit_matrix/k1s10`.
 - **What each cell runs:** 20 starts (the reference's own x0), 8 threads. Each cell is scored with `gates/g2_objective.py` and
   `gates/g3_fit.py` against PhosKinTime v0.7.4.
-- **Binary:** commit `9b8ca9b`, the one before the TRF roundoff → `xtol` mapping (`d81ef7f`). The `failed` stops of dop853
+- **Binary:** commit `553396a`, the one before the TRF roundoff → `xtol` mapping (`10fb5f6`). The `failed` stops of dop853
   and implicit_euler at the optimum are that roundoff case.
 - **Machine:** AMD EPYC 7451 (2 × 24 cores, 96 threads), shared with other jobs (load 14–17). Every cell ran once.
 - **Columns:**

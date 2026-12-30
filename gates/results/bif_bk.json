@@ -5,7 +5,7 @@
   "julia": "1.13.5",
   "tolerance": 1e-06,
   "rules": "for reading BifurcationKit's output, fixed before any comparison was made (design section 7.3):\n  R1  :endpoint entries are the branch's ends, not special points.\n  R2  a :bp where the branch's parameter turns is a fold (BifurcationKit 0.5.6 labels folds :bp).\n  R3  codimension-2 points within 1e-8 of the curve's seed are discarded (the spurious cusp at the start point).\n  R4  pkt-bif's NS0 (a bialternate zero that is not a Hopf) has no BifurcationKit label and is listed, not compared.\n  R5  the reference location is BifurcationKit's own Newton refinement (newton_fold / newton_hopf, and newton_bt on\n      the two-parameter curves) where it converged, else its bisection location.\n  R6  where an exact or published value exists (EXACT: the cusp at (0,0); the catalytic cusp point as MatCont\n      publishes it) both BifurcationKit and pkt-bif are judged against it at 1e-6 instead of against each other,\n      and both distances are listed (owner decision of 2026-12-28).",
-  "commit": "e241c15",
+  "commit": "e69a92e",
   "tree": "clean",
   "result": "fail",
   "cases_total": 11,

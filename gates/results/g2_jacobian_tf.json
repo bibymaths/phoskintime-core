@@ -1,11 +1,11 @@
 {
  "gate": "G2 Jacobian",
- "dataset": "40f2adf_tf",
+ "dataset": "6ac53bd_tf",
  "tolerance": "||J_core,j - J_fd,j|| <= 1e-5 max(||J_fd,j||, 1e-12); J_fd per ACCEPTANCE.md G2 (FD solves rtol 1e-13 atol 1e-16; FD noise floor <= 1e-6 allowed, owner 2026-12-23)",
  "points": {
   "theta_start": {
    "status": "pass",
-   "command": "runs/pktcore-40f2adf jaccheck runs/problems/40f2adf_tf.problem.json --rtol 1e-10 --atol 1e-10 --fd-rtol 1e-13 --fd-atol 1e-16",
+   "command": "runs/pktcore-6ac53bd jaccheck runs/problems/6ac53bd_tf.problem.json --rtol 1e-10 --atol 1e-10 --fd-rtol 1e-13 --fd-atol 1e-16",
    "rule": "ACCEPTANCE.md G2 + owner decision 2026-12-23 (FD noise floor <= 1e-6 allowed)",
    "worst_rel": 1.5271691971718335e-06,
    "columns_pass": 59,
@@ -644,7 +644,7 @@
   },
   "sbmlsim_18 (reference best)": {
    "status": "pass",
-   "command": "runs/pktcore-40f2adf jaccheck runs/problems/40f2adf_tf.problem.json --sbmlsim-run <baselines>/40f2adf_tf-v0.7.4/optimization/sbmlsim_runs/PetabExperiment_run_18.json --rtol 1e-10 --atol 1e-10 --fd-rtol 1e-13 --fd-atol 1e-16",
+   "command": "runs/pktcore-6ac53bd jaccheck runs/problems/6ac53bd_tf.problem.json --sbmlsim-run <baselines>/6ac53bd_tf-v0.7.4/optimization/sbmlsim_runs/PetabExperiment_run_18.json --rtol 1e-10 --atol 1e-10 --fd-rtol 1e-13 --fd-atol 1e-16",
    "rule": "ACCEPTANCE.md G2 + owner decision 2026-12-23 (FD noise floor <= 1e-6 allowed)",
    "worst_rel": 1.0513334269539073e-07,
    "columns_pass": 59,
@@ -1249,11 +1249,11 @@
    ]
   }
  },
- "commit": "40f2adf",
+ "commit": "6ac53bd",
  "status": "pass",
- "note": "the fit defaults of 2026-12-27 (KenCarp5, pkt-trf, Newton 1e-3, secant off; W3 wide-JIT cache), binary 40f2adf",
+ "note": "the fit defaults of 2026-12-27 (KenCarp5, pkt-trf, Newton 1e-3, secant off; W3 wide-JIT cache), binary 6ac53bd",
  "earlier": {
-  "commit": "444f6dd",
+  "commit": "a0b08d1",
   "status": "pass",
   "points": {
    "theta_start": {

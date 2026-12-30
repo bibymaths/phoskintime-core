@@ -21,7 +21,7 @@
  "core": {
   "bin": "runs/g23_libm/tgfb_net_small_tf/pktcore-fit",
   "method": "sdirk4",
-  "commit": "ad033e2"
+  "commit": "f2da51e"
  },
  "rows": [
   {
@@ -1747,5 +1747,5 @@
    "ref_seconds": 0.007349138148128986
   }
  ],
- "core_fit_commit": "ad033e2"
+ "core_fit_commit": "f2da51e"
 }

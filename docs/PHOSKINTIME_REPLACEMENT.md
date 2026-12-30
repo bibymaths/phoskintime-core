@@ -12,11 +12,11 @@ listed as "should never move to the core" (equations and model generation, objec
 **Owner decision (2026-12-28):** that last part is narrowed by a boundary (Part 3.0). Generic parts of the list move
 into the core; PhosKinTime's domain stays with PhosKinTime, as Python or as its own domain crates on top of the core.
 
-Basis: PhosKinTime HEAD `4dca548` (`v0.8.0-2`), phoskintime-core `08a070d`. Two rounds of read-only surveys (four,
+Basis: PhosKinTime HEAD `4dca548` (`v0.8.0-2`), phoskintime-core `73f61ab`. Two rounds of read-only surveys (four,
 then three agents); main claims checked against the code (pins, imports, the binding surface, gate rows, cited lines,
 the tolerances quoted from `ACCEPTANCE.md`). Nothing was run or measured; sizes (S, M, L, XL) are relative effort
 judged from code, not time. PhosKinTime paths are relative to `phoskintime/networkmodel/` unless they start with
-another top-level folder. The first survey's per-module verdict tables are in this file's history (`c3a2e3d`).
+another top-level folder. The first survey's per-module verdict tables are in this file's history (`3cee8c0`).
 
 ## Where things stand
 
@@ -203,7 +203,7 @@ Before removing sbmlsim, declare directly what PhosKinTime imports and today get
 
 ## Part 2 — Replacement work items (the ranked items and candidates)
 
-The 7 ranked items of the first survey and every candidate ("available", "sensible", "planned", "replace", "replace partly"), duplicates merged, as work items with their Python API, call sites, gates and files. Items B1-B9 implement the F and S rows of Part 1 (B5 = F1+F3, B6 = F4, B7 = F5+F6, B3 = S2, B4 = S3, B8 = S5+S6, B9 = A2); the former "keep" rows are Part 1 (X, R, P, A) and Part 3. Code read at core `8084057`/`08a070d` and PhosKinTime `4dca548`; nothing was run. PhosKinTime paths are relative to `phoskintime/networkmodel/`. PhosKinTime call-site changes are made in PhosKinTime; this repository only documents them.
+The 7 ranked items of the first survey and every candidate ("available", "sensible", "planned", "replace", "replace partly"), duplicates merged, as work items with their Python API, call sites, gates and files. Items B1-B9 implement the F and S rows of Part 1 (B5 = F1+F3, B6 = F4, B7 = F5+F6, B3 = S2, B4 = S3, B8 = S5+S6, B9 = A2); the former "keep" rows are Part 1 (X, R, P, A) and Part 3. Code read at core `7352c0d`/`73f61ab` and PhosKinTime `4dca548`; nothing was run. PhosKinTime paths are relative to `phoskintime/networkmodel/`. PhosKinTime call-site changes are made in PhosKinTime; this repository only documents them.
 
 Common rules for every item:
 - Comparisons with the reference are 1e-6 relative (owner), except where `ACCEPTANCE.md` sets another bound (Jacobian 1e-5, Laplace covariance 1e-4, MCMC 2 Monte-Carlo standard errors).

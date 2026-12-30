@@ -3816,15 +3816,15 @@
  },
  "diagnostics": {
   "n_two_site_groups_a": "diagnostic only, verdict unchanged: the one failing sample (1 of 101, fraction 1.222) is 1.233 with the core at rtol 1e-12 / atol 1e-14, and the core at 1e-10 differs from the core at 1e-12 by 0.011 of the bound at that sample (script runs/b3/diag_tsg.py, not committed): the gap is on the reference side at its 1e-10",
-  "hosts": "cancel and e local; n and g5 on erekose; one module (core_module_sha256) for every part, built from 52c85e7"
+  "hosts": "cancel and e local; n and g5 on erekose; one module (core_module_sha256) for every part, built from f7b5dd9"
  },
  "commit_measured": {
-  "module": "52c85e7",
+  "module": "f7b5dd9",
   "script": {
-   "cancel": "52c85e7",
-   "e": "52c85e7",
-   "n": "0b503a2",
-   "g5": "0b503a2"
+   "cancel": "f7b5dd9",
+   "e": "f7b5dd9",
+   "n": "5243cab",
+   "g5": "5243cab"
   }
  }
 }

@@ -1,6 +1,6 @@
 {
  "command": "python3 bench/sim_methods.py --work runs/g1_074 runs/g1_074_steady --methods sdirk4 kencarp5 bdf lsoda --runs 7",
- "commit": "ed01a51",
+ "commit": "5e22c1b",
  "core_binary_sha256": "a30529518aa1bccbf70514aa11aa46f9863ed01c1c55df2a0302c66a547171fc",
  "machine": {
   "cpu": "AMD EPYC 7451 24-Core Processor",

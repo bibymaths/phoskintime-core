@@ -5,7 +5,7 @@
  "points": {
   "theta_start": {
    "status": "pass",
-   "command": "runs/pktcore-ad033e2 jaccheck runs/problems/tgfb_net_small_k1s10_sequential.problem.json --rtol 1e-10 --atol 1e-10 --fd-rtol 1e-13 --fd-atol 1e-16",
+   "command": "runs/pktcore-f2da51e jaccheck runs/problems/tgfb_net_small_k1s10_sequential.problem.json --rtol 1e-10 --atol 1e-10 --fd-rtol 1e-13 --fd-atol 1e-16",
    "rule": "ACCEPTANCE.md G2 + owner decision 2026-12-23 (FD noise floor <= 1e-6 allowed)",
    "worst_rel": 3.540539295529845e-08,
    "columns_pass": 61,
@@ -631,7 +631,7 @@
   },
   "sbmlsim_13 (reference best)": {
    "status": "pass",
-   "command": "runs/pktcore-ad033e2 jaccheck runs/problems/tgfb_net_small_k1s10_sequential.problem.json --sbmlsim-run <baselines>/tgfb_net_small_k1s10_sequential-v0.7.4/optimization/sbmlsim_runs/PetabExperiment_run_13.json --rtol 1e-10 --atol 1e-10 --fd-rtol 1e-13 --fd-atol 1e-16",
+   "command": "runs/pktcore-f2da51e jaccheck runs/problems/tgfb_net_small_k1s10_sequential.problem.json --sbmlsim-run <baselines>/tgfb_net_small_k1s10_sequential-v0.7.4/optimization/sbmlsim_runs/PetabExperiment_run_13.json --rtol 1e-10 --atol 1e-10 --fd-rtol 1e-13 --fd-atol 1e-16",
    "rule": "ACCEPTANCE.md G2 + owner decision 2026-12-23 (FD noise floor <= 1e-6 allowed)",
    "worst_rel": 3.62975927254984e-08,
    "columns_pass": 61,
@@ -1256,6 +1256,6 @@
    ]
   }
  },
- "commit": "ad033e2",
+ "commit": "f2da51e",
  "status": "pass"
 }

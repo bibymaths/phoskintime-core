@@ -538,6 +538,6 @@
   "result": "pass",
   "tolerances": "ACCEPTANCE.md bifurcation bullets 2026-12-28",
   "worst_fraction": 0.7877561163035125,
-  "commit": "24d6d5c",
+  "commit": "06505f8",
   "tree": "clean"
 }

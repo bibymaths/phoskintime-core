@@ -1,6 +1,6 @@
 # Engine gaps: state-dependent event triggers and non-finite numbers
 
-Scoping (2026-12-28, at commit 57e5431). **Implemented 2026-12-29**: state events (Runge-Kutta methods and BDF,
+Scoping (2026-12-28, at commit e7c7ce1). **Implemented 2026-12-29**: state events (Runge-Kutta methods and BDF,
 `crates/pkt-sim/src/solver/stevent.rs`, ACCEPTANCE "State events") and non-finite numbers (the reader's Python JSON
 tokens are read; no tagged encoding). Reader gate N: nothing left not run. Event delays, priorities and `delay()` followed the same day (`solver/delay.rs`, ACCEPTANCE "Event delays, priorities and `delay()`"). Still open: those in BDF, state events in Radau5 and LSODA, their gradients, `delay()` in the Python importer (refused there). The text below is the scoping as written.
 
