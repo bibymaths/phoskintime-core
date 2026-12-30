@@ -209,6 +209,19 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
     parameter-valued piecewise switch times as breakpoints, Giordano with the collection's own atol where it gives
     one (written before rerunning), Borghans investigated.
 
+47. **2026-12-30: control analysis after PySCeSToolbox (owner, one round of questions), with decision 43.** Our own
+    implementation (PySCeSToolbox is BSD-3; PySCeS's licence unverified, Maxima likely GPL: neither is a
+    dependency). Core: numeric flux, concentration and response coefficients at steady state from the reduced
+    Jacobian, the summation and connectivity theorems as tests; the thermodynamic/kinetic elasticity split for rate
+    laws of the form v = f(X)(1 - Gamma/Keq), refused by name where the split is not unique; symbolic control
+    coefficients (control patterns) from the tapes for small models; supply-demand rate characteristics (clamp one
+    species, scan it, supply and demand rates and their elasticities). PhosKinTime, after integration step 13:
+    time-resolved response coefficients d ln x(t) / d ln u_k from forward sensitivities; futile-cycle diagnostics per
+    site (phosphorylation and dephosphorylation flux, net vs cycling flux, implied ATP turnover); the split of each
+    site's inflow elasticity into kinase drive and substrate/occupancy (mass action) over time; supply-demand per
+    phosphoform, mainly near the pre-stimulus rest. Sources: doi:10.1093/bioinformatics/btx567,
+    doi:10.1021/jp108412s, doi:10.1093/bioinformatics/btq141.
+
 ## Provisional
 
 - 2026-12-28 `libm` (merge `e3ba95d`): `hypot` was also routed through `libm` and banned by the lint test,
