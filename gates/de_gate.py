@@ -180,11 +180,16 @@ def main() -> int:
             key = {k: [(s["x"].tobytes(), s["cost"], s["residual_evals"], s["jacobian_evals"], s["status"])
                        for s in f["starts"]] for k, f in runs.items()}
             invariant = key[1] == key[8] == key[16]
+            # one member at a time (de_lanes=1) against the lanes of the default: the same bits
+            alone = {threads: core.fit(starts, optimizer="de", de_seed=SEED, de_lanes=1, threads=threads)
+                     for threads in (1, 8, 16)}
+            same = all([(s["x"].tobytes(), s["cost"], s["residual_evals"], s["jacobian_evals"], s["status"])
+                        for s in f["starts"]] == key[1] for f in alone.values())
             ours = [cost(s["x"]) for s in runs[1]["starts"]]
             best = (min(ours), min(theirs))
             median = (float(np.median(ours)), float(np.median(theirs)))
             passed = best[0] <= best[1] * (1 + 1e-6) and median[0] <= median[1] * (1 + 1e-6)
-            ok = ok and passed and invariant
+            ok = ok and passed and invariant and same
             out["problems"][name] = {
                 "parameters": len(core_ids),
                 "truth_cost": cost(core.to_scale(np.array([make()[1][p] for p in core_ids]))),
@@ -197,8 +202,9 @@ def main() -> int:
                             "wall_seconds": ref_seconds},
                 "cost_gate": "pass" if passed else "fail",
                 "thread_invariance": "pass" if invariant else "fail",
+                "lanes_same_bits": "pass" if same else "fail",
             }
-            print(name, {k: out["problems"][name][k] for k in ("cost_gate", "thread_invariance", "truth_cost")},
+            print(name, {k: out["problems"][name][k] for k in ("cost_gate", "thread_invariance", "lanes_same_bits", "truth_cost")},
                   "core best/median", best[0], median[0], "sbmlsim", best[1], median[1], flush=True)
     out["result"] = "pass" if ok else "fail"
     if RUNS >= 10:
