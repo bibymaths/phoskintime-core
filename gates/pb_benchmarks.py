@@ -128,6 +128,10 @@ def identifiers(d):
 def clean(text, d, ids):
     """An error text without paths, identifiers or values (the construct's name stays)."""
     text = " ".join(str(text).split()).replace(str(d), "<problem>")
+    # a core error in its Debug form: the refused feature, without the place it names and the backtrace note
+    m = re.search(r'Unsupported \{ feature: "((?:[^"\\]|\\.)*)", at: "', text)
+    if m:
+        text = "unsupported: " + m.group(1).replace('\\"', "'")
     text = re.sub(r"\b(observable|noise)Parameter(\d+)_\w+", r"\1Parameter\2_<id>", text)
     text = re.sub(r"(/[\w.\-]+){2,}/?", "<path>", text)
     text = re.sub(r"""(["'])([^"'\\]*)\1""",
