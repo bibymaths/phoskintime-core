@@ -177,7 +177,7 @@ fn add_outer(m: &mut [f64], row: &[f64], w: f64) {
 }
 
 /// The Laplace approximation at `x` (forward sensitivities at the width [`Problem::jacobian_width`] picks). `o` is
-/// the simulation of the Jacobian: a Runge-Kutta method or BDF (the fit's, e.g. KenCarp5; `SimOptions::default()`
+/// the simulation of the Jacobian: a Runge-Kutta method, BDF or LSODA (the fit's, e.g. KenCarp5; `SimOptions::default()`
 /// is SDIRK4 at 1e-8 / 1e-10). Noise that varies with x: [`LaplaceOptions::noise`] (module docs).
 /// Errors: x outside its bounds or not finite, a failed simulation, a non-finite residual or Jacobian entry (or,
 /// for noise that varies, a non-finite row of its mean or noise).

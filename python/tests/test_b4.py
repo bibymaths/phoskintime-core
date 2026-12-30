@@ -157,8 +157,6 @@ def test_errors(chain):
         chain.sensitivities(TIMES, ["k1", "k1"])
     with pytest.raises(phoskintime_core._core.InputError, match="lanes"):
         chain.sensitivities(TIMES, ["k1"], lanes=3)
-    with pytest.raises(phoskintime_core._core.UnsupportedError, match="BDF"):
-        chain.sensitivities(TIMES, ["k1"], method="BDF", changes=[(1.0, {"k1": 1.0})])
     with pytest.raises(phoskintime_core._core.CoreError):
         chain.sensitivities(TIMES, ["k1"], selections=["r1"])
     bad = json.loads(json.dumps(chain_document()))

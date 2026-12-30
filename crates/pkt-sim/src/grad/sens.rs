@@ -857,7 +857,7 @@ impl Compiled {
 
     /// The one-lane forward run [`Compiled::jacobian_lanes_from`] can start from: [`Compiled::simulate`] at
     /// `consts` with the run recorded (at most [`FORWARD_RECORD_LIMIT`] numbers). Its outputs are the same bits as
-    /// `simulate`'s. Only Runge-Kutta methods have forward sensitivities: for another the record is never used.
+    /// `simulate`'s. For a method without forward sensitivities (Radau5) the record is never used.
     pub fn forward_recorded(
         &self,
         consts: &[f64],

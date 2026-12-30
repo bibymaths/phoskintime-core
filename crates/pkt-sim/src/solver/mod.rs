@@ -123,7 +123,7 @@ impl StepControl {
 /// max |dy/dt| <= tol, states >= -tol, a stable Jacobian; states clamped at 0). Then the overridden constants take
 /// the run's values and the states keep the rest state. Not with a model that has its own `steady_state` start.
 /// Forward sensitivities take it (the rest state's tangents by the implicit function theorem, under the
-/// overrides); an overridden constant cannot be differentiated; adjoints refuse it.
+/// overrides); forward sensitivities of an overridden constant are refused, adjoints give its run-phase derivative.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PreEquilibration {
     /// `(index into const_ids, value)` of every overridden constant

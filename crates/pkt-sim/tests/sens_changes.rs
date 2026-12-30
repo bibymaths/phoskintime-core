@@ -2,7 +2,7 @@
 //! ([`Compiled::jacobian_flat_changes`]): against central differences of the forward run with the same changes / start
 //! (the changed constants are held at their new values after the change, so their own derivatives there come from
 //! before it), lane widths 1 and 4, shared lanes on and off; without changes and `y0` the same bits as
-//! [`Compiled::jacobian_flat_from`]. BDF refuses changes by name.
+//! [`Compiled::jacobian_flat_from`]. BDF and LSODA against the same differences (of KenCarp5 runs).
 //!
 //! Invented model (that of `const_assign_sens.rs`): constants kin, k, u and x0 (x0 := 1 + 0.1 u, an initial
 //! assignment), drive = kin u / x0 (a constant assignment), pulse = drive (1 + 0.5 sin t), A' = pulse − k A,
@@ -159,10 +159,24 @@ fn without_changes_the_same_bits_as_before() {
 }
 
 #[test]
-fn bdf_refuses_changes_by_name() {
+fn multistep_changes_and_start_state_against_differences() {
+    // BDF's and LSODA's tangents (discrete, step decisions held) against differences of KenCarp5 runs
     let c = model(false);
-    let o = opts(Method::Bdf);
     let sel = sel(&c);
-    let e = c.jacobian_flat_changes::<1>(&P, &changes(), None, &WHICH, &TIMES, &sel, &o).unwrap_err();
-    assert!(e.to_string().contains("BDF"), "{e}");
+    let y0 = [0.7, 0.25];
+    for (y0, what) in [(None, "changes"), (Some(&y0[..]), "y0 + changes")] {
+        let f = fd(&c, &ch1(&changes()), y0, &sel, &opts(Method::KenCarp5));
+        for m in [Method::Bdf, Method::Lsoda] {
+            let j = c.jacobian_flat_changes::<4>(&P, &changes(), y0, &WHICH, &TIMES, &sel, &opts(m)).unwrap();
+            for s in 0..sel.len() {
+                for k in 0..WHICH.len() {
+                    let scale = (0..TIMES.len()).fold(0.0f64, |a, t| a.max(f[t][s][k].abs())).max(1e-9);
+                    for t in 0..TIMES.len() {
+                        let (u, v) = (j.row(t, s)[k], f[t][s][k]);
+                        assert!((u - v).abs() <= 1e-6 * scale, "{what} {m:?}: t{t} out {s} dir {k}: {u} vs fd {v}");
+                    }
+                }
+            }
+        }
+    }
 }

@@ -1,5 +1,12 @@
 # PROGRESS
 
+## 2026-12-30: #9 rest (branch of this entry, not merged)
+
+Adjoint gradients accept steady-state and pre-equilibrated starts (implicit function theorem); forward sensitivities
+under BDF take timed changes and start states; LSODA has forward sensitivities. Gate `rest_and_multistep_sens`
+120/120 (GATES.md). cargo workspace and python/tests (299) pass on marvin. Still refused: forward sensitivities under
+Radau5 and of a constant the pre-equilibration overrides.
+
 ## 2026-12-30: queue (owner decision 42)
 
 Running: integration step 8; DE follow-ups (lanes); adjoints with events (#9); SBML writer and validator binding;
