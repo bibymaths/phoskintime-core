@@ -1,12 +1,17 @@
 //! The module functions which belong to no class: options, names, the JIT, libm's scales, bifurcations, reports.
 
 use crate::common::{method_names, optimizer_names, unknown};
+use crate::model::sbml_error;
 use crate::fit::options_dict;
-use crate::value::{as_list, as_str, Args, Value};
+use crate::value::{as_list, as_str, Args, Dict, Value};
 use crate::{input, Failure, PktStatus};
 use pkt_report::{Block, Document, Inline, ReportError, Table};
+use pkt_sbml::json::J;
+use pkt_sbml::validate::{validate, Issue, Options};
+use pkt_sbml::write::{to_sbml_at_rest, to_sbml_level, to_sbml_with, Metadata};
 use pktcore::fit::FitOptions;
 use std::path::Path;
+use pktcore::CoreError;
 
 /// `values` mapped one by one with libm for the scales `scales` (`lin`, `log`, `log10`): the values sbmlsim-core
 /// 0.99 checks its priors' supports with (see `libm_from_scale`).
@@ -95,9 +100,74 @@ fn block(v: &Value) -> Result<Block, Failure> {
     })
 }
 
+/// A validator finding as a dict (`errorId` is libSBML's error id).
+fn issue(i: &Issue) -> Value {
+    let mut d = Dict::new();
+    d.set("id", Value::UInt(i.id.into()));
+    d.set("severity", Value::str(i.severity.as_str()));
+    d.set("category", Value::str(i.category.as_str()));
+    d.set("package", Value::str(i.package.as_str()));
+    d.set("line", Value::UInt(i.line.into()));
+    d.set("column", Value::UInt(i.column.into()));
+    d.set("message", Value::str(i.message.as_str()));
+    d.value()
+}
+
+/// Integers as floats: the format has one kind of number, and the writer compares its document with the reader's
+/// (floats) to the letter.
+fn floats(j: &mut J) {
+    match j {
+        J::Int(_) => *j = J::Float(j.as_f64().expect("a number")),
+        J::Arr(v) => v.iter_mut().for_each(floats),
+        J::Obj(kv) => kv.iter_mut().for_each(|(_, v)| floats(v)),
+        _ => {}
+    }
+}
+
+/// The SBML document of a core model (`pkt_sbml::write`).
+fn sbml_write(a: &Args) -> Result<Value, Failure> {
+    let mut doc = pkt_sbml::json::parse(a.str("model")?).map_err(|e| Failure::from(CoreError::Invalid(e)))?;
+    floats(&mut doc);
+    let level = |name| -> Result<u8, Failure> {
+        let v = a.u64(name)?;
+        u8::try_from(v).map_err(|_| input(format!("{name} = {v} is no SBML {name}")))
+    };
+    let (level, version) = (level("level")?, level("version")?);
+    let rest = a.opt_vec("rest")?;
+    let meta = a.opt_str("metadata")?.map(|m| Metadata::from_json(&m)).transpose().map_err(sbml_error)?;
+    let written = match (&meta, &rest) {
+        (Some(m), _) => to_sbml_with(&doc, level, version, rest.as_deref(), m),
+        (None, Some(r)) => to_sbml_at_rest(&doc, level, version, r),
+        (None, None) => to_sbml_level(&doc, level, version),
+    }
+    .map_err(sbml_error)?;
+    let mut d = Dict::new();
+    d.set("text", Value::Str(written.text));
+    d.set("left_out", Value::List(written.left_out.into_iter().map(Value::Str).collect()));
+    d.set("warnings", Value::List(written.warnings.iter().map(issue).collect()));
+    Ok(d.value())
+}
+
+/// The findings of the SBML validator (`pkt_sbml::validate`), every category on unless turned off.
+fn sbml_validate(a: &Args) -> Result<Value, Failure> {
+    let options = Options {
+        identifier: a.bool("identifier")?,
+        general: a.bool("general")?,
+        sbo: a.bool("sbo")?,
+        mathml: a.bool("mathml")?,
+        units: a.bool("units")?,
+        strict_units: a.bool("strict_units")?,
+        overdetermined: a.bool("overdetermined")?,
+        modeling_practice: a.bool("modeling_practice")?,
+    };
+    Ok(Value::List(validate(a.str("text")?, &options).iter().map(issue).collect()))
+}
+
 pub(crate) fn call(name: &str, a: &Args) -> Result<Value, Failure> {
     Ok(match name {
         "version" => Value::str(pktcore::VERSION),
+        "sbml_write" => sbml_write(a)?,
+        "sbml_validate" => sbml_validate(a)?,
         "default_options" => options_dict(&FitOptions::default()),
         "method_names" => Value::strs(&method_names()),
         "optimizer_names" => Value::strs(&optimizer_names()),

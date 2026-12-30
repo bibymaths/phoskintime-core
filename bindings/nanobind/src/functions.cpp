@@ -47,6 +47,12 @@ void register_functions(nb::module_ &m) {
     define(m, "petab_v1_to_v2", "v1:str, out_dir:str",
            "Convert a PEtab v1 problem (its YAML file or folder) into a PEtab v2 problem in `out_dir`, as `petab`'s "
            "`petab1to2` writes it (without its linting); returns the v2 YAML file's path.");
+    define(m, "sbml_write", "model:str, *, level:u64=3, version:u64=2, rest:vec?, metadata:str?",
+           "The SBML document of a core model's JSON: `{text, left_out, warnings}` (see `phoskintime_core.sbml`).");
+    define(m, "sbml_validate",
+           "text:str, *, identifier:bool=True, general:bool=True, sbo:bool=True, mathml:bool=True, units:bool=True, "
+           "strict_units:bool=True, overdetermined:bool=True, modeling_practice:bool=True",
+           "The findings of the SBML validator: a list of `{id, severity, category, package, line, column, message}`.");
     define(m, "report_escape", "text:str, language:str", "Text escaped for LaTeX or Typst.");
 }
 

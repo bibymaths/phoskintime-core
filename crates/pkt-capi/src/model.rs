@@ -26,6 +26,14 @@ pub struct PktModel {
     pub(crate) constants: HashMap<String, usize>,
 }
 
+pub(crate) fn sbml_error(e: pkt_sbml::Error) -> CoreError {
+    match e {
+        pkt_sbml::Error::Unsupported { feature, at } => CoreError::unsupported(&feature, &at),
+        pkt_sbml::Error::Invalid(m) => CoreError::Invalid(m),
+        e @ pkt_sbml::Error::NotValid { .. } => CoreError::Invalid(e.to_string()),
+    }
+}
+
 fn core_input(msg: String) -> CoreError {
     CoreError::Input(msg)
 }
@@ -61,11 +69,6 @@ impl PktModel {
     /// The core model of an SBML document with the plan's state order and drive breakpoints, as the Python
     /// exporter's `from_sbml(text, extras=...)` makes it.
     pub(crate) fn from_sbml(text: &str, state_order: Option<Vec<String>>, breakpoints: &[f64]) -> Result<PktModel, CoreError> {
-        let sbml_error = |e: pkt_sbml::Error| match e {
-            pkt_sbml::Error::Unsupported { feature, at } => CoreError::unsupported(&feature, &at),
-            pkt_sbml::Error::Invalid(m) => CoreError::Invalid(m),
-            e @ pkt_sbml::Error::NotValid { .. } => CoreError::Invalid(e.to_string()),
-        };
         let mut doc = pkt_sbml::from_sbml(text).map_err(sbml_error)?;
         if let Some((i, v)) = breakpoints.iter().enumerate().find(|(_, v)| !v.is_finite()) {
             return Err(core_input(format!("breakpoints[{i}] = {v} is not finite")));

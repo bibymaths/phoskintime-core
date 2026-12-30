@@ -258,7 +258,12 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
         return Err(unsupported(&format!("SBML level {level} version {version} (the native import reads Level 3)"), ""));
     }
     for a in root.attributes() {
-        if a.namespace().is_some_and(|ns| !core_ns(ns)) && a.name() == "required" && boolean(a.value(), "sbml")? {
+        // distrib's uncertainties do not change the mathematics; its distributions inside the math are refused
+        // where they stand, as every other csymbol
+        if a.namespace().is_some_and(|ns| !core_ns(ns) && ns != crate::metadata::DISTRIB_NS)
+            && a.name() == "required"
+            && boolean(a.value(), "sbml")?
+        {
             let prefix = root
                 .namespaces()
                 .find(|n| Some(n.uri()) == a.namespace())

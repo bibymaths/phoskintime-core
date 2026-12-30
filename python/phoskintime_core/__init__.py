@@ -37,7 +37,11 @@ def __getattr__(name: str):
         from . import scan  # noqa: PLC0415
 
         return getattr(scan, name)
-    if name in ("backend", "gsa", "report", "scan", "_core"):
+    if name in ("validate_sbml", "write_sbml"):
+        from . import sbml  # noqa: PLC0415
+
+        return getattr(sbml, name)
+    if name in ("backend", "gsa", "report", "sbml", "scan", "_core"):
         import importlib  # noqa: PLC0415
 
         return importlib.import_module(f"{__name__}.{name}")
