@@ -274,7 +274,22 @@ impl Compiled {
             Some(sp) => {
                 let nnz = sp.pattern.row_idx().len();
                 let mut bad = [false; W];
-                for q in (0..W).filter(|&q| mask[q]) {
+                if let Some(ss) = &sp.simplicial {
+                    w.lvals.clear();
+                    w.lvals.resize(nnz, [0.0; W]);
+                    for &d in &sp.diag_slot {
+                        w.lvals[d] = [1.0; W];
+                    }
+                    for (e, &slot) in sp.ent_slot.iter().enumerate() {
+                        let jv = w.r[blk.jreg[e] as usize];
+                        let v = &mut w.lvals[slot];
+                        for q in 0..W {
+                            v[q] -= g[q] * jv[q];
+                        }
+                    }
+                    bad = w.spf[bi].factor(ss, sp.pattern.as_ref(), &w.lvals, mask, &mut w.spmem);
+                }
+                for q in (0..W).filter(|&q| mask[q] && sp.simplicial.is_none()) {
                     let vals = &mut w.vals[..nnz];
                     vals.fill(0.0);
                     for &d in &sp.diag_slot {
@@ -284,10 +299,6 @@ impl Compiled {
                         vals[slot] -= g[q] * w.r[blk.jreg[e] as usize][q];
                     }
                     let mat = faer::sparse::SparseColMatRef::new(sp.pattern.as_ref(), vals);
-                    if let Some(ss) = &sp.simplicial {
-                        bad[q] = !splu::factor(ss, &mut w.spf[bi][q], mat, &mut w.spmem);
-                        continue;
-                    }
                     match faer::sparse::linalg::solvers::Lu::try_new_with_symbolic(sp.symbolic.clone(), mat) {
                         Ok(lu) => w.splu[bi][q] = Some(lu),
                         Err(_) => {
@@ -314,21 +325,12 @@ impl Compiled {
             None => lanes::lu_solve::<W>(n, &w.lu[bi], &w.piv[bi], &mut w.rhs[..n]),
             Some(sp) => {
                 use faer::linalg::solvers::Solve;
+                if let Some(ss) = &sp.simplicial {
+                    // a lane without factors (failed or never made) is skipped, as without them below
+                    w.spf[bi].solve(ss, &mut w.rhs[..n]);
+                    return;
+                }
                 for q in 0..W {
-                    if let Some(ss) = &sp.simplicial {
-                        // a lane without factors (failed or never made) is skipped, as without them below
-                        if !w.spf[bi][q].ok {
-                            continue;
-                        }
-                        for i in 0..n {
-                            w.col[i] = w.rhs[i][q];
-                        }
-                        splu::solve(ss, &w.spf[bi][q], &mut w.col[..n], &mut w.col2);
-                        for i in 0..n {
-                            w.rhs[i][q] = w.col[i];
-                        }
-                        continue;
-                    }
                     let Some(lu) = w.splu[bi][q].as_ref() else { continue };
                     for i in 0..n {
                         w.col[i] = w.rhs[i][q];
