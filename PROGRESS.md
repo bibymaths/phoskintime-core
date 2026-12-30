@@ -1,5 +1,17 @@
 # PROGRESS
 
+## 2026-12-30: #8 batched sparse LU (branch of this entry, not merged)
+
+- Scalar paths by share of samples (chronon; before): sparse LU solve 19% (152 states, largest block 61) and 24%
+  (495 states, block 168); TRF dense (38% on cascade102) and the Jacobian sweep were AVX2 already; transcendentals
+  at most 3%.
+- `splu::SpLanes`: faer's bits, on by default for simplicial blocks (above `DENSE_MAX`);
+  `batched_sparse_lu(false)` switches it off. Supernodal blocks and steady-state solves keep faer.
+- blorn, one pinned CPU, median of 3 (load 4-11), invented problems, fit 1 start: 152 states 2.00 -> 1.58 s,
+  495 states 3.47 -> 2.69 s (first run of 3: 3.45 -> 2.60), same cost and x; cascade24 (no sparse block)
+  1.585 -> 1.603 s. Lane-batched simulation, 61-state block: W = 4 -16%, W = 8 -28%, W = 1 -3%, same bits.
+- Dropped: an AVX2 instance of the Runge-Kutta step for W >= 4 (under 2% either way).
+
 ## 2026-12-30: #9 rest (branch of this entry, not merged)
 
 Adjoint gradients accept steady-state and pre-equilibrated starts (implicit function theorem); forward sensitivities
