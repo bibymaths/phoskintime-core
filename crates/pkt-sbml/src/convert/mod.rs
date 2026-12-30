@@ -510,6 +510,16 @@ pub fn convert(text: &str, converter: &str, options: &str) -> Result<Converted, 
     checked(sbml.write(), Some(text)).map(|c| Converted { dropped, ..c })
 }
 
+/// The flat document of a comp document, external model definitions read relative to `base`: libSBML's flattening
+/// without its validation (what is read afterwards is checked as any document is). None without the package.
+pub(crate) fn flatten_comp(text: &str, base: &str) -> Result<Option<String>, Refused> {
+    let mut props = Properties::default();
+    props.options.insert("performValidation".into(), "false".into());
+    props.options.insert("basePath".into(), base.into());
+    let mut sbml = Sbml::read(text).map_err(|m| refuse(Refusal::InvalidObject, m))?;
+    Ok(comp::flatten(&mut sbml, text, &props)?.then(|| sbml.write()))
+}
+
 /// The written document if the conversion added no validation error (every error of the output is one the source
 /// already had, counted by rule id), else refused with its issues. Without a source (setLevelAndVersion, where the
 /// writer reports its own refusals), any error refuses.

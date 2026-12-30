@@ -221,8 +221,27 @@ fn deeper_than(text: &str, limit: usize) -> bool {
     false
 }
 
+/// A comp document read as its flat form (the source recorded is the document given).
+fn flattened(text: &str, base: Option<&std::path::Path>, level: i128, version: i128) -> Result<Read, Error> {
+    if base.is_none() && text.contains("externalModelDefinition ") {
+        return Err(unsupported("comp external model definition in a document given without its folder", ""));
+    }
+    let base = base.and_then(std::path::Path::to_str).filter(|b| !b.is_empty()).unwrap_or(".");
+    let flat = crate::convert::flatten_comp(text, base).map_err(|e| unsupported(&format!("comp: {}", e.message), ""))?;
+    let Some(flat) = flat else { return Err(unsupported("required SBML package 'comp' without its namespace", "")) };
+    let mut read = from_sbml(&flat)?;
+    read.model.set("source", source(text, level, version));
+    Ok(read)
+}
+
 /// The core model of an SBML document's text (as Python reads the file: universal newlines).
 pub fn from_sbml(text: &str) -> Result<Read, Error> {
+    from_sbml_at(text, None)
+}
+
+/// [`from_sbml`] of a document that stands in the folder `base`, which a comp document's external model
+/// definitions are read from.
+pub fn from_sbml_at(text: &str, base: Option<&std::path::Path>) -> Result<Read, Error> {
     if deeper_than(text, MAX_XML_DEPTH) {
         return Err(unsupported(&format!("elements nested more than {MAX_XML_DEPTH} deep"), ""));
     }
@@ -269,6 +288,9 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
                 .find(|n| Some(n.uri()) == a.namespace())
                 .and_then(|n| n.name())
                 .unwrap_or("?");
+            if a.namespace().is_some_and(|ns| ns.contains("/comp/version")) {
+                return flattened(text, base, level, version);
+            }
             return Err(unsupported(&format!("required SBML package '{prefix}'"), ""));
         }
     }
