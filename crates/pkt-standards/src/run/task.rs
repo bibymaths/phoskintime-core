@@ -3,7 +3,6 @@
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use pktcore::steady::RestLimits;
 use pktcore::{Compiled, Model, SimOptions};
 
 use super::edit::{self, Edit};
@@ -263,15 +262,9 @@ impl<'a> Engine<'a> {
                     return Err(unsupported("the time of a steady state", "variable"));
                 }
                 let tol = algorithm::steady(&sim.algorithm, self.options)?;
-                let limits = RestLimits { max_time: None, wall_time: None, max_simulated_time: None, cancel: None };
-                let out = p.compiled.steady_state_at::<1>(None, 0.0, y0.as_deref(), tol, &limits)?;
-                // SED-ML's steady state is a root of the rates, stable or not (the core's `accepted` also asks for
-                // stability, which KINSOL and NLEQ2 do not)
-                if !out.info.rate_ok[0] || out.info.min_state[0] < -tol.max(1e-9) {
-                    let why = out.info.reason[0].clone().unwrap_or_default();
-                    return Err(Error::Solve(format!("{simulation}: no steady state found: {why}")));
-                }
-                let v = p.compiled.values_from::<1>(None, 0.0, 0.0, &out.y, &registers, None)?;
+                let y = super::steady::solve(&p.model, &p.compiled, y0.as_deref(), tol)
+                    .map_err(|e| Error::Solve(format!("{simulation}: {e}")))?;
+                let v = p.compiled.values_from::<1>(None, 0.0, 0.0, &y, &registers, None)?;
                 (vec![0.0], vec![v.iter().map(|v| v[0]).collect()])
             }
             ref kind => {

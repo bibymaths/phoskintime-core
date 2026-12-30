@@ -6,7 +6,8 @@
 //!   model's symbol (a species in concentration unless `hasOnlySubstanceUnits`, a reaction's rate).
 //! - A uniform time course starts at `initialTime`; `oneStep` continues from the model time and gives its two end
 //!   points (as libroadrunner's `simulate(t, t + step, 2)`, which the SED-ML examples' tables show).
-//! - A steady state is a point where every rate is within the tolerance (no stability asked, as KINSOL).
+//! - A steady state is a point where every rate is within the tolerance (no stability asked, as KINSOL) and the
+//!   conserved totals are those of the start.
 //! - A repeated task applies its `setValue` changes to the model for each value of the range and runs the subtasks.
 //!   With `resetModel="false"` the states carry over (not in models with events or initial assignments to
 //!   parameters, which are refused). Its data are those of the runs one after the other; `shape` says how they split.
@@ -16,6 +17,7 @@
 mod algorithm;
 mod edit;
 mod math;
+mod steady;
 mod table;
 mod task;
 

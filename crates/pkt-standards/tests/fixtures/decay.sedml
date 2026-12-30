@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sedML xmlns="http://sed-ml.org/sed-ml/level1/version4" xmlns:sbml="http://www.sbml.org/sbml/level3/version1/core" level="1" version="4">
+  <listOfModels>
+    <model id="base" language="urn:sedml:language:sbml" source="decay.xml"/>
+    <model id="fast" language="urn:sedml:language:sbml" source="base">
+      <listOfChanges>
+        <changeAttribute target="/sbml:sbml/sbml:model/sbml:listOfParameters/sbml:parameter[@id='k']/@value" newValue="1"/>
+        <computeChange target="/sbml:sbml/sbml:model/sbml:listOfSpecies/sbml:species[@id='A']/@initialConcentration">
+          <listOfVariables>
+            <variable id="a" modelReference="fast" target="/sbml:sbml/sbml:model/sbml:listOfSpecies/sbml:species[@id='A']"/>
+          </listOfVariables>
+          <listOfParameters>
+            <parameter id="two" value="2"/>
+          </listOfParameters>
+          <math xmlns="http://www.w3.org/1998/Math/MathML"><apply><times/><ci>two</ci><ci>a</ci></apply></math>
+        </computeChange>
+      </listOfChanges>
+    </model>
+  </listOfModels>
+  <listOfSimulations>
+    <uniformTimeCourse id="course" initialTime="0" outputStartTime="1" outputEndTime="3" numberOfSteps="4">
+      <algorithm kisaoID="KISAO:0000019">
+        <listOfAlgorithmParameters>
+          <algorithmParameter kisaoID="KISAO:0000209" value="1e-11"/>
+          <algorithmParameter kisaoID="KISAO:0000211" value="1e-13"/>
+        </listOfAlgorithmParameters>
+      </algorithm>
+    </uniformTimeCourse>
+    <oneStep id="step" step="1">
+      <algorithm kisaoID="KISAO:0000088"/>
+    </oneStep>
+    <steadyState id="rest">
+      <algorithm kisaoID="KISAO:0000282"/>
+    </steadyState>
+  </listOfSimulations>
+  <listOfTasks>
+    <task id="t_base" modelReference="base" simulationReference="course"/>
+    <task id="t_fast" modelReference="fast" simulationReference="course"/>
+    <task id="t_step" modelReference="base" simulationReference="step"/>
+    <task id="t_rest" modelReference="base" simulationReference="rest"/>
+    <repeatedTask id="pulse" range="i" resetModel="false">
+      <listOfRanges>
+        <uniformRange id="i" start="0" end="2" numberOfSteps="2" type="linear"/>
+        <functionalRange id="k_i" range="i">
+          <math xmlns="http://www.w3.org/1998/Math/MathML">
+            <piecewise><piece><cn>0</cn><apply><eq/><ci>i</ci><cn>1</cn></apply></piece><otherwise><cn>0.5</cn></otherwise></piecewise>
+          </math>
+        </functionalRange>
+      </listOfRanges>
+      <listOfChanges>
+        <setValue target="/sbml:sbml/sbml:model/sbml:listOfParameters/sbml:parameter[@id='k']" modelReference="base" range="k_i">
+          <math xmlns="http://www.w3.org/1998/Math/MathML"><ci>k_i</ci></math>
+        </setValue>
+      </listOfChanges>
+      <listOfSubTasks>
+        <subTask task="t_step" order="1"/>
+      </listOfSubTasks>
+    </repeatedTask>
+    <repeatedTask id="scan" range="v" resetModel="true">
+      <listOfRanges>
+        <vectorRange id="v"><value>1</value><value>2</value></vectorRange>
+      </listOfRanges>
+      <listOfChanges>
+        <setValue target="/sbml:sbml/sbml:model/sbml:listOfSpecies/sbml:species[@id='A']" modelReference="base" range="v">
+          <math xmlns="http://www.w3.org/1998/Math/MathML"><ci>v</ci></math>
+        </setValue>
+      </listOfChanges>
+      <listOfSubTasks>
+        <subTask task="t_rest"/>
+      </listOfSubTasks>
+    </repeatedTask>
+  </listOfTasks>
+  <listOfDataGenerators>
+    <dataGenerator id="time">
+      <listOfVariables><variable id="t" taskReference="t_base" symbol="urn:sedml:symbol:time"/></listOfVariables>
+      <math xmlns="http://www.w3.org/1998/Math/MathML"><ci>t</ci></math>
+    </dataGenerator>
+    <dataGenerator id="a">
+      <listOfVariables><variable id="x" taskReference="t_base" target="/sbml:sbml/sbml:model/sbml:listOfSpecies/sbml:species[@id='A']"/></listOfVariables>
+      <math xmlns="http://www.w3.org/1998/Math/MathML"><ci>x</ci></math>
+    </dataGenerator>
+    <dataGenerator id="a_fast">
+      <listOfVariables><variable id="x" taskReference="t_fast" target="/sbml:sbml/sbml:model/sbml:listOfSpecies/sbml:species[@id='A']"/></listOfVariables>
+      <math xmlns="http://www.w3.org/1998/Math/MathML"><ci>x</ci></math>
+    </dataGenerator>
+    <dataGenerator id="a_peak">
+      <listOfVariables><variable id="x" taskReference="t_base" target="/sbml:sbml/sbml:model/sbml:listOfSpecies/sbml:species[@id='A']"/></listOfVariables>
+      <math xmlns="http://www.w3.org/1998/Math/MathML"><apply><divide/><ci>x</ci><apply><max/><ci>x</ci></apply></apply></math>
+    </dataGenerator>
+    <dataGenerator id="pulse_a">
+      <listOfVariables><variable id="x" taskReference="pulse" target="/sbml:sbml/sbml:model/sbml:listOfSpecies/sbml:species[@id='A']"/></listOfVariables>
+      <math xmlns="http://www.w3.org/1998/Math/MathML"><ci>x</ci></math>
+    </dataGenerator>
+    <dataGenerator id="pulse_t">
+      <listOfVariables><variable id="t" taskReference="pulse" symbol="urn:sedml:symbol:time"/></listOfVariables>
+      <math xmlns="http://www.w3.org/1998/Math/MathML"><ci>t</ci></math>
+    </dataGenerator>
+    <dataGenerator id="rest_b">
+      <listOfVariables><variable id="x" taskReference="scan" target="/sbml:sbml/sbml:model/sbml:listOfSpecies/sbml:species[@id='B']"/></listOfVariables>
+      <math xmlns="http://www.w3.org/1998/Math/MathML"><ci>x</ci></math>
+    </dataGenerator>
+  </listOfDataGenerators>
+  <listOfOutputs>
+    <report id="course_report">
+      <listOfDataSets>
+        <dataSet id="d_time" label="time" dataReference="time"/>
+        <dataSet id="d_a" label="A" dataReference="a"/>
+        <dataSet id="d_fast" label="A, fast" dataReference="a_fast"/>
+        <dataSet id="d_peak" label="A / max A" dataReference="a_peak"/>
+      </listOfDataSets>
+    </report>
+    <report id="pulse_report">
+      <listOfDataSets>
+        <dataSet id="d_t" label="time" dataReference="pulse_t"/>
+        <dataSet id="d_a" label="A" dataReference="pulse_a"/>
+      </listOfDataSets>
+    </report>
+    <plot2D id="scan_plot">
+      <listOfCurves>
+        <curve id="c" logX="false" logY="false" xDataReference="rest_b" yDataReference="rest_b"/>
+      </listOfCurves>
+    </plot2D>
+  </listOfOutputs>
+</sedML>
