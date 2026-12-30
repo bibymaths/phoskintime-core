@@ -174,6 +174,14 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
       against the tapes), automatic Jacobian / sensitivity sparsity with graph coloring, per-lane stiffness switching
       (bit-reproducible).
 
+44. **2026-12-30: failing gates (owner, one round of questions).** R-B5 losses accepted as it stands: 172 of 176
+    measured, the 4 failing cases kept in the record (rosenbrock_bounded/huber/0.1 at 1.9e-10 of 1e-10, core 7.5e-11
+    and SciPy 1.1e-10 off a 60-digit solution; 3 rosenbrock_max_nfev/1.5 stopping on budget, SciPy differing with
+    itself under reversed rows); no tolerance changed. G1 no-floor row: rerun on current develop with the
+    simulation+newton reference (decision of 2026-12-27). Reader L1: the 13 files where libroadrunner's CVODE does
+    not converge get another reference (the files' own expected results, or a second reference simulator, never the
+    core); without one they stay not run; L1 and L3 rerun after #5.
+
 ## Provisional
 
 - 2026-12-28 `libm` (merge `e3ba95d`): `hypot` was also routed through `libm` and banned by the lint test,
