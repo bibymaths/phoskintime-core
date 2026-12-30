@@ -5,6 +5,7 @@ phoskintime-core is BSD-3-Clause. Its Rust dependencies (normal and build, all f
 
 | crate | version | licence |
 |---|---|---|
+| adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 |
 | allocator-api2 | 0.2.22 | MIT OR Apache-2.0 |
 | anyhow | 1.0.105 | MIT OR Apache-2.0 |
 | arbitrary | 1.5.0 | MIT OR Apache-2.0 |
@@ -34,6 +35,7 @@ phoskintime-core is BSD-3-Clause. Its Rust dependencies (normal and build, all f
 | cranelift-module | 0.139.1 | Apache-2.0 WITH LLVM-exception |
 | cranelift-native | 0.139.1 | Apache-2.0 WITH LLVM-exception |
 | cranelift-srcgen | 0.139.1 | Apache-2.0 WITH LLVM-exception |
+| crc32fast | 1.5.6 | MIT OR Apache-2.0 |
 | crunchy | 0.2.4 | MIT |
 | defer | 0.2.1 | MIT/Apache-2.0 |
 | dyn-stack | 0.13.2 | MIT |
@@ -47,6 +49,7 @@ phoskintime-core is BSD-3-Clause. Its Rust dependencies (normal and build, all f
 | faer | 0.24.4 | MIT |
 | faer-traits | 0.24.0 | MIT |
 | find-msvc-tools | 0.1.18 | MIT OR Apache-2.0 |
+| flate2 | 1.2.0 | MIT OR Apache-2.0 |
 | fnv | 1.0.7 | Apache-2.0 / MIT |
 | foldhash | 0.2.0 | Zlib |
 | futures-core | 0.3.34 | MIT OR Apache-2.0 |
@@ -78,6 +81,7 @@ phoskintime-core is BSD-3-Clause. Its Rust dependencies (normal and build, all f
 | memchr | 2.8.4 | Unlicense OR MIT |
 | memmap2 | 0.9.12 | MIT OR Apache-2.0 |
 | minicov | 0.3.8 | Apache-2.0/MIT |
+| miniz_oxide | 0.9.1 | MIT OR Zlib OR Apache-2.0 |
 | nano-gemm | 0.2.2 | MIT |
 | nano-gemm-c32 | 0.2.1 | MIT |
 | nano-gemm-c64 | 0.2.1 | MIT |
@@ -118,6 +122,7 @@ phoskintime-core is BSD-3-Clause. Its Rust dependencies (normal and build, all f
 | serde_derive | 1.0.230 | MIT OR Apache-2.0 |
 | serde_json | 1.0.157 | MIT OR Apache-2.0 |
 | shlex | 2.0.1 | MIT OR Apache-2.0 |
+| simd-adler32 | 0.3.10 | MIT |
 | slab | 0.4.12 | MIT |
 | smallvec | 1.16.7 | MIT OR Apache-2.0 |
 | stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 |
@@ -130,6 +135,7 @@ phoskintime-core is BSD-3-Clause. Its Rust dependencies (normal and build, all f
 | thiserror-impl | 1.0.69 | MIT OR Apache-2.0 |
 | tinyvec | 1.13.3 | Zlib OR Apache-2.0 OR MIT |
 | tokio | 1.55.0 | MIT |
+| typed-path | 0.12.4 | MIT OR Apache-2.0 |
 | unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 |
 | unicode-normalization | 0.1.26 | (MIT OR Apache-2.0) AND Unicode-3.0 |
 | version_check | 0.9.5 | MIT/Apache-2.0 |
@@ -160,6 +166,7 @@ phoskintime-core is BSD-3-Clause. Its Rust dependencies (normal and build, all f
 | windows_x86_64_msvc | 0.52.6 | MIT OR Apache-2.0 |
 | zerocopy | 0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT |
 | zerocopy-derive | 0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT |
+| zip | 7.4.0 | MIT |
 | zmij | 1.0.23 | MIT |
 
 The optional `jit` feature (pkt-kernels, forwarded by pkt-sim, phoskintime-core and pkt-cli; x86-64 only) adds

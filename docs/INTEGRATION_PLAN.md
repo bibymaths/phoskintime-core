@@ -284,7 +284,7 @@ statuses are the recorded ones; none was rerun for this plan.
 | `exchange/experiments.py:184-187`, `sim/sensitivity.py:234-316`, `analysis/temporal_sensitivity.py`: `SensitivityResult`, netCDF, charts, `Formula` observables | B8 (pass: designs, indices, reductions) / S6-S8 | result class and netCDF in `python/phoskintime_core` (beside `gsa.py`) |
 | `exchange/sbml_model.py:196-560` (sbmlutils factory: units, annotations, notes, creators), `sim/bands.py:283` (distrib) | X1, X2; R-X1 **fail** (latest rerun: steady-state starts), writer at all levels not run | built: `phoskintime_core.write_sbml(model, metadata=...)` (units, names, SBO, notes, annotations, creators, distrib). Missing: units on numeric literals, several compartments, named function definitions, ORCID (the core model does not hold the first three) |
 | `app/explorer.py:2011-2025` (`validate_doc`) | X3 validator, **fail** (one recorded libSBML difference) | built: `phoskintime_core.validate_sbml` (`modeling_practice=False, units=False, strict_units=False` for the explorer's check) |
-| `exchange/sedml.py`, `exchange/combine.py`, `exchange/uniprot.py` annotations | Part 3, E; no gate | `pkt-standards` (not written) |
+| `exchange/sedml.py`, `exchange/combine.py`, `exchange/uniprot.py` annotations | Part 3, E; no gate | `pkt-standards` (SED-ML L1V3/L1V4 and OMEX, `phoskintime_core.sedml` / `.omex`; UniProt annotations not written) |
 | `app/panels.py`, `app/figure.py`, `sim/panels_bundle.py`: panel declarations, bundle writer, front end | A1, A3; no gate (the engine is B9, **pass**) | `pkt-app` (not written), `web/` front end |
 | `phoskintime/config/progress.py:35,148-149`: reporters, event file | P1; callbacks pass under B3, B9 | `python/phoskintime_core/progress.py` (not written) |
 

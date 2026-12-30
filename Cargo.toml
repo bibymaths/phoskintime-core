@@ -11,6 +11,7 @@ members = [
     "crates/core",
     "crates/pkt-cli",
     "crates/pkt-sbml",
+    "crates/pkt-standards",
     "crates/pkt-wasm",
     "crates/pkt-bif",
     "crates/pkt-report",

@@ -7,6 +7,9 @@
 //! - `pktcore bif continue|hybrid <model> <request.json> [-o out.json]`: bifurcation analysis (pkt-bif),
 //!   [`bif_cmd::main`].
 //!
+//! - `pktcore sedml run <file.omex|file.sedml> [-o dir]` and `pktcore omex list|extract|pack` (pkt-standards),
+//!   [`standards_cmd`].
+//!
 //! The binaries `pktcore-run` and `pktcore-fit` are the same commands under their earlier names. Input and output
 //! are JSON, described in [`run_cmd`] and [`fit_cmd`].
 //!
@@ -22,3 +25,4 @@
 pub mod bif_cmd;
 pub mod fit_cmd;
 pub mod run_cmd;
+pub mod standards_cmd;

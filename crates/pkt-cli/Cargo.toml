@@ -23,5 +23,6 @@ jit = ["phoskintime-core/jit"]
 [dependencies]
 phoskintime-core = { path = "../core" }
 pkt-sbml = { path = "../pkt-sbml" }
+pkt-standards = { path = "../pkt-standards" }
 pkt-bif = { path = "../pkt-bif" }
 serde_json = { version = "1", features = ["float_roundtrip"] }

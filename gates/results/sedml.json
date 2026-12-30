@@ -1,0 +1,1042 @@
+{
+ "status": "fail",
+ "rule": "max |core - ref| <= 1e-6 max |ref| + 1e-10 per data set",
+ "core": {
+  "rtol": 1e-12,
+  "atol": 1e-14,
+  "max_steps": 100000000
+ },
+ "reference": {
+  "libroadrunner": "2.12.0",
+  "libsedml": "2.0.34",
+  "rtol": 1e-12,
+  "atol": 1e-12
+ },
+ "test_suite_commit": "05ee09a345be9e934eb2901518815aead4917676",
+ "E": {
+  "archives": 13,
+  "failed": 0,
+  "documents_equal": 12,
+  "documents_refused": 1
+ },
+ "H": {
+  "sets": 192,
+  "failed": 149,
+  "not_compared": 0
+ },
+ "N": {
+  "sets": 192,
+  "failed": 18,
+  "not_compared": 0
+ },
+ "refused_outputs": 18,
+ "solve_failures": 4,
+ "cases": {
+  "Caravagna-J-Theor-Biol-2010-tumor-suppressive-oscillations": {
+   "E": {
+    "entries_bytes_equal": true,
+    "manifest_equal": true,
+    "metadata_equal": true,
+    "sedml": {
+     "BIOMD0000000912_sim.sedml": "equal"
+    }
+   },
+   "refused": [],
+   "outputs": 2,
+   "H": {
+    "sets": 8,
+    "failed": 6,
+    "worst_error_over_bound": 1002.1756122361297,
+    "failed_sets": {
+     "Figure_1_bottom_left/data_gen_E": {
+      "pass": false,
+      "error_over_bound": 255.57491184383835
+     },
+     "Figure_1_bottom_left/data_gen_I": {
+      "pass": false,
+      "error_over_bound": 1002.1756122361297
+     },
+     "Figure_1_bottom_left/data_gen_T": {
+      "pass": false,
+      "error_over_bound": 648.4095676374674
+     },
+     "report/data_set_E": {
+      "pass": false,
+      "error_over_bound": 255.57491184383835
+     },
+     "report/data_set_I": {
+      "pass": false,
+      "error_over_bound": 1002.1756122361297
+     },
+     "report/data_set_T": {
+      "pass": false,
+      "error_over_bound": 648.4095676374674
+     }
+    },
+    "not_compared": []
+   },
+   "N": {
+    "sets": 8,
+    "failed": 0,
+    "worst_error_over_bound": 0.1720782683150722,
+    "failed_sets": {},
+    "not_compared": []
+   }
+  },
+  "Ciliberto-J-Cell-Biol-2003-morphogenesis-checkpoint-Fehlberg": {
+   "E": {
+    "entries_bytes_equal": true,
+    "manifest_equal": true,
+    "metadata_equal": true,
+    "sedml": {
+     "simulation_1.sedml": "equal"
+    }
+   },
+   "refused": [
+    {
+     "sedml": "simulation_1.sedml",
+     "id": "report",
+     "reason": "unsupported: algorithm KISAO:0000086 (not a method the core has) (algorithm)"
+    },
+    {
+     "sedml": "simulation_1.sedml",
+     "id": "Figure_3a",
+     "reason": "unsupported: algorithm KISAO:0000086 (not a method the core has) (algorithm)"
+    },
+    {
+     "sedml": "simulation_1.sedml",
+     "id": "Figure_3b",
+     "reason": "unsupported: algorithm KISAO:0000086 (not a method the core has) (algorithm)"
+    },
+    {
+     "sedml": "simulation_1.sedml",
+     "id": "Figure_3c",
+     "reason": "unsupported: algorithm KISAO:0000086 (not a method the core has) (algorithm)"
+    },
+    {
+     "sedml": "simulation_1.sedml",
+     "id": "Figure_3d",
+     "reason": "unsupported: algorithm KISAO:0000086 (not a method the core has) (algorithm)"
+    }
+   ],
+   "outputs": 0,
+   "H": {
+    "sets": 0,
+    "failed": 0,
+    "worst_error_over_bound": null,
+    "failed_sets": {},
+    "not_compared": []
+   },
+   "N": {
+    "sets": 0,
+    "failed": 0,
+    "worst_error_over_bound": null,
+    "failed_sets": {},
+    "not_compared": []
+   }
+  },
+  "Ciliberto-J-Cell-Biol-2003-morphogenesis-checkpoint-continuous": {
+   "E": {
+    "entries_bytes_equal": true,
+    "manifest_equal": true,
+    "metadata_equal": true,
+    "sedml": {
+     "simulation_1.sedml": "equal"
+    }
+   },
+   "refused": [],
+   "outputs": 5,
+   "H": {
+    "sets": 38,
+    "failed": 19,
+    "worst_error_over_bound": 4.715013437947557,
+    "failed_sets": {
+     "Figure_3a/data_gen_Clb": {
+      "pass": false,
+      "error_over_bound": 1.023031140195299
+     },
+     "Figure_3a/data_gen_Cln": {
+      "pass": false,
+      "error_over_bound": 1.6760771996072095
+     },
+     "Figure_3a/data_gen_SBF": {
+      "pass": false,
+      "error_over_bound": 4.715013437947557
+     },
+     "Figure_3b/data_gen_Cdc20a": {
+      "pass": false,
+      "error_over_bound": 1.287935672361296
+     },
+     "Figure_3b/data_gen_Cdh1": {
+      "pass": false,
+      "error_over_bound": 2.0187421924650812
+     },
+     "Figure_3b/data_gen_Clb": {
+      "pass": false,
+      "error_over_bound": 1.023031140195299
+     },
+     "Figure_3c/data_gen_Swe1": {
+      "pass": false,
+      "error_over_bound": 2.451610326106409
+     },
+     "Figure_3c/data_gen_Swe1M": {
+      "pass": false,
+      "error_over_bound": 1.7442631759222282
+     },
+     "report/data_set_Cdc20a": {
+      "pass": false,
+      "error_over_bound": 1.287935672361296
+     },
+     "report/data_set_Cdh1": {
+      "pass": false,
+      "error_over_bound": 2.0187421924650812
+     },
+     "report/data_set_Clb": {
+      "pass": false,
+      "error_over_bound": 1.023031140195299
+     },
+     "report/data_set_Cln": {
+      "pass": false,
+      "error_over_bound": 1.6760771996072095
+     }
+    },
+    "not_compared": []
+   },
+   "N": {
+    "sets": 38,
+    "failed": 0,
+    "worst_error_over_bound": 0.0001732509377597476,
+    "failed_sets": {},
+    "not_compared": []
+   }
+  },
+  "Edelstein-Biol-Cybern-1996-Nicotinic-excitation": {
+   "E": {
+    "entries_bytes_equal": true,
+    "manifest_equal": true,
+    "metadata_equal": true,
+    "sedml": {
+     "BIOMD0000000002_sim.sedml": "equal"
+    }
+   },
+   "refused": [],
+   "outputs": 2,
+   "H": {
+    "sets": 20,
+    "failed": 15,
+    "worst_error_over_bound": 99999.99999999997,
+    "failed_sets": {
+     "Figure_4b/data_generator_ALL": {
+      "pass": false,
+      "error_over_bound": 1879.1870389942387
+     },
+     "Figure_4b/data_generator_B": {
+      "pass": false,
+      "error_over_bound": 10000.000000000002
+     },
+     "Figure_4b/data_generator_BL": {
+      "pass": false,
+      "error_over_bound": 574.830116578625
+     },
+     "Figure_4b/data_generator_DLL": {
+      "pass": false,
+      "error_over_bound": 9589.101911525227
+     },
+     "Figure_4b/data_generator_ILL": {
+      "pass": false,
+      "error_over_bound": 8835.030783935548
+     },
+     "report/data_set_AL": {
+      "pass": false,
+      "error_over_bound": 26.705774966499522
+     },
+     "report/data_set_ALL": {
+      "pass": false,
+      "error_over_bound": 1879.1870389942387
+     },
+     "report/data_set_B": {
+      "pass": false,
+      "error_over_bound": 10000.000000000002
+     },
+     "report/data_set_BL": {
+      "pass": false,
+      "error_over_bound": 574.830116578625
+     },
+     "report/data_set_BLL": {
+      "pass": false,
+      "error_over_bound": 44.4029729273035
+     },
+     "report/data_set_DL": {
+      "pass": false,
+      "error_over_bound": 63.850205932273816
+     },
+     "report/data_set_DLL": {
+      "pass": false,
+      "error_over_bound": 9589.101911525227
+     }
+    },
+    "not_compared": []
+   },
+   "N": {
+    "sets": 20,
+    "failed": 0,
+    "worst_error_over_bound": 0.000796741252544265,
+    "failed_sets": {},
+    "not_compared": []
+   }
+  },
+  "Elowitz-Nature-2000-Repressilator": {
+   "E": {
+    "entries_bytes_equal": true,
+    "manifest_equal": true,
+    "metadata_equal": true,
+    "sedml": {
+     "simulation.sedml": "equal"
+    }
+   },
+   "refused": [],
+   "outputs": 2,
+   "H": {
+    "sets": 11,
+    "failed": 9,
+    "worst_error_over_bound": 16.198678267613253,
+    "failed_sets": {
+     "Figure_1c/data_gen_px": {
+      "pass": false,
+      "error_over_bound": 9.730139249154972
+     },
+     "Figure_1c/data_gen_py": {
+      "pass": false,
+      "error_over_bound": 9.061316754556502
+     },
+     "Figure_1c/data_gen_pz": {
+      "pass": false,
+      "error_over_bound": 8.39410231360596
+     },
+     "report/data_set_ci_mrna": {
+      "pass": false,
+      "error_over_bound": 13.844658594042047
+     },
+     "report/data_set_ci_protein": {
+      "pass": false,
+      "error_over_bound": 8.39410231360596
+     },
+     "report/data_set_laci_mrna": {
+      "pass": false,
+      "error_over_bound": 16.198678267613253
+     },
+     "report/data_set_laci_protein": {
+      "pass": false,
+      "error_over_bound": 9.730139249154972
+     },
+     "report/data_set_tetr_mrna": {
+      "pass": false,
+      "error_over_bound": 15.063281655097779
+     },
+     "report/data_set_tetr_protein": {
+      "pass": false,
+      "error_over_bound": 9.061316754556502
+     }
+    },
+    "not_compared": []
+   },
+   "N": {
+    "sets": 11,
+    "failed": 0,
+    "worst_error_over_bound": 0.0001403677963776582,
+    "failed_sets": {},
+    "not_compared": []
+   }
+  },
+  "Parmar-BMC-Syst-Biol-2017-iron-distribution": {
+   "E": {
+    "entries_bytes_equal": true,
+    "manifest_equal": true,
+    "metadata_equal": true,
+    "sedml": {
+     "Parmar2017_Deficient_Rich_tracer.sedml": "refused: unsupported: SED-ML Level 1 Version 2 (Level 1 Version 3 and 4 are read)"
+    }
+   },
+   "refused": [
+    {
+     "sedml": "Parmar2017_Deficient_Rich_tracer.sedml",
+     "id": "",
+     "reason": "unsupported: SED-ML Level 1 Version 2 (Level 1 Version 3 and 4 are read)"
+    }
+   ],
+   "outputs": 0,
+   "H": {
+    "sets": 0,
+    "failed": 0,
+    "worst_error_over_bound": null,
+    "failed_sets": {},
+    "not_compared": []
+   },
+   "N": {
+    "sets": 0,
+    "failed": 0,
+    "worst_error_over_bound": null,
+    "failed_sets": {},
+    "not_compared": []
+   }
+  },
+  "Szymanska-J-Theor-Biol-2009-HSP-synthesis": {
+   "E": {
+    "entries_bytes_equal": true,
+    "manifest_equal": true,
+    "metadata_equal": true,
+    "sedml": {
+     "BIOMD0000000896_sim.sedml": "equal"
+    }
+   },
+   "refused": [],
+   "outputs": 2,
+   "H": {
+    "sets": 12,
+    "failed": 8,
+    "worst_error_over_bound": 4.3996462150611935,
+    "failed_sets": {
+     "Figure_3/data_gen_mRNA": {
+      "pass": false,
+      "error_over_bound": 2.440219921379217
+     },
+     "report/data_set_HSE": {
+      "pass": false,
+      "error_over_bound": 1.33171508264891
+     },
+     "report/data_set_HSF": {
+      "pass": false,
+      "error_over_bound": 1.1430705748142986
+     },
+     "report/data_set_HSF_3": {
+      "pass": false,
+      "error_over_bound": 4.3996462150611935
+     },
+     "report/data_set_HSF_3_HSE": {
+      "pass": false,
+      "error_over_bound": 2.4461952820201662
+     },
+     "report/data_set_Hsp70": {
+      "pass": false,
+      "error_over_bound": 2.376975094468625
+     },
+     "report/data_set_Hsp70_HSF": {
+      "pass": false,
+      "error_over_bound": 1.1488870967158964
+     },
+     "report/data_set_mRNA": {
+      "pass": false,
+      "error_over_bound": 2.440219921379217
+     }
+    },
+    "not_compared": []
+   },
+   "N": {
+    "sets": 12,
+    "failed": 0,
+    "worst_error_over_bound": 8.29472935497602e-06,
+    "failed_sets": {},
+    "not_compared": []
+   }
+  },
+  "Tomida-EMBO-J-2003-NFAT-translocation": {
+   "E": {
+    "entries_bytes_equal": true,
+    "manifest_equal": true,
+    "metadata_equal": true,
+    "sedml": {
+     "BIOMD0000000678_sim.sedml": "equal"
+    }
+   },
+   "refused": [
+    {
+     "sedml": "BIOMD0000000678_sim.sedml",
+     "id": "report",
+     "reason": "solve failed in lane 0 at t = 1.000000000331637: LSODA (Adams): step size below its minimum"
+    },
+    {
+     "sedml": "BIOMD0000000678_sim.sedml",
+     "id": "Figure_3c",
+     "reason": "solve failed in lane 0 at t = 1.000000000331637: LSODA (Adams): step size below its minimum"
+    }
+   ],
+   "outputs": 0,
+   "H": {
+    "sets": 0,
+    "failed": 0,
+    "worst_error_over_bound": null,
+    "failed_sets": {},
+    "not_compared": []
+   },
+   "N": {
+    "sets": 0,
+    "failed": 0,
+    "worst_error_over_bound": null,
+    "failed_sets": {},
+    "not_compared": []
+   }
+  },
+  "Varusai-Sci-Rep-2018-mTOR-signaling-LSODA-LSODAR-SBML": {
+   "E": {
+    "entries_bytes_equal": true,
+    "manifest_equal": true,
+    "metadata_equal": true,
+    "sedml": {
+     "LSODA.sedml": "equal"
+    }
+   },
+   "refused": [
+    {
+     "sedml": "LSODA.sedml",
+     "id": "report",
+     "reason": "solve failed in lane 0 at t = 348.75635049470156: LSODA (Adams): step size below its minimum"
+    },
+    {
+     "sedml": "LSODA.sedml",
+     "id": "Figure_2c",
+     "reason": "solve failed in lane 0 at t = 348.75635049470156: LSODA (Adams): step size below its minimum"
+    }
+   ],
+   "outputs": 0,
+   "H": {
+    "sets": 0,
+    "failed": 0,
+    "worst_error_over_bound": null,
+    "failed_sets": {},
+    "not_compared": []
+   },
+   "N": {
+    "sets": 0,
+    "failed": 0,
+    "worst_error_over_bound": null,
+    "failed_sets": {},
+    "not_compared": []
+   }
+  },
+  "Vilar-PNAS-2002-minimal-circardian-clock-continuous": {
+   "E": {
+    "entries_bytes_equal": true,
+    "manifest_equal": true,
+    "metadata_equal": true,
+    "sedml": {
+     "simulation.sedml": "equal"
+    }
+   },
+   "refused": [],
+   "outputs": 5,
+   "H": {
+    "sets": 43,
+    "failed": 38,
+    "worst_error_over_bound": 3188790.7349298904,
+    "failed_sets": {
+     "Figure_2ab/dataGen_tsk_0_0_A": {
+      "pass": false,
+      "error_over_bound": 3188789.6305718566
+     },
+     "Figure_2ab/dataGen_tsk_0_0_R": {
+      "pass": false,
+      "error_over_bound": 3188790.7349298904
+     },
+     "plot2d_Fig_1a/dataGen_tsk_0_0_A": {
+      "pass": false,
+      "error_over_bound": 3188789.6305718566
+     },
+     "plot2d_Fig_1a/dataGen_tsk_0_0_C": {
+      "pass": false,
+      "error_over_bound": 3188787.025241079
+     },
+     "plot2d_Fig_1a/dataGen_tsk_0_0_PrmA": {
+      "pass": false,
+      "error_over_bound": 3187455.0467385934
+     },
+     "plot2d_Fig_1a/dataGen_tsk_0_0_PrmA_bound": {
+      "pass": false,
+      "error_over_bound": 3187416.2556752632
+     },
+     "plot2d_Fig_1a/dataGen_tsk_0_0_PrmR": {
+      "pass": false,
+      "error_over_bound": 3187455.0467385934
+     },
+     "plot2d_Fig_1a/dataGen_tsk_0_0_PrmR_bound": {
+      "pass": false,
+      "error_over_bound": 3187377.4649258303
+     },
+     "plot2d_Fig_1a/dataGen_tsk_0_0_R": {
+      "pass": false,
+      "error_over_bound": 3188790.7349298904
+     },
+     "plot2d_Fig_1a/dataGen_tsk_0_0_mRNA_A_": {
+      "pass": false,
+      "error_over_bound": 3188762.8652319186
+     },
+     "plot2d_Fig_1a/dataGen_tsk_0_0_mRNA_R": {
+      "pass": false,
+      "error_over_bound": 3188775.2544663358
+     },
+     "plot2d_low_delta_R_det/dataGen_tsk_0_1_A": {
+      "pass": false,
+      "error_over_bound": 3188789.353919666
+     }
+    },
+    "not_compared": []
+   },
+   "N": {
+    "sets": 43,
+    "failed": 0,
+    "worst_error_over_bound": 0.02077332318353118,
+    "failed_sets": {},
+    "not_compared": []
+   }
+  },
+  "Vilar-PNAS-2002-minimal-circardian-clock-discrete-NRM": {
+   "E": {
+    "entries_bytes_equal": true,
+    "manifest_equal": true,
+    "metadata_equal": true,
+    "sedml": {
+     "simulation.sedml": "equal"
+    }
+   },
+   "refused": [
+    {
+     "sedml": "simulation.sedml",
+     "id": "report_Fig_1_c",
+     "reason": "unsupported: algorithm KISAO:0000027 (stochastic simulation) (algorithm)"
+    },
+    {
+     "sedml": "simulation.sedml",
+     "id": "report_low_delta_R_stoch",
+     "reason": "unsupported: algorithm KISAO:0000027 (stochastic simulation) (algorithm)"
+    },
+    {
+     "sedml": "simulation.sedml",
+     "id": "plot2d_Fig_1_c",
+     "reason": "unsupported: algorithm KISAO:0000027 (stochastic simulation) (algorithm)"
+    },
+    {
+     "sedml": "simulation.sedml",
+     "id": "plot2d_low_delta_R_stoch",
+     "reason": "unsupported: algorithm KISAO:0000027 (stochastic simulation) (algorithm)"
+    }
+   ],
+   "outputs": 0,
+   "H": {
+    "sets": 0,
+    "failed": 0,
+    "worst_error_over_bound": null,
+    "failed_sets": {},
+    "not_compared": []
+   },
+   "N": {
+    "sets": 0,
+    "failed": 0,
+    "worst_error_over_bound": null,
+    "failed_sets": {},
+    "not_compared": []
+   }
+  },
+  "Vilar-PNAS-2002-minimal-circardian-clock-discrete-SSA": {
+   "E": {
+    "entries_bytes_equal": true,
+    "manifest_equal": true,
+    "metadata_equal": true,
+    "sedml": {
+     "simulation.sedml": "equal"
+    }
+   },
+   "refused": [
+    {
+     "sedml": "simulation.sedml",
+     "id": "report_Fig_1_c",
+     "reason": "unsupported: algorithm KISAO:0000029 (stochastic simulation) (algorithm)"
+    },
+    {
+     "sedml": "simulation.sedml",
+     "id": "report_low_delta_R_stoch",
+     "reason": "unsupported: algorithm KISAO:0000029 (stochastic simulation) (algorithm)"
+    },
+    {
+     "sedml": "simulation.sedml",
+     "id": "plot2d_Fig_1_c",
+     "reason": "unsupported: algorithm KISAO:0000029 (stochastic simulation) (algorithm)"
+    },
+    {
+     "sedml": "simulation.sedml",
+     "id": "plot2d_low_delta_R_stoch",
+     "reason": "unsupported: algorithm KISAO:0000029 (stochastic simulation) (algorithm)"
+    }
+   ],
+   "outputs": 0,
+   "H": {
+    "sets": 0,
+    "failed": 0,
+    "worst_error_over_bound": null,
+    "failed_sets": {},
+    "not_compared": []
+   },
+   "N": {
+    "sets": 0,
+    "failed": 0,
+    "worst_error_over_bound": null,
+    "failed_sets": {},
+    "not_compared": []
+   }
+  },
+  "Vilar-PNAS-2002-minimal-circardian-clock": {
+   "E": {
+    "entries_bytes_equal": true,
+    "manifest_equal": true,
+    "metadata_equal": true,
+    "sedml": {
+     "simulation.sedml": "equal"
+    }
+   },
+   "refused": [
+    {
+     "sedml": "simulation.sedml",
+     "id": "report_Fig_1_c",
+     "reason": "unsupported: algorithm KISAO:0000027 (stochastic simulation) (algorithm)"
+    },
+    {
+     "sedml": "simulation.sedml",
+     "id": "report_low_delta_R_stoch",
+     "reason": "unsupported: algorithm KISAO:0000027 (stochastic simulation) (algorithm)"
+    },
+    {
+     "sedml": "simulation.sedml",
+     "id": "plot2d_Fig_1_c",
+     "reason": "unsupported: algorithm KISAO:0000027 (stochastic simulation) (algorithm)"
+    },
+    {
+     "sedml": "simulation.sedml",
+     "id": "plot2d_low_delta_R_stoch",
+     "reason": "unsupported: algorithm KISAO:0000027 (stochastic simulation) (algorithm)"
+    }
+   ],
+   "outputs": 6,
+   "H": {
+    "sets": 60,
+    "failed": 54,
+    "worst_error_over_bound": Infinity,
+    "failed_sets": {
+     "plot2d_Euler_small_step_size/dataGen_tsk_0_3_A": {
+      "pass": false,
+      "why": "NaN positions differ"
+     },
+     "plot2d_Euler_small_step_size/dataGen_tsk_0_3_C": {
+      "pass": false,
+      "why": "NaN positions differ"
+     },
+     "plot2d_Euler_small_step_size/dataGen_tsk_0_3_PrmA": {
+      "pass": false,
+      "why": "NaN positions differ"
+     },
+     "plot2d_Euler_small_step_size/dataGen_tsk_0_3_PrmA_bound": {
+      "pass": false,
+      "why": "NaN positions differ"
+     },
+     "plot2d_Euler_small_step_size/dataGen_tsk_0_3_PrmR": {
+      "pass": false,
+      "why": "NaN positions differ"
+     },
+     "plot2d_Euler_small_step_size/dataGen_tsk_0_3_PrmR_bound": {
+      "pass": false,
+      "why": "NaN positions differ"
+     },
+     "plot2d_Euler_small_step_size/dataGen_tsk_0_3_R": {
+      "pass": false,
+      "why": "NaN positions differ"
+     },
+     "plot2d_Euler_small_step_size/dataGen_tsk_0_3_mRNA_A_": {
+      "pass": false,
+      "why": "NaN positions differ"
+     },
+     "plot2d_Euler_small_step_size/dataGen_tsk_0_3_mRNA_R": {
+      "pass": false,
+      "why": "NaN positions differ"
+     },
+     "plot2d_Fig_1a/dataGen_tsk_0_0_A": {
+      "pass": false,
+      "error_over_bound": 3188789.6305713975
+     },
+     "plot2d_Fig_1a/dataGen_tsk_0_0_C": {
+      "pass": false,
+      "error_over_bound": 3188786.931677484
+     },
+     "plot2d_Fig_1a/dataGen_tsk_0_0_PrmA": {
+      "pass": false,
+      "error_over_bound": 3187455.0467385934
+     }
+    },
+    "not_compared": []
+   },
+   "N": {
+    "sets": 60,
+    "failed": 18,
+    "worst_error_over_bound": Infinity,
+    "failed_sets": {
+     "plot2d_Euler_small_step_size/dataGen_tsk_0_3_A": {
+      "pass": false,
+      "why": "NaN positions differ"
+     },
+     "plot2d_Euler_small_step_size/dataGen_tsk_0_3_C": {
+      "pass": false,
+      "why": "NaN positions differ"
+     },
+     "plot2d_Euler_small_step_size/dataGen_tsk_0_3_PrmA": {
+      "pass": false,
+      "why": "NaN positions differ"
+     },
+     "plot2d_Euler_small_step_size/dataGen_tsk_0_3_PrmA_bound": {
+      "pass": false,
+      "why": "NaN positions differ"
+     },
+     "plot2d_Euler_small_step_size/dataGen_tsk_0_3_PrmR": {
+      "pass": false,
+      "why": "NaN positions differ"
+     },
+     "plot2d_Euler_small_step_size/dataGen_tsk_0_3_PrmR_bound": {
+      "pass": false,
+      "why": "NaN positions differ"
+     },
+     "plot2d_Euler_small_step_size/dataGen_tsk_0_3_R": {
+      "pass": false,
+      "why": "NaN positions differ"
+     },
+     "plot2d_Euler_small_step_size/dataGen_tsk_0_3_mRNA_A_": {
+      "pass": false,
+      "why": "NaN positions differ"
+     },
+     "plot2d_Euler_small_step_size/dataGen_tsk_0_3_mRNA_R": {
+      "pass": false,
+      "why": "NaN positions differ"
+     },
+     "report_Euler_small_step_size/dataSet_3_0": {
+      "pass": false,
+      "why": "NaN positions differ"
+     },
+     "report_Euler_small_step_size/dataSet_3_1": {
+      "pass": false,
+      "why": "NaN positions differ"
+     },
+     "report_Euler_small_step_size/dataSet_3_2": {
+      "pass": false,
+      "why": "NaN positions differ"
+     }
+    },
+    "not_compared": []
+   }
+  }
+ },
+ "specification_examples_for_information": {
+  "commit": "efb9ae653dc9020dcc3b4b2e57ce72251141f044",
+  "cases": {
+   "L1V3_ikappab": {
+    "outputs": 0,
+    "refused": [
+     "unsupported: model source 'urn:miriam:biomodels.db:BIOMD0000000140' (nothing is fetched) (model model1)"
+    ]
+   },
+   "L1V3_leloup-sbml": {
+    "outputs": 0,
+    "refused": [
+     "unsupported: model source 'urn:miriam:biomodels.db:BIOMD0000000021' (nothing is fetched) (model model1)"
+    ]
+   },
+   "L1V3_lorenz-cellml": {
+    "outputs": 0,
+    "refused": [
+     "unsupported: SED-ML Level 1 Version 2 (Level 1 Version 3 and 4 are read)"
+    ]
+   },
+   "L1V3_lorenz-sbml": {
+    "outputs": 0,
+    "refused": [
+     "unsupported: algorithm parameter KISAO:0000475 (algorithm KISAO:0000019)"
+    ]
+   },
+   "L1V3_oscli-nested-pulse": {
+    "outputs": 2,
+    "refused": [],
+    "against_shipped_tellurium_csv": {
+     "sets": 4,
+     "failed": 2,
+     "worst_error_over_bound": 162.71272397129636,
+     "failed_sets": {
+      "S1": {
+       "pass": false,
+       "error_over_bound": 162.71272397129636
+      },
+      "S2": {
+       "pass": false,
+       "error_over_bound": 100.5060272498925
+      }
+     }
+    }
+   },
+   "L1V3_parameter-scan-2d": {
+    "outputs": 3,
+    "refused": [],
+    "against_shipped_tellurium_csv": {
+     "sets": 6,
+     "failed": 0,
+     "worst_error_over_bound": 0.008597448952117994,
+     "failed_sets": {}
+    }
+   },
+   "L1V3_plotting-data-csv": {
+    "outputs": 0,
+    "refused": [
+     "unsupported: element <listOfDataDescriptions> in <sedML> (<sedML>)"
+    ]
+   },
+   "L1V3_plotting-data-numl": {
+    "outputs": 0,
+    "refused": [
+     "unsupported: element <listOfDataDescriptions> in <sedML> (<sedML>)"
+    ]
+   },
+   "L1V3_repeated-scan-oscli": {
+    "outputs": 1,
+    "refused": []
+   },
+   "L1V3_repeated-steady-scan-oscli": {
+    "outputs": 2,
+    "refused": [],
+    "against_shipped_tellurium_csv": {
+     "sets": 3,
+     "failed": 0,
+     "worst_error_over_bound": 2.5413909562569744e-07,
+     "failed_sets": {}
+    }
+   },
+   "L1V3_repeated-stochastic-runs": {
+    "outputs": 0,
+    "refused": [
+     "unsupported: algorithm KISAO:0000241 (not a method the core has) (algorithm)"
+    ]
+   },
+   "L1V3_repressilator": {
+    "outputs": 0,
+    "refused": [
+     "unsupported: model source 'urn:miriam:biomodels.db:BIOMD0000000012' (nothing is fetched) (model model1)"
+    ]
+   },
+   "L1V3_vanderpol-cellml": {
+    "outputs": 0,
+    "refused": [
+     "unsupported: model language 'urn:sedml:language:cellml.1_0' (SBML is run) (model model)"
+    ]
+   },
+   "L1V3_vanderpol-sbml": {
+    "outputs": 0,
+    "refused": [
+     "unsupported: algorithm parameter KISAO:0000475 (algorithm KISAO:0000019)"
+    ]
+   },
+   "L1V4_ikappab": {
+    "outputs": 0,
+    "refused": [
+     "unsupported: model source 'https://www.ebi.ac.uk/biomodels/model/download/BIOMD0000000140?filename=BIOMD0000000140_url.xml' (nothing is fetched) (model model1)"
+    ]
+   },
+   "L1V4_leloup-sbml": {
+    "outputs": 0,
+    "refused": [
+     "unsupported: model source 'https://www.ebi.ac.uk/biomodels/model/download/BIOMD0000000012?filename=BIOMD0000000012_url.xml' (nothing is fetched) (model model1)"
+    ]
+   },
+   "L1V4_lorenz-cellml": {
+    "outputs": 0,
+    "refused": [
+     "unsupported: SED-ML Level 1 Version 2 (Level 1 Version 3 and 4 are read)"
+    ]
+   },
+   "L1V4_lorenz-sbml": {
+    "outputs": 0,
+    "refused": [
+     "unsupported: algorithm parameter KISAO:0000475 (algorithm KISAO:0000019)"
+    ]
+   },
+   "L1V4_oscli-nested-pulse": {
+    "outputs": 2,
+    "refused": [],
+    "against_shipped_tellurium_csv": {
+     "sets": 4,
+     "failed": 2,
+     "worst_error_over_bound": 162.71272397129636,
+     "failed_sets": {
+      "S1": {
+       "pass": false,
+       "error_over_bound": 162.71272397129636
+      },
+      "S2": {
+       "pass": false,
+       "error_over_bound": 100.5060272498925
+      }
+     }
+    }
+   },
+   "L1V4_parameter-scan-2d": {
+    "outputs": 3,
+    "refused": [],
+    "against_shipped_tellurium_csv": {
+     "sets": 6,
+     "failed": 0,
+     "worst_error_over_bound": 0.008597448952117994,
+     "failed_sets": {}
+    }
+   },
+   "L1V4_plotting-data-csv": {
+    "outputs": 0,
+    "refused": [
+     "unsupported: element <listOfDataDescriptions> in <sedML> (<sedML>)"
+    ]
+   },
+   "L1V4_plotting-data-numl": {
+    "outputs": 0,
+    "refused": [
+     "unsupported: element <listOfDataDescriptions> in <sedML> (<sedML>)"
+    ]
+   },
+   "L1V4_repeated-scan-oscli": {
+    "outputs": 1,
+    "refused": []
+   },
+   "L1V4_repeated-steady-scan-oscli": {
+    "outputs": 2,
+    "refused": [],
+    "against_shipped_tellurium_csv": {
+     "sets": 3,
+     "failed": 0,
+     "worst_error_over_bound": 2.5413909562569744e-07,
+     "failed_sets": {}
+    }
+   },
+   "L1V4_repeated-stochastic-runs": {
+    "outputs": 0,
+    "refused": [
+     "unsupported: algorithm KISAO:0000241 (not a method the core has) (algorithm)"
+    ]
+   },
+   "L1V4_repressilator": {
+    "outputs": 0,
+    "refused": [
+     "cannot read the XML document: unknown token at 1:1"
+    ]
+   },
+   "L1V4_vanderpol-cellml": {
+    "outputs": 0,
+    "refused": [
+     "unsupported: model language 'urn:sedml:language:cellml.1_0' (SBML is run) (model model)"
+    ]
+   },
+   "L1V4_vanderpol-sbml": {
+    "outputs": 0,
+    "refused": [
+     "unsupported: algorithm parameter KISAO:0000475 (algorithm KISAO:0000019)"
+    ]
+   }
+  }
+ }
+}

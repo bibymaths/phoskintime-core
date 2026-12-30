@@ -1326,3 +1326,25 @@ No tolerance of any earlier section changes; the reader gates keep their rules (
      (NaN agrees only with NaN);
   3. else the file stays **not run** (`reference_failed`, both errors recorded).
 - The gate passes only if no file is `fail` and none is `reference_failed`; otherwise it is `fail` or `not run`.
+
+## S — SED-ML L1V3/L1V4 and COMBINE/OMEX (`pkt-standards`; written before any measurement, 2026-12-30)
+
+- **Inputs** (downloaded into `runs/sedml/`, never in git):
+  - the SBML examples of the BioSimulators test suite (`examples/sbml-core/*.omex`; code MIT, the modelling projects
+    CC0-1.0, `LICENSE-DATA`), with the `reports.h5` shipped in each;
+  - for information only, not part of the verdict: the SED-ML L1V3 / L1V4 specification examples (repository
+    `SED-ML/sed-ml`, which states no licence for them), with the `results/tellurium/report1.csv` some ship.
+- **E (formats)**, every BioSimulators SBML archive: the archive read, written and read again has the same entries
+  (bytes), manifest contents and metadata; each of its SED-ML files parsed, written (same level and version) and
+  parsed again gives an identical document; or the file is refused naming the element (a refusal is listed, not a
+  pass).
+- **Run**: each archive either runs or each output that cannot run is refused naming the element or the KiSAO id.
+  Stochastic algorithms and methods the core does not have are refused: those outputs count `not run`.
+- **N (values)**: every report the core produces against libroadrunner 2.12.0 (`.ref-env-074`), CVODE rtol = atol =
+  1e-12, the SED-ML read by python-libsedml 2.0.34 in the gate script. Core: rtol 1e-12, atol 1e-14, the method the
+  file's KiSAO id maps to. Per data set, the G1 rule:
+  `max |core - ref| <= 1e-6 * max |ref| + 1e-10` (identically 0 reference: max |ref| = 0), same shape, data set ids
+  and labels exact.
+- **H (shipped results)**: the same data sets against the archive's `reports.h5` at the same rule, ids, labels and
+  shapes exact. The suite does not state the tolerance its results were computed at.
+- **Verdict**: pass only if E, N and H pass for every output that is run. Refused outputs are listed by name.
