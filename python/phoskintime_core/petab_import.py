@@ -164,6 +164,16 @@ def _placeholders(observables: list[dict], meas_rows: list[dict], cond_values: d
             raise Unsupported(f"placeholders without values (no measurement): {sorted(left)}", o["id"])
 
 
+def _settle_unchanged(model: dict, named: set[str]) -> None:
+    """A ``constant="false"`` symbol that no rule or event changes is held as ``discrete`` by the reader. One that the
+    PEtab tables name is a constant of the problem: moved there, so that a table or a condition may set it."""
+    events = {a["target"] for ev in model.get("events", []) for a in ev.get("assignments", [])}
+    moved = [d for d in model.get("discrete", []) if d["id"] in named and d["id"] not in events]
+    if moved:
+        model["discrete"] = [d for d in model["discrete"] if d not in moved]
+        model["constants"] += moved
+
+
 def from_petab(petab_dir: str | Path) -> dict:
     """The core problem of a PEtab v1 directory (``problem.yaml`` with one problem, one condition)."""
     import yaml  # noqa: PLC0415
@@ -217,6 +227,7 @@ def from_petab(petab_dir: str | Path) -> dict:
 
     # parameters
     par_rows = _tsv(d / spec["parameter_file"])
+    _settle_unchanged(model, {r.get("parameterId") for r in par_rows} | {k for c in conds for k in c})
     const_ids = {c["id"] for c in model["constants"]}
     model_ids = const_ids | {s["id"] for s in model["states"]} | {a["target"] for a in model["assignments"]}
     params = []

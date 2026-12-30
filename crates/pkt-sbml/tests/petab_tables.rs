@@ -66,6 +66,14 @@ fn expected(a: f64) -> f64 {
 const PARS: &str = "parameterId|parameterScale|lowerBound|upperBound|nominalValue|estimate\nk|lin|0.01|10|3|1\n";
 
 #[test]
+fn unchanged_non_constant_parameters_are_set_by_the_tables() {
+    // k from the parameter table (3), u from the condition (0.5): A(1) = exp(-1.5)
+    let d = problem("nonconstant", RATE, "conditionId|u\nc0|0.5\n", PARS);
+    let got = nll(&d);
+    assert!((got - expected((-1.5f64).exp())).abs() < 1e-7, "{got}");
+}
+
+#[test]
 fn an_apply_around_a_lone_apply_is_the_inner_one() {
     let d = problem("apply", &format!("<apply>{RATE}</apply>"), "conditionId\nc0\n", PARS);
     let got = nll(&d);
