@@ -122,12 +122,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - run: rustup toolchain install
-      # dependency order (docs/RELEASE.md); pkt-capi is not published
+      # cargo publishes the workspace in dependency order; pkt-capi (publish = false) is left out
       - name: cargo publish
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
-        run: |
-          for c in pkt-linalg pkt-model pkt-report pkt-kernels pkt-sbml pkt-trf pkt-sim pkt-app pkt-bif pkt-problem \
-                   pkt-fit phoskintime-core pkt-wasmism pkt-standards pkt-cli; do
-            cargo publish -p "$c"
-          done
+        run: cargo publish --workspace --locked

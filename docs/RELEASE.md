@@ -21,8 +21,9 @@ Nothing here is run until the owner asks for a release (CLAUDE.md rule 2). Prepa
 - **crates.io**, in dependency order (each must be on crates.io before the next is packaged):
   `pkt-linalg`, `pkt-model`, `pkt-report`, `pkt-kernels`, `pkt-sbml`, `pkt-trf`, `pkt-sim`, `pkt-app`, `pkt-bif`,
   `pkt-problem`, `pkt-fit`, `phoskintime-core`, `pkt-wasmism` (the crate in `crates/pkt-wasm`; `pkt-wasm` is taken on crates.io), `pkt-standards`, `pkt-cli`. `pkt-capi` is not
-  published (`publish = false`; it is built into the wheel). Checked 2026-12-30: `cargo package` of the leaf crates
-  `pkt-linalg`, `pkt-model`, `pkt-report` succeeds; the others need their dependencies on crates.io first.
+  published (`publish = false`; it is built into the wheel). Checked 2026-12-30: `cargo package --workspace --exclude pkt-capi --no-verify`
+  packages all 15 crates (721 files, none from `data/`; `pkt-sbml` carries its SBO table). The workflow publishes with
+  `cargo publish --workspace --locked`, which takes the dependency order itself.
 - **PyPI**: the sdist and cp312-abi3 wheels for Linux x86-64 and aarch64 (manylinux_2_28), macOS arm64 and x86-64,
   Windows x86-64 (decision 52), built and tested by `.github/workflows/release.yml` (started by hand; publishes only
   with its `publish` input). Locally: `tools/nanobind_manylinux.sh` in a fresh work dir. The publishing environment (crates.io secret, PyPI
