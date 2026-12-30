@@ -90,6 +90,10 @@ pub struct AugFactor {
     sparse: bool,
     outcome: Option<Outcome>,
     dense_ready: bool,
+    /// [`Self::sort_rows_by_size`]: the rows' order and their largest scaled entries
+    row_sort: bool,
+    by_size: Vec<usize>,
+    size: Vec<f64>,
 }
 
 impl AugFactor {
@@ -135,11 +139,23 @@ impl AugFactor {
             sparse: false,
             outcome: None,
             dense_ready: false,
+            row_sort: false,
+            by_size: Vec::new(),
+            size: Vec::new(),
         };
         if structure == Structure::Dense {
             fac.alloc_dense();
         }
         fac
+    }
+
+    /// Dense factorisations place `J`'s rows of one leading column by decreasing largest `|J_ij d_j|` (ties in row
+    /// order) instead of row order; the diagonal block's row stays after them. Householder QR in row order loses
+    /// accuracy where rows differ by many orders of magnitude and `f` is large on the small ones, which is what a
+    /// robust loss makes of an outlier (its row is scaled by `sqrt(eps)`, its residual by the inverse). The
+    /// least-squares model is the same.
+    pub fn sort_rows_by_size(&mut self) {
+        self.row_sort = true;
     }
 
     /// The dense workspace (sized once).
@@ -371,7 +387,16 @@ impl AugFactor {
         // positions: J rows in their order, then the diagonal row, per leading column
         let next = &mut self.next;
         next.copy_from_slice(&start[..n + 1]);
-        for i in 0..m {
+        if self.row_sort {
+            self.size.clear();
+            self.size.extend(jac.chunks_exact(n).map(|row| row.iter().zip(d).fold(0.0f64, |a, (v, d)| a.max((v * d).abs()))));
+            self.by_size.clear();
+            self.by_size.extend(0..m);
+            let size = &self.size;
+            self.by_size.sort_unstable_by(|&a, &b| size[b].total_cmp(&size[a]).then(a.cmp(&b)));
+        }
+        for q in 0..m {
+            let i = if self.row_sort { self.by_size[q] } else { q };
             let l = self.lead[i];
             self.pos[i] = if l < n { next[l] } else { usize::MAX };
             if l < n {
