@@ -29,6 +29,7 @@ import json
 import logging
 import math
 import os
+import sys
 import threading
 import time
 from collections.abc import Callable, Generator
@@ -101,7 +102,8 @@ def recording(path: str | Path) -> Generator[None]:
 
 
 class _Resources:
-    """What of the machine the process uses, sampled from ``/proc`` (``None`` where it is not there)."""
+    """What of the machine the process uses: from ``/proc`` on Linux, the system calls of macOS (Mach, sysctl) and
+    Windows (psapi, GlobalMemoryStatusEx) elsewhere, through ctypes; ``None`` where a value cannot be read."""
 
     def __init__(self) -> None:
         self._last: tuple[float, float] | None = None
@@ -112,14 +114,24 @@ class _Resources:
                 fields = f.read().rsplit(")", 1)[1].split()
             return (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
         except (OSError, IndexError, ValueError):
-            return None
+            pass
+        # elsewhere: user + system seconds of the process, what /proc/self/stat gives
+        return time.process_time() if sys.platform in ("darwin", "win32") else None
 
     def _rss(self) -> int | None:
         try:
             with open("/proc/self/statm", encoding="ascii") as f:
                 return int(f.read().split()[1]) * os.sysconf("SC_PAGE_SIZE")
         except (OSError, IndexError, ValueError):
-            return None
+            pass
+        try:
+            if sys.platform == "darwin":
+                return _darwin_rss()
+            if sys.platform == "win32":
+                return _windows_rss()
+        except (OSError, AttributeError, ValueError):
+            pass
+        return None
 
     def _memory(self) -> tuple[int | None, int | None]:
         try:
@@ -127,7 +139,15 @@ class _Resources:
                 info = {k: int(v.split()[0]) * 1024 for k, v in (line.split(":", 1) for line in f)}
             return info["MemTotal"] - info["MemAvailable"], info["MemTotal"]
         except (OSError, KeyError, ValueError, IndexError):
-            return None, None
+            pass
+        try:
+            if sys.platform == "darwin":
+                return _darwin_memory()
+            if sys.platform == "win32":
+                return _windows_memory()
+        except (OSError, AttributeError, ValueError):
+            pass
+        return None, None
 
     def sample(self, workers: int | None) -> dict[str, float | int | None]:
         """The sample as the ``resources`` field of an event; ``cpu_percent`` is None for the first sample."""
@@ -150,6 +170,84 @@ class _Resources:
             "memory_used": used,
             "memory_total": total,
         }
+
+
+# macOS: the resident size of the task (task_info MACH_TASK_BASIC_INFO), the machine's memory (sysctl hw.memsize) and
+# its used part, total less free and inactive pages (host_statistics64 HOST_VM_INFO64), as Activity Monitor counts
+def _darwin_libc():  # noqa: ANN202
+    import ctypes  # noqa: PLC0415
+
+    return ctypes, ctypes.CDLL("/usr/lib/libSystem.B.dylib", use_errno=True)
+
+
+def _darwin_rss() -> int | None:
+    ctypes, libc = _darwin_libc()
+
+    class _BasicInfo(ctypes.Structure):
+        _fields_ = [("virtual_size", ctypes.c_uint64), ("resident_size", ctypes.c_uint64),
+                    ("resident_size_max", ctypes.c_uint64), ("user_time", ctypes.c_int32 * 2),
+                    ("system_time", ctypes.c_int32 * 2), ("policy", ctypes.c_int32),
+                    ("suspend_count", ctypes.c_int32)]
+
+    info = _BasicInfo()
+    count = ctypes.c_uint32(ctypes.sizeof(info) // 4)
+    libc.mach_task_self.restype = ctypes.c_uint32
+    if libc.task_info(libc.mach_task_self(), 20, ctypes.byref(info), ctypes.byref(count)) != 0:  # MACH_TASK_BASIC_INFO
+        return None
+    return int(info.resident_size)
+
+
+def _darwin_memory() -> tuple[int | None, int | None]:
+    ctypes, libc = _darwin_libc()
+    total = ctypes.c_uint64(0)
+    size = ctypes.c_size_t(ctypes.sizeof(total))
+    if libc.sysctlbyname(b"hw.memsize", ctypes.byref(total), ctypes.byref(size), None, 0) != 0:
+        return None, None
+    stats = (ctypes.c_uint32 * 64)()  # vm_statistics64: free_count is word 0, inactive_count word 2
+    count = ctypes.c_uint32(38)  # HOST_VM_INFO64_COUNT
+    libc.mach_host_self.restype = ctypes.c_uint32
+    if libc.host_statistics64(libc.mach_host_self(), 4, stats, ctypes.byref(count)) != 0:  # HOST_VM_INFO64
+        return None, int(total.value)
+    page = os.sysconf("SC_PAGE_SIZE")
+    return int(total.value) - (stats[0] + stats[2]) * page, int(total.value)
+
+
+# Windows: the working set of the process (GetProcessMemoryInfo) and the machine's memory (GlobalMemoryStatusEx)
+def _windows_rss() -> int | None:
+    import ctypes  # noqa: PLC0415
+    from ctypes import wintypes  # noqa: PLC0415
+
+    class _Counters(ctypes.Structure):
+        _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD)] + [
+            (n, ctypes.c_size_t) for n in ("PeakWorkingSetSize", "WorkingSetSize", "QuotaPeakPagedPoolUsage",
+                                           "QuotaPagedPoolUsage", "QuotaPeakNonPagedPoolUsage",
+                                           "QuotaNonPagedPoolUsage", "PagefileUsage", "PeakPagefileUsage")]
+
+    c = _Counters()
+    c.cb = ctypes.sizeof(c)
+    kernel32 = ctypes.WinDLL("kernel32")
+    kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+    psapi = ctypes.WinDLL("psapi")
+    psapi.GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(_Counters), wintypes.DWORD]
+    if not psapi.GetProcessMemoryInfo(kernel32.GetCurrentProcess(), ctypes.byref(c), c.cb):
+        return None
+    return int(c.WorkingSetSize)
+
+
+def _windows_memory() -> tuple[int | None, int | None]:
+    import ctypes  # noqa: PLC0415
+    from ctypes import wintypes  # noqa: PLC0415
+
+    class _Status(ctypes.Structure):
+        _fields_ = [("dwLength", wintypes.DWORD), ("dwMemoryLoad", wintypes.DWORD)] + [
+            (n, ctypes.c_uint64) for n in ("ullTotalPhys", "ullAvailPhys", "ullTotalPageFile", "ullAvailPageFile",
+                                           "ullTotalVirtual", "ullAvailVirtual", "ullAvailExtendedVirtual")]
+
+    st = _Status()
+    st.dwLength = ctypes.sizeof(st)
+    if not ctypes.WinDLL("kernel32").GlobalMemoryStatusEx(ctypes.byref(st)):
+        return None, None
+    return int(st.ullTotalPhys - st.ullAvailPhys), int(st.ullTotalPhys)
 
 
 SAMPLER = _Resources()

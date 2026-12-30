@@ -72,9 +72,14 @@ def test_compile_pdf(tmp_path):
 
 def test_compile_pdf_with_an_executable(tmp_path):
     """A stand-in for the executable: the arguments and the error are what is checked."""
-    exe = tmp_path / "typst"
-    exe.write_text('#!/bin/sh\necho "$@" > "$0.args"\ncase "$*" in *bad*) echo broken >&2; exit 1;; esac\n')
-    exe.chmod(0o755)
+    if sys.platform == "win32":  # a batch file; %~dpn0 is its path without the extension
+        exe = tmp_path / "typst.cmd"
+        exe.write_text('@echo off\r\necho %* > "%~dpn0.args"\r\n'
+                       'echo %* | findstr /c:"bad" >nul && (echo broken 1>&2 & exit /b 1)\r\nexit /b 0\r\n')
+    else:
+        exe = tmp_path / "typst"
+        exe.write_text('#!/bin/sh\necho "$@" > "$0.args"\ncase "$*" in *bad*) echo broken >&2; exit 1;; esac\n')
+        exe.chmod(0o755)
     source = tmp_path / "a.typ"
     compile_pdf(source, typst=str(exe), font_paths=[tmp_path])
     assert (tmp_path / "typst.args").read_text().split() == [
