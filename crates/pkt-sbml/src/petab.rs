@@ -96,6 +96,8 @@ fn need<'a>(r: &'a Row, k: &str, what: &str) -> Result<&'a str, Error> {
 /// `csv.DictReader(fh, delimiter="\t")` for unquoted tables.
 fn tsv(path: &Path) -> Result<Vec<Row>, Error> {
     let text = read_text(path)?;
+    // a UTF-8 byte order mark (spreadsheet exports) is no part of the first column's name
+    let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("table");
     if text.contains('"') {
         return Err(unsupported("a quoted field in a PEtab table (the native import reads unquoted tables)", name));

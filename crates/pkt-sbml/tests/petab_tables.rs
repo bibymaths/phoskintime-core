@@ -74,6 +74,14 @@ fn unchanged_non_constant_parameters_are_set_by_the_tables() {
 }
 
 #[test]
+fn a_byte_order_mark_is_no_part_of_the_first_column() {
+    let pars = "parameterId|parameterScale|lowerBound|upperBound|nominalValue|estimate\nk|lin|0.01|10|3|1\nu|lin|0|10|2|0\n";
+    let d = problem("bom", RATE, "\u{feff}conditionId\nc0\n", pars);
+    let got = nll(&d);
+    assert!((got - expected((-6.0f64).exp())).abs() < 1e-7, "{got}");
+}
+
+#[test]
 fn an_apply_around_a_lone_apply_is_the_inner_one() {
     let d = problem("apply", &format!("<apply>{RATE}</apply>"), "conditionId\nc0\n", PARS);
     let got = nll(&d);

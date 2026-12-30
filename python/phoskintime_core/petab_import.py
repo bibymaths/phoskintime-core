@@ -42,7 +42,8 @@ TRANSFORMS = {"lin", "log", "log10"}
 
 
 def _tsv(path: Path) -> list[dict[str, str]]:
-    with open(path, newline="") as fh:
+    # utf-8-sig: a byte order mark (spreadsheet exports) is no part of the first column's name
+    with open(path, newline="", encoding="utf-8-sig") as fh:
         return [dict(r) for r in csv.DictReader(fh, delimiter="\t")]
 
 
