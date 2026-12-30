@@ -1348,3 +1348,24 @@ No tolerance of any earlier section changes; the reader gates keep their rules (
 - **H (shipped results)**: the same data sets against the archive's `reports.h5` at the same rule, ids, labels and
   shapes exact. The suite does not state the tolerance its results were computed at.
 - **Verdict**: pass only if E, N and H pass for every output that is run. Refused outputs are listed by name.
+
+## PB — PEtab benchmark collection against AMICI (issue #11, owner-approved)
+
+Written before any PB measurement. Collection `PEtab-dev/petab-benchmark-problems` at
+`c44d5ede9bf979db5aa8ae4e94fc31fba9776675` (the commit of #11), fetched into `runs/petab-benchmark/` (ignored, never
+committed). 35 problems in v1, 2 of them also in v2: 37 cases. R-PB above (libroadrunner reference) is unchanged.
+- Read: the core's native import (`pktcore-fit import`, v1 and v2) and the problem built and evaluated at the
+  nominal parameters. Anything the core declines by name is a refusal (counted, the reason recorded).
+- Reference values: the collection ships no likelihood or chi² value. It ships simulated observables
+  (`simulations.tsv`, v1) of unstated accuracy; they are compared and reported, **not gated**. The reference is
+  AMICI 1.3.0 with petab 0.11.0 (`.ref-env-amici`), rtol = atol = 1e-12, its PEtab objective at the nominal
+  parameters.
+- Core: rtol = atol = 1e-10 (G2's rule), default method and settings, at the nominal parameters.
+- Negative log-likelihood of the data (no priors: the core's `nll` of the problem with every objective prior removed;
+  AMICI's `-llh`): `|core - ref| <= 1e-6 * max(|ref|, 1e-300)` (G2).
+- Simulated observables, per observable and condition over the measurement rows (G1's rule):
+  `max |core - ref| <= 1e-6 * max |ref| + 1e-10`.
+- A case **passes** if both pass; **fails** if one fails, or the core imports the problem and cannot evaluate it
+  (crash or solve failure); **not run** if the core refuses it or AMICI cannot run it (reason recorded).
+- Gate PB passes if no case fails. Result file `gates/results/pb.json`: problem ids, outcomes, reasons, fractions of
+  the bounds; no paths, names of parameters or values of parameters, observables or measurements.

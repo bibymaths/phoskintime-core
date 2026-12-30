@@ -212,6 +212,10 @@ fn apply(n: Node, at: &str, v2: bool) -> Result<Ast, Error> {
         return Err(unsupported(&format!("element <{}> inside MathML", head.tag_name().name()), at));
     }
     let hname = head.tag_name().name();
+    // an <apply> around a lone <apply> is that inner one, as libSBML reads it
+    if hname == "apply" && args.is_empty() && qualifier.is_none() {
+        return apply(head, at, v2);
+    }
     let check_q = |want: &str| -> Result<(), Error> {
         match &qualifier {
             Some((q, _)) if q != want => Err(unsupported(&format!("<{q}> on <{hname}>"), at)),

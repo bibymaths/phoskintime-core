@@ -316,6 +316,14 @@ pub(super) fn from_petab_v2(petab_dir: &str, spec: &Y) -> Result<J, Error> {
             .filter_map(|c| c.get(key).and_then(|i| i.as_str()).map(String::from))
             .collect()
     };
+    let par_rows = table(d, spec, "parameter_files", &mut read_files)?;
+    let cond_rows = table(d, spec, "condition_files", &mut read_files)?;
+    let named: HashSet<&str> = par_rows
+        .iter()
+        .filter_map(|r| get(r, "parameterId"))
+        .chain(cond_rows.iter().filter_map(|r| get(r, "targetId")))
+        .collect();
+    super::settle_unchanged(&mut model, &named);
     let mut const_ids = ids_of("constants", "id", &model);
     let state_ids = ids_of("states", "id", &model);
     let assigned = ids_of("initial_assignments", "target", &model);
@@ -323,8 +331,7 @@ pub(super) fn from_petab_v2(petab_dir: &str, spec: &Y) -> Result<J, Error> {
     model_ids.extend(state_ids.iter().cloned());
     model_ids.extend(ids_of("assignments", "target", &model));
 
-    let par_rows = table(d, spec, "parameter_files", &mut read_files)?;
-    let cond_rows = table(d, spec, "condition_files", &mut read_files)?;
+
     let exp_rows = table(d, spec, "experiment_files", &mut read_files)?;
     let meas_rows = table(d, spec, "measurement_files", &mut read_files)?;
     let obs_rows = table(d, spec, "observable_files", &mut read_files)?;

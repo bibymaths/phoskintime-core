@@ -96,6 +96,8 @@ fn need<'a>(r: &'a Row, k: &str, what: &str) -> Result<&'a str, Error> {
 /// `csv.DictReader(fh, delimiter="\t")` for unquoted tables.
 fn tsv(path: &Path) -> Result<Vec<Row>, Error> {
     let text = read_text(path)?;
+    // a UTF-8 byte order mark (spreadsheet exports) is no part of the first column's name
+    let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("table");
     if text.contains('"') {
         return Err(unsupported("a quoted field in a PEtab table (the native import reads unquoted tables)", name));
@@ -591,6 +593,31 @@ fn placeholders(
     Ok(())
 }
 
+/// A `constant="false"` symbol that no rule or event changes is held as `discrete` by the reader. One that the PEtab
+/// tables name (`named`) is a constant of the problem: moved there, so that a table or a condition may set it.
+fn settle_unchanged(model: &mut J, named: &HashSet<&str>) {
+    let assigned: HashSet<String> = model
+        .get("events")
+        .and_then(|e| e.as_arr())
+        .into_iter()
+        .flatten()
+        .flat_map(|ev| ev.get("assignments").and_then(|a| a.as_arr()).into_iter().flatten())
+        .filter_map(|a| a.get("target").and_then(|t| t.as_str()).map(String::from))
+        .collect();
+    let mut moved = vec![];
+    if let Some(d) = model.get_mut("discrete").and_then(|d| d.as_arr_mut()) {
+        d.retain(|x| {
+            let id = x.get("id").and_then(|i| i.as_str()).unwrap_or("");
+            let settle = named.contains(id) && !assigned.contains(id);
+            if settle {
+                moved.push(x.clone());
+            }
+            !settle
+        });
+    }
+    model.get_mut("constants").and_then(|c| c.as_arr_mut()).expect("constants").extend(moved);
+}
+
 fn file_name(p: &Path) -> String {
     p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
 }
@@ -668,6 +695,9 @@ pub fn from_petab(petab_dir: &str) -> Result<J, Error> {
     // parameters
     let par_file = d.join(ystr(spec.get("parameter_file"), "parameter_file")?);
     let par_rows = tsv(&par_file)?;
+    let mut named: HashSet<&str> = par_rows.iter().filter_map(|r| get(r, "parameterId")).collect();
+    named.extend(conds.iter().flat_map(|c| c.cells.iter().map(|(k, _)| k.as_str())));
+    settle_unchanged(&mut model, &named);
     let ids_of = |list: &str, key: &str, model: &J| -> HashSet<String> {
         model
             .get(list)
@@ -701,11 +731,16 @@ pub fn from_petab(petab_dir: &str) -> Result<J, Error> {
         }
         let est = est.trunc() == 1.0;
         let nominal = py_float(need(r, "nominalValue", "parameters")?)?;
+        // PEtab v1: the bounds of a parameter which is not estimated may be blank; its value stands for both
+        let bound = |k: &str| -> Result<f64, Error> {
+            let v = need(r, k, "parameters")?;
+            if !est && v.trim().is_empty() { Ok(nominal) } else { py_float(v) }
+        };
         let mut p = J::obj(vec![
             ("id", J::s(pid)),
             ("scale", J::s(scale)),
-            ("lower", J::Float(py_float(need(r, "lowerBound", "parameters")?)?)),
-            ("upper", J::Float(py_float(need(r, "upperBound", "parameters")?)?)),
+            ("lower", J::Float(bound("lowerBound")?)),
+            ("upper", J::Float(bound("upperBound")?)),
             ("nominal", J::Float(nominal)),
             ("estimate", J::Bool(est)),
             ("prior", J::Null),
