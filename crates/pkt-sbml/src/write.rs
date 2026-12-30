@@ -28,7 +28,7 @@
 //! - `+` or `*` whose first argument is the same operator (the reader would merge them) is written as a call of
 //!   a function definition, which the reader inlines without merging.
 //!
-//! No units are written. A document at Level 1 or 2 gives a species the built-in unit substance, so a variable that
+//! Without [`Metadata`] no units are written. A document at Level 1 or 2 gives a species the built-in unit substance, so a variable that
 //! only a rate rule changes, written as a species beside the others, can make a kinetic law or a rule fail the unit
 //! rules (Levels 1 to 2 Version 3 count that as an error; no unit definition can repair it, as substance stays mole or item
 //! and time stays second). Only then, the states that lead the state list and that no reaction changes are written
@@ -41,6 +41,8 @@ use pkt_model::Model;
 
 use crate::json::{dumps, J};
 use crate::mathml::MATHML;
+use crate::metadata::DISTRIB_NS;
+pub use crate::metadata::{Creator, Element, Metadata, Unit};
 use crate::validate::{validate, Issue, Options, Severity};
 use crate::{infix, unsupported, Error};
 
@@ -86,18 +88,19 @@ pub fn to_sbml(model: &Model) -> Result<Written, Error> {
 /// assignment to a constant, a written form that does not validate ([`Error::NotValid`]), or any document whose written form reads back differently in a field SBML holds (for example `+` of one
 /// argument, a zero or repeated stoichiometry entry, an unknown symbol).
 pub fn to_sbml_document(doc: &J) -> Result<Written, Error> {
-    write_at(doc, DEFAULT, None)
+    write_at(doc, DEFAULT, None, None)
 }
 
 /// The document at `target`. If it breaks only unit rules, it is written again with the leading rule-only states as
 /// parameters (see the module); the first refusal stands if that does not validate either.
-fn write_at(doc: &J, target: (u8, u8), rest: Option<&[f64]>) -> Result<Written, Error> {
+fn write_at(doc: &J, target: (u8, u8), rest: Option<&[f64]>, meta: Option<&Metadata>) -> Result<Written, Error> {
     let steady = crate::steady::split(doc, rest)?;
     let (body, annotation) = steady.as_ref().map_or((doc, ""), |(body, a)| (body, a.as_str()));
     let attempt = |rule_parameters: bool| -> Result<Written, Error> {
         let mut writer = Writer::new(body, target)?;
         writer.rule_parameters = rule_parameters;
         writer.annotation = annotation;
+        writer.meta = meta;
         let text = if target.0 == 1 { writer.write_level1()? } else { writer.write()? };
         read_back(doc, text, target != DEFAULT)
     };
@@ -144,7 +147,25 @@ pub(crate) fn level_at(doc: &J, level: u8, version: u8, rest: Option<&[f64]>) ->
     if !TARGETS.contains(&target) {
         return Err(unsupported(&format!("SBML level {level} version {version}"), ""));
     }
-    write_at(doc, target, rest)
+    write_at(doc, target, rest, None)
+}
+
+/// [`to_sbml_level`] (with [`to_sbml_at_rest`]'s `rest`) with `meta` written into the document: units, names, SBO
+/// terms, notes, annotations, history and distributions (see [`Metadata`]). The result is read back and validated as
+/// the others are.
+///
+/// # Errors
+///
+/// As [`to_sbml_at_rest`]; [`Error::Unsupported`] for a level below 3; an element of `meta` that the document does not
+/// have, or a distribution of something other than a parameter.
+pub fn to_sbml_with(doc: &J, level: u8, version: u8, rest: Option<&[f64]>, meta: &Metadata) -> Result<Written, Error> {
+    if !TARGETS.contains(&(level, version)) {
+        return Err(unsupported(&format!("SBML level {level} version {version}"), ""));
+    }
+    if level != 3 {
+        return Err(unsupported(&format!("metadata in SBML Level {level} Version {version}"), ""));
+    }
+    write_at(doc, (level, version), rest, Some(meta))
 }
 
 /// The written text, if it reads back as `doc` in every field SBML holds. `any_order`: assignment rules and a
@@ -270,7 +291,7 @@ fn flag(o: &J, k: &str) -> Result<bool, Error> {
 }
 
 /// An SBML `SId`.
-fn sid(s: &str) -> Result<&str, Error> {
+pub(crate) fn sid(s: &str) -> Result<&str, Error> {
     let mut c = s.chars();
     let ok = c.next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_') && c.all(|c| c.is_ascii_alphanumeric() || c == '_');
     if ok {
@@ -309,9 +330,19 @@ fn list_of(out: &mut String, name: &str, items: &str) {
     }
 }
 
+/// Ends an element whose start tag is open: `/>`, or with the notes, annotation and `body` as its content.
+fn close(out: &mut String, tag: &str, extra: Extra, body: &str) {
+    out.push_str(&extra.attributes);
+    if extra.head.is_empty() && body.is_empty() {
+        out.push_str("/>\n");
+    } else {
+        let _ = write!(out, ">\n{}{body}</{tag}>\n", extra.head);
+    }
+}
+
 /// An expression as a MathML `<math>` element (one the reader made: no nested left operand of its own operator).
 pub(crate) fn mathml(e: &J) -> Result<String, Error> {
-    let mut w = Writer { doc: &J::Null, target: DEFAULT, ids: HashSet::new(), functions: BTreeMap::new(), rule_parameters: false, annotation: "" };
+    let mut w = Writer { doc: &J::Null, target: DEFAULT, ids: HashSet::new(), functions: BTreeMap::new(), rule_parameters: false, annotation: "", meta: None };
     let mut out = String::new();
     w.math(e, &mut out)?;
     Ok(out)
@@ -328,6 +359,17 @@ struct Writer<'a> {
     rule_parameters: bool,
     /// the model's `<annotation>` element, or nothing
     annotation: &'a str,
+    /// what the model does not record; `None` writes the document as ever
+    meta: Option<&'a Metadata>,
+}
+
+/// What [`Metadata`] adds to one element.
+#[derive(Default)]
+struct Extra {
+    /// attributes of the start tag
+    attributes: String,
+    /// the element's first children: notes and annotation
+    head: String,
 }
 
 impl<'a> Writer<'a> {
@@ -341,7 +383,41 @@ impl<'a> Writer<'a> {
                 ids.insert(text_of(x, k)?.to_string());
             }
         }
-        Ok(Writer { doc, target, ids, functions: BTreeMap::new(), rule_parameters: false, annotation: "" })
+        Ok(Writer { doc, target, ids, functions: BTreeMap::new(), rule_parameters: false, annotation: "", meta: None })
+    }
+
+    /// What the metadata adds to the element `id`.
+    fn extra(&self, id: &str) -> Extra {
+        let Some(e) = self.meta.and_then(|m| m.elements.get(id)) else { return Extra::default() };
+        let metaid = format!("pkt_meta_{id}");
+        let mut head = e.notes_xml();
+        let rdf = e.rdf(&metaid, None);
+        if !rdf.is_empty() {
+            let _ = write!(head, "<annotation>\n{rdf}</annotation>\n");
+        }
+        Extra { attributes: e.attributes(&metaid, false), head }
+    }
+
+    fn element(&self, id: &str) -> Option<&Element> {
+        self.meta.and_then(|m| m.elements.get(id))
+    }
+
+    /// The unit attribute `name` of the element `id`, if the metadata gives one.
+    fn units(&self, name: &str, id: &str) -> String {
+        self.element(id).and_then(|e| e.units.as_ref()).map_or(String::new(), |u| format!(" {name}=\"{u}\""))
+    }
+
+    /// An error if the metadata names what the document does not have.
+    fn known(&self, written: &HashSet<&str>, parameters: &HashSet<&str>) -> Result<(), Error> {
+        for (id, e) in self.meta.iter().flat_map(|m| &m.elements) {
+            if !written.contains(id.as_str()) {
+                return Err(invalid(&format!("metadata of '{id}', which the document does not have")));
+            }
+            if e.distribution.is_some() && !parameters.contains(id.as_str()) {
+                return Err(invalid(&format!("a distribution of '{id}', which is no parameter")));
+            }
+        }
+        Ok(())
     }
 
     /// How many states at the head of the list are written as parameters: the leading ones that a rate rule sets and
@@ -752,24 +828,37 @@ impl<'a> Writer<'a> {
         let mut species = String::new();
         let mut parameters = String::new();
         let mut species_ids = HashSet::new();
+        // the ids the metadata may name
+        let mut written_ids = HashSet::new();
+        let mut parameter_ids = HashSet::new();
         if let Some(c) = compartment {
             let id = sid(text_of(c, "id")?)?;
+            written_ids.insert(id);
             let _ = write!(compartments, "<compartment id=\"{id}\"");
             optional(&mut compartments, "size", field(c, "value")?)?;
-            compartments.push_str(" constant=\"true\"/>\n");
+            compartments.push_str(&self.units("units", id));
+            compartments.push_str(" constant=\"true\"");
+            close(&mut compartments, "compartment", self.extra(id), "");
             for s in as_species_states {
                 let id = sid(text_of(s, "id")?)?;
                 species_ids.insert(id);
                 let cid = text_of(c, "id")?;
+                written_ids.insert(id);
                 let _ = write!(species, "<species id=\"{id}\" compartment=\"{cid}\"");
                 optional(&mut species, "initialAmount", field(s, "initial")?)?;
-                species.push_str(" hasOnlySubstanceUnits=\"true\" boundaryCondition=\"false\" constant=\"false\"/>\n");
+                species.push_str(&self.units("substanceUnits", id));
+                species.push_str(" hasOnlySubstanceUnits=\"true\" boundaryCondition=\"false\" constant=\"false\"");
+                close(&mut species, "species", self.extra(id), "");
             }
         }
-        let mut parameter = |id: &str, value: &J, constant: bool| -> Result<(), Error> {
-            let _ = write!(parameters, "<parameter id=\"{}\"", sid(id)?);
+        let mut parameter = |id: &'a str, value: &J, constant: bool| -> Result<(), Error> {
+            parameter_ids.insert(sid(id)?);
+            let _ = write!(parameters, "<parameter id=\"{id}\"");
             optional(&mut parameters, "value", value)?;
-            let _ = writeln!(parameters, " constant=\"{constant}\"/>");
+            parameters.push_str(&self.units("units", id));
+            let _ = write!(parameters, " constant=\"{constant}\"");
+            let uncertainty = self.element(id).map_or(String::new(), |e| e.uncertainty_xml(version));
+            close(&mut parameters, "parameter", self.extra(id), &uncertainty);
             Ok(())
         };
         for c in constants {
@@ -806,7 +895,11 @@ impl<'a> Writer<'a> {
         for r in reactions {
             // Level 3 Version 1 requires `fast`
             let fast = if self.target == (3, 1) { " fast=\"false\"" } else { "" };
-            let _ = writeln!(written, "<reaction id=\"{}\" reversible=\"false\"{fast}>", sid(text_of(r, "id")?)?);
+            let rid = sid(text_of(r, "id")?)?;
+            written_ids.insert(rid);
+            let extra = self.extra(rid);
+            let _ = writeln!(written, "<reaction id=\"{rid}\" reversible=\"false\"{fast}{}>", extra.attributes);
+            written.push_str(&extra.head);
             // the reader lists reactants first, then products: the leading negative entries are reactants, the
             // rest products (a negative one among them keeps its sign), so the order is kept
             let (mut reactants, mut products) = (String::new(), String::new());
@@ -844,6 +937,8 @@ impl<'a> Writer<'a> {
             let id = text_of(ev, "id")?;
             events.push_str("<event");
             // the reader's name for an event without id
+            written_ids.insert(id);
+            let extra = self.extra(id);
             if id != format!("event_{i}") {
                 let _ = write!(events, " id=\"{}\"", sid(id)?);
             }
@@ -851,7 +946,10 @@ impl<'a> Writer<'a> {
             if l3 || version >= 4 {
                 let _ = write!(events, " useValuesFromTriggerTime=\"{}\"", flag(ev, "use_values_from_trigger_time")?);
             }
-            events.push_str(">\n<trigger");
+            events.push_str(&extra.attributes);
+            events.push_str(">\n");
+            events.push_str(&extra.head);
+            events.push_str("<trigger");
             if l3 {
                 let _ = write!(events, " initialValue=\"{}\" persistent=\"{}\"", flag(ev, "initial_value")?, flag(ev, "persistent")?);
             }
@@ -875,6 +973,9 @@ impl<'a> Writer<'a> {
             events.push_str("</event>\n");
         }
 
+        written_ids.extend(&parameter_ids);
+        self.known(&written_ids, &parameter_ids)?;
+
         let mut functions = String::new();
         for ((op, n), name) in &self.functions {
             let _ = write!(functions, "<functionDefinition id=\"{name}\"><math xmlns=\"{MATHML}\"><lambda>");
@@ -893,17 +994,45 @@ impl<'a> Writer<'a> {
             (_, 1) => "level2".to_string(),
             (_, v) => format!("level2/version{v}"),
         };
+        let distrib = if self.meta.is_some_and(Metadata::has_distributions) {
+            (format!(" xmlns:distrib=\"{DISTRIB_NS}\""), " distrib:required=\"true\"")
+        } else {
+            (String::new(), "")
+        };
         let mut out = format!(
-            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<sbml xmlns=\"http://www.sbml.org/sbml/{namespace}\" level=\"{level}\" version=\"{version}\">\n<model",
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<sbml xmlns=\"http://www.sbml.org/sbml/{namespace}\"{} level=\"{level}\" version=\"{version}\"{}>\n<model",
+            distrib.0, distrib.1,
         );
         let id = text_of(doc, "id")?;
         // the reader's name for a model without id
         if id != "model" {
             let _ = write!(out, " id=\"{}\"", sid(id)?);
         }
+        let mut annotation = self.annotation.to_string();
+        if let Some(m) = self.meta {
+            let metaid = "pkt_meta_model";
+            let rdf = m.model.rdf(metaid, Some(m));
+            out.push_str(&m.model.attributes(metaid, !rdf.is_empty()));
+            for (name, unit) in &m.model_units {
+                let _ = write!(out, " {name}=\"{unit}\"");
+            }
+            // one annotation element: the steady state's and the RDF
+            if !rdf.is_empty() {
+                annotation = match annotation.strip_suffix("</annotation>\n") {
+                    Some(open) => format!("{open}{rdf}</annotation>\n"),
+                    None => format!("<annotation>\n{rdf}</annotation>\n"),
+                };
+            }
+        }
         out.push_str(">\n");
-        out.push_str(self.annotation);
+        if let Some(m) = self.meta {
+            out.push_str(&m.model.notes_xml());
+        }
+        out.push_str(&annotation);
         list_of(&mut out, "listOfFunctionDefinitions", &functions);
+        if let Some(m) = self.meta {
+            list_of(&mut out, "listOfUnitDefinitions", &m.unit_definitions_xml());
+        }
         list_of(&mut out, "listOfCompartments", &compartments);
         list_of(&mut out, "listOfSpecies", &species);
         list_of(&mut out, "listOfParameters", &parameters);

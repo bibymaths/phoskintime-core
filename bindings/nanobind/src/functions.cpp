@@ -44,6 +44,12 @@ void register_functions(nb::module_ &m) {
     define(m, "bif_continue", "model:str, request:str",
            "Equilibrium continuation in one parameter, events per regime (`pkt_bif::api::continue_json`).");
     define(m, "bif_hybrid", "model:str, request:str", "A hybrid cycle through events (`pkt_bif::api::hybrid_json`).");
+    define(m, "sbml_write", "model:str, *, level:u64=3, version:u64=2, rest:vec?, metadata:str?",
+           "The SBML document of a core model's JSON: `{text, left_out, warnings}` (see `phoskintime_core.sbml`).");
+    define(m, "sbml_validate",
+           "text:str, *, identifier:bool=True, general:bool=True, sbo:bool=True, mathml:bool=True, units:bool=True, "
+           "strict_units:bool=True, overdetermined:bool=True, modeling_practice:bool=True",
+           "The findings of the SBML validator: a list of `{id, severity, category, package, line, column, message}`.");
     define(m, "report_escape", "text:str, language:str", "Text escaped for LaTeX or Typst.");
 }
 
