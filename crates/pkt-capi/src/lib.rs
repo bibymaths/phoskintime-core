@@ -16,6 +16,7 @@ mod problem;
 mod profile;
 mod scan;
 mod sens;
+mod standards;
 mod typed;
 mod value;
 
@@ -215,6 +216,7 @@ pub unsafe extern "C" fn pkt_function_call(
             "delta_band" => sens::delta_band(&a),
             "percentile_band" => sens::percentile_band(&a),
             n if n.starts_with("gsa_") => gsa::call(n, &a),
+            n if n.starts_with("omex_") || n.starts_with("sedml_") => standards::call(n, &a),
             n => misc::call(n, &a),
         }
     })

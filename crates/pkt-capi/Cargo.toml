@@ -22,8 +22,11 @@ phoskintime-core = { path = "../core" }
 pkt-report = { path = "../pkt-report" }
 # the native PEtab import (Problem.from_petab) and SBML reader (Model.from_sbml)
 pkt-sbml = { path = "../pkt-sbml" }
+# SED-ML and COMBINE/OMEX (sedml_*, omex_*)
+pkt-standards = { path = "../pkt-standards" }
 # bifurcation analysis (bif_continue, bif_hybrid)
 pkt-bif = { path = "../pkt-bif" }
+serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 # libm's exp and pow (`libm_from_scale`): the version already in the tree
 libm = "=0.2.16"

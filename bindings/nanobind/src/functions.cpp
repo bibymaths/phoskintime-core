@@ -55,6 +55,15 @@ void register_functions(nb::module_ &m) {
            "The findings of the SBML validator: a list of `{id, severity, category, package, line, column, message}`.");
     define(m, "experiment_roundtrip", "simulation:str",
            "A sbmlsim 0.84 Simulation dictionary (JSON) read and written back by the core (`pkt_sbml::experiment`).");
+    define(m, "omex_read", "path:str", "A COMBINE archive's manifest, unlisted files and metadata, as JSON.");
+    define(m, "omex_extract", "path:str, out_dir:str", "Write every file of a COMBINE archive into `out_dir`.");
+    define(m, "omex_write", "path:str, spec:str",
+           "Write a COMBINE archive from a JSON spec (`phoskintime_core.omex.write`).");
+    define(m, "sedml_read", "text:str", "A SED-ML L1V3/L1V4 document as JSON (`pkt_standards::sedml`).");
+    define(m, "sedml_write", "document:str, *, version:u64?", "The SED-ML text of a document's JSON.");
+    define(m, "sedml_run",
+           "path:str, *, method:str?, rtol:f64?, atol:f64?, max_steps:u64?, keep_going:bool=False, out_dir:str?",
+           "Run an OMEX archive or a SED-ML file: `{outputs, refused}` (`phoskintime_core.sedml.run`).");
     define(m, "report_escape", "text:str, language:str", "Text escaped for LaTeX or Typst.");
 }
 

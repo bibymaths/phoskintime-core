@@ -1248,6 +1248,8 @@ dependencies = [
  "pkt-bif",
  "pkt-report",
  "pkt-sbml",
+ "pkt-standards",
+ "serde",
  "serde_json",
 ]
 
