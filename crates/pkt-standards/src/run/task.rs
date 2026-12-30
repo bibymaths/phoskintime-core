@@ -499,7 +499,7 @@ impl<'a> Engine<'a> {
     }
 
     /// A data generator's values and how they split into runs.
-    fn generator(&mut self, id: &str) -> Result<(Vec<f64>, Vec<usize>, Option<String>), Error> {
+    fn generator(&mut self, id: &str) -> Result<(Vec<f64>, Vec<usize>), Error> {
         let doc = self.doc;
         let g = doc.data_generators.iter().find(|g| id_of(&g.base) == id).ok_or_else(|| invalid(format!("no data generator '{id}'")))?;
         let mut symbols: HashMap<String, Value> = g.parameters.iter().map(|p| (id_of(&p.base).into(), Value::Scalar(p.value))).collect();
@@ -523,7 +523,7 @@ impl<'a> Engine<'a> {
             Some(s) if s.iter().product::<usize>() == values.len() => s,
             _ => vec![values.len()],
         };
-        Ok((values, shape, g.base.name.clone()))
+        Ok((values, shape))
     }
 
     pub fn table(&mut self, output: &Output, location: &str) -> Result<Table, Error> {
@@ -534,16 +534,17 @@ impl<'a> Engine<'a> {
         // a plot's columns are its data generators, each once
         let plot_column = |engine: &mut Self, id: &str, columns: &mut Vec<Column>, shape: &mut Option<Vec<usize>>| -> Result<(), Error> {
             if !columns.iter().any(|c| c.id == id) {
-                let (values, s, name) = engine.generator(id)?;
+                let (values, s) = engine.generator(id)?;
                 shape.get_or_insert(s);
-                columns.push(Column { id: id.into(), label: name.unwrap_or_else(|| id.into()), values });
+                // labelled by id, as the BioSimulators reports label a plot's data
+                columns.push(Column { id: id.into(), label: id.into(), values });
             }
             Ok(())
         };
         let kind = match output {
             Output::Report { datasets, .. } => {
                 for d in datasets {
-                    let (values, s, _) = self.generator(&d.data)?;
+                    let (values, s) = self.generator(&d.data)?;
                     shape.get_or_insert(s);
                     columns.push(Column { id: id_of(&d.base).into(), label: d.label.clone(), values });
                 }
