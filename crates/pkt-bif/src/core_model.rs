@@ -150,6 +150,12 @@ impl CoreModel {
         stripped.events.clear();
         stripped.steady_state = None;
         let compiled = Compiled::new(&stripped).map_err(core_err)?;
+        if compiled.has_algebraic_rules() {
+            return Err(core_err(pkt_model::error::CoreError::unsupported(
+                "continuation of a model with algebraic rules",
+                "algebraic rules",
+            )));
+        }
         if compiled.has_delays() {
             return Err("continuation of a model with delay() is not supported".into());
         }

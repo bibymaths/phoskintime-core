@@ -20,6 +20,7 @@ use pkt_kernels::tape::{degrees, Builder, Ins, Regs, Tape};
 use std::collections::{HashMap, HashSet};
 
 mod compile;
+mod dae;
 mod delay;
 mod eval;
 mod perlane;
@@ -462,6 +463,8 @@ pub struct EvalInstructions<'a> {
 /// A compiled model: registers, instruction tapes and blocks in topological order.
 #[derive(Debug, Clone)]
 pub struct Compiled {
+    /// per state: determined by an algebraic rule (`dae`); its rate register holds the rule's residual
+    pub(crate) algebraic: Vec<bool>,
     /// unique per compilation (a clone keeps it): which model a recorded forward run (`sens::Forward1`) was made by
     pub(crate) id: u64,
     /// the structural supports of the constants' sensitivity directions (`sens::direction_supports`), on first use

@@ -599,6 +599,7 @@ impl Compiled {
         tol: f64,
         limits: &RestLimits<'_>,
     ) -> Result<RestOutcome<W>, CoreError> {
+        self.refuse_dae("a steady state")?;
         if !(tol > 0.0) {
             return Err(CoreError::Input(format!("tol must be > 0, got {tol}")));
         }
@@ -776,6 +777,7 @@ impl Compiled {
         y: &[[f64; W]],
         start: Option<(&[[f64; W]], Y0Mode)>,
     ) -> Result<RestReport<W>, CoreError> {
+        self.refuse_dae("a steady state")?;
         if y.len() != self.n_states() {
             return Err(CoreError::Input(format!("{} states given, the model has {}", y.len(), self.n_states())));
         }

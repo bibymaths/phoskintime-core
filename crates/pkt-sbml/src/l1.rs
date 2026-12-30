@@ -160,10 +160,15 @@ pub fn to_level3(root: Node) -> Result<(String, i128), Error> {
     // the variables rules set: (assignment or rate rule, what the target must be)
     let mut rules = String::new();
     let mut targets: HashMap<&str, &str> = HashMap::new();
+    // the names algebraic rules read: any of them may be what a rule determines, so none is constant
+    let mut in_algebraic: std::collections::HashSet<String> = Default::default();
     for r in items(m, "listOfRules") {
         let kind = r.tag_name().name();
         if kind == "algebraicRule" {
-            rules.push_str("<algebraicRule/>");
+            let words = req(r, "formula")?.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'));
+            in_algebraic.extend(words.filter(|w| !w.is_empty()).map(String::from));
+            let math = formula(r, v, "algebraic rule")?;
+            let _ = write!(rules, "<algebraicRule>{math}</algebraicRule>");
             continue;
         }
         let (target, is) = match kind {
@@ -189,7 +194,7 @@ pub fn to_level3(root: Node) -> Result<(String, i128), Error> {
         let id = name(req(c, "name")?)?;
         defined.insert((id, "compartment"));
         let size = number(c.attribute("volume").unwrap_or("1"))?;
-        let _ = write!(compartments, "<compartment id=\"{id}\" size=\"{size}\" constant=\"{}\"/>", !targets.contains_key(id));
+        let _ = write!(compartments, "<compartment id=\"{id}\" size=\"{size}\" constant=\"{}\"/>", !targets.contains_key(id) && !in_algebraic.contains(id));
     }
     let mut species = String::new();
     for s in items(m, "listOfSpecies") {
@@ -214,7 +219,7 @@ pub fn to_level3(root: Node) -> Result<(String, i128), Error> {
             None => {}
         }
         if !local {
-            let _ = write!(out, " constant=\"{}\"", !targets.contains_key(id));
+            let _ = write!(out, " constant=\"{}\"", !targets.contains_key(id) && !in_algebraic.contains(id));
         }
         out.push_str("/>");
         Ok(out)

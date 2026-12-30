@@ -60,6 +60,23 @@ impl Compiled {
                 return Err(CoreError::Input("a start state together with a pre-equilibration (use one of them)".into()));
             }
         }
+        if self.has_algebraic_rules() {
+            if !matches!(o.method, crate::rk::Method::Radau5 | crate::rk::Method::Bdf) || o.legacy_sdirk4 {
+                let method = if o.legacy_sdirk4 { "the legacy sdirk4" } else { o.method.name() };
+                return Err(CoreError::unsupported(
+                    &format!("method {method} with algebraic rules (use radau5 or bdf)"),
+                    "algebraic rules",
+                ));
+            }
+            if o.preequilibration.is_some() || o.record_stages || o.record_states > 0 {
+                return self.refuse_dae("a pre-equilibration, sensitivities or an adjoint").map(|()| unreachable!());
+            }
+            if let Some(j) = selections.iter().position(|&r| {
+                self.state_rate_of(r).is_some_and(|i| self.algebraic[i])
+            }) {
+                return Err(CoreError::unsupported("the state rate of an algebraic variable", &format!("selection {j}")));
+            }
+        }
         if selections.iter().any(|&r| self.is_derived(r)) {
             return self.fluxes_of::<W>(times, selections, |inner| {
                 self.simulate_changes_from::<W>(consts, changes, y0, times, inner, o)
@@ -453,6 +470,7 @@ impl Compiled {
         } else {
             self.events_at(&mut w, t0, &ev_time, &mut fired, true)
         };
+        self.dae_check(&mut w, t0)?;
         if ran {
             // an event may assign states: the integration starts from the registers' values (as at every stop)
             w.have.iter_mut().for_each(|v| *v = false);
@@ -725,6 +743,10 @@ impl Compiled {
         if changed {
             self.refresh(w);
             w.have.iter_mut().for_each(|v| *v = false);
+        }
+        if self.dae_stop(w, stop) {
+            w.have.iter_mut().for_each(|v| *v = false);
+            changed = true;
         }
         if self.events_at(w, stop, ev_time, fired, false) {
             w.have.iter_mut().for_each(|v| *v = false);

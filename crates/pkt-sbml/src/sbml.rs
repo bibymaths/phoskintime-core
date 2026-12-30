@@ -307,10 +307,16 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
     let mut rules_assign: HashMap<String, J> = HashMap::new();
     let mut rate_keys: Vec<String> = vec![];
     let mut rules_rate: HashMap<String, J> = HashMap::new();
+    let mut algebraic: Vec<(usize, J)> = vec![]; // (rule number, residual: 0 = math)
     for (i, r) in items(m, "listOfRules", &["assignmentRule", "rateRule", "algebraicRule"]).into_iter().enumerate() {
         let kind = r.tag_name().name();
         if kind == "algebraicRule" {
-            return Err(unsupported("algebraic rule", &format!("rule {i}")));
+            // Level 3 Version 2 allows a rule without math: it constrains nothing
+            let at = format!("algebraic rule {i}");
+            if math_of(r, &at, v2)?.is_some() {
+                algebraic.push((i, expr(r, &at, &none, &functions)?));
+            }
+            continue;
         }
         let tgt = req(r, "variable", "rule")?;
         let e = expr(r, &format!("rule {tgt}"), &none, &functions)?;
@@ -354,6 +360,10 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
         events.push(J::obj(fields));
     }
 
+    // the variable each algebraic rule determines
+    let determined = crate::dae::matching(m, l2, &algebraic, &rules_assign, &rules_rate, &event_targets)?;
+    let matched: HashSet<&str> = determined.iter().map(String::as_str).collect();
+
     let mut constants = Dict::default();
     let mut discrete = Dict::default();
     let mut states: Vec<(String, f64)> = vec![];
@@ -377,7 +387,11 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
         if rules_assign.contains_key(cid) {
             return Err(unsupported("compartment size set by an assignment rule", cid));
         }
-        constants.set(cid, size);
+        if matched.contains(cid) {
+            states.push((cid.to_string(), size));
+        } else {
+            constants.set(cid, size);
+        }
     }
 
     for p in items(m, "listOfParameters", &["parameter"]) {
@@ -387,7 +401,7 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
         if rules_assign.contains_key(pid) {
             continue;
         }
-        if rules_rate.contains_key(pid) {
+        if rules_rate.contains_key(pid) || matched.contains(pid) {
             states.push((pid.to_string(), val));
         } else if event_targets.contains(pid) || !constant {
             discrete.set(pid, val);
@@ -463,7 +477,7 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
         if rules_assign.contains_key(sid) {
             continue;
         }
-        if rules_rate.contains_key(sid) {
+        if rules_rate.contains_key(sid) || matched.contains(sid) {
             states.push((sid.to_string(), init));
         } else if boundary || constant {
             if event_targets.contains(sid) {
@@ -608,6 +622,9 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
     for r in &reactions {
         crate::expr::time_breakpoints(r.get("rate").expect("rate"), &mut found)?;
     }
+    for (_, math) in &algebraic {
+        crate::expr::time_breakpoints(math, &mut found)?;
+    }
     found.sort_by(|a, b| a.partial_cmp(b).expect("no NaN"));
     let mut model = J::obj(vec![
         ("format", J::s(FORMAT)),
@@ -624,6 +641,10 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
         ("observables", J::Arr(vec![])),
         ("breakpoints", J::Arr(found.into_iter().map(J::Float).collect())),
     ]);
+    if !algebraic.is_empty() {
+        let rules = determined.iter().zip(&algebraic).map(|(t, (_, e))| J::obj(vec![("target", J::s(t)), ("math", e.clone())]));
+        model.set("algebraic_rules", J::Arr(rules.collect()));
+    }
     let rest = crate::steady::restore(&mut model, m)?;
     validate(&model).map_err(|e| match e {
         // a 0-dimensional compartment (Level 2) has no size; name that, not the missing value it leaves. Level 3's

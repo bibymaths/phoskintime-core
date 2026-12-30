@@ -50,6 +50,10 @@
       }
     },
     "rate_rules": {"type": "array", "items": {"$ref": "#/$defs/assign"}},
+    "algebraic_rules": {
+      "description": "0 = math, determining the state target (index-1 DAE). Optional.",
+      "type": "array", "items": {"$ref": "#/$defs/assign"}
+    },
     "events": {
       "type": "array",
       "items": {

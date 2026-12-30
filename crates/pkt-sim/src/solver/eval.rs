@@ -25,6 +25,11 @@ impl Compiled {
         }
     }
 
+    /// The state whose rate register `r` is.
+    pub(crate) fn state_rate_of(&self, r: u32) -> Option<usize> {
+        self.blocks.iter().find_map(|b| b.freg.iter().position(|&f| f == r).map(|k| b.states[k]))
+    }
+
     /// The register is a state's rate (`__d_<state>`), whose value is the last evaluation's, not the output time's.
     fn is_state_rate(&self, r: u32) -> bool {
         self.blocks.iter().any(|b| b.freg.contains(&r))
@@ -177,6 +182,7 @@ impl Compiled {
         t0: f64,
         settle: RestSettle,
     ) -> Result<(Vec<[f64; W]>, SteadyInfo<W>), CoreError> {
+        self.refuse_dae("a rest state")?;
         let spec = self
             .steady
             .as_ref()
@@ -207,6 +213,7 @@ impl Compiled {
         y: &[[f64; W]],
         start: Option<(&[[f64; W]], Y0Mode)>,
     ) -> Result<Vec<[f64; W]>, CoreError> {
+        self.refuse_dae("the rates")?;
         let w = self.at_point(consts, t0, t, y, start)?;
         let mut f = vec![[0.0; W]; self.n_states()];
         for blk in &self.blocks {
@@ -261,6 +268,7 @@ impl Compiled {
         t: f64,
         y: &[[f64; W]],
     ) -> Result<Vec<Vec<[f64; W]>>, CoreError> {
+        self.refuse_dae("the state Jacobian")?;
         let ns = self.n_states();
         let mut w = self.at_point(consts, t0, t, y, None)?;
         // the blocks' own Jacobians at this point

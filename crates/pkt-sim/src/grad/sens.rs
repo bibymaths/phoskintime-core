@@ -691,6 +691,7 @@ impl Compiled {
         selections: &[u32],
         o: &SimOptions,
     ) -> Result<Sensitivity<W>, CoreError> {
+        self.refuse_dae("sensitivities")?;
         let dirs: Vec<Seeds<W>> = (0..self.const_regs.len()).map(|d| std::array::from_fn(|_| vec![d])).collect();
         self.sensitivities_seeded(consts, times, selections, o, &dirs)
     }
@@ -719,6 +720,7 @@ impl Compiled {
         selections: &[u32],
         o: &SimOptions,
     ) -> Result<Forward1, CoreError> {
+        self.refuse_dae("sensitivities")?;
         let c1: Vec<[f64; 1]> = consts.iter().map(|&v| [v]).collect();
         let limit = if o.record_limit > 0 { o.record_limit } else { FORWARD_RECORD_LIMIT };
         let fo = SimOptions { record_limit: limit, ..recording(o) };
@@ -793,6 +795,7 @@ impl Compiled {
         o: &SimOptions,
         fwd: Option<Forward1>,
     ) -> Result<FlatJacobian, CoreError> {
+        self.refuse_dae("sensitivities")?;
         if y0.is_some() && o.y0_mode != Y0Mode::State {
             return Err(CoreError::unsupported("sensitivities from initial values (y0_mode initial)", "y0_mode"));
         }
@@ -905,6 +908,7 @@ impl Compiled {
         o: &SimOptions,
         dirs: &[Seeds<W>],
     ) -> Result<Sensitivity<W>, CoreError> {
+        self.refuse_dae("sensitivities")?;
         self.seeded_impl(consts, SweepInputs::NONE, times, selections, o, dirs, false, None).map(SensFlat::nested)
     }
 

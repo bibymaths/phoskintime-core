@@ -275,6 +275,14 @@ fn list<'a>(o: &'a J, k: &str) -> Result<&'a [J], Error> {
     o.get(k).and_then(J::as_arr).map(Vec::as_slice).ok_or_else(|| invalid(&format!("no list '{k}'")))
 }
 
+/// [`list`], empty where the document has none (an optional list of the format).
+fn algebraic_or<'a>(o: &'a J, k: &str) -> Result<&'a [J], Error> {
+    if k == "algebraic_rules" && o.get(k).is_none() {
+        return Ok(&[]);
+    }
+    list(o, k)
+}
+
 fn text_of<'a>(o: &'a J, k: &str) -> Result<&'a str, Error> {
     o.get(k).and_then(J::as_str).ok_or_else(|| invalid(&format!("no string '{k}'")))
 }
@@ -591,8 +599,8 @@ impl<'a> Writer<'a> {
             }
         };
         let doc = self.doc;
-        for (l, math, at) in [("assignments", "math", "target"), ("rate_rules", "math", "target"), ("initial_assignments", "math", "target"), ("reactions", "rate", "id")] {
-            for x in list(doc, l)? {
+        for (l, math, at) in [("assignments", "math", "target"), ("rate_rules", "math", "target"), ("algebraic_rules", "math", "target"), ("initial_assignments", "math", "target"), ("reactions", "rate", "id")] {
+            for x in algebraic_or(doc, l)? {
                 check(field(x, math)?, false, text_of(x, at)?)?;
             }
         }
@@ -632,6 +640,9 @@ impl<'a> Writer<'a> {
         };
         let (constants, states) = (list(doc, "constants")?, list(doc, "states")?);
         let (rate_rules, reactions) = (list(doc, "rate_rules")?, list(doc, "reactions")?);
+        if !algebraic_or(doc, "algebraic_rules")?.is_empty() {
+            return Err(no("algebraic rules", ""));
+        }
         let mut ruled = HashSet::new();
         for r in rate_rules {
             ruled.insert(text_of(r, "target")?);
@@ -809,10 +820,16 @@ impl<'a> Writer<'a> {
             }
         }
 
+        // a state an algebraic rule determines is not one a species must hold
+        let algebraic = algebraic_or(doc, "algebraic_rules")?;
+        let mut by_rule = HashSet::new();
+        for r in algebraic {
+            by_rule.insert(text_of(r, "target")?);
+        }
         let mut as_species = false;
         for s in states {
             let id = text_of(s, "id")?;
-            as_species |= !ruled.contains(id) || changed.contains(id);
+            as_species |= !(ruled.contains(id) || by_rule.contains(id)) || changed.contains(id);
         }
         let head = self.leading_rule_states()?;
         as_species &= head < states.len();
@@ -889,6 +906,13 @@ impl<'a> Writer<'a> {
                 self.math(field(a, "math")?, &mut rules)?;
                 let _ = writeln!(rules, "</{tag}>");
             }
+        }
+        // (the species of this document hold amounts, constant="false" and no reaction on them, so a reader can
+        // determine them by the rule again)
+        for a in algebraic {
+            rules.push_str("<algebraicRule>");
+            self.math(field(a, "math")?, &mut rules)?;
+            rules.push_str("</algebraicRule>");
         }
 
         let mut written = String::new();

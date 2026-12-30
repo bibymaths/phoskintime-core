@@ -265,14 +265,32 @@ def test_from_sbml_extras():
     with pytest.raises(_core.InvalidError):
         Model.from_sbml("<sbml")
     with pytest.raises(_core.UnsupportedError):
-        # a valid Level 2 Version 4 document with a feature the core refuses by name (an algebraic rule)
+        # a valid Level 2 Version 4 document with a feature the core refuses by name (a fast reaction)
         Model.from_sbml(
             '<sbml xmlns="http://www.sbml.org/sbml/level2/version4" level="2" version="4"><model>'
-            '<listOfParameters><parameter id="a" value="1" constant="false"/></listOfParameters>'
-            '<listOfRules><algebraicRule><math xmlns="http://www.w3.org/1998/Math/MathML">'
-            '<apply><minus/><ci>a</ci><cn>1</cn></apply></math></algebraicRule></listOfRules>'
-            '</model></sbml>'
+            '<listOfCompartments><compartment id="c" size="1"/></listOfCompartments>'
+            '<listOfSpecies><species id="s" compartment="c" initialAmount="1"/></listOfSpecies>'
+            '<listOfReactions><reaction id="r" fast="true"><listOfReactants><speciesReference species="s"/>'
+            '</listOfReactants><kineticLaw><math xmlns="http://www.w3.org/1998/Math/MathML"><ci>s</ci></math>'
+            '</kineticLaw></reaction></listOfReactions></model></sbml>'
         )
+
+
+def test_algebraic_rules_run_with_radau5_and_bdf():
+    """An algebraic rule (0 = a - 2 t) is read and solved; other methods refuse it by name."""
+    m = Model.from_sbml(
+        '<sbml xmlns="http://www.sbml.org/sbml/level2/version4" level="2" version="4"><model>'
+        '<listOfParameters><parameter id="a" value="1" constant="false"/></listOfParameters>'
+        '<listOfRules><algebraicRule><math xmlns="http://www.w3.org/1998/Math/MathML">'
+        '<apply><minus/><ci>a</ci><apply><times/><cn>2</cn><csymbol encoding="text" '
+        'definitionURL="http://www.sbml.org/sbml/symbols/time">t</csymbol></apply></apply></math>'
+        '</algebraicRule></listOfRules></model></sbml>'
+    )
+    for method in ("radau5", "bdf"):
+        got = m.simulate([0.0, 1.5], selections=["a"], method=method)
+        np.testing.assert_allclose(got[:, 0], [0.0, 3.0], atol=1e-9)
+    with pytest.raises(_core.UnsupportedError, match="algebraic rules"):
+        m.simulate([1.0], selections=["a"], method="kencarp5")
 
 
 def test_defaults_are_the_cli_defaults(cli, tmp_path):

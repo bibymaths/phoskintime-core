@@ -304,6 +304,7 @@ impl Compiled {
         method: Adjoint,
         loss: Loss<'_, W>,
     ) -> Result<Gradient<W>, CoreError> {
+        self.refuse_dae("an adjoint gradient")?;
         self.refuse_rate_derivatives(selections, "gradient (adjoint)")?;
         self.refuse_adjoint_events()?;
         if let Some(&r) = self.ia_target_regs.iter().find(|r| !self.ia_const_regs.contains(r)) {
