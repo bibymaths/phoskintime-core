@@ -1835,14 +1835,20 @@ def test_a_failed_experiment_of_measurements_naming_no_condition_leaves_the_othe
     assert r[5] == (0.1 - 0.1) / 1.0 and j[5].tolist() == [1.0, 0.0]  # the prior row
 
 
-def test_noise_that_varies_with_x_is_refused_by_the_surface():
-    # the core gives such a problem scale rows (n_scale_rows); the sbmlsim surface's row arithmetic is that of the
-    # measurement and prior rows, so it refuses the problem by name rather than compute without them
+def test_noise_that_varies_with_x_has_scale_rows_on_the_surface():
+    # the measurement rows in sbmlsim's sign, then the scale rows as the core has them, then the prior rows; the
+    # comparison with sbmlsim is test_sbmlsim_fit.py's
     doc = decay_document()
     doc["model"]["observables"][0]["noise"] = ["*", 0.05, "k2"]  # k2 is estimated
     core = _core.Problem.from_json(json.dumps(doc))
-    assert core.n_scale_rows == len(doc["measurements"]) // 2
-    assert core.n_residuals == len(doc["measurements"]) + core.n_scale_rows + 2
-    with pytest.raises(_core.UnsupportedError, match="noise that depends on the estimated parameters or the states"):
-        load_core(doc)
+    n, n_scale = len(doc["measurements"]), core.n_scale_rows
+    assert n_scale == n // 2 and core.n_residuals == n + n_scale + 2
+    assert core.scale_row_measurements == [k for k, m in enumerate(doc["measurements"])
+                                           if m["observable"] == doc["model"]["observables"][0]["id"]]
+    p = load_core(doc)[0]
+    x = core.x_nominal
+    own = core.residuals(x, **p.settings.simulation())
+    own[:n] *= -1.0
+    assert hexes(p.residuals(x)) == hexes(own)
+    assert p.optimizer_jacobian(x).shape == (core.n_residuals, core.n_x)
     assert _core.Problem.from_json(json.dumps(decay_document())).n_scale_rows == 0

@@ -19,11 +19,15 @@ pytest.importorskip("sbmlsim")
 from sbmlsim.fit.options import ObjectiveType, OptimizationAlgorithmType, ResidualType, SamplingType  # noqa: E402
 from sbmlsim.fit.petab_v2.conversion import convert_v1  # noqa: E402
 from sbmlsim.fit.petab_v2.reader import from_petab  # noqa: E402
+from sbmlsim.fit.fisher import fisher_information  # noqa: E402
+from sbmlsim.fit.parameters import ParameterSet  # noqa: E402
+from sbmlsim.fit.posterior import posterior_laplace  # noqa: E402
 from sbmlsim.fit.result import OptimizationResult  # noqa: E402
 from sbmlsim.fit.runner import run_optimization  # noqa: E402
 
 from phoskintime_core import runs  # noqa: E402
-from phoskintime_core.backend import load_petab  # noqa: E402
+from phoskintime_core import backend as cb  # noqa: E402
+from phoskintime_core.backend import FAILED_RESIDUAL, load_petab  # noqa: E402
 
 # A is constant (no reaction changes it), so both integrators give it exactly; C only gives the model a reaction
 SBML = """<?xml version="1.0" encoding="UTF-8"?>
@@ -307,3 +311,132 @@ def test_cost_constant_with_estimated_noise(tmp_path, noise):
         e = core.evaluate(core.to_scale(np.array([values[p] for p in core.parameter_ids])), rtol=1e-10, atol=1e-12)
         theirs = problem.residuals(problem.to_scale(np.array([values[p.pid] for p in problem.parameters])))
         assert e["cost"] + e["cost_constant"] == pytest.approx(0.5 * theirs @ theirs, rel=1e-12)
+
+
+# --- noise which varies with x: sbmlsim's scale rows ---------------------------------------------------------------
+
+_DYNAMIC = """<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version1/core" level="3" version="1">
+<model id="chain"><listOfCompartments><compartment id="cell" size="1" constant="true"/></listOfCompartments>
+<listOfSpecies>
+<species id="A" compartment="cell" initialConcentration="2" hasOnlySubstanceUnits="false" boundaryCondition="false"
+  constant="false"/>
+<species id="B" compartment="cell" initialConcentration="0.1" hasOnlySubstanceUnits="false" boundaryCondition="false"
+  constant="false"/></listOfSpecies>
+<listOfParameters><parameter id="k" value="0.5" constant="true"/><parameter id="d" value="0.2" constant="true"/>
+<parameter id="dose" value="1" constant="true"/></listOfParameters>
+<listOfReactions>{grow}
+<reaction id="r" reversible="false" fast="false"><listOfReactants><speciesReference species="A" stoichiometry="1"
+  constant="true"/></listOfReactants><listOfProducts><speciesReference species="B" stoichiometry="1" constant="true"/>
+  </listOfProducts><kineticLaw><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><times/><ci>k</ci><ci>A</ci>
+  </apply></math></kineticLaw></reaction>
+<reaction id="s" reversible="false" fast="false"><listOfReactants><speciesReference species="B" stoichiometry="1"
+  constant="true"/></listOfReactants><kineticLaw><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><times/>
+  <ci>d</ci><ci>B</ci></apply></math></kineticLaw></reaction></listOfReactions></model></sbml>
+"""
+# 0 -> A at 0.004 k³ dose⁴ A²: at k = 9 the second condition (dose 2.5) blows up, the first does not
+_GROW = """<reaction id="g" reversible="false" fast="false"><listOfProducts><speciesReference species="A"
+  stoichiometry="1" constant="true"/></listOfProducts><kineticLaw><math xmlns="http://www.w3.org/1998/Math/MathML">
+  <apply><times/><cn>0.004</cn><ci>k</ci><ci>k</ci><ci>k</ci><ci>dose</ci><ci>dose</ci><ci>dose</ci><ci>dose</ci>
+  <ci>A</ci><ci>A</ci></apply></math></kineticLaw></reaction>"""
+NOISES = {"parameter": {"oa": "sd_a", "ob": "sd_b"}, "state": {"oa": "0.2 * A + 0.05", "ob": "0.1 * B + 0.05"},
+          "both": {"oa": "sd_a", "ob": "sd_b * B + 0.05"}, "one-of-two": {"oa": "0.3", "ob": "sd_b * B + 0.05"}}
+_NOISE_VALUES = {"k": 0.6, "d": 0.25, "sd_a": 0.3, "sd_b": 0.15}
+
+
+def _write_dynamic(folder: Path, noise: dict[str, str], grow: bool = False) -> tuple[Path, Path]:
+    """Two states, two conditions (data sets), priors; a log10 observable. The v1 folder and the v2 yaml."""
+    v1 = folder / "v1"
+    v1.mkdir(parents=True)
+    (v1 / "model.xml").write_text(_DYNAMIC.replace("{grow}", _GROW if grow else ""))
+    _table(v1 / "observables.tsv", [
+        {"observableId": "oa", "observableFormula": "A * dose", "observableTransformation": "lin",
+         "noiseFormula": noise["oa"]},
+        {"observableId": "ob", "observableFormula": "B * dose", "observableTransformation": "log10",
+         "noiseFormula": noise["ob"]}])
+    rows = [{"parameterId": "k", "parameterScale": "log10", "lowerBound": 0.01, "upperBound": 10, "nominalValue": 0.5,
+             "estimate": 1, "objectivePriorType": "parameterScaleNormal", "objectivePriorParameters": "-0.3;0.5"},
+            {"parameterId": "d", "parameterScale": "lin", "lowerBound": 0.01, "upperBound": 3, "nominalValue": 0.2,
+             "estimate": 1, "objectivePriorType": "normal", "objectivePriorParameters": "0.3;1"}]
+    rows += [{"parameterId": p, "parameterScale": "log10", "lowerBound": 1e-3, "upperBound": 10, "nominalValue": 0.3,
+              "estimate": 1, "objectivePriorType": "", "objectivePriorParameters": ""}
+             for p in ("sd_a", "sd_b") if any(p in f for f in noise.values())]
+    _table(v1 / "parameters.tsv", rows)
+    _table(v1 / "conditions.tsv", [{"conditionId": "c1", "dose": 1}, {"conditionId": "c2", "dose": 2.5}])
+    _table(v1 / "measurements.tsv",
+           [{"observableId": o, "simulationConditionId": c, "time": t, "measurement": v * dose * (1 + 0.1 * math.sin(t))}
+            for c, dose in (("c1", 1.0), ("c2", 2.5)) for o, v in (("oa", 1.1), ("ob", 0.5)) for t in TIMES])
+    (v1 / "problem.yaml").write_text(
+        "format_version: 1\nparameter_file: parameters.tsv\nproblems:\n- condition_files: [conditions.tsv]\n"
+        "  measurement_files: [measurements.tsv]\n  observable_files: [observables.tsv]\n  sbml_files: [model.xml]\n")
+    convert_v1(v1 / "problem.yaml", folder / "v2")
+    return v1, next((folder / "v2").glob("*.yaml"))
+
+
+def _dynamic_pair(folders, objective):
+    problem, settings, core = _pair(folders, objective=objective, relative_tolerance=1e-10, absolute_tolerance=1e-12)
+    values = {p.pid: _NOISE_VALUES[p.pid] for p in problem.parameters}
+    assert core.pids == list(values)
+    return problem, settings, core, values
+
+
+def _their_rows(a: np.ndarray, core) -> np.ndarray:
+    """sbmlsim's rows (per condition and observable, 5 of data then 5 of the noise; then the priors') as the core's
+    surface has them: every data row, the noise rows of the measurements whose noise varies, the priors' rows."""
+    n = 2 * 2 * len(TIMES)
+    blocks = a[: 2 * n].reshape(4, 2 * len(TIMES), *a.shape[1:])
+    data = blocks[:, : len(TIMES)].reshape(n, *a.shape[1:])
+    noise = blocks[:, len(TIMES):].reshape(n, *a.shape[1:])
+    return np.concatenate([data, noise[core.core.scale_row_measurements], a[2 * n:]])
+
+
+def _central(problem, x, h=1e-6):
+    return np.array([(problem.residuals(x + h * e) - problem.residuals(x - h * e)) / (2 * h)
+                     for e in np.eye(len(x))]).T
+
+
+def _near(ours, theirs, rel=1e-6):
+    np.testing.assert_allclose(ours, theirs, rtol=0.0, atol=rel * np.abs(theirs).max())
+
+
+@pytest.mark.parametrize("objective", [ObjectiveType.LIKELIHOOD, ObjectiveType.POSTERIOR],
+                         ids=("likelihood", "posterior"))
+@pytest.mark.parametrize("noise", list(NOISES))
+def test_noise_which_varies_is_sbmlsims(tmp_path, noise, objective):
+    """Noise of a parameter, of a state and of both, two data sets, priors: the residuals, the cost, the Jacobian
+    and gradient (against sbmlsim's residuals' central differences; sbmlsim's own ``optimizer_jacobian`` is only
+    within 2e-3 of those), the Fisher information and the Laplace posterior are sbmlsim's."""
+    problem, settings, core, values = _dynamic_pair(_write_dynamic(tmp_path, NOISES[noise]), objective)
+    x = core.to_scale(np.array(list(values.values())))
+    ours, theirs = core.residuals(x), problem.residuals(x)
+    assert core.core.n_scale_rows == (10 if noise == "one-of-two" else 20)
+    rows = _their_rows(theirs, core)
+    # sbmlsim's prior rows have a form of their own; the costs compare them
+    n = core._data_rows()
+    _near(ours[:n], rows[:n])
+    assert 0.5 * ours @ ours + core.cost_constant(x) == pytest.approx(0.5 * theirs @ theirs, rel=1e-6)
+    assert core.cost_least_square(x) == pytest.approx(problem.cost_least_square(x), rel=1e-6)
+    ours_j, fd = core.optimizer_jacobian(x), _central(problem, x)
+    _near(ours_j[:n], _their_rows(fd, core)[:n])
+    _near(ours_j.T @ ours, fd.T @ theirs)
+    ps = ParameterSet("a", values, {p.pid: p.unit for p in problem.parameters})
+    mine = cb.fisher_information(core, settings, ps)
+    _near(mine.matrix, fisher_information(problem, settings, ps).matrix)
+    _near(cb.posterior_laplace(core, settings, ps).covariance, posterior_laplace(problem, settings, ps).covariance)
+
+
+def test_a_failed_experiment_with_scale_rows(tmp_path):
+    problem, _, core, values = _dynamic_pair(_write_dynamic(tmp_path, NOISES["both"], grow=True),
+                                             ObjectiveType.POSTERIOR)
+    values["k"] = 9.0
+    x = core.to_scale(np.array(list(values.values())))
+    ours, theirs = core.residuals(x), problem.residuals(x)
+    assert core._last_evaluation_failed and problem._last_evaluation_failed
+    n = core._data_rows()
+    rows = _their_rows(theirs, core)
+    assert (rows[:n] == FAILED_RESIDUAL).sum() == n // 2
+    _near(ours[:n], rows[:n])
+    j, theirs_j = core.optimizer_jacobian(x), _their_rows(problem.optimizer_jacobian(x), core)
+    failed = rows[:n] == FAILED_RESIDUAL
+    assert (j[:n][failed] == 0.0).all() and (theirs_j[:n][failed] == 0.0).all() and j[:n][~failed].any(axis=1).all()
+    assert core.cost_least_square(x) == problem.cost_least_square(x) == math.inf

@@ -101,6 +101,8 @@ void register_problem(nb::module_ &module) {
         },
         "The Laplace posterior at x as sbmlsim writes it (`posterior.json`), as a dict.");
     property(cls, "experiments", "");
+    property(cls, "scale_row_measurements",
+             "The measurements with a scale row (their noise varies with x), in the rows' order.");
     register_typed_problem(cls, only_x,
                            "xs:rows, *, value:str='nll', bounds:bool=True, threads:u64=0, lanes:u64=0, "
                            "step_control:str='shared', progress:callback?, cancel:callback?, " +
