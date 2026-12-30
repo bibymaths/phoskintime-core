@@ -250,7 +250,7 @@ def one(core_file: str, source: str, runner: str) -> dict:
 
     def in_source(n):
         return any(get(n) is not None for get in (model.getSpecies, model.getParameter, model.getCompartment,
-                                                  model.getReaction))
+                                                  model.getReaction, model.getSpeciesReference))
 
     if kv is None:
         # no settings file: every species, parameter and compartment both have
