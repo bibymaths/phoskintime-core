@@ -74,3 +74,14 @@ fn adjoint_gradients_follow_the_stops_of_a_switch_time() {
         }
     }
 }
+
+#[test]
+fn a_switch_time_at_the_start_is_solvable() {
+    let c = model();
+    let sel = [c.reg_of("x").unwrap()];
+    for m in METHODS {
+        // on = -1: the switch is at t0 = 0
+        let r = c.simulate::<1>(Some(&[[-1.0], [1.0]]), &[0.0, 20.0], &sel, &options(m)).expect("simulate");
+        assert!((r.values[1][0][0] - 20.0).abs() < 1e-12, "{m:?}: {}", r.values[1][0][0]);
+    }
+}

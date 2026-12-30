@@ -9,11 +9,12 @@ use super::Compiled;
 use pkt_model::expr::{Expr, Op};
 use pkt_model::model::Model;
 
-/// The stops of a switch time `at`: the numbers just below and above it. A step that ends at `at` itself would
+/// The stops of a switch time `at`: just below and above it. A step that ends at `at` itself would
 /// evaluate its last stage on whichever side the comparison puts `at`; between these two no stage sees the other
-/// side but in a step of two ulp, which adds nothing a tolerance can see.
+/// side but in the step between them, of 2e-14 or two ulp, which adds nothing a tolerance can see.
 pub(crate) fn around(at: f64) -> [f64; 2] {
-    [at.next_down(), at.next_up()]
+    // at least 1e-14 apart from `at`: a step from t0 = 0 to the number next to it (5e-324) is not solvable
+    [at.next_down().min(at - 1e-14), at.next_up().max(at + 1e-14)]
 }
 
 impl Compiled {
