@@ -347,6 +347,24 @@ impl Compiled {
                 return Err(CoreError::unsupported(what, "events"));
             }
         }
+        if o.outputs == OutputMode::Step && o.method.tableau().is_some() {
+            let what = if state_events {
+                Some("state events")
+            } else if per_lane {
+                Some("per-lane step control")
+            } else if !self.delays.is_empty() {
+                Some("delay()")
+            } else if o.legacy_sdirk4 {
+                Some("the legacy SDIRK4")
+            } else if o.record_steps || o.record_states > 0 || o.record_stages {
+                Some("recorded steps, states or stages (sensitivities and adjoints)")
+            } else {
+                None
+            };
+            if let Some(what) = what {
+                return Err(CoreError::unsupported(format!("output by side steps (OutputMode::Step) with {what}"), "options"));
+            }
+        }
         let mut w = self.take_work::<W>();
         let t0 = o.t0;
         if !(o.rtol > 0.0 && o.rtol.is_finite()) || !(o.atol >= 0.0 && o.atol.is_finite()) {
@@ -436,7 +454,10 @@ impl Compiled {
             ev_time.push(w.r[ev.time_reg as usize]);
         }
         let tend = times.last().copied().unwrap_or(t0);
-        let mut stops: Vec<f64> = times.iter().copied().filter(|&t| t > t0).collect();
+        // OutputMode::Step: the outputs are not stops (only the end is); they come from side steps
+        let side = o.outputs == OutputMode::Step && o.method.tableau().is_some();
+        let mut stops: Vec<f64> =
+            if side { vec![tend].into_iter().filter(|&t| t > t0).collect() } else { times.iter().copied().filter(|&t| t > t0).collect() };
         stops.extend(self.breakpoints.iter().copied().filter(|&t| t > t0 && t < tend));
         for (e, ev) in self.events.iter().enumerate() {
             if ev.kind == TriggerKind::Rising {
@@ -595,6 +616,9 @@ impl Compiled {
         // per lane, how many steps it limited (the largest error, or a Newton failure): the lane a run that exceeds
         // max_steps is named for
         let mut limits = [0usize; W];
+        // OutputMode::Step: the start of the current step (time, states, registers) and the work of the side steps
+        let (mut t_prev, mut y_prev, mut r_prev) = (t, if side { w.y.clone() } else { Vec::new() }, if side { w.r.clone() } else { Vec::new() });
+        let mut ws = if side { Some(self.take_work::<W>()) } else { None };
         for &stop in &stops {
             while t < stop {
                 let hmin = self.hmin(t);
@@ -670,6 +694,24 @@ impl Compiled {
                             }
                             t = if last { stop } else { t + hh };
                             res.steps += 1;
+                            if let Some(ws) = ws.as_mut() {
+                                // the outputs inside the step, each from a side step from its start; one at its end
+                                // (not a stop) from the step itself; one at a stop after that stop's changes
+                                while next_out < times.len() && times[next_out] < t {
+                                    self.side_output(ws, &y_prev, &r_prev, t_prev, times[next_out], o, &tab)?;
+                                    res.values.push(selections.iter().map(|&reg| ws.r[reg as usize]).collect());
+                                    next_out += 1;
+                                }
+                                if !last {
+                                    while next_out < times.len() && times[next_out] == t {
+                                        record(&w, &mut res);
+                                        next_out += 1;
+                                    }
+                                }
+                                t_prev = t;
+                                y_prev.copy_from_slice(&w.y);
+                                r_prev.copy_from_slice(&w.r);
+                            }
                             if ctl.constant.is_none() {
                                 prev_err = [if em > 0.0 && em.is_finite() { em } else { 1.0 }, prev_err[0]];
                             }
@@ -706,6 +748,16 @@ impl Compiled {
                 record(&w, &mut res);
                 next_out += 1;
             }
+            if side {
+                t_prev = t;
+                y_prev.copy_from_slice(&w.y);
+                r_prev.copy_from_slice(&w.r);
+            }
+        }
+        if let Some(ws) = ws.as_ref() {
+            w.jac_evals += ws.jac_evals;
+            w.newton_iters += ws.newton_iters;
+            w.factor_secs += ws.factor_secs;
         }
         if o.record_states > 0 && !res.record_truncated {
             res.step_y.push((res.steps, w.y.clone()));
@@ -718,6 +770,56 @@ impl Compiled {
         res.factor_secs = w.factor_secs;
         res.jumps = w.jrec.take().unwrap_or_default();
         Ok((res, pre_err))
+    }
+
+    /// [`OutputMode::Step`]: the registers of `ws` at `tout`, from steps of the run's method from (`t_prev`, `y_prev`,
+    /// `r_prev`), the start of the step that passed `tout`. One step, or 2, 4, ... equal pieces when one fails Newton
+    /// or the error test; fresh factors each time, so the result depends only on that start and `tout`.
+    #[allow(clippy::too_many_arguments)]
+    fn side_output<const W: usize>(
+        &self,
+        ws: &mut Work<W>,
+        y_prev: &[[f64; W]],
+        r_prev: &[[f64; W]],
+        t_prev: f64,
+        tout: f64,
+        o: &SimOptions,
+        tab: &crate::rk::Tableau,
+    ) -> Result<(), CoreError> {
+        let mut pieces = 1usize;
+        loop {
+            ws.y.copy_from_slice(y_prev);
+            ws.r.copy_from_slice(r_prev);
+            ws.have.iter_mut().for_each(|v| *v = false);
+            let mut t = t_prev;
+            let mut ok = true;
+            for k in 0..pieces {
+                let to = if k + 1 == pieces { tout } else { t_prev + (tout - t_prev) * (k + 1) as f64 / pieces as f64 };
+                match self.try_step_rk(ws, t, to - t, o, tab) {
+                    Ok(err) if o.controller.constant.is_some() || err.iter().all(|&e| e <= 1.0) => {
+                        for i in 0..self.n_states() {
+                            ws.y[i] = ws.r[self.state_regs[i] as usize];
+                        }
+                        t = to;
+                    }
+                    _ => {
+                        ok = false;
+                        break;
+                    }
+                }
+            }
+            if ok {
+                return Ok(());
+            }
+            if pieces >= 64 {
+                return Err(CoreError::SolveFailed {
+                    lane: None,
+                    reason: "side step to an output time failed in 64 pieces (OutputMode::Step)".into(),
+                    time: t_prev,
+                });
+            }
+            pieces *= 2;
+        }
     }
 
     /// At a stop (the registers hold the states at `stop` with their assignments): apply the timed changes due and

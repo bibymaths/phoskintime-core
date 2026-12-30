@@ -81,12 +81,13 @@ template <class F> void released(F &&call) {
 const Signature *simulate_signature, *rhs_signature, *density_signature, *residuals_signature, *jacobian_signature,
     *both_signature;
 
-// times, constants, changes, y0, selections, t0, rtol, atol, method, max_steps, step_control, y0_mode
+// times, constants, changes, y0, selections, t0, rtol, atol, method, max_steps, step_control, y0_mode, outputs
 nb::object simulate(const Model &m, PyObject *const *args, size_t nargs, PyObject *kwnames) {
     const Signature &sig = *simulate_signature;
     PyObject *v[MAX_PARAMETERS];
     collect(sig, args, nargs, kwnames, v);
     if ((v[11] && std::string_view(reinterpret_cast<const char *>(str_of(v[11]).ptr), str_of(v[11]).len) != "state") ||
+        (v[12] && std::string_view(reinterpret_cast<const char *>(str_of(v[12]).ptr), str_of(v[12]).len) != "stop") ||
         (v[2] && !((PyTuple_CheckExact(v[2]) && PyTuple_Size(v[2]) == 0) ||
                    (PyList_CheckExact(v[2]) && PyList_Size(v[2]) == 0)))) {
         // timed changes, or another y0_mode: the generic call
@@ -351,7 +352,9 @@ void register_typed_model(nb::class_<Model> &cls, const std::string &simulate_sp
     rhs_signature = checked("Model.rhs", rhs_spec, 5);
     fast_method<Model, simulate>(cls, "simulate", "The selections at `times`, `(len(times), len(selections))`. `y0_mode`: `state` (`y0` is the state at `t0`) "
                                     "or `initial` (`y0` sets the initial values, the initial assignments are evaluated "
-                                    "from them).");
+                                    "from them). `outputs`: `stop` (each output time ends a step) or `step` (the steps "
+                                    "do not depend on the output times; an output inside a step comes from a side step "
+                                    "from its start, so a time shared by two grids gets the same bits).");
     fast_method<Model, rhs>(cls, "rhs", "dy/dt at `(t, y)`, in state order. `y0`, `y0_mode`: the run's start, as "
                                 "`simulate` takes it.");
 

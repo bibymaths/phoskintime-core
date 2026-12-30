@@ -7,7 +7,7 @@ use crate::value::{as_changes, as_rows, as_values, Args, Dict, Named, Value};
 use crate::{guard, input, slice, Failure, PktStatus};
 use pkt_sbml::json::{dumps, J};
 use pktcore::steady::{RestLimits, RestStatus};
-use pktcore::{Compiled, CoreError, Model, SimOptions, StepControl, Y0Mode};
+use pktcore::{Compiled, CoreError, Model, OutputMode, SimOptions, StepControl, Y0Mode};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -364,6 +364,15 @@ pub(crate) fn step_control_of(name: &str) -> Result<StepControl, Failure> {
     })
 }
 
+/// The `outputs` argument of `simulate` and `simulate_batch` (absent: `stop`); see [`OutputMode`].
+fn outputs_arg(a: &Args) -> Result<OutputMode, Failure> {
+    match a.opt("outputs", |v| crate::value::as_str(v))?.unwrap_or("stop") {
+        "stop" => Ok(OutputMode::Stop),
+        "step" => Ok(OutputMode::Step),
+        n => Err(Failure(PktStatus::PKT_VALUE_ERROR, format!("unknown outputs '{n}' (one of stop, step)"))),
+    }
+}
+
 /// The `y0_mode` argument (absent: `state`).
 fn y0_mode_arg(a: &Args) -> Result<Y0Mode, Failure> {
     let name = a.opt("y0_mode", |v| crate::value::as_str(v))?.unwrap_or("state");
@@ -476,6 +485,7 @@ fn simulate(m: &PktModel, a: &Args) -> Result<Value, Failure> {
     let args = SimArgs::of(a)?;
     let (mut o, reg) = m.run_settings(&args, a.f64("t0")?, step_control, &times, &sel)?;
     o.y0_mode = y0_mode_arg(a)?;
+    o.outputs = outputs_arg(a)?;
     let c = m.consts(constants.as_deref())?;
     let values = m.run_one(c.as_deref(), &m.changes(&changes)?, y0.as_deref(), &times, &reg, &o)?;
     Value::matrix(times.len(), sel.len(), values)
@@ -499,6 +509,7 @@ fn simulate_batch(m: &PktModel, a: &Args) -> Result<Value, Failure> {
     let args = SimArgs::of(a)?;
     let (mut o, reg) = m.run_settings(&args, a.f64("t0")?, step_control, &times, &sel)?;
     o.y0_mode = y0_mode_arg(a)?;
+    o.outputs = outputs_arg(a)?;
     let constants = m.set_constants(sets)?;
     let n = constants.len();
     let y0 = match &y0s {

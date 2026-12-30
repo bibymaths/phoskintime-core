@@ -61,11 +61,11 @@ void register_model(nb::module_ &module) {
     const std::string sim = SIM;
     register_typed_model(cls,
                          "times:vec, *, constants:map?, changes:changes=[], y0:vec?, selections:strs?, t0:f64=0.0, " + sim +
-                             ", step_control:str='shared', y0_mode:str='state'",
+                             ", step_control:str='shared', y0_mode:str='state', outputs:str='stop'",
                          "t:f64, y:vec, *, constants:map?, y0:vec?, y0_mode:str='state'");
     method(cls, "simulate_batch",
            ("times:vec, constant_sets:sets, *, changes:changes=[], y0s:rows?, selections:strs?, t0:f64=0.0, "
-            "lanes:u64=4, step_control:str='shared', threads:u64=0, y0_mode:str='state', " +
+            "lanes:u64=4, step_control:str='shared', threads:u64=0, y0_mode:str='state', outputs:str='stop', " +
             sim)
                .c_str(),
            "`simulate` of many sets (`y0_mode` as there): `(values, errors)`.");

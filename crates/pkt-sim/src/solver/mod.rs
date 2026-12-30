@@ -92,6 +92,24 @@ pub struct SimOptions {
     pub rest_settle: crate::steady::RestSettle,
     /// What the start states `y0` of a simulation are ([`Compiled::simulate_changes_from`]); ignored without `y0`.
     pub y0_mode: Y0Mode,
+    /// How a Runge-Kutta method reaches the output times (default [`OutputMode::Stop`]); see [`OutputMode`].
+    pub outputs: OutputMode,
+}
+
+/// How a Runge-Kutta method (SDIRK4, KenCarp5, ...) reaches the output times; see [`SimOptions::outputs`]. Radau5,
+/// BDF and LSODA always step past the output times and take them from their interpolants.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum OutputMode {
+    /// Every output time is a stop: the steps end on it (default; the step sequence depends on the output times).
+    #[default]
+    Stop,
+    /// The steps do not depend on the output times (only on knots, events, timed changes and the end): an output
+    /// inside a step comes from a separate step of the same method from that step's start, with fresh factors, that
+    /// changes nothing of the run. A time shared by two runs over different output times then gets the same bits in
+    /// both. Each output inside a step costs one step with a Jacobian and factorisation. Not with state events,
+    /// per-lane step control, delays, the legacy SDIRK4, or recorded steps, states or stages (the sensitivities and
+    /// adjoints read outputs at step ends).
+    Step,
 }
 
 /// How the lanes of a batch share step control; see [`SimOptions::step_control`].
@@ -160,6 +178,7 @@ impl Default for SimOptions {
             step_control: StepControl::Shared,
             rest_settle: crate::steady::RestSettle::Newton,
             y0_mode: Y0Mode::State,
+            outputs: OutputMode::Stop,
         }
     }
 }
