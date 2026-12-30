@@ -132,16 +132,16 @@ The seven failures, with what a one-off diagnosis (not part of the gate; no tole
 at rtol = atol = 1e-14:
 
 - `Borghans_BiophysChem1997`, `Crauste_CellSystems2017`, `Fiedler_BMCSystBiol2016`, `Fujita_SciSignal2010`: global
-  error of the default method (KenCarp5) at 1e-10. Each is within the bound with the core at 1e-12, and with Radau5
-  or Tsit5 at 1e-10 where tried (no fault in events or phases: Borghans has neither). Crauste's gate reference at
+  error of the default method (KenCarp5) at 1e-10. Each one's simulations are within the bound with the core at 1e-12,
+  and with Radau5 (or Tsit5) at 1e-10 (no fault in events or phases: Borghans has neither). Crauste's gate reference at
   1e-12 is itself 4.7 times the bound from AMICI at 1e-14.
-- `Giordano_Nature2020` (899 of the bound before its switch times became stops, now 3.1): the core at 1e-10 is 0.59
+- `Giordano_Nature2020` (899 of the bound in the previous run, now 3.1 with its switch times as stops): the core at 1e-10 is 0.59
   of the bound from AMICI at 1e-14; the gate reference at 1e-12 is 3.7 times the bound from it (populations of 1e-7).
   The collection sets no per-state or relative atol, so by ACCEPTANCE the case stays fail.
 - `Froehlich_CellSystems2018` (1228 states, 9169 measurements at t = inf): the core's evaluation does not finish
   within the harness's hour.
-- `Isensee_JCB2018`: no accepted pre-equilibration (largest real eigenvalue 0: a neutral direction that the core's
-  rest-state rule does not set aside); the reference accepts its state.
+- `Isensee_JCB2018`: no accepted pre-equilibration (largest real eigenvalue 0, probably a neutral direction that the
+  core's rest-state rule does not set aside); the harness did not run the reference for this case.
 
 - Switch times given by constants are stops; a derivative with respect to such a switch time has no jump term.
 - Not gated: the core against the collection's `simulations.tsv` is within G1's bound in 15 of 28 v1 cases that
