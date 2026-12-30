@@ -1,10 +1,14 @@
 # Release 0.1.0 (owner decision 52): the sdist and one stable-ABI wheel (cp312-abi3) per platform, each tested on its
-# platform before anything is published. Runs only when started by hand (Actions > Wheels > Run workflow); publishing
-# happens only with the input `publish` set, in the protected environments `pypi` (trusted publishing) and
+# platform before anything is published. Runs when started by hand (Actions > Release > Run workflow) or on a push to
+# `release-check`; publishing happens only from a manual start with the input `publish` set, in the protected environments `pypi` (trusted publishing) and
 # `crates-io` (the CARGO_REGISTRY_TOKEN secret). No job reads data/: the tests use small invented problems only.
-name: Wheels
+name: Release
 
 on:
+  # a push to the branch `release-check` builds and tests without publishing (a manual start needs the workflow on
+  # the default branch, main, which gets it at the release)
+  push:
+    branches: [release-check]
   workflow_dispatch:
     inputs:
       publish:
