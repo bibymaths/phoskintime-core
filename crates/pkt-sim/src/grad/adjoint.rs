@@ -913,7 +913,8 @@ impl Compiled {
         let mut rbar = vec![[0.0f64; W]; ns];
         let mut nu = vec![[0.0f64; W]; ns];
         for s in (0..tab.s).rev() {
-            self.eval_at(w, t + tab.c[s] * h, &stages[s]);
+            let ts = self.switch_cap(&w.r, t, t + tab.c[s] * h, 0);
+            self.eval_at(w, ts, &stages[s]);
             for v in rbar.iter_mut() {
                 *v = [0.0; W];
             }
@@ -972,9 +973,9 @@ fn hermite<const W: usize>(th: f64, h: f64, y0: &[f64; W], f0: &[f64; W], y1: &[
 
 impl Compiled {
     /// Backward stops: outputs, knots, t0 (descending, from t_end).
-    fn back_stops(&self, times: &[f64], jumps: &[f64], t0: f64, t_end: f64) -> Vec<f64> {
+    fn back_stops<const W: usize>(&self, r: &[[f64; W]], times: &[f64], jumps: &[f64], t0: f64, t_end: f64) -> Vec<f64> {
         let mut s: Vec<f64> = times.iter().copied().filter(|&t| t > t0 && t < t_end).collect();
-        s.extend(self.knots(t0, t_end));
+        s.extend(self.knots_in(r, t0, t_end));
         s.extend(jumps.iter().copied().filter(|&t| t > t0 && t < t_end));
         s.push(t0);
         s.sort_by(|a, b| b.partial_cmp(a).unwrap());
@@ -1073,7 +1074,7 @@ impl Compiled {
         let mut nu = vec![[0.0f64; W]; ns];
         let mut rb = vec![[0.0f64; W]; ns];
         let ctl = crate::rk::Controller::default();
-        for stop in self.back_stops(times, &jump_times, o.t0, t_end) {
+        for stop in self.back_stops(&w.r, times, &jump_times, o.t0, t_end) {
             while t > stop {
                 if g.backward_steps > o.max_steps {
                     return Err(CoreError::SolveFailed { lane: None, reason: "adjoint: too many steps".into(), time: t });
@@ -1086,7 +1087,7 @@ impl Compiled {
                 }
                 // one DIRK step in reversed time: dλ/dτ = J^T λ, dμ/dτ = f_p^T λ
                 for s in 0..tab.s {
-                    let ts = t - tab.c[s] * hh;
+                    let ts = self.switch_cap(&w.r, t, t - tab.c[s] * hh, 0);
                     let ys = y_at(self, w, ts, (lo(left), hi));
                     self.eval_at(w, ts, &ys);
                     let r: Vec<[f64; W]> = (0..ns)
@@ -1229,7 +1230,7 @@ impl Compiled {
         let mut kl = vec![vec![[0.0f64; W]; ns]; tab.s];
         let mut kp = vec![vec![[0.0f64; W]; mu.len()]; tab.s];
         let mut f = vec![[0.0f64; W]; ns];
-        for stop in self.back_stops(times, &jump_times, o.t0, t_end) {
+        for stop in self.back_stops(&w.r, times, &jump_times, o.t0, t_end) {
             while t > stop {
                 if g.backward_steps > o.max_steps {
                     return Err(CoreError::SolveFailed { lane: None, reason: "backsolve: too many steps".into(), time: t });
@@ -1241,7 +1242,7 @@ impl Compiled {
                     last = true;
                 }
                 for s in 0..tab.s {
-                    let ts = t - tab.c[s] * hh;
+                    let ts = self.switch_cap(&w.r, t, t - tab.c[s] * hh, 0);
                     let mut ys = y.clone();
                     let mut ls = lam.clone();
                     for l in 0..s {

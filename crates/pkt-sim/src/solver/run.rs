@@ -1,5 +1,6 @@
 //! The simulation loop: output stops, breakpoints, events, timed changes and the result.
 
+use super::switches::around;
 use super::*;
 
 impl Compiled {
@@ -458,7 +459,7 @@ impl Compiled {
         let side = o.outputs == OutputMode::Step && o.method.tableau().is_some();
         let mut stops: Vec<f64> =
             if side { vec![tend].into_iter().filter(|&t| t > t0).collect() } else { times.iter().copied().filter(|&t| t > t0).collect() };
-        stops.extend(self.knots(t0, tend));
+        stops.extend(self.knots_in(&w.r, t0, tend));
         for (e, ev) in self.events.iter().enumerate() {
             if ev.kind == TriggerKind::Rising {
                 for q in 0..W {
@@ -546,7 +547,7 @@ impl Compiled {
         let Some(tab) = tab else {
             crate::multistep::check_controller(o.method, &o.controller)?;
             // hard stops: knots, events, changes and the end (outputs come from the method's interpolant if it has one)
-            let mut hard: Vec<f64> = self.knots(t0, tend).collect();
+            let mut hard: Vec<f64> = self.knots_in(&w.r, t0, tend).collect();
             for (e, ev) in self.events.iter().enumerate() {
                 if ev.kind == TriggerKind::Rising {
                     for q in 0..W {
@@ -850,6 +851,11 @@ impl Compiled {
             w.have.iter_mut().for_each(|v| *v = false);
             changed = true;
         }
+        // just past a switch time the rates are others: a multistep history starts again
+        if self.switch_regs.iter().any(|&g| w.r[g as usize].iter().any(|&at| around(at)[1] == stop)) {
+            w.have.iter_mut().for_each(|v| *v = false);
+            changed = true;
+        }
         if self.events_at(w, stop, ev_time, fired, false) {
             w.have.iter_mut().for_each(|v| *v = false);
             for i in 0..self.n_states() {
@@ -1005,6 +1011,13 @@ impl Compiled {
             }
             (None, None) => Ok(None),
         }
+    }
+
+    /// The model times the integration stops at exactly: the literal breakpoints, and around each switch time of the
+    /// constants in the registers `r` (of every lane) the numbers next to it ([`around`]).
+    pub(crate) fn knots<'a, const W: usize>(&'a self, r: &'a [[f64; W]]) -> impl Iterator<Item = f64> + 'a {
+        let switched = self.switch_regs.iter().flat_map(|&g| r[g as usize]).filter(|t| t.is_finite()).flat_map(around);
+        self.breakpoints.iter().copied().chain(switched)
     }
 
     /// Constants set by an initial assignment and the constants their values read (the target included): a value

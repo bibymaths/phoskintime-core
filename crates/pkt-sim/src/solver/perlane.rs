@@ -629,7 +629,7 @@ impl Compiled {
         }
         let mut live = live0;
         for s in 0..tab.s {
-            let ts: [f64; W] = std::array::from_fn(|q| t[q] + tab.c[s] * h[q]);
+            let ts: [f64; W] = std::array::from_fn(|q| self.switch_cap(&w.r, t[q], t[q] + tab.c[s] * h[q], q));
             {
                 let (rr, k) = (&mut w.rr[..ns], &w.k);
                 rr.copy_from_slice(&w.y[..ns]);
@@ -792,7 +792,7 @@ impl Compiled {
         let ns = self.n_states();
         let tend = times.last().copied().unwrap_or(t0);
         let mut common: Vec<f64> = times.iter().copied().filter(|&t| t > t0).collect();
-        common.extend(self.knots(t0, tend));
+        common.extend(self.breakpoints_in(t0, tend));
         common.extend(changes.iter().map(|c| c.0).filter(|&t| t <= tend));
         common.sort_by(|a, b| a.partial_cmp(b).unwrap());
         common.dedup();
@@ -800,6 +800,8 @@ impl Compiled {
         let lists: Vec<Vec<f64>> = (0..W)
             .map(|q| {
                 let mut v = common.clone();
+                let switched = self.switch_regs.iter().map(|&g| w.r[g as usize][q]).flat_map(super::switches::around);
+                v.extend(switched.filter(|&t| t > t0 && t < tend));
                 for (e, ev) in self.events.iter().enumerate() {
                     if ev.kind == TriggerKind::Rising {
                         let te = ev_time[e][q];

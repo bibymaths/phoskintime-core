@@ -421,7 +421,7 @@ impl Compiled {
     /// Evaluate the right-hand side at time `t` and the states in `y` (one row per state): `out[i]` = dy_i/dt.
     /// On return the registers hold `y` with every assignment evaluated at `t`.
     pub(crate) fn rhs_at<const W: usize>(&self, w: &mut Work<W>, t: f64, y_is_stage: bool, stage: usize) {
-        w.r[0] = [w.hold.unwrap_or(t); W];
+        w.r[0] = std::array::from_fn(|q| w.hold.unwrap_or(t).min(w.cap[q]));
         for (i, &reg) in self.state_regs.iter().enumerate() {
             w.r[reg as usize] = if y_is_stage { w.rr[i] } else { w.y[i] };
         }
@@ -469,6 +469,10 @@ impl Compiled {
                 }
             }
         }
+        if !self.switch_regs.is_empty() {
+            // the registers hold the run's constants: the switch times
+            w.cap = std::array::from_fn(|q| self.switch_cap(&w.r, t, f64::INFINITY, q));
+        }
         for s in 0..tab.s {
             let ts = t + tab.c[s] * h;
             // rr = y + sum_l h a_sl k_l, the stages outside the states: each state still adds its terms in stage
@@ -496,7 +500,11 @@ impl Compiled {
                 continue;
             }
             let g = h * tab.diag[s];
-            self.implicit_stage(w, ts, g, s, tab, o)?;
+            let stage = self.implicit_stage(w, ts, g, s, tab, o);
+            if stage.is_err() {
+                w.cap = [f64::INFINITY; W];
+            }
+            stage?;
             if let Some(sv) = w.stage_save.as_mut() {
                 let r = &w.r;
                 assert_eq!(sv[s].len(), self.state_regs.len(), "one saved stage value per state");
@@ -505,6 +513,7 @@ impl Compiled {
                 }
             }
         }
+        w.cap = [f64::INFINITY; W];
         // the new states
         if !tab.stiffly_accurate {
             // rr = y + sum_l h b_l k_l, the stages outside the states as above (the same sums)
@@ -596,7 +605,7 @@ impl Compiled {
         o: &SimOptions,
     ) -> Result<(), [bool; W]> {
         let ns = self.n_states();
-        w.r[0] = [w.hold.unwrap_or(ts); W];
+        w.r[0] = std::array::from_fn(|q| w.hold.unwrap_or(ts).min(w.cap[q]));
         self.set_delays(w);
         lanes::run::<W>(&self.time_tape, &mut w.r);
         // the predictor's terms of this stage: (earlier stage, g p_l) for the nonzero p_l, in order (`g * pl * kp`

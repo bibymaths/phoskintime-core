@@ -122,59 +122,68 @@ Notes
 
 ## PB — PEtab benchmark collection against AMICI (issue #11)
 
-Rules: ACCEPTANCE.md, PB. Collection `c44d5ede9bf9`, core `d800a87`, AMICI 1.3.0. Result file
-`gates/results/pb.json`. **fail**: 37 cases, 16 read, 21 refused; 14 pass, 2 fail, 21 not run.
+Rules: ACCEPTANCE.md, PB. Collection `c44d5ede9bf9`, core `776385a`, AMICI 1.3.0. Result file
+`gates/results/pb.json`. **fail**: 37 cases, 37 read, 0 refused; 30 pass, 7 fail, 0 not run.
 
     cargo build --release -p pkt-cli --bin pktcore-fit
     <AMICI env>/bin/python -I gates/pb_benchmarks.py --collection runs/petab-benchmark/collection/problems --core <target>/release/pktcore-fit
 
-- `Borghans_BiophysChem1997` fails as in R-PB (1.97 of the bound at the default tolerance; owner: stays).
-- `Giordano_Nature2020` fails on the trajectories only. Its populations are fractions of 1e-7 to 1e-3 that grow
-  several hundredfold, so the absolute tolerance 1e-10 of the gate is coarse for them (core up to 2e-4 relative off).
-  At rtol 1e-10, atol 1e-14 the core agrees with libroadrunner to about 1e-7 relative at the checked points (a one-off check, not part of the gate); AMICI at
-  1e-12 is about 5e-6 from both. Not a changed tolerance: the case stays fail. Its `piecewise` switch times are
-  expressions of a parameter, which the core does not turn into breakpoints (only numeric thresholds).
-- Not gated: the core against the collection's `simulations.tsv` is within G1's bound in 3 of 10 read v1 cases
-  that have a matching table.
-- Gradients are not part of PB (R-PB's gradient checks are unchanged and were not rerun); fits and timings: not run
-  (fides is in no reference environment).
+The seven failures, with what a one-off diagnosis (not part of the gate; no tolerance changed) showed against AMICI
+at rtol = atol = 1e-14:
 
-| case | outcome | worst fraction or refusal |
+- `Borghans_BiophysChem1997`, `Crauste_CellSystems2017`, `Fiedler_BMCSystBiol2016`, `Fujita_SciSignal2010`: global
+  error of the default method (KenCarp5) at 1e-10. Each one's simulations are within the bound with the core at 1e-12,
+  and with Radau5 (or Tsit5) at 1e-10 (no fault in events or phases: Borghans has neither). Crauste's gate reference at
+  1e-12 is itself 4.7 times the bound from AMICI at 1e-14.
+- `Giordano_Nature2020` (899 of the bound in the previous run, now 3.1 with its switch times as stops): the core at 1e-10 is 0.59
+  of the bound from AMICI at 1e-14; the gate reference at 1e-12 is 3.7 times the bound from it (populations of 1e-7).
+  The collection sets no per-state or relative atol, so by ACCEPTANCE the case stays fail.
+- `Froehlich_CellSystems2018` (1228 states, 9169 measurements at t = inf): the core's evaluation does not finish
+  within the harness's hour.
+- `Isensee_JCB2018`: no accepted pre-equilibration (largest real eigenvalue 0, probably a neutral direction that the
+  core's rest-state rule does not set aside); the harness did not run the reference for this case.
+
+- Switch times given by constants are stops; a derivative with respect to such a switch time has no jump term.
+- Not gated: the core against the collection's `simulations.tsv` is within G1's bound in 15 of 28 v1 cases that
+  have a matching table.
+- Gradients are not part of PB; fits and timings: not run (fides is in no reference environment).
+
+| case | outcome | worst fraction or failure |
 |---|---|---|
 | Alkan_SciSignal2018 v1 | pass | NLL 0.032, simulations 0.99 of the bound |
-| Armistead_CellDeathDis2024 v1 | not run | condition `<name>` sets the initial value of species `<name>` (not yet) |
-| Bachmann_MSB2011 v1 | not run | observableParameter1_`<id>`: values that differ between measurements and name parameters (not yet) (`<id>`) |
-| Beer_MolBioSystems2014 v1 | not run | condition `<name>`: `<id>` = `<name>` names a parameter (not yet) |
-| Bertozzi_PNAS2020 v1 | not run | condition `<name>`: `<id>` = `<name>` names a parameter (not yet) |
-| Blasi_CellSystems2016 v1 | not run | placeholders without values (no `<id>`): [`<name>`] (`<id>`) |
+| Armistead_CellDeathDis2024 v1 | pass | NLL 0.00016, simulations 0.012 of the bound |
+| Bachmann_MSB2011 v1 | pass | NLL 0.011, simulations 0.31 of the bound |
+| Beer_MolBioSystems2014 v1 | pass | NLL 4.1e-05, simulations 0.026 of the bound |
+| Bertozzi_PNAS2020 v1 | pass | NLL 5.6e-07, simulations 0.00041 of the bound |
+| Blasi_CellSystems2016 v1 | pass | NLL 1.1e-05, simulations 4.3e-05 of the bound |
 | Boehm_JProteomeRes2014 v1 | pass | NLL 9e-05, simulations 0.0015 of the bound |
 | Boehm_JProteomeRes2014 v2 | pass | NLL 9.7e-05, simulations 0.0015 of the bound |
 | Borghans_BiophysChem1997 v1 | fail | negative log-likelihood 0.0147, simulations 1.97 of the bound |
-| Brannmark_JBC2010 v1 | not run | observableParameter1_`<id>`: values that differ between measurements and name parameters (not yet) (`<id>`) |
-| Bruno_JExpBot2016 v1 | not run | condition `<name>`: `<id>` = `<name>` names a parameter (not yet) |
-| Chen_MSB2009 v1 | not run | noiseParameter1_`<id>`: values that differ between measurements of one condition (not yet) (`<id>`) |
-| Crauste_CellSystems2017 v1 | not run | noiseParameter1_`<id>`: values that differ between measurements of one condition (not yet) (`<id>`) |
+| Brannmark_JBC2010 v1 | pass | NLL 0.00028, simulations 0.13 of the bound |
+| Bruno_JExpBot2016 v1 | pass | NLL 0.0049, simulations 0.0056 of the bound |
+| Chen_MSB2009 v1 | pass | NLL 1.1e-06, simulations 3.3e-05 of the bound |
+| Crauste_CellSystems2017 v1 | fail | negative log-likelihood 0.00036, simulations 41.4 of the bound |
 | Elowitz_Nature2000 v1 | pass | NLL 0.00063, simulations 0.019 of the bound |
-| Fiedler_BMCSystBiol2016 v1 | not run | observableParameter1_`<id>`: values that differ between measurements and name parameters (not yet) (`<id>`) |
-| Froehlich_CellSystems2018 v1 | not run | observableParameter1_`<id>`: values that differ between measurements and name parameters (not yet) (`<id>`) |
-| Fujita_SciSignal2010 v1 | not run | noiseParameter1_`<id>`: values that differ between measurements of one condition (not yet) (`<id>`) |
-| Giordano_Nature2020 v1 | fail | negative log-likelihood 7.95e-06, simulations 899 of the bound |
-| Isensee_JCB2018 v1 | not run | observableParameter1_`<id>`: values that differ between measurements and name parameters (not yet) (`<id>`) |
-| Lang_PLOSComputBiol2024 v1 | not run | condition `<name>`: `<id>` = `<name>` names a parameter (not yet) |
-| Laske_PLOSComputBiol2019 v1 | not run | condition `<name>` sets the initial value of species `<name>` (not yet) |
-| Liu_IFACPapersOnLine2025 v1 | not run | condition `<name>` setting `<name>`, which an initial assignment sets |
-| Lucarelli_CellSystems2018 v1 | not run | condition `<name>`: `<id>` = `<name>` names a parameter (not yet) |
+| Fiedler_BMCSystBiol2016 v1 | fail | negative log-likelihood 0.0891, simulations 4.05 of the bound |
+| Froehlich_CellSystems2018 v1 | fail | core fails to evaluate: did not finish within the time limit |
+| Fujita_SciSignal2010 v1 | fail | negative log-likelihood 13.8, simulations 15.3 of the bound |
+| Giordano_Nature2020 v1 | fail | negative log-likelihood 2.61e-08, simulations 3.1 of the bound |
+| Isensee_JCB2018 v1 | fail | core fails to evaluate: evaluate: SolveFailed { lane: Some(0), reason: <name>, time: 0.0 } |
+| Lang_PLOSComputBiol2024 v1 | pass | NLL 0.00025, simulations 0.00089 of the bound |
+| Laske_PLOSComputBiol2019 v1 | pass | NLL 2.7e-08, simulations 5.3e-05 of the bound |
+| Liu_IFACPapersOnLine2025 v1 | pass | NLL 2.6e-05, simulations 0.0019 of the bound |
+| Lucarelli_CellSystems2018 v1 | pass | NLL 8.9e-06, simulations 0.0029 of the bound |
 | Okuonghae_ChaosSolitonsFractals2020 v1 | pass | NLL 0.0021, simulations 0.00065 of the bound |
-| Oliveira_NatCommun2021 v1 | pass | NLL 0.005, simulations 0.0014 of the bound |
+| Oliveira_NatCommun2021 v1 | pass | NLL 0.0032, simulations 0.00088 of the bound |
 | Perelson_Science1996 v1 | pass | NLL 2.6e-10, simulations 0.0013 of the bound |
 | Rahman_MBS2016 v1 | pass | NLL 3.9e-06, simulations 0.0016 of the bound |
 | Raia_CancerResearch2011 v1 | pass | NLL 0.00027, simulations 0.0045 of the bound |
 | Raimundez_PCB2020 v1 | pass | NLL 0.00054, simulations 0.01 of the bound |
-| SalazarCavazos_MBoC2020 v1 | not run | noiseParameter1_`<id>`: values that differ between measurements of one condition (not yet) (`<id>`) |
-| Schwen_PONE2014 v1 | not run | observableParameter1_`<id>`: values that differ between measurements and name parameters (not yet) (`<id>`) |
+| SalazarCavazos_MBoC2020 v1 | pass | NLL 0.00029, simulations 0.00063 of the bound |
+| Schwen_PONE2014 v1 | pass | NLL 7.6e-05, simulations 0.0021 of the bound |
 | Schwen_PONE2014 v2 | pass | NLL 7.5e-05, simulations 0.0021 of the bound |
-| Smith_BMCSystBiol2013 v1 | not run | condition `<name>` sets `<name>`, which is not a constant of the model |
+| Smith_BMCSystBiol2013 v1 | pass | NLL 1.5e-05, simulations 0.0004 of the bound |
 | Sneyd_PNAS2002 v1 | pass | NLL 0.0018, simulations 0.032 of the bound |
-| Weber_BMC2015 v1 | pass | NLL 0.00012, simulations 0.0022 of the bound |
-| Zhao_QuantBiol2020 v1 | not run | noiseParameter1_`<id>`: values that differ between measurements and name parameters (not yet) (`<id>`) |
+| Weber_BMC2015 v1 | pass | NLL 0.00016, simulations 0.0014 of the bound |
+| Zhao_QuantBiol2020 v1 | pass | NLL 0.0052, simulations 0.02 of the bound |
 | Zheng_PNAS2012 v1 | pass | NLL 0.0019, simulations 0.2 of the bound |

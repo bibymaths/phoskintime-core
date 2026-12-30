@@ -2277,7 +2277,8 @@ impl Compiled {
                 let g = h * tab.diag[st];
                 // block Jacobians at the stage, and the factors of I - g J_bb
                 if bcast {
-                    self.eval_at(&mut w1, t + tab.c[st] * h, &rec1[st * ns..(st + 1) * ns]);
+                    let ts = self.switch_cap(&w1.r, t, t + tab.c[st] * h, 0);
+                    self.eval_at(&mut w1, ts, &rec1[st * ns..(st + 1) * ns]);
                     for (bi, blk) in self.blocks.iter().enumerate() {
                         lanes::run::<1>(&blk.inner_jac, &mut w1.r);
                         let jv = &mut jac[bi];
@@ -2311,7 +2312,8 @@ impl Compiled {
                         );
                     }
                 } else {
-                    self.eval_at(&mut w, t + tab.c[st] * h, &rec[st * ns..(st + 1) * ns]);
+                    let ts = self.switch_cap(&w.r, t, t + tab.c[st] * h, 0);
+                    self.eval_at(&mut w, ts, &rec[st * ns..(st + 1) * ns]);
                     for (bi, blk) in self.blocks.iter().enumerate() {
                         lanes::run::<W>(&blk.inner_jac, &mut w.r);
                         let jv = &mut jac[bi];

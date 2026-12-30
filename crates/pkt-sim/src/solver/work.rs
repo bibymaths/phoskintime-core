@@ -44,6 +44,8 @@ pub(crate) struct Work<const W: usize> {
     pub(crate) rec_cap: usize,
     /// time held for every rate evaluation of a Runge-Kutta step (a simulation to rest, `steady`): `None` outside it
     pub(crate) hold: Option<f64>,
+    /// per lane: the latest time a stage of the running step evaluates at ([`Compiled::switch_cap`]); infinite outside
+    pub(crate) cap: [f64; W],
     /// when Some: the events of the run, recorded for the adjoint
     pub(crate) jrec: Option<Vec<Jump<W>>>,
     /// a failed solve of the algebraic rules (lane, reason), for `Compiled::dae_check`
@@ -147,6 +149,7 @@ impl Compiled {
     /// What `work` sets that a run relies on, for a reused [`Work`] (with [`poison_work`]: every buffer NaN first).
     fn reset_work<const W: usize>(&self, w: &mut Work<W>) {
         w.hold = None;
+        w.cap = [f64::INFINITY; W];
         if poisoned() {
             let nan = [f64::NAN; W];
             for v in [&mut w.r, &mut w.y, &mut w.k, &mut w.rr, &mut w.ee, &mut w.rhs, &mut w.yb, &mut w.yp] {
@@ -228,6 +231,7 @@ impl Compiled {
             stage_save: None,
             rec_cap: 0,
             hold: None,
+            cap: [f64::INFINITY; W],
             jrec: None,
             dae_error: None,
         }

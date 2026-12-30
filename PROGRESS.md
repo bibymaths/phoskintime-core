@@ -1,5 +1,14 @@
 # PROGRESS
 
+## 2026-12-30: gate PB rerun after the PEtab follow-ups
+
+- Gate PB **fail** (GATES.md, `gates/results/pb.json`, core `776385a`): 37 cases, 37 read, 30 pass, 7 fail.
+- Switch times of `piecewise` conditions that are expressions of constants are now stops (exact to 1e-12 on an
+  invented model, all methods, sensitivities, adjoints); no jump term for the derivative with respect to the time.
+- Open: Froehlich evaluation over an hour; Isensee pre-equilibration refused (neutral direction); Borghans,
+  Crauste, Fiedler, Fujita need tighter than 1e-10 with KenCarp5; Giordano and Crauste reference at 1e-12 is off.
+- `cargo tq` 743 passed, 0 failed, 8 ignored; python/tests 308 passed, 11 skipped.
+
 ## 2026-12-30: #11 PEtab benchmark collection, gate PB (branch of this entry, not merged)
 
 - Gate PB **fail** (GATES.md, `gates/results/pb.json`): 37 cases, 16 read, 14 pass, 2 fail (Borghans as in R-PB;

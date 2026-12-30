@@ -2,7 +2,7 @@
  "gate": "PB",
  "verdict": "fail",
  "collection_commit": "c44d5ede9bf979db5aa8ae4e94fc31fba9776675",
- "core_commit": "d800a87",
+ "core_commit": "776385a",
  "tolerances": {
   "core_rtol_atol": 1e-10,
   "reference_rtol_atol": 1e-12,
@@ -12,12 +12,12 @@
  },
  "reference": "AMICI 1.3.0, petab 0.11.0",
  "cases": 37,
- "read": 16,
- "refused": 21,
+ "read": 37,
+ "refused": 0,
  "counts": {
-  "pass": 14,
-  "fail": 2,
-  "not run": 21
+  "pass": 30,
+  "fail": 7,
+  "not run": 0
  },
  "results": [
   {
@@ -33,37 +33,52 @@
   {
    "id": "Armistead_CellDeathDis2024",
    "version": "v1",
-   "read": false,
-   "outcome": "not run",
-   "reason": "unsupported by phoskintime-core-model/1: condition <name> sets the initial value of species <name> (not yet)"
+   "read": true,
+   "outcome": "pass",
+   "reason": null,
+   "shipped_simulations_fraction": 0.01570748459012986,
+   "nll_fraction": 0.00015823689365231084,
+   "simulation_fraction": 0.012131165680323144
   },
   {
    "id": "Bachmann_MSB2011",
    "version": "v1",
-   "read": false,
-   "outcome": "not run",
-   "reason": "unsupported by phoskintime-core-model/1: observableParameter1_<id>: values that differ between measurements and name parameters (not yet) (<id>)"
+   "read": true,
+   "outcome": "pass",
+   "reason": null,
+   "shipped_simulations_fraction": 23.492494191239828,
+   "nll_fraction": 0.01146134093157046,
+   "simulation_fraction": 0.3096237146366674
   },
   {
    "id": "Beer_MolBioSystems2014",
    "version": "v1",
-   "read": false,
-   "outcome": "not run",
-   "reason": "unsupported by phoskintime-core-model/1: condition <name>: <id> = <name> names a parameter (not yet)"
+   "read": true,
+   "outcome": "pass",
+   "reason": null,
+   "shipped_simulations_fraction": 0.07690105229775994,
+   "nll_fraction": 4.137706618742966e-05,
+   "simulation_fraction": 0.02627940251159442
   },
   {
    "id": "Bertozzi_PNAS2020",
    "version": "v1",
-   "read": false,
-   "outcome": "not run",
-   "reason": "unsupported by phoskintime-core-model/1: condition <name>: <id> = <name> names a parameter (not yet)"
+   "read": true,
+   "outcome": "pass",
+   "reason": null,
+   "shipped_simulations_fraction": 0.12277169221103111,
+   "nll_fraction": 5.596167612623353e-07,
+   "simulation_fraction": 0.0004084496295575397
   },
   {
    "id": "Blasi_CellSystems2016",
    "version": "v1",
-   "read": false,
-   "outcome": "not run",
-   "reason": "unsupported by phoskintime-core-model/1: placeholders without values (no <id>): [<name>] (<id>)"
+   "read": true,
+   "outcome": "pass",
+   "reason": null,
+   "shipped_simulations_fraction": 0.018744544411455087,
+   "nll_fraction": 1.0586688001243185e-05,
+   "simulation_fraction": 4.290125698988161e-05
   },
   {
    "id": "Boehm_JProteomeRes2014",
@@ -97,30 +112,42 @@
   {
    "id": "Brannmark_JBC2010",
    "version": "v1",
-   "read": false,
-   "outcome": "not run",
-   "reason": "unsupported by phoskintime-core-model/1: observableParameter1_<id>: values that differ between measurements and name parameters (not yet) (<id>)"
+   "read": true,
+   "outcome": "pass",
+   "reason": null,
+   "shipped_simulations_fraction": 10.580249956109133,
+   "nll_fraction": 0.00027513426624743297,
+   "simulation_fraction": 0.12902386603542185
   },
   {
    "id": "Bruno_JExpBot2016",
    "version": "v1",
-   "read": false,
-   "outcome": "not run",
-   "reason": "unsupported by phoskintime-core-model/1: condition <name>: <id> = <name> names a parameter (not yet)"
+   "read": true,
+   "outcome": "pass",
+   "reason": null,
+   "shipped_simulations_fraction": 1.5231923013249766,
+   "nll_fraction": 0.004931635950012794,
+   "simulation_fraction": 0.005577637516709332
   },
   {
    "id": "Chen_MSB2009",
    "version": "v1",
-   "read": false,
-   "outcome": "not run",
-   "reason": "unsupported by phoskintime-core-model/1: noiseParameter1_<id>: values that differ between measurements of one condition (not yet) (<id>)"
+   "read": true,
+   "outcome": "pass",
+   "reason": null,
+   "shipped_simulations_fraction": 890.5517395529698,
+   "nll_fraction": 1.1401577299071397e-06,
+   "simulation_fraction": 3.3190752587678434e-05
   },
   {
    "id": "Crauste_CellSystems2017",
    "version": "v1",
-   "read": false,
-   "outcome": "not run",
-   "reason": "unsupported by phoskintime-core-model/1: noiseParameter1_<id>: values that differ between measurements of one condition (not yet) (<id>)"
+   "read": true,
+   "outcome": "fail",
+   "reason": "negative log-likelihood 0.00036, simulations 41.4 of the bound",
+   "shipped_simulations_fraction": 50.37704900435102,
+   "nll_fraction": 0.00036036253425985286,
+   "simulation_fraction": 41.441033108340164
   },
   {
    "id": "Elowitz_Nature2000",
@@ -135,68 +162,86 @@
   {
    "id": "Fiedler_BMCSystBiol2016",
    "version": "v1",
-   "read": false,
-   "outcome": "not run",
-   "reason": "unsupported by phoskintime-core-model/1: observableParameter1_<id>: values that differ between measurements and name parameters (not yet) (<id>)"
+   "read": true,
+   "outcome": "fail",
+   "reason": "negative log-likelihood 0.0891, simulations 4.05 of the bound",
+   "shipped_simulations_fraction": 23156964.977454595,
+   "nll_fraction": 0.08913051954393464,
+   "simulation_fraction": 4.053451640410561
   },
   {
    "id": "Froehlich_CellSystems2018",
    "version": "v1",
-   "read": false,
-   "outcome": "not run",
-   "reason": "unsupported by phoskintime-core-model/1: observableParameter1_<id>: values that differ between measurements and name parameters (not yet) (<id>)"
+   "read": true,
+   "outcome": "fail",
+   "reason": "core fails to evaluate: did not finish within the time limit"
   },
   {
    "id": "Fujita_SciSignal2010",
    "version": "v1",
-   "read": false,
-   "outcome": "not run",
-   "reason": "unsupported by phoskintime-core-model/1: noiseParameter1_<id>: values that differ between measurements of one condition (not yet) (<id>)"
+   "read": true,
+   "outcome": "fail",
+   "reason": "negative log-likelihood 13.8, simulations 15.3 of the bound",
+   "shipped_simulations_fraction": null,
+   "nll_fraction": 13.823463254309603,
+   "simulation_fraction": 15.254911786044891
   },
   {
    "id": "Giordano_Nature2020",
    "version": "v1",
    "read": true,
    "outcome": "fail",
-   "reason": "negative log-likelihood 7.95e-06, simulations 899 of the bound",
-   "shipped_simulations_fraction": 902.7726074529039,
-   "nll_fraction": 7.946045720181406e-06,
-   "simulation_fraction": 899.1307673509793
+   "reason": "negative log-likelihood 2.61e-08, simulations 3.1 of the bound",
+   "shipped_simulations_fraction": 0.5389300080080225,
+   "nll_fraction": 2.608695090566184e-08,
+   "simulation_fraction": 3.099627266775114
   },
   {
    "id": "Isensee_JCB2018",
    "version": "v1",
-   "read": false,
-   "outcome": "not run",
-   "reason": "unsupported by phoskintime-core-model/1: observableParameter1_<id>: values that differ between measurements and name parameters (not yet) (<id>)"
+   "read": true,
+   "outcome": "fail",
+   "reason": "core fails to evaluate: evaluate: SolveFailed { lane: Some(0), reason: <name>, time: 0.0 } note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
   },
   {
    "id": "Lang_PLOSComputBiol2024",
    "version": "v1",
-   "read": false,
-   "outcome": "not run",
-   "reason": "unsupported by phoskintime-core-model/1: condition <name>: <id> = <name> names a parameter (not yet)"
+   "read": true,
+   "outcome": "pass",
+   "reason": null,
+   "shipped_simulations_fraction": 4.556113744010151,
+   "nll_fraction": 0.0002522674256911994,
+   "simulation_fraction": 0.000890642310161829
   },
   {
    "id": "Laske_PLOSComputBiol2019",
    "version": "v1",
-   "read": false,
-   "outcome": "not run",
-   "reason": "unsupported by phoskintime-core-model/1: condition <name> sets the initial value of species <name> (not yet)"
+   "read": true,
+   "outcome": "pass",
+   "reason": null,
+   "shipped_simulations_fraction": 0.032958124432508534,
+   "nll_fraction": 2.7350547669784857e-08,
+   "simulation_fraction": 5.3485687175643496e-05
   },
   {
    "id": "Liu_IFACPapersOnLine2025",
    "version": "v1",
-   "read": false,
-   "outcome": "not run",
-   "reason": "unsupported: condition <name> setting <name>, which an initial assignment sets"
+   "read": true,
+   "outcome": "pass",
+   "reason": null,
+   "shipped_simulations_fraction": 0.10580265562017667,
+   "nll_fraction": 2.607909914003145e-05,
+   "simulation_fraction": 0.0018737631884482924
   },
   {
    "id": "Lucarelli_CellSystems2018",
    "version": "v1",
-   "read": false,
-   "outcome": "not run",
-   "reason": "unsupported by phoskintime-core-model/1: condition <name>: <id> = <name> names a parameter (not yet)"
+   "read": true,
+   "outcome": "pass",
+   "reason": null,
+   "shipped_simulations_fraction": 0.03528247622474774,
+   "nll_fraction": 8.876411729544565e-06,
+   "simulation_fraction": 0.002869473277025826
   },
   {
    "id": "Okuonghae_ChaosSolitonsFractals2020",
@@ -215,8 +260,8 @@
    "outcome": "pass",
    "reason": null,
    "shipped_simulations_fraction": null,
-   "nll_fraction": 0.0049719195906500445,
-   "simulation_fraction": 0.0014171776747423268
+   "nll_fraction": 0.003232649791506587,
+   "simulation_fraction": 0.0008841427934230998
   },
   {
    "id": "Perelson_Science1996",
@@ -261,16 +306,22 @@
   {
    "id": "SalazarCavazos_MBoC2020",
    "version": "v1",
-   "read": false,
-   "outcome": "not run",
-   "reason": "unsupported by phoskintime-core-model/1: noiseParameter1_<id>: values that differ between measurements of one condition (not yet) (<id>)"
+   "read": true,
+   "outcome": "pass",
+   "reason": null,
+   "shipped_simulations_fraction": 0.012694697747678832,
+   "nll_fraction": 0.0002920244937879194,
+   "simulation_fraction": 0.0006347011608379097
   },
   {
    "id": "Schwen_PONE2014",
    "version": "v1",
-   "read": false,
-   "outcome": "not run",
-   "reason": "unsupported by phoskintime-core-model/1: observableParameter1_<id>: values that differ between measurements and name parameters (not yet) (<id>)"
+   "read": true,
+   "outcome": "pass",
+   "reason": null,
+   "shipped_simulations_fraction": 0.06153275456452831,
+   "nll_fraction": 7.600079150076013e-05,
+   "simulation_fraction": 0.002105147470136525
   },
   {
    "id": "Schwen_PONE2014",
@@ -284,9 +335,12 @@
   {
    "id": "Smith_BMCSystBiol2013",
    "version": "v1",
-   "read": false,
-   "outcome": "not run",
-   "reason": "unsupported by phoskintime-core-model/1: condition <name> sets <name>, which is not a constant of the model"
+   "read": true,
+   "outcome": "pass",
+   "reason": null,
+   "shipped_simulations_fraction": 0.06010171238114902,
+   "nll_fraction": 1.5064420772807122e-05,
+   "simulation_fraction": 0.0003995596989581072
   },
   {
    "id": "Sneyd_PNAS2002",
@@ -304,16 +358,19 @@
    "read": true,
    "outcome": "pass",
    "reason": null,
-   "shipped_simulations_fraction": 0.04530295713659445,
-   "nll_fraction": 0.0001222555955182678,
-   "simulation_fraction": 0.0022215063881018383
+   "shipped_simulations_fraction": 0.04515353170533314,
+   "nll_fraction": 0.00016157173489393694,
+   "simulation_fraction": 0.0013860407340583422
   },
   {
    "id": "Zhao_QuantBiol2020",
    "version": "v1",
-   "read": false,
-   "outcome": "not run",
-   "reason": "unsupported by phoskintime-core-model/1: noiseParameter1_<id>: values that differ between measurements and name parameters (not yet) (<id>)"
+   "read": true,
+   "outcome": "pass",
+   "reason": null,
+   "shipped_simulations_fraction": 0.4745131646525613,
+   "nll_fraction": 0.005186909105143936,
+   "simulation_fraction": 0.020480021709368107
   },
   {
    "id": "Zheng_PNAS2012",
