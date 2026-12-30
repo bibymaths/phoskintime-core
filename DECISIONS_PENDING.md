@@ -147,6 +147,20 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
     which keeps them; only `rr[...]` discards (the core test's route). No PhosKinTime code change; regression test
     only (`4d8efcaa` on core-replacement, unpushed); core docs corrected.
 
+42. **2026-12-30: the rest of the work, all approved (owner, one round of questions).**
+    - Integration: steps 9-10 (Laplace, empirical Bayes, MCMC), 11-12 (scans, draws, experiments; sensitivities,
+      bands, design), 13 (core as PhosKinTime's default, after the 46 core-forced failures are re-judged), and a fit
+      progress callback in the core.
+    - Engine: #3 algebraic rules (index-1 DAE), #9 rest (steady-state-start gradients, multistep forward
+      sensitivities), #8 SIMD gaps and batched sparse LU, and the failing gates (G5 batch composition, R-B5 robust
+      losses, G1 steady state without the floor, reader L1/L3).
+    - Standards: #5 SBML features refused by name (RandomEventExecution, `eq` triggers), SED-ML + OMEX
+      (pkt-standards), #11 PEtab benchmark collection, #7 BioModels benchmark against libroadrunner and sbmlsim-core.
+    - Product: web front end and panels (pkt-app), release preparation (nothing published until asked), lane-batched
+      DE as the default if measured faster, and last a final gate rerun on the final develop plus a high-effort
+      review.
+    - Order: as agent slots free (cap 6), dependencies first; the final gate rerun and review come last.
+
 ## Provisional
 
 - 2026-12-28 `libm` (merge `e3ba95d`): `hypot` was also routed through `libm` and banned by the lint test,
