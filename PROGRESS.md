@@ -1220,3 +1220,5 @@ Every draw classified by script (`gates/g1_steady_diag.py` on the branch; output
 - Started: SBML Level 2 reader (+ `Infinity` bounds in `Problem::from_json`), `rest_settle` (anderson, newton).
 
 - PEtab v1 -> v2 writer (`pkt_sbml::petab_v1_to_v2`, `_core.petab_v1_to_v2`), 2026-12-30: gate PW pass (`gates/results/petab_v2_writer.json`). PhosKinTime wiring (`exchange/petab.py convert`) not done; the core v2 import still refuses log-normal / log-uniform priors.
+
+- Solver literature gap search, 2026-12-31: `docs/SOLVER_GAPS.md` (18 ranked gaps against W1-W6 of the solver brief, sources by title and DOI/URL, coverage and unverified items listed in its sections 3-5). Literature only; nothing measured, no code changed.
