@@ -221,6 +221,12 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
     site's inflow elasticity into kinase drive and substrate/occupancy (mass action) over time; supply-demand per
     phosphoform, mainly near the pre-stimulus rest. Sources: doi:10.1093/bioinformatics/btx567,
     doi:10.1021/jp108412s, doi:10.1093/bioinformatics/btq141.
+48. **2026-12-30: integration step 13 blockers (owner, one round of questions).** Of the 47 core-forced failures,
+    39 are sbmlsim/roadrunner records (now run only there), 4 assert the engine, 4 are real; the default is not
+    switched yet. (1) test_time_resolved (core states differ up to 5.6e-7 between export and fit grids, bound 5e-8):
+    **dense output in the core** -- an option under which the step sequence does not depend on the output times
+    (output by interpolation), turned on by PhosKinTime; the 5e-8 test stays; cost and accuracy measured. (2)
+    `log_det_F` of a Fisher matrix singular at `rank_tol` is **-inf** (PhosKinTime d32a12de). Then the flip.
 
 ## Provisional
 
