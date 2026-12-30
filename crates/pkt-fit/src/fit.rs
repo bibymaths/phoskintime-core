@@ -203,6 +203,8 @@ pub struct StartResult {
 }
 
 struct Fit<'a> {
+    /// true once the fit is cancelled: further evaluations fail without simulating, and the result is discarded
+    stop: &'a (dyn Fn() -> bool + Sync),
     p: &'a Problem,
     o: &'a SimOptions,
     failed: &'a std::cell::Cell<u64>,
@@ -217,8 +219,16 @@ struct Fit<'a> {
 }
 
 impl Fit<'_> {
+    fn check_stop(&self) -> Result<(), pkt_model::error::CoreError> {
+        if (self.stop)() {
+            return Err(pkt_model::error::CoreError::Input("cancelled".into()));
+        }
+        Ok(())
+    }
+
     /// Residuals at the full x, keeping the forward runs for a Jacobian at the same x.
     fn evaluate_keep(&self, full: &[f64]) -> Result<pkt_problem::problem::Eval, pkt_model::error::CoreError> {
+        self.check_stop()?;
         let (e, fwd) = self.p.evaluate_recorded(full, self.o)?;
         *self.last.borrow_mut() = Some((full.iter().map(|v| v.to_bits()).collect(), fwd));
         Ok(e)
@@ -226,6 +236,7 @@ impl Fit<'_> {
 
     /// Residuals and Jacobian at the full x, from the kept forward runs when they are this x's.
     fn jacobian_kept(&self, full: &[f64]) -> Result<(pkt_problem::problem::Eval, Vec<f64>), pkt_model::error::CoreError> {
+        self.check_stop()?;
         let kept = self.last.borrow_mut().take();
         let fwd = match kept {
             Some((bits, fwd)) if bits.len() == full.len() && bits.iter().zip(full).all(|(&b, v)| b == v.to_bits()) => fwd,
@@ -479,6 +490,11 @@ pub fn fit_start(p: &Problem, x0: &[f64], o: &FitOptions) -> StartResult {
 /// the others only (a profile likelihood's refit). The result's `x` and `x0` are full vectors; its
 /// `max_nfev` default is 100 × the number of free parameters. With `held` empty this is `fit_start`.
 pub fn fit_start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions) -> StartResult {
+    start_held(p, x0, held, o, &|| false)
+}
+
+/// [`fit_start_held`]; once `stop` is true the evaluations fail, so that the fit ends soon (its result is not one).
+fn start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions, stop: &(dyn Fn() -> bool + Sync)) -> StartResult {
     let t = Instant::now();
     let refuse = |why: String| StartResult {
         x0: x0.to_vec(), x: x0.to_vec(), cost: f64::NAN, data_cost: f64::NAN, prior_cost: f64::NAN, nll: f64::NAN,
@@ -526,7 +542,7 @@ pub fn fit_start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions) -
     let n_free = lo.len();
     let max_nfev = if o.max_nfev > 0 { o.max_nfev } else { 100 * n_free as u64 };
     let failed = std::cell::Cell::new(0u64);
-    let fit = || Fit { p, o: &o.sim, failed: &failed, hold: hold.clone(), last: Default::default() };
+    let fit = || Fit { stop, p, o: &o.sim, failed: &failed, hold: hold.clone(), last: Default::default() };
     let x0_full = x0;
     let x0: &[f64] = &z0;
     let problem = || Constrained::new(fit(), ConstraintSet::new().with_bounds(BoxBounds::new(Some(lo.clone()), Some(hi.clone()))));
@@ -801,9 +817,20 @@ struct DeCost<'a> {
     upper: Vec<f64>,
     evals: &'a std::cell::Cell<u64>,
     lanes: usize,
+    /// set once the fit is cancelled, for the population's stopping rule (which must own what it reads)
+    cancelled: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl DeCost<'_> {
+    /// Whether the fit is cancelled: the members left get an infinite cost without a simulation.
+    fn stopped(&self) -> bool {
+        let stopped = (self.fit.stop)();
+        if stopped {
+            self.cancelled.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+        stopped
+    }
+
     /// The cost at one member.
     fn one(&self, x: &[f64]) -> f64 {
         match self.fit.p.evaluate(&self.fit.full(x), self.fit.o) {
@@ -839,6 +866,9 @@ impl DeCost<'_> {
         let mut out = Vec::with_capacity(xs.len());
         let mut chunks = xs.chunks_exact(self.lanes);
         for c in &mut chunks {
+            if self.stopped() {
+                return vec![f64::INFINITY; xs.len()];
+            }
             match self.lanes {
                 2 => self.batch::<2>(c, &mut out),
                 4 => self.batch::<4>(c, &mut out),
@@ -846,7 +876,7 @@ impl DeCost<'_> {
                 _ => out.push(self.one(&c[0])),
             }
         }
-        out.extend(chunks.remainder().iter().map(|x| self.one(x)));
+        out.extend(chunks.remainder().iter().map(|x| if self.stopped() { f64::INFINITY } else { self.one(x) }));
         out
     }
 }
@@ -856,6 +886,9 @@ impl CostFunction for DeCost<'_> {
     type Output = f64;
     type Error = Infallible;
     fn cost(&self, x: &Vec<f64>) -> Result<f64, Infallible> {
+        if self.stopped() {
+            return Ok(f64::INFINITY);
+        }
         self.evals.set(self.evals.get() + 1);
         Ok(self.one(x))
     }
@@ -909,6 +942,7 @@ fn fit_de(
         return refused(why, 0);
     }
     let (seed, population) = o.de.draw(lo, hi);
+    let fit_stop = fit.stop;
     let evals = std::cell::Cell::new(0u64);
     let solver = batched_de(seed)
         .with_mutation(DeMutation::Best1)
@@ -916,8 +950,9 @@ fn fit_de(
         .with_dither(o.de.dither.0, o.de.dither.1)
         .with_cr(o.de.cr)
         .with_pop_size(population.len());
+    let cancelled = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let problem = DeCost { fit, lower: lo.to_vec(), upper: hi.to_vec(), evals: &evals,
-        lanes: o.de.lanes };
+        lanes: o.de.lanes, cancelled: cancelled.clone() };
     let (tol, atol) = (o.de.tol, o.de.atol);
     let mut boundary = 0u64;
     let res = Executor::new(problem, solver, PopulationProgress::from_population(population))
@@ -926,6 +961,9 @@ fn fit_de(
         .stop_when(move |s: &PopulationProgress<Vec<f64>, f64>| {
             // SciPy tests after a generation, not the first population
             boundary += 1;
+            if cancelled.load(std::sync::atomic::Ordering::Relaxed) {
+                return Some(ApplicationStop::new("cancelled"));
+            }
             (boundary > 1 && population_converged(s.costs(), tol, atol))
                 .then(|| ApplicationStop::new("population_converged"))
         })
@@ -948,10 +986,10 @@ fn fit_de(
     let (mut nfev, mut njev) = (evals.get(), 0);
     let left = o.max_seconds.map(|s| (s - t.elapsed().as_secs_f64()).max(0.0));
     // a run out of time is not polished, as sbmlsim's
-    if o.de.polish && best.is_finite() && status != "max_time" {
+    if o.de.polish && best.is_finite() && status != "max_time" && !fit_stop() {
         let po = FitOptions { max_seconds: left, loss: None, ..o.clone() };
         let polish = fit_ptrf(p, x0_full, member, lo, hi, hold, &po, None, max_nfev, failed, PtrfFit(Fit {
-            p, o: &o.sim, failed, hold: hold.clone(), last: Default::default(),
+            stop: fit_stop, p, o: &o.sim, failed, hold: hold.clone(), last: Default::default(),
         }), Instant::now());
         nfev += polish.residual_evals;
         njev = polish.jacobian_evals;
@@ -1004,32 +1042,139 @@ fn run_of(o: &FitOptions, k: usize) -> std::borrow::Cow<'_, FitOptions> {
     std::borrow::Cow::Owned(o)
 }
 
+/// An event of a fit with a [`FitHook`]. `done` starts have finished out of `total`; a start's events come from its
+/// thread, `Begun` before `Done`, and the events of all starts are delivered one at a time.
+#[derive(Debug, Clone, Copy)]
+pub enum FitEvent<'a> {
+    /// the start `index` begins
+    Begun {
+        /// the start
+        index: usize,
+        /// starts finished so far
+        done: usize,
+        /// starts of the call
+        total: usize,
+    },
+    /// the start `index` has finished with `result`
+    Done {
+        /// the start
+        index: usize,
+        /// starts finished, this one included: increasing by one up to `total`
+        done: usize,
+        /// starts of the call
+        total: usize,
+        /// its cost, status and evaluation counts
+        result: &'a StartResult,
+    },
+}
+
+/// The callbacks of a fit, called from any of its threads. They change no result.
+pub trait FitHook: Sync {
+    /// Asked before a start and before every evaluation; true ends the fit (no result).
+    fn cancelled(&self) -> bool {
+        false
+    }
+    /// The next event; false ends the fit like [`FitHook::cancelled`].
+    fn event(&self, _event: FitEvent<'_>) -> bool {
+        true
+    }
+}
+
+impl FitHook for () {}
+
 /// Fits from every start on `threads` threads (each fit runs on one thread; the lanes carry its Jacobian). On
 /// wasm32 the starts run one after another on the calling thread.
 pub fn fit_starts(p: &Problem, starts: &[Vec<f64>], o: &FitOptions, threads: usize) -> Vec<StartResult> {
+    fit_starts_with(p, starts, o, threads, &()).expect("a fit without callbacks is not cancelled")
+}
+
+/// [`fit_starts`] with callbacks: None when cancelled.
+pub fn fit_starts_with(
+    p: &Problem,
+    starts: &[Vec<f64>],
+    o: &FitOptions,
+    threads: usize,
+    hook: &dyn FitHook,
+) -> Option<Vec<StartResult>> {
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    let total = starts.len();
+    let next = AtomicUsize::new(0);
+    let stopped = AtomicBool::new(false);
+    // starts finished; held while an event is delivered
+    let done = std::sync::Mutex::new(0usize);
+    let out: std::sync::Mutex<Vec<Option<StartResult>>> = std::sync::Mutex::new(vec![None; total]);
+    let stop = || {
+        if stopped.load(Ordering::SeqCst) {
+            return true;
+        }
+        let cancelled = hook.cancelled();
+        if cancelled {
+            stopped.store(true, Ordering::SeqCst);
+        }
+        cancelled
+    };
+    let work = || loop {
+        if stop() {
+            break;
+        }
+        let k = next.fetch_add(1, Ordering::Relaxed);
+        if k >= total {
+            break;
+        }
+        {
+            let d = done.lock().unwrap();
+            if stopped.load(Ordering::SeqCst) || !hook.event(FitEvent::Begun { index: k, done: *d, total }) {
+                stopped.store(true, Ordering::SeqCst);
+                break;
+            }
+        }
+        let r = start_held(p, &starts[k], &[], &run_of(o, k), &stop);
+        {
+            let mut d = done.lock().unwrap();
+            if stopped.load(Ordering::SeqCst) {
+                break;
+            }
+            *d += 1;
+            if !hook.event(FitEvent::Done { index: k, done: *d, total, result: &r }) {
+                stopped.store(true, Ordering::SeqCst);
+            }
+        }
+        out.lock().unwrap()[k] = Some(r);
+    };
     // wasm32 has no threads in std: one start after another (a browser can run starts in parallel workers)
     #[cfg(target_arch = "wasm32")]
     {
         let _ = threads;
-        starts.iter().enumerate().map(|(k, x0)| fit_start(p, x0, &run_of(o, k))).collect()
+        work();
     }
     #[cfg(not(target_arch = "wasm32"))]
-    {
-        let threads = threads.max(1).min(starts.len().max(1));
-        let next = std::sync::atomic::AtomicUsize::new(0);
-        let out: std::sync::Mutex<Vec<Option<StartResult>>> = std::sync::Mutex::new(vec![None; starts.len()]);
-        std::thread::scope(|s| {
-            for _ in 0..threads {
-                s.spawn(|| loop {
-                    let k = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    if k >= starts.len() {
-                        break;
-                    }
-                    let r = fit_start(p, &starts[k], &run_of(o, k));
-                    out.lock().unwrap()[k] = Some(r);
-                });
-            }
-        });
-        out.into_inner().unwrap().into_iter().map(|r| r.unwrap()).collect()
+    std::thread::scope(|s| {
+        for _ in 0..threads.max(1).min(total.max(1)) {
+            s.spawn(work);
+        }
+    });
+    if stopped.load(Ordering::SeqCst) {
+        return None;
     }
+    Some(out.into_inner().unwrap().into_iter().map(|r| r.expect("every start ran")).collect())
+}
+
+/// [`fit_start_held`] with callbacks (the events of a call of one start): None when cancelled.
+pub fn fit_start_with(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions, hook: &dyn FitHook) -> Option<StartResult> {
+    let cancelled = std::sync::atomic::AtomicBool::new(false);
+    let stop = || {
+        use std::sync::atomic::Ordering::SeqCst;
+        if !cancelled.load(SeqCst) && hook.cancelled() {
+            cancelled.store(true, SeqCst);
+        }
+        cancelled.load(SeqCst)
+    };
+    if stop() || !hook.event(FitEvent::Begun { index: 0, done: 0, total: 1 }) {
+        return None;
+    }
+    let r = start_held(p, x0, held, o, &stop);
+    if cancelled.load(std::sync::atomic::Ordering::SeqCst) || !hook.event(FitEvent::Done { index: 0, done: 1, total: 1, result: &r }) {
+        return None;
+    }
+    Some(r)
 }

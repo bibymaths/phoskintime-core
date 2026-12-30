@@ -19,7 +19,7 @@ mod sens;
 mod typed;
 mod value;
 
-pub use control::PktControl;
+pub use control::{PktControl, PktFitEvent, PktFitEventKind};
 pub use typed::{PktConstants, PktDensity, PktModelList, PktProblemArray, PktProblemList, PktProblemSizes, PktSimOptions, PktSimulate, PktStr};
 // the C functions of the parts, for Rust callers (tests/abi.rs)
 pub use model::{PktModel, pkt_model_free, pkt_model_from_json, pkt_model_from_sbml};
@@ -182,8 +182,8 @@ pub unsafe extern "C" fn pkt_problem_call(
     run(args, out, |a| {
         let p = problem.as_ref().ok_or_else(|| input("problem is null"))?;
         match string(method, "method")? {
-            "fit" => fit::fit(p, &a),
-            "fit_start" => fit::fit_start(p, &a),
+            "fit" => fit::fit(p, &a, &control),
+            "fit_start" => fit::fit_start(p, &a, &control),
             "start_values" => fit::start_values_of(p, &a),
             "laplace" => laplace::laplace(p, &a),
             "posterior_json" => laplace::posterior_json(p, &a),
