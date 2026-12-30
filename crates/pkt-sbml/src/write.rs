@@ -529,6 +529,10 @@ impl<'a> Writer<'a> {
                         "sqrt" => "root",
                         "log10" => "log",
                         "ceil" => "ceiling",
+                        "asin" => "arcsin",
+                        "acos" => "arccos",
+                        "atan" => "arctan",
+                        "factorial" => "factorial",
                         "exp" | "ln" | "abs" | "floor" | "sin" | "cos" | "tan" | "sinh" | "cosh" | "tanh" | "min" | "max"
                         | "lt" | "leq" | "gt" | "geq" | "eq" | "neq" | "and" | "or" | "xor" | "not" => op,
                         other => return Err(invalid(&format!("unknown operator {other:?}"))),

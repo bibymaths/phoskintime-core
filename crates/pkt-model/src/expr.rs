@@ -45,6 +45,14 @@ pub enum Op {
     Cosh,
     /// `tanh`: hyperbolic tangent.
     Tanh,
+    /// `asin`: inverse sine.
+    Asin,
+    /// `acos`: inverse cosine.
+    Acos,
+    /// `atan`: inverse tangent.
+    Atan,
+    /// `factorial`: of the integer part of the argument (NaN below 0).
+    Factorial,
     /// `min`: smallest of one or more arguments.
     Min,
     /// `max`: largest of one or more arguments.
@@ -101,6 +109,10 @@ impl Op {
             "sinh" => Sinh,
             "cosh" => Cosh,
             "tanh" => Tanh,
+            "asin" => Asin,
+            "acos" => Acos,
+            "atan" => Atan,
+            "factorial" => Factorial,
             "min" => Min,
             "max" => Max,
             "piecewise" => Piecewise,
@@ -142,6 +154,10 @@ impl Op {
             Sinh => "sinh",
             Cosh => "cosh",
             Tanh => "tanh",
+            Asin => "asin",
+            Acos => "acos",
+            Atan => "atan",
+            Factorial => "factorial",
             Min => "min",
             Max => "max",
             Piecewise => "piecewise",

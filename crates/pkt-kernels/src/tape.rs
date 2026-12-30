@@ -55,6 +55,14 @@ pub enum TOp {
     Cosh,
     /// hyperbolic tangent of `a`
     Tanh,
+    /// inverse sine
+    Asin,
+    /// inverse cosine
+    Acos,
+    /// inverse tangent
+    Atan,
+    /// factorial of the integer part; NaN below 0
+    Factorial,
     /// smaller of `a` and `b`; NaN if either is NaN
     Min,
     /// larger of `a` and `b`; NaN if either is NaN
@@ -261,6 +269,16 @@ pub fn apply(op: TOp, a: f64, b: f64, c: f64) -> f64 {
         Sinh => libm::sinh(a),
         Cosh => libm::cosh(a),
         Tanh => libm::tanh(a),
+        Asin => libm::asin(a),
+        Acos => libm::acos(a),
+        Atan => libm::atan(a),
+        Factorial => {
+            if a >= 0.0 {
+                libm::round(libm::tgamma(libm::floor(a) + 1.0))
+            } else {
+                f64::NAN
+            }
+        }
         // SBML min/max: NaN if an argument is NaN
         Min => {
             if a.is_nan() || b.is_nan() {
@@ -454,6 +472,15 @@ impl<'a> Builder<'a> {
         self.emit(TOp::Select, t, v, zero)
     }
 
+    /// The derivative of `asin` at register `a`: `1 / sqrt(1 - a^2)`.
+    fn arc_slope(&mut self, a: u32) -> u32 {
+        let one = self.lit(1.0);
+        let a2 = self.emit(TOp::Mul, a, a, a);
+        let s = self.emit(TOp::Sub, one, a2, a2);
+        let r = self.emit(TOp::Sqrt, s, 0, 0);
+        self.emit(TOp::Div, one, r, r)
+    }
+
     /// The register of the literal `v` ([`Regs::literal`]), known to this builder as a constant for folding.
     pub fn lit(&mut self, v: f64) -> u32 {
         let r = self.regs.literal(v);
@@ -471,6 +498,7 @@ impl<'a> Builder<'a> {
         let unary = matches!(
             op,
             Copy | Neg | Exp | Ln | Log10 | Sqrt | Abs | Sign | Floor | Ceil | Sin | Cos | Tan | Sinh | Cosh | Tanh
+                | Asin | Acos | Atan | Factorial
                 | Not
         );
         let (la, lb, lc) = (self.litv(a), self.litv(b), self.litv(c));
@@ -613,6 +641,10 @@ impl<'a> Builder<'a> {
             Sinh => self.emit(TOp::Sinh, rs[0], 0, 0),
             Cosh => self.emit(TOp::Cosh, rs[0], 0, 0),
             Tanh => self.emit(TOp::Tanh, rs[0], 0, 0),
+            Asin => self.emit(TOp::Asin, rs[0], 0, 0),
+            Acos => self.emit(TOp::Acos, rs[0], 0, 0),
+            Atan => self.emit(TOp::Atan, rs[0], 0, 0),
+            Factorial => self.emit(TOp::Factorial, rs[0], 0, 0),
             Not => self.emit(TOp::Not, rs[0], 0, 0),
             Delay => self.lit(f64::NAN),
             Piecewise => {
@@ -768,6 +800,21 @@ impl<'a> Builder<'a> {
                     let f = self.emit(Sub, one, d2, d2);
                     self.emit(Mul, f, x, x)
                 }),
+                Asin | Acos => ta.map(|x| {
+                    let f = self.arc_slope(a);
+                    let m = self.emit(Mul, f, x, x);
+                    if i.op == Acos {
+                        self.emit(Neg, m, 0, 0)
+                    } else {
+                        m
+                    }
+                }),
+                Atan => ta.map(|x| {
+                    let one = self.lit(1.0);
+                    let a2 = self.emit(Mul, a, a, a);
+                    let s = self.emit(Add, one, a2, a2);
+                    self.emit(Div, x, s, s)
+                }),
                 Min | Max => {
                     if ta.is_none() && tb.is_none() {
                         None
@@ -785,7 +832,7 @@ impl<'a> Builder<'a> {
                         Some(self.emit(Select, i.a, tb.unwrap_or(zero), tc.unwrap_or(zero)))
                     }
                 }
-                Sign | Floor | Ceil | Lt | Leq | Gt | Geq | Eq | Neq | And | Or | Xor | Not => None,
+                Sign | Floor | Ceil | Factorial | Lt | Leq | Gt | Geq | Eq | Neq | And | Or | Xor | Not => None,
                 Copy => unreachable!(),
             };
             match out {
@@ -954,6 +1001,19 @@ impl<'a> Builder<'a> {
                     let x = self.emit(Mul, ad, f, f);
                     add(self, a, x, &mut adj);
                 }
+                Asin | Acos => {
+                    let f = self.arc_slope(a);
+                    let x = self.emit(Mul, ad, f, f);
+                    let x = if i.op == Acos { self.emit(Neg, x, 0, 0) } else { x };
+                    add(self, a, x, &mut adj);
+                }
+                Atan => {
+                    let one = self.lit(1.0);
+                    let a2 = self.emit(Mul, a, a, a);
+                    let s = self.emit(Add, one, a2, a2);
+                    let x = self.emit(Div, ad, s, s);
+                    add(self, a, x, &mut adj);
+                }
                 Min | Max => {
                     let zero = self.lit(0.0);
                     let cond = if i.op == Min { self.emit(Leq, a, b, b) } else { self.emit(Geq, a, b, b) };
@@ -973,7 +1033,7 @@ impl<'a> Builder<'a> {
                         add(self, c, y, &mut adj);
                     }
                 }
-                Sign | Floor | Ceil | Lt | Leq | Gt | Geq | Eq | Neq | And | Or | Xor | Not => {}
+                Sign | Floor | Ceil | Factorial | Lt | Leq | Gt | Geq | Eq | Neq | And | Or | Xor | Not => {}
             }
         }
         // inputs: accumulate into their registers

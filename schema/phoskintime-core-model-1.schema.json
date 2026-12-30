@@ -107,7 +107,7 @@
         {
           "type": "array", "minItems": 2,
           "prefixItems": [{"enum": ["+", "*", "-", "/", "neg", "pow", "exp", "ln", "log10", "sqrt", "abs", "floor",
-                                     "ceil", "sin", "cos", "tan", "sinh", "cosh", "tanh", "min", "max", "piecewise",
+                                     "ceil", "sin", "cos", "tan", "sinh", "cosh", "tanh", "asin", "acos", "atan", "factorial", "min", "max", "piecewise",
                                      "lt", "leq", "gt", "geq", "eq", "neq", "and", "or", "xor", "not", "delay"]}],
           "items": {"$ref": "#/$defs/expr"}
         }
