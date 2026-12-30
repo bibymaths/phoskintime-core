@@ -1329,13 +1329,14 @@
    "not_writable": 0,
    "compared": 3196,
    "not_run_by_reason": {
-    "core engine refuses the model: unsupported: a delay() inside the value of a delay() (delay)": 2
+    "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events); core engine: unsupported: state events with radau5, lsoda or the legacy sdirk4 (use a Runge-Kutta method or bdf) (events)": 28,
+    "core engine refuses the model: unsupported: a delay() inside the value of a delay() (delay); core engine refuses the model: unsupported: a delay() inside the value of a delay() (delay)": 2
    },
    "results": {
     "pass": 3073,
-    "fail": 34,
+    "fail": 6,
+    "not_run": 30,
     "suite_pass": 85,
-    "not_run": 2,
     "suite_fail": 2
    },
    "worst_fraction_of_limit": 0.0011301513081827595,
@@ -1631,103 +1632,103 @@
   },
   {
    "file": "00664 l3v1",
-   "n": "fail",
-   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+   "n": "not_run",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events); core engine: unsupported: state events with radau5, lsoda or the legacy sdirk4 (use a Runge-Kutta method or bdf) (events)"
   },
   {
    "file": "00664 l3v2",
-   "n": "fail",
-   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+   "n": "not_run",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events); core engine: unsupported: state events with radau5, lsoda or the legacy sdirk4 (use a Runge-Kutta method or bdf) (events)"
   },
   {
    "file": "00665 l3v1",
-   "n": "fail",
-   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+   "n": "not_run",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events); core engine: unsupported: state events with radau5, lsoda or the legacy sdirk4 (use a Runge-Kutta method or bdf) (events)"
   },
   {
    "file": "00665 l3v2",
-   "n": "fail",
-   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+   "n": "not_run",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events); core engine: unsupported: state events with radau5, lsoda or the legacy sdirk4 (use a Runge-Kutta method or bdf) (events)"
   },
   {
    "file": "00666 l3v1",
-   "n": "fail",
-   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+   "n": "not_run",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events); core engine: unsupported: state events with radau5, lsoda or the legacy sdirk4 (use a Runge-Kutta method or bdf) (events)"
   },
   {
    "file": "00666 l3v2",
-   "n": "fail",
-   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+   "n": "not_run",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events); core engine: unsupported: state events with radau5, lsoda or the legacy sdirk4 (use a Runge-Kutta method or bdf) (events)"
   },
   {
    "file": "00777 l3v1",
-   "n": "fail",
-   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+   "n": "not_run",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events); core engine: unsupported: state events with radau5, lsoda or the legacy sdirk4 (use a Runge-Kutta method or bdf) (events)"
   },
   {
    "file": "00777 l3v2",
-   "n": "fail",
-   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+   "n": "not_run",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events); core engine: unsupported: state events with radau5, lsoda or the legacy sdirk4 (use a Runge-Kutta method or bdf) (events)"
   },
   {
    "file": "00778 l3v1",
-   "n": "fail",
-   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+   "n": "not_run",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events); core engine: unsupported: state events with radau5, lsoda or the legacy sdirk4 (use a Runge-Kutta method or bdf) (events)"
   },
   {
    "file": "00778 l3v2",
-   "n": "fail",
-   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+   "n": "not_run",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events); core engine: unsupported: state events with radau5, lsoda or the legacy sdirk4 (use a Runge-Kutta method or bdf) (events)"
   },
   {
    "file": "00779 l3v1",
-   "n": "fail",
-   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+   "n": "not_run",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events); core engine: unsupported: state events with radau5, lsoda or the legacy sdirk4 (use a Runge-Kutta method or bdf) (events)"
   },
   {
    "file": "00779 l3v2",
-   "n": "fail",
-   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+   "n": "not_run",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events); core engine: unsupported: state events with radau5, lsoda or the legacy sdirk4 (use a Runge-Kutta method or bdf) (events)"
   },
   {
    "file": "00780 l3v1",
-   "n": "fail",
-   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+   "n": "not_run",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events); core engine: unsupported: state events with radau5, lsoda or the legacy sdirk4 (use a Runge-Kutta method or bdf) (events)"
   },
   {
    "file": "00780 l3v2",
-   "n": "fail",
-   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+   "n": "not_run",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events); core engine: unsupported: state events with radau5, lsoda or the legacy sdirk4 (use a Runge-Kutta method or bdf) (events)"
   },
   {
    "file": "00983 l3v1",
-   "n": "fail",
-   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+   "n": "not_run",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events); core engine: unsupported: state events with radau5, lsoda or the legacy sdirk4 (use a Runge-Kutta method or bdf) (events)"
   },
   {
    "file": "00983 l3v2",
-   "n": "fail",
-   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+   "n": "not_run",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events); core engine: unsupported: state events with radau5, lsoda or the legacy sdirk4 (use a Runge-Kutta method or bdf) (events)"
   },
   {
    "file": "01142 l3v1",
    "n": "not_run",
-   "n_error": "core engine refuses the model: unsupported: a delay() inside the value of a delay() (delay)"
+   "n_error": "core engine refuses the model: unsupported: a delay() inside the value of a delay() (delay); core engine refuses the model: unsupported: a delay() inside the value of a delay() (delay)"
   },
   {
    "file": "01142 l3v2",
    "n": "not_run",
-   "n_error": "core engine refuses the model: unsupported: a delay() inside the value of a delay() (delay)"
+   "n_error": "core engine refuses the model: unsupported: a delay() inside the value of a delay() (delay); core engine refuses the model: unsupported: a delay() inside the value of a delay() (delay)"
   },
   {
    "file": "01174 l3v1",
-   "n": "fail",
-   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+   "n": "not_run",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events); core engine: unsupported: state events with radau5, lsoda or the legacy sdirk4 (use a Runge-Kutta method or bdf) (events)"
   },
   {
    "file": "01174 l3v2",
-   "n": "fail",
-   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+   "n": "not_run",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events); core engine: unsupported: state events with radau5, lsoda or the legacy sdirk4 (use a Runge-Kutta method or bdf) (events)"
   },
   {
    "file": "01480 l3v1",
@@ -1741,53 +1742,53 @@
   },
   {
    "file": "01575 l3v1",
-   "n": "fail",
-   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+   "n": "not_run",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events); core engine: unsupported: state events with radau5, lsoda or the legacy sdirk4 (use a Runge-Kutta method or bdf) (events)"
   },
   {
    "file": "01575 l3v2",
-   "n": "fail",
-   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+   "n": "not_run",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events); core engine: unsupported: state events with radau5, lsoda or the legacy sdirk4 (use a Runge-Kutta method or bdf) (events)"
   },
   {
    "file": "01576 l3v1",
-   "n": "fail",
-   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+   "n": "not_run",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events); core engine: unsupported: state events with radau5, lsoda or the legacy sdirk4 (use a Runge-Kutta method or bdf) (events)"
   },
   {
    "file": "01576 l3v2",
-   "n": "fail",
-   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+   "n": "not_run",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events); core engine: unsupported: state events with radau5, lsoda or the legacy sdirk4 (use a Runge-Kutta method or bdf) (events)"
   },
   {
    "file": "01577 l3v1",
-   "n": "fail",
-   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+   "n": "not_run",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events); core engine: unsupported: state events with radau5, lsoda or the legacy sdirk4 (use a Runge-Kutta method or bdf) (events)"
   },
   {
    "file": "01577 l3v2",
-   "n": "fail",
-   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+   "n": "not_run",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events); core engine: unsupported: state events with radau5, lsoda or the legacy sdirk4 (use a Runge-Kutta method or bdf) (events)"
   },
   {
    "file": "01579 l3v1",
-   "n": "fail",
-   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+   "n": "not_run",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events); core engine: unsupported: state events with radau5, lsoda or the legacy sdirk4 (use a Runge-Kutta method or bdf) (events)"
   },
   {
    "file": "01579 l3v2",
-   "n": "fail",
-   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+   "n": "not_run",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events); core engine: unsupported: state events with radau5, lsoda or the legacy sdirk4 (use a Runge-Kutta method or bdf) (events)"
   },
   {
    "file": "01589 l3v1",
-   "n": "fail",
-   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+   "n": "not_run",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events); core engine: unsupported: state events with radau5, lsoda or the legacy sdirk4 (use a Runge-Kutta method or bdf) (events)"
   },
   {
    "file": "01589 l3v2",
-   "n": "fail",
-   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)"
+   "n": "not_run",
+   "n_error": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events); core engine: unsupported: state events with radau5, lsoda or the legacy sdirk4 (use a Runge-Kutta method or bdf) (events)"
   }
  ],
  "differ_across_versions": [
