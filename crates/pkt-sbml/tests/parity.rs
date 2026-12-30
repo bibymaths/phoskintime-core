@@ -168,3 +168,11 @@ fn a_problem_with_infinite_bounds_loads() {
         pkt_problem::problem::Problem::from_json(&text).unwrap_or_else(|e| panic!("{name}: {e}"));
     }
 }
+
+/// Knots conditioned on tau = ln(1 + time/min), through the rule `tau` or in place, are breakpoints at the data times.
+#[test]
+fn tau_knots_are_breakpoints() {
+    let model = from_sbml_file(Path::new("tests/fixtures/model_w.xml")).expect("model_w");
+    let got: Vec<f64> = model.get("breakpoints").and_then(J::as_arr).expect("breakpoints").iter().filter_map(J::as_f64).collect();
+    assert_eq!(got, [0.0, 1.0, 2.5, 4.0, 15.0]);
+}

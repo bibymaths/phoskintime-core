@@ -458,7 +458,7 @@ impl Compiled {
         let side = o.outputs == OutputMode::Step && o.method.tableau().is_some();
         let mut stops: Vec<f64> =
             if side { vec![tend].into_iter().filter(|&t| t > t0).collect() } else { times.iter().copied().filter(|&t| t > t0).collect() };
-        stops.extend(self.breakpoints.iter().copied().filter(|&t| t > t0 && t < tend));
+        stops.extend(self.knots(t0, tend));
         for (e, ev) in self.events.iter().enumerate() {
             if ev.kind == TriggerKind::Rising {
                 for q in 0..W {
@@ -546,7 +546,7 @@ impl Compiled {
         let Some(tab) = tab else {
             crate::multistep::check_controller(o.method, &o.controller)?;
             // hard stops: knots, events, changes and the end (outputs come from the method's interpolant if it has one)
-            let mut hard: Vec<f64> = self.breakpoints.iter().copied().filter(|&t| t > t0 && t < tend).collect();
+            let mut hard: Vec<f64> = self.knots(t0, tend).collect();
             for (e, ev) in self.events.iter().enumerate() {
                 if ev.kind == TriggerKind::Rising {
                     for q in 0..W {

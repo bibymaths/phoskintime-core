@@ -889,14 +889,18 @@ pub fn from_sbml_at(text: &str, base: Option<&std::path::Path>) -> Result<Read, 
         }
     }
     let mut found: Vec<f64> = vec![];
+    let rules: std::collections::HashMap<&str, &J> = assignments
+        .iter()
+        .filter_map(|a| Some((a.get("target")?.as_str()?, a.get("math")?)))
+        .collect();
     for a in assignments.iter().chain(&rate_rules) {
-        crate::expr::time_breakpoints(a.get("math").expect("math"), &mut found)?;
+        crate::expr::time_breakpoints(a.get("math").expect("math"), &rules, &mut found)?;
     }
     for r in &reactions {
-        crate::expr::time_breakpoints(r.get("rate").expect("rate"), &mut found)?;
+        crate::expr::time_breakpoints(r.get("rate").expect("rate"), &rules, &mut found)?;
     }
     for (_, math) in &algebraic {
-        crate::expr::time_breakpoints(math, &mut found)?;
+        crate::expr::time_breakpoints(math, &rules, &mut found)?;
     }
     found.sort_by(|a, b| a.partial_cmp(b).expect("no NaN"));
     let mut model = J::obj(vec![
