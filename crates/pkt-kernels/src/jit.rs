@@ -321,7 +321,8 @@ mod imp {
     }
     shims! {
         unary: s_exp => Exp, s_ln => Ln, s_log10 => Log10, s_sqrt => Sqrt, s_floor => Floor, s_ceil => Ceil,
-            s_sin => Sin, s_cos => Cos, s_tan => Tan, s_sinh => Sinh, s_cosh => Cosh, s_tanh => Tanh;
+            s_sin => Sin, s_cos => Cos, s_tan => Tan, s_sinh => Sinh, s_cosh => Cosh, s_tanh => Tanh,
+            s_asin => Asin, s_acos => Acos, s_atan => Atan, s_factorial => Factorial;
         binary: s_pow => Pow;
         ternary: ;
         // emitted as code by `emit` (the match there handles each of them)

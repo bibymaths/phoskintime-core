@@ -33,10 +33,10 @@ impl Rng {
     }
 }
 
-const OPS: [TOp; 34] = [
+const OPS: [TOp; 38] = [
     TOp::Copy, TOp::Add, TOp::Sub, TOp::Mul, TOp::Div, TOp::Neg, TOp::Pow, TOp::Exp, TOp::Ln, TOp::Log10,
     TOp::Sqrt, TOp::Abs, TOp::Sign, TOp::Floor, TOp::Ceil, TOp::Sin, TOp::Cos, TOp::Tan, TOp::Sinh, TOp::Cosh,
-    TOp::Tanh, TOp::Min, TOp::Max, TOp::Lt, TOp::Leq, TOp::Gt, TOp::Geq, TOp::Eq, TOp::Neq, TOp::And, TOp::Or,
+    TOp::Tanh, TOp::Asin, TOp::Acos, TOp::Atan, TOp::Factorial, TOp::Min, TOp::Max, TOp::Lt, TOp::Leq, TOp::Gt, TOp::Geq, TOp::Eq, TOp::Neq, TOp::And, TOp::Or,
     TOp::Xor, TOp::Not, TOp::Select,
 ];
 

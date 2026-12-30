@@ -4,6 +4,7 @@
 //! "method": name (Method::from_name; default sdirk4), "controller": {"preset": "classic"|"diffrax"|"scipy",
 //! "pcoeff", "icoeff", "dcoeff", "safety", "factormin", "factormax", "dtmax", "constant"} (all optional),
 //! "step_control": "per_lane"|"shared" (default shared; StepControl::from_name),
+//! "event_seed": an integer (SimOptions::event_seed; default none),
 //! "rest_settle": "newton" (the one value and the default; RestSettle::from_name),
 //! "cases": [{"name": s, "constants": {id: v}, "changes": [[t, {id: v}], ...], "times": [...],
 //! "selections": [id, ...]}]}`. Cases with the same times, change times and selections share a batch of lanes;
@@ -141,6 +142,7 @@ pub fn main(args: Vec<String>) {
         atol: job["atol"].as_f64().unwrap_or(SimOptions::default().atol),
         method,
         controller: controller(&job["controller"]),
+        event_seed: job["event_seed"].as_u64(),
         ..Default::default()
     };
     let c = match Compiled::from_json(&model_text) {

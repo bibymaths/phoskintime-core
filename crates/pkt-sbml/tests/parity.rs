@@ -144,20 +144,17 @@ fn constructs_the_format_cannot_express_are_refused_by_name() {
             "fast reaction",
         ),
         (format!(r#"<listOfRules><rateRule variable="v"><math {M}><apply><max/><ci>A</ci><ci>k</ci></apply></math></rateRule></listOfRules>"#), "MathML <max>"),
-        (format!(r#"<listOfRules><rateRule variable="v"><math {M}><apply><arcsin/><ci>A</ci></apply></math></rateRule></listOfRules>"#), "MathML element 'arcsin'"),
         (format!(r#"<listOfRules><rateRule variable="v"><math {M}><apply><ci>nofunc</ci><ci>A</ci></apply></math></rateRule></listOfRules>"#), "unknown function"),
     ];
     for (body, want) in cases {
         let f = refused(&doc(&body));
         assert!(f.contains(want), "{want:?}: refused as {f:?}");
     }
-    let conv = ok.replace(r#"<model id="m">"#, r#"<model id="m" conversionFactor="k">"#);
-    assert!(refused(&conv).contains("conversionFactor"));
     let pkg = ok.replace(
         r#"level="3" version="1">"#,
-        r#"xmlns:comp="http://www.sbml.org/sbml/level3/version1/comp/version1" comp:required="true" level="3" version="1">"#,
+        r#"xmlns:multi="http://www.sbml.org/sbml/level3/version1/multi/version1" multi:required="true" level="3" version="1">"#,
     );
-    assert!(refused(&pkg).contains("required SBML package 'comp'"));
+    assert!(refused(&pkg).contains("required SBML package 'multi'"));
     let l4 = r#"<sbml xmlns="http://www.sbml.org/sbml/level4" level="4" version="1"><model/></sbml>"#;
     assert!(refused(l4).contains("Levels 1, 2 and 3"));
 }

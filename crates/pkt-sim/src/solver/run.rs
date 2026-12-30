@@ -83,7 +83,7 @@ impl Compiled {
             });
         }
         // state events: every lane on its own, whatever the step control (ACCEPTANCE.md, "State events")
-        if W > 1 && self.has_state_events() {
+        if W > 1 && self.event_path(o) {
             return match y0 {
                 None => self.simulate_events_each::<W>(consts, changes, times, selections, o),
                 Some(y0) => self.simulate_each_from::<W>(consts, changes, y0, times, selections, o),
@@ -328,7 +328,7 @@ impl Compiled {
                 &ev.id,
             ));
         }
-        let state_events = self.has_state_events();
+        let state_events = self.event_path(o);
         if state_events {
             let what = if o.record_stages {
                 Some("recording a run's stages (forward sensitivities) of a model with state events")
@@ -462,9 +462,9 @@ impl Compiled {
         }
         let mut fired = vec![[false; W]; self.events.len()];
         // events at t0: a trigger true at t0 fires only when its initial value is false
-        let mut event_run = super::stevent::EventRun::new(Vec::new());
+        let mut event_run = super::stevent::EventRun::new(Vec::new(), None);
         let ran = if state_events {
-            let (p, ran) = self.state_events_start(&mut w, t0, &ev_time, &mut fired)?;
+            let (p, ran) = self.state_events_start(&mut w, t0, &ev_time, &mut fired, o.event_seed)?;
             event_run = p;
             ran
         } else {

@@ -120,7 +120,9 @@ fn zero_dimensional_compartment_without_size() {
     let body = r#"<listOfCompartments><compartment id="c" spatialDimensions="0"/></listOfCompartments>
 <listOfSpecies><species id="A" compartment="c" initialAmount="3"/></listOfSpecies>"#;
     for v in 1..=5 {
-        refused(&l2(v, body), "compartment with spatialDimensions 0 (no size) (c)");
+        // nothing reads the missing size: the compartment is left out, its species an amount
+        let got = model(&l2(v, body));
+        assert!(got.contains(r#""constants": []"#), "{got}");
     }
     // another missing value keeps its own name, also beside a 0-dimensional compartment with a size
     let other = r#"<listOfCompartments><compartment id="c" spatialDimensions="0" size="1"/></listOfCompartments>
@@ -145,7 +147,7 @@ fn what_level_2_does_not_have_is_refused() {
         "csymbol avogadro (not in SBML Level 2)",
     );
     assert!(from_sbml(&l2(4, &rule(r#"<apply><csymbol definitionURL="http://www.sbml.org/sbml/symbols/delay">d</csymbol><ci>v</ci><cn>1</cn></apply>"#))).is_ok());
-    refused(&l2(4, &rule("<apply><factorial/><cn>3</cn></apply>")), "MathML element 'factorial'");
+    assert!(model(&l2(4, &rule("<apply><factorial/><cn>3</cn></apply>"))).contains("\"factorial\""));
     let kl = |extra: &str, sr: &str| {
         format!(
             r#"<listOfCompartments><compartment id="c" size="1"/></listOfCompartments>
@@ -158,7 +160,8 @@ fn what_level_2_does_not_have_is_refused() {
     assert!(from_sbml(&l2(4, &kl("", plain))).is_ok());
     refused(&l2(4, &kl("<listOfLocalParameters/>", plain)), "<listOfLocalParameters> in <kineticLaw>");
     let sm = |x: &str| format!(r#"<speciesReference species="A"><stoichiometryMath>{}</stoichiometryMath></speciesReference>"#, math(x));
-    refused(&l2(4, &kl("", &sm("<ci>p</ci>"))), "stoichiometryMath that is not a number");
+    // one that reads a symbol is the stoichiometry at every time
+    assert!(model(&l2(4, &kl("", &sm("<ci>p</ci>")))).contains("r__stoichiometry_Reactants_0"));
     refused(&l2(4, &kl("", r#"<speciesReference species="A" denominator="2"/>"#)), "attribute 'denominator'");
     refused(
         &l2(4, &kl("", r#"<speciesReference species="A" stoichiometry="2"><stoichiometryMath/></speciesReference>"#)),
@@ -180,15 +183,11 @@ fn what_level_2_does_not_have_is_refused() {
     refused(&l2(4, r#"<listOfCompartments><compartment id="c" volume="2"/></listOfCompartments>"#), "attribute 'volume'");
     refused(&l2(4, "<listOfParameters/><listOfParameters/>"), "a second <listOfParameters>");
     refused(&l2(4, r#"<listOfParameters xmlns="urn:x"/>"#), "another namespace");
-    refused(
-        &l2(4, &format!(r#"<listOfCompartments><compartment id="c" size="1"/></listOfCompartments><listOfRules><rateRule variable="c">{one}</rateRule></listOfRules>"#)),
-        "compartment of changing size",
-    );
-    refused(
-        &l2(4, &format!(r#"<listOfCompartments><compartment id="c" size="1"/></listOfCompartments>{}"#,
-            ev("", "", &format!(r#"<listOfEventAssignments><eventAssignment variable="c">{one}</eventAssignment></listOfEventAssignments>"#)))),
-        "compartment of changing size",
-    );
+    // a compartment a rule or an event changes (`constant` is true where absent, but it then changes)
+    let c = r#"<listOfCompartments><compartment id="c" size="1"/></listOfCompartments>"#;
+    assert!(model(&l2(4, &format!(r#"{c}<listOfRules><rateRule variable="c">{one}</rateRule></listOfRules>"#))).contains(r#"{"id": "c", "initial": 1.0}"#));
+    let resize = format!(r#"<listOfEventAssignments><eventAssignment variable="c">{one}</eventAssignment></listOfEventAssignments>"#);
+    assert!(model(&l2(4, &format!("{c}{}", ev("", "", &resize)))).contains(r#""discrete": [{"id": "c""#));
     // level and version must be the namespace's
     refused(&l2(4, "").replace(r#"version="4">"#, r#"version="3">"#), "namespace");
     refused(&l2(6, ""), "Levels 1, 2 and 3");
@@ -197,7 +196,7 @@ fn what_level_2_does_not_have_is_refused() {
 /// Ids that SBML gives a value and the model format does not (a reaction's rate, a species reference's
 /// stoichiometry) are refused by that feature, not as unknown symbols.
 #[test]
-fn reaction_and_species_reference_ids_in_math_are_refused_by_name() {
+fn reaction_and_species_reference_ids_in_math_are_read() {
     let math = |x: &str| format!("<math {M}>{x}</math>");
     let body = |extra: &str| {
         format!(
@@ -227,11 +226,12 @@ fn reaction_and_species_reference_ids_in_math_are_refused_by_name() {
             math("<cn>2</cn>")
         )
     };
-    refused(&l3(&body(&rule("J0"))), "reaction id in math (assignment p)");
-    refused(&l3(&body(&delay("J0"))), "reaction id in math (event e delay)");
-    refused(&l3(&body(&rule("sr"))), "species reference id in math (assignment p)");
-    refused(&l3(&body(&delay("sr"))), "species reference id in math (event e delay)");
-    refused(&l3(&body(&initial("sr"))), "initial assignment to a species reference (sr)");
+    // a reaction id is its rate, a species reference id its stoichiometry
+    assert!(model(&l3(&body(&rule("J0")))).contains(r#"{"target": "p", "math": "A"}"#));
+    assert!(model(&l3(&body(&delay("J0")))).contains(r#""delay": "A""#));
+    for text in [rule("sr"), delay("sr"), initial("sr")] {
+        assert!(model(&l3(&body(&text))).contains(r#""id": "sr""#), "{text}");
+    }
     // another unknown symbol stays one
     refused(&l3(&body(&rule("zz"))), "unknown symbol 'zz'");
 }

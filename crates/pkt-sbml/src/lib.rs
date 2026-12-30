@@ -35,6 +35,7 @@ mod l3;
 mod mathml;
 mod metadata;
 mod petab;
+mod rates;
 mod sbml;
 mod steady;
 
@@ -90,7 +91,7 @@ pub fn from_sbml(text: &str) -> Result<J, Error> {
 pub fn from_sbml_file(path: &std::path::Path) -> Result<J, Error> {
     let bytes = std::fs::read(path).map_err(|e| Error::Invalid(format!("{}: {e}", path.display())))?;
     let text = String::from_utf8(bytes).map_err(|e| Error::Invalid(format!("{}: {e}", path.display())))?;
-    from_sbml(&sbml::universal_newlines(&text))
+    sbml::from_sbml_at(&sbml::universal_newlines(&text), path.parent()).map(|r| r.model)
 }
 
 /// The core problem (`phoskintime-core-problem/1`) of a PEtab directory: v1 as the Python exporter's

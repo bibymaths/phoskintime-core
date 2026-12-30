@@ -104,7 +104,8 @@ pub fn read(n: Node, at: &str, v2: bool) -> Result<Ast, Error> {
         "ci" => Ast::Name(text(n).trim().to_string()),
         "csymbol" => match n.attribute("definitionURL").and_then(|u| u.strip_prefix(SYMBOLS)) {
             Some("time") => Ast::Time,
-            Some("avogadro") => Ast::Avogadro,
+            // SBML's value of the csymbol (Level 3 specification)
+            Some("avogadro") => Ast::Num(6.022_141_79e23),
             _ => return Err(unsupported(&format!("csymbol {:?}", n.attribute("definitionURL").unwrap_or("")), at)),
         },
         "true" => Ast::True,

@@ -63,6 +63,10 @@ pub struct SimOptions {
     /// Record the stage values of every accepted step (RK methods), or the run's operations on its history (BDF):
     /// the forward sensitivities read them instead of recomputing the steps.
     pub record_stages: bool,
+    /// Simultaneous events whose order SBML leaves open (no priority, or equal priorities) run in a pseudo-random
+    /// order from this seed, reproducible bit for bit. Default (None): events without a priority in declaration
+    /// order, equal priorities drawn from seed 0.
+    pub event_seed: Option<u64>,
     /// Runge-Kutta methods and BDF: once the recorded states and stages (BDF: states and operations' states)
     /// exceed this many numbers, recording stops, what was recorded is dropped and the result is marked
     /// `record_truncated`; 0: no limit
@@ -146,6 +150,7 @@ impl Default for SimOptions {
             record_steps: false,
             record_states: 0,
             record_stages: false,
+            event_seed: None,
             record_limit: 0,
             method: crate::rk::Method::Sdirk4,
             controller: crate::rk::Controller::default(),
@@ -325,6 +330,17 @@ pub(crate) struct StateTrigger {
     pub(crate) margin_reg: Option<u32>,
     pub(crate) persistent: bool,
     pub(crate) use_values_at_trigger: bool,
+    /// the trigger's `eq` and `neq` comparisons
+    pub(crate) equalities: Vec<Equality>,
+}
+
+/// An `eq` or `neq` comparison of a state trigger: `tape` also writes `lhs - rhs` to `margin`, whose change of sign
+/// is located (`stevent`). While `forced` is nonzero the comparison is taken at its instant: `eq` true, `neq` false.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Equality {
+    pub(crate) margin: u32,
+    pub(crate) forced: u32,
+    pub(crate) neq: bool,
 }
 
 #[derive(Debug, Clone)]

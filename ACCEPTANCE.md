@@ -1293,3 +1293,20 @@ section refuses.
   (rel 0.64, 0.76; every S1, S2 and M row passed). The reference now simulates the model without events, and without a
   pre-equilibration simulates on from its end state (state mode evaluates the initial assignments again) until no
   state changes by more than 1e-13.
+
+## Issue #5: `eq` triggers, event order, further SBML core features (2026-12-30, written before measuring)
+
+No tolerance of any earlier section changes; the reader gates keep their rules (N: rtol 1e-6, atol 1e-10).
+
+- **`eq` / `neq` triggers**: the change of sign of `lhs - rhs` between two trigger samples is located to
+  `1e-12 max(1, |t|)`; there `eq` is taken as true and `neq` as false. A jump over zero (the bracket ends differ by
+  more than 1e-6 of the sampled margins) is no crossing; a touch without a change of sign is not seen.
+- **Random event order**: SBML leaves the order of simultaneous events without priorities open. The default stays
+  declaration order (and seed 0 for equal priorities). `event_seed` makes both a seeded pseudo-random choice,
+  reproducible bit for bit. Test Suite cases tagged `RandomEventExecution` judge themselves statistically (their
+  results file holds what does not depend on the draw, their `error` variable a test of the draws): such a case run
+  with `event_seed` is judged by its own settings file (`|expected - actual| <= absolute + relative |expected|`).
+  Decisions 35 and 38 are unchanged.
+- **Reader gate N, models with algebraic rules** (read since issue #3, after the last L3 run): the core runs them
+  with `bdf`, KenCarp5 refusing them by name; rule, tolerances and reference are unchanged. A comp document's ids
+  are those of its flat form (libSBML's flattening), for the reference and the listed variables.

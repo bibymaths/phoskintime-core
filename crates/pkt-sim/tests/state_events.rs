@@ -133,3 +133,48 @@ fn what_is_refused() {
     let e = c.jacobian_lanes::<2>(&[1.0], &[0], &[0.0, 1.0], &[a], &SimOptions::default()).unwrap_err();
     assert!(format!("{e:?}").contains("state events"), "{e:?}");
 }
+
+/// `eq` on a state is true at one instant: the crossing is located. A = exp(-t) equals 1/2 at ln 2, again and again
+/// where the event sets it back to 1; `neq` fires as the sides part again.
+#[test]
+fn equality_triggers_fire_at_the_crossing() {
+    let ln2 = std::f64::consts::LN_2;
+    let times: Vec<f64> = (0..=40).map(|k| 0.1 * k as f64).collect();
+    let c = model(&event("e", r#"["eq","A",0.5]"#, DEFAULT, r#"{"target":"A","math":1.0},{"target":"x","math":["+","x",1.0]},{"target":"y","math":"time"}"#));
+    for m in METHODS {
+        let v = run(&c, m, &times, &["x", "y"]);
+        for (t, row) in times.iter().zip(&v) {
+            let n = (t / ln2).floor();
+            assert_eq!(row[0], n, "{}: events by {t}", m.name());
+            assert!((row[1] - n * ln2).abs() < 1e-7, "{}: last event at {} by {t}", m.name(), row[1]);
+        }
+    }
+    let at = |trigger: &str| {
+        let c = model(&event("e", trigger, DEFAULT, r#"{"target":"x","math":["+","x",1.0]},{"target":"y","math":"time"}"#));
+        METHODS.map(|m| {
+            let v = run(&c, m, &[0.0, 3.0], &["x", "y"]);
+            (v[1][0], v[1][1], m.name())
+        })
+    };
+    // a `neq` event: once, after the instant of equality; an `eq` beside a true condition; of the time
+    for (trigger, t) in [
+        (r#"["neq","A",0.5]"#, ln2),
+        (r#"["and",["eq",0.5,"A"],["gt","k",0.0]]"#, ln2),
+        (r#"["eq","time",1.25]"#, 1.25),
+        (r#"["eq",["*","A","A"],0.25]"#, ln2),
+    ] {
+        for (x, y, m) in at(trigger) {
+            assert_eq!(x, 1.0, "{m} {trigger}");
+            assert!((y - t).abs() < 1e-7, "{m} {trigger}: at {y}");
+        }
+    }
+    // never: the other condition false; a jump over the value
+    for trigger in [
+        r#"["and",["eq","A",0.5],["lt","k",0.0]]"#,
+        r#"["eq",["piecewise",0.0,["lt","A",0.5],2.0],1.0]"#,
+    ] {
+        for (x, _, m) in at(trigger) {
+            assert_eq!(x, 0.0, "{m} {trigger}");
+        }
+    }
+}

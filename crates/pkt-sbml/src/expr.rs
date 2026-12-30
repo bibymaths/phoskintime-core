@@ -29,6 +29,10 @@ pub const OPS: &[(&str, Option<usize>)] = &[
     ("sinh", Some(1)),
     ("cosh", Some(1)),
     ("tanh", Some(1)),
+    ("asin", Some(1)),
+    ("acos", Some(1)),
+    ("atan", Some(1)),
+    ("factorial", Some(1)),
     ("min", None),
     ("max", None),
     ("piecewise", None),
@@ -184,6 +188,7 @@ pub fn walk(n: &Ast, at: &str, rename: &HashMap<String, String>, functions: &Fun
         Ast::E => J::Float(std::f64::consts::E),
         Ast::True => J::Float(1.0),
         Ast::False => J::Float(0.0),
+        // PEtab formulas only, as the Python exporter (SBML's csymbol is read as its value, `mathml`)
         Ast::Avogadro => return Err(unsupported("csymbol avogadro", at)),
         Ast::Lambda(..) => return Err(unsupported("MathML element 'lambda'", at)),
         Ast::Call(name, _) => {
@@ -206,7 +211,13 @@ pub fn walk(n: &Ast, at: &str, rename: &HashMap<String, String>, functions: &Fun
                 }
                 arr("delay", kids)
             }
-            Kind::RateOf => return Err(unsupported("rateOf()", at)),
+            // the reader replaces it by the derivative (`rates`), once all of the model is read
+            Kind::RateOf => {
+                if kids.len() != 1 {
+                    return Err(unsupported("rateOf() with other than 1 argument", at));
+                }
+                arr(RATE_OF, kids)
+            }
             Kind::Minus => match kids.len() {
                 1 => arr("neg", kids),
                 2 => arr("-", kids),
@@ -248,7 +259,7 @@ pub fn walk(n: &Ast, at: &str, rename: &HashMap<String, String>, functions: &Fun
                 }
                 m => return Err(Error::Invalid(format!("{at}: root with {m} arguments"))),
             },
-            Kind::Other(name) => return Err(unsupported(&format!("MathML element '{name}'"), at)),
+            Kind::Other(name) => expand(name, kids, at)?,
             _ => {
                 let op = op_name(k).expect("named operator");
                 if matches!(op, "lt" | "leq" | "gt" | "geq" | "eq") {
@@ -263,12 +274,81 @@ pub fn walk(n: &Ast, at: &str, rename: &HashMap<String, String>, functions: &Fun
                 if op == "piecewise" && kids.is_empty() {
                     return Err(unsupported("empty piecewise", at));
                 }
+                if op == "xor" && kids.is_empty() {
+                    return Ok(J::Float(0.0));
+                }
                 if (op == "and" || op == "or") && kids.is_empty() {
                     return Ok(J::Float(if op == "and" { 1.0 } else { 0.0 }));
                 }
                 arr(op, kids)
             }
         },
+    })
+}
+
+/// The operator of `rateOf(x)` until `rates` replaces it.
+pub(crate) const RATE_OF: &str = "rateOf";
+
+/// The MathML functions the format has no operator for, in the operators it has.
+fn expand(name: &str, kids: Vec<J>, at: &str) -> Result<J, Error> {
+    let n = if matches!(name, "quotient" | "rem" | "implies") { 2 } else { 1 };
+    if kids.len() != n {
+        return Err(unsupported(&format!("MathML element '{name}' with {} arguments", kids.len()), at));
+    }
+    let mut it = kids.into_iter();
+    let x = it.next().expect("one argument");
+    let y = it.next();
+    let num = J::Float;
+    let op = |o: &str, a: &[&J]| arr(o, a.iter().map(|&a| a.clone()).collect());
+    let inv = |a: &J| op("/", &[&num(1.0), a]);
+    let ln = |a: J| arr("ln", vec![a]);
+    // toward zero, as SBML defines quotient and rem
+    let quotient = |a: &J, b: &J| {
+        let q = op("/", &[a, b]);
+        op("piecewise", &[&op("floor", &[&q]), &op("geq", &[&q, &num(0.0)]), &op("ceil", &[&q])])
+    };
+    let root = |a: &J, c: f64| op("sqrt", &[&op("+", &[&op("*", &[a, a]), &num(c)])]);
+    // ln(x + sqrt(x^2 + 1)), evaluated on |x| (no cancellation for x < 0)
+    let asinh = |x: &J| {
+        let a = op("abs", &[x]);
+        let v = ln(op("+", &[&a, &root(x, 1.0)]));
+        op("piecewise", &[&v, &op("geq", &[x, &num(0.0)]), &op("neg", &[&v])])
+    };
+    let half_ln = |a: J, b: J| op("*", &[&num(0.5), &ln(arr("/", vec![a, b]))]);
+    Ok(match name {
+        "implies" => {
+            let y = y.expect("two");
+            op("or", &[&op("not", &[&x]), &y])
+        }
+        "quotient" => quotient(&x, &y.expect("two")),
+        "rem" => {
+            let y = y.expect("two");
+            op("-", &[&x, &op("*", &[&y, &quotient(&x, &y)])])
+        }
+        "sec" => inv(&op("cos", &[&x])),
+        "csc" => inv(&op("sin", &[&x])),
+        "cot" => op("/", &[&op("cos", &[&x]), &op("sin", &[&x])]),
+        "sech" => inv(&op("cosh", &[&x])),
+        "csch" => inv(&op("sinh", &[&x])),
+        "coth" => op("/", &[&op("cosh", &[&x]), &op("sinh", &[&x])]),
+        "arcsin" => op("asin", &[&x]),
+        "arccos" => op("acos", &[&x]),
+        "arctan" => op("atan", &[&x]),
+        "factorial" => op("factorial", &[&x]),
+        "arcsec" => op("acos", &[&inv(&x)]),
+        "arccsc" => op("asin", &[&inv(&x)]),
+        // in (-pi/2, pi/2], as MathML's principal value atan(1/x)
+        "arccot" => op("atan", &[&inv(&x)]),
+        "arcsinh" => asinh(&x),
+        "arccsch" => asinh(&inv(&x)),
+        "arccosh" => ln(op("+", &[&x, &root(&x, -1.0)])),
+        "arcsech" => {
+            let r = inv(&x);
+            ln(op("+", &[&r, &root(&r, -1.0)]))
+        }
+        "arctanh" => half_ln(op("+", &[&num(1.0), &x]), op("-", &[&num(1.0), &x])),
+        "arccoth" => half_ln(op("+", &[&x, &num(1.0)]), op("-", &[&x, &num(1.0)])),
+        _ => return Err(unsupported(&format!("MathML element '{name}'"), at)),
     })
 }
 

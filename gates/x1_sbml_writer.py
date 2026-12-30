@@ -171,11 +171,25 @@ def against_suite(written: str, source: str, names: list[str], grid, dump: str, 
                                     case_settings(Path(source)), names, grid, runner, refusal)
 
 
+def read_flat(path: str):
+    """The libSBML document of ``path``; of a model that requires comp, its flat form, whose ids the core and
+    libroadrunner use."""
+    import libsbml
+
+    document = libsbml.readSBMLFromFile(path)
+    if document.getPlugin("comp") is not None and document.getPackageRequired("comp"):
+        props = libsbml.ConversionProperties()
+        props.addOption("flatten comp", True)
+        props.addOption("performValidation", False)
+        document.convert(props)
+    return document
+
+
 def compare(written: str, source: str, dump: str, runner: str) -> dict:
     import libsbml
     import numpy as np
 
-    wdoc, sdoc = libsbml.readSBMLFromFile(written), libsbml.readSBMLFromFile(source)
+    wdoc, sdoc = libsbml.readSBMLFromFile(written), read_flat(source)
     wm, sm = wdoc.getModel(), sdoc.getModel()
     names = [s.getId() for s in wm.getListOfSpecies()]
     names += [p.getId() for p in wm.getListOfParameters()]
@@ -285,7 +299,7 @@ def main(argv=None) -> int:
             n[r["n"]] = n.get(r["n"], 0) + 1
         summary[part] = {"files": len(rs), "files_with_libsbml_errors": sum(r["errors"] != [] for r in rs), "n": n}
         if "not_run" in n:
-            summary[part]["not_run"] = {r["name"]: r["n_reason"] for r in rs if r["n"] == "not_run"}
+            summary[part]["not_run"] = {r["name"]: r.get("n_reason", r.get("n_error", "")) for r in rs if r["n"] == "not_run"}
         if any("extra_agree" in r for r in rs):
             summary[part]["extra_ids_differ_information_only"] = [r["name"] for r in rs if r.get("extra_agree") is False]
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)

@@ -131,8 +131,7 @@ fn refusals() {
     ] {
         assert!(Compiled::from_json(&model_initial_false(t)).unwrap().has_state_events(), "{t}");
     }
-    let e = Compiled::from_json(&model_initial_false(r#"["eq","A",1.0]"#)).err().expect("accepted an eq trigger");
-    assert!(format!("{e:?}").contains("eq, neq"), "{e:?}");
+    assert!(Compiled::from_json(&model_initial_false(r#"["eq","A",1.0]"#)).unwrap().has_state_events());
     // a timed change of a constant the gate (or the time) reads
     let c = model(GATED);
     for n in ["preeq_flag", "t_rna"] {

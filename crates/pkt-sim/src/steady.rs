@@ -1591,7 +1591,7 @@ impl Compiled {
                 let (a, b, c) = (z[ins.a as usize], z[ins.b as usize], z[ins.c as usize]);
                 z[ins.d as usize] = match ins.op {
                     TOp::Copy | TOp::Neg | TOp::Abs | TOp::Sign | TOp::Sqrt | TOp::Floor | TOp::Ceil => a,
-                    TOp::Sin | TOp::Tan | TOp::Sinh | TOp::Tanh | TOp::Div => a,
+                    TOp::Sin | TOp::Tan | TOp::Sinh | TOp::Tanh | TOp::Asin | TOp::Atan | TOp::Div => a,
                     TOp::Add | TOp::Sub | TOp::Min | TOp::Max => a && b,
                     TOp::Mul => a || b,
                     TOp::Pow => a && self.regs.literal_value(ins.b).is_some_and(|e| e > 0.0),

@@ -529,6 +529,10 @@ impl<'a> Writer<'a> {
                         "sqrt" => "root",
                         "log10" => "log",
                         "ceil" => "ceiling",
+                        "asin" => "arcsin",
+                        "acos" => "arccos",
+                        "atan" => "arctan",
+                        "factorial" => "factorial",
                         "exp" | "ln" | "abs" | "floor" | "sin" | "cos" | "tan" | "sinh" | "cosh" | "tanh" | "min" | "max"
                         | "lt" | "leq" | "gt" | "geq" | "eq" | "neq" | "and" | "or" | "xor" | "not" => op,
                         other => return Err(invalid(&format!("unknown operator {other:?}"))),
@@ -835,11 +839,22 @@ impl<'a> Writer<'a> {
         as_species &= head < states.len();
         let (as_parameters, as_species_states) = states.split_at(head);
         let (compartment, constants) = if as_species {
-            let (first, rest) = constants.split_first().ok_or_else(|| invalid("states need a compartment, and there is no constant to be it"))?;
-            (Some(first), rest)
+            match constants.split_first() {
+                Some((first, rest)) => (Some(first), rest),
+                None => (None, constants),
+            }
         } else {
             (None, constants)
         };
+        // species need a compartment: with no constant to be it, one without a size, which nothing reads and the
+        // reader leaves out
+        let spare = (as_species && compartment.is_none()).then(|| {
+            let mut id = "pkt_compartment".to_string();
+            while self.ids.contains(id.as_str()) {
+                id.push('_');
+            }
+            id
+        });
 
         let mut compartments = String::new();
         let mut species = String::new();
@@ -848,7 +863,7 @@ impl<'a> Writer<'a> {
         // the ids the metadata may name
         let mut written_ids = HashSet::new();
         let mut parameter_ids = HashSet::new();
-        if let Some(c) = compartment {
+        let cid = if let Some(c) = compartment {
             let id = sid(text_of(c, "id")?)?;
             written_ids.insert(id);
             let _ = write!(compartments, "<compartment id=\"{id}\"");
@@ -856,10 +871,17 @@ impl<'a> Writer<'a> {
             compartments.push_str(&self.units("units", id));
             compartments.push_str(" constant=\"true\"");
             close(&mut compartments, "compartment", self.extra(id), "");
+            Some(id)
+        } else if let Some(id) = &spare {
+            let _ = write!(compartments, "<compartment id=\"{id}\" constant=\"true\"/>");
+            Some(id.as_str())
+        } else {
+            None
+        };
+        if let Some(cid) = cid {
             for s in as_species_states {
                 let id = sid(text_of(s, "id")?)?;
                 species_ids.insert(id);
-                let cid = text_of(c, "id")?;
                 written_ids.insert(id);
                 let _ = write!(species, "<species id=\"{id}\" compartment=\"{cid}\"");
                 optional(&mut species, "initialAmount", field(s, "initial")?)?;

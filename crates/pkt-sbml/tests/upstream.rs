@@ -78,9 +78,10 @@ fn zero_dimensional_species_stay_amounts() {
     }
 }
 
-/// The format has no `avogadro`: refused by name, never given a value (Level 3 fixes it at 6.02214179e23).
+/// `avogadro` is the value Level 3 fixes for it.
 #[test]
-fn avogadro_is_refused_by_name() {
+fn avogadro_is_its_value() {
     let math = r#"<csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/avogadro">NA</csymbol>"#;
-    refused(&l3(math), "csymbol avogadro");
+    let got = pkt_sbml::json::dumps(&pkt_sbml::from_sbml(&l3(math)).unwrap());
+    assert!(got.contains("6.02214179e+23"), "{got}");
 }

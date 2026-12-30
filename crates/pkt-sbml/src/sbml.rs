@@ -8,6 +8,7 @@ use std::collections::{HashMap, HashSet};
 
 use roxmltree::{Document, Node};
 
+use crate::rates::Rates;
 use crate::expr::{validate, walk, Ast, Functions, NO_VALUE};
 use crate::json::J;
 use crate::l1;
@@ -124,6 +125,53 @@ fn unreadable_symbol(message: String, m: Node) -> Error {
     Error::Invalid(message)
 }
 
+/// Whether `id` is a symbol of the model: a reaction id that is one stands for that symbol, not for its rate.
+fn taken_symbol(id: &str, constants: &Dict, discrete: &Dict, states: &[(String, f64)], assigned: &HashMap<String, J>) -> bool {
+    constants.vals.contains_key(id) || discrete.vals.contains_key(id) || assigned.contains_key(id) || states.iter().any(|s| s.0 == id)
+}
+
+/// The event assignments to species of compartments of changing size. An assigned concentration is one in the size
+/// before the event, also where the same event assigns the size (Test Suite 01506, 01779): the amount follows from it
+/// and stays. `as_amount`: species held as amounts. `ruled`: rate-ruled concentrations.
+fn resize_events(events: &mut [J], as_amount: &HashMap<String, (String, String)>, ruled: &[(String, String)]) -> Result<(), Error> {
+    for ev in events {
+        let delayed = ev.get("delay").is_some();
+        let Some(list) = ev.get("assignments").and_then(|a| a.as_arr()).cloned() else { continue };
+        let target = |a: &J| a.get("target").and_then(J::as_str).unwrap_or("").to_string();
+        let assigned: HashMap<String, J> = list.iter().filter_map(|a| Some((target(a), a.get("math")?.clone()))).collect();
+        let mut out = vec![];
+        // the concentration after the event of a rate-ruled species whose amount is `conc` times the old size
+        let kept = |conc: J, comp: &str| {
+            let held = J::Arr(vec![J::s("*"), conc, J::s(comp)]);
+            assigned.get(comp).map(|size| J::Arr(vec![J::s("/"), held, size.clone()]))
+        };
+        for a in &list {
+            let t = target(a);
+            let math = a.get("math").cloned().expect("math");
+            match as_amount.get(&t) {
+                Some((amount, comp)) => {
+                    if delayed {
+                        return Err(unsupported("delayed event assignment to a species in a compartment of changing size", &t));
+                    }
+                    let math = J::Arr(vec![J::s("*"), math, J::s(comp)]);
+                    out.push(J::obj(vec![("target", J::s(amount)), ("math", math)]));
+                }
+                None => match ruled.iter().find(|r| r.0 == t).and_then(|r| kept(math, &r.1)) {
+                    Some(math) => out.push(J::obj(vec![("target", J::s(&t)), ("math", math)])),
+                    None => out.push(a.clone()),
+                },
+            }
+        }
+        for (species, comp) in ruled {
+            if let Some(math) = kept(J::s(species), comp).filter(|_| !assigned.contains_key(species)) {
+                out.push(J::obj(vec![("target", J::s(species)), ("math", math)]));
+            }
+        }
+        ev.set("assignments", J::Arr(out));
+    }
+    Ok(())
+}
+
 /// Python's division of floats: a zero divisor raises (`ZeroDivisionError`), never gives inf.
 fn div(a: f64, b: f64, at: &str) -> Result<f64, Error> {
     if b == 0.0 {
@@ -221,8 +269,27 @@ fn deeper_than(text: &str, limit: usize) -> bool {
     false
 }
 
+/// A comp document read as its flat form (the source recorded is the document given).
+fn flattened(text: &str, base: Option<&std::path::Path>, level: i128, version: i128) -> Result<Read, Error> {
+    if base.is_none() && text.contains("externalModelDefinition ") {
+        return Err(unsupported("comp external model definition in a document given without its folder", ""));
+    }
+    let base = base.and_then(std::path::Path::to_str).filter(|b| !b.is_empty()).unwrap_or(".");
+    let flat = crate::convert::flatten_comp(text, base).map_err(|e| unsupported(&format!("comp: {}", e.message), ""))?;
+    let Some(flat) = flat else { return Err(unsupported("required SBML package 'comp' without its namespace", "")) };
+    let mut read = from_sbml(&flat)?;
+    read.model.set("source", source(text, level, version));
+    Ok(read)
+}
+
 /// The core model of an SBML document's text (as Python reads the file: universal newlines).
 pub fn from_sbml(text: &str) -> Result<Read, Error> {
+    from_sbml_at(text, None)
+}
+
+/// [`from_sbml`] of a document that stands in the folder `base`, which a comp document's external model
+/// definitions are read from.
+pub fn from_sbml_at(text: &str, base: Option<&std::path::Path>) -> Result<Read, Error> {
     if deeper_than(text, MAX_XML_DEPTH) {
         return Err(unsupported(&format!("elements nested more than {MAX_XML_DEPTH} deep"), ""));
     }
@@ -269,15 +336,16 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
                 .find(|n| Some(n.uri()) == a.namespace())
                 .and_then(|n| n.name())
                 .unwrap_or("?");
+            if a.namespace().is_some_and(|ns| ns.contains("/comp/version")) {
+                return flattened(text, base, level, version);
+            }
             return Err(unsupported(&format!("required SBML package '{prefix}'"), ""));
         }
     }
     let v2 = !l2 && version == 2; // the MathML of Level 3 Version 2
     let m = child(root, "model").ok_or_else(|| Error::Invalid("cannot read the SBML document: no model".into()))?;
     let mid = attr(m, "id").filter(|s| !s.is_empty()).unwrap_or("model");
-    if attr(m, "conversionFactor").is_some() {
-        return Err(unsupported("model conversionFactor", ""));
-    }
+    let model_factor = attr(m, "conversionFactor");
     if child(m, "listOfConstraints").is_some() {
         // constraints do not change the mathematics; they are not checked by the core (recorded)
     }
@@ -288,6 +356,9 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
     for fd in items(m, "listOfFunctionDefinitions", &["functionDefinition"]) {
         let id = req(fd, "id", "function definition")?;
         let at = format!("function {id}");
+        if v2 && math_of(fd, &at, v2)?.is_none() {
+            continue;
+        }
         match math_of(fd, &at, v2)? {
             Some(Ast::Lambda(args, body)) => {
                 let b = walk(&body, &at, &none, &functions)?;
@@ -319,6 +390,9 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
             continue;
         }
         let tgt = req(r, "variable", "rule")?;
+        if v2 && math_of(r, &format!("rule {tgt}"), v2)?.is_none() {
+            continue;
+        }
         let e = expr(r, &format!("rule {tgt}"), &none, &functions)?;
         let (keys, map) = if kind == "assignmentRule" { (&mut assign_keys, &mut rules_assign) } else { (&mut rate_keys, &mut rules_rate) };
         if map.insert(tgt.to_string(), e).is_none() {
@@ -330,13 +404,21 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
     let mut events: Vec<J> = vec![];
     for (i, ev) in items(m, "listOfEvents", &["event"]).into_iter().enumerate() {
         let eid = attr(ev, "id").filter(|s| !s.is_empty()).map(String::from).unwrap_or_else(|| format!("event_{i}"));
-        let tr = child(ev, "trigger").ok_or_else(|| unsupported("event without trigger", &eid))?;
+        let tr = child(ev, "trigger");
+        // Level 3 Version 2: an event without a trigger never happens
+        if v2 && tr.map(|t| math_of(t, &eid, v2)).transpose()?.flatten().is_none() {
+            continue;
+        }
+        let tr = tr.ok_or_else(|| unsupported("event without trigger", &eid))?;
         if math_of(tr, &eid, v2)?.is_none() {
             return Err(unsupported("event without trigger", &eid));
         }
         let mut assigns = vec![];
         for ea in items(ev, "listOfEventAssignments", &["eventAssignment"]) {
             let var = req(ea, "variable", &eid)?;
+            if v2 && math_of(ea, &format!("event {eid}"), v2)?.is_none() {
+                continue;
+            }
             event_targets.insert(var.to_string());
             assigns.push(J::obj(vec![("target", J::s(var)), ("math", expr(ea, &format!("event {eid}"), &none, &functions)?)]));
         }
@@ -370,14 +452,16 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
     let mut sizes: HashMap<String, f64> = HashMap::new();
     let mut compartments = vec![];
     let mut zero_dim: HashSet<&str> = HashSet::new(); // Level 2: the species of these are amounts
+    let mut varying: HashSet<&str> = HashSet::new(); // compartments whose size changes during a run
 
     for c in items(m, "listOfCompartments", &["compartment"]) {
         let cid = req(c, "id", "compartment")?;
         compartments.push(cid.to_string());
         // Level 2: `constant` is true where absent, and a compartment that a rule or event changes must not stay one
         let constant = !l2 && req_bool(c, "constant", cid)?;
-        if !constant && (rules_rate.contains_key(cid) || event_targets.contains(cid)) {
-            return Err(unsupported("compartment of changing size", cid));
+        let changed = !constant && (rules_rate.contains_key(cid) || event_targets.contains(cid));
+        if changed || rules_assign.contains_key(cid) || matched.contains(cid) {
+            varying.insert(cid);
         }
         let size = opt_double(c, "size", cid)?.unwrap_or(f64::NAN);
         sizes.insert(cid.to_string(), size);
@@ -385,10 +469,12 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
             zero_dim.insert(cid);
         }
         if rules_assign.contains_key(cid) {
-            return Err(unsupported("compartment size set by an assignment rule", cid));
+            continue;
         }
-        if matched.contains(cid) {
+        if matched.contains(cid) || (changed && rules_rate.contains_key(cid)) {
             states.push((cid.to_string(), size));
+        } else if changed {
+            discrete.set(cid, size);
         } else {
             constants.set(cid, size);
         }
@@ -410,41 +496,69 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
         }
     }
 
-    // A compartment whose size an initial assignment sets (an assignment or rate rule and events are refused): the
-    // size attribute is not its size, which is the compartment's symbol from the start on. Conversions between
-    // amounts and concentrations of its species are written with that symbol.
-    let ia_symbols: HashSet<&str> =
-        items(m, "listOfInitialAssignments", &["initialAssignment"]).iter().filter_map(|ia| attr(*ia, "symbol")).collect();
+    // A compartment whose size an initial assignment or an assignment rule sets: the size attribute is not its size,
+    // which is the compartment's symbol from the start on. Conversions between amounts and concentrations of its
+    // species are written with that symbol.
+    let ia_symbols: HashSet<&str> = items(m, "listOfInitialAssignments", &["initialAssignment"])
+        .iter()
+        .filter(|ia| !v2 || ia.children().any(|c| c.tag_name().name() == "math"))
+        .filter_map(|ia| attr(*ia, "symbol"))
+        .collect();
     let mut from_size: Vec<J> = vec![]; // initial assignments for species initial values that need the compartment
     let mut per_size: HashMap<String, String> = HashMap::new(); // concentration species of such a compartment -> it
 
     // 1 / compartment size of a concentration species' rates, else 1
     let mut species_scale: HashMap<String, f64> = HashMap::new();
     let mut species_kind: HashMap<String, bool> = HashMap::new(); // boundary or constant
+    // concentration species of a varying compartment kept as amounts -> (amount, compartment)
+    let mut as_amount: HashMap<String, (String, String)> = HashMap::new();
+    let mut amount_rules: Vec<J> = vec![]; // species = amount / compartment
+    let mut ruled_in_varying: Vec<(String, String)> = vec![]; // rate-ruled concentration species, their compartment
+    let mut factors: HashMap<String, String> = HashMap::new(); // species -> its conversion factor
+    let taken: HashSet<&str> = m.descendants().filter_map(|n| n.attribute("id")).collect();
     for s in items(m, "listOfSpecies", &["species"]) {
         let sid = req(s, "id", "species")?;
-        if attr(s, "conversionFactor").is_some() {
-            return Err(unsupported("species conversionFactor", sid));
+        if let Some(f) = attr(s, "conversionFactor").or(model_factor) {
+            factors.insert(sid.to_string(), f.to_string());
         }
         let comp = req(s, "compartment", sid)?;
         let size = sizes.get(comp).copied().unwrap_or(f64::NAN);
         let amount_only = level_bool(s, "hasOnlySubstanceUnits", sid, l2.then_some(false))? || zero_dim.contains(comp);
-        let live = sizes.contains_key(comp) && ia_symbols.contains(comp);
+        let live = sizes.contains_key(comp) && (ia_symbols.contains(comp) || rules_assign.contains_key(comp));
+        let boundary = level_bool(s, "boundaryCondition", sid, l2.then_some(false))?;
+        let constant = level_bool(s, "constant", sid, l2.then_some(false))?;
+        // In a compartment of changing size the amount is what a reaction or an event changes, and what stays where
+        // neither does (boundary and constant species too); a species that a rule gives keeps its concentration
+        let amount = (!amount_only
+            && varying.contains(comp)
+            && !rules_assign.contains_key(sid)
+            && !rules_rate.contains_key(sid)
+            && !matched.contains(sid))
+        .then(|| {
+            let mut name = format!("{sid}__amount");
+            while taken.contains(name.as_str()) {
+                name.push('_');
+            }
+            name
+        });
+        if !amount_only && varying.contains(comp) && rules_rate.contains_key(sid) {
+            ruled_in_varying.push((sid.to_string(), comp.to_string()));
+        }
         let by_size = |op: &str, v: f64| (!v.is_nan()).then(|| J::Arr(vec![J::s(op), J::Float(v), J::s(comp)]));
         let mut converted = None; // the initial value as an expression of the compartment's symbol
-        let init = if let Some(amount) = opt_double(s, "initialAmount", sid)? {
-            if amount_only {
-                amount
+        let init = if let Some(given) = opt_double(s, "initialAmount", sid)? {
+            if amount_only || amount.is_some() {
+                given
             } else if live {
-                converted = by_size("/", amount);
+                converted = by_size("/", given);
                 f64::NAN
             } else {
-                div(amount, size, sid)?
+                div(given, size, sid)?
             }
         } else if let Some(conc) = opt_double(s, "initialConcentration", sid)? {
-            if !amount_only {
+            if !amount_only && amount.is_none() {
                 conc
-            } else if live {
+            } else if live || amount.is_some() {
                 converted = by_size("*", conc);
                 f64::NAN
             } else {
@@ -453,12 +567,14 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
         } else {
             f64::NAN
         };
+        // the symbol that holds the species' value or amount
+        let held = amount.clone().unwrap_or_else(|| sid.to_string());
         if let Some(math) = converted {
             if !ia_symbols.contains(sid) && !rules_assign.contains_key(sid) {
-                from_size.push(J::obj(vec![("target", J::s(sid)), ("math", math)]));
+                from_size.push(J::obj(vec![("target", J::s(&held)), ("math", math)]));
             }
         }
-        let scale = if amount_only {
+        let scale = if amount_only || amount.is_some() {
             1.0
         } else if live {
             per_size.insert(sid.to_string(), comp.to_string());
@@ -471,9 +587,20 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
             scale
         };
         species_scale.insert(sid.to_string(), scale);
-        let boundary = level_bool(s, "boundaryCondition", sid, l2.then_some(false))?;
-        let constant = level_bool(s, "constant", sid, l2.then_some(false))?;
         species_kind.insert(sid.to_string(), boundary || constant);
+        if let Some(name) = amount {
+            as_amount.insert(sid.to_string(), (name.clone(), comp.to_string()));
+            let math = J::Arr(vec![J::s("/"), J::s(&name), J::s(comp)]);
+            amount_rules.push(J::obj(vec![("target", J::s(sid)), ("math", math)]));
+            if !boundary && !constant {
+                states.push((name, init));
+            } else if event_targets.contains(sid) {
+                discrete.set(&name, init);
+            } else {
+                constants.set(&name, init);
+            }
+            continue;
+        }
         if rules_assign.contains_key(sid) {
             continue;
         }
@@ -490,9 +617,28 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
         }
     }
 
+    // species references that are symbols of the math: changed by a rule, event or initial assignment (their
+    // stoichiometry is then a variable), or only read
+    let read_in_math: HashSet<&str> = m
+        .descendants()
+        .filter(|n| n.tag_name().name() == "ci")
+        .filter_map(|n| {
+            let id = n.text()?.trim();
+            // a local parameter of the kinetic law around it hides the symbol of the same name
+            let hidden = n.ancestors().find(|a| a.tag_name().name() == "kineticLaw").is_some_and(|law| {
+                law.descendants().any(|p| {
+                    matches!(p.tag_name().name(), "localParameter" | "parameter") && p.attribute("id") == Some(id)
+                })
+            });
+            (!hidden).then_some(id)
+        })
+        .collect();
+    let mut variable_references: HashSet<String> = HashSet::new();
+
     let mut reaction_ids: HashSet<String> =
         items(m, "listOfReactions", &["reaction"]).iter().filter_map(|r| attr(*r, "id")).map(String::from).collect();
     let mut reactions = vec![];
+    let mut rates = Rates::default();
     for r in items(m, "listOfReactions", &["reaction"]) {
         let rid = req(r, "id", "reaction")?;
         if let Some(f) = attr(r, "fast") {
@@ -517,32 +663,74 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
             None => return Err(unsupported("reaction without kinetic law", rid)),
             Some(a) => walk(&a, &at, &rename, &functions)?,
         };
+        rates.reactions.insert(rid.to_string(), rate.clone());
         let mut stoich_keys: Vec<String> = vec![];
         let mut stoich: HashMap<String, f64> = HashMap::new();
+        // (species, sign, symbol) of the references whose stoichiometry is a variable
+        let mut variable: Vec<(String, f64, String)> = vec![];
         for (list, sign) in [("listOfReactants", -1.0f64), ("listOfProducts", 1.0f64)] {
-            for sr in items(r, list, &["speciesReference"]) {
+            for (k, sr) in items(r, list, &["speciesReference"]).into_iter().enumerate() {
                 let formula = child(sr, "stoichiometryMath");
                 if !l2 && formula.is_some() {
                     return Err(unsupported("stoichiometryMath", rid));
                 }
-                if let Some(id) = attr(sr, "id") {
-                    if rules_assign.contains_key(id) || rules_rate.contains_key(id) || event_targets.contains(id) {
-                        return Err(unsupported("variable stoichiometry", rid));
-                    }
-                }
+                let sp = req(sr, "species", rid)?;
+                let id = attr(sr, "id");
+                let changed = id.filter(|id| {
+                    rules_assign.contains_key(*id) || rules_rate.contains_key(*id) || event_targets.contains(*id) || ia_symbols.contains(id)
+                });
+                let mut math = None; // a stoichiometryMath that reads symbols
                 let st = match formula {
-                    None => opt_double(sr, "stoichiometry", rid)?.unwrap_or(1.0),
+                    None => opt_double(sr, "stoichiometry", rid)?.unwrap_or(if changed.is_some() { f64::NAN } else { 1.0 }),
                     Some(f) => {
                         if attr(sr, "stoichiometry").is_some() {
                             return Err(Error::Invalid(format!("reaction {rid}: both a stoichiometry and a stoichiometryMath")));
                         }
-                        // one that reads a symbol would make the stoichiometry a variable of the model
-                        l2::number(&expr(f, &format!("stoichiometry of reaction {rid}"), &none, &functions)?)
-                            .filter(|x| x.is_finite())
-                            .ok_or_else(|| unsupported("stoichiometryMath that is not a number", rid))?
+                        let e = expr(f, &format!("stoichiometry of reaction {rid}"), &none, &functions)?;
+                        match l2::number(&e).filter(|x| x.is_finite()) {
+                            Some(x) => x,
+                            None => {
+                                math = Some(e);
+                                f64::NAN
+                            }
+                        }
                     }
                 };
-                let sp = req(sr, "species", rid)?;
+                let symbol = if let Some(e) = math {
+                    // the stoichiometry is what the math says at every time
+                    let mut name = id.map_or_else(|| format!("{rid}__stoichiometry_{}_{k}", &list[6..]), String::from);
+                    while id.is_none() && taken.contains(name.as_str()) {
+                        name.push('_');
+                    }
+                    if variable_references.insert(name.clone()) {
+                        assign_keys.push(name.clone());
+                        rules_assign.insert(name.clone(), e);
+                    }
+                    Some(name)
+                } else if let Some(id) = changed {
+                    if variable_references.insert(id.to_string()) {
+                        if rules_rate.contains_key(id) {
+                            states.push((id.to_string(), st));
+                        } else if rules_assign.contains_key(id) {
+                        } else if event_targets.contains(id) {
+                            discrete.set(id, st);
+                        } else {
+                            constants.set(id, st);
+                        }
+                    }
+                    Some(id.to_string())
+                } else {
+                    if let Some(id) = id.filter(|id| read_in_math.contains(id)) {
+                        if variable_references.insert(id.to_string()) {
+                            constants.set(id, st);
+                        }
+                    }
+                    None
+                };
+                if let Some(symbol) = symbol {
+                    variable.push((sp.to_string(), sign, symbol));
+                    continue;
+                }
                 let old = stoich.get(sp).copied();
                 if old.is_none() {
                     stoich_keys.push(sp.to_string());
@@ -550,10 +738,11 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
                 stoich.insert(sp.to_string(), old.unwrap_or(0.0) + sign * st);
             }
         }
-        let mut terms = vec![];
-        let mut divided: Vec<(&str, Vec<J>)> = vec![]; // compartment, the terms whose rate is divided by it
-        for sp in &stoich_keys {
-            let st = stoich[sp];
+        // (compartment the rate is divided by, symbols it is multiplied by, terms): the main reaction first
+        let mut parts: Vec<(Option<String>, Vec<String>, Vec<J>)> = vec![(None, vec![], vec![])];
+        let fixed_terms = stoich_keys.iter().map(|sp| (sp.as_str(), stoich[sp], None));
+        let variable_terms = variable.iter().map(|(sp, sign, symbol)| (sp.as_str(), *sign, Some(symbol.clone())));
+        for (sp, st, symbol) in fixed_terms.chain(variable_terms) {
             if st == 0.0 {
                 continue;
             }
@@ -566,44 +755,71 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
             if rules_rate.contains_key(sp) || rules_assign.contains_key(sp) {
                 return Err(unsupported("species changed by a reaction and a rule", sp));
             }
-            let term = J::Arr(vec![J::s(sp), J::Float(st * species_scale[sp])]);
-            match per_size.get(sp) {
-                None => terms.push(term),
-                Some(comp) => match divided.iter_mut().find(|d| d.0 == comp) {
-                    Some(d) => d.1.push(term),
-                    None => divided.push((comp, vec![term])),
-                },
+            let held = as_amount.get(sp).map_or(sp, |a| a.0.as_str());
+            let term = J::Arr(vec![J::s(held), J::Float(st * species_scale[sp])]);
+            let comp = per_size.get(sp).cloned();
+            let by: Vec<String> = symbol.into_iter().chain(factors.get(sp).cloned()).collect();
+            match parts.iter_mut().find(|p| p.0 == comp && p.1 == by) {
+                Some(p) => p.2.push(term),
+                None => parts.push((comp, by, vec![term])),
             }
         }
-        reactions.push(J::obj(vec![("id", J::s(rid)), ("rate", rate.clone()), ("stoichiometry", J::Arr(terms))]));
-        for (comp, moved) in divided {
-            let mut new = format!("{rid}__per_{comp}");
-            while reaction_ids.contains(&new)
-                || constants.vals.contains_key(&new)
-                || discrete.vals.contains_key(&new)
-                || states.iter().any(|s| s.0 == new)
-                || rules_assign.contains_key(&new)
-            {
-                new.push('_');
+        for (k, (comp, by, moved)) in parts.into_iter().enumerate() {
+            let mut value = rate.clone();
+            if !by.is_empty() {
+                let mut product = vec![J::s("*"), value];
+                product.extend(by.iter().map(|s| J::s(s)));
+                value = J::Arr(product);
             }
-            reaction_ids.insert(new.clone());
-            let per = J::Arr(vec![J::s("/"), rate.clone(), J::s(comp)]);
-            reactions.push(J::obj(vec![("id", J::s(&new)), ("rate", per), ("stoichiometry", J::Arr(moved))]));
+            if let Some(comp) = &comp {
+                value = J::Arr(vec![J::s("/"), value, J::s(comp)]);
+            }
+            for term in &moved {
+                let t = term.as_arr().expect("term");
+                let (sp, n) = (t[0].as_str().expect("species"), t[1].as_f64().expect("coefficient"));
+                rates.terms.entry(sp.to_string()).or_default().push((n, value.clone()));
+            }
+            let mut id = rid.to_string();
+            if k > 0 {
+                id = match (&comp, by.is_empty()) {
+                    (Some(comp), true) => format!("{rid}__per_{comp}"),
+                    _ => format!("{rid}__part_{k}"),
+                };
+                while reaction_ids.contains(&id)
+                    || constants.vals.contains_key(&id)
+                    || discrete.vals.contains_key(&id)
+                    || states.iter().any(|s| s.0 == id)
+                    || rules_assign.contains_key(&id)
+                {
+                    id.push('_');
+                }
+                reaction_ids.insert(id.clone());
+            }
+            reactions.push(J::obj(vec![("id", J::s(&id)), ("rate", value), ("stoichiometry", J::Arr(moved))]));
         }
     }
 
-    let assignments: Vec<J> =
+    let mut assignments: Vec<J> =
         assign_keys.iter().map(|k| J::obj(vec![("target", J::s(k)), ("math", rules_assign[k].clone())])).collect();
+    assignments.extend(amount_rules);
 
     let mut initial_assignments = vec![];
     for ia in items(m, "listOfInitialAssignments", &["initialAssignment"]) {
         let tgt = req(ia, "symbol", "initial assignment")?;
+        if v2 && math_of(ia, &format!("initial assignment {tgt}"), v2)?.is_none() {
+            continue;
+        }
         let e = expr(ia, &format!("initial assignment {tgt}"), &none, &functions)?;
+        let (tgt, e) = match as_amount.get(tgt) {
+            Some((amount, comp)) => (amount.as_str(), J::Arr(vec![J::s("*"), e, J::s(comp)])),
+            None => (tgt, e),
+        };
         initial_assignments.push(J::obj(vec![("target", J::s(tgt)), ("math", e)]));
     }
     let derived = from_size.iter().filter_map(|a| a.get("target").and_then(|t| t.as_str()).map(String::from)).collect();
     initial_assignments.extend(from_size);
 
+    resize_events(&mut events, &as_amount, &ruled_in_varying)?;
     for ev in &events {
         for a in ev.get("assignments").and_then(|a| a.as_arr()).into_iter().flatten() {
             let t = a.get("target").and_then(|t| t.as_str()).unwrap_or("");
@@ -613,8 +829,65 @@ pub fn from_sbml(text: &str) -> Result<Read, Error> {
         }
     }
 
-    let rate_rules: Vec<J> =
+    let mut rate_rules: Vec<J> =
         rate_keys.iter().map(|k| J::obj(vec![("target", J::s(k)), ("math", rules_rate[k].clone())])).collect();
+
+    // reaction ids in math and rateOf(), written out
+    rates.rules = rules_rate.clone();
+    rates.concentrations = as_amount;
+    rates.fixed = constants.keys.iter().chain(&discrete.keys).cloned().collect();
+    rates.states = states.iter().map(|s| s.0.clone()).collect();
+    rates.algebraic = determined.iter().cloned().collect();
+    rates.reactions.retain(|id, _| !taken_symbol(id, &constants, &discrete, &states, &rules_assign));
+    let out = |list: &mut Vec<J>, keys: &[&str], at: &str| -> Result<(), Error> {
+        for x in list {
+            for k in keys {
+                if let Some(e) = x.get_mut(k) {
+                    *e = rates.write_out(e, at)?;
+                }
+            }
+        }
+        Ok(())
+    };
+    out(&mut assignments, &["math"], "assignment rule")?;
+    out(&mut initial_assignments, &["math"], "initial assignment")?;
+    out(&mut rate_rules, &["math"], "rate rule")?;
+    out(&mut reactions, &["rate"], "reaction")?;
+    for (_, math) in &mut algebraic {
+        *math = rates.write_out(math, "algebraic rule")?;
+    }
+    for ev in &mut events {
+        for k in ["trigger", "delay", "priority"] {
+            if let Some(e) = ev.get_mut(k) {
+                *e = rates.write_out(e, "event")?;
+            }
+        }
+        if let Some(a) = ev.get_mut("assignments").and_then(|a| a.as_arr_mut()) {
+            out(a, &["math"], "event assignment")?;
+        }
+    }
+    // a compartment without a size that nothing reads (0-dimensional, its species amounts) is not part of the model
+    let used: std::collections::BTreeSet<String> = {
+        let mut used = Default::default();
+        let math = assignments.iter().chain(&initial_assignments).chain(&rate_rules).filter_map(|a| a.get("math"));
+        for e in math.chain(reactions.iter().filter_map(|r| r.get("rate"))).chain(algebraic.iter().map(|a| &a.1)) {
+            crate::expr::symbols(e, &mut used);
+        }
+        for ev in &events {
+            let own = ["trigger", "delay", "priority"].iter().filter_map(|k| ev.get(k));
+            let assigned = ev.get("assignments").and_then(|a| a.as_arr()).into_iter().flatten();
+            for e in own.chain(assigned.filter_map(|a| a.get("math"))) {
+                crate::expr::symbols(e, &mut used);
+            }
+        }
+        used
+    };
+    for c in &compartments {
+        if constants.vals.get(c).is_some_and(|v| v.is_nan()) && !used.contains(c) && !ia_symbols.contains(c.as_str()) {
+            constants.keys.retain(|k| k != c);
+            constants.vals.remove(c);
+        }
+    }
     let mut found: Vec<f64> = vec![];
     for a in assignments.iter().chain(&rate_rules) {
         crate::expr::time_breakpoints(a.get("math").expect("math"), &mut found)?;

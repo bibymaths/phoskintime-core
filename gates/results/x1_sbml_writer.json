@@ -1031,5 +1031,49 @@
     },
     "verdict_reason": "0 fail; 11 Test Suite cases are not run by their tag (decision 35), so the gate is not run as a whole"
   },
-  "owner_decision_38": "2026-12-29: X1 counts as pass when its only not-run cases are Test Suite cases tagged RandomEventExecution (11, listed under not_passed); 0 fail. The status was 'not run' before this decision."
+  "owner_decision_38": "2026-12-29: X1 counts as pass when its only not-run cases are Test Suite cases tagged RandomEventExecution (11, listed under not_passed); 0 fail. The status was 'not run' before this decision.",
+  "rerun_issue5": {
+    "what": "issue #5 reader features, writer compartment for models without constants, comp sources named by their flat form (2026-12-30)",
+    "status": "fail",
+    "E_round_trip": "cargo test -p pkt-sbml --release --test write -- --include-ignored (Test Suite, fixtures, core exports under runs/): 11 of 11 pass",
+    "N_trajectories": {
+      "note": "Test Suite and fixtures; core exports not compared in this rerun",
+      "summary": {
+        "constructed": {
+          "files": 1,
+          "files_with_libsbml_errors": 0,
+          "n": {
+            "no_source": 1
+          }
+        },
+        "fixtures": {
+          "files": 5,
+          "files_with_libsbml_errors": 0,
+          "n": {
+            "pass": 5
+          }
+        },
+        "testsuite": {
+          "files": 1663,
+          "files_with_libsbml_errors": 0,
+          "n": {
+            "pass": 1603,
+            "suite_pass": 41,
+            "not_run": 16,
+            "fail": 2,
+            "suite_fail": 1
+          },
+          "extra_ids_differ_information_only": [
+            "00953",
+            "01588"
+          ]
+        }
+      },
+      "not_passed": {
+        "00983": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)",
+        "01174": "core engine: unsupported: event delays, priorities and delay() with bdf (use a Runge-Kutta method) (events)",
+        "01480": "against the Test Suite results: 3.34 of the limit"
+      }
+    }
+  }
 }
