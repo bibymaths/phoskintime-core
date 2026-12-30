@@ -300,6 +300,10 @@ pub(crate) struct ShiftLu<const W: usize> {
     piv: Vec<[f64; W]>,
     sp: Option<SparseBlock>,
     splu: Vec<Option<faer::sparse::linalg::solvers::Lu<usize, f64>>>,
+    /// a simplicial sparse block's lane factors, with their matrix values and scratch
+    batch: crate::solver::splu::SpLanes<W>,
+    vals: Vec<[f64; W]>,
+    mem: Option<faer::dyn_stack::MemBuffer>,
 }
 
 impl<const W: usize> ShiftLu<W> {
@@ -311,6 +315,9 @@ impl<const W: usize> ShiftLu<W> {
             piv: if dense { vec![[0.0; W]; n] } else { vec![] },
             sp: if dense { None } else { Some(SparseBlock::new(n, entries)?) },
             splu: (0..W).map(|_| None).collect(),
+            batch: Default::default(),
+            vals: vec![],
+            mem: None,
         })
     }
 
@@ -358,6 +365,24 @@ impl<const W: usize> ShiftLu<W> {
             None => unreachable!("factor_sparse on a dense block"),
             Some(sp) => {
                 let nnz = sp.pattern.row_idx().len();
+                if let Some(ss) = &sp.simplicial {
+                    self.vals.clear();
+                    self.vals.resize(nnz, [0.0; W]);
+                    for (i, &d) in sp.diag_slot.iter().enumerate() {
+                        for x in &mut self.vals[d] {
+                            *x += diag[i];
+                        }
+                    }
+                    for (e, &slot) in sp.ent_slot.iter().enumerate() {
+                        let x = &mut self.vals[slot];
+                        for q in 0..W {
+                            x[q] += vals[e][q];
+                        }
+                    }
+                    let mem = self.mem.get_or_insert_with(|| faer::dyn_stack::MemBuffer::new(ss.scratch()));
+                    let bad = self.batch.factor(ss, sp.pattern.as_ref(), &self.vals, [true; W], mem);
+                    return bad.map(|b| !b);
+                }
                 scratch.resize(nnz.max(scratch.len()), 0.0);
                 let mut ok = [true; W];
                 for q in 0..W {
@@ -383,12 +408,21 @@ impl<const W: usize> ShiftLu<W> {
         }
     }
 
-    pub(crate) fn solve(&self, rhs: &mut [[f64; W]], col: &mut Vec<f64>) {
+    pub(crate) fn solve(&mut self, rhs: &mut [[f64; W]], col: &mut Vec<f64>) {
         let n = self.n;
         match &self.sp {
             None => lanes::lu_solve::<W>(n, &self.lu, &self.piv, &mut rhs[..n]),
-            Some(_) => {
+            Some(sp) => {
                 use faer::linalg::solvers::Solve;
+                if let Some(ss) = &sp.simplicial {
+                    for q in (0..W).filter(|&q| !self.batch.has(q)) {
+                        for r in rhs.iter_mut().take(n) {
+                            r[q] = f64::NAN;
+                        }
+                    }
+                    self.batch.solve(ss, &mut rhs[..n]);
+                    return;
+                }
                 col.resize(n.max(col.len()), 0.0);
                 for q in 0..W {
                     let Some(lu) = self.splu[q].as_ref() else {
@@ -427,8 +461,16 @@ impl ShiftLu<1> {
         let n = self.n;
         match &self.sp {
             None => unreachable!("solve_bcast_sparse on a dense block"),
-            Some(_) => {
+            Some(sp) => {
                 use faer::linalg::solvers::Solve;
+                if let Some(ss) = &sp.simplicial {
+                    if !self.batch.solve_bcast::<V>(ss, &mut rhs[..n], col) {
+                        for r in rhs.iter_mut().take(n) {
+                            *r = [f64::NAN; V];
+                        }
+                    }
+                    return;
+                }
                 col.resize(n.max(col.len()), 0.0);
                 for q in 0..V {
                     let Some(lu) = self.splu[0].as_ref() else {

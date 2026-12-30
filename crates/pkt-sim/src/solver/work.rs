@@ -20,8 +20,10 @@ pub(crate) struct Work<const W: usize> {
     pub(crate) lu: Vec<Vec<[f64; W]>>,
     pub(crate) piv: Vec<Vec<[f64; W]>>,
     pub(crate) splu: Vec<Vec<Option<faer::sparse::linalg::solvers::Lu<usize, f64>>>>,
-    /// per block and lane: the factors of a simplicial sparse block ([`super::splu`]); none for the other blocks
-    pub(crate) spf: Vec<Vec<super::splu::SpFact>>,
+    /// per block: the lanes' factors of a simplicial sparse block ([`super::splu`]); unused for the other blocks
+    pub(crate) spf: Vec<super::splu::SpLanes<W>>,
+    /// the lanes' matrix values of a simplicial sparse factorisation
+    pub(crate) lvals: Vec<[f64; W]>,
     /// scratch of a simplicial sparse factorisation
     pub(crate) spmem: faer::dyn_stack::MemBuffer,
     /// the block has factors, made at `g_fact` and used for `age` steps since
@@ -165,8 +167,8 @@ impl Compiled {
                 *l = None;
             }
         }
-        for f in w.spf.iter_mut().flatten() {
-            f.ok = false;
+        for f in &mut w.spf {
+            f.clear();
         }
         w.have.fill(false);
         w.g_fact.fill(0.0);
@@ -209,14 +211,8 @@ impl Compiled {
                 .map(|b| if b.sparse.is_none() { vec![[z; W]; b.states.len()] } else { vec![] })
                 .collect(),
             splu: self.blocks.iter().map(|_| (0..W).map(|_| None).collect()).collect(),
-            spf: self
-                .blocks
-                .iter()
-                .map(|b| match b.sparse.as_ref().and_then(|s| s.simplicial.as_ref()) {
-                    Some(_) => (0..W).map(|_| super::splu::SpFact::default()).collect(),
-                    None => vec![],
-                })
-                .collect(),
+            spf: self.blocks.iter().map(|_| Default::default()).collect(),
+            lvals: vec![],
             spmem: faer::dyn_stack::MemBuffer::new(faer::dyn_stack::StackReq::any_of(
                 &self.blocks.iter().filter_map(|b| b.sparse.as_ref()?.simplicial.as_ref().map(|s| s.scratch())).collect::<Vec<_>>(),
             )),
@@ -408,6 +404,25 @@ impl Compiled {
             Some(sp) => {
                 let nnz = sp.pattern.row_idx().len();
                 let mut bad = [false; W];
+                if let Some(ss) = &sp.simplicial {
+                    w.lvals.clear();
+                    w.lvals.resize(nnz, [0.0; W]);
+                    for (i, &d) in sp.diag_slot.iter().enumerate() {
+                        if !self.algebraic[blk.states[i]] {
+                            w.lvals[d] = [1.0; W];
+                        }
+                    }
+                    for (e, &slot) in sp.ent_slot.iter().enumerate() {
+                        let c = if self.algebraic[blk.states[blk.jent[e].0 as usize]] { 1.0 } else { g };
+                        let jv = w.r[blk.jreg[e] as usize];
+                        let v = &mut w.lvals[slot];
+                        for q in 0..W {
+                            v[q] -= c * jv[q];
+                        }
+                    }
+                    bad = w.spf[bi].factor(ss, sp.pattern.as_ref(), &w.lvals, [true; W], &mut w.spmem);
+                    return if bad.iter().any(|&b| b) { Err(bad) } else { Ok(()) };
+                }
                 for q in 0..W {
                     let vals = &mut w.vals[..nnz];
                     vals.fill(0.0);
@@ -421,10 +436,6 @@ impl Compiled {
                         vals[slot] -= c * w.r[blk.jreg[e] as usize][q];
                     }
                     let mat = faer::sparse::SparseColMatRef::new(sp.pattern.as_ref(), vals);
-                    if let Some(ss) = &sp.simplicial {
-                        bad[q] = !super::splu::factor(ss, &mut w.spf[bi][q], mat, &mut w.spmem);
-                        continue;
-                    }
                     match faer::sparse::linalg::solvers::Lu::try_new_with_symbolic(sp.symbolic.clone(), mat) {
                         Ok(lu) => w.splu[bi][q] = Some(lu),
                         Err(_) => {
@@ -450,16 +461,14 @@ impl Compiled {
             None => lanes::lu_solve::<W>(n, &w.lu[bi], &w.piv[bi], &mut w.rhs[..n]),
             Some(sp) => {
                 use faer::linalg::solvers::Solve;
+                if let Some(ss) = &sp.simplicial {
+                    assert!((0..W).all(|q| w.spf[bi].has(q)), "factored");
+                    w.spf[bi].solve(ss, &mut w.rhs[..n]);
+                    return;
+                }
                 for q in 0..W {
                     for i in 0..n {
                         w.col[i] = w.rhs[i][q];
-                    }
-                    if let Some(ss) = &sp.simplicial {
-                        super::splu::solve(ss, &w.spf[bi][q], &mut w.col[..n], &mut w.col2);
-                        for i in 0..n {
-                            w.rhs[i][q] = w.col[i];
-                        }
-                        continue;
                     }
                     let lu = w.splu[bi][q].as_ref().expect("factored");
                     lu.solve_in_place(faer::MatMut::from_column_major_slice_mut(&mut w.col[..n], n, 1));

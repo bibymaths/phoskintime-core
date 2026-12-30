@@ -24,7 +24,8 @@ mod dae;
 mod delay;
 mod eval;
 mod perlane;
-mod splu;
+pub(crate) mod splu;
+pub use splu::batched_sparse_lu;
 mod run;
 mod sdirk;
 mod stevent;
@@ -229,7 +230,9 @@ pub struct Block {
     pub(crate) post_jvp: Tape,
 }
 
-/// Blocks above this size are factored with faer's sparse LU, one lane at a time; smaller ones with the dense
+/// Blocks above this size are factored with a sparse LU: where faer's analysis picks its simplicial factorisation,
+/// the lane-batched one ([`splu`]: one recorded factorisation replayed across lanes and steps, faer's bits), else
+/// faer's supernodal one lane at a time (steady-state solves always use faer's). Smaller blocks use the dense
 /// lane-wise LU.
 pub const DENSE_MAX: usize = 16;
 
