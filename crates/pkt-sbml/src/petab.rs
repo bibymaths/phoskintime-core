@@ -824,7 +824,7 @@ pub fn from_petab(petab_dir: &str) -> Result<J, Error> {
     let obs_file = d.join(&one["observable_files"]);
     let meas_file = d.join(&one["measurement_files"]);
     let obs_rows = tsv(&obs_file)?;
-    let meas_rows = tsv(&meas_file)?;
+    let mut meas_rows = tsv(&meas_file)?;
     let mut obs_ids: HashSet<String> = HashSet::new();
     for r in &obs_rows {
         obs_ids.insert(need(r, "observableId", "observables")?.to_string());
@@ -860,6 +860,16 @@ pub fn from_petab(petab_dir: &str) -> Result<J, Error> {
         ]));
     }
     let param_ids: HashSet<String> = params.iter().filter_map(|p| p.get("id").and_then(|i| i.as_str()).map(String::from)).collect();
+    // placeholders whose values one observable cannot hold (per measurement): one observable per set of values
+    observables.retain(|o| {
+        let id = o.get("id").and_then(|v| v.as_str());
+        let holds = syms(o.get("math").expect("math")).union(&syms(o.get("noise").expect("noise"))).any(|s| placeholder(s).is_some());
+        // an observable with placeholders that nothing measures has no values for them and no term in the objective
+        !holds || meas_rows.iter().any(|r| get(r, "observableId") == id)
+    });
+    for id in v2::split_observables(&mut observables, &mut meas_rows, &obs_ids, &model_ids, &param_ids).into_iter().flatten() {
+        obs_ids.insert(id);
+    }
     placeholders(&mut observables, &meas_rows, &mut cond_values, &mut model, &param_ids)?;
     model.set("observables", J::Arr(observables));
     validate(&model)?;

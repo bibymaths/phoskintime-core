@@ -122,14 +122,10 @@ def test_one_number_in_every_row_goes_into_the_formula(tmp_path):
 
 
 @pytest.mark.parametrize("change, feature", [
-    # values that differ within one condition
-    (lambda rows: rows[0].update(noiseParameters="0.9"), "differ between measurements of one condition"),
     # too many values for the placeholders
     (lambda rows: rows[0].update(observableParameters="2;3"), "observableParameters for 1 placeholders"),
     # a value that is neither a number nor a parameter
     (lambda rows: rows[2].update(noiseParameters="nope"), "neither a number nor a parameter"),
-    # parameters that differ between rows
-    (lambda rows: rows[2].update(noiseParameters="k"), "name parameters"),
     # a value that is not finite
     (lambda rows: rows[0].update(noiseParameters="inf"), "not finite"),
 ])
@@ -138,6 +134,26 @@ def test_refused_by_name(tmp_path, change, feature):
     change(rows)
     with pytest.raises(Unsupported, match=feature):
         from_petab(write(tmp_path / "p", rows))
+
+
+@pytest.mark.parametrize("change", [
+    # values that differ within one condition
+    lambda rows: rows[0].update(noiseParameters="0.9"),
+    # parameters that differ between rows
+    lambda rows: rows[2].update(noiseParameters="k"),
+])
+def test_values_one_observable_cannot_hold_split_it(tmp_path, change):
+    rows = measurements()
+    change(rows)
+    doc = from_petab(write(tmp_path / "p", rows))
+    obs = {o["id"]: o for o in doc["model"]["observables"]}
+    assert "oa" not in obs and {"oa__1", "oa__2"} <= set(obs)
+    # every measurement names an observable of the model, whose noise is that of its row
+    assert [m["observable"] in obs for m in doc["measurements"]] == [True] * len(rows)
+    for row, m in zip(rows, doc["measurements"]):
+        if row["observableId"] == "oa":
+            noise = obs[m["observable"]]["noise"]
+            assert noise == (row["noiseParameters"] if row["noiseParameters"] == "k" else float(row["noiseParameters"]))
 
 
 def test_placeholder_of_another_observable_is_refused(tmp_path):

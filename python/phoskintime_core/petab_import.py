@@ -175,6 +175,73 @@ def _settle_unchanged(model: dict, named: set[str]) -> None:
         model["constants"] += moved
 
 
+def _values(r: dict) -> list[tuple[Any, bool]]:
+    """The placeholder values a measurement gives, position by position (the two lists kept apart): the value
+    (numbers by their bits) and whether it names a parameter."""
+    out: list[tuple[Any, bool]] = []
+    for col in PLACEHOLDER_COLUMN.values():
+        cell = r.get(col)
+        for tok in [] if _empty(cell) else [t.strip() for t in str(cell).split(";")]:
+            try:
+                out.append((float(tok).hex(), False))
+            except ValueError:
+                out.append((tok, True))
+        out.append((";", False))
+    return out
+
+
+def _needs_split(rows: list[dict]) -> bool:
+    """A placeholder whose value varies and names a parameter, or varies within one condition."""
+    every = [_values(r) for r in rows]
+    if any(len(v) != len(every[0]) for v in every):
+        return False  # a wrong number of values: _placeholders says so
+    for k in range(len(every[0])):
+        of_condition: dict = {}
+        varies = any(v[k] != every[0][k] for v in every)
+        names = any(v[k][1] for v in every)
+        within = any(of_condition.setdefault(r.get("simulationConditionId"), v[k][0]) != v[k][0]
+                     for r, v in zip(rows, every))
+        if varies and (names or within):
+            return True
+    return False
+
+
+def _split_observables(observables: list[dict], meas_rows: list[dict], obs_ids: set[str], model_ids: set[str],
+                       param_ids: set[str]) -> list[dict]:
+    """An observable whose measurements give placeholders values that one observable cannot hold becomes one
+    observable per distinct set of values, ``{id}__1``, ``{id}__2``, ... (the same formula, noise and data, so the
+    same objective); ``meas_rows`` and ``obs_ids`` take the new ids."""
+    out = []
+    for o in observables:
+        oid = o["id"]
+        of = [r for r in meas_rows if r["observableId"] == oid]
+        if not of or not _needs_split(of):
+            out.append(o)
+            continue
+        sets: list[tuple[list, str]] = []
+        n = 0
+        for r in of:
+            v = _values(r)
+            new_id = next((i for w, i in sets if w == v), None)
+            if new_id is None:
+                while True:
+                    n += 1
+                    new_id = f"{oid}__{n}"
+                    if new_id not in obs_ids | model_ids | param_ids:
+                        break
+                env = {}
+                for sym in symbols(o["math"]) | symbols(o["noise"]):
+                    mt = PLACEHOLDER.fullmatch(sym)
+                    if mt:
+                        env[sym] = f"{mt.group(1)}Parameter{mt.group(2)}_{new_id}"
+                out.append({**o, "id": new_id, "math": _substitute(o["math"], env),
+                            "noise": _substitute(o["noise"], env)})
+                sets.append((v, new_id))
+            r["observableId"] = new_id
+        obs_ids.update(i for _, i in sets)
+    return out
+
+
 def from_petab(petab_dir: str | Path) -> dict:
     """The core problem of a PEtab v1 directory (``problem.yaml`` with one problem, one condition)."""
     import yaml  # noqa: PLC0415
@@ -310,6 +377,11 @@ def from_petab(petab_dir: str | Path) -> dict:
         # noise that varies with θ (estimated parameters, states) is the core's: its scale rows
         # (crates/pkt-problem/src/problem.rs)
         observables.append({"id": oid, "math": math_, "transformation": tr, "noise": noise, "distribution": dist})
+    # an observable with placeholders that nothing measures has no values for them and no term in the objective
+    observables = [o for o in observables
+                   if not any(PLACEHOLDER.fullmatch(s) for s in symbols(o["math"]) | symbols(o["noise"]))
+                   or any(r["observableId"] == o["id"] for r in meas_rows)]
+    observables = _split_observables(observables, meas_rows, obs_ids, model_ids, {p["id"] for p in params})
     _placeholders(observables, meas_rows, cond_values, model, {p["id"] for p in params})
     model["observables"] = observables
     validate(model)

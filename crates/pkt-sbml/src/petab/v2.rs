@@ -235,7 +235,7 @@ fn needs_split(rows: &[&Row]) -> bool {
 /// An observable whose measurements give placeholders values that one observable cannot hold becomes one
 /// observable per distinct set of values, `{id}__1`, `{id}__2`, ... (the same formula, noise and data, so the same
 /// objective). Returns, per measurement, its new observable id where it has one.
-fn split_observables(
+pub(super) fn split_observables(
     observables: &mut Vec<J>,
     slots: &mut [Row],
     obs_ids: &HashSet<String>,

@@ -87,3 +87,17 @@ fn an_apply_around_a_lone_apply_is_the_inner_one() {
     let got = nll(&d);
     assert!((got - expected((-3.0f64).exp())).abs() < 1e-7, "{got}");
 }
+
+#[test]
+fn per_measurement_parameters_split_the_observable() {
+    // two replicates of one condition with their own scale and noise parameter; A(1) = exp(-3)
+    let d = problem("perrow", RATE, "conditionId\nc0\n", "parameterId|parameterScale|lowerBound|upperBound|nominalValue|estimate\nk|lin|0.01|10|3|1\ns1|lin|0.1|10|2|1\ns2|lin|0.1|10|4|1\n");
+    let t = |s: &str| s.replace('|', "\t");
+    std::fs::write(d.join("observables.tsv"), t("observableId|observableFormula|noiseFormula\no|observableParameter1_o * A|noiseParameter1_o\n")).unwrap();
+    std::fs::write(d.join("measurements.tsv"), t("observableId|simulationConditionId|time|measurement|observableParameters|noiseParameters\no|c0|1|0|s1|1\no|c0|1|0|s2|0.5\n")).unwrap();
+    let a = (-3.0f64).exp();
+    let term = |m: f64, s: f64| 0.5 * (m / s) * (m / s) + (s * (2.0 * std::f64::consts::PI).sqrt()).ln();
+    let want = term(2.0 * a, 1.0) + term(4.0 * a, 0.5);
+    let got = nll(&d);
+    assert!((got - want).abs() < 1e-7, "{got} {want}");
+}
