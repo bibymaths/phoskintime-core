@@ -176,3 +176,16 @@ code). `lanes = 0` (the default, `pkt_fit::density::AUTO_LANES`) takes batches o
 one and runs the rest one by one. In the zeus S gate (`gates/results/b7_zeus.json`, 8 threads, same chains bit for
 bit) the batched density took 121 s against 285 s per point on k1s10 and 145 s against 448 s on tgfb_net_small_tf
 (one run each, shared machine).
+
+## Differential evolution in lanes
+
+`de_lanes` simulates a generation's members together (`Problem::evaluate_lanes`, per-lane step control); the bits are
+those of one at a time (`crates/pkt-fit/tests/de.rs`). One run, one thread pinned to one CPU, erekose (96 threads,
+shared, 1-minute load average 7-93 during the runs), median of 3, lanes interleaved:
+
+| problem | evaluations | 1 lane | 4 lanes | 8 lanes |
+|---|---|---|---|---|
+| cascade24 (24 parameters, full run) | 120272 | 70.1 s | 97.9 s | 70.4 s |
+| cascade102 (102 parameters, 20 generations, no polish) | 10710 | 24.7 s | 39.3 s | 36.6 s |
+
+No width saved the 2 % the perf rule asks, so the default stays one member at a time.

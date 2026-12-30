@@ -56,6 +56,7 @@ pub struct FitArgs {
     pub de_max_generations: Option<u64>,
     /// `de` only: polish the best member with ptrf (true)
     pub de_polish: Option<bool>,
+    pub de_lanes: Option<usize>,
     /// the simulations of every evaluation
     pub sim: SimArgs,
 }
@@ -104,7 +105,8 @@ impl FitArgs {
         }
         let de_given = self.de_seed.is_some() || self.de_run.is_some() || self.de_popsize.is_some() || self.de_cr.is_some()
             || self.de_dither.is_some() || self.de_tol.is_some() || self.de_atol.is_some() || self.de_max_generations.is_some()
-            || self.de_polish.is_some();
+            || self.de_polish.is_some()
+            || self.de_lanes.is_some();
         if de_given && o.optimizer != Optimizer::De {
             return Err(CoreError::Input("the de_ settings need optimizer de".into()));
         }
@@ -117,6 +119,7 @@ impl FitArgs {
         d.atol = self.de_atol.unwrap_or(d.atol);
         d.max_generations = self.de_max_generations.unwrap_or(d.max_generations);
         d.polish = self.de_polish.unwrap_or(d.polish);
+            d.lanes = self.de_lanes.unwrap_or(d.lanes);
         if let Some(v) = &self.de_dither {
             let &[a, b] = v.as_slice() else {
                 return Err(CoreError::Input(format!("de_dither must be [min, max], got {} values", v.len())));
@@ -223,6 +226,7 @@ impl FitArgs {
             de_atol: a.opt_f64("de_atol")?,
             de_max_generations: a.opt_u64("de_max_generations")?,
             de_polish: a.opt_bool("de_polish")?,
+            de_lanes: a.opt_usize("de_lanes")?,
             // `profile` has no loss arguments: absent, so None
             loss: a.opt_str("loss")?,
             loss_scale: a.opt_f64("loss_scale")?,
@@ -276,6 +280,7 @@ pub(crate) fn options_dict(o: &FitOptions) -> Value {
         d.set("de_atol", Value::float(o.de.atol));
         d.set("de_max_generations", Value::UInt(o.de.max_generations));
         d.set("de_polish", Value::Bool(o.de.polish));
+        d.set("de_lanes", Value::uint(o.de.lanes));
     }
     d.set("loss", Value::str(o.loss.map_or("linear", LossKind::name)));
     d.set("loss_scale", Value::float(o.f_scale));

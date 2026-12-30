@@ -46,6 +46,8 @@
 use pkt_problem::problem::Problem;
 use pkt_sim::solver::SimOptions;
 use crate::de::{population_converged, DeOptions};
+use basin::core::parallel::CostBatch;
+use pkt_sim::solver::StepControl;
 use basin::{
     ApplicationStop, BoundedLevenbergMarquardt, BoxBounds, Constrained, ConstraintDescription, ConstraintSet, Constraints,
     CostFunction, De, DeCrossover, DeMutation, DenseMatrix, EvaluationKind, Executor, Gradient, Jacobian, Lbfgsb,
@@ -798,6 +800,55 @@ struct DeCost<'a> {
     lower: Vec<f64>,
     upper: Vec<f64>,
     evals: &'a std::cell::Cell<u64>,
+    lanes: usize,
+}
+
+impl DeCost<'_> {
+    /// The cost at one member.
+    fn one(&self, x: &[f64]) -> f64 {
+        match self.fit.p.evaluate(&self.fit.full(x), self.fit.o) {
+            Ok(e) if e.cost().is_finite() => e.cost(),
+            Ok(_) => f64::INFINITY,
+            Err(_) => {
+                self.fit.failed.set(self.fit.failed.get() + 1);
+                f64::INFINITY
+            }
+        }
+    }
+
+    /// The costs of `W` members in one batch of independent lanes: the bits of [`DeCost::one`] of each. A lane
+    /// without a result (and every lane of a batch without one) is run alone, which counts its failure.
+    fn batch<const W: usize>(&self, xs: &[Vec<f64>], out: &mut Vec<f64>) {
+        let full: [_; W] = std::array::from_fn(|q| self.fit.full(&xs[q]));
+        let cols: Vec<[f64; W]> = (0..self.fit.p.n_x()).map(|k| std::array::from_fn(|q| full[q][k])).collect();
+        let o = SimOptions { step_control: StepControl::PerLane, ..self.fit.o.clone() };
+        let evs = self.fit.p.evaluate_lanes::<W>(&cols, &o).unwrap_or_default();
+        for (q, x) in xs.iter().enumerate() {
+            out.push(match evs.get(q).and_then(Option::as_ref) {
+                Some(e) if e.cost().is_finite() => e.cost(),
+                Some(_) => f64::INFINITY,
+                None => self.one(x),
+            });
+        }
+    }
+
+    /// The costs of the members of a population: full batches of lanes, the rest one by one (a padded batch costs
+    /// about as much as a full one).
+    fn costs(&self, xs: &[Vec<f64>]) -> Vec<f64> {
+        self.evals.set(self.evals.get() + xs.len() as u64);
+        let mut out = Vec::with_capacity(xs.len());
+        let mut chunks = xs.chunks_exact(self.lanes);
+        for c in &mut chunks {
+            match self.lanes {
+                2 => self.batch::<2>(c, &mut out),
+                4 => self.batch::<4>(c, &mut out),
+                8 => self.batch::<8>(c, &mut out),
+                _ => out.push(self.one(&c[0])),
+            }
+        }
+        out.extend(chunks.remainder().iter().map(|x| self.one(x)));
+        out
+    }
 }
 
 impl CostFunction for DeCost<'_> {
@@ -806,15 +857,24 @@ impl CostFunction for DeCost<'_> {
     type Error = Infallible;
     fn cost(&self, x: &Vec<f64>) -> Result<f64, Infallible> {
         self.evals.set(self.evals.get() + 1);
-        Ok(match self.fit.p.evaluate(&self.fit.full(x), self.fit.o) {
-            Ok(e) if e.cost().is_finite() => e.cost(),
-            Ok(_) => f64::INFINITY,
-            Err(_) => {
-                self.fit.failed.set(self.fit.failed.get() + 1);
-                f64::INFINITY
-            }
-        })
+        Ok(self.one(x))
     }
+}
+
+/// basin's evaluation of a generation's members together ([`DeCost::costs`]).
+struct Batched;
+
+impl<'a> CostBatch<DeCost<'a>> for Batched {
+    fn evaluate(problem: &mut basin::Problem<DeCost<'a>>, params: &[Vec<f64>]) -> Result<Vec<f64>, Infallible> {
+        Ok(problem.inner().costs(params))
+    }
+}
+
+/// basin's `De` with [`Batched`] evaluation. basin builds another evaluation than its own two only by
+/// deserialization; the solver's state before its first generation is the seed and integer defaults, which come
+/// through unchanged.
+fn batched_de(seed: u64) -> De<f64, Batched> {
+    serde_json::to_value(De::<f64>::new(seed)).and_then(serde_json::from_value).expect("basin's De round-trips")
 }
 
 impl Constraints for DeCost<'_> {
@@ -850,13 +910,14 @@ fn fit_de(
     }
     let (seed, population) = o.de.draw(lo, hi);
     let evals = std::cell::Cell::new(0u64);
-    let solver = De::<f64>::new(seed)
+    let solver = batched_de(seed)
         .with_mutation(DeMutation::Best1)
         .with_crossover(DeCrossover::Binomial)
         .with_dither(o.de.dither.0, o.de.dither.1)
         .with_cr(o.de.cr)
         .with_pop_size(population.len());
-    let problem = DeCost { fit, lower: lo.to_vec(), upper: hi.to_vec(), evals: &evals };
+    let problem = DeCost { fit, lower: lo.to_vec(), upper: hi.to_vec(), evals: &evals,
+        lanes: o.de.lanes };
     let (tol, atol) = (o.de.tol, o.de.atol);
     let mut boundary = 0u64;
     let res = Executor::new(problem, solver, PopulationProgress::from_population(population))
@@ -886,7 +947,8 @@ fn fit_de(
     let mut z = member.clone();
     let (mut nfev, mut njev) = (evals.get(), 0);
     let left = o.max_seconds.map(|s| (s - t.elapsed().as_secs_f64()).max(0.0));
-    if o.de.polish && best.is_finite() {
+    // a run out of time is not polished, as sbmlsim's
+    if o.de.polish && best.is_finite() && status != "max_time" {
         let po = FitOptions { max_seconds: left, loss: None, ..o.clone() };
         let polish = fit_ptrf(p, x0_full, member, lo, hi, hold, &po, None, max_nfev, failed, PtrfFit(Fit {
             p, o: &o.sim, failed, hold: hold.clone(), last: Default::default(),

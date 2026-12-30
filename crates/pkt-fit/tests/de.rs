@@ -70,7 +70,42 @@ fn de_holds_parameters_and_stops_at_its_caps() {
     o.max_seconds = Some(0.0);
     let late = fit_start(&p, &[0.0, 0.0], &o);
     assert_eq!((late.status, late.converged), ("max_time", false), "{}", late.termination);
+    // no polish out of time: the first population only
+    o.de.polish = true;
+    let late = fit_start(&p, &[0.0, 0.0], &o);
+    assert_eq!((late.residual_evals, late.jacobian_evals), (10, 0), "{}", late.termination);
 
     o.de.cr = 2.0;
+    assert_eq!(fit_start(&p, &[0.0, 0.0], &o).status, "failed");
+}
+
+/// A generation's members simulated together in lanes give the bits of one at a time: the fit's point, cost, counts
+/// and termination, with failed simulations among the members too.
+#[test]
+fn de_lanes_change_no_bit() {
+    let p = problem();
+    let mut o = FitOptions { optimizer: Optimizer::De, ..FitOptions::default() };
+    o.de.seed = 3;
+    o.de.popsize = 13; // 26 members: three batches of 8 and two alone
+    let key = |r: &pkt_fit::fit::StartResult| {
+        (r.x.iter().map(|v| v.to_bits()).collect::<Vec<_>>(), r.cost.to_bits(), r.residual_evals, r.jacobian_evals,
+         r.failed_simulations, r.iterations, r.termination.clone())
+    };
+    let starts = vec![vec![0.0, 0.0]; 3];
+    // the default, then a step cap which the fast members pass
+    for max_steps in [o.sim.max_steps, 60] {
+        o.sim.max_steps = max_steps;
+        o.de.lanes = 1;
+        let alone: Vec<_> = fit_starts(&p, &starts, &o, 1).iter().map(key).collect();
+        assert_eq!(max_steps == 60, alone.iter().any(|k| k.4 > 0), "failed simulations at {max_steps} steps");
+        for lanes in [2, 4, 8] {
+            o.de.lanes = lanes;
+            for threads in [1, 3] {
+                let got: Vec<_> = fit_starts(&p, &starts, &o, threads).iter().map(key).collect();
+                assert_eq!(alone, got, "lanes {lanes}, {threads} threads, {max_steps} steps");
+            }
+        }
+    }
+    o.de.lanes = 3;
     assert_eq!(fit_start(&p, &[0.0, 0.0], &o).status, "failed");
 }
