@@ -192,7 +192,26 @@ pub(crate) fn free_of(e: &Expr, banned: &HashSet<&str>) -> bool {
     reads(e).iter().all(|s| s != "time" && !banned.contains(s.as_str()))
 }
 
+/// Whether a reaction rate or a rule has `floor`, `ceil` or `piecewise`, so the right-hand side can jump in the state.
+fn rate_jumps(m: &Model) -> bool {
+    fn jumps(e: &Expr) -> bool {
+        match e {
+            Expr::Op(op, args) => matches!(op, Op::Floor | Op::Ceil | Op::Piecewise) || args.iter().any(jumps),
+            _ => false,
+        }
+    }
+    m.reactions.iter().map(|r| &r.rate).chain(m.assignments.iter().chain(&m.rate_rules).chain(&m.algebraic_rules).map(|a| &a.math)).any(jumps)
+}
+
 impl Compiled {
+    /// The smallest step at `t` of the Runge-Kutta methods (below it a failing step ends the run). A rate that jumps
+    /// in the state is only passed by a step so short that the jump's size is within the tolerances, so such a model
+    /// steps down to the resolution of the time; a smooth one stops earlier, where it has blown up.
+    pub(crate) fn hmin(&self, t: f64) -> f64 {
+        let floor = if self.rate_jumps { 16.0 * f64::EPSILON } else { 1e-13 };
+        floor * t.abs().max(1.0)
+    }
+
     /// Compile a model: registers, blocks and the tapes of rates, Jacobians, events and derivatives. Sets faer's
     /// global parallelism to sequential.
     ///
@@ -1260,6 +1279,7 @@ impl Compiled {
             events,
             event_adj,
             breakpoints,
+            rate_jumps: rate_jumps(model),
             algebraic,
             steady: model.steady_state.clone(),
             adj_of,

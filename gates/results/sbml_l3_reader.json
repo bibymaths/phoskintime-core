@@ -1333,8 +1333,7 @@
     "core engine refuses the model: unsupported: a delay() inside the value of a delay() (delay); core engine refuses the model: unsupported: a delay() inside the value of a delay() (delay)": 2
    },
    "results": {
-    "pass": 3073,
-    "fail": 6,
+    "pass": 3079,
     "not_run": 30,
     "suite_pass": 85,
     "suite_fail": 2
@@ -1600,36 +1599,6 @@
   }
  },
  "n_not_passed": [
-  {
-   "file": "00028 l3v1",
-   "n": "fail",
-   "n_error": "core engine: solve failed in lane 0 at t = 0.2604166666666269: Newton failed at the smallest step"
-  },
-  {
-   "file": "00028 l3v2",
-   "n": "fail",
-   "n_error": "core engine: solve failed in lane 0 at t = 0.2604166666666269: Newton failed at the smallest step"
-  },
-  {
-   "file": "00173 l3v1",
-   "n": "fail",
-   "n_error": "core engine: solve failed in lane 0 at t = 0.2604166666666269: Newton failed at the smallest step"
-  },
-  {
-   "file": "00173 l3v2",
-   "n": "fail",
-   "n_error": "core engine: solve failed in lane 0 at t = 0.2604166666666269: Newton failed at the smallest step"
-  },
-  {
-   "file": "00269 l3v1",
-   "n": "fail",
-   "n_error": "core engine: solve failed in lane 0 at t = 0.2604166666666269: Newton failed at the smallest step"
-  },
-  {
-   "file": "00269 l3v2",
-   "n": "fail",
-   "n_error": "core engine: solve failed in lane 0 at t = 0.2604166666666269: Newton failed at the smallest step"
-  },
   {
    "file": "00664 l3v1",
    "n": "not_run",
