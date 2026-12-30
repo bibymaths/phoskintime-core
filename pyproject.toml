@@ -16,7 +16,7 @@ build-backend = "scikit_build_core.build"
 
 [project]
 name = "phoskintime-core"
-description = "Block solver and optimizer for PhosKinTime models: Python bindings and exporter"
+description = "SBML and PEtab simulation, sensitivities and parameter fitting in Rust: SIMD-batched solvers, adjoints, Python and browser bindings — the numerical engine of PhosKinTime."
 requires-python = ">=3.12"
 license = "BSD-3-Clause"
 license-files = ["LICENSE"]

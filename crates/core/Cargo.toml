@@ -1,6 +1,6 @@
 [package]
 name = "phoskintime-core"
-description = "Block solver and optimizer for PhosKinTime models"
+description = "SBML and PEtab simulation, sensitivities and parameter fitting in Rust: SIMD-batched solvers, adjoints, Python and browser bindings — the numerical engine of PhosKinTime."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
