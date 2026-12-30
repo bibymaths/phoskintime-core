@@ -23,26 +23,26 @@ This pass is incomplete. Section 4 lists what was searched without finding a gap
 Order: first what explains or could fix a measured weakness, then what removes a named refusal or documented limit,
 then the rest. Effort: S = within an existing module, M = a new module on existing machinery, L = new machinery.
 
-| # | Gap | Bears on | Effort | Licence |
-|---|---|---|---|---|
-| G-01 | Global error is neither controlled nor reported; local tolerances are not calibrated to it | W1, W2 (4 fails) | S-M | methods only |
-| G-02 | No Rosenbrock-Wanner integrator (Rodas4P/5P class) for the small stiff blocks | W1, W6 | M-L | coefficients from papers |
-| G-03 | ESDIRK set stops at the 2001 pairs; no dense output, later pairs or predictors from the reviews | W1 | S-M | coefficients from papers |
-| G-04 | Independent step control is an option with exclusions, not the fast default | W3 | M | methods only |
-| G-05 | Trust-region least squares has no second-order step correction (geodesic acceleration) | W4 | M | methods only |
-| G-06 | Globalisation is multistart or differential evolution; no hybrid scatter search | W4 | M | reference code unchecked |
-| G-07 | No hierarchical (inner analytic) solve for scaling, offset and noise parameters | fits, W4 | M | methods only |
-| G-08 | Large models: fit path is forward-Jacobian least squares; no adjoint-gradient fit path | W2 (Froehlich) | M-L | KLU is LGPL (prior art only) |
-| G-09 | Pre-equilibration: comparators' steady-state practice not yet compared case by case | W2 (Isensee) | S (diagnosis) | n/a |
-| G-10 | No second-order sensitivities (Hessian-vector products, second-order adjoints) | Laplace, profiles | M-L | methods only |
-| G-11 | Adjoints refuse timed changes (and delays) | refusal | S-M | methods only |
-| G-12 | State events: two switches between samples are missed | documented limit | M | methods only |
-| G-13 | Jacobian/factor reuse and Newton limits differ from CVODE's published heuristics | W6 | S | BSD-3 (unchecked) |
-| G-14 | Checkpointing is all / every K / bisection; no optimal online or multistage schedule | adjoint memory | S-M | methods only |
-| G-15 | No positivity- or conservation-preserving integration | robustness | M | methods only |
-| G-16 | No within-method parallel extrapolation for a single stiff solve | W6 (single runs) | M | MIT (unchecked) |
-| G-17 | Steady states: one per start; no all-solutions method for polynomial systems | multistability | L | MIT (unchecked) |
-| G-18 | No GPU ensemble path, no mixed precision | scale | L | see entry |
+| # | Gap | Bears on | Effort | Licence | Measured on the core |
+|---|---|---|---|---|---|
+| G-01 | Global error is neither controlled nor reported; local tolerances are not calibrated to it | W1, W2 (4 fails) | S-M | methods only | partial (2026-12-30): KenCarp5 at k = 0.003 (rtol 3e-11, atol 3e-13) passes G1 on sequential and combinatorial (0/101 each, worst 0.44 / 0.37 of the bound, the rule as written); 3.1x / 3.3x fewer steps and 1.8x / 1.9x less wall time than SDIRK4 at the defaults (one run each, one pinned CPU, loaded host); other 23 mechanisms not run (`runs/g01_calib/sweep/`) |
+| G-02 | No Rosenbrock-Wanner integrator (Rodas4P/5P class) for the small stiff blocks | W1, W6 | M-L | coefficients from papers | not measured |
+| G-03 | ESDIRK set stops at the 2001 pairs; no dense output, later pairs or predictors from the reviews | W1 | S-M | coefficients from papers | not measured |
+| G-04 | Independent step control is an option with exclusions, not the fast default | W3 | M | methods only | not measured |
+| G-05 | Trust-region least squares has no second-order step correction (geodesic acceleration) | W4 | M | methods only | not measured |
+| G-06 | Globalisation is multistart or differential evolution; no hybrid scatter search | W4 | M | reference code unchecked | not measured |
+| G-07 | No hierarchical (inner analytic) solve for scaling, offset and noise parameters | fits, W4 | M | methods only | not measured |
+| G-08 | Large models: fit path is forward-Jacobian least squares; no adjoint-gradient fit path | W2 (Froehlich) | M-L | KLU is LGPL (prior art only) | not measured |
+| G-09 | Pre-equilibration: comparators' steady-state practice not yet compared case by case | W2 (Isensee) | S (diagnosis) | n/a | not measured |
+| G-10 | No second-order sensitivities (Hessian-vector products, second-order adjoints) | Laplace, profiles | M-L | methods only | not measured |
+| G-11 | Adjoints refuse timed changes (and delays) | refusal | S-M | methods only | not measured |
+| G-12 | State events: two switches between samples are missed | documented limit | M | methods only | not measured |
+| G-13 | Jacobian/factor reuse and Newton limits differ from CVODE's published heuristics | W6 | S | BSD-3 (unchecked) | not measured |
+| G-14 | Checkpointing is all / every K / bisection; no optimal online or multistage schedule | adjoint memory | S-M | methods only | not measured |
+| G-15 | No positivity- or conservation-preserving integration | robustness | M | methods only | not measured |
+| G-16 | No within-method parallel extrapolation for a single stiff solve | W6 (single runs) | M | MIT (unchecked) | not measured |
+| G-17 | Steady states: one per start; no all-solutions method for polynomial systems | multistability | L | MIT (unchecked) | not measured |
+| G-18 | No GPU ensemble path, no mixed precision | scale | L | see entry | not measured |
 
 ## 2. Entries
 
@@ -372,7 +372,7 @@ Not searched in this session:
 - **Licences read:** [S19] MIT, [S22] BSD-3-Clause, [S53] Apache-2.0, KLU LGPL-2.1+ [S52]. **Not read:** SUNDIALS,
   AMICI, pyPESTO, the Julia packages, diffrax, CasADi, Ceres, COPASI, Data2Dynamics, PETSc, and the scatter-search
   reference implementations. Check each before any code is read for porting.
-- **Tableau provenance.** Whether diffrax's `KenCarp5` is the 2001 pair of [S9] or a pair from [S10].
+- **Tableau provenance.** Whether diffrax's `KenCarp5` is the 2001 pair of [S9] or a pair from [S10]. Still open (step 5 of the owner's queue of 2026-12-30).
 - **Papers read only as abstract, summary or search excerpt:** [S10], [S11]-[S14], [S16]-[S18], [S23]-[S28],
   [S31]-[S35], [S37]-[S40], [S42]-[S46], [S48]-[S51], [S54]-[S56], [S60]. [S22] was read up to its methods only.
 - **[S29].** The speed-up factor: the abstract page was not fetched (fetch-service limit, tried twice).

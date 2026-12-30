@@ -1,5 +1,53 @@
 # PROGRESS
 
+## HANDOFF for pickup Saturday 2027-01-02, 20:30 IST (15:00 UTC); written 2026-12-30 ~22:30 CET
+
+Owner rules in force: no subagents until further notice; questions via AskUserQuestion; ask before any change to a
+solver default, an acceptance rule or a gate; push only when asked.
+
+**Release 0.1.0 (decision 52): what is left**
+1. **Release run**: `release-check` was pushed at ec18bff. Run 52830658976: sdist, Linux x86-64/aarch64 and
+   macOS arm64 build and pass every test. Windows: 1 test failed (progress eta null; fixed in b5ad4c5,
+   `perf_counter`). macOS x86-64: result not read, because the GitHub API rate limit was hit at 20:52 UTC. Next:
+   push develop to `release-check` and read the new run (`gh run list -R bibymaths/phoskintime-core --branch
+   release-check`). Don't poll in tight loops.
+2. **Final gate rerun**: the agent `gates-final-0.1.0` was running in `.claude/worktrees/agent-a1743e45b6e9d871a`,
+   on develop 1ea5fca. Its results go to that worktree's GATES.md / gates/results and its runs/final/. Two fails
+   are already known:
+   - G1 default start (KenCarp5 default; now reverted, decision 54). Rerun G1 on SDIRK4 at b5ad4c5 or later.
+   - R1 (negative Section level; fixed in 9c0774d). Rerun R1.
+   Merge the agent's branch when it reports. Do not remove the worktree before then.
+3. **Review**: harness /code-review at high. It starts reviewer agents; ask the owner first (no-subagent rule).
+4. Then the owner's go-ahead: publish via `release.yml` (manual start, `publish`), tag.
+
+**Owner's queue of 2026-12-30 (SOLVER_GAPS follow-ups), in order, stop and report after each**
+1. **G-01 option 1** (KenCarp5 tolerance calibration): *partial*.
+   - The draws are those of `runs/g1_12_def/` (the same draws, models and SBML as the final rerun; checked).
+   - Harness `runs/g01_calib/calib.py` (refs / score; the G1 rule as written, floor = max(ref atol, core atol)).
+   - References: `runs/g01_calib/refs/*.npz` for 24 of 25 mechanisms. methylation_chain was still running in tmux
+     `g01refs`, which writes `refs/ALL_DONE` when it ends.
+   - Binary `/tmp/pkt-calib/release/pktcore-run` (release+jit, develop 8e5ae81).
+   - Sweep (`runs/g01_calib/sweep/sweep.log`): k = 0.003 (rtol 3e-11, atol 3e-13) passes sequential and
+     combinatorial (worst 0.44 / 0.37); k = 0.01 leaves 1 fail (1.10). Against SDIRK4 at the defaults: 3.1x / 3.3x
+     fewer steps, wall 2.74 s vs 4.88 s and 9.39 s vs 17.48 s (one run each, CPU 90, loaded host).
+   - To do:
+     - score k = 0.003 (and 0.01) on all 25 mechanisms (`calib.py score runs/g1_12_def/<m> runs/g01_calib/refs/<m>.npz
+       <bin> '{"method":"kencarp5","rtol":3e-11,"atol":3e-13}' <out>`);
+     - time with repeats (median of 3) on a quiet pinned CPU against SDIRK4 at the defaults;
+     - report. No default change without the owner.
+2. **W4**: G3 combinatorial with ~200 starts for core and reference; a confidence interval on the convergence rates
+   (is 6/20 vs 7/20 real?).
+3. **G-09 Isensee**: which steady-state acceptance condition rejects it (derivative norm, positivity, eigenvalues),
+   with values; what AMICI/PEtab do. Diagnosis only.
+4. **G-08 Froehlich**: a bounded perf/callgrind profile; shares of RHS/tapes, Jacobian/sensitivities, linear
+   algebra, trust region. Build nothing.
+5. **G-03**: which Kennedy-Carpenter pair diffrax's KenCarp5 tableau is (2001 TM or 2019 APNUM); write it into
+   SOLVER_GAPS section 5. Measure KenCarp5 with the PID preset against the I-controller on the G1 draws (as step 1).
+   Then update PROGRESS and SOLVER_GAPS (section 1 measured column, section 5); commit on develop; don't push.
+
+**Paused work with handoffs**: web front end (`web2` 8332f20, phase 1 WIP, untested); #7 BioModels (worktree
+`agent-a0da3a931e85a182a`, d5edfbf WIP; handoff in `.git/worktrees/agent-a0da3a931e85a182a/HANDOFF_BIOMODELS.md`).
+
 ## 2026-12-30: release 0.1.0 prep (owner decision 52; no subagents from this evening, owner)
 
 - `.github/workflows/release.yml`: sdist + cp312-abi3 wheels for Linux x86-64/aarch64 (manylinux_2_28), macOS
