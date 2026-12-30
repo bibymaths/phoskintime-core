@@ -1348,3 +1348,12 @@ No tolerance of any earlier section changes; the reader gates keep their rules (
 - **H (shipped results)**: the same data sets against the archive's `reports.h5` at the same rule, ids, labels and
   shapes exact. The suite does not state the tolerance its results were computed at.
 - **Verdict**: pass only if E, N and H pass for every output that is run. Refused outputs are listed by name.
+- 2026-12-30, **owner decision** (written after the first run, which failed, and before the rerun):
+  1. **H** is for information only: it is reported and not judged. **N**, libroadrunner at rtol = atol = 1e-12, is the
+     gate's reference. The verdict is E, Run and N.
+  2. **Fixed-step methods** (forward Euler, KiSAO 30, with its step KISAO:0000483): the reference runs the same method
+     at the same step, with libroadrunner's `euler` integrator (one step per output interval divided by
+     `subdivision_steps`, so the output interval must be a whole number of steps). A fixed-step output whose method
+     libroadrunner does not have, or whose step does not divide the output interval, is **not run**. Such outputs are
+     listed and do not count against the verdict. Inputs, core settings and the rule per data set are unchanged.
+
