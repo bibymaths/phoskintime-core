@@ -968,6 +968,7 @@ dependencies = [
  "pkt-problem",
  "pkt-sim",
  "roxmltree",
+ "serde",
  "serde_json",
 ]
 

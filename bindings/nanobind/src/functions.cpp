@@ -44,6 +44,8 @@ void register_functions(nb::module_ &m) {
     define(m, "bif_continue", "model:str, request:str",
            "Equilibrium continuation in one parameter, events per regime (`pkt_bif::api::continue_json`).");
     define(m, "bif_hybrid", "model:str, request:str", "A hybrid cycle through events (`pkt_bif::api::hybrid_json`).");
+    define(m, "experiment_roundtrip", "simulation:str",
+           "A sbmlsim 0.84 Simulation dictionary (JSON) read and written back by the core (`pkt_sbml::experiment`).");
     define(m, "report_escape", "text:str, language:str", "Text escaped for LaTeX or Typst.");
 }
 

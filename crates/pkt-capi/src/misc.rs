@@ -123,6 +123,10 @@ pub(crate) fn call(name: &str, a: &Args) -> Result<Value, Failure> {
             pkt_bif::api::continue_json(a.str("model")?, a.str("request")?)
                 .map_err(|e| Failure(PktStatus::PKT_INPUT, e))?,
         ),
+        // sbmlsim 0.84's Simulation as JSON in and out (pkt_sbml::experiment); the message as it is
+        "experiment_roundtrip" => Value::Str(
+            pkt_sbml::experiment::roundtrip(a.str("simulation")?).map_err(|e| Failure(PktStatus::PKT_INPUT, e))?,
+        ),
         "bif_hybrid" => Value::Str(
             pkt_bif::api::hybrid_json(a.str("model")?, a.str("request")?)
                 .map_err(|e| Failure(PktStatus::PKT_INPUT, e))?,

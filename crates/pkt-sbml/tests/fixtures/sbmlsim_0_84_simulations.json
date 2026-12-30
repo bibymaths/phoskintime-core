@@ -1,0 +1,147 @@
+{
+ "all_fields": {
+  "changes": [
+   {
+    "times": [
+     0.0,
+     24.0
+    ],
+    "values": {
+     "PODOSE_hctz": {
+      "unit": "milligram",
+      "value": 10.0
+     }
+    }
+   },
+   {
+    "times": [
+     5.0
+    ],
+    "values": {
+     "k2": {
+      "uncertain": {
+       "distribution": {
+        "cv": 0.10000000000000002,
+        "median": 1.4925557853149838,
+        "type": "LogNormal"
+       },
+       "kind": "uncertainty",
+       "name": null,
+       "nominal": 1.5,
+       "shape": "log-normal"
+      }
+     }
+    }
+   },
+   {
+    "times": [
+     {
+      "unit": "hour",
+      "value": 2.0
+     }
+    ],
+    "values": {
+     "ka": 0.3,
+     "kb": {
+      "unit": "1 / hour",
+      "value": 4.0
+     }
+    }
+   }
+  ],
+  "end": {
+   "unit": "hour",
+   "value": 10.0
+  },
+  "preinit_changes": {
+   "dose": {
+    "unit": "milligram",
+    "value": 10.0
+   },
+   "k1": 0.5,
+   "kf": "2*k1",
+   "kx": {
+    "uncertain": {
+     "distribution": {
+      "cv": 0.1,
+      "median": 1.9900743804199785,
+      "type": "LogNormal"
+     },
+     "kind": "uncertainty",
+     "name": null,
+     "nominal": 2.0,
+     "shape": "log-normal"
+    }
+   }
+  },
+  "presimulation": {
+   "absolute_tolerance": 1e-09,
+   "max_time": 1000.0,
+   "preinit_changes": {
+    "A": 1.0,
+    "u": {
+     "uncertain": {
+      "distribution": {
+       "cv": 0.10000000000000002,
+       "median": 0.3980148760839957,
+       "type": "LogNormal"
+      },
+      "kind": "uncertainty",
+      "name": null,
+      "nominal": 0.4,
+      "shape": "log-normal"
+     }
+    }
+   },
+   "relative_tolerance": 1e-07
+  },
+  "seed": 42,
+  "start": 0.0,
+  "steps": null,
+  "time_shift": 2.5,
+  "time_unit": "hour",
+  "times": [
+   1.0,
+   2.0,
+   3.0
+  ],
+  "type": "Simulation"
+ },
+ "minimal": {
+  "changes": [],
+  "end": 1.0,
+  "preinit_changes": {},
+  "presimulation": null,
+  "start": 0.0,
+  "steps": null,
+  "time_shift": 0.0,
+  "time_unit": null,
+  "times": null,
+  "type": "Simulation"
+ },
+ "seed_max": {
+  "changes": [],
+  "end": 1.0,
+  "preinit_changes": {},
+  "presimulation": null,
+  "seed": 18446744073709551615,
+  "start": 0.0,
+  "steps": null,
+  "time_shift": 0.0,
+  "time_unit": null,
+  "times": null,
+  "type": "Simulation"
+ },
+ "steps_no_seed": {
+  "changes": [],
+  "end": 5.0,
+  "preinit_changes": {},
+  "presimulation": null,
+  "start": -1.0,
+  "steps": 20,
+  "time_shift": 0.0,
+  "time_unit": null,
+  "times": null,
+  "type": "Simulation"
+ }
+}
