@@ -216,24 +216,41 @@ def core_trajectories(core: dict, names: list[str], grid, work: Path, runner: st
     model.write_text(json.dumps(core))
     start, end, steps = grid
     times = [start + (end - start) * k / steps for k in range(steps + 1)]
-    # KenCarp5 refuses algebraic rules by name: bdf for those models (ACCEPTANCE, "Issue #5")
-    method = "bdf" if core.get("algebraic_rules") else "kencarp5"
+    # KenCarp5 refuses algebraic rules by name: bdf, then radau5, for those models (ACCEPTANCE, "Issue #5")
+    methods = ("bdf", "radau5") if core.get("algebraic_rules") else ("kencarp5",)
+    refusals = []
+    for method in methods:
+        status, result = engine(model, job, method, times, names, runner)
+        if status != "not_run":
+            break
+        refusals.append(result)
+    if status == "not_run":
+        return None, status, "; ".join(refusals)
+    if status == "fail":
+        return None, status, result
+    # null is NaN; "INF" and "-INF" are infinities
+    return np.array([[np.nan if v is None else float(v) for v in row] for row in result]), None, None
+
+
+def engine(model: Path, job: Path, method: str, times, names, runner: str) -> tuple:
+    """(None, values), ("not_run", refusal) or ("fail", error) of one ``pktcore-run``."""
     job.write_text(json.dumps({"model": str(model), "rtol": 1e-12, "atol": 1e-16, "lanes": 1, "method": method,
                                "cases": [{"name": "n", "times": times, "selections": names}]}))
     try:
         r = subprocess.run([runner, str(job)], capture_output=True, text=True, timeout=600)
         out = json.loads(r.stdout)
     except subprocess.TimeoutExpired:
-        return None, "fail", "core engine: timeout"
+        return "fail", "core engine: timeout"
     except json.JSONDecodeError:
-        return None, "fail", "core engine: " + (r.stderr.strip().splitlines() or ["no output"])[-1]
+        return "fail", "core engine: " + (r.stderr.strip().splitlines() or ["no output"])[-1]
     if "compile_error" in out:
-        return None, "not_run", "core engine refuses the model: " + out["compile_error"]
+        return "not_run", "core engine refuses the model: " + out["compile_error"]
     result = out["results"][0]
     if not result["ok"]:
-        return None, "fail", "core engine: " + result["error"]
-    # null is NaN; "INF" and "-INF" are infinities
-    return np.array([[np.nan if v is None else float(v) for v in row] for row in result["values"]]), None, None
+        # with a choice of methods, a refusal by name in the run is one too
+        refused = method != "kencarp5" and result["error"].startswith("unsupported")
+        return "not_run" if refused else "fail", "core engine: " + result["error"]
+    return None, result["values"]
 
 
 def one(core_file: str, source: str, runner: str) -> dict:
@@ -270,7 +287,7 @@ def one(core_file: str, source: str, runner: str) -> dict:
         ref = x1.simulate(source, [writer.selection(model, n) for n in names], grid)[:, 1:]
     except Exception as e:  # noqa: BLE001 - recorded
         if kv is None:
-            return {"n": "reference_failed", "n_error": str(e)[:300]}
+            return against_amici(core, core_file, source, names, grid, runner, writer, str(e))
         return against_suite(core, core_file, source, model, kv, names, grid, runner, str(e))
     values, status, error = core_trajectories(core, names, grid, Path(core_file).with_suffix(""), runner)
     if values is None:
@@ -325,6 +342,31 @@ def against_suite(core, core_file, source, model, kv, names, grid, runner, refus
     if worst <= 1.0:
         return {"n": "suite_pass", "n_suite_worst": worst}
     return {"n": "suite_fail", "n_error": f"against the Test Suite results: {worst:.3g} of the limit"}
+
+
+def against_amici(core, core_file, source, names, grid, runner, writer, refusal_text) -> dict:
+    """ACCEPTANCE, "Reader L1: files libroadrunner cannot simulate": AMICI as the reference."""
+    import numpy as np
+
+    work = Path(core_file).with_suffix(".amici")
+    r = subprocess.run([str(ROOT / ".ref-env-amici" / "bin" / "python"), "-I", str(ROOT / "gates" / "amici_reference.py"),
+                        source, str(work), json.dumps({"names": names, "grid": grid})],
+                       capture_output=True, text=True, timeout=1500)
+    try:
+        out = json.loads(r.stdout.strip().splitlines()[-1])
+    except (IndexError, json.JSONDecodeError):
+        out = {"error": "AMICI process failed"}
+    if "values" not in out:
+        return {"n": "reference_failed", "n_error": f"libroadrunner: {refusal_text[:150]}; AMICI: {out['error'][:150]}"}
+    values, status, error = core_trajectories(core, names, grid, Path(core_file).with_suffix(""), runner)
+    if values is None:
+        return {"n": status, "n_error": error[:300]}
+    ref = np.array([[float(v) for v in row] for row in out["values"]])
+    if values.shape != ref.shape:
+        return {"n": "fail", "n_error": f"shape {values.shape} against {ref.shape}"}
+    ok, worst = writer.judge(values, ref)
+    return {"n": "pass", "n_worst": worst, "reference": "amici"} if ok else {
+        "n": "fail", "n_error": "trajectories differ from AMICI"}
 
 
 def load(name: str, path: Path):
