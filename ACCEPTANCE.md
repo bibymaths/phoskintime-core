@@ -1308,8 +1308,11 @@ No tolerance of any earlier section changes; the reader gates keep their rules (
   with `event_seed` is judged by its own settings file (`|expected - actual| <= absolute + relative |expected|`).
   Decisions 35 and 38 are unchanged.
 - **Reader gate N, models with algebraic rules** (read since issue #3, after the last L3 run): the core runs them
-  with `bdf`, KenCarp5 refusing them by name; rule, tolerances and reference are unchanged. A comp document's ids
-  are those of its flat form (libSBML's flattening), for the reference and the listed variables.
+  with `bdf`, KenCarp5 refusing them by name, and with `radau5` where `bdf` refuses (an `unsupported` answer, not a
+  solve that fails); where both refuse the file is `not_run` with the refusals. The same for Level 1 and Level 3
+  (the `radau5` fallback: owner decision 2026-12-30, written before the L1 rerun). Rule, tolerances and reference
+  are unchanged. A comp document's ids are those of its flat form (libSBML's flattening), for the reference and the
+  listed variables.
 
 ## Reader L1: files libroadrunner cannot simulate (owner decision 44, 2026-12-30; written before measuring)
 
@@ -1323,4 +1326,3 @@ No tolerance of any earlier section changes; the reader gates keep their rules (
      (NaN agrees only with NaN);
   3. else the file stays **not run** (`reference_failed`, both errors recorded).
 - The gate passes only if no file is `fail` and none is `reference_failed`; otherwise it is `fail` or `not run`.
-
