@@ -159,6 +159,22 @@ impl Program {
     }
 }
 
+/// The structure of L and U a solve walks: a [`Program`]'s, or one lane's own factors'.
+#[derive(Clone, Copy)]
+struct Shape<'a> {
+    row_fwd: &'a [usize],
+    lp: &'a [usize],
+    li: &'a [usize],
+    up: &'a [usize],
+    ui: &'a [usize],
+}
+
+impl Program {
+    fn shape(&self) -> Shape<'_> {
+        Shape { row_fwd: &self.row_fwd, lp: &self.lp, li: &self.li, up: &self.up, ui: &self.ui }
+    }
+}
+
 /// Where a lane's factors are.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 enum Lane {
@@ -177,6 +193,8 @@ enum Lane {
 #[derive(Debug, Clone)]
 pub(crate) struct SpLanes<const W: usize> {
     prog: Option<Program>,
+    /// most lanes left the program: make a new one at the next factorisation of every lane
+    stale: bool,
     lv: Vec<[f64; W]>,
     uv: Vec<[f64; W]>,
     /// scratch of a replay and of a solve
@@ -192,6 +210,7 @@ impl<const W: usize> Default for SpLanes<W> {
     fn default() -> Self {
         SpLanes {
             prog: None,
+            stale: false,
             lv: vec![],
             uv: vec![],
             x: vec![],
@@ -237,7 +256,7 @@ impl<const W: usize> SpLanes<W> {
             return bad;
         }
         // a new program only when no lane keeps factors of the old one
-        if mask == [true; W] && self.prog.is_none() {
+        if mask == [true; W] && (self.prog.is_none() || self.stale) {
             if self.factor_own(s, first, pattern, vals, mem) {
                 self.set_program(Program::new(s, &self.own[first], pattern));
             }
@@ -258,9 +277,9 @@ impl<const W: usize> SpLanes<W> {
                 bad[q] = !self.factor_own(s, q, pattern, vals, mem);
             }
         }
-        // most lanes pivot otherwise: the program is out of date; make the next one from these values
-        if 2 * others > W && mask == [true; W] {
-            self.prog = None;
+        // most lanes pivot otherwise: the program is out of date (it stays while lanes hold factors of it)
+        if 2 * others > W {
+            self.stale = true;
         }
         bad
     }
@@ -274,6 +293,7 @@ impl<const W: usize> SpLanes<W> {
         self.x.clear();
         self.x.resize(n, [0.0; W]);
         self.prog = Some(p);
+        self.stale = false;
     }
 
     /// Solve every lane that has factors in place (`b`: one right-hand side per lane, `b[i][q]`); a lane without
@@ -303,7 +323,7 @@ impl<const W: usize> SpLanes<W> {
             // a `has_program` holds while a lane is in the batch
             let prog = self.prog.as_ref().expect("a program");
             let (lv, uv) = (&self.lv, &self.uv);
-            solve_dispatch::<W, _, _>(prog, &s.col_inv, |p| lv[p], |p| uv[p], b, &mut self.x);
+            solve_dispatch::<W, _, _>(prog.shape(), &s.col_inv, |p| lv[p], |p| uv[p], b, &mut self.x);
             // the solve's scratch is the replay's too, which expects zeros
             self.x.fill([0.0; W]);
         }
@@ -327,24 +347,17 @@ impl SpLanes<1> {
             Lane::Batch => {
                 let prog = self.prog.as_ref().expect("a program");
                 let (lv, uv) = (&self.lv, &self.uv);
-                solve_dispatch::<V, _, _>(prog, &s.col_inv, |p| [lv[p][0]; V], |p| [uv[p][0]; V], b, x);
+                solve_dispatch::<V, _, _>(prog.shape(), &s.col_inv, |p| [lv[p][0]; V], |p| [uv[p][0]; V], b, x);
             }
             Lane::Own => {
                 let f = &self.own[0];
                 let (l, u) = (f.lu.l_factor_unsorted(), f.lu.u_factor_unsorted());
                 let (lp, li, lv) = (l.col_ptr(), l.row_idx(), l.val());
                 let (up, ui, uv) = (u.col_ptr(), u.row_idx(), u.val());
-                // one lane pivoting otherwise than the program: rare, so the program's code is not reused
-                let prog = Program {
-                    row_fwd: f.row_fwd.clone(),
-                    lp: lp.to_vec(),
-                    li: li[..lp[n]].to_vec(),
-                    up: up.to_vec(),
-                    ui: ui[..up[n]].to_vec(),
-                    ap: vec![],
-                    a: vec![],
-                };
-                solve_dispatch::<V, _, _>(&prog, &s.col_inv, |p| [lv[p]; V], |p| [uv[p]; V], b, x);
+                let n1 = s.n + 1;
+                assert!(lp.len() == n1 && up.len() == n1);
+                let shape = Shape { row_fwd: &f.row_fwd, lp, li, up, ui };
+                solve_dispatch::<V, _, _>(shape, &s.col_inv, |p| [lv[p]; V], |p| [uv[p]; V], b, x);
             }
         }
         true
@@ -427,7 +440,7 @@ fn replay<const W: usize>(
 /// faer's solve (see [`solve`]) on `V` right-hand sides at once, with the factors' values from `lv` and `uv`.
 #[inline(always)]
 fn solve_prog<const V: usize, L: Fn(usize) -> [f64; V], U: Fn(usize) -> [f64; V]>(
-    p: &Program,
+    p: Shape<'_>,
     col_inv: &[usize],
     lv: L,
     uv: U,
@@ -436,7 +449,7 @@ fn solve_prog<const V: usize, L: Fn(usize) -> [f64; V], U: Fn(usize) -> [f64; V]
 ) {
     let n = p.row_fwd.len();
     assert!(b.len() == n && x.len() >= n && col_inv.len() == n);
-    for (xi, &i) in x.iter_mut().zip(&p.row_fwd) {
+    for (xi, &i) in x.iter_mut().zip(p.row_fwd) {
         *xi = b[i];
     }
     // SAFETY: the structure's rows are below n (asserted when it was made, faer's invariant for `Lane::Own`)
@@ -503,7 +516,7 @@ fn replay_dispatch<const W: usize>(
 }
 
 fn solve_dispatch<const V: usize, L: Fn(usize) -> [f64; V], U: Fn(usize) -> [f64; V]>(
-    p: &Program,
+    p: Shape<'_>,
     col_inv: &[usize],
     lv: L,
     uv: U,
@@ -514,7 +527,7 @@ fn solve_dispatch<const V: usize, L: Fn(usize) -> [f64; V], U: Fn(usize) -> [f64
     if pkt_kernels::lanes::has_avx2() {
         #[target_feature(enable = "avx2")]
         unsafe fn avx2<const V: usize, L: Fn(usize) -> [f64; V], U: Fn(usize) -> [f64; V]>(
-            p: &Program,
+            p: Shape<'_>,
             col_inv: &[usize],
             lv: L,
             uv: U,
@@ -609,7 +622,7 @@ mod tests {
                 // lane values: scaled; on some rounds one lane with the diagonal shrunk (pivots move) or a NaN
                 let lane = |q: usize| -> Vec<f64> {
                     let mut x: Vec<f64> = v.iter().enumerate().map(|(e, x)| x * (1.0 + 1e-3 * ((q + round) * (e % 7)) as f64)).collect();
-                    if round >= 1 && q == (round % W) && round != 4 {
+                    if (round >= 1 && q == (round % W) && round != 4) || ((round == 2 || round == 3) && q != 1 % W) {
                         for x in x.iter_mut().step_by(3) {
                             *x *= 40.0;
                         }
