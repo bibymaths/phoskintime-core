@@ -31,3 +31,11 @@ debug = false
 
 [profile.bench]
 inherits = "release"
+
+# Tests and work-in-progress wheels (tools/dev_build.sh, tools/check_develop.sh): the release code generation
+# (opt-level 3, the same floating-point results) without the long single-threaded fat-LTO link. Timings, gates that
+# measure time and release wheels keep [profile.release].
+[profile.fasttest]
+inherits = "release"
+lto = false
+codegen-units = 16

@@ -21,10 +21,20 @@ else()
   set(PKT_TARGET_DIR "${CMAKE_CURRENT_BINARY_DIR}/cargo")
 endif()
 find_program(CARGO cargo HINTS "$ENV{HOME}/.cargo/bin" REQUIRED)
-set(PKT_CAPI_LIB "${PKT_TARGET_DIR}/release/${CMAKE_STATIC_LIBRARY_PREFIX}pkt_capi${CMAKE_STATIC_LIBRARY_SUFFIX}")
+# PKT_CARGO_PROFILE: release (wheels, timings) or fasttest (tools/dev_build.sh: no fat LTO); PKT_CARGO_FEATURES: the
+# core's features for the static library ("jit" for release wheels; empty in test builds, which then compile no
+# Cranelift).
+set(PKT_CARGO_PROFILE "release" CACHE STRING "cargo profile of the static library")
+set(PKT_CARGO_FEATURES "jit" CACHE STRING "cargo features of pkt-capi")
+if(PKT_CARGO_FEATURES STREQUAL "")
+  set(PKT_FEATURE_ARGS "")
+else()
+  set(PKT_FEATURE_ARGS --features "${PKT_CARGO_FEATURES}")
+endif()
+set(PKT_CAPI_LIB "${PKT_TARGET_DIR}/${PKT_CARGO_PROFILE}/${CMAKE_STATIC_LIBRARY_PREFIX}pkt_capi${CMAKE_STATIC_LIBRARY_SUFFIX}")
 add_custom_target(pkt_capi_build
   # only the static library: with the rlib of the tests, cargo would not do the release profile's LTO
-  COMMAND "${CARGO}" rustc --release --crate-type staticlib --locked -p pkt-capi --features jit --manifest-path "${PKT_ROOT}/Cargo.toml"
+  COMMAND "${CARGO}" rustc --profile "${PKT_CARGO_PROFILE}" --crate-type staticlib --locked -p pkt-capi ${PKT_FEATURE_ARGS} --manifest-path "${PKT_ROOT}/Cargo.toml"
           --target-dir "${PKT_TARGET_DIR}"
   BYPRODUCTS "${PKT_CAPI_LIB}"
   USES_TERMINAL VERBATIM)

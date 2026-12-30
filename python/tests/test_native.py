@@ -173,8 +173,8 @@ def test_jit_switch_gives_the_same_bits(decay):
     (no native code) run with the switch on again. PKTCORE_JIT=0 starts the process with it off."""
     on = _core.jit_enabled()
     assert isinstance(on, bool) and isinstance(_core.jit_available(), bool)
-    if platform.machine() in ("x86_64", "AMD64"):
-        assert _core.jit_available()  # the bindings are built with the core's `jit` feature
+    if platform.machine() in ("x86_64", "AMD64") and os.environ.get("PKTCORE_EXPECT_JIT") == "1":
+        assert _core.jit_available()  # a release wheel: built with the core's `jit` feature (test builds have none)
     off_env = os.environ.get("PKTCORE_JIT", "").strip().lower() in ("0", "off", "false", "no")
     assert on is (_core.jit_available() and not off_env)
 

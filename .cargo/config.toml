@@ -1,0 +1,3 @@
+[alias]
+# the test build: release code generation without fat LTO and without the JIT (Cranelift); see [profile.fasttest]
+tq = "test --workspace --profile fasttest --no-default-features"
