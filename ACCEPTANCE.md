@@ -1187,3 +1187,27 @@ atol 1e-12 (one evaluator for both).
 - **pass** thread invariance: the core's 10 runs (x, cost, evaluations, status) bit-identical on 1, 8 and 16 threads.
 
 Script `gates/de_gate.py`, result `gates/results/de_gate.json`.
+
+## Adjoint gradients with events (issue #9, 2026-12-30, written before measuring)
+
+No tolerance of any earlier section changes. `Compiled::gradient` accepts models with events (time events whose times
+may depend on parameters; state events with one-comparison triggers, priorities, cascades, `persistent`,
+`useValuesFromTriggerTime`). It refuses event delays and `delay()`, state triggers that are not one comparison, events
+that assign constants, and two trigger times at one instant with different derivatives; steady-state and
+pre-equilibrated starts stay refused.
+
+- **Rule** (G2's Jacobian rule applied to the gradient as one column, as R-PB):
+  `||g_adj - g_ref||_2 <= 1e-5 max(||g_ref||_2, 1e-12)`, `g` = dL / d(all constants) of a weighted least-squares loss
+  on the outputs.
+- **Reference 1, finite differences** (every model): Richardson-extrapolated central differences
+  `R(h) = (4 D(h/2) - D(h)) / 3`, solves at rtol 1e-13 / atol 1e-15, first step `h = 1e-3 max(|theta|, 1e-3)`, halved
+  (at most 20 times) until two successive `R` columns agree to 1e-7 relative; else the column with the smallest change,
+  if that change is <= 1e-6; else not converged (a fail).
+- **Reference 2, forward sensitivities** (only models they accept: time events with parameter-independent times): the
+  same rule, `g_ref` = J^T dL/dy.
+- **Cases** (invented): at least five models, covering a fixed-time state jump, a fixed-time discrete switch, a
+  parameter-dependent event time, a state event, a state event with a parameter-dependent threshold switching a
+  discrete variable, and priorities with a cascade. Each case with the discrete (all, every, bisection),
+  interpolated and backsolve adjoints; adjoint runs at rtol 1e-11 / atol 1e-13. A backsolve failure caused by the
+  backward integration of the states itself is reported, not hidden.
+- Command: `PKT_GATE_OUT=$PWD/gates/results/adjoint_events.json cargo test --release -p pkt-sim --test adjoint_events`.
