@@ -188,7 +188,9 @@ PhosKinTime change would do. The call sites come from reading PhosKinTime v0.7.4
       clipped into its bounds wherever the values lie within theirs (outside them it raises `InputError`). With
       `scales="sbmlsim"` sbmlsim's other rules on a bound are the platform's as well: the uniform priors' points of
       density 0, their difference quotient's direction and the bound checks of `problems` use the platform's x of the
-      bounds clipped into the core's box, and the platform's `exp` / `10 ** x`. The stencil decides only sbmlsim's refusals: the
+      bounds clipped into the core's box, and the platform's `exp` / `10 ** x`. Bit-for-bit agreement with sbmlsim in this mode is measured on Linux (glibc), whose `log`
+      is an ulp from the core's libm at some bounds; macOS and Windows have another `log`, and the tests resting on the
+      Linux measurements run on Linux only (owner 2026-12-30). The core's own scales do not depend on the platform. The stencil decides only sbmlsim's refusals: the
       backend's prior Hessian is the core's exact one at x, so within h of a bound, where sbmlsim's quotients are
       taken around the moved centre, a standard deviation can differ from sbmlsim's (measured: 2e-5 to 2e-4 relative
       for normal(0.0835; 0.0835) of a log10 parameter on [0.0118, 0.590], within h of the upper bound; beyond h they

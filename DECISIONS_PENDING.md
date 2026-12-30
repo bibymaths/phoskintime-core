@@ -342,3 +342,10 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
   Playwright) be added for the isolation/OPFS check?; (3) bundle contract: provisional pktengine/1 (engine + models)
   until A1 decides; (4) package web/ and the Node runner in the wheel?; (5) fit in the browser wanted?; (6) copy
   alignwave's vendored coi-serviceworker (MIT) for header-less static hosts? Gate not run until approved.
+
+## 53 (owner 2026-12-30): sbmlsim-compat libm tests are Linux-only
+
+The two tests that reproduce sbmlsim with `scales="sbmlsim"` from glibc-measured tables (stencil box, prior refusal)
+fail on macOS and Windows, whose `log` differs from glibc's by an ulp at some bounds. Decision: run them on Linux only
+(`GLIBC_ONLY` in python/tests/test_backend.py), documented in docs/INTEGRATION.md; the compat mode keeps the platform's
+`log`. Found by release run 52822845166.

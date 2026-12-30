@@ -9,6 +9,7 @@ import dataclasses
 import enum
 import json
 import math
+import sys
 import pickle
 from collections.abc import Mapping
 from typing import Any
@@ -23,6 +24,12 @@ from conftest import BLOWUP_DATA, TRUE, blowup_document, decay_document, hexes, 
 
 X = x_of(0.6, 0.4, 1.8)
 LN10 = math.log(10.0)
+
+
+#: The sbmlsim-compat scales (``scales="sbmlsim"``) take sbmlsim's x from the platform's log; the tables below were
+#: measured on Linux (glibc), whose log is an ulp from the core's libm at some bounds. macOS and Windows have another
+#: log, so the tests that rest on those tables run on Linux only (owner 2026-12-30; docs/INTEGRATION.md).
+GLIBC_ONLY = pytest.mark.skipif(sys.platform != "linux", reason="reference values measured with glibc's log (Linux)")
 
 
 def sbmlsim_sign(rows: np.ndarray, n: int) -> np.ndarray:
@@ -1614,6 +1621,7 @@ SBMLSIM_LIBM_BOX = [
 ]
 
 
+@GLIBC_ONLY
 def test_sbmlsims_stencil_box_is_libms_and_its_mean_the_platforms():
     """HIGH of the seventh review: sbmlsim moves its stencil inside libm's x of the bounds, not the platform's, and
     reports the platform's x; the core's box is libm's too, and the core is evaluated at the platform's x clipped into
@@ -1680,6 +1688,7 @@ _REFUSED = ("'{}': sbmlsim-core does not fit the problem: The document fitproble
             "the engine does not evaluate.")
 
 
+@GLIBC_ONLY
 def test_sbmlsims_refusal_to_build_a_prior_is_reproduced():
     """LOW d of the seventh review: sbmlsim-core refuses a normal or log-normal prior whose mean is outside the bounds
     where its mass between them or its density at their midpoint is 0 (posterior only; the first estimated
