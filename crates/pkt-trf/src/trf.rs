@@ -386,6 +386,10 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
     let mut stop: Option<Stop> = None;
     let mut iteration = 0usize;
     let mut fac = AugFactor::with_structure(m, n, true, o.structure);
+    // a robust loss on no row is the linear loss, bit for bit
+    if o.loss.is_some_and(|l| l.rows != Some(0)) {
+        fac.sort_rows_by_size();
+    }
     // `tr_solver = "lsmr"`: SciPy's 2-D subspace model instead of the factorisation
     let lsmr_o = match &o.tr_solver {
         TrSolver::Lsmr(l) => Some(l),
@@ -654,6 +658,10 @@ pub(crate) fn trf_no_bounds<P: Problem + ?Sized>(
     let mut stop: Option<Stop> = None;
     let mut iteration = 0usize;
     let mut fac = AugFactor::with_structure(m, n, false, o.structure);
+    // a robust loss on no row is the linear loss, bit for bit
+    if o.loss.is_some_and(|l| l.rows != Some(0)) {
+        fac.sort_rows_by_size();
+    }
     let lsmr_o = match &o.tr_solver {
         TrSolver::Lsmr(l) => Some(l),
         TrSolver::Exact => None,
