@@ -108,6 +108,8 @@ def _placeholders(observables: list[dict], meas_rows: list[dict], cond_values: d
             if mt is None:
                 continue
             if mt.group(3) != o["id"]:
+                if sym in param_ids:  # a parameter of the table whose name looks like a placeholder
+                    continue
                 raise Unsupported(f"placeholder {sym!r} of another observable", o["id"])
             found[mt.group(1)].add(int(mt.group(2)))
         for kind, ks in found.items():
@@ -232,7 +234,7 @@ def _split_observables(observables: list[dict], meas_rows: list[dict], obs_ids: 
                 env = {}
                 for sym in symbols(o["math"]) | symbols(o["noise"]):
                     mt = PLACEHOLDER.fullmatch(sym)
-                    if mt:
+                    if mt and mt.group(3) == oid:
                         env[sym] = f"{mt.group(1)}Parameter{mt.group(2)}_{new_id}"
                 out.append({**o, "id": new_id, "math": _substitute(o["math"], env),
                             "noise": _substitute(o["noise"], env)})
@@ -468,7 +470,8 @@ def from_petab(petab_dir: str | Path) -> dict:
         observables.append({"id": oid, "math": math_, "transformation": tr, "noise": noise, "distribution": dist})
     # an observable with placeholders that nothing measures has no values for them and no term in the objective
     observables = [o for o in observables
-                   if not any(PLACEHOLDER.fullmatch(s) for s in symbols(o["math"]) | symbols(o["noise"]))
+                   if not any(mt and mt.group(3) == o["id"]
+                              for mt in map(PLACEHOLDER.fullmatch, symbols(o["math"]) | symbols(o["noise"])))
                    or any(r["observableId"] == o["id"] for r in meas_rows)]
     observables = _split_observables(observables, meas_rows, obs_ids, model_ids, {p["id"] for p in params})
     _placeholders(observables, meas_rows, cond_values, model, {p["id"] for p in params})

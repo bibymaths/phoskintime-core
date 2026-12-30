@@ -469,6 +469,10 @@ fn placeholders(
         for sym in syms(math).union(&syms(noise)) {
             let Some((kind, k, obs)) = placeholder(sym) else { continue };
             if obs != oid {
+                // a parameter of the table whose name looks like a placeholder is that parameter
+                if param_ids.contains(sym) {
+                    continue;
+                }
                 return Err(unsupported(&format!("placeholder {sym:?} of another observable"), &oid));
             }
             let k: u64 = k.parse().map_err(|_| unsupported(&format!("placeholder {sym:?}"), &oid))?;
@@ -867,7 +871,7 @@ pub fn from_petab(petab_dir: &str) -> Result<J, Error> {
     // placeholders whose values one observable cannot hold (per measurement): one observable per set of values
     observables.retain(|o| {
         let id = o.get("id").and_then(|v| v.as_str());
-        let holds = syms(o.get("math").expect("math")).union(&syms(o.get("noise").expect("noise"))).any(|s| placeholder(s).is_some());
+        let holds = syms(o.get("math").expect("math")).union(&syms(o.get("noise").expect("noise"))).any(|s| placeholder(s).is_some_and(|(_, _, obs)| Some(obs) == id));
         // an observable with placeholders that nothing measures has no values for them and no term in the objective
         !holds || meas_rows.iter().any(|r| get(r, "observableId") == id)
     });

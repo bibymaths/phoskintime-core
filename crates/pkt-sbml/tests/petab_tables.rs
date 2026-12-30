@@ -167,3 +167,13 @@ fn a_condition_names_parameters_and_sets_species_discrete_and_assigned_values() 
     }
     assert!(worst < 1e-5, "{worst}");
 }
+
+#[test]
+fn a_parameter_named_like_a_placeholder_of_no_observable_is_a_parameter() {
+    let d = problem("likeph", RATE, "conditionId\nc0\n", "parameterId|parameterScale|lowerBound|upperBound|nominalValue|estimate\nk|lin|0.01|10|3|1\nnoiseParameter1_x|lin|0.1|10|2|1\n");
+    std::fs::write(d.join("observables.tsv"), "observableId\tobservableFormula\tnoiseFormula\no\tA\tnoiseParameter1_x\n").unwrap();
+    let got = nll(&d);
+    let a = (-3.0f64).exp() / 2.0;
+    let want = 0.5 * a * a + (2.0 * (2.0 * std::f64::consts::PI).sqrt()).ln();
+    assert!((got - want).abs() < 1e-7, "{got} {want}");
+}

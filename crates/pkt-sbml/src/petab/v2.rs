@@ -270,7 +270,7 @@ pub(super) fn split_observables(
                     let env: HashMap<String, J> = syms(math)
                         .union(&syms(noise))
                         .filter_map(|s| {
-                            let (kind, k, _) = super::placeholder(s)?;
+                            let (kind, k, _) = super::placeholder(s).filter(|(_, _, obs)| *obs == oid)?;
                             Some((s.clone(), J::Str(format!("{kind}Parameter{k}_{id}"))))
                         })
                         .collect();
