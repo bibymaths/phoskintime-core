@@ -597,7 +597,7 @@ impl Compiled {
         let mut limits = [0usize; W];
         for &stop in &stops {
             while t < stop {
-                let hmin = 1e-13 * t.abs().max(1.0);
+                let hmin = self.hmin(t);
                 let mut hh = h;
                 let mut last = false;
                 if t + hh >= stop * (1.0 - 1e-14) || t + hh >= stop {

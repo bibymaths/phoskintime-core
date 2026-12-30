@@ -875,7 +875,7 @@ impl Compiled {
                     if !live[q] {
                         continue;
                     }
-                    let hmin = 1e-13 * t[q].abs().max(1.0);
+                    let hmin = self.hmin(t[q]);
                     if nf[q] {
                         nfail[q] += 1;
                         rejected[q] += 1;

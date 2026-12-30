@@ -698,7 +698,7 @@ impl Compiled {
             };
             let mut stop = next_stop(run, t);
             while t < stop {
-                let hmin = 1e-13 * t.abs().max(1.0);
+                let hmin = self.hmin(t);
                 if let Some(hi) = w.hist.as_mut() {
                     hi.step_t = t;
                 }

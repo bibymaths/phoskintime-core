@@ -482,6 +482,8 @@ pub struct EvalInstructions<'a> {
 /// A compiled model: registers, instruction tapes and blocks in topological order.
 #[derive(Debug, Clone)]
 pub struct Compiled {
+    /// whether a rule or rate has an operator that can jump (`floor`, `ceil`, `piecewise`): see [`Compiled::hmin`]
+    pub(crate) rate_jumps: bool,
     /// per state: determined by an algebraic rule (`dae`); its rate register holds the rule's residual
     pub(crate) algebraic: Vec<bool>,
     /// unique per compilation (a clone keeps it): which model a recorded forward run (`sens::Forward1`) was made by
