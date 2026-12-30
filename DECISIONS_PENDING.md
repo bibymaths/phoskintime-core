@@ -161,6 +161,19 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
       review.
     - Order: as agent slots free (cap 6), dependencies first; the final gate rerun and review come last.
 
+43. **2026-12-30: solver work beyond sbmlsim-core, libroadrunner, SUNDIALS and OpenCOR (owner, one round of
+    questions), after decision 42's queue and before the final gate rerun.**
+    - Scale: sparse direct LU in the implicit integrators (KLU-like, symbolic factorization reused across steps and
+      lanes), matrix-free Newton-Krylov (GMRES with ILU / block-Jacobi preconditioning), variable-order Adams for
+      non-stiff problems, checkpointed adjoints.
+    - Parity: stochastic simulation (Gillespie direct, tau-leaping; seeded, batched), metabolic control analysis
+      (elasticities, flux and concentration control coefficients), robust steady state (damped Newton with line search
+      / trust region, automatic moiety conservation, continuation fallback), DAE forward and adjoint sensitivities plus
+      forward Radau5 sensitivities.
+    - Beyond: GPU / WebGPU lanes (wgpu; CPU stays the reference), ahead-of-time per-model code generation (measured
+      against the tapes), automatic Jacobian / sensitivity sparsity with graph coloring, per-lane stiffness switching
+      (bit-reproducible).
+
 ## Provisional
 
 - 2026-12-28 `libm` (merge `e3ba95d`): `hypot` was also routed through `libm` and banned by the lint test,

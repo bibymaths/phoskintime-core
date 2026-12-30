@@ -11,6 +11,7 @@ Radau5 and of a constant the pre-equilibration overrides.
 
 Running: integration step 8; DE follow-ups (lanes); adjoints with events (#9); SBML writer and validator binding;
 experiments + progress (done, awaiting a check of two python failures). Merged today: PEtab v1 -> v2 writer (PW pass).
+Then (decision 43, before the final gate rerun): sparse LU, Newton-Krylov, Adams, checkpointed adjoints; SSA, MCA, robust steady state, DAE and Radau5 sensitivities; GPU/WebGPU lanes, AOT codegen, sparsity + coloring, per-lane method switch.
 Next core items (owner 2026-12-30, step 8 findings): sbmlsim's constant cost rows for fixed noise reported by the core (objective unchanged); DE members evaluated across threads (bit-identical, kept only if >=2% faster).
 Queue, in order as slots free: fit progress callback; #3 DAE; #9 rest; failing gates; #5 SBML features; #8 SIMD and
 sparse LU; integration steps 9-13; SED-ML + OMEX; #11 PEtab benchmarks; #7 BioModels; web front end and panels;
