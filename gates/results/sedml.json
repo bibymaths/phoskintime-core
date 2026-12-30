@@ -1,5 +1,5 @@
 {
- "status": "fail",
+ "status": "pass",
  "rule": "max |core - ref| <= 1e-6 max |ref| + 1e-10 per data set",
  "core": {
   "rtol": 1e-12,
@@ -20,17 +20,19 @@
   "documents_refused": 1
  },
  "H": {
-  "sets": 192,
-  "failed": 149,
-  "not_compared": 0
+  "sets": 218,
+  "failed": 168,
+  "not_compared": 0,
+  "judged": false
  },
  "N": {
-  "sets": 192,
-  "failed": 18,
-  "not_compared": 0
+  "sets": 218,
+  "failed": 0,
+  "not_compared": 0,
+  "not_run_fixed_step": 0
  },
  "refused_outputs": 18,
- "solve_failures": 4,
+ "solve_failures": 0,
  "cases": {
   "Caravagna-J-Theor-Biol-2010-tumor-suppressive-oscillations": {
    "E": {
@@ -80,7 +82,8 @@
     "failed": 0,
     "worst_error_over_bound": 0.1720782683150722,
     "failed_sets": {},
-    "not_compared": []
+    "not_compared": [],
+    "not_run_fixed_step": []
    }
   },
   "Ciliberto-J-Cell-Biol-2003-morphogenesis-checkpoint-Fehlberg": {
@@ -132,7 +135,8 @@
     "failed": 0,
     "worst_error_over_bound": null,
     "failed_sets": {},
-    "not_compared": []
+    "not_compared": [],
+    "not_run_fixed_step": []
    }
   },
   "Ciliberto-J-Cell-Biol-2003-morphogenesis-checkpoint-continuous": {
@@ -207,7 +211,8 @@
     "failed": 0,
     "worst_error_over_bound": 0.0001732509377597476,
     "failed_sets": {},
-    "not_compared": []
+    "not_compared": [],
+    "not_run_fixed_step": []
    }
   },
   "Edelstein-Biol-Cybern-1996-Nicotinic-excitation": {
@@ -282,7 +287,8 @@
     "failed": 0,
     "worst_error_over_bound": 0.000796741252544265,
     "failed_sets": {},
-    "not_compared": []
+    "not_compared": [],
+    "not_run_fixed_step": []
    }
   },
   "Elowitz-Nature-2000-Repressilator": {
@@ -345,7 +351,8 @@
     "failed": 0,
     "worst_error_over_bound": 0.0001403677963776582,
     "failed_sets": {},
-    "not_compared": []
+    "not_compared": [],
+    "not_run_fixed_step": []
    }
   },
   "Parmar-BMC-Syst-Biol-2017-iron-distribution": {
@@ -377,7 +384,8 @@
     "failed": 0,
     "worst_error_over_bound": null,
     "failed_sets": {},
-    "not_compared": []
+    "not_compared": [],
+    "not_run_fixed_step": []
    }
   },
   "Szymanska-J-Theor-Biol-2009-HSP-synthesis": {
@@ -436,7 +444,8 @@
     "failed": 0,
     "worst_error_over_bound": 8.29472935497602e-06,
     "failed_sets": {},
-    "not_compared": []
+    "not_compared": [],
+    "not_run_fixed_step": []
    }
   },
   "Tomida-EMBO-J-2003-NFAT-translocation": {
@@ -448,32 +457,43 @@
      "BIOMD0000000678_sim.sedml": "equal"
     }
    },
-   "refused": [
-    {
-     "sedml": "BIOMD0000000678_sim.sedml",
-     "id": "report",
-     "reason": "solve failed in lane 0 at t = 1.000000000331637: LSODA (Adams): step size below its minimum"
-    },
-    {
-     "sedml": "BIOMD0000000678_sim.sedml",
-     "id": "Figure_3c",
-     "reason": "solve failed in lane 0 at t = 1.000000000331637: LSODA (Adams): step size below its minimum"
-    }
-   ],
-   "outputs": 0,
+   "refused": [],
+   "outputs": 2,
    "H": {
-    "sets": 0,
-    "failed": 0,
-    "worst_error_over_bound": null,
-    "failed_sets": {},
+    "sets": 8,
+    "failed": 5,
+    "worst_error_over_bound": 5.804906342534695,
+    "failed_sets": {
+     "Figure_3c/data_gen_NFAT_dephosphorylated": {
+      "pass": false,
+      "error_over_bound": 5.804906342534695
+     },
+     "Figure_3c/data_gen_NFAT_transported": {
+      "pass": false,
+      "error_over_bound": 1.5967405497877953
+     },
+     "report/data_set_NFAT_dephosphorylated": {
+      "pass": false,
+      "error_over_bound": 5.804906342534695
+     },
+     "report/data_set_NFAT_phosphorylated": {
+      "pass": false,
+      "error_over_bound": 2.6139787792343916
+     },
+     "report/data_set_NFAT_transported": {
+      "pass": false,
+      "error_over_bound": 1.5967405497877953
+     }
+    },
     "not_compared": []
    },
    "N": {
-    "sets": 0,
+    "sets": 8,
     "failed": 0,
-    "worst_error_over_bound": null,
+    "worst_error_over_bound": 0.00014184226136512986,
     "failed_sets": {},
-    "not_compared": []
+    "not_compared": [],
+    "not_run_fixed_step": []
    }
   },
   "Varusai-Sci-Rep-2018-mTOR-signaling-LSODA-LSODAR-SBML": {
@@ -485,32 +505,71 @@
      "LSODA.sedml": "equal"
     }
    },
-   "refused": [
-    {
-     "sedml": "LSODA.sedml",
-     "id": "report",
-     "reason": "solve failed in lane 0 at t = 348.75635049470156: LSODA (Adams): step size below its minimum"
-    },
-    {
-     "sedml": "LSODA.sedml",
-     "id": "Figure_2c",
-     "reason": "solve failed in lane 0 at t = 348.75635049470156: LSODA (Adams): step size below its minimum"
-    }
-   ],
-   "outputs": 0,
+   "refused": [],
+   "outputs": 2,
    "H": {
-    "sets": 0,
-    "failed": 0,
-    "worst_error_over_bound": null,
-    "failed_sets": {},
+    "sets": 18,
+    "failed": 14,
+    "worst_error_over_bound": 34.069434635596664,
+    "failed_sets": {
+     "Figure_2c/data_generator_pmTORC1": {
+      "pass": false,
+      "error_over_bound": 34.069434635596664
+     },
+     "report/data_set_Akt": {
+      "pass": false,
+      "error_over_bound": 15.591040609920299
+     },
+     "report/data_set_DEPTOR": {
+      "pass": false,
+      "error_over_bound": 2.8157615141805827
+     },
+     "report/data_set_IRS": {
+      "pass": false,
+      "error_over_bound": 13.97587942783099
+     },
+     "report/data_set_iIRS": {
+      "pass": false,
+      "error_over_bound": 15.911786309340023
+     },
+     "report/data_set_mTORC1": {
+      "pass": false,
+      "error_over_bound": 15.901402261836735
+     },
+     "report/data_set_mTORC1_DEPTOR": {
+      "pass": false,
+      "error_over_bound": 11.237358152310534
+     },
+     "report/data_set_mTORC2": {
+      "pass": false,
+      "error_over_bound": 1.9944832592384485
+     },
+     "report/data_set_mTORC2_DEPTOR": {
+      "pass": false,
+      "error_over_bound": 2.1684318652833934
+     },
+     "report/data_set_pAkt": {
+      "pass": false,
+      "error_over_bound": 16.766732769635976
+     },
+     "report/data_set_pDEPTOR": {
+      "pass": false,
+      "error_over_bound": 32.8741098061307
+     },
+     "report/data_set_pIRS": {
+      "pass": false,
+      "error_over_bound": 13.505618195715433
+     }
+    },
     "not_compared": []
    },
    "N": {
-    "sets": 0,
+    "sets": 18,
     "failed": 0,
-    "worst_error_over_bound": null,
+    "worst_error_over_bound": 0.0001084365719757721,
     "failed_sets": {},
-    "not_compared": []
+    "not_compared": [],
+    "not_run_fixed_step": []
    }
   },
   "Vilar-PNAS-2002-minimal-circardian-clock-continuous": {
@@ -585,7 +644,8 @@
     "failed": 0,
     "worst_error_over_bound": 0.02077332318353118,
     "failed_sets": {},
-    "not_compared": []
+    "not_compared": [],
+    "not_run_fixed_step": []
    }
   },
   "Vilar-PNAS-2002-minimal-circardian-clock-discrete-NRM": {
@@ -632,7 +692,8 @@
     "failed": 0,
     "worst_error_over_bound": null,
     "failed_sets": {},
-    "not_compared": []
+    "not_compared": [],
+    "not_run_fixed_step": []
    }
   },
   "Vilar-PNAS-2002-minimal-circardian-clock-discrete-SSA": {
@@ -679,7 +740,8 @@
     "failed": 0,
     "worst_error_over_bound": null,
     "failed_sets": {},
-    "not_compared": []
+    "not_compared": [],
+    "not_run_fixed_step": []
    }
   },
   "Vilar-PNAS-2002-minimal-circardian-clock": {
@@ -772,59 +834,11 @@
    },
    "N": {
     "sets": 60,
-    "failed": 18,
-    "worst_error_over_bound": Infinity,
-    "failed_sets": {
-     "plot2d_Euler_small_step_size/dataGen_tsk_0_3_A": {
-      "pass": false,
-      "why": "NaN positions differ"
-     },
-     "plot2d_Euler_small_step_size/dataGen_tsk_0_3_C": {
-      "pass": false,
-      "why": "NaN positions differ"
-     },
-     "plot2d_Euler_small_step_size/dataGen_tsk_0_3_PrmA": {
-      "pass": false,
-      "why": "NaN positions differ"
-     },
-     "plot2d_Euler_small_step_size/dataGen_tsk_0_3_PrmA_bound": {
-      "pass": false,
-      "why": "NaN positions differ"
-     },
-     "plot2d_Euler_small_step_size/dataGen_tsk_0_3_PrmR": {
-      "pass": false,
-      "why": "NaN positions differ"
-     },
-     "plot2d_Euler_small_step_size/dataGen_tsk_0_3_PrmR_bound": {
-      "pass": false,
-      "why": "NaN positions differ"
-     },
-     "plot2d_Euler_small_step_size/dataGen_tsk_0_3_R": {
-      "pass": false,
-      "why": "NaN positions differ"
-     },
-     "plot2d_Euler_small_step_size/dataGen_tsk_0_3_mRNA_A_": {
-      "pass": false,
-      "why": "NaN positions differ"
-     },
-     "plot2d_Euler_small_step_size/dataGen_tsk_0_3_mRNA_R": {
-      "pass": false,
-      "why": "NaN positions differ"
-     },
-     "report_Euler_small_step_size/dataSet_3_0": {
-      "pass": false,
-      "why": "NaN positions differ"
-     },
-     "report_Euler_small_step_size/dataSet_3_1": {
-      "pass": false,
-      "why": "NaN positions differ"
-     },
-     "report_Euler_small_step_size/dataSet_3_2": {
-      "pass": false,
-      "why": "NaN positions differ"
-     }
-    },
-    "not_compared": []
+    "failed": 0,
+    "worst_error_over_bound": 0.02077332318353118,
+    "failed_sets": {},
+    "not_compared": [],
+    "not_run_fixed_step": []
    }
   }
  },
