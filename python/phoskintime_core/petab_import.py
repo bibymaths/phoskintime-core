@@ -238,8 +238,13 @@ def from_petab(petab_dir: str | Path) -> dict:
         if scale not in SCALES:
             raise Unsupported(f"parameterScale {scale!r}", pid)
         est = int(_float(r.get("estimate", "1"))) == 1
-        p = {"id": pid, "scale": scale, "lower": _float(r["lowerBound"]), "upper": _float(r["upperBound"]),
-             "nominal": _float(r["nominalValue"]), "estimate": est, "prior": None, "init_prior": None}
+        nominal = _float(r["nominalValue"])
+
+        def bound(k):  # PEtab v1: the bounds of a parameter which is not estimated may be blank
+            return nominal if not est and str(r[k]).strip() == "" else _float(r[k])
+
+        p = {"id": pid, "scale": scale, "lower": bound("lowerBound"), "upper": bound("upperBound"),
+             "nominal": nominal, "estimate": est, "prior": None, "init_prior": None}
         for col, key in (("objectivePriorType", "prior"), ("initializationPriorType", "init_prior")):
             t = r.get(col)
             if _empty(t):

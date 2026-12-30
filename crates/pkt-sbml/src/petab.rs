@@ -731,11 +731,16 @@ pub fn from_petab(petab_dir: &str) -> Result<J, Error> {
         }
         let est = est.trunc() == 1.0;
         let nominal = py_float(need(r, "nominalValue", "parameters")?)?;
+        // PEtab v1: the bounds of a parameter which is not estimated may be blank; its value stands for both
+        let bound = |k: &str| -> Result<f64, Error> {
+            let v = need(r, k, "parameters")?;
+            if !est && v.trim().is_empty() { Ok(nominal) } else { py_float(v) }
+        };
         let mut p = J::obj(vec![
             ("id", J::s(pid)),
             ("scale", J::s(scale)),
-            ("lower", J::Float(py_float(need(r, "lowerBound", "parameters")?)?)),
-            ("upper", J::Float(py_float(need(r, "upperBound", "parameters")?)?)),
+            ("lower", J::Float(bound("lowerBound")?)),
+            ("upper", J::Float(bound("upperBound")?)),
             ("nominal", J::Float(nominal)),
             ("estimate", J::Bool(est)),
             ("prior", J::Null),
