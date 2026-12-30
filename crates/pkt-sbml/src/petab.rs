@@ -11,6 +11,7 @@ use crate::sbml::{from_sbml, universal_newlines};
 use crate::{sha256_hex, unsupported, Error};
 
 mod to_v2;
+mod conditions;
 mod v2;
 
 /// See [`crate::petab_v1_to_v2`].
@@ -658,16 +659,16 @@ pub fn from_petab(petab_dir: &str) -> Result<J, Error> {
     // one here would be overwritten by that derivation
     let from_size: HashSet<String> = sb.from_size.into_iter().collect();
 
-    // conditions: numeric values of model constants (not of species, not naming parameters)
+    // conditions: numbers or parameters of the table, by model quantity
     let cond_file = d.join(&one["condition_files"]);
     let conds = tsv(&cond_file)?;
     if conds.is_empty() {
         return Err(unsupported("an empty condition table", ""));
     }
-    let mut cond_values: Vec<(String, Vec<(String, f64)>)> = vec![];
+    let mut written: Vec<(String, Vec<(String, conditions::Val)>)> = vec![];
     for c in &conds {
         let cid = need(c, "conditionId", "conditions")?;
-        if cond_values.iter().any(|(id, _)| id == cid) {
+        if written.iter().any(|(id, _)| id == cid) {
             return Err(unsupported(&format!("condition {cid:?} is listed twice"), ""));
         }
         if c.extra {
@@ -680,16 +681,17 @@ pub fn from_petab(petab_dir: &str) -> Result<J, Error> {
                 continue;
             }
             let Some(v) = v.as_deref().filter(|v| !empty(Some(v))) else { continue };
-            let f = py_float(v).map_err(|_| unsupported(&format!("condition {cid:?}: {k} = {v:?} names a parameter (not yet)"), ""))?;
-            if f.is_nan() {
-                continue;
-            }
+            let val = match py_float(v) {
+                Ok(f) if f.is_nan() => continue,
+                Ok(f) => conditions::Val::Num(f),
+                Err(_) => conditions::Val::Par(v.trim().to_string()),
+            };
             if compartments.contains(k) {
                 return Err(unsupported(&format!("condition {cid:?} sets the size of compartment {k:?} (not yet)"), ""));
             }
-            vals.push((k.clone(), f));
+            vals.push((k.clone(), val));
         }
-        cond_values.push((cid.to_string(), vals));
+        written.push((cid.to_string(), vals));
     }
 
     // parameters
@@ -768,7 +770,7 @@ pub fn from_petab(petab_dir: &str) -> Result<J, Error> {
         if compartments.contains(pid) {
             return Err(unsupported("a compartment size in the parameter table (sizes are folded into the rates)", pid));
         }
-        if cond_values.iter().any(|(_, vals)| vals.iter().any(|(k, _)| k == pid)) {
+        if written.iter().any(|(_, vals)| vals.iter().any(|(k, _)| k == pid)) {
             return Err(unsupported("a parameter of the table that a condition also sets", pid));
         }
         if model_ids.contains(pid) && !const_ids.contains(pid) {
@@ -802,6 +804,9 @@ pub fn from_petab(petab_dir: &str) -> Result<J, Error> {
         }
     }
 
+    let param_ids: HashSet<String> = params.iter().filter_map(|p| p.get("id").and_then(|i| i.as_str()).map(String::from)).collect();
+    let (mut cond_values, started) = conditions::lower(&mut model, &written, &param_ids, &from_size)?;
+    let const_ids = ids_of("constants", "id", &model);
     let state_ids = ids_of("states", "id", &model);
     for (cid, vals) in &cond_values {
         for (k, _) in vals {
@@ -859,7 +864,6 @@ pub fn from_petab(petab_dir: &str) -> Result<J, Error> {
             ("distribution", J::s(dist)),
         ]));
     }
-    let param_ids: HashSet<String> = params.iter().filter_map(|p| p.get("id").and_then(|i| i.as_str()).map(String::from)).collect();
     // placeholders whose values one observable cannot hold (per measurement): one observable per set of values
     observables.retain(|o| {
         let id = o.get("id").and_then(|v| v.as_str());
@@ -886,6 +890,12 @@ pub fn from_petab(petab_dir: &str) -> Result<J, Error> {
             if !cond_values.iter().any(|(id, _)| id == c) {
                 return Err(unsupported(&format!("measurement of unknown condition {c:?}"), oid));
             }
+        }
+        if pre.is_some() && started.contains(sim) {
+            return Err(unsupported(
+                &format!("condition {sim:?} sets the start of a species or discrete variable after a pre-equilibration (not yet)"),
+                oid,
+            ));
         }
         let u = (sim.to_string(), pre.map(String::from));
         if !used.contains(&u) {

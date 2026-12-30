@@ -242,6 +242,92 @@ def _split_observables(observables: list[dict], meas_rows: list[dict], obs_ids: 
     return out
 
 
+def _lower_conditions(model: dict, conds: dict[str, dict[str, float | str]], param_ids: set[str],
+                      from_size: set[str]) -> tuple[dict[str, dict[str, float]], set[str]]:
+    """Condition entries that a constant's number cannot express: a parameter of the table as the value, or a target
+    whose value the model itself sets at the start (a species, a discrete variable, a constant with an initial
+    assignment). The value of a condition is ``X__cond + sum_p X__cond_is_p * p``; a plain constant ``X`` becomes
+    that assignment, the others get an initial assignment ``piecewise(value, X__cond_set == 1, original)``.
+    Returns the conditions in numbers and those that set the start of a species or discrete variable; ``model`` is
+    changed in place."""
+    targets: dict[str, None] = {}
+    for cid, vals in conds.items():
+        for k, v in vals.items():
+            if isinstance(v, str) and v not in param_ids:
+                raise Unsupported(f"condition {cid!r}: {k} = {v!r} names no parameter of the table")
+            targets[k] = None
+    lists = (("constants", "id"), ("discrete", "id"), ("states", "id"), ("assignments", "target"), ("reactions", "id"))
+    taken = set(param_ids) | {c[field] for key, field in lists for c in model[key]}
+
+    def fresh(name: str) -> str:
+        while name in taken:
+            name += "_"
+        taken.add(name)
+        return name
+
+    new: dict[str, tuple] = {}
+    assignments = []
+    for x in targets:
+        state = next((c for c in model["states"] if c["id"] == x), None)
+        discrete = next((c for c in model["discrete"] if c["id"] == x), None)
+        constant = next((c for c in model["constants"] if c["id"] == x), None)
+        assigned = next((a["math"] for a in model["initial_assignments"] if a["target"] == x), None)
+        names = [vals[x] for vals in conds.values() if isinstance(vals.get(x), str)]
+        start = state is not None or discrete is not None
+        if (not (start or assigned is not None or names)) or x in from_size or (not start and constant is None):
+            if names:
+                raise Unsupported(f"a condition sets {x!r}, which is not a constant of the model, to a parameter")
+            continue
+        own = state.get("initial") if state is not None else (discrete or constant).get("value")
+        own = math.nan if own is None else own
+        value = fresh(f"{x}__cond")
+        by_start = start or assigned is not None
+        flag = fresh(f"{x}__cond_set") if by_start else None
+        is_: dict[str, str] = {}
+        for p in names:
+            if p not in is_:
+                is_[p] = fresh(f"{x}__cond_is_{p}")
+        model["constants"].append({"id": value, "value": 0.0 if by_start else own})
+        if flag is not None:
+            model["constants"].append({"id": flag, "value": 0.0})
+        model["constants"].extend({"id": c, "value": 0.0} for c in is_.values())
+        expr: Any = value
+        if is_:
+            expr = ["+", value, *(["*", c, p] for p, c in is_.items())]
+        if flag is not None:
+            math_ = ["piecewise", expr, ["eq", flag, 1.0], assigned if assigned is not None else own]
+            ia = {"target": x, "math": math_}
+            at = next((i for i, a in enumerate(model["initial_assignments"]) if a["target"] == x), None)
+            if at is None:
+                model["initial_assignments"].append(ia)
+            else:
+                model["initial_assignments"][at] = ia
+        else:
+            model["constants"] = [c for c in model["constants"] if c["id"] != x]
+            assignments.append({"target": x, "math": expr})
+        new[x] = (value, flag, is_, start)
+    # first: they read constants only, and other assignments may read them
+    model["assignments"][:0] = assignments
+    out: dict[str, dict[str, float]] = {}
+    started = set()
+    for cid, vals in conds.items():
+        v: dict[str, float] = {}
+        for k, val in vals.items():
+            if k not in new:
+                v[k] = val
+                continue
+            value, flag, is_, start = new[k]
+            if start:
+                started.add(cid)
+            if flag is not None:
+                v[flag] = 1.0
+            v[value] = 0.0 if isinstance(val, str) else val
+            if isinstance(val, str):
+                v[is_[val]] = 1.0
+        out[cid] = v
+    return out, started
+
+
 def from_petab(petab_dir: str | Path) -> dict:
     """The core problem of a PEtab v1 directory (``problem.yaml`` with one problem, one condition)."""
     import yaml  # noqa: PLC0415
@@ -268,13 +354,13 @@ def from_petab(petab_dir: str | Path) -> dict:
     from_size = {a["target"] for a in model["initial_assignments"]} - assigned
     del doc
 
-    # conditions: numeric values of model constants (not of species, not naming parameters)
+    # conditions: numbers or parameters of the table, by model quantity
     conds = _tsv(d / pr["condition_files"][0])
     if not conds:
         raise Unsupported("an empty condition table")
-    cond_values: dict[str, dict[str, float]] = {}
+    written: dict[str, dict[str, float | str]] = {}
     for c in conds:
-        if c["conditionId"] in cond_values:
+        if c["conditionId"] in written:
             raise Unsupported(f"condition {c['conditionId']!r} is listed twice")
         vals = {}
         for k, v in c.items():
@@ -283,15 +369,16 @@ def from_petab(petab_dir: str | Path) -> dict:
             if _empty(v):  # not set by this condition (PEtab's NaN: keep)
                 continue
             try:
-                f = float(v)
+                f: float | str = float(v)
             except ValueError:
-                raise Unsupported(f"condition {c['conditionId']!r}: {k} = {v!r} names a parameter (not yet)") from None
-            if math.isnan(f):
-                continue
+                f = v.strip()
+            else:
+                if math.isnan(f):
+                    continue
             if k in compartments:
                 raise Unsupported(f"condition {c['conditionId']!r} sets the size of compartment {k!r} (not yet)")
             vals[k] = f
-        cond_values[c["conditionId"]] = vals
+        written[c["conditionId"]] = vals
 
     # parameters
     par_rows = _tsv(d / spec["parameter_file"])
@@ -328,7 +415,7 @@ def from_petab(petab_dir: str | Path) -> dict:
             p[key] = {"type": t, "parameters": pars}
         if pid in compartments:
             raise Unsupported("a compartment size in the parameter table (sizes are folded into the rates)", pid)
-        if any(pid in vals for vals in cond_values.values()):
+        if any(pid in vals for vals in written.values()):
             raise Unsupported("a parameter of the table that a condition also sets", pid)
         if pid in model_ids and pid not in const_ids:
             raise Unsupported("an estimated or tabled parameter that is not a constant of the model", pid)
@@ -346,6 +433,8 @@ def from_petab(petab_dir: str | Path) -> dict:
         if c["id"] in nominal:
             c["value"] = nominal[c["id"]]
 
+    cond_values, started = _lower_conditions(model, written, {p["id"] for p in params}, from_size)
+    const_ids = {c["id"] for c in model["constants"]}
     state_ids = {s["id"] for s in model["states"]}
     for cid_, vals in cond_values.items():
         for k in vals:
@@ -395,6 +484,9 @@ def from_petab(petab_dir: str | Path) -> dict:
         for c in (sim, pre):
             if c is not None and c not in cond_values:
                 raise Unsupported(f"measurement of unknown condition {c!r}", r["observableId"])
+        if pre is not None and sim in started:
+            raise Unsupported(f"condition {sim!r} sets the start of a species or discrete variable after a "
+                              "pre-equilibration (not yet)", r["observableId"])
         used.add((sim, pre))
         if r["observableId"] not in obs_ids:
             raise Unsupported("measurement of an unknown observable", r["observableId"])
