@@ -227,6 +227,11 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
     **dense output in the core** -- an option under which the step sequence does not depend on the output times
     (output by interpolation), turned on by PhosKinTime; the 5e-8 test stays; cost and accuracy measured. (2)
     `log_det_F` of a Fisher matrix singular at `rank_tol` is **-inf** (PhosKinTime d32a12de). Then the flip.
+49. **2026-12-30: PhosKinTime #125 judgement calls (owner, one round of questions).** t1 fallback (a bundle without t1):
+    **the first positive time difference, as ptmweight** (replaces decision 46's first positive time), with a warning.
+    Static vs time-resolved: at the same θ, plus an optional `weights_static_run`; no automatic refit. Kept: edges a
+    bundle leaves unresolved keep whole static rows (Σα kept); `kinopt_alpha_source` other than workbook and a
+    renormalising `remove_edge` are refused in time-resolved mode. Parameter tables and loop gains show α(t).
 
 ## Provisional
 
