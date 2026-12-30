@@ -187,6 +187,20 @@ Rule (owner, 2026-12-28, away ~8 h from 06:20): decisions are split by risk.
     about 5x libroadrunner's there; 2.5e-6 absolute at 1e-12). Accepted as tolerance-proportional error: no
     investigation, no default changed; users tighten tolerances when they need more.
 
+46. **2026-12-30: time-resolved network weights (owner; PhosKinTime #125, phoskintime-core #12).** Both are built
+    now, before phoskintime-core's release (#125 on `core-replacement`). α(t), β(t) (ptmweight: one value per data
+    time, first-difference penalty over τ = ln(1 + t/t₁), L2 or L1) enter PhosKinTime piecewise-linearly in τ, end
+    values held, breakpoints at the data times, for L2 and L1 results alike. Static weights stay the default
+    (`weights = "static" | "time_resolved"`). TF-degree normalisation by the static s; `dirichlet` and
+    `weight_smoothing` refused by name in time-resolved mode. A time-resolved run reports: static vs time-resolved on
+    PhosKinTime's own criterion; ptmweight's multistart bands per edge; provenance in metadata.json (λ_α, λ_β,
+    selection rule, penalty, bundle sha256); a warning when β_j(t) changes sign. The documentation explains three
+    readings of α(t) besides dynamics counted twice (a real time-varying network, effective activity correcting the
+    drive proxy, identifiability over time), with outputs for each: a handover table (dominant kinase per site and
+    time, changes only where bands do not overlap), a drive-correction view (spread of α_ik(t) across a kinase's
+    sites), and a resolved-edge mask (edges with bands wider than a set fraction marked unresolved, optionally held
+    static). Input tables: ptmweight is asked to propose them first; the owner decides.
+
 ## Provisional
 
 - 2026-12-28 `libm` (merge `e3ba95d`): `hypot` was also routed through `libm` and banned by the lint test,
