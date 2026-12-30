@@ -119,3 +119,62 @@ Notes
 | Algebraic rules (issue #3) | Test Suite 3.5.0 AlgebraicRule cases (125 cases, 730 files) against the suite's results at the cases' tolerances; core rtol 1e-10 / atol 1e-14 with `bdf` and with `radau5` (`a752bb6`, 2026-12-30) | **not run** as a whole under both methods, 0 fail: `bdf` 504 files pass, 226 not run (75 cases pass, 50 not run); `radau5` 460 pass, 270 not run (68 / 57). Not run: refused by name (compartment of changing size, comp, stoichiometryMath and other constructs the reader does not read; event delays, priorities with `bdf`; state events with `radau5`), each file listed in the result | `gates/results/dae_algebraic.json` | `python3 gates/dae_algebraic.py --suite <SBML Test Suite 3.5.0>/semantic --work <folder> --out gates/results/dae_algebraic.json` |
 | Rest-start gradients and multistep sensitivities (issue #9) | 6 invented rest-start models (steady start and pre-equilibration, with and without conservation laws, initial assignments read at rest, a neutral state, events) x adjoint discrete (all, every, bisection), interpolated, backsolve, against Richardson differences and forward sensitivities, discrete against a long simulation to rest; BDF and LSODA sensitivities on 6 models (events, timed changes, start state, steady start); bound 1e-5 (2026-12-30) | **pass**: 120 of 120; worst 2.1e-6 (backsolve). The first run failed 2 of the 6 long-simulation rows on a reference defect (ACCEPTANCE.md amendment) | `gates/results/rest_and_multistep_sens.json` | `PKT_GATE_OUT=$PWD/gates/results/rest_and_multistep_sens.json cargo test --release -p pkt-sim --test rest_multistep_grad` |
 | S SED-ML and OMEX | BioSimulators test suite SBML archives (commit `05ee09a`, 13): round trips (E), tables against the shipped `reports.h5` (H) and against libroadrunner 2.12.0 at rtol = atol = 1e-12 (N), core rtol 1e-12 / atol 1e-14, G1 rule per data set (2026-12-30) | **fail**: E pass (13 archives, 12 SED-ML documents identical; 1 refused: L1V2). H 149 of 192 data sets fail (N passes on those sets except the Euler ones, so the shipped values are not within the rule of a 1e-12 solve either). N 18 of 192 fail, all the fixed-step Euler run of Vilar (KiSAO 30) against CVODE (NaN positions differ). 4 outputs do not solve at 1e-12 / 1e-14 (LSODA step size below its minimum, Tomida and Varusai; they run at the default 1e-10 / 1e-12). 18 outputs refused by name (stochastic KiSAO 27 / 29, KiSAO 86, L1V2). Specification examples (information only) in the file | `gates/results/sedml.json` | `.ref-env-074/bin/python -I gates/sedml.py --bts <Biosimulators_test_suite> --spec <sed-ml> --work <folder>` |
+
+## PB — PEtab benchmark collection against AMICI (issue #11)
+
+Rules: ACCEPTANCE.md, PB. Collection `c44d5ede9bf9`, core `d800a87`, AMICI 1.3.0. Result file
+`gates/results/pb.json`. **fail**: 37 cases, 16 read, 21 refused; 14 pass, 2 fail, 21 not run.
+
+    cargo build --release -p pkt-cli --bin pktcore-fit
+    <AMICI env>/bin/python -I gates/pb_benchmarks.py --collection runs/petab-benchmark/collection/problems --core <target>/release/pktcore-fit
+
+- `Borghans_BiophysChem1997` fails as in R-PB (1.97 of the bound at the default tolerance; owner: stays).
+- `Giordano_Nature2020` fails on the trajectories only. Its populations are fractions of 1e-7 to 1e-3 that grow
+  several hundredfold, so the absolute tolerance 1e-10 of the gate is coarse for them (core up to 2e-4 relative off).
+  At rtol 1e-10, atol 1e-14 the core agrees with libroadrunner to about 1e-7 relative at the checked points (a one-off check, not part of the gate); AMICI at
+  1e-12 is about 5e-6 from both. Not a changed tolerance: the case stays fail. Its `piecewise` switch times are
+  expressions of a parameter, which the core does not turn into breakpoints (only numeric thresholds).
+- Not gated: the core against the collection's `simulations.tsv` is within G1's bound in 3 of 10 read v1 cases
+  that have a matching table.
+- Gradients are not part of PB (R-PB's gradient checks are unchanged and were not rerun); fits and timings: not run
+  (fides is in no reference environment).
+
+| case | outcome | worst fraction or refusal |
+|---|---|---|
+| Alkan_SciSignal2018 v1 | pass | NLL 0.032, simulations 0.99 of the bound |
+| Armistead_CellDeathDis2024 v1 | not run | condition `<name>` sets the initial value of species `<name>` (not yet) |
+| Bachmann_MSB2011 v1 | not run | observableParameter1_`<id>`: values that differ between measurements and name parameters (not yet) (`<id>`) |
+| Beer_MolBioSystems2014 v1 | not run | condition `<name>`: `<id>` = `<name>` names a parameter (not yet) |
+| Bertozzi_PNAS2020 v1 | not run | condition `<name>`: `<id>` = `<name>` names a parameter (not yet) |
+| Blasi_CellSystems2016 v1 | not run | placeholders without values (no `<id>`): [`<name>`] (`<id>`) |
+| Boehm_JProteomeRes2014 v1 | pass | NLL 9e-05, simulations 0.0015 of the bound |
+| Boehm_JProteomeRes2014 v2 | pass | NLL 9.7e-05, simulations 0.0015 of the bound |
+| Borghans_BiophysChem1997 v1 | fail | negative log-likelihood 0.0147, simulations 1.97 of the bound |
+| Brannmark_JBC2010 v1 | not run | observableParameter1_`<id>`: values that differ between measurements and name parameters (not yet) (`<id>`) |
+| Bruno_JExpBot2016 v1 | not run | condition `<name>`: `<id>` = `<name>` names a parameter (not yet) |
+| Chen_MSB2009 v1 | not run | noiseParameter1_`<id>`: values that differ between measurements of one condition (not yet) (`<id>`) |
+| Crauste_CellSystems2017 v1 | not run | noiseParameter1_`<id>`: values that differ between measurements of one condition (not yet) (`<id>`) |
+| Elowitz_Nature2000 v1 | pass | NLL 0.00063, simulations 0.019 of the bound |
+| Fiedler_BMCSystBiol2016 v1 | not run | observableParameter1_`<id>`: values that differ between measurements and name parameters (not yet) (`<id>`) |
+| Froehlich_CellSystems2018 v1 | not run | observableParameter1_`<id>`: values that differ between measurements and name parameters (not yet) (`<id>`) |
+| Fujita_SciSignal2010 v1 | not run | noiseParameter1_`<id>`: values that differ between measurements of one condition (not yet) (`<id>`) |
+| Giordano_Nature2020 v1 | fail | negative log-likelihood 7.95e-06, simulations 899 of the bound |
+| Isensee_JCB2018 v1 | not run | observableParameter1_`<id>`: values that differ between measurements and name parameters (not yet) (`<id>`) |
+| Lang_PLOSComputBiol2024 v1 | not run | condition `<name>`: `<id>` = `<name>` names a parameter (not yet) |
+| Laske_PLOSComputBiol2019 v1 | not run | condition `<name>` sets the initial value of species `<name>` (not yet) |
+| Liu_IFACPapersOnLine2025 v1 | not run | condition `<name>` setting `<name>`, which an initial assignment sets |
+| Lucarelli_CellSystems2018 v1 | not run | condition `<name>`: `<id>` = `<name>` names a parameter (not yet) |
+| Okuonghae_ChaosSolitonsFractals2020 v1 | pass | NLL 0.0021, simulations 0.00065 of the bound |
+| Oliveira_NatCommun2021 v1 | pass | NLL 0.005, simulations 0.0014 of the bound |
+| Perelson_Science1996 v1 | pass | NLL 2.6e-10, simulations 0.0013 of the bound |
+| Rahman_MBS2016 v1 | pass | NLL 3.9e-06, simulations 0.0016 of the bound |
+| Raia_CancerResearch2011 v1 | pass | NLL 0.00027, simulations 0.0045 of the bound |
+| Raimundez_PCB2020 v1 | pass | NLL 0.00054, simulations 0.01 of the bound |
+| SalazarCavazos_MBoC2020 v1 | not run | noiseParameter1_`<id>`: values that differ between measurements of one condition (not yet) (`<id>`) |
+| Schwen_PONE2014 v1 | not run | observableParameter1_`<id>`: values that differ between measurements and name parameters (not yet) (`<id>`) |
+| Schwen_PONE2014 v2 | pass | NLL 7.5e-05, simulations 0.0021 of the bound |
+| Smith_BMCSystBiol2013 v1 | not run | condition `<name>` sets `<name>`, which is not a constant of the model |
+| Sneyd_PNAS2002 v1 | pass | NLL 0.0018, simulations 0.032 of the bound |
+| Weber_BMC2015 v1 | pass | NLL 0.00012, simulations 0.0022 of the bound |
+| Zhao_QuantBiol2020 v1 | not run | noiseParameter1_`<id>`: values that differ between measurements and name parameters (not yet) (`<id>`) |
+| Zheng_PNAS2012 v1 | pass | NLL 0.0019, simulations 0.2 of the bound |

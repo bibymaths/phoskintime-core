@@ -1,5 +1,17 @@
 # PROGRESS
 
+## 2026-12-30: #11 PEtab benchmark collection, gate PB (branch of this entry, not merged)
+
+- Gate PB **fail** (GATES.md, `gates/results/pb.json`): 37 cases, 16 read, 14 pass, 2 fail (Borghans as in R-PB;
+  Giordano: absolute tolerance coarse for its small populations), 21 refused.
+- Import fixes (11 -> 16 read): `<apply>` around a lone `<apply>`; `constant="false"` symbols nothing changes set by
+  the tables; byte order mark; blank bounds of fixed parameters.
+- Missing (refused): per-measurement observable / noise parameters; a condition value that names a parameter; a
+  condition setting a species' initial value, an event-assigned or initial-assigned quantity; steady-state data
+  (t = inf). Also open: `piecewise` switch times given by parameters are no breakpoints; the Python exporter refuses
+  the SBML `layout` package the native reader reads.
+- Fits and timings: not run.
+
 ## 2026-12-30: #8 batched sparse LU (branch of this entry, not merged)
 
 - Scalar paths by share of samples (chronon; before): sparse LU solve 19% (152 states, largest block 61) and 24%
