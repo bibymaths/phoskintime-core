@@ -4,6 +4,7 @@
 
 Running: integration step 8; DE follow-ups (lanes); adjoints with events (#9); SBML writer and validator binding;
 experiments + progress (done, awaiting a check of two python failures). Merged today: PEtab v1 -> v2 writer (PW pass).
+Next core items (owner 2026-12-30, step 8 findings): sbmlsim's constant cost rows for fixed noise reported by the core (objective unchanged); DE members evaluated across threads (bit-identical, kept only if >=2% faster).
 Queue, in order as slots free: fit progress callback; #3 DAE; #9 rest; failing gates; #5 SBML features; #8 SIMD and
 sparse LU; integration steps 9-13; SED-ML + OMEX; #11 PEtab benchmarks; #7 BioModels; web front end and panels;
 release preparation; last, the final gate rerun and a high-effort review.
