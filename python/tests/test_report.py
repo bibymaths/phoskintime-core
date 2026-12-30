@@ -95,3 +95,13 @@ def test_compile_pdf_without_typst(tmp_path, monkeypatch):
                             ("binary", "no executable 'typst' on PATH"), ("/nowhere/typst", "no executable")):
         with pytest.raises(RuntimeError, match=message):
             compile_pdf(tmp_path / "a.typ", typst=choice)
+
+
+def test_section_levels_below_one():
+    """A level of 0 or below renders as a top-level section, as sbmlsim's renderers do (R1; the module read the level
+    as unsigned and raised OverflowError on a negative one)."""
+    for level in (0, -1, -(2**62)):
+        d = Document("t", (Section("S", (p("x"),), level=level),))
+        top = Document("t", (Section("S", (p("x"),), level=1),))
+        assert TypstRenderer().render(d) == TypstRenderer().render(top)
+        assert LaTeXRenderer().render_standalone(d) == LaTeXRenderer().render_standalone(top)

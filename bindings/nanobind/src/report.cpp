@@ -90,9 +90,10 @@ struct Classes {
             Value title = field(b, "title");
             Value inner = blocks(b.attr("blocks"));
             nb::object level = b.attr("level");
-            const unsigned long long l = PyLong_AsUnsignedLongLong(level.ptr());
+            // signed: sbmlsim renders a negative or zero level as well (Section.level is i64 in pkt-report)
+            const long long l = PyLong_AsLongLong(level.ptr());
             if (PyErr_Occurred()) throw nb::python_error();
-            return tuple("section", std::move(title), std::move(inner), owned(pkt_value_uint(l)), field(b, "label"));
+            return tuple("section", std::move(title), std::move(inner), owned(pkt_value_int(l)), field(b, "label"));
         }
         raise(PyExc_TypeError, "unknown block " + nb::cast<std::string>(nb::repr(b)));
     }

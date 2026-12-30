@@ -91,6 +91,7 @@ fn block(v: &Value) -> Result<Block, Failure> {
             title: text(title)?,
             blocks: items(blocks, block)?,
             level: match level {
+                Value::Int(i) => *i,
                 Value::UInt(u) => (*u).try_into().map_err(|_| bad())?,
                 _ => return Err(bad()),
             },
