@@ -26,6 +26,13 @@ pub(crate) struct Rates {
     pub algebraic: std::collections::HashSet<String>,
 }
 
+fn reads_rate(e: &J) -> bool {
+    match e {
+        J::Arr(v) => v.first().and_then(J::as_str) == Some(RATE_OF) || v.iter().skip(1).any(reads_rate),
+        _ => false,
+    }
+}
+
 /// A walk deeper than this is a cycle (a rate that reads itself).
 const MAX_DEPTH: usize = 256;
 
@@ -49,6 +56,10 @@ impl Rates {
                     return Err(unsupported("rateOf() of what is no symbol", at));
                 };
                 self.derivative(x, at, depth + 1)?
+            }
+            // SBML's rate of change before the start is 0, the history the engine holds is the value at the start
+            J::Arr(v) if v.first().and_then(J::as_str) == Some("delay") && v.get(1).is_some_and(reads_rate) => {
+                return Err(unsupported("delay() of a rateOf()", at));
             }
             J::Arr(v) if !v.is_empty() => {
                 let mut out = vec![v[0].clone()];

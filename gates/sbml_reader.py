@@ -211,14 +211,14 @@ def core_trajectories(core: dict, names: list[str], grid, work: Path, runner: st
     """(values, None, None) of ``names`` in the core engine, or (None, status, error). A reaction id is its rate."""
     import numpy as np
 
-    core = json.loads(json.dumps(core))
-    rates = {r["id"]: r["rate"] for r in core["reactions"]}
-    core["assignments"] += [{"target": n, "math": rates[n]} for n in names if n in rates]
+    # a reaction id is its rate (an output of the core)
     model, job = work.with_suffix(".sim.json"), work.with_suffix(".job.json")
     model.write_text(json.dumps(core))
     start, end, steps = grid
     times = [start + (end - start) * k / steps for k in range(steps + 1)]
-    job.write_text(json.dumps({"model": str(model), "rtol": 1e-12, "atol": 1e-16, "lanes": 1, "method": "kencarp5",
+    # KenCarp5 refuses algebraic rules by name: bdf for those models (ACCEPTANCE, "Issue #5")
+    method = "bdf" if core.get("algebraic_rules") else "kencarp5"
+    job.write_text(json.dumps({"model": str(model), "rtol": 1e-12, "atol": 1e-16, "lanes": 1, "method": method,
                                "cases": [{"name": "n", "times": times, "selections": names}]}))
     try:
         r = subprocess.run([runner, str(job)], capture_output=True, text=True, timeout=600)
@@ -243,7 +243,14 @@ def one(core_file: str, source: str, runner: str) -> dict:
     x1 = load("x1", X1)
     writer = load("levels", ROOT / "gates" / "sbml_writer_levels.py")
     core = json.loads(Path(core_file).read_text())
-    model = libsbml.readSBMLFromFile(source).getModel()
+    document = libsbml.readSBMLFromFile(source)
+    if document.getPlugin("comp") is not None and document.getPackageRequired("comp"):
+        # the ids of a comp model are those of its flat form (libroadrunner flattens it the same way)
+        props = libsbml.ConversionProperties()
+        props.addOption("flatten comp", True)
+        props.addOption("performValidation", False)
+        document.convert(props)
+    model = document.getModel()
     symbols = {x["id"] for part in ("constants", "discrete", "states") for x in core[part]}
     symbols |= {a["target"] for a in core["assignments"]} | {r["id"] for r in core["reactions"]}
     kv = x1.case_settings(Path(source))
@@ -296,7 +303,10 @@ def against_suite(core, core_file, source, model, kv, names, grid, runner, refus
         rows = [r for r in csv.reader(f) if r]
     header = [h.strip() for h in rows[0]]
     want = np.array([[float(v.strip().replace("INF", "inf").replace("NaN", "nan")) for v in r] for r in rows[1:]])
-    values, status, error = core_trajectories(core, names, grid, Path(core_file).with_suffix(""), runner)
+    # the sizes of compartments that change are asked for as outputs too
+    changing = sorted({s.getCompartment() for s in (model.getSpecies(n) for n in names) if s is not None}
+                      - {c["id"] for c in core["constants"]})
+    values, status, error = core_trajectories(core, names + changing, grid, Path(core_file).with_suffix(""), runner)
     if values is None:
         return {"n": status, "n_error": error[:300]}
     listed = lambda key: {v.strip() for v in kv.get(key, "").split(",") if v.strip()}
@@ -307,7 +317,8 @@ def against_suite(core, core_file, source, model, kv, names, grid, runner, refus
         species = model.getSpecies(n)
         if species is not None:
             amounts = species.getHasOnlySubstanceUnits()
-            size = sizes.get(species.getCompartment())
+            compartment = species.getCompartment()
+            size = values[:, len(names) + changing.index(compartment)] if compartment in changing else sizes.get(compartment)
             if n in listed("amount") and not amounts:
                 got *= size
             elif n in listed("concentration") and amounts:

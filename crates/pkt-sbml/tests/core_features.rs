@@ -125,3 +125,14 @@ fn reaction_ids_functions_and_missing_math() {
     let want = 1.0 - 3.0 - 1.0 + std::f64::consts::FRAC_PI_3 + 24.0;
     assert!(close(v[0][0], want) && v[0][1] == 6.022_141_79e23, "{v:?}");
 }
+
+/// A constant species in a compartment that grows keeps its amount.
+#[test]
+fn a_constant_species_keeps_its_amount() {
+    let c = r#"<compartment id="C" size="1" constant="false"/>"#;
+    let species = SPECIES.replace("constant=\"false\"/>", "constant=\"true\"/>");
+    let rule = format!(r#"</listOfParameters><listOfRules><rateRule variable="C">{}</rateRule></listOfRules>"#, math("<cn>1</cn>"));
+    let text = doc("", &decay(c, &species, &rule, r#"stoichiometry="1" constant="true""#, LAW));
+    let v = run(&text, &[3.0], &["S"]);
+    assert!(close(v[0][0], 0.5), "{v:?}");
+}

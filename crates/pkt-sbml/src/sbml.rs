@@ -521,10 +521,9 @@ pub fn from_sbml_at(text: &str, base: Option<&std::path::Path>) -> Result<Read, 
         let live = sizes.contains_key(comp) && (ia_symbols.contains(comp) || rules_assign.contains_key(comp));
         let boundary = level_bool(s, "boundaryCondition", sid, l2.then_some(false))?;
         let constant = level_bool(s, "constant", sid, l2.then_some(false))?;
-        // In a compartment of changing size an event conserves the amount, so the amount is what is integrated;
-        // a species that a rule gives (or a constant one) keeps its concentration
+        // In a compartment of changing size the amount is what a reaction or an event changes, and what stays where
+        // neither does (boundary and constant species too); a species that a rule gives keeps its concentration
         let amount = (!amount_only
-            && !constant
             && varying.contains(comp)
             && !rules_assign.contains_key(sid)
             && !rules_rate.contains_key(sid)
@@ -587,7 +586,7 @@ pub fn from_sbml_at(text: &str, base: Option<&std::path::Path>) -> Result<Read, 
             as_amount.insert(sid.to_string(), (name.clone(), comp.to_string()));
             let math = J::Arr(vec![J::s("/"), J::s(&name), J::s(comp)]);
             amount_rules.push(J::obj(vec![("target", J::s(sid)), ("math", math)]));
-            if !boundary {
+            if !boundary && !constant {
                 states.push((name, init));
             } else if event_targets.contains(sid) {
                 discrete.set(&name, init);

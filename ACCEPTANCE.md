@@ -1307,3 +1307,6 @@ No tolerance of any earlier section changes; the reader gates keep their rules (
   results file holds what does not depend on the draw, their `error` variable a test of the draws): such a case run
   with `event_seed` is judged by its own settings file (`|expected - actual| <= absolute + relative |expected|`).
   Decisions 35 and 38 are unchanged.
+- **Reader gate N, models with algebraic rules** (read since issue #3, after the last L3 run): the core runs them
+  with `bdf`, KenCarp5 refusing them by name; rule, tolerances and reference are unchanged. A comp document's ids
+  are those of its flat form (libSBML's flattening), for the reference and the listed variables.
