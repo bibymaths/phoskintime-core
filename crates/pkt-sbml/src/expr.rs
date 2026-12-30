@@ -451,6 +451,15 @@ pub fn validate(model: &J) -> Result<(), Error> {
         }
         reads(field(r, "math")?, &format!("rate rule {t}"))?;
     }
+    let mut algebraic: BTreeSet<&str> = BTreeSet::new();
+    for r in model.get("algebraic_rules").and_then(|a| a.as_arr()).map(Vec::as_slice).unwrap_or(&[]) {
+        let t = str_of(r, "target")?;
+        if defined.get(t) != Some(&"state") {
+            return Err(Error::Invalid(format!("algebraic rule determining '{t}', which is no state")));
+        }
+        algebraic.insert(t);
+        reads(field(r, "math")?, &format!("algebraic rule of {t}"))?;
+    }
     for ev in list(model, "events")? {
         let id = str_of(ev, "id")?;
         reads(field(ev, "trigger")?, &format!("event {id}"))?;
@@ -483,7 +492,7 @@ pub fn validate(model: &J) -> Result<(), Error> {
     for (kind, key) in [("constants", "value"), ("discrete", "value"), ("states", "initial")] {
         for c in list(model, kind)? {
             let id = str_of(c, "id")?;
-            if c.get(key) == Some(&J::Null) && !with_ia.contains(id) {
+            if c.get(key) == Some(&J::Null) && !with_ia.contains(id) && !algebraic.contains(id) {
                 return Err(unsupported(NO_VALUE, id));
             }
         }

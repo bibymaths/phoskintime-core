@@ -452,6 +452,8 @@ impl Compiled {
         res: &mut SimResult<W>,
     ) -> Result<(), CoreError> {
         let ns = self.n_states();
+        // the differential variables, which the error test is over
+        let nd = ns - self.algebraic.iter().filter(|&&a| a).count();
         let mut rb = self.radau_blocks::<W>()?;
         let nb = self.max_block;
         let tol = newton_tol(o.rtol);
@@ -532,7 +534,9 @@ impl Compiled {
                         for (bi, blk) in self.blocks.iter().enumerate() {
                             let n = blk.states.len();
                             let b = &mut rb[bi];
-                            let ar = vec![MU_REAL / h; n];
+                            // (an algebraic row has no identity part)
+                            let dae = |i: usize, x: f64| if self.algebraic[blk.states[i % n]] { 0.0 } else { x };
+                            let ar: Vec<f64> = (0..n).map(|i| dae(i, MU_REAL / h)).collect();
                             let fr = b.real.factor(&blk.jent, &ar, &b.neg_j, &mut scratch);
                             if let Some(q) = fr.iter().position(|&x| !x) {
                                 culprit = Some(q);
@@ -544,10 +548,10 @@ impl Compiled {
                                 b.cvals[ne + e] = b.neg_j[e];
                             }
                             for i in 0..n {
-                                b.cvals[2 * ne + i] = [-MU_CIM / h; W];
-                                b.cvals[2 * ne + n + i] = [MU_CIM / h; W];
+                                b.cvals[2 * ne + i] = [dae(i, -MU_CIM / h); W];
+                                b.cvals[2 * ne + n + i] = [dae(i, MU_CIM / h); W];
                             }
-                            let ac = vec![MU_CRE / h; 2 * n];
+                            let ac: Vec<f64> = (0..2 * n).map(|i| dae(i, MU_CRE / h)).collect();
                             let fc = b.cplx.factor(&b.cent, &ac, &b.cvals, &mut scratch);
                             if let Some(q) = fc.iter().position(|&x| !x) {
                                 culprit = Some(q);
@@ -612,16 +616,18 @@ impl Compiled {
                                 break;
                             }
                             for kk in 0..n {
+                                // the mass matrix's entry of this row
+                                let mass = if self.algebraic[blk.states[kk]] { 0.0 } else { 1.0 };
                                 let mut a = [0.0; W];
                                 let mut cr = [0.0; W];
                                 let mut ci = [0.0; W];
                                 for q in 0..W {
                                     let (f0q, f1q, f2q) = (f[0][kk][q], f[1][kk][q], f[2][kk][q]);
-                                    a[q] = TI[0][0] * f0q + TI[0][1] * f1q + TI[0][2] * f2q - MU_REAL / h * wv[kk][0][q];
+                                    a[q] = TI[0][0] * f0q + TI[0][1] * f1q + TI[0][2] * f2q - mass * (MU_REAL / h) * wv[kk][0][q];
                                     let gr = TI[1][0] * f0q + TI[1][1] * f1q + TI[1][2] * f2q;
                                     let gi = TI[2][0] * f0q + TI[2][1] * f1q + TI[2][2] * f2q;
                                     // (MU_CRE + i MU_CIM)/h (W1 + i W2)
-                                    let (w1, w2) = (wv[kk][1][q], wv[kk][2][q]);
+                                    let (w1, w2) = (mass * wv[kk][1][q], mass * wv[kk][2][q]);
                                     cr[q] = gr - (MU_CRE * w1 - MU_CIM * w2) / h;
                                     ci[q] = gi - (MU_CRE * w2 + MU_CIM * w1) / h;
                                 }
@@ -707,7 +713,8 @@ impl Compiled {
                         let n = blk.states.len();
                         for (kk, &st) in blk.states.iter().enumerate() {
                             rr1[kk] = std::array::from_fn(|q| {
-                                f0[st][q] + (E[0] * z[st][0][q] + E[1] * z[st][1][q] + E[2] * z[st][2][q]) / h
+                                let mass = if self.algebraic[st] { 0.0 } else { 1.0 };
+                                f0[st][q] + mass * (E[0] * z[st][0][q] + E[1] * z[st][1][q] + E[2] * z[st][2][q]) / h
                             });
                         }
                         rb[bi].real.solve(&mut rr1[..n], &mut col);
@@ -718,7 +725,7 @@ impl Compiled {
                     let mut norm_of = |err_v: &[[f64; W]]| {
                         let mut m = 0.0f64;
                         e2 = [0.0; W];
-                        for st in 0..ns {
+                        for st in (0..ns).filter(|&st| !self.algebraic[st]) {
                             for q in 0..W {
                                 let ynew = w.y[st][q] + z[st][2][q];
                                 let sc = o.atol + w.y[st][q].abs().max(ynew.abs()) * o.rtol;
@@ -726,7 +733,7 @@ impl Compiled {
                             }
                         }
                         for q in 0..W {
-                            let v = if ns > 0 { (e2[q] / ns as f64).sqrt() } else { 0.0 };
+                            let v = if nd > 0 { (e2[q] / nd as f64).sqrt() } else { 0.0 };
                             m = m.max(if v.is_nan() { f64::INFINITY } else { v });
                         }
                         m
@@ -753,7 +760,8 @@ impl Compiled {
                             let n = blk.states.len();
                             for (kk, &st) in blk.states.iter().enumerate() {
                                 rr1[kk] = std::array::from_fn(|q| {
-                                    f1[st][q] + (E[0] * z[st][0][q] + E[1] * z[st][1][q] + E[2] * z[st][2][q]) / h
+                                    let mass = if self.algebraic[st] { 0.0 } else { 1.0 };
+                                    f1[st][q] + mass * (E[0] * z[st][0][q] + E[1] * z[st][1][q] + E[2] * z[st][2][q]) / h
                                 });
                             }
                             rb[bi].real.solve(&mut rr1[..n], &mut col);
@@ -814,6 +822,7 @@ impl Compiled {
             } else {
                 self.hard_stop_at(w, ctx, stop)
             };
+            self.dae_check(w, stop)?;
             if changed {
                 eval_jac(self, w, &mut rb);
                 jac_current = true;
@@ -924,6 +933,9 @@ impl Compiled {
         res: &mut SimResult<W>,
     ) -> Result<(), CoreError> {
         let ns = self.n_states();
+        // the differential variables, which the error test and the order selection are over
+        let diff: Vec<usize> = (0..ns).filter(|&i| !self.algebraic[i]).collect();
+        let nd = diff.len();
         let (gamma, alpha) = bdf_gamma_alpha();
         let error_const: Vec<f64> = (0..=MAX_ORDER).map(|i| KAPPA[i] * gamma[i] + 1.0 / (i + 1) as f64).collect();
         let tol = newton_tol(o.rtol);
@@ -1041,7 +1053,12 @@ impl Compiled {
                                 let mut fin = [true; W];
                                 for (kk, &st) in blk.states.iter().enumerate() {
                                     let fv = w.r[blk.freg[kk] as usize];
-                                    w.rhs[kk] = std::array::from_fn(|q| c * fv[q] - psi[st][q] - dd[st][q]);
+                                    // (an algebraic row is the rule itself: 0 = g)
+                                    w.rhs[kk] = if self.algebraic[st] {
+                                        fv
+                                    } else {
+                                        std::array::from_fn(|q| c * fv[q] - psi[st][q] - dd[st][q])
+                                    };
                                     for q in 0..W {
                                         fin[q] &= fv[q].is_finite();
                                     }
@@ -1102,14 +1119,14 @@ impl Compiled {
                     }
                     let safety = 0.9 * (2 * BDF_NEWTON_MAXITER + 1) as f64 / (2 * BDF_NEWTON_MAXITER + n_iter) as f64;
                     let mut e2 = [0.0f64; W];
-                    for i in 0..ns {
+                    for &i in &diff {
                         let yn = w.r[self.state_regs[i] as usize];
                         for q in 0..W {
                             let sc = o.atol + o.rtol * yn[q].abs();
                             e2[q] += (error_const[order] * dd[i][q] / sc).powi(2);
                         }
                     }
-                    let en = e2.iter().map(|x| if ns > 0 { (x / ns as f64).sqrt() } else { 0.0 }).fold(0.0f64, |a, b| if b.is_nan() { f64::INFINITY } else { a.max(b) });
+                    let en = e2.iter().map(|x| if nd > 0 { (x / nd as f64).sqrt() } else { 0.0 }).fold(0.0f64, |a, b| if b.is_nan() { f64::INFINITY } else { a.max(b) });
                     if en > 1.0 {
                         limited_by(&mut culprit, &mut limits, Some(worst_lane(&e2)));
                         let fac = MIN_FACTOR.max(safety * libm::pow(en, -1.0 / (order as f64 + 1.0)));
@@ -1154,11 +1171,11 @@ impl Compiled {
                         let mut m = 0.0f64;
                         for q in 0..W {
                             let mut s = 0.0;
-                            for i in 0..ns {
+                            for &i in &diff {
                                 let sc = o.atol + o.rtol * w.y[i][q].abs();
                                 s += (v(i, q) / sc).powi(2);
                             }
-                            let x = if ns > 0 { (s / ns as f64).sqrt() } else { 0.0 };
+                            let x = if nd > 0 { (s / nd as f64).sqrt() } else { 0.0 };
                             m = m.max(if x.is_nan() { f64::INFINITY } else { x });
                         }
                         m
@@ -1184,7 +1201,18 @@ impl Compiled {
                 if self.has_state_events() {
                     let span = t - t_old;
                     let y_end = w.y.clone();
-                    let interp = |x: f64| if x == 1.0 { y_end.clone() } else { interp_at(&d, order, h_abs, t, t_old + x * span, ns) };
+                    let base = self.has_algebraic_rules().then(|| w.r.clone());
+                    let interp = |x: f64| {
+                        if x == 1.0 {
+                            return y_end.clone();
+                        }
+                        let to = t_old + x * span;
+                        let mut y = interp_at(&d, order, h_abs, t, to, ns);
+                        if let Some(base) = &base {
+                            self.solve_at(base, to, &mut y);
+                        }
+                        y
+                    };
                     let mut exact = |_: &mut Work<W>, x: f64| -> Result<Vec<[f64; W]>, CoreError> { Ok(interp(x)) };
                     let found = self.find_state_event(w, t_old, span, ctx.events, &interp, &mut exact)?;
                     let mut y_new = y_end.clone();
@@ -1196,6 +1224,9 @@ impl Compiled {
                             if stop - to <= EVENT_TOL * t_old.abs().max(1.0) {
                                 to = stop;
                                 y_new = interp_at(&d, order, h_abs, t, stop, ns);
+                                if let Some(base) = &base {
+                                    self.solve_at(base, stop, &mut y_new);
+                                }
                             }
                             t = to;
                         }
@@ -1236,7 +1267,15 @@ impl Compiled {
                         scratch[self.state_regs[i] as usize] = y;
                     }
                     scratch[0] = [to; W];
-                    lanes::run::<W>(&self.all_tape, &mut scratch);
+                    if self.has_algebraic_rules() {
+                        self.solve_algebraic(&mut scratch).map_err(|(q, why)| CoreError::SolveFailed {
+                            lane: Some(q),
+                            reason: format!("algebraic rules: {why}"),
+                            time: to,
+                        })?;
+                    } else {
+                        lanes::run::<W>(&self.all_tape, &mut scratch);
+                    }
                     res.values.push(ctx.selections.iter().map(|&reg| scratch[reg as usize]).collect());
                     if logs(res, o) {
                         let yi: Vec<[f64; W]> = self.state_regs.iter().map(|&r| scratch[r as usize]).collect();
@@ -1248,6 +1287,7 @@ impl Compiled {
                     if event && self.cascade(w, t, ctx.events, &[])? {
                         w.have.iter_mut().for_each(|v| *v = false);
                     }
+                    self.dae_check(w, t)?;
                     if event {
                         // the history belongs to the solution before the switch
                         order = 1;
@@ -1268,6 +1308,7 @@ impl Compiled {
             } else {
                 self.hard_stop_at(w, ctx, stop)
             };
+            self.dae_check(w, stop)?;
             if changed {
                 order = 1;
                 n_equal = 0;

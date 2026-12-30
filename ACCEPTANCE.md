@@ -1233,3 +1233,24 @@ pre-equilibrated starts stay refused.
   interpolated and backsolve adjoints; adjoint runs at rtol 1e-11 / atol 1e-13. A backsolve failure caused by the
   backward integration of the states itself is reported, not hidden.
 - Command: `PKT_GATE_OUT=$PWD/gates/results/adjoint_events.json cargo test --release -p pkt-sim --test adjoint_events`.
+
+## Algebraic rules: index-1 DAE (issue #3, 2026-12-30, written before measuring)
+
+No tolerance of any earlier section changes. Replaces, for simulation with `radau5` and `bdf`, the reader's refusal
+"algebraic rule". KenCarp5, the other Runge-Kutta methods and LSODA refuse a model with algebraic rules by name, as
+do sensitivities, adjoints, steady states, pre-equilibration and continuation. The reader refuses a rule that the
+bipartite matching of rules to undetermined variables leaves without a variable (overdetermined, or index above 1).
+
+- **Cases**: every SBML Test Suite 3.5.0 semantic case whose `.m` file names the tag `AlgebraicRule`, every SBML file
+  of the case (all levels and versions).
+- **Rule** (the Test Suite's own, as `against_suite` of the reader gate): for every variable of the settings file and
+  every row, `|got - expected| <= absolute + relative * |expected|` with the case's `absolute` and `relative`; equal
+  values and NaN against NaN pass. A species named under `amount` / `concentration` is converted with its
+  compartment's size where the model's symbol is the other one.
+- **Runs**: the Rust reader's core model, `pktcore-run`, one lane, rtol 1e-10, atol 1e-14, once with `bdf` and once
+  with `radau5`.
+- **Verdict**, per method: `pass` if every file of every case is read, run and passes; `fail` if any run fails or
+  differs; otherwise `not run`, with every file not run listed with its reason (the reader's or the engine's
+  refusal). A file the case does not have is not a file.
+
+Script `gates/dae_algebraic.py`, result `gates/results/dae_algebraic.json`.

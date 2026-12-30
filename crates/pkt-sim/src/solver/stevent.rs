@@ -332,6 +332,7 @@ impl Compiled {
         if changed {
             self.refresh(w);
         }
+        changed |= self.dae_stop(w, stop);
         let due: Vec<usize> = (0..self.events.len())
             .filter(|&e| self.events[e].kind == TriggerKind::Rising && ev_time[e][0] == stop && !fired[e][0])
             .collect();

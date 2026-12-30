@@ -44,6 +44,8 @@ pub(crate) struct Work<const W: usize> {
     pub(crate) hold: Option<f64>,
     /// when Some: the events of the run, recorded for the adjoint
     pub(crate) jrec: Option<Vec<Jump<W>>>,
+    /// a failed solve of the algebraic rules (lane, reason), for `Compiled::dae_check`
+    pub(crate) dae_error: Option<(usize, String)>,
 }
 
 #[inline]
@@ -175,6 +177,7 @@ impl Compiled {
         w.stage_save = None;
         w.hist = None;
         w.jrec = None;
+        w.dae_error = None;
     }
 
     pub(crate) fn work<const W: usize>(&self) -> Work<W> {
@@ -230,6 +233,7 @@ impl Compiled {
             rec_cap: 0,
             hold: None,
             jrec: None,
+            dae_error: None,
         }
     }
 
@@ -283,6 +287,9 @@ impl Compiled {
             lanes::run::<W>(&self.init_tape, &mut w.r);
         }
         lanes::run::<W>(&self.const_tape, &mut w.r);
+        if self.has_algebraic_rules() {
+            self.dae_start(w, t0)?;
+        }
         for (i, &reg) in self.state_regs.iter().enumerate() {
             w.y[i] = w.r[reg as usize];
         }
@@ -319,6 +326,7 @@ impl Compiled {
             // the other initial assignments read the given states; then every assignment at them
             lanes::run::<W>(&self.rest_ia_tape, &mut w.r);
             self.refresh(w);
+            self.dae_check(w, t0)?;
         }
         Ok(())
     }
@@ -328,6 +336,9 @@ impl Compiled {
         self.set_delays(w);
         lanes::run::<W>(&self.all_tape, &mut w.r);
         lanes::run::<W>(&self.const_tape, &mut w.r);
+        if self.has_algebraic_rules() {
+            self.consistent(w);
+        }
     }
 
     /// Rates of every state at the current registers (for the first step size).
@@ -341,6 +352,10 @@ impl Compiled {
                 f[s] = w.r[blk.freg[k] as usize];
             }
             lanes::run::<W>(&blk.post, &mut w.r);
+        }
+        // an algebraic variable has no rate (its register holds the rule's residual)
+        for (v, _) in f.iter_mut().zip(&self.algebraic).filter(|(_, &a)| a) {
+            *v = [0.0; W];
         }
         f
     }
@@ -372,13 +387,15 @@ impl Compiled {
                     *v = [0.0; W];
                 }
                 for i in 0..n {
-                    m[i * n + i] = [1.0; W];
+                    m[i * n + i] = [if self.algebraic[blk.states[i]] { 0.0 } else { 1.0 }; W];
                 }
                 for (e, &(i, j)) in blk.jent.iter().enumerate() {
                     let jv = w.r[blk.jreg[e] as usize];
+                    // an algebraic row is -∂g/∂y
+                    let c = if self.algebraic[blk.states[i as usize]] { 1.0 } else { g };
                     let x = &mut m[i as usize * n + j as usize];
                     for q in 0..W {
-                        x[q] -= g * jv[q];
+                        x[q] -= c * jv[q];
                     }
                 }
                 let ok = lanes::factor::<W>(n, m, &mut w.piv[bi]);
@@ -394,11 +411,14 @@ impl Compiled {
                 for q in 0..W {
                     let vals = &mut w.vals[..nnz];
                     vals.fill(0.0);
-                    for &d in &sp.diag_slot {
-                        vals[d] = 1.0;
+                    for (i, &d) in sp.diag_slot.iter().enumerate() {
+                        if !self.algebraic[blk.states[i]] {
+                            vals[d] = 1.0;
+                        }
                     }
                     for (e, &slot) in sp.ent_slot.iter().enumerate() {
-                        vals[slot] -= g * w.r[blk.jreg[e] as usize][q];
+                        let c = if self.algebraic[blk.states[blk.jent[e].0 as usize]] { 1.0 } else { g };
+                        vals[slot] -= c * w.r[blk.jreg[e] as usize][q];
                     }
                     let mat = faer::sparse::SparseColMatRef::new(sp.pattern.as_ref(), vals);
                     if let Some(ss) = &sp.simplicial {

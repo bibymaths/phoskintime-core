@@ -163,7 +163,8 @@ pub fn to_level3(root: Node) -> Result<(String, i128), Error> {
     for r in items(m, "listOfRules") {
         let kind = r.tag_name().name();
         if kind == "algebraicRule" {
-            rules.push_str("<algebraicRule/>");
+            let math = formula(r, v, "algebraic rule")?;
+            let _ = write!(rules, "<algebraicRule>{math}</algebraicRule>");
             continue;
         }
         let (target, is) = match kind {

@@ -128,6 +128,10 @@ pub struct Model {
     pub reactions: Vec<Reaction>,
     /// Rate rules: d(target)/dt = math. A state has a rate rule or reactions, not both.
     pub rate_rules: Vec<Assign>,
+    /// Algebraic rules, `0 = math`, of an index-1 DAE: `target` is the state the rule determines (the matching of
+    /// rules to variables is made by whoever writes the document; it has no rate rule and no reactions).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub algebraic_rules: Vec<Assign>,
     /// Events.
     pub events: Vec<EventDef>,
     /// Model outputs compared with data; may be empty.
@@ -184,7 +188,7 @@ impl Model {
             math.symbols(edges.entry(target).or_default());
         }
         let mut edges: HashMap<&str, Vec<&str>> = HashMap::new();
-        for a in self.assignments.iter().chain(&self.initial_assignments).chain(&self.rate_rules) {
+        for a in self.assignments.iter().chain(&self.initial_assignments).chain(&self.rate_rules).chain(&self.algebraic_rules) {
             read(&mut edges, &a.target, &a.math);
         }
         for r in &self.reactions {

@@ -108,7 +108,7 @@ fn take_delays(model: &Model) -> (Option<Model>, Vec<(Expr, Expr)>) {
     }
     let mut m = model.clone();
     let mut calls = Vec::new();
-    for a in m.assignments.iter_mut().chain(&mut m.initial_assignments).chain(&mut m.rate_rules) {
+    for a in m.assignments.iter_mut().chain(&mut m.initial_assignments).chain(&mut m.rate_rules).chain(&mut m.algebraic_rules) {
         walk(&mut a.math, &mut calls);
     }
     for r in &mut m.reactions {
@@ -211,6 +211,10 @@ impl Compiled {
                 None => Err(CoreError::unsupported("value not set and no initial assignment", id)),
             }
         };
+        let determined: HashSet<&str> = model.algebraic_rules.iter().map(|a| a.target.as_str()).collect();
+        if !determined.is_empty() && model.steady_state.is_some() {
+            return Err(CoreError::unsupported("a steady-state start of a model with algebraic rules", "algebraic rules"));
+        }
         let mut const_ids = vec![];
         let mut const_regs = vec![];
         let mut const_default = vec![];
@@ -232,7 +236,11 @@ impl Compiled {
             def(&s.id, "state")?;
             state_ids.push(s.id.clone());
             state_regs.push(regs.named(&s.id));
-            state_default.push(val(s.initial, &s.id)?);
+            // (an algebraic variable needs no start value: the rules give it)
+            state_default.push(match s.initial {
+                None if determined.contains(s.id.as_str()) => f64::NAN,
+                v => val(v, &s.id)?,
+            });
         }
         let ns = state_ids.len();
         let state_index: HashMap<&str, usize> = state_ids.iter().enumerate().map(|(i, s)| (s.as_str(), i)).collect();
@@ -318,6 +326,18 @@ impl Compiled {
             }
             rate_rule_of[j] = true;
             terms[j].push(rr.math.clone());
+        }
+        let mut algebraic = vec![false; ns];
+        for a in &model.algebraic_rules {
+            check(&a.math, &format!("algebraic rule of {}", a.target))?;
+            let &j = state_index
+                .get(a.target.as_str())
+                .ok_or_else(|| CoreError::Invalid(format!("algebraic rule determining '{}', which is no state", a.target)))?;
+            if algebraic[j] || rate_rule_of[j] || !terms[j].is_empty() {
+                return Err(CoreError::unsupported("state with an algebraic rule and another rule or reactions", &a.target));
+            }
+            algebraic[j] = true;
+            terms[j].push(a.math.clone());
         }
         // stoichiometry columns: one per reaction (its coefficients per state), one per rate rule (a unit column)
         let mut stoich_cols: Vec<Vec<(usize, f64)>> = Vec::new();
@@ -1223,6 +1243,7 @@ impl Compiled {
             events,
             event_adj,
             breakpoints,
+            algebraic,
             steady: model.steady_state.clone(),
             adj_of,
             adj_regs,
