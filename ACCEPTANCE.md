@@ -1377,3 +1377,10 @@ committed). 35 problems in v1, 2 of them also in v2: 37 cases. R-PB above (libro
   (crash or solve failure); **not run** if the core refuses it or AMICI cannot run it (reason recorded).
 - Gate PB passes if no case fails. Result file `gates/results/pb.json`: problem ids, outcomes, reasons, fractions of
   the bounds; no paths, names of parameters or values of parameters, observables or measurements.
+
+### Solver tolerances of a case (owner, 2026-12-30; written before the rerun)
+
+Where the collection's own settings for a problem give a per-state or a relative absolute tolerance, both engines run
+that problem with it; otherwise the case runs with the tolerances above and, if it fails, stays fail. Checked at
+`c44d5ede` before the rerun: no problem's files (`problem.yaml`, `metadata.yaml`) and none of the collection's own
+scripts set one, so every case runs with the tolerances above.
