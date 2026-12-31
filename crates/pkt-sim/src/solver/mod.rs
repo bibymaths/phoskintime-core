@@ -113,6 +113,13 @@ pub enum OutputMode {
     /// per-lane step control, delays, the legacy SDIRK4, or recorded steps, states or stages (the sensitivities and
     /// adjoints read outputs at step ends).
     Step,
+    /// As [`OutputMode::Step`], the steps do not depend on the output times, but an output inside a step comes from
+    /// the step's continuous extension instead of a side step: the published dense output of the KenCarp pairs
+    /// (third order for KenCarp5, as diffrax's), otherwise the cubic Hermite interpolant of the step's end values
+    /// and derivatives. No extra Newton solves; at most two right-hand-side evaluations per step with an output in
+    /// it. The interpolant's error is not controlled (it is of the extension's order, not the method's). The same
+    /// exclusions as [`OutputMode::Step`]. Opt-in (SOLVER_GAPS G-03).
+    Dense,
 }
 
 /// How the lanes of a batch share step control; see [`SimOptions::step_control`].

@@ -372,7 +372,12 @@ Not searched in this session:
 - **Licences read:** [S19] MIT, [S22] BSD-3-Clause, [S53] Apache-2.0, KLU LGPL-2.1+ [S52]. **Not read:** SUNDIALS,
   AMICI, pyPESTO, the Julia packages, diffrax, CasADi, Ceres, COPASI, Data2Dynamics, PETSc, and the scatter-search
   reference implementations. Check each before any code is read for porting.
-- **Tableau provenance.** Whether diffrax's `KenCarp5` is the 2001 pair of [S9] or a pair from [S10]. Still open (step 5 of the owner's queue of 2026-12-30).
+- **Tableau provenance (checked 2026-12-31).** diffrax 0.7.2's `KenCarp3/4/5` are the 2001 pairs of [S9]
+  (ARK3(2)4L[2]SA, ARK4(3)6L[2]SA, ARK5(4)8L[2]SA; journal version Appl. Numer. Math. 44:139-181, 2003, which
+  diffrax's docstring cites), not the 2019 pairs of [S10]: KenCarp5 has γ = 41/200 and
+  c = (0, 41/100, 2935347310677/11292855782101, 1426016391358/7196633302097, 92/100, 24/100, 3/5, 1), the 2001
+  coefficients (`/usr/lib/python3/dist-packages/diffrax/_solver/kencarp5.py`, against `tableaux.rs`). [S9]'s own
+  verdict on that fifth-order pair ("disappointing") therefore applies to the core's KenCarp5.
 - **Papers read only as abstract, summary or search excerpt:** [S10], [S11]-[S14], [S16]-[S18], [S23]-[S28],
   [S31]-[S35], [S37]-[S40], [S42]-[S46], [S48]-[S51], [S54]-[S56], [S60]. [S22] was read up to its methods only.
 - **[S29].** The speed-up factor: the abstract page was not fetched (fetch-service limit, tried twice).

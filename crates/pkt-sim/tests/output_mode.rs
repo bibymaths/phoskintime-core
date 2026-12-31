@@ -125,3 +125,62 @@ fn multistep_methods_ignore_the_option() {
     let b = c.simulate::<1>(None, &times, &sel, &opts(OutputMode::Stop, Method::Bdf)).unwrap();
     assert_eq!(a.values, b.values);
 }
+
+/// `OutputMode::Dense`: the same step sequence as `Step` (outputs are not stops), every output from the step's
+/// continuous extension, and a shared time gets the same bits on two grids. The interpolant's error is not
+/// controlled: against a tight reference (rtol 1e-12) at rtol 1e-8 on this model, KenCarp3/4 are within 4e-8 and
+/// KenCarp5, whose steps are the longest, at 2.9e-6 with its published third-order extension (3.3e-6 with the cubic
+/// Hermite interpolant instead, measured 2026-12-31); the bound asserted is 1e-5.
+#[test]
+fn dense_outputs_follow_the_steps_and_stay_accurate() {
+    let c = cycle();
+    let sel = sel(&c);
+    let times: Vec<f64> = (0..=80).map(|i| i as f64 * 0.1).collect();
+    let tight = SimOptions { rtol: 1e-12, atol: 1e-14, method: Method::KenCarp5, ..Default::default() };
+    let r = c.simulate::<1>(None, &times, &sel, &tight).unwrap();
+    for method in [Method::KenCarp3, Method::KenCarp4, Method::KenCarp5, Method::Kvaerno5, Method::Sdirk4, Method::Tsit5] {
+        let d = c.simulate::<1>(None, &times, &sel, &opts(OutputMode::Dense, method)).unwrap();
+        let s = c.simulate::<1>(None, &times, &sel, &opts(OutputMode::Step, method)).unwrap();
+        assert_eq!(d.steps, s.steps, "{method:?}: dense output changed the step sequence");
+        let mut e = 0.0f64;
+        for i in 0..times.len() {
+            for k in 0..3 {
+                e = e.max((d.values[i][k][0] - r.values[i][k][0]).abs());
+            }
+        }
+        eprintln!("{method:?}: dense max abs error vs rtol 1e-12 {e:.3e}");
+        assert!(e < 1e-5, "{method:?}: {e:e}");
+        // the end (a stop) is the step's own value, bit for bit as in Step mode
+        assert_eq!(d.values.last(), s.values.last(), "{method:?}");
+        let coarse = [0.0, 0.5, 1.0, 2.0, 3.0, 5.0, 8.0];
+        let a = c.simulate::<1>(None, &coarse, &sel, &opts(OutputMode::Dense, method)).unwrap();
+        for (i, &t) in coarse.iter().enumerate() {
+            let j = times.iter().position(|&u| (u - t).abs() < 1e-12).unwrap();
+            if times[j] == t {
+                assert_eq!(a.values[i], d.values[j], "{method:?} t={t}");
+            }
+        }
+    }
+}
+
+#[test]
+fn dense_continuous_extensions_end_at_the_step_weights() {
+    // b*_j(1) = b_j for every published extension: the interpolant meets the step's own new state
+    for m in [Method::KenCarp3, Method::KenCarp4, Method::KenCarp5] {
+        let t = m.tableau().unwrap();
+        assert_eq!(t.dense.len(), t.s, "{m:?}");
+        for (j, row) in t.dense.iter().enumerate() {
+            let b1: f64 = row.iter().sum();
+            assert!((b1 - t.b[j]).abs() < 1e-12, "{m:?} stage {j}: {b1} vs {}", t.b[j]);
+        }
+    }
+}
+
+#[test]
+fn dense_mode_is_refused_with_recorded_runs() {
+    let c = cycle();
+    let sel = sel(&c);
+    let o = SimOptions { record_states: 1, ..opts(OutputMode::Dense, Method::KenCarp5) };
+    let e = c.simulate::<1>(None, &[0.0, 1.0], &sel, &o).unwrap_err();
+    assert!(format!("{e}").contains("OutputMode::Dense"), "{e}");
+}

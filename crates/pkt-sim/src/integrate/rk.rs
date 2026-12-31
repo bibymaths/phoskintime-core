@@ -192,6 +192,13 @@ impl Method {
         if self == Method::Dop853 {
             tab.err3 = tb::DOP853_E3.to_vec();
         }
+        let dense: &[&[f64]] = match self {
+            Method::KenCarp3 => crate::integrate::dense_coeffs::KENCARP3_DENSE,
+            Method::KenCarp4 => crate::integrate::dense_coeffs::KENCARP4_DENSE,
+            Method::KenCarp5 => crate::integrate::dense_coeffs::KENCARP5_DENSE,
+            _ => &[],
+        };
+        tab.dense = dense.iter().map(|r| r.to_vec()).collect();
         Some(tab)
     }
 }
@@ -225,6 +232,9 @@ pub struct Tableau {
     pub err_order: f64,
     /// y_new is the last stage's value (b equals the last row of A)
     pub stiffly_accurate: bool,
+    /// continuous extension (dense output), one row per stage, highest power of θ first:
+    /// y(t + θh) = y + h Σ_j θ polyval(dense[j], θ) k_j; empty: none published (cubic Hermite instead)
+    pub dense: Vec<Vec<f64>>,
 }
 
 impl Tableau {
@@ -259,6 +269,7 @@ impl Tableau {
             order,
             err_order: err_order as f64,
             stiffly_accurate: false,
+            dense: vec![],
         }
         .finish()
     }
@@ -286,6 +297,7 @@ impl Tableau {
             order: 4,
             err_order: 4.0,
             stiffly_accurate: false,
+            dense: vec![],
         }
         .finish()
     }
@@ -305,6 +317,7 @@ impl Tableau {
             order: 1,
             err_order: 1.0,
             stiffly_accurate: false,
+            dense: vec![],
         }
         .finish()
     }
@@ -324,6 +337,7 @@ impl Tableau {
             order: 1,
             err_order: 2.0,
             stiffly_accurate: false,
+            dense: vec![],
         }
         .finish()
     }

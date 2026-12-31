@@ -369,7 +369,8 @@ fn outputs_arg(a: &Args) -> Result<OutputMode, Failure> {
     match a.opt("outputs", |v| crate::value::as_str(v))?.unwrap_or("stop") {
         "stop" => Ok(OutputMode::Stop),
         "step" => Ok(OutputMode::Step),
-        n => Err(Failure(PktStatus::PKT_VALUE_ERROR, format!("unknown outputs '{n}' (one of stop, step)"))),
+        "dense" => Ok(OutputMode::Dense),
+        n => Err(Failure(PktStatus::PKT_VALUE_ERROR, format!("unknown outputs '{n}' (one of stop, step, dense)"))),
     }
 }
 

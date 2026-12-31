@@ -348,7 +348,7 @@ impl Compiled {
                 return Err(CoreError::unsupported(what, "events"));
             }
         }
-        if o.outputs == OutputMode::Step && o.method.tableau().is_some() {
+        if o.outputs != OutputMode::Stop && o.method.tableau().is_some() {
             let what = if state_events {
                 Some("state events")
             } else if per_lane {
@@ -363,7 +363,8 @@ impl Compiled {
                 None
             };
             if let Some(what) = what {
-                return Err(CoreError::unsupported(format!("output by side steps (OutputMode::Step) with {what}"), "options"));
+                let mode = if o.outputs == OutputMode::Step { "output by side steps (OutputMode::Step)" } else { "dense output (OutputMode::Dense)" };
+                return Err(CoreError::unsupported(format!("{mode} with {what}"), "options"));
             }
         }
         let mut w = self.take_work::<W>();
@@ -456,7 +457,8 @@ impl Compiled {
         }
         let tend = times.last().copied().unwrap_or(t0);
         // OutputMode::Step: the outputs are not stops (only the end is); they come from side steps
-        let side = o.outputs == OutputMode::Step && o.method.tableau().is_some();
+        let side = o.outputs != OutputMode::Stop && o.method.tableau().is_some();
+        let dense = o.outputs == OutputMode::Dense;
         let mut stops: Vec<f64> =
             if side { vec![tend].into_iter().filter(|&t| t > t0).collect() } else { times.iter().copied().filter(|&t| t > t0).collect() };
         stops.extend(self.knots_in(&w.r, t0, tend));
@@ -698,8 +700,13 @@ impl Compiled {
                             if let Some(ws) = ws.as_mut() {
                                 // the outputs inside the step, each from a side step from its start; one at its end
                                 // (not a stop) from the step itself; one at a stop after that stop's changes
+                                let mut ends = false;
                                 while next_out < times.len() && times[next_out] < t {
-                                    self.side_output(ws, &y_prev, &r_prev, t_prev, times[next_out], o, &tab)?;
+                                    if dense {
+                                        self.dense_output(&w, ws, &y_prev, &r_prev, t_prev, t, times[next_out], &tab, &mut ends);
+                                    } else {
+                                        self.side_output(ws, &y_prev, &r_prev, t_prev, times[next_out], o, &tab)?;
+                                    }
                                     res.values.push(selections.iter().map(|&reg| ws.r[reg as usize]).collect());
                                     next_out += 1;
                                 }
@@ -771,6 +778,100 @@ impl Compiled {
         res.factor_secs = w.factor_secs;
         res.jumps = w.jrec.take().unwrap_or_default();
         Ok((res, pre_err))
+    }
+
+    /// [`OutputMode::Dense`]: the registers of `ws` at `tout` inside the accepted step from (`t_prev`, `y_prev`,
+    /// `r_prev`) to `t1` (`w`: the run's work, its stages and new states those of that step), from the step's
+    /// continuous extension: the tableau's published one, or the cubic Hermite interpolant of the end values and
+    /// derivatives. `ends`: whether `ws.ee` already holds the end derivatives of this step (Hermite).
+    #[allow(clippy::too_many_arguments)]
+    fn dense_output<const W: usize>(
+        &self,
+        w: &Work<W>,
+        ws: &mut Work<W>,
+        y_prev: &[[f64; W]],
+        r_prev: &[[f64; W]],
+        t_prev: f64,
+        t1: f64,
+        tout: f64,
+        tab: &crate::rk::Tableau,
+        ends: &mut bool,
+    ) {
+        let ns = self.n_states();
+        let h = t1 - t_prev;
+        let th = (tout - t_prev) / h;
+        if ws.rr.len() < ns {
+            ws.rr.resize(ns, [0.0; W]);
+        }
+        if !tab.dense.is_empty() {
+            for i in 0..ns {
+                ws.rr[i] = y_prev[i];
+            }
+            for (j, row) in tab.dense.iter().enumerate() {
+                let mut p = 0.0;
+                for &c in row {
+                    p = p * th + c;
+                }
+                let bj = h * th * p;
+                if bj == 0.0 {
+                    continue;
+                }
+                for i in 0..ns {
+                    let kj = w.k[j * ns + i];
+                    for q in 0..W {
+                        ws.rr[i][q] += bj * kj[q];
+                    }
+                }
+            }
+        } else {
+            // f0 = f(t_prev, y_prev) and f1 = f(t1, y1) in ws.ee[..ns] and ws.ee[ns..2ns], once per step
+            if !*ends {
+                if ws.ee.len() < 2 * ns {
+                    ws.ee.resize(2 * ns, [0.0; W]);
+                }
+                if ws.k.len() < 2 * ns {
+                    ws.k.resize(2 * ns, [0.0; W]);
+                }
+                let last = tab.s - 1;
+                for (side, (ts, ys)) in [(t_prev, y_prev), (t1, &w.y[..ns])].into_iter().enumerate() {
+                    let reuse = if side == 0 {
+                        (tab.diag[0] == 0.0 && tab.c[0] == 0.0).then_some(0)
+                    } else {
+                        (tab.stiffly_accurate && tab.c[last] == 1.0).then_some(last)
+                    };
+                    if let Some(st) = reuse {
+                        for i in 0..ns {
+                            ws.ee[side * ns + i] = w.k[st * ns + i];
+                        }
+                    } else {
+                        ws.r.copy_from_slice(r_prev);
+                        ws.rr[..ns].copy_from_slice(ys);
+                        self.rhs_at(ws, ts, true, 0);
+                        for i in 0..ns {
+                            ws.ee[side * ns + i] = ws.k[i];
+                        }
+                    }
+                }
+                *ends = true;
+            }
+            // cubic Hermite: y0 h00 + h f0 h10 + y1 h01 + h f1 h11
+            let (t2, t3) = (th * th, th * th * th);
+            let h00 = 2.0 * t3 - 3.0 * t2 + 1.0;
+            let h10 = t3 - 2.0 * t2 + th;
+            let h01 = -2.0 * t3 + 3.0 * t2;
+            let h11 = t3 - t2;
+            for i in 0..ns {
+                let (y0, y1, f0, f1) = (y_prev[i], w.y[i], ws.ee[i], ws.ee[ns + i]);
+                ws.rr[i] = std::array::from_fn(|q| h00 * y0[q] + h * h10 * f0[q] + h01 * y1[q] + h * h11 * f1[q]);
+            }
+        }
+        ws.r.copy_from_slice(r_prev);
+        ws.r[0] = [tout; W];
+        for (i, &reg) in self.state_regs.iter().enumerate() {
+            ws.r[reg as usize] = ws.rr[i];
+        }
+        self.set_delays(ws);
+        lanes::run::<W>(&self.all_tape, &mut ws.r);
     }
 
     /// [`OutputMode::Step`]: the registers of `ws` at `tout`, from steps of the run's method from (`t_prev`, `y_prev`,
