@@ -59,6 +59,7 @@ use serde::Deserialize;
 pub mod hierarchical;
 pub mod second_order;
 mod delay_jacobian;
+pub mod global_error;
 
 /// The model the problem compiles: each observable `i` as the assignments `__obs<i>` (its quantity) and
 /// `__noise<i>` (its noise), the observables removed. Every observable has a noise (checked by the caller).

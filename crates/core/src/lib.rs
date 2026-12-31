@@ -38,6 +38,7 @@
 
 pub use pkt_sim::adjoint;
 pub use pkt_sim::extrapolation;
+pub use pkt_sim::grad::global_error;
 pub use pkt_sim::patankar;
 pub use pkt_model::tangent;
 pub use pkt_fit::bands;

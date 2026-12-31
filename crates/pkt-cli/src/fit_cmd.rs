@@ -193,6 +193,23 @@ pub fn main(args: Vec<String>) {
                 let sims = simulations(&p, &text, &x, &o).unwrap_or_else(|e| fail(&e));
                 std::fs::write(out, Value::Array(sims).to_string()).expect("write --simulations");
             }
+            if args.iter().any(|a| a == "--global-error") {
+                // SOLVER_GAPS G-01 (opt-in): the reintegration estimate of the outputs' global error; with
+                // --ge-passes > 1 the tolerances are rescaled until it meets rel max|y| + abs per output
+                let f = |k: &str, d: f64| arg(&args, k).map(|s| s.parse().unwrap()).unwrap_or(d);
+                let d = pktcore::global_error::GlobalError::default();
+                let ge = pktcore::global_error::GlobalError {
+                    rel: f("--ge-rel", d.rel),
+                    abs: f("--ge-abs", d.abs),
+                    refine: f("--ge-refine", d.refine),
+                    max_passes: f("--ge-passes", 1.0) as usize,
+                    safety: d.safety,
+                };
+                let r = p.evaluate_global(&x, &o, &ge).unwrap_or_else(|e| fail(&e.to_string()));
+                let worst = r.estimate.iter().flatten().flatten().copied().filter(|v| v.is_finite()).fold(0.0f64, f64::max);
+                println!("{}", json!({"global_error": {"passes": r.passes, "met": r.met, "worst_estimate": worst,
+                    "nll": r.eval.nll, "nll_change": r.nll_change, "rel": ge.rel, "abs": ge.abs, "refine": ge.refine}}));
+            }
             if args.iter().any(|a| a == "--gradient") {
                 let t = std::time::Instant::now();
                 let (g, nll, held) = gradient(&p, &x, &o).unwrap_or_else(|e| fail(&e));
