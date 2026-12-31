@@ -35,9 +35,9 @@ const PREFIX: &str = "__tan_";
 
 /// The compiled tangent model of a problem ([`Problem::tangent`]), for [`Problem::hessian_vector`].
 pub struct Tangent {
-    compiled: Compiled,
+    pub(super) compiled: Compiled,
     /// observables, noises, their tangents
-    sel: Vec<u32>,
+    pub(super) sel: Vec<u32>,
 }
 
 impl Problem {

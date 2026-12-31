@@ -58,6 +58,7 @@ use serde::Deserialize;
 
 pub mod hierarchical;
 pub mod second_order;
+mod delay_jacobian;
 
 /// The model the problem compiles: each observable `i` as the assignments `__obs<i>` (its quantity) and
 /// `__noise<i>` (its noise), the observables removed. Every observable has a noise (checked by the caller).
@@ -338,6 +339,8 @@ pub struct Problem {
     prior_constant: f64,
     /// the document's model (the inner parameters of [`hierarchical`] are checked on it)
     model: Model,
+    /// the tangent model of a model with `delay()`, for its Jacobian ([`delay_jacobian`])
+    delay_tangent: std::sync::OnceLock<Result<second_order::Tangent, CoreError>>,
 }
 
 /// sbmlsim's `LIKELIHOOD_OFFSET`: the offset of a scale row (a scale down to `e^-50` keeps its square positive).
@@ -533,7 +536,7 @@ impl Problem {
         Ok(Problem {
             prior_constant,
             compiled, params, est, times, experiments, t0: p.t0, sel, transform, obs_ids, meas, base, reference: p.reference,
-            correlated, col, prior_rows, indep, scale_rows, model: p.model,
+            correlated, col, prior_rows, indep, scale_rows, model: p.model, delay_tangent: std::sync::OnceLock::new(),
         })
     }
 
@@ -958,14 +961,19 @@ impl Problem {
         let mut ds = Vec::with_capacity(self.experiments.len());
         let mut fwd = fwd.into_iter();
         for e in 0..self.experiments.len() {
-            let mut fj = self.compiled.jacobian_flat_from::<W>(
-                &self.experiment_constants(e, x),
-                &which,
-                &self.experiments[e].times,
-                &self.sel,
-                &self.experiment_options(e, o),
-                fwd.next(),
-            )?;
+            let record = fwd.next();
+            let mut fj = if self.compiled.has_delays() {
+                self.delay_jacobian_flat(e, x, o)?
+            } else {
+                self.compiled.jacobian_flat_from::<W>(
+                    &self.experiment_constants(e, x),
+                    &which,
+                    &self.experiments[e].times,
+                    &self.sel,
+                    &self.experiment_options(e, o),
+                    record,
+                )?
+            };
             // a row of the lane Jacobian per estimated parameter: the residual rows below are built to that width
             assert_eq!(fj.n_k, self.est.len());
             outs.push(std::mem::take(&mut fj.values));
