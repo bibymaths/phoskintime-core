@@ -220,6 +220,22 @@ models, upstream's docs and CI. Changes for the core are marked `pkt-bif:` in th
 documentation (`src/lib.rs`). Its dependencies are faer 0.24 and serde_json, both listed above (upstream's
 serde_json `preserve_order` feature is not enabled, so indexmap is not added by it).
 
+## Published method coefficients
+
+Coefficients of published integration methods, generated into `crates/pkt-sim/src/integrate/` by scripts in
+`tools/` that parse the sources (never run them); no code is ported.
+
+| file | generator | source | licence of the source |
+|---|---|---|---|
+| `tableaux.rs` | `gen_tableaux.py` | diffrax `_solver/*.py`; SciPy `integrate/_ivp` | Apache-2.0; BSD-3-Clause |
+| `dense_coeffs.rs` | `gen_dense.py` | diffrax `_solver/kencarp{3,4,5}.py` (KenCarp continuous extensions) | Apache-2.0 |
+| `tableaux_2019.rs` | `gen_kencarp2019.py` | OrdinaryDiffEqSDIRK `src/sdirk_tableaus.jl` (KenCarp47, KenCarp58) | MIT |
+| `rodas_coeffs.rs` | `gen_rodas.py` | OrdinaryDiffEqRosenbrock `src/rosenbrock_tableaus.jl` (Rodas4P, Rodas5P) | MIT |
+
+The coefficients are those of the papers each file names (Kennedy-Carpenter 2001/2003 and 2019, Steinebach 1995
+and 2023); the licences of the files they were read from were read (2026-12-31: OrdinaryDiffEq `LICENSE.md`, MIT
+"Expat").
+
 ## Reports: `pkt-report`
 
 The renderers add `unicode-normalization` 0.1 ((MIT OR Apache-2.0) AND Unicode-3.0), with `tinyvec` (Zlib OR
