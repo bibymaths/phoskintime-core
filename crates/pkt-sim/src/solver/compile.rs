@@ -122,6 +122,30 @@ fn take_delays(model: &Model) -> (Option<Model>, Vec<(Expr, Expr)>) {
     ((!calls.is_empty()).then_some(m), calls)
 }
 
+/// Whether `e` is affine in the states and `time` with coefficients of constants, discrete variables and numbers:
+/// Some(it reads a state or time), None when it is not affine (or reads anything else).
+pub(crate) fn affine_in_states(e: &Expr, states: &[String], consts: &[String], discrete: &[String]) -> Option<bool> {
+    let go = |x: &Expr| affine_in_states(x, states, consts, discrete);
+    match e {
+        Expr::Num(_) => Some(false),
+        Expr::Sym(s) if s == "time" || states.iter().any(|v| v == s) => Some(true),
+        Expr::Sym(s) if consts.iter().any(|v| v == s) || discrete.iter().any(|v| v == s) => Some(false),
+        Expr::Sym(_) => None,
+        Expr::Op(Op::Add | Op::Sub, a) => a.iter().map(go).try_fold(false, |acc, v| v.map(|v| acc || v)),
+        Expr::Op(Op::Neg, a) => go(&a[0]),
+        Expr::Op(Op::Mul, a) => {
+            let v: Option<Vec<bool>> = a.iter().map(go).collect();
+            let v = v?;
+            (v.iter().filter(|&&d| d).count() <= 1).then(|| v.iter().any(|&d| d))
+        }
+        Expr::Op(Op::Div, a) => match (go(&a[0])?, go(&a[1])?) {
+            (d, false) => Some(d),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 pub(crate) fn reads(e: &Expr) -> Vec<String> {
     let mut v = Vec::new();
     e.symbols(&mut v);
@@ -795,10 +819,12 @@ impl Compiled {
                         b.store(margin, v);
                         equalities.push(Equality { margin, forced, neq: *neq });
                     }
+                    let mut margin_affine = false;
                     let margin_reg = match &ev.trigger {
                         Expr::Op(op @ (Op::Geq | Op::Gt | Op::Lt | Op::Leq), args) if args.len() == 2 => {
                             let (hi, lo) = if matches!(op, Op::Geq | Op::Gt) { (0, 1) } else { (1, 0) };
                             let m = Expr::Op(Op::Sub, vec![args[hi].clone(), args[lo].clone()]);
+                            margin_affine = affine_in_states(&m, &state_ids, &const_ids, &discrete_ids).is_some();
                             let v = b.expr(&m, &ev.id)?;
                             let r = b.regs.alloc();
                             b.store(r, v);
@@ -810,6 +836,7 @@ impl Compiled {
                         tape: b.finish().into(),
                         reg,
                         margin_reg,
+                        margin_affine,
                         persistent: ev.persistent,
                         use_values_at_trigger: ev.use_values_from_trigger_time,
                         equalities,

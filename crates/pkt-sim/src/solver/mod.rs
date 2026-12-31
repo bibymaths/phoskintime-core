@@ -100,6 +100,12 @@ pub struct SimOptions {
     /// When the implicit Runge-Kutta stages make new block factors and Jacobians (default: the core's rule, which
     /// keeps the bits); see [`FactorReuse`].
     pub reuse: FactorReuse,
+    /// State events with a Runge-Kutta method (SOLVER_GAPS G-12, opt-in; default false): a trigger that is one
+    /// comparison whose margin is affine in the states and time is a cubic along each step's cubic Hermite
+    /// interpolant; its critical points in the step are added to the samples, so between two samples it is
+    /// monotone and no two switches of it are missed (guaranteed with respect to the interpolant, up to rounding).
+    /// Other triggers keep the four samples. More samples change the bits of a run with such triggers.
+    pub event_isolation: bool,
 }
 
 /// When the implicit Runge-Kutta stages (SDIRK, ESDIRK) make new factors of `I - g J` and new Jacobians
@@ -226,6 +232,7 @@ impl Default for SimOptions {
             y0_mode: Y0Mode::State,
             outputs: OutputMode::Stop,
             reuse: FactorReuse::default(),
+            event_isolation: false,
         }
     }
 }
@@ -397,6 +404,9 @@ pub(crate) struct StateTrigger {
     pub(crate) reg: u32,
     /// Some when the trigger is one relational comparison
     pub(crate) margin_reg: Option<u32>,
+    /// the margin is affine in the states and time (constants and discrete variables as coefficients): along a
+    /// cubic Hermite step it is a cubic ([`SimOptions::event_isolation`])
+    pub(crate) margin_affine: bool,
     pub(crate) persistent: bool,
     pub(crate) use_values_at_trigger: bool,
     /// the trigger's `eq` and `neq` comparisons

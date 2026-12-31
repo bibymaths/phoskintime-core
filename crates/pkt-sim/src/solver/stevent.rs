@@ -7,7 +7,8 @@
 //! `EVENT_TOL max(1, |t|)` in time by Illinois on the trigger's margin (one relational comparison) or by bisection
 //! (anything else). Runge-Kutta methods take the step again from its start for every trial point, so the located
 //! state has the method's own order; BDF reads its interpolant. The events fire at the right end of the bracket.
-//! Two switches of one trigger between two samples are not seen.
+//! Two switches of one trigger between two samples are not seen, unless `SimOptions::event_isolation` adds the
+//! critical points of an affine trigger margin to the samples (Runge-Kutta: guaranteed for the interpolant).
 //!
 //! `eq` and `neq` are true (false) at single instants only: the change of sign of `lhs - rhs` between two samples is
 //! located (Illinois), and there `eq` is taken as true and `neq` as false (an `eq` event fires at the instant; a
@@ -470,6 +471,79 @@ impl Compiled {
         sample: &dyn Fn(f64) -> Vec<[f64; W]>,
         exact: &mut dyn FnMut(&mut Work<W>, f64) -> Result<Vec<[f64; W]>, CoreError>,
     ) -> Result<Option<Found<W>>, CoreError> {
+        self.find_state_event_at(w, t, h, run, sample, exact, &SAMPLES)
+    }
+
+    /// The critical points in (0, 1) of the affine triggers' margins along a cubic `sample` (event isolation): the
+    /// margin at θ = 0, 1/3, 2/3, 1 gives its cubic exactly; the roots of its derivative split the step into
+    /// monotone pieces. Merged with [`SAMPLES`], sorted.
+    pub(crate) fn isolating_samples<const W: usize>(&self, w: &mut Work<W>, t: f64, h: f64, sample: &dyn Fn(f64) -> Vec<[f64; W]>) -> Vec<f64> {
+        let mut th: Vec<f64> = SAMPLES.to_vec();
+        let regs: Vec<u32> = self
+            .events
+            .iter()
+            .filter(|e| e.kind == TriggerKind::State && e.state.margin_affine)
+            .filter_map(|e| e.state.margin_reg)
+            .collect();
+        if regs.is_empty() {
+            return th;
+        }
+        let nodes = [0.0, 1.0 / 3.0, 2.0 / 3.0, 1.0];
+        let mut vals = vec![[[0.0f64; W]; 4]; regs.len()];
+        for (k, &x) in nodes.iter().enumerate() {
+            let y = sample(x);
+            self.truths_at(w, t + x * h, &y);
+            for (j, &r) in regs.iter().enumerate() {
+                vals[j][k] = w.r[r as usize];
+            }
+        }
+        for v in &vals {
+            for q in 0..W {
+                // Newton's divided differences on the nodes, then the power form c0 + c1 x + c2 x² + c3 x³
+                let f: [f64; 4] = std::array::from_fn(|k| v[k][q]);
+                let d1 = [(f[1] - f[0]) * 3.0, (f[2] - f[1]) * 3.0, (f[3] - f[2]) * 3.0];
+                let d2 = [(d1[1] - d1[0]) * 1.5, (d1[2] - d1[1]) * 1.5];
+                let d3 = d2[1] - d2[0];
+                // p(x) = f0 + d1_0 x + d2_0 x (x - 1/3) + d3 x (x - 1/3)(x - 2/3)
+                let c1 = d1[0] - d2[0] / 3.0 + d3 * 2.0 / 9.0;
+                let c2 = d2[0] - d3;
+                let c3 = d3;
+                // p'(x) = c1 + 2 c2 x + 3 c3 x²
+                let (a, b, c) = (3.0 * c3, 2.0 * c2, c1);
+                let mut roots = vec![];
+                if a.abs() > 1e-300 {
+                    let disc = b * b - 4.0 * a * c;
+                    if disc >= 0.0 {
+                        let s = disc.sqrt();
+                        let qq = -0.5 * (b + b.signum() * s);
+                        roots.push(qq / a);
+                        if qq != 0.0 {
+                            roots.push(c / qq);
+                        }
+                    }
+                } else if b.abs() > 1e-300 {
+                    roots.push(-c / b);
+                }
+                th.extend(roots.into_iter().filter(|x| x.is_finite() && *x > 0.0 && *x < 1.0));
+            }
+        }
+        th.sort_by(f64::total_cmp);
+        th.dedup();
+        th
+    }
+
+    /// [`Compiled::find_state_event`] at the sample fractions `thetas` (sorted, ending at 1).
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn find_state_event_at<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        t: f64,
+        h: f64,
+        run: &mut EventRun<W>,
+        sample: &dyn Fn(f64) -> Vec<[f64; W]>,
+        exact: &mut dyn FnMut(&mut Work<W>, f64) -> Result<Vec<[f64; W]>, CoreError>,
+        thetas: &[f64],
+    ) -> Result<Option<Found<W>>, CoreError> {
         let mut cur = run.prev.clone();
         let mut lo = 0.0;
         let atoms: Vec<(usize, Equality)> = self.equalities().collect();
@@ -479,7 +553,7 @@ impl Compiled {
             self.truths_at(w, t, &y);
             margins = self.margins(w);
         }
-        for theta in SAMPLES {
+        for &theta in thetas {
             let y = sample(theta);
             let now = self.truths_at(w, t + theta * h, &y);
             let next = if atoms.is_empty() { Vec::new() } else { self.margins(w) };
@@ -807,7 +881,12 @@ impl Compiled {
                         self.retake(w, t, x * hh, o, tab)
                     }
                 };
-                let found = self.find_state_event(w, t, hh, run, &sample, &mut exact)?;
+                let found = if o.event_isolation {
+                    let th = self.isolating_samples(w, t, hh, &sample);
+                    self.find_state_event_at(w, t, hh, run, &sample, &mut exact, &th)?
+                } else {
+                    self.find_state_event(w, t, hh, run, &sample, &mut exact)?
+                };
                 let mut y_new = y1.clone();
                 let mut event = false;
                 if let Some((theta, y, before)) = found {
