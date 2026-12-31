@@ -25,19 +25,19 @@ then the rest. Effort: S = within an existing module, M = a new module on existi
 
 | # | Gap | Bears on | Effort | Licence | Measured on the core |
 |---|---|---|---|---|---|
-| G-01 | Global error is neither controlled nor reported; local tolerances are not calibrated to it | W1, W2 (4 fails) | S-M | methods only | partial (2026-12-30): KenCarp5 at k = 0.003 (rtol 3e-11, atol 3e-13) passes G1 on sequential and combinatorial (0/101 each, worst 0.44 / 0.37 of the bound, the rule as written); 3.1x / 3.3x fewer steps and 1.8x / 1.9x less wall time than SDIRK4 at the defaults (one run each, one pinned CPU, loaded host); other 23 mechanisms not run (`runs/g01_calib/sweep/`) |
-| G-02 | No Rosenbrock-Wanner integrator (Rodas4P/5P class) for the small stiff blocks | W1, W6 | M-L | coefficients from papers | not measured |
-| G-03 | ESDIRK set stops at the 2001 pairs; no dense output, later pairs or predictors from the reviews | W1 | S-M | coefficients from papers | not measured |
+| G-01 | Global error is neither controlled nor reported; local tolerances are not calibrated to it | W1, W2 (4 fails) | S-M | methods only | partial (2026-12-30): KenCarp5 at k = 0.003 (rtol 3e-11, atol 3e-13) passes G1 on sequential and combinatorial (0/101 each, worst 0.44 / 0.37 of the bound, the rule as written); 3.1x / 3.3x fewer steps and 1.8x / 1.9x less wall time than SDIRK4 at the defaults (one run each, one pinned CPU, loaded host); other 23 mechanisms not run (`runs/g01_calib/sweep/`); options 2 and 3 implemented (opt-in, 28d613a): `Compiled::simulate_global` (estimate by reintegration, control by tolerance rescaling), unit tests only |
+| G-02 | No Rosenbrock-Wanner integrator (Rodas4P/5P class) for the small stiff blocks | W1, W6 | M-L | coefficients from papers | implemented (opt-in, 02d861f): `Method::Rodas4P` / `Rodas5P`; unit tests only, not measured on G1 or W1/W6 |
+| G-03 | ESDIRK set stops at the 2001 pairs; no dense output, later pairs or predictors from the reviews | W1 | S-M | coefficients from papers | implemented (opt-in, a5bc2c4, a60ea9e): `OutputMode::Dense`, `KenCarp47` / `KenCarp58`; provenance in section 5; unit tests only, not measured |
 | G-04 | Independent step control is an option with exclusions, not the fast default | W3 | M | methods only | not measured |
-| G-05 | Trust-region least squares has no second-order step correction (geodesic acceleration) | W4 | M | methods only | not measured |
-| G-06 | Globalisation is multistart or differential evolution; no hybrid scatter search | W4 | M | reference code unchecked | not measured |
-| G-07 | No hierarchical (inner analytic) solve for scaling, offset and noise parameters | fits, W4 | M | methods only | not measured |
+| G-05 | Trust-region least squares has no second-order step correction (geodesic acceleration) | W4 | M | methods only | implemented (opt-in, 862c25e): `pkt_trf::Options::geodesic`, `FitOptions::ptrf_geodesic`; unit tests only, not measured on W4 |
+| G-06 | Globalisation is multistart or differential evolution; no hybrid scatter search | W4 | M | reference code unchecked | implemented (opt-in, 4c6646b): `Optimizer::Ess`; unit tests only, not measured on W4 |
+| G-07 | No hierarchical (inner analytic) solve for scaling, offset and noise parameters | fits, W4 | M | methods only | implemented (opt-in, 508de69): `FitOptions::inner`, exactness conditions derived and checked in `pkt_problem::problem::hierarchical`; invented problem 34→9 evaluations to the same optimum; not measured on fits |
 | G-08 | Large models: fit path is forward-Jacobian least squares; no adjoint-gradient fit path | W2 (Froehlich) | M-L | KLU is LGPL (prior art only) | not measured |
 | G-09 | Pre-equilibration: comparators' steady-state practice not yet compared case by case | W2 (Isensee) | S (diagnosis) | n/a | not measured |
 | G-10 | No second-order sensitivities (Hessian-vector products, second-order adjoints) | Laplace, profiles | M-L | methods only | not measured |
-| G-11 | Adjoints refuse timed changes (and delays) | refusal | S-M | methods only | not measured |
+| G-11 | Adjoints refuse timed changes (and delays) | refusal | S-M | methods only | timed changes implemented (opt-in, e1a383b): `Compiled::gradient_changes` (discrete adjoint, no events), within 3e-10 of central differences; delays still refused; not measured |
 | G-12 | State events: two switches between samples are missed | documented limit | M | methods only | not measured |
-| G-13 | Jacobian/factor reuse and Newton limits differ from CVODE's published heuristics | W6 | S | BSD-3 (unchecked) | not measured |
+| G-13 | Jacobian/factor reuse and Newton limits differ from CVODE's published heuristics | W6 | S | BSD-3 (unchecked) | implemented (opt-in, 48c655c): `SimOptions::reuse`, `FactorReuse::cvode()`; Robertson Jacobian evaluations 25→9 (KenCarp5), 251→33 (SDIRK4) in `tests/reuse.rs`; not measured on W6 |
 | G-14 | Checkpointing is all / every K / bisection; no optimal online or multistage schedule | adjoint memory | S-M | methods only | not measured |
 | G-15 | No positivity- or conservation-preserving integration | robustness | M | methods only | not measured |
 | G-16 | No within-method parallel extrapolation for a single stiff solve | W6 (single runs) | M | MIT (unchecked) | not measured |
