@@ -984,7 +984,9 @@ impl Compiled {
         let mut adj_of: HashMap<u32, u32> = HashMap::new();
         let mut adj_regs = vec![];
         // (the delays' registers too: the adjoint of a model with delay() reads their adjoints)
-        for &r in state_regs.iter().chain(&assign_regs).chain(&const_regs).chain(&freg).chain(&discrete_regs).chain(&delay_syms) {
+        // (and time's, with delay(): the discrete adjoint moves the steps' times with the delays' stops)
+        let time_reg: Vec<u32> = if delay_syms.is_empty() { vec![] } else { vec![0] };
+        for &r in state_regs.iter().chain(&assign_regs).chain(&const_regs).chain(&freg).chain(&discrete_regs).chain(&delay_syms).chain(&time_reg) {
             let a = regs.named(&format!("__adj{r}"));
             adj_of.insert(r, a);
             adj_regs.push(a);

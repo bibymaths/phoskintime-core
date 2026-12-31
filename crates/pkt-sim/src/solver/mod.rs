@@ -22,6 +22,7 @@ use std::collections::{HashMap, HashSet};
 mod compile;
 mod dae;
 mod delay;
+pub(crate) use delay::Segment;
 mod eval;
 mod perlane;
 pub(crate) mod splu;

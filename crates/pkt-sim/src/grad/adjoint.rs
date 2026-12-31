@@ -15,9 +15,10 @@
 //! Vector-Jacobian products run on the reverse-mode tapes over the lanes: every parameter set of the batch gets
 //! its gradient in the same sweep. Step sizes are not differentiated (as diffrax). Events (`events.rs`): the jump
 //! conditions, with the trigger time's sensitivity where it depends on the parameters. `delay()`: the interpolated
-//! adjoint of `delay(X, d)` with d constant in time, without events (`delay_adjoint.rs`); backsolve refused by design
-//! (a delay equation is not integrated backward). Not yet: event delays, the discrete adjoint through `delay()` and
-//! `delay()` with events (refused by name); timed changes with the discrete adjoint ([`Compiled::gradient_changes`]). A steady-state or pre-equilibrated start's rest state
+//! adjoint of `delay(X, d)` with d constant in time, and the discrete adjoint with every step stored (through the
+//! history's Hermite nodes and the stops' times), without events (`delay_adjoint.rs`); backsolve refused by design
+//! (a delay equation is not integrated backward). Not yet: event delays and `delay()` with events (refused by
+//! name); timed changes with the discrete adjoint ([`Compiled::gradient_changes`]). A steady-state or pre-equilibrated start's rest state
 //! is differentiated by the implicit function theorem, one transposed solve on the conservation-reduced blocks
 //! (as AMICI's steady-state adjoint).
 
@@ -387,13 +388,14 @@ impl Compiled {
             Adjoint::Backsolve => usize::MAX,
         };
         if !self.delays.is_empty() {
-            let why = if method == Adjoint::Backsolve {
+            let why = if matches!(method, Adjoint::Discrete(cp) if cp != Checkpoint::All) {
+                // the history reads every stored step: checkpoints would store them all anyway
+                Some("discrete adjoint of a model with delay() with checkpoints (the history needs every step: use Checkpoint::All)")
+            } else if method == Adjoint::Backsolve {
                 // by design: integrating the state backward from T needs y(t - d), an earlier state not yet
                 // recomputed; with the forward run stored it is the interpolated adjoint
                 Some("backsolve adjoint of a model with delay(): the delay equation cannot be integrated backward \
                       (it reads the earlier state y(t - d)); use Adjoint::Interpolated, which reads the stored forward run")
-            } else if method != Adjoint::Interpolated {
-                Some("gradient (adjoint) of a model with delay(), other than the interpolated adjoint")
             } else if !self.events.is_empty() {
                 Some("gradient (adjoint) of a model with delay() and events")
             } else if rest.is_some() {
@@ -480,7 +482,14 @@ impl Compiled {
                 let mut tb = self.tblocks::<W>()?;
                 let mut ctx =
                     Disc { tab: &tab, steps: &steps, o, outs_at: &outs_at, seeds: &seeds, sel: selections, jumps: &jumps,
-                        changes, base: &c, seg: std::cell::Cell::new(0), swept: changes.partition_point(|ch| ch.0 <= t_end) };
+                        changes, base: &c, seg: std::cell::Cell::new(0), swept: changes.partition_point(|ch| ch.0 <= t_end), dseeds: None };
+                if !self.delays.is_empty() {
+                    self.discrete_delay(&mut w, &mut tb, &mut ctx, &stored, times, &mut ybar, &mut g)?;
+                    g.grad.truncate(np);
+                    g.grad_y0 = ybar.clone();
+                    self.init_adj_into(&mut w, &c, &ybar, &mut g.grad, o.t0)?;
+                    return Ok(g);
+                }
                 let yn = stored.get(&n).cloned().ok_or_else(|| CoreError::Input("internal: final state not recorded".into()))?;
                 self.add_outputs(&mut w, &ctx, n, &yn, &mut ybar, &mut g.grad);
                 let y0 = stored[&0].clone();
@@ -905,9 +914,16 @@ impl Compiled {
         };
         self.set_segment(w, d, d.segment(t));
         self.set_discrete(w, d.jumps.d_for(at));
+        if let Some(h) = w.hist.as_mut() {
+            // the history read from the right at an output, as the forward run reads it
+            h.step_t = t;
+        }
         self.eval_at(w, t, y);
         for &k in &d.outs_at[at] {
             self.out_adj(w, d.sel, &d.seeds[k], ybar, pbar);
+            if let Some(q) = &d.dseeds {
+                q.borrow_mut().seeds.push((t, false, self.delays.iter().map(|dl| self.adj(w, dl.sym)).collect(), None));
+            }
         }
     }
 
@@ -1057,6 +1073,9 @@ impl Compiled {
         }
         // recompute the stages
         self.set_discrete(w, d.jumps.d_for(k));
+        if let Some(hi) = w.hist.as_mut() {
+            hi.step_t = t;
+        }
         self.eval_at(w, t, yk);
         w.y.copy_from_slice(yk);
         w.have.iter_mut().for_each(|v| *v = false);
@@ -1064,6 +1083,14 @@ impl Compiled {
         let r = self.try_step_rk(w, t, h, d.o, tab);
         let stages = w.stage_save.take().unwrap();
         r.map_err(|_| CoreError::SolveFailed { lane: None, reason: "adjoint: recomputed step failed".into(), time: t })?;
+        // with delay(): the step's times, t_k and t_k + h, have adjoints (the stages' times and the step's length)
+        let timed = d.dseeds.is_some();
+        let (ybar1, y1): (Vec<[f64; W]>, Vec<[f64; W]>) = if timed {
+            (ybar.to_vec(), self.state_regs.iter().map(|&r| w.r[r as usize]).collect())
+        } else {
+            (vec![], vec![])
+        };
+        let (mut t_lo, mut t_hi, mut h_bar) = ([0.0f64; W], [0.0f64; W], [0.0f64; W]);
         let mut kbar: Vec<Vec<[f64; W]>> = (0..tab.s).map(|s| ybar.iter().map(|v| v.map(|x| h * tab.b[s] * x)).collect()).collect();
         let mut rbar = vec![[0.0f64; W]; ns];
         let mut nu = vec![[0.0f64; W]; ns];
@@ -1081,6 +1108,18 @@ impl Compiled {
                 let ks = kbar[s].clone();
                 self.tsolve(w, tb, gg, &ks, &mut nu, &mut rbar, &mut g.grad)?;
             }
+            if let Some(q) = &d.dseeds {
+                let ta = self.adj(w, 0);
+                for q in 0..W {
+                    t_lo[q] += (1.0 - tab.c[s]) * ta[q];
+                    t_hi[q] += tab.c[s] * ta[q];
+                    for i in 0..ns {
+                        h_bar[q] += rbar[i][q] * (stages[s][i][q] - yk[i][q]);
+                    }
+                }
+                let zs = self.delays.iter().map(|dl| self.adj(w, dl.sym)).collect();
+                q.borrow_mut().seeds.push((ts, ts > t, zs, Some((k, tab.c[s]))));
+            }
             for i in 0..ns {
                 for q in 0..W {
                     ybar[i][q] += rbar[i][q];
@@ -1096,6 +1135,17 @@ impl Compiled {
                         kbar[l][i][q] += h * a * rbar[i][q];
                     }
                 }
+            }
+        }
+        if timed {
+            let mut acc = d.dseeds.as_ref().unwrap().borrow_mut();
+            for q in 0..W {
+                let mut hb = h_bar[q];
+                for i in 0..ns {
+                    hb += ybar1[i][q] * (y1[i][q] - yk[i][q]);
+                }
+                acc.tau[k][q] += t_lo[q] - hb / h;
+                acc.tau[k + 1][q] += t_hi[q] + hb / h;
             }
         }
         g.backward_steps += 1;
@@ -1121,6 +1171,21 @@ struct Disc<'a, const W: usize> {
     seg: std::cell::Cell<usize>,
     /// the segment of the last step swept backward (its changed constants' adjoints are dropped when it falls)
     swept: usize,
+    /// with delay(): the delayed values' adjoints of the stages and outputs swept, `(time, read from the left,
+    /// one per delay)`, taken into the history's nodes by the delay part (`delay_adjoint.rs`)
+    dseeds: Option<std::cell::RefCell<DelayAcc<W>>>,
+}
+
+/// A delayed values' adjoint: the time read at, whether the history is read from the left there, one per delay,
+/// and where the read time sits: `(k, c)` for `t_k + c h_k` (a stage, or a step end with c = 0), none for a fixed
+/// time (an output).
+type DelaySeed<const W: usize> = (f64, bool, Vec<[f64; W]>, Option<(usize, f64)>);
+
+/// The discrete adjoint's delay part, filled by the sweep: the delayed seeds queued, and the adjoints of the steps'
+/// end times (which move with the delays' stops).
+struct DelayAcc<const W: usize> {
+    seeds: Vec<DelaySeed<W>>,
+    tau: Vec<[f64; W]>,
 }
 
 impl<const W: usize> Disc<'_, W> {

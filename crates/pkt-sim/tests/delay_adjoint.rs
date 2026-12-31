@@ -60,7 +60,8 @@ fn delay_adjoint_matches_differences() {
         };
         let p0 = [0.9, 0.7, 0.6, 0.5, 0.45, 1.0, 0.3];
         let lanes = |p: &[f64]| -> Vec<[f64; 1]> { p.iter().map(|&v| [v]).collect() };
-        let g = c.gradient::<1>(Some(&lanes(&p0)), &times, &sel, &o, Adjoint::Interpolated, &loss).unwrap();
+        for how in [Adjoint::Interpolated, Adjoint::Discrete(pkt_sim::adjoint::Checkpoint::All)] {
+        let g = c.gradient::<1>(Some(&lanes(&p0)), &times, &sel, &o, how, &loss).unwrap();
         let cost = |p: &[f64]| loss(&c.simulate::<1>(Some(&lanes(p)), &times, &sel, &o).unwrap().values).0[0];
         let h = 1e-6;
         let mut worst = 0.0f64;
@@ -74,8 +75,9 @@ fn delay_adjoint_matches_differences() {
             scale = scale.max(fd.abs());
             worst = worst.max((g.grad[k][0] - fd).abs());
         }
-        eprintln!("two {two}: worst {worst:.2e} of {scale:.2e}");
-        assert!(worst <= 1e-6 * scale, "{worst}");
+        eprintln!("two {two} {how:?}: worst {worst:.2e} of {scale:.2e}");
+        assert!(worst <= 1e-6 * scale, "{how:?} {worst}");
+        }
     }
 }
 
@@ -85,7 +87,7 @@ fn other_adjoints_and_forms_are_refused() {
     let sel = [c.reg_of("X").unwrap()];
     let o = SimOptions { method: Method::KenCarp5, ..Default::default() };
     let loss = |v: &[Vec<[f64; 1]>]| ([0.0], v.iter().map(|r| r.iter().map(|_| [1.0]).collect()).collect());
-    assert!(c.gradient::<1>(None, &[1.0], &sel, &o, Adjoint::Discrete(pkt_sim::adjoint::Checkpoint::All), &loss).is_err());
+    assert!(c.gradient::<1>(None, &[1.0], &sel, &o, Adjoint::Discrete(pkt_sim::adjoint::Checkpoint::Every(2)), &loss).is_err());
     assert!(c.gradient::<1>(None, &[1.0], &sel, &o, Adjoint::Backsolve, &loss).is_err());
 }
 
@@ -130,7 +132,8 @@ fn general_delay_forms_and_delayed_outputs() {
     };
     let p0 = [0.9, 0.35, 0.6, 0.5, 0.45, 1.0, 0.3, 1.7, 0.8];
     let lanes = |p: &[f64]| -> Vec<[f64; 1]> { p.iter().map(|&v| [v]).collect() };
-    let g = c.gradient::<1>(Some(&lanes(&p0)), &times, &sel, &o, Adjoint::Interpolated, &loss).unwrap();
+    for how in [Adjoint::Interpolated, Adjoint::Discrete(pkt_sim::adjoint::Checkpoint::All)] {
+    let g = c.gradient::<1>(Some(&lanes(&p0)), &times, &sel, &o, how, &loss).unwrap();
     let cost = |p: &[f64]| loss(&c.simulate::<1>(Some(&lanes(p)), &times, &sel, &o).unwrap().values).0[0];
     let h = 1e-6;
     let (mut worst, mut scale) = (0.0f64, 0.0f64);
@@ -143,6 +146,7 @@ fn general_delay_forms_and_delayed_outputs() {
         scale = scale.max(fd.abs());
         worst = worst.max((g.grad[k][0] - fd).abs());
     }
-    eprintln!("general: worst {worst:.2e} of {scale:.2e}");
-    assert!(worst <= 1e-6 * scale, "{worst}");
+    eprintln!("general {how:?}: worst {worst:.2e} of {scale:.2e}");
+    assert!(worst <= 1e-6 * scale, "{how:?} {worst}");
+    }
 }
