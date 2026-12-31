@@ -56,7 +56,10 @@ tangent model, plus `delay_history_control` (the cubic delay history was never e
 solution whatever rtol, measured on an invented DDE). Then (owner "fix the remaining", GPU via wgpu tested on CPU Vulkan, G-09 stays without runs): delay-model
 Jacobians by tangent runs and the interpolated adjoint through delay(). GPU: opt-in `pkt-gpu` (wgpu, f32 explicit DP5, WGSL from the model), tested on llvmpipe only. G-04: Step/Dense in
 the SIMD per-lane loop. G-09: diagnosed on Isensee (neutral states in a large block); opt-in `neutral_sets`, Isensee passes PB's rule
-with it (one case). Next: G-04, G-01, G-11 leftovers (owner decision 56).
+with it (one case). G-01: `Problem::evaluate_global` + `eval --global-error`. G-04: Rosenbrock in the SIMD
+per-lane loop. G-11: general delay() forms and delayed outputs in the interpolated adjoint. Open (owner decision 56):
+G-04 multistep / state events / delay() in the SIMD loop; G-11 events with delays, discrete adjoint, backsolve
+(backsolve needs y(t - d) before it recomputes it: not well posed without the stored forward).
 
 **Paused work with handoffs**: web front end (`web2` 8332f20, phase 1 WIP, untested); #7 BioModels (worktree
 `agent-a0da3a931e85a182a`, d5edfbf WIP; handoff in `.git/worktrees/agent-a0da3a931e85a182a/HANDOFF_BIOMODELS.md`).
