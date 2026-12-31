@@ -21,6 +21,7 @@ pub mod expr;
 pub mod model;
 /// JSON with Python's non-finite number tokens.
 pub mod pyjson;
+pub mod tangent;
 
 pub use error::CoreError;
 pub use model::Model;
