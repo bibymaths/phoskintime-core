@@ -73,3 +73,25 @@ fn hessian_vector_matches_differences_of_the_gradient() {
         assert!(eh <= 1e-6 * hs, "{hv:?} vs {fd:?}");
     }
 }
+
+#[test]
+fn second_order_adjoint_equals_the_forward_product() {
+    use pkt_sim::adjoint::{Adjoint, Checkpoint};
+    for (extra, log_offset) in [(false, false), (true, true)] {
+        let p = Problem::from_json(&doc(extra, true, log_offset)).unwrap();
+        let o = SimOptions { rtol: 1e-12, atol: 1e-14, method: pkt_sim::rk::Method::KenCarp5, ..SimOptions::default() };
+        let x = [-0.2, 0.25, 0.3, -1.5, -0.1];
+        let v = [0.4, -0.3, 0.8, 0.5, -0.6];
+        let t = p.tangent().unwrap();
+        let (_, g0, h0) = p.hessian_vector(&t, &x, &v, &o).unwrap();
+        let hs = h0.iter().fold(0.0f64, |a, b| a.max(b.abs()));
+        let gs = g0.iter().fold(0.0f64, |a, b| a.max(b.abs()));
+        for m in [Adjoint::Discrete(Checkpoint::All), Adjoint::Discrete(Checkpoint::Bisection), Adjoint::Interpolated] {
+            let (_, g, h) = p.hessian_vector_adjoint(&t, &x, &v, &o, m).unwrap();
+            let eh = h.iter().zip(&h0).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max) / hs;
+            let eg = g.iter().zip(&g0).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max) / gs;
+            eprintln!("{m:?}: |Hv - forward|/max {eh:.2e}, |g - forward|/max {eg:.2e}");
+            assert!(eh < 1e-6 && eg < 1e-6, "{m:?}: {h:?} vs {h0:?}");
+        }
+    }
+}
