@@ -15,8 +15,9 @@
 //! Vector-Jacobian products run on the reverse-mode tapes over the lanes: every parameter set of the batch gets
 //! its gradient in the same sweep. Step sizes are not differentiated (as diffrax). Events (`events.rs`): the jump
 //! conditions, with the trigger time's sensitivity where it depends on the parameters. `delay()`: the interpolated
-//! adjoint of a state delayed by a number or a constant, without events (`delay_adjoint.rs`). Not yet: event delays
-//! and other forms of `delay()` with adjoints (refused by name); timed changes with the discrete adjoint ([`Compiled::gradient_changes`]). A steady-state or pre-equilibrated start's rest state
+//! adjoint of `delay(X, d)` with d constant in time, without events (`delay_adjoint.rs`); backsolve refused by design
+//! (a delay equation is not integrated backward). Not yet: event delays, the discrete adjoint through `delay()` and
+//! `delay()` with events (refused by name); timed changes with the discrete adjoint ([`Compiled::gradient_changes`]). A steady-state or pre-equilibrated start's rest state
 //! is differentiated by the implicit function theorem, one transposed solve on the conservation-reduced blocks
 //! (as AMICI's steady-state adjoint).
 
@@ -386,7 +387,12 @@ impl Compiled {
             Adjoint::Backsolve => usize::MAX,
         };
         if !self.delays.is_empty() {
-            let why = if method != Adjoint::Interpolated {
+            let why = if method == Adjoint::Backsolve {
+                // by design: integrating the state backward from T needs y(t - d), an earlier state not yet
+                // recomputed; with the forward run stored it is the interpolated adjoint
+                Some("backsolve adjoint of a model with delay(): the delay equation cannot be integrated backward \
+                      (it reads the earlier state y(t - d)); use Adjoint::Interpolated, which reads the stored forward run")
+            } else if method != Adjoint::Interpolated {
                 Some("gradient (adjoint) of a model with delay(), other than the interpolated adjoint")
             } else if !self.events.is_empty() {
                 Some("gradient (adjoint) of a model with delay() and events")
