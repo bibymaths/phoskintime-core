@@ -57,9 +57,9 @@ solution whatever rtol, measured on an invented DDE). Then (owner "fix the remai
 Jacobians by tangent runs and the interpolated adjoint through delay(). GPU: opt-in `pkt-gpu` (wgpu, f32 explicit DP5, WGSL from the model), tested on llvmpipe only. G-04: Step/Dense in
 the SIMD per-lane loop. G-09: diagnosed on Isensee (neutral states in a large block); opt-in `neutral_sets`, Isensee passes PB's rule
 with it (one case). G-01: `Problem::evaluate_global` + `eval --global-error`. G-04: Rosenbrock in the SIMD
-per-lane loop. G-11: general delay() forms and delayed outputs in the interpolated adjoint. Open (owner decision 56):
-G-04 multistep / state events / delay() in the SIMD loop; G-11 events with delays, discrete adjoint, backsolve
-(backsolve needs y(t - d) before it recomputes it: not well posed without the stored forward).
+per-lane loop. G-11: general delay() forms and delayed outputs in the interpolated adjoint; the discrete adjoint through delay()
+(Checkpoint::All, the history's nodes and the stops' times differentiated), across events too; backsolve refused by
+design (owner). Open (owner decision 56): G-04 multistep / state events / delay() in the SIMD per-lane loop.
 
 **Paused work with handoffs**: web front end (`web2` 8332f20, phase 1 WIP, untested); #7 BioModels (worktree
 `agent-a0da3a931e85a182a`, d5edfbf WIP; handoff in `.git/worktrees/agent-a0da3a931e85a182a/HANDOFF_BIOMODELS.md`).
