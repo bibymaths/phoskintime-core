@@ -278,11 +278,11 @@ const EVERY_METHOD: [(&str, u64); 81] = [
     ("Radau5 W=4 constant", 0xf47817b681048826),
     // Rodas4P and Rodas5P pinned when they were added, 2026-12-31
     ("Rodas4P W=1", 0x523b85d0243539d1),
-    ("Rodas4P W=4", 0xf8efba892ffc40c8),
-    ("Rodas4P W=4 constant", 0xd19ace4e2bc6a534),
+    ("Rodas4P W=4", 0x134055e2c552117f),  // 2026-12-31: Rosenbrock in the SIMD per-lane loop (G-04): values the same bits, jac_evals counted once per batch
+    ("Rodas4P W=4 constant", 0x46f7b03557d55b67),
     ("Rodas5P W=1", 0xec7dc9a454ed4b66),
-    ("Rodas5P W=4", 0x27b1148604d8a474),
-    ("Rodas5P W=4 constant", 0xf6c0f9b0e5eaa138),
+    ("Rodas5P W=4", 0x549ea351344e5eff),
+    ("Rodas5P W=4 constant", 0xa8c5213e08c8decb),
     ("Bdf W=1", 0x0a12ad757bc7cea4),
     ("Bdf W=4", 0xb6d60cce6d1cbadd),
     ("Bdf W=4 constant", 0x9d820e3adf6974e5),
