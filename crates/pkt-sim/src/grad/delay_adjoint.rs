@@ -14,8 +14,8 @@
 //! with adjoint seed `a` adds the same terms at the single time `t_i - d_k`: a jump `(∂X_k/∂y)ᵀ a` of `λ` there
 //! (or into the start), `(∂X_k/∂p)ᵀ a` and `-a Ẋ_k ∂D_k/∂p`. `∂X/∂·` and `∂D/∂p` come from each delay's reverse
 //! tapes. The forward solution and its delayed values come from the cubic Hermite interpolant of the stored steps,
-//! as the forward run's history. Refused: a `d` that changes in time, an `X` that reads an assignment, events,
-//! steady-state starts.
+//! as the forward run's history. Refused: a `d` that changes in time, an `X` that reads an assignment, events (the
+//! discrete adjoint below takes them), steady-state starts.
 
 use super::{hermite, Gradient};
 use crate::rk::{Method, Tableau};
@@ -524,21 +524,36 @@ impl Compiled {
 }
 
 /// The discrete adjoint's pending adjoints of the history: per step end, of its state and of its rate (the Hermite
-/// nodes the delayed values are read from), and of the start (the history before t0).
+/// nodes the delayed values are read from; at an event, `y`/`f` after it and `y_end`/`f_end` before it), and of the
+/// start (the history before t0).
 struct Nodes<const W: usize> {
     y: Vec<Vec<[f64; W]>>,
     f: Vec<Vec<[f64; W]>>,
+    y_end: Vec<Vec<[f64; W]>>,
+    f_end: Vec<Vec<[f64; W]>>,
     start: Vec<[f64; W]>,
-    /// how each step end's time is set: by a fixed stop, by a delay's stop `a + j d_m` (`Some((m, j))`), or by the
-    /// step before it (its time plus the step size the controller chose)
+    /// how each step end's time is set
     time: Vec<NodeTime>,
+    /// per event node, dL/dτ of what moves with the instant (the delays' stops it placed)
+    tau_ev: Vec<[f64; W]>,
 }
 
+/// How a step end's time is set: by a fixed stop; by a delay's stop `a + j d_m` (`a` t0, a knot, or the event at
+/// node `base`); by an event (whose time the jump conditions differentiate); or by the step before it (its time plus
+/// the step size the controller chose).
 #[derive(Clone, Copy, PartialEq)]
 enum NodeTime {
     Fixed,
-    Delay(usize, f64),
+    Delay(usize, f64, Option<usize>),
+    Event,
     Free,
+}
+
+/// Which of a node's two sides: after its events (or the only one) or before them.
+#[derive(Clone, Copy, PartialEq)]
+enum Side {
+    After,
+    Before,
 }
 
 impl Compiled {
@@ -547,11 +562,15 @@ impl Compiled {
     /// gives its adjoint `a` to `X_k` at `t - d_k`: `(∂X/∂y)ᵀ a` into the nodes of the step read there (or the
     /// start before t0), `(∂X/∂p)ᵀ a`, and `-a Ẋ ∂d_k/∂p` (`Ẋ = ∂X/∂t + ∂X/∂y H'`) into the constants. A node's
     /// state adjoint joins the sweep's when it reaches the node; its rate adjoint goes through the rates there (the
-    /// node's rate reads delayed values in turn). The steps' times move with the delays' stops (`a + j d`, a = t0
-    /// or a knot), so each step end's time has an adjoint too: from the steps beside it (stage times, step length),
-    /// the history reads (the Hermite's ends) and the read times; a stop's goes to the constants as `j ∂d/∂p`, a free
-    /// end's to the end before it (the controller's step sizes are not differentiated, as everywhere). On return
-    /// `ybar` is dL/dy(t0).
+    /// node's rate reads delayed values in turn). The steps' times move with the delays' stops (`a + j d`, a = t0,
+    /// a knot or an event), so each step end's time has an adjoint too: from the steps beside it (stage times, step
+    /// length), the history reads (the Hermite's ends) and the read times; a stop's goes to the constants as
+    /// `j ∂d/∂p` (and to its event's time), a free end's to the end before it (the controller's step sizes are not
+    /// differentiated, as everywhere). At an event the history has two sides (before and after the jump); the jump
+    /// conditions (`events.rs`) take the instant's time, with what its stops add to dL/dτ (the delayed
+    /// discontinuities `τ + j d` moving with it), while the mesh's own share at the instant is the jump conditions'
+    /// `λ⁻·f⁻ - λ⁺·f⁺` and not counted again. On return `ybar` is dL/dy before the events at t0.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn discrete_delay<const W: usize>(
         &self,
         w: &mut Work<W>,
@@ -571,22 +590,34 @@ impl Compiled {
         if w.hist.is_none() {
             return Err(CoreError::Input("internal: discrete adjoint of delay(): no history".into()));
         }
-        // how the step ends' times are set (as the forward run places its stops)
         let t0 = d.o.t0;
+        let node_t = |k: usize| if k == 0 { t0 } else { d.steps[k - 1].0 + d.steps[k - 1].1 };
+        // the state before a node's events
+        let before = |k: usize| d.jumps.at(k).first().map(|j| j.snaps[0].clone());
+        // how the step ends' times are set (as the forward run places its stops)
         let knots: Vec<f64> = self.knots(&w.r).collect();
         let same = |a: f64, b: f64| (a - b).abs() <= 1e-12 * a.abs().max(b.abs()).max(1.0);
+        let events: Vec<(f64, usize)> =
+            (1..=n).filter(|&k| !d.jumps.at(k).is_empty()).map(|k| (node_t(k), k)).collect();
         let mut time = vec![NodeTime::Fixed; n + 1];
         for k in 1..=n {
-            let tk = d.steps[k - 1].0 + d.steps[k - 1].1;
+            let tk = node_t(k);
+            if !d.jumps.at(k).is_empty() {
+                time[k] = NodeTime::Event;
+                continue;
+            }
             if k == n || times.iter().any(|&t| same(t, tk)) || knots.iter().any(|&b| same(b, tk)) {
                 continue;
             }
             let mut c = NodeTime::Free;
-            'find: for a in std::iter::once(t0).chain(knots.iter().copied()) {
+            let bases = std::iter::once((t0, None)).chain(knots.iter().map(|&b| (b, None))).chain(
+                events.iter().filter(|e| e.1 < k).map(|&(te, e)| (te, Some(e))),
+            );
+            'find: for (a, base) in bases {
                 for (m, tm) in terms.iter().enumerate() {
                     for j in 1..=4 {
                         if same(a + j as f64 * tm.d, tk) {
-                            c = NodeTime::Delay(m, j as f64);
+                            c = NodeTime::Delay(m, j as f64, base);
                             break 'find;
                         }
                     }
@@ -594,40 +625,91 @@ impl Compiled {
             }
             time[k] = c;
         }
-        // the forward history rebuilt: rates at both ends of every step, each reading the steps before it
+        // the forward history rebuilt: rates at both ends of every step (the end before its events), each reading the
+        // steps before it, under the step's discrete variables
         w.hist.as_mut().unwrap().seg.clear();
         let mut f = vec![[0.0; W]; ns];
         for k in 0..n {
             let (tk, hk) = d.steps[k];
+            self.set_discrete(w, d.jumps.d_for(k));
             w.hist.as_mut().unwrap().step_t = tk;
             self.eval_at(w, tk, &y[k]);
             self.rates_now(w, &mut f);
             let f0 = f.clone();
-            self.eval_at(w, tk + hk, &y[k + 1]);
+            let y1 = before(k + 1).map_or_else(|| y[k + 1].clone(), |s| s.0);
+            self.eval_at(w, tk + hk, &y1);
             self.rates_now(w, &mut f);
             let held = self.held_now(w);
-            w.hist.as_mut().unwrap().seg.push(crate::solver::Segment {
-                t: tk,
-                h: hk,
-                y0: y[k].clone(),
-                f0,
-                y1: y[k + 1].clone(),
-                f1: f.clone(),
-                held,
-            });
+            w.hist.as_mut().unwrap().seg.push(crate::solver::Segment { t: tk, h: hk, y0: y[k].clone(), f0, y1, f1: f.clone(), held });
         }
-        let mut nodes =
-            Nodes { y: vec![vec![[0.0; W]; ns]; n + 1], f: vec![vec![[0.0; W]; ns]; n + 1], start: vec![[0.0; W]; ns], time };
+        let zero = || vec![vec![[0.0; W]; ns]; n + 1];
+        let mut nodes = Nodes {
+            y: zero(),
+            f: zero(),
+            y_end: zero(),
+            f_end: zero(),
+            start: vec![[0.0; W]; ns],
+            time,
+            tau_ev: vec![[0.0; W]; n + 1],
+        };
         d.dseeds = Some(std::cell::RefCell::new(super::DelayAcc { seeds: vec![], tau: vec![[0.0; W]; n + 1] }));
         self.add_outputs(w, d, n, &y[n], ybar, &mut g.grad);
-        self.node_back(w, d, n, &y[n], &terms, &mut nodes, ybar, &mut g.grad)?;
-        for k in (0..n).rev() {
-            self.back_step(w, tb, d, k, &y[k], ybar, g)?;
-            if k == 0 {
+        let mut m = n;
+        loop {
+            self.set_discrete(w, d.jumps.d_for(m));
+            self.node_back(w, d, m, node_t(m), &y[m], Side::After, &terms, &mut nodes, ybar, &mut g.grad)?;
+            let jumps = d.jumps.at(m);
+            if !jumps.is_empty() {
+                let mut extra = std::mem::replace(&mut nodes.tau_ev[m], [0.0; W]);
+                for j in jumps.iter().rev() {
+                    self.jump_back_with(w, j, j.t > t0, ybar, &mut g.grad, extra)?;
+                    extra = [0.0; W];
+                }
+                if m > 0 {
+                    let (yb4, d4) = before(m).expect("an event");
+                    self.set_discrete(w, &d4);
+                    self.node_back(w, d, m, node_t(m), &yb4, Side::Before, &terms, &mut nodes, ybar, &mut g.grad)?;
+                }
+            } else if m > 0 {
+                // the end rate of the step before (read from the left: a jump of the history comes back through the
+                // delays as a jump of the rates here)
+                self.node_back(w, d, m, node_t(m), &y[m], Side::Before, &terms, &mut nodes, ybar, &mut g.grad)?;
+            }
+            if m == 0 {
+                break;
+            }
+            self.back_step(w, tb, d, m - 1, &y[m - 1], ybar, g)?;
+            if m == 1 {
                 self.add_outputs(w, d, 0, &y[0], ybar, &mut g.grad);
             }
-            self.node_back(w, d, k, &y[k], &terms, &mut nodes, ybar, &mut g.grad)?;
+            self.drain_seeds(w, d, &terms, &mut nodes, &mut g.grad);
+            // node m's time adjoint is complete: the steps beside it are swept
+            let mut acc = d.dseeds.as_ref().unwrap().borrow_mut();
+            let tb_m = std::mem::replace(&mut acc.tau[m], [0.0; W]);
+            match nodes.time[m] {
+                NodeTime::Fixed | NodeTime::Event => {}
+                NodeTime::Free => {
+                    for q in 0..W {
+                        acc.tau[m - 1][q] += tb_m[q];
+                    }
+                }
+                NodeTime::Delay(k, j, base) => {
+                    for &(c, gc) in &terms[k].dgrad {
+                        for q in 0..W {
+                            g.grad[c][q] += j * tb_m[q] * gc;
+                        }
+                    }
+                    if let Some(e) = base {
+                        for q in 0..W {
+                            nodes.tau_ev[e][q] += tb_m[q];
+                        }
+                    }
+                }
+            }
+            drop(acc);
+            m -= 1;
         }
+        // the history before t0 is the start before its events
         for (a, b) in ybar.iter_mut().zip(&nodes.start) {
             for q in 0..W {
                 a[q] += b[q];
@@ -637,37 +719,44 @@ impl Compiled {
         Ok(())
     }
 
-    /// The delayed seeds queued so far into the nodes, then node `k`'s adjoints into the sweep: its state's into
-    /// `ybar`, its rate's through the rates at the node (whose own delayed seeds go to earlier nodes). Then the time
-    /// of node `k + 1`, whose adjoint is complete once the step before it is swept.
+    /// The delayed seeds queued so far into the nodes, then one side of node `k` into the sweep: its state's
+    /// adjoint into `ybar`, its rate's through the rates at the node, state `yk` (whose own delayed seeds go to
+    /// earlier nodes). The discrete registers hold the side's values.
     #[allow(clippy::too_many_arguments)]
     fn node_back<const W: usize>(
         &self,
         w: &mut Work<W>,
         d: &super::Disc<W>,
         k: usize,
+        tk: f64,
         yk: &[[f64; W]],
+        side: Side,
         terms: &[Term],
         nodes: &mut Nodes<W>,
         ybar: &mut [[f64; W]],
         pb: &mut [[f64; W]],
     ) -> Result<(), CoreError> {
-        let tk = if k == 0 { d.o.t0 } else { d.steps[k - 1].0 + d.steps[k - 1].1 };
-        let mut settled = false;
         for _round in 0..4 {
             self.drain_seeds(w, d, terms, nodes, pb);
-            for (a, b) in ybar.iter_mut().zip(nodes.y[k].iter_mut()) {
+            let (ny, nf) = match side {
+                Side::After => (&mut nodes.y[k], &mut nodes.f[k]),
+                Side::Before => (&mut nodes.y_end[k], &mut nodes.f_end[k]),
+            };
+            for (a, b) in ybar.iter_mut().zip(ny.iter_mut()) {
                 for q in 0..W {
                     a[q] += b[q];
                 }
                 *b = [0.0; W];
             }
-            if nodes.f[k].iter().all(|v| v.iter().all(|&x| x == 0.0)) {
-                settled = true;
-                break;
+            if nf.iter().all(|v| v.iter().all(|&x| x == 0.0)) {
+                return Ok(());
             }
-            let fb = std::mem::replace(&mut nodes.f[k], vec![[0.0; W]; yk.len()]);
-            w.hist.as_mut().unwrap().step_t = tk;
+            let fb = std::mem::replace(nf, vec![[0.0; W]; yk.len()]);
+            // the history read from the right after the node, from the left before it
+            w.hist.as_mut().unwrap().step_t = match side {
+                Side::After => tk,
+                Side::Before => d.steps[k - 1].0,
+            };
             self.eval_at(w, tk, yk);
             let mut yb = vec![[0.0; W]; yk.len()];
             self.vjp(w, &fb, &mut yb, pb);
@@ -677,7 +766,7 @@ impl Compiled {
             for q in 0..W {
                 acc.tau[k][q] += ta[q];
             }
-            acc.seeds.push((tk, false, zs, Some((k, 0.0))));
+            acc.seeds.push((tk, side == Side::Before, zs, Some((k, 0.0))));
             drop(acc);
             for (a, b) in ybar.iter_mut().zip(&yb) {
                 for q in 0..W {
@@ -685,29 +774,7 @@ impl Compiled {
                 }
             }
         }
-        if !settled {
-            return Err(CoreError::Input(format!("internal: discrete adjoint of delay(): the node at {tk} does not settle")));
-        }
-        if k + 1 < nodes.time.len() {
-            let mut acc = d.dseeds.as_ref().unwrap().borrow_mut();
-            let tb = std::mem::replace(&mut acc.tau[k + 1], [0.0; W]);
-            match nodes.time[k + 1] {
-                NodeTime::Fixed => {}
-                NodeTime::Free => {
-                    for q in 0..W {
-                        acc.tau[k][q] += tb[q];
-                    }
-                }
-                NodeTime::Delay(m, j) => {
-                    for &(c, gc) in &terms[m].dgrad {
-                        for q in 0..W {
-                            pb[c][q] += j * tb[q] * gc;
-                        }
-                    }
-                }
-            }
-        }
-        Ok(())
+        Err(CoreError::Input(format!("internal: discrete adjoint of delay(): the node at {tk} does not settle")))
     }
 
     /// Each queued delayed seed `a` (of `z_k` read at `t`) into `X_k` at `t - d_k`, read as the forward history
@@ -766,13 +833,19 @@ impl Compiled {
                         let (x2, x3) = (x * x, x * x * x);
                         let (ca, cb, cc, ce) = (2.0 * x3 - 3.0 * x2 + 1.0, x3 - 2.0 * x2 + x, -2.0 * x3 + 3.0 * x2, x3 - x2);
                         let (da, db, dc, de) = (6.0 * x2 - 6.0 * x, 3.0 * x2 - 4.0 * x + 1.0, -6.0 * x2 + 6.0 * x, 3.0 * x2 - 2.0 * x);
+                        // the step's far end: its state before the events there, its rate the step's own end rate
+                        let end_ev = nodes.time[j + 1] == NodeTime::Event;
                         for i in 0..ay.len() {
                             for q in 0..W {
                                 let v = ay[i][q];
                                 nodes.y[j][i][q] += ca * v;
                                 nodes.f[j][i][q] += hh * cb * v;
-                                nodes.y[j + 1][i][q] += cc * v;
-                                nodes.f[j + 1][i][q] += hh * ce * v;
+                                if end_ev {
+                                    nodes.y_end[j + 1][i][q] += cc * v;
+                                } else {
+                                    nodes.y[j + 1][i][q] += cc * v;
+                                }
+                                nodes.f_end[j + 1][i][q] += hh * ce * v;
                                 // H' (in time) and the Hermite's dependence on its ends' times
                                 let hp = da * y0[i][q] / hh + db * f0[i][q] + dc * y1[i][q] / hh + de * f1[i][q];
                                 let gh = cb * f0[i][q] + ce * f1[i][q];

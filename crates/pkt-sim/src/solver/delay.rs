@@ -36,6 +36,8 @@ pub(crate) struct DelaySpec {
     pub(crate) d_seed: u32,
     /// `x` reads only time, states, constants and discrete variables (no assignment): the form `x_adj` is exact for
     pub(crate) x_plain: bool,
+    /// `x` reads a discrete variable (which events set: the adjoint across events refuses it)
+    pub(crate) x_reads_discrete: bool,
 }
 
 /// An accepted step `[t, t + h]`.

@@ -110,6 +110,20 @@ impl Compiled {
         lam: &mut [[f64; W]],
         pbar: &mut [[f64; W]],
     ) -> Result<(), CoreError> {
+        self.jump_back_with(w, j, moving, lam, pbar, [0.0; W])
+    }
+
+    /// [`Compiled::jump_back`] with `dtau` added to dL/dτ (what else moves with the instant: with delay(), the
+    /// stops `τ + j d` it places).
+    pub(crate) fn jump_back_with<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        j: &Jump<W>,
+        moving: bool,
+        lam: &mut [[f64; W]],
+        pbar: &mut [[f64; W]],
+        dtau: [f64; W],
+    ) -> Result<(), CoreError> {
         let ns = self.n_states();
         let np = self.const_regs.len();
         let nd = self.discrete_regs.len();
@@ -192,7 +206,7 @@ impl Compiled {
             let f_plus = self.rates_at(w, j.t, j.snaps.last().expect("a snapshot"));
             let f_minus = self.rates_at(w, j.t, &j.snaps[0]);
             let (before, later) = (dot(&after[..ns], &f_minus), dot(&out, &f_plus));
-            let c: [f64; W] = std::array::from_fn(|q| before[q] + tbar[q] - later[q]);
+            let c: [f64; W] = std::array::from_fn(|q| before[q] + tbar[q] - later[q] + dtau[q]);
             // per root, (g_x, g_p) / ġ; every root of the instant must move it alike
             let mut first: Vec<Option<Vec<f64>>> = vec![None; W];
             let mut vx = vec![[0.0f64; W]; ns + nd];

@@ -557,6 +557,7 @@ impl Compiled {
                     d_adj: Tape::default(),
                     d_seed: 0,
                     x_plain: false,
+                    x_reads_discrete: false,
                 });
             }
             let order = topo(&order).map_err(|c| CoreError::unsupported("delays that depend on each other", c))?;
@@ -905,6 +906,7 @@ impl Compiled {
                 adj_value_seeds: vec![],
                 adj_trig: Tape::default(),
                 adj_trig_seed: 0,
+                reads_delay: false,
                 consts: vec![],
                 state,
             });
@@ -1043,6 +1045,7 @@ impl Compiled {
                 defined.insert(i.d);
             }
             dl.x_plain = plain;
+            dl.x_reads_discrete = dl.x.iter().any(|i| [i.a, i.b, i.c].iter().any(|r| discrete_regs.contains(r)));
             let t_adj = regs.alloc();
             let mut b = Builder::new(&mut regs);
             b.ins = dl.x.to_vec();
@@ -1084,8 +1087,28 @@ impl Compiled {
                 b.ins.drain(0..n);
                 (b.finish().into(), seeds.into_iter().map(|s| s.1).collect())
             };
+            // what reads a delayed value, through the chain
+            let syms: HashSet<u32> = delays.iter().map(|dl| dl.sym).collect();
+            let tainted = |tape: &[Ins]| -> HashSet<u32> {
+                let mut t = syms.clone();
+                for i in chain.iter().chain(tape) {
+                    if [i.a, i.b, i.c].iter().any(|r| t.contains(r)) {
+                        t.insert(i.d);
+                    }
+                }
+                t
+            };
             for ev in events.iter_mut() {
                 let outs: Vec<u32> = ev.assign.iter().map(|&(_, v)| v).collect();
+                if !syms.is_empty() {
+                    let tv = tainted(&ev.value_tape);
+                    let (trig, out): (&[Ins], Option<u32>) = match ev.kind {
+                        TriggerKind::State => (&ev.state.tape, ev.state.margin_reg),
+                        _ => (&ev.time_tape, Some(ev.time_reg)),
+                    };
+                    let tt = tainted(trig);
+                    ev.reads_delay = outs.iter().any(|o| tv.contains(o)) || out.is_some_and(|o| tt.contains(&o));
+                }
                 (ev.adj_value, ev.adj_value_seeds) = reverse(&mut regs, &ev.value_tape, &outs);
                 let (trigger, out): (&[Ins], Option<u32>) = match ev.kind {
                     TriggerKind::State => (&ev.state.tape, ev.state.margin_reg),

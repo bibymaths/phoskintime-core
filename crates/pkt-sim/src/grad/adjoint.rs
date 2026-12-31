@@ -16,8 +16,9 @@
 //! its gradient in the same sweep. Step sizes are not differentiated (as diffrax). Events (`events.rs`): the jump
 //! conditions, with the trigger time's sensitivity where it depends on the parameters. `delay()`: the interpolated
 //! adjoint of `delay(X, d)` with d constant in time, and the discrete adjoint with every step stored (through the
-//! history's Hermite nodes and the stops' times), without events (`delay_adjoint.rs`); backsolve refused by design
-//! (a delay equation is not integrated backward). Not yet: event delays and `delay()` with events (refused by
+//! history's Hermite nodes and the stops' times, across events: the jump conditions with the delayed discontinuities
+//! the instant places), the interpolated one without events (`delay_adjoint.rs`); backsolve refused by design (a
+//! delay equation is not integrated backward). Not yet: event delays, events that read a delayed value (refused by
 //! name); timed changes with the discrete adjoint ([`Compiled::gradient_changes`]). A steady-state or pre-equilibrated start's rest state
 //! is differentiated by the implicit function theorem, one transposed solve on the conservation-reduced blocks
 //! (as AMICI's steady-state adjoint).
@@ -396,8 +397,12 @@ impl Compiled {
                 // recomputed; with the forward run stored it is the interpolated adjoint
                 Some("backsolve adjoint of a model with delay(): the delay equation cannot be integrated backward \
                       (it reads the earlier state y(t - d)); use Adjoint::Interpolated, which reads the stored forward run")
-            } else if !self.events.is_empty() {
-                Some("gradient (adjoint) of a model with delay() and events")
+            } else if !self.events.is_empty() && method == Adjoint::Interpolated {
+                Some("interpolated adjoint of a model with delay() and events (the discrete adjoint takes them)")
+            } else if self.events.iter().any(|e| e.reads_delay) {
+                Some("gradient (adjoint) of an event whose trigger or values read a delayed value")
+            } else if !self.events.is_empty() && self.delays.iter().any(|dl| dl.x_reads_discrete) {
+                Some("gradient (adjoint) of a delay() of a discrete variable in a model with events")
             } else if rest.is_some() {
                 Some("gradient (adjoint) of a model with delay() and a steady-state start")
             } else if !changes.is_empty() {
@@ -1067,8 +1072,9 @@ impl Compiled {
             d.swept = seg;
         }
         self.set_segment(w, d, seg);
-        // the events at the step's end: ybar becomes the adjoint of the state before them
-        for j in d.jumps.at(k + 1).iter().rev() {
+        // the events at the step's end: ybar becomes the adjoint of the state before them (with delay(): done by
+        // the delay part, `discrete_delay`)
+        for j in d.jumps.at(k + 1).iter().rev().filter(|_| d.dseeds.is_none()) {
             self.jump_back(w, j, j.t > d.o.t0, ybar, &mut g.grad)?;
         }
         // recompute the stages

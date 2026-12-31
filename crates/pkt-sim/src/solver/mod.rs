@@ -489,6 +489,8 @@ pub(crate) struct TimeEvent {
     /// the seed `adj_trig_seed`
     pub(crate) adj_trig: Tape,
     pub(crate) adj_trig_seed: u32,
+    /// the trigger or a value reads a delayed value (through the assignments): the adjoint refuses it
+    pub(crate) reads_delay: bool,
     /// writes the delay to the register (`delay`), and the priority (`priority`)
     pub(crate) delay: Option<(Tape, u32)>,
     pub(crate) priority: Option<(Tape, u32)>,
