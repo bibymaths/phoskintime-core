@@ -15,7 +15,7 @@
 //! Vector-Jacobian products run on the reverse-mode tapes over the lanes: every parameter set of the batch gets
 //! its gradient in the same sweep. Step sizes are not differentiated (as diffrax). Events (`events.rs`): the jump
 //! conditions, with the trigger time's sensitivity where it depends on the parameters. Not yet: event delays and
-//! `delay()` and timed changes with adjoints (refused by name). A steady-state or pre-equilibrated start's rest state
+//! `delay()` with adjoints (refused by name); timed changes with the discrete adjoint ([`Compiled::gradient_changes`]). A steady-state or pre-equilibrated start's rest state
 //! is differentiated by the implicit function theorem, one transposed solve on the conservation-reduced blocks
 //! (as AMICI's steady-state adjoint).
 
@@ -307,6 +307,34 @@ impl Compiled {
         method: Adjoint,
         loss: Loss<'_, W>,
     ) -> Result<Gradient<W>, CoreError> {
+        self.gradient_changes(consts, &[], times, selections, o, method, loss)
+    }
+
+    /// [`Compiled::gradient`] of a run with timed changes of constants (as [`Compiled::simulate_changes`];
+    /// SOLVER_GAPS G-11, opt-in). The states are continuous at a change and its time is fixed, so the adjoint jump is
+    /// the identity: the backward sweep takes, per step, the constants of its segment, and a changed constant's
+    /// adjoint collected after its change (where it holds the given value, not the parameter) is dropped when the
+    /// sweep crosses the change. The gradient of a changed constant is then that of its value before the first
+    /// change. With changes: [`Adjoint::Discrete`] only, and no events.
+    #[allow(clippy::too_many_arguments)]
+    pub fn gradient_changes<const W: usize>(
+        &self,
+        consts: Option<&[[f64; W]]>,
+        changes: &[(f64, Vec<(usize, [f64; W])>)],
+        times: &[f64],
+        selections: &[u32],
+        o: &SimOptions,
+        method: Adjoint,
+        loss: Loss<'_, W>,
+    ) -> Result<Gradient<W>, CoreError> {
+        if !changes.is_empty() {
+            if !matches!(method, Adjoint::Discrete(_)) {
+                return Err(CoreError::unsupported("gradient (adjoint) with timed changes, other than discrete", "adjoint"));
+            }
+            if !self.events.is_empty() {
+                return Err(CoreError::unsupported("gradient (adjoint) with timed changes of a model with events", "events"));
+            }
+        }
         self.refuse_dae("an adjoint gradient")?;
         self.refuse_rate_derivatives(selections, "gradient (adjoint)")?;
         self.refuse_adjoint_events()?;
@@ -351,7 +379,7 @@ impl Compiled {
             return self.gradient_each::<W>(&c, times, selections, o, method, loss);
         }
         let fo = SimOptions { record_steps: true, record_states: stride, ..o.clone() };
-        let fwd = self.simulate_changes::<W>(Some(&c), &[], times, selections, &fo)?;
+        let fwd = self.simulate_changes::<W>(Some(&c), changes, times, selections, &fo)?;
         if let Some(q) = fwd.lane_errors.iter().position(|e| e.is_some()) {
             return Err(CoreError::SolveFailed { lane: Some(q), reason: fwd.lane_errors[q].clone().unwrap(), time: 0.0 });
         }
@@ -418,7 +446,8 @@ impl Compiled {
                 let tab = tab.unwrap();
                 let mut tb = self.tblocks::<W>()?;
                 let mut ctx =
-                    Disc { tab: &tab, steps: &steps, o, outs_at: &outs_at, seeds: &seeds, sel: selections, jumps: &jumps };
+                    Disc { tab: &tab, steps: &steps, o, outs_at: &outs_at, seeds: &seeds, sel: selections, jumps: &jumps,
+                        changes, base: &c, seg: std::cell::Cell::new(0), swept: changes.partition_point(|ch| ch.0 <= t_end) };
                 let yn = stored.get(&n).cloned().ok_or_else(|| CoreError::Input("internal: final state not recorded".into()))?;
                 self.add_outputs(&mut w, &ctx, n, &yn, &mut ybar, &mut g.grad);
                 let y0 = stored[&0].clone();
@@ -832,6 +861,7 @@ impl Compiled {
             None if at == 0 => d.o.t0,
             None => d.steps[at - 1].0 + d.steps[at - 1].1,
         };
+        self.set_segment(w, d, d.segment(t));
         self.set_discrete(w, d.jumps.d_for(at));
         self.eval_at(w, t, y);
         for &k in &d.outs_at[at] {
@@ -839,9 +869,27 @@ impl Compiled {
         }
     }
 
+    /// The constants of segment `seg` of `d` into the registers (and what reads them), when they are not there.
+    fn set_segment<const W: usize>(&self, w: &mut Work<W>, d: &Disc<W>, seg: usize) {
+        if d.changes.is_empty() || d.seg.get() == seg {
+            return;
+        }
+        for (i, &reg) in self.const_regs.iter().enumerate() {
+            w.r[reg as usize] = d.base[i];
+        }
+        for ch in &d.changes[..seg] {
+            for &(i, v) in &ch.1 {
+                w.r[self.const_regs[i] as usize] = v;
+            }
+        }
+        self.refresh(w);
+        d.seg.set(seg);
+    }
+
     /// The state after step k from its start y (the step recomputed with the forward step size, fresh factors).
     fn advance<const W: usize>(&self, w: &mut Work<W>, d: &Disc<W>, k: usize, y: &[[f64; W]]) -> Result<Vec<[f64; W]>, CoreError> {
         let (t, h) = d.steps[k];
+        self.set_segment(w, d, d.segment(t));
         self.set_discrete(w, d.jumps.d_for(k));
         self.eval_at(w, t, y);
         w.y.copy_from_slice(y);
@@ -902,6 +950,17 @@ impl Compiled {
         let tab = d.tab;
         let (t, h) = d.steps[k];
         let ns = self.n_states();
+        // crossing changes backward: what a changed constant collected after its change was its given value's
+        let seg = d.segment(t);
+        if seg < d.swept {
+            for ch in &d.changes[seg..d.swept] {
+                for &(i, _) in &ch.1 {
+                    g.grad[i] = [0.0; W];
+                }
+            }
+            d.swept = seg;
+        }
+        self.set_segment(w, d, seg);
         // the events at the step's end: ybar becomes the adjoint of the state before them
         for j in d.jumps.at(k + 1).iter().rev() {
             self.jump_back(w, j, j.t > d.o.t0, ybar, &mut g.grad)?;
@@ -965,6 +1024,21 @@ struct Disc<'a, const W: usize> {
     seeds: &'a [Vec<[f64; W]>],
     sel: &'a [u32],
     jumps: &'a Jumps<W>,
+    /// the run's timed changes and its constants: the registers hold those of segment `seg` (the changes before it
+    /// applied)
+    changes: &'a [(f64, Vec<(usize, [f64; W])>)],
+    base: &'a [[f64; W]],
+    seg: std::cell::Cell<usize>,
+    /// the segment of the last step swept backward (its changed constants' adjoints are dropped when it falls)
+    swept: usize,
+}
+
+impl<const W: usize> Disc<'_, W> {
+    /// The segment of time t: the changes at or before it applied (a change's time is a stop: the step from it and
+    /// the outputs at it see the new value).
+    fn segment(&self, t: f64) -> usize {
+        self.changes.partition_point(|c| c.0 <= t)
+    }
 }
 
 /// cubic Hermite on [t0, t0 + h]
