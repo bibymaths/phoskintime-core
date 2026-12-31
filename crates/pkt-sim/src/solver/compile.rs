@@ -1140,6 +1140,23 @@ impl Compiled {
             b.store(reg, v);
         }
         let flux_tape = b.finish();
+        // net coefficient per (reaction, state): a catalyst listed as reactant and product is no term
+        let stoich: Vec<Vec<(usize, f64)>> = model
+            .reactions
+            .iter()
+            .map(|r| {
+                let mut net: Vec<(usize, f64)> = vec![];
+                for (sp, c) in &r.stoichiometry {
+                    let i = state_index[sp.as_str()];
+                    match net.iter_mut().find(|e| e.0 == i) {
+                        Some(e) => e.1 += *c,
+                        None => net.push((i, *c)),
+                    }
+                }
+                net.retain(|e| e.1 != 0.0);
+                net
+            })
+            .collect();
 
         // every register index of every tape is inside the register file (the lane kernels rely on it)
         let nreg = regs.n;
@@ -1298,6 +1315,8 @@ impl Compiled {
             reaction_ids,
             flux_regs,
             flux_tape: flux_tape.into(),
+            stoich,
+            has_rate_rules: !model.rate_rules.is_empty(),
             blocks,
             events,
             event_adj,

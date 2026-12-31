@@ -598,6 +598,10 @@ pub struct Compiled {
     pub flux_regs: Vec<u32>,
     /// the reaction rates from the states, assignments and constants in the registers (run on request only)
     pub(crate) flux_tape: Tape,
+    /// per reaction (model order): its (state index, stoichiometric coefficient) pairs (the Patankar methods)
+    pub(crate) stoich: Vec<Vec<(usize, f64)>>,
+    /// whether a state has a rate rule (its rate is no sum of reactions)
+    pub(crate) has_rate_rules: bool,
     /// start from the rest state (model "steady_state")
     pub steady: Option<pkt_model::model::SteadyStateSpec>,
     /// adjoint register of a state, assignment, constant or rate register
