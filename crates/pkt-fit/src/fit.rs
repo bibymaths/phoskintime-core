@@ -150,6 +150,11 @@ pub struct FitOptions {
     pub de: DeOptions,
     /// `ess` only: its settings ([`crate::ess`])
     pub ess: crate::ess::EssOptions,
+    /// Hierarchical optimisation (SOLVER_GAPS G-07; empty, the default: off): the ids of scaling, offset and noise
+    /// parameters solved in closed form inside every evaluation
+    /// ([`pkt_problem::problem::hierarchical`], where the conditions under which that is exact are derived and
+    /// checked); the optimizer sees the other parameters. `ptrf` only, without a loss.
+    pub inner: Vec<String>,
 }
 
 impl FitOptions {
@@ -174,7 +179,7 @@ impl Default for FitOptions {
             sim: SimOptions { method: pkt_sim::rk::Method::KenCarp5, ..SimOptions::default() },
             ftol: 1e-8, xtol: 1e-8, gtol: 1e-8, max_nfev: 0, max_iter: 100_000, ptrf_structure: PtrfStructure::Auto, ptrf_secant: 0,
             ptrf_tr_solver: PtrfTrSolver::Exact, loss: None, f_scale: 1.0, max_seconds: None, ptrf_geodesic: false,
-            de: DeOptions::default(), ess: crate::ess::EssOptions::default() }
+            de: DeOptions::default(), ess: crate::ess::EssOptions::default(), inner: Vec::new() }
     }
 }
 
@@ -379,6 +384,129 @@ impl pkt_trf::Problem for PtrfFit<'_> {
     }
 }
 
+/// The profiled problem of a hierarchical fit ([`FitOptions::inner`]): the outer parameters for ptrf, the inner ones
+/// solved in each evaluation. Its Jacobian is the outer columns at the profiled point with the columns of the inner
+/// scalings and offsets that are inside their bounds projected out (Kaufman's variable projection): the gradient
+/// `Jᵀ r` of the profiled cost exactly (the inner gradient is zero there, and an inner parameter at a bound does
+/// not move with x), and a Gauss-Newton matrix of the profiled residuals to first order.
+struct HierFit<'a> {
+    fit: Fit<'a>,
+    h: &'a pkt_problem::problem::hierarchical::Hierarchy,
+    /// the last residual evaluation: its z bits and its profiled x
+    last: std::cell::RefCell<Option<(Vec<u64>, Vec<f64>)>>,
+}
+
+impl pkt_trf::Problem for HierFit<'_> {
+    fn m(&self) -> usize {
+        self.fit.p.n_residuals()
+    }
+    fn n(&self) -> usize {
+        self.fit.n_free()
+    }
+    fn residual(&mut self, z: &[f64], r: &mut [f64]) -> bool {
+        if self.fit.check_stop().is_err() {
+            return false;
+        }
+        match self.fit.p.evaluate_profiled(self.h, &self.fit.full(z), self.fit.o) {
+            Ok((e, xs)) if e.residuals.iter().all(|v| v.is_finite()) => {
+                r.copy_from_slice(&e.residuals);
+                *self.last.borrow_mut() = Some((z.iter().map(|v| v.to_bits()).collect(), xs));
+                true
+            }
+            _ => {
+                self.fit.failed.set(self.fit.failed.get() + 1);
+                false
+            }
+        }
+    }
+    fn jacobian(&mut self, z: &[f64], j: &mut [f64]) -> bool {
+        if self.fit.check_stop().is_err() {
+            return false;
+        }
+        let kept = self.last.borrow_mut().take();
+        let xs = match kept {
+            Some((bits, xs)) if bits.len() == z.len() && bits.iter().zip(z).all(|(&b, v)| b == v.to_bits()) => xs,
+            _ => match self.fit.p.evaluate_profiled(self.h, &self.fit.full(z), self.fit.o) {
+                Ok((_, xs)) => xs,
+                Err(_) => {
+                    self.fit.failed.set(self.fit.failed.get() + 1);
+                    return false;
+                }
+            },
+        };
+        let nx = self.fit.p.n_x();
+        let Ok((_, jac)) = self.fit.p.jacobian_auto(&xs, self.fit.o) else {
+            self.fit.failed.set(self.fit.failed.get() + 1);
+            return false;
+        };
+        let m = self.m();
+        let (lo, hi) = self.fit.p.bounds();
+        use pkt_problem::problem::hierarchical::InnerKind;
+        let lin: Vec<usize> = self
+            .h
+            .inner
+            .iter()
+            .filter(|q| q.kind != InnerKind::Sigma && xs[q.col] > lo[q.col] && xs[q.col] < hi[q.col])
+            .map(|q| q.col)
+            .collect();
+        let mut out = self.fit.free_columns(jac.clone(), nx);
+        let n = self.n();
+        if !lin.is_empty() {
+            // Gram matrix of the inner columns and its Cholesky factor (k <= a few)
+            let k = lin.len();
+            let col = |c: usize, r: usize| jac[r * nx + c];
+            let mut g = vec![0.0; k * k];
+            for a in 0..k {
+                for b in 0..k {
+                    g[a * k + b] = (0..m).map(|r| col(lin[a], r) * col(lin[b], r)).sum();
+                }
+            }
+            if let Some(l) = cholesky(&g, k) {
+                for c in 0..n {
+                    // t = (Jθᵀ Jθ)⁻¹ Jθᵀ J_c; J_c -= Jθ t
+                    let mut t: Vec<f64> = lin.iter().map(|&a| (0..m).map(|r| col(a, r) * out[r * n + c]).sum()).collect();
+                    chol_solve(&l, k, &mut t);
+                    for r in 0..m {
+                        let d: f64 = lin.iter().zip(&t).map(|(&a, tv)| col(a, r) * tv).sum();
+                        out[r * n + c] -= d;
+                    }
+                }
+            }
+        }
+        j.copy_from_slice(&out);
+        j.iter().all(|v| v.is_finite())
+    }
+}
+
+/// Lower Cholesky factor of the `k x k` matrix `a` (row-major); None when it is not positive definite.
+fn cholesky(a: &[f64], k: usize) -> Option<Vec<f64>> {
+    let mut l = vec![0.0; k * k];
+    for i in 0..k {
+        for j in 0..=i {
+            let s = a[i * k + j] - (0..j).map(|q| l[i * k + q] * l[j * k + q]).sum::<f64>();
+            if i == j {
+                if !(s > 0.0) {
+                    return None;
+                }
+                l[i * k + i] = s.sqrt();
+            } else {
+                l[i * k + j] = s / l[j * k + j];
+            }
+        }
+    }
+    Some(l)
+}
+
+/// Solve `L Lᵀ t = b` in place.
+fn chol_solve(l: &[f64], k: usize, b: &mut [f64]) {
+    for i in 0..k {
+        b[i] = (b[i] - (0..i).map(|q| l[i * k + q] * b[q]).sum::<f64>()) / l[i * k + i];
+    }
+    for i in (0..k).rev() {
+        b[i] = (b[i] - (i + 1..k).map(|q| l[q * k + i] * b[q]).sum::<f64>()) / l[i * k + i];
+    }
+}
+
 impl Fit<'_> {
     /// Residuals and the Jacobian of the free coordinates (row-major) at the optimizer's z; NaN when the
     /// simulation fails.
@@ -538,6 +666,31 @@ fn start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions, stop: &(d
         Ok(l) => l,
         Err(why) => return refuse(why),
     };
+    // hierarchical: the inner parameters are held for the optimizer and solved in every evaluation
+    let hier = if o.inner.is_empty() {
+        None
+    } else {
+        if o.optimizer != Optimizer::Ptrf || loss.is_some() {
+            return refuse(format!("inner parameters need optimizer ptrf without a loss, not {}", o.optimizer.name()));
+        }
+        let ids: Vec<&str> = o.inner.iter().map(String::as_str).collect();
+        match p.hierarchy(&ids) {
+            Ok(h) => Some(h),
+            Err(e) => return refuse(format!("{e}")),
+        }
+    };
+    let held: Vec<usize> = match &hier {
+        None => held.to_vec(),
+        Some(h) => {
+            let mut v = held.to_vec();
+            v.extend(h.columns().into_iter().filter(|c| !held.contains(c)));
+            v
+        }
+    };
+    let held = &held[..];
+    if (0..p.n_x()).all(|i| held.contains(&i)) {
+        return refuse("every parameter is held or inner".into());
+    }
     let (lo_all, hi_all) = p.bounds();
     let hold = if held.is_empty() {
         None
@@ -562,8 +715,13 @@ fn start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions, stop: &(d
     if o.optimizer == Optimizer::De {
         return fit_de(p, x0_full, &lo, &hi, &hold, o, max_nfev, &failed, fit(), t);
     }
+    if let Some(h) = &hier {
+        let prof = HierFit { fit: fit(), h, last: Default::default() };
+        let finish = |x: Vec<f64>| p.evaluate_profiled(h, &x, &o.sim).map(|(_, xs)| xs).unwrap_or(x);
+        return fit_ptrf(p, x0_full, x0, &lo, &hi, &hold, o, None, max_nfev, &failed, prof, t, &finish);
+    }
     if o.optimizer == Optimizer::Ptrf {
-        return fit_ptrf(p, x0_full, x0, &lo, &hi, &hold, o, loss, max_nfev, &failed, PtrfFit(fit()), t);
+        return fit_ptrf(p, x0_full, x0, &lo, &hi, &hold, o, loss, max_nfev, &failed, PtrfFit(fit()), t, &|x| x);
     }
     // (x, termination, iterations, evaluations, gradient/Jacobian evaluations) or an error
     // (x, termination, iterations, evaluations, gradient/Jacobian evaluations, TRF stopped on a step that changes
@@ -714,7 +872,8 @@ fn start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions, stop: &(d
 
 /// The `ptrf` fit of [`fit_start_held`] (see the module docs for its statuses).
 #[allow(clippy::too_many_arguments)]
-fn fit_ptrf(
+#[allow(clippy::too_many_arguments)]
+fn fit_ptrf<P: pkt_trf::Problem>(
     p: &Problem,
     x0_full: &[f64],
     z0: &[f64],
@@ -725,8 +884,9 @@ fn fit_ptrf(
     loss: Option<Loss>,
     max_nfev: u64,
     failed: &std::cell::Cell<u64>,
-    mut prob: PtrfFit<'_>,
+    mut prob: P,
     t: Instant,
+    finish: &dyn Fn(Vec<f64>) -> Vec<f64>,
 ) -> StartResult {
     let opts = pkt_trf::Options {
         ftol: o.ftol,
@@ -766,7 +926,7 @@ fn fit_ptrf(
                 Status::MaxTime => "max_time",
                 Status::Callback | Status::JacobianFailed | Status::LinAlg(_) => "failed",
             };
-            let x = full(&sol.x);
+            let x = finish(full(&sol.x));
             let ev = p.evaluate(&x, &o.sim);
             let (status, termination) = evaluated_status(
                 status,
@@ -1049,7 +1209,7 @@ fn fit_de(
         let po = FitOptions { max_seconds: left, loss: None, ..o.clone() };
         let polish = fit_ptrf(p, x0_full, member, lo, hi, hold, &po, None, max_nfev, failed, PtrfFit(Fit {
             stop: fit_stop, p, o: &o.sim, failed, hold: hold.clone(), last: Default::default(),
-        }), Instant::now());
+        }), Instant::now(), &|x| x);
         nfev += polish.residual_evals;
         njev = polish.jacobian_evals;
         termination = format!("{termination}; polish: {} ({})", polish.status, polish.termination);
@@ -1159,7 +1319,7 @@ fn fit_ess(
         let cap = left.min(100 * n as u64).max(1);
         fit_ptrf(p, x0_full, z, lo, hi, hold, &lo_, None, cap, failed, PtrfFit(Fit {
             stop, p, o: &o.sim, failed, hold: hold.clone(), last: Default::default(),
-        }), Instant::now())
+        }), Instant::now(), &|x| x)
     };
     let (dsize, b) = e.sizes(n);
     let mut rng = e.rng();

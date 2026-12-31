@@ -25,6 +25,9 @@ pub struct FitArgs {
     pub ptrf_secant: Option<usize>,
     /// geodesic acceleration of the trust-region steps (`ptrf` only; default off)
     pub ptrf_geodesic: Option<bool>,
+    /// hierarchical optimisation: ids of the scaling, offset and noise parameters solved in closed form (`ptrf`
+    /// only; absent or empty: off)
+    pub inner: Option<Vec<String>>,
     /// `exact` or `lsmr` ([`PtrfTrSolver::from_name`]; `ptrf` only)
     pub ptrf_tr_solver: Option<String>,
     /// relative cost-change tolerance
@@ -117,6 +120,9 @@ impl FitArgs {
         }
         if let Some(b) = self.ptrf_geodesic {
             o.ptrf_geodesic = b;
+        }
+        if let Some(v) = &self.inner {
+            o.inner = v.clone();
         }
         if let Some(n) = self.max_nfev {
             o.max_nfev = n;
@@ -275,6 +281,7 @@ impl FitArgs {
             ptrf_structure: a.opt_str("ptrf_structure")?,
             ptrf_secant: a.opt_usize("ptrf_secant")?,
             ptrf_geodesic: a.opt_bool("ptrf_geodesic")?,
+            inner: a.opt_strs("inner")?,
             ptrf_tr_solver: a.opt_str("ptrf_tr_solver")?,
             ftol: a.opt_f64("ftol")?,
             xtol: a.opt_f64("xtol")?,
@@ -384,6 +391,10 @@ pub(crate) fn options_dict(o: &FitOptions) -> Value {
     d.set("ptrf_structure", Value::str(o.ptrf_structure.name()));
     d.set("ptrf_secant", Value::uint(o.ptrf_secant));
     d.set("ptrf_geodesic", Value::Bool(o.ptrf_geodesic));
+    // only when set, so that the options of a fit without one are as before
+    if !o.inner.is_empty() {
+        d.set("inner", Value::strs(&o.inner));
+    }
     d.set("ptrf_tr_solver", Value::str(o.ptrf_tr_solver.name()));
     d.set("ftol", Value::float(o.ftol));
     d.set("xtol", Value::float(o.xtol));

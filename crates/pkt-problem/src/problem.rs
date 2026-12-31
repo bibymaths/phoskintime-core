@@ -56,6 +56,8 @@ use pkt_sim::sens::{Forward1, FORWARD_RECORD_LIMIT};
 use pkt_sim::solver::{Compiled, PreEquilibration, SimOptions};
 use serde::Deserialize;
 
+pub mod hierarchical;
+
 /// The value of `format` in a problem document that this version reads.
 pub const FORMAT: &str = "phoskintime-core-problem/1";
 
@@ -305,6 +307,8 @@ pub struct Problem {
     scale_rows: Vec<(usize, f64)>,
     /// the priors' part of [`Problem::cost_constant`]
     prior_constant: f64,
+    /// the document's model (the inner parameters of [`hierarchical`] are checked on it)
+    model: Model,
 }
 
 /// sbmlsim's `LIKELIHOOD_OFFSET`: the offset of a scale row (a scale down to `e^-50` keeps its square positive).
@@ -500,7 +504,7 @@ impl Problem {
         Ok(Problem {
             prior_constant,
             compiled, params, est, times, experiments, t0: p.t0, sel, transform, obs_ids, meas, base, reference: p.reference,
-            correlated, col, prior_rows, indep, scale_rows,
+            correlated, col, prior_rows, indep, scale_rows, model: p.model,
         })
     }
 
@@ -764,6 +768,12 @@ impl Problem {
     /// time of the failure; its lane is 0 (the one lane of the run) or None where the solver attributes the failure
     /// to no lane. The experiment that failed is not named.
     pub fn evaluate(&self, x: &[f64], o: &SimOptions) -> Result<Eval, CoreError> {
+        Ok(self.terms(&self.outputs(x, o)?, x))
+    }
+
+    /// The observables and noise of every experiment at x (per experiment, per time: the observables, then their
+    /// noise), as [`Problem::evaluate`] scores them.
+    fn outputs(&self, x: &[f64], o: &SimOptions) -> Result<Vec<Vec<Vec<f64>>>, CoreError> {
         let mut outs = Vec::with_capacity(self.experiments.len());
         for res in self.simulate_x(x, o)? {
             // a one-lane run returns its failure as Err (above, with its time), so lane_errors is all None here;
@@ -773,7 +783,7 @@ impl Problem {
             }
             outs.push(res.values.iter().map(|row| row.iter().map(|v| v[0]).collect()).collect());
         }
-        Ok(self.terms(&outs, x))
+        Ok(outs)
     }
 
     /// [`Problem::evaluate`] that also keeps each experiment's forward run recorded, so that
