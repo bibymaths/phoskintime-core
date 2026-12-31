@@ -28,6 +28,8 @@ pub struct FitArgs {
     /// hierarchical optimisation: ids of the scaling, offset and noise parameters solved in closed form (`ptrf`
     /// only; absent or empty: off)
     pub inner: Option<Vec<String>>,
+    /// `lbfgsb` / `tnc`: their gradient by an adjoint, `discrete`, `interpolated` or `backsolve` (absent: forward)
+    pub adjoint: Option<String>,
     /// `exact` or `lsmr` ([`PtrfTrSolver::from_name`]; `ptrf` only)
     pub ptrf_tr_solver: Option<String>,
     /// relative cost-change tolerance
@@ -123,6 +125,15 @@ impl FitArgs {
         }
         if let Some(v) = &self.inner {
             o.inner = v.clone();
+        }
+        if let Some(name) = &self.adjoint {
+            use pktcore::adjoint::{Adjoint, Checkpoint};
+            o.adjoint = Some(match name.as_str() {
+                "discrete" => Adjoint::Discrete(Checkpoint::All),
+                "interpolated" => Adjoint::Interpolated,
+                "backsolve" => Adjoint::Backsolve,
+                other => return Err(CoreError::Input(format!("adjoint must be 'discrete', 'interpolated' or 'backsolve', got '{other}'"))),
+            });
         }
         if let Some(n) = self.max_nfev {
             o.max_nfev = n;
@@ -282,6 +293,7 @@ impl FitArgs {
             ptrf_secant: a.opt_usize("ptrf_secant")?,
             ptrf_geodesic: a.opt_bool("ptrf_geodesic")?,
             inner: a.opt_strs("inner")?,
+            adjoint: a.opt_str("adjoint")?,
             ptrf_tr_solver: a.opt_str("ptrf_tr_solver")?,
             ftol: a.opt_f64("ftol")?,
             xtol: a.opt_f64("xtol")?,

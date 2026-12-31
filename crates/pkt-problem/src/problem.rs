@@ -1019,6 +1019,82 @@ impl Problem {
     }
 }
 
+impl Problem {
+    /// The evaluation at x and the gradient of its cost `½ Σ r²` with respect to x by an adjoint (SOLVER_GAPS G-08,
+    /// opt-in): per experiment one forward run and one backward sweep of [`Compiled::gradient`] with the seeds of
+    /// the data and scale rows, then the priors' rows (which need no simulation). No residual Jacobian is formed:
+    /// the cost is one forward and one backward pass whatever the number of parameters. With
+    /// [`Adjoint::Discrete`](pkt_sim::adjoint::Adjoint::Discrete) it is the exact gradient of the discretised cost.
+    ///
+    /// # Errors
+    ///
+    /// The simulation's and the adjoint's (the models and options they refuse).
+    pub fn gradient_adjoint(&self, x: &[f64], o: &SimOptions, method: pkt_sim::adjoint::Adjoint) -> Result<(Eval, Vec<f64>), CoreError> {
+        let nobs = self.transform.len();
+        let nsel = self.sel.len();
+        let n = self.est.len();
+        let mut grad = vec![0.0; n];
+        let mut outs = Vec::with_capacity(self.experiments.len());
+        let scale_row: std::collections::HashMap<usize, f64> = self.scale_rows.iter().copied().collect();
+        for e in 0..self.experiments.len() {
+            let ms: Vec<(usize, &Meas)> = self.meas.iter().enumerate().filter(|(_, m)| m.exp == e).collect();
+            let ntimes = self.experiments[e].times.len();
+            let loss = |v: &[Vec<[f64; 1]>]| -> ([f64; 1], Vec<Vec<[f64; 1]>>) {
+                let mut seeds = vec![vec![[0.0f64; 1]; nsel]; ntimes];
+                let mut l = 0.0;
+                for &(k, m) in &ms {
+                    let h = v[m.time][m.obs][0];
+                    let sigma = v[m.time][nobs + m.obs][0];
+                    let tr = self.transform[m.obs];
+                    let r = (tr.apply(m.y) - tr.apply(h)) / sigma;
+                    l += 0.5 * r * r;
+                    seeds[m.time][m.obs][0] += -r * tr.dapply(h) / sigma;
+                    let mut ds = -r * r / sigma;
+                    if let Some(&c) = scale_row.get(&k) {
+                        let sr = self.scale_row(k, sigma, c);
+                        l += 0.5 * sr * sr;
+                        // ½ s² = t + c/2 with t = ln σ + ...: d/dσ = 1/σ; 0 where the row is held at 0
+                        ds += if sr > 0.0 { 1.0 / sigma } else if sr == 0.0 { 0.0 } else { f64::NAN };
+                    }
+                    seeds[m.time][nobs + m.obs][0] += ds;
+                }
+                ([l], seeds)
+            };
+            let c: Vec<[f64; 1]> = self.experiment_constants(e, x).iter().map(|&v| [v]).collect();
+            let g = self.compiled.gradient::<1>(Some(&c), &self.experiments[e].times, &self.sel, &self.experiment_options(e, o), method, &loss)?;
+            for (k, &i) in self.est.iter().enumerate() {
+                grad[k] += g.grad[self.params[i].constant][0];
+            }
+            outs.push(g.values.iter().map(|row| row.iter().map(|v| v[0]).collect()).collect());
+        }
+        for (k, &i) in self.est.iter().enumerate() {
+            grad[k] *= self.params[i].scale.dunscale(x[k]);
+        }
+        let ev = self.terms(&outs, x);
+        // the prior rows: Σ r ∂r/∂x
+        let first_prior = self.meas.len() + self.scale_rows.len();
+        for (j, pr) in self.prior_rows().iter().enumerate() {
+            let r = ev.residuals[first_prior + j];
+            if pr.kind == RowKind::Offset {
+                let i = pr.terms[0].0;
+                let k = self.col[i].expect("an estimated parameter");
+                let p = &self.params[i];
+                let prior = p.prior.as_ref().expect("a prior");
+                let (u, du, _) = prior.var.at(p.scale, x[k]);
+                grad[k] += r * prior.offset_row(u).1 * du;
+                continue;
+            }
+            for &(i, w) in &pr.terms {
+                if let Some(k) = self.col[i] {
+                    let (_, d, _) = self.prior_score(i, x).expect("a normal prior");
+                    grad[k] += r * if w == 1.0 { d } else { w * d };
+                }
+            }
+        }
+        Ok((ev, grad))
+    }
+}
+
 /// The parts of the data rows of the measurements whose noise varies with x (those with a scale row), on x's
 /// scales: with `r = (T(y) - T(h)) / σ`, its derivative is `mean - r · log_sigma`, `mean = -T'(h) ∂h / σ` and
 /// `log_sigma = ∂σ / σ = ∂ ln σ`. The Fisher information of such a measurement (a normal of mean `T(h)` and

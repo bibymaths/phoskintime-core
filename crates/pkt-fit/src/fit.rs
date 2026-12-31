@@ -155,6 +155,11 @@ pub struct FitOptions {
     /// ([`pkt_problem::problem::hierarchical`], where the conditions under which that is exact are derived and
     /// checked); the optimizer sees the other parameters. `ptrf` only, without a loss.
     pub inner: Vec<String>,
+    /// `lbfgsb` and `tnc`: their gradient by this adjoint ([`pkt_problem::problem::Problem::gradient_adjoint`]: one
+    /// forward and one backward pass per evaluation, no residual Jacobian; SOLVER_GAPS G-08) instead of `Jᵀ r` from
+    /// forward sensitivities; `None` (the default): forward. Refused with the least-squares optimizers (they need the
+    /// Jacobian).
+    pub adjoint: Option<pkt_sim::adjoint::Adjoint>,
 }
 
 impl FitOptions {
@@ -179,7 +184,7 @@ impl Default for FitOptions {
             sim: SimOptions { method: pkt_sim::rk::Method::KenCarp5, ..SimOptions::default() },
             ftol: 1e-8, xtol: 1e-8, gtol: 1e-8, max_nfev: 0, max_iter: 100_000, ptrf_structure: PtrfStructure::Auto, ptrf_secant: 0,
             ptrf_tr_solver: PtrfTrSolver::Exact, loss: None, f_scale: 1.0, max_seconds: None, ptrf_geodesic: false,
-            de: DeOptions::default(), ess: crate::ess::EssOptions::default(), inner: Vec::new() }
+            de: DeOptions::default(), ess: crate::ess::EssOptions::default(), inner: Vec::new(), adjoint: None }
     }
 }
 
@@ -226,6 +231,8 @@ struct Fit<'a> {
     /// held parameters: the free coordinates of x (the optimizer sees only those) and the full x the held ones
     /// keep their values in; None: every parameter is free (x is the optimizer's vector itself)
     hold: Option<(Vec<usize>, Vec<f64>)>,
+    /// the gradient of the gradient-based optimizers by this adjoint instead of `Jᵀ r` ([`FitOptions::adjoint`])
+    adjoint: Option<pkt_sim::adjoint::Adjoint>,
     /// the forward runs of the last residual or cost evaluation, with the bits of its full x: the Jacobian or
     /// gradient at that x (the optimizers ask for it after accepting the point) starts from them. The previous set
     /// is dropped once the next is made (dropping it first measured no faster); each set holds at most
@@ -555,6 +562,19 @@ impl Gradient for Fit<'_> {
     }
     fn cost_and_gradient(&self, x: &Vec<f64>) -> Result<(f64, Vec<f64>), Infallible> {
         let (nx, n) = (self.p.n_x(), self.n_free());
+        if let Some(m) = self.adjoint {
+            let ok = self.check_stop().and_then(|_| self.p.gradient_adjoint(&self.full(x), self.o, m));
+            return Ok(match ok {
+                Ok((e, g)) => {
+                    let g = self.free_columns(g, nx);
+                    (0.5 * e.residuals.iter().map(|v| v * v).sum::<f64>(), g)
+                }
+                Err(_) => {
+                    self.failed.set(self.failed.get() + 1);
+                    (f64::NAN, vec![f64::NAN; n])
+                }
+            });
+        }
         Ok(match self.jacobian_kept(&self.full(x)) {
             Ok((e, j)) => {
                 let j = self.free_columns(j, nx);
@@ -666,6 +686,9 @@ fn start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions, stop: &(d
         Ok(l) => l,
         Err(why) => return refuse(why),
     };
+    if o.adjoint.is_some() && !matches!(o.optimizer, Optimizer::Lbfgsb | Optimizer::Tnc) {
+        return refuse(format!("an adjoint gradient needs optimizer lbfgsb or tnc, not {}", o.optimizer.name()));
+    }
     // hierarchical: the inner parameters are held for the optimizer and solved in every evaluation
     let hier = if o.inner.is_empty() {
         None
@@ -705,7 +728,7 @@ fn start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions, stop: &(d
     let n_free = lo.len();
     let max_nfev = if o.max_nfev > 0 { o.max_nfev } else { 100 * n_free as u64 };
     let failed = std::cell::Cell::new(0u64);
-    let fit = || Fit { stop, p, o: &o.sim, failed: &failed, hold: hold.clone(), last: Default::default() };
+    let fit = || Fit { stop, p, o: &o.sim, failed: &failed, hold: hold.clone(), last: Default::default(), adjoint: o.adjoint };
     let x0_full = x0;
     let x0: &[f64] = &z0;
     let problem = || Constrained::new(fit(), ConstraintSet::new().with_bounds(BoxBounds::new(Some(lo.clone()), Some(hi.clone()))));
@@ -1055,7 +1078,7 @@ impl DeCost<'_> {
         let cancelled = &self.cancelled;
         let work = || {
             let (failed, evals) = (std::cell::Cell::new(0u64), std::cell::Cell::new(0u64));
-            let local = DeCost { fit: Fit { stop: &|| false, p, o, failed: &failed, hold: hold.clone(), last: Default::default() },
+            let local = DeCost { fit: Fit { stop: &|| false, p, o, failed: &failed, hold: hold.clone(), last: Default::default(), adjoint: None },
                 lower: Vec::new(), upper: Vec::new(), evals: &evals, lanes, threads: 1, cancelled: cancelled.clone() };
             let mut done = Vec::new();
             loop {
@@ -1208,7 +1231,7 @@ fn fit_de(
     if o.de.polish && best.is_finite() && status != "max_time" && !fit_stop() {
         let po = FitOptions { max_seconds: left, loss: None, ..o.clone() };
         let polish = fit_ptrf(p, x0_full, member, lo, hi, hold, &po, None, max_nfev, failed, PtrfFit(Fit {
-            stop: fit_stop, p, o: &o.sim, failed, hold: hold.clone(), last: Default::default(),
+            stop: fit_stop, p, o: &o.sim, failed, hold: hold.clone(), last: Default::default(), adjoint: None,
         }), Instant::now(), &|x| x);
         nfev += polish.residual_evals;
         njev = polish.jacobian_evals;
@@ -1318,7 +1341,7 @@ fn fit_ess(
         };
         let cap = left.min(100 * n as u64).max(1);
         fit_ptrf(p, x0_full, z, lo, hi, hold, &lo_, None, cap, failed, PtrfFit(Fit {
-            stop, p, o: &o.sim, failed, hold: hold.clone(), last: Default::default(),
+            stop, p, o: &o.sim, failed, hold: hold.clone(), last: Default::default(), adjoint: None,
         }), Instant::now(), &|x| x)
     };
     let (dsize, b) = e.sizes(n);
