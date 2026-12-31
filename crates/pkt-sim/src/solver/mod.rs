@@ -117,6 +117,13 @@ pub struct SimOptions {
     /// far above `rtol` whatever `rtol` is (an invented `dX/dt = -k X(t - tau)` off by 1e-6 at `t = 5.7 tau`). One
     /// more half step per accepted step; Runge-Kutta methods, models with `delay()`. Changes the bits of such runs.
     pub delay_history_control: bool,
+    /// Pre-equilibration (SOLVER_GAPS G-09, opt-in; default false): the stability check of the rest state sets
+    /// aside the neutral states of every block, not only of one-state blocks: states whose rates are identically
+    /// zero on the trajectory (e.g. a phosphorylated form whose kinase and phosphatase rates are fixed at 0) keep
+    /// their start values, and the Jacobian is block triangular with them, so their exact zero eigenvalues are not
+    /// judged; the rest is judged on the other states, conservation-reduced. Changes which lanes are accepted, never
+    /// a state value.
+    pub neutral_sets: bool,
 }
 
 /// The precision of the block factors `I - g J_bb` of the Newton iterations of the implicit Runge-Kutta methods
@@ -266,6 +273,7 @@ impl Default for SimOptions {
             factor_precision: FactorPrecision::Double,
             event_isolation: false,
             delay_history_control: false,
+            neutral_sets: false,
         }
     }
 }

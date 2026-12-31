@@ -316,13 +316,15 @@ impl Compiled {
     /// states at the (clamped) rest state with every assignment evaluated at `t_hold`.
     ///
     /// `neutral`: a pre-equilibration, whose eigenvalue check leaves out neutral states ([`Compiled::neutral_state`])
-    /// judged from the states on entry.
+    /// judged from the states on entry; `sets` (with `neutral`; `SimOptions::neutral_sets`): also the neutral states
+    /// of blocks with more states (see `block_max_real_eig`).
     pub(crate) fn rest_state<const W: usize>(
         &self,
         w: &mut Work<W>,
         t_hold: f64,
         tol: f64,
         neutral: bool,
+        sets: bool,
         budget: &mut Budget<'_, W>,
     ) -> SteadyInfo<W> {
         let start = neutral.then(|| w.y.clone());
@@ -572,7 +574,7 @@ impl Compiled {
                 lanes::run::<W>(&blk.inner_jac, &mut w.r);
                 self.add_rounding_scale(w, bi, &mut scale);
                 for q in 0..W {
-                    match self.block_max_real_eig::<W>(w, bi, q, start.as_deref()) {
+                    match self.block_max_real_eig::<W>(w, bi, q, start.as_deref().map(|y0| (y0, tol)), sets) {
                         Some(l) => eig[q] = eig[q].max(l),
                         None => {
                             eig[q] = f64::NAN;
@@ -820,7 +822,7 @@ impl Compiled {
                     out.skipped[q] = Some(format!("{n} states in a block > {EIGEN_MAX_STATES}"));
                     continue;
                 }
-                match self.block_max_real_eig::<W>(&w, bi, q, None) {
+                match self.block_max_real_eig::<W>(&w, bi, q, None, false) {
                     Some(l) => out.max_real_eigenvalue[q] = out.max_real_eigenvalue[q].map(|m| m.max(l)),
                     None => out.skipped[q] = Some(format!("block {bi}: eigenvalues not computed")),
                 }
@@ -970,7 +972,7 @@ impl Compiled {
                 lanes::run::<W>(&blk.inner_jac, &mut w.r);
                 self.add_rounding_scale(w, bi, &mut scale);
                 for q in 0..W {
-                    match self.block_max_real_eig::<W>(w, bi, q, None) {
+                    match self.block_max_real_eig::<W>(w, bi, q, None, false) {
                         Some(l) => eig[q] = eig[q].max(l),
                         None => {
                             eig[q] = f64::NAN;
@@ -1010,7 +1012,7 @@ impl Compiled {
         // one value: the match stops compiling when another is added
         let RestSettle::Newton = settle;
         if self.rest_ia_tape.is_empty() {
-            return self.rest_state(w, t_hold, tol, false, budget);
+            return self.rest_state(w, t_hold, tol, false, false, budget);
         }
         let debug = std::env::var_os("PKTCORE_DEBUG_STEADY").is_some();
         let ns = self.n_states();
@@ -1062,7 +1064,7 @@ impl Compiled {
                     }
                 }
             }
-            let info = self.rest_state(w, t_hold, tol, false, budget);
+            let info = self.rest_state(w, t_hold, tol, false, false, budget);
             if budget.cancelled {
                 return info;
             }
@@ -1513,8 +1515,22 @@ impl Compiled {
     /// rest states look unstable (kinase_complex). Its eigenvalues are those of `Z^T J Z` in exact arithmetic.
     ///
     /// With `start` (a pre-equilibration's initial states): a neutral state alone in its block has no eigenvalue to
-    /// judge ([`Compiled::neutral_state`]).
-    fn block_max_real_eig<const W: usize>(&self, w: &Work<W>, bi: usize, q: usize, start: Option<&[[f64; W]]>) -> Option<f64> {
+    /// judge ([`Compiled::neutral_state`]). With `sets` too, the neutral states N of a larger block are set aside:
+    /// the largest set of states whose rates are identically zero once those of them that start at 0 are 0
+    /// ([`Compiled::neutral_set`]) keep their values on the whole trajectory, and at a point where those are 0 every
+    /// `df_N/dy` outside N is 0 (checked on the Jacobian; N must be at its start values to the rest tolerance), so `J` is block triangular and its eigenvalues are those
+    /// of `J_NN` (directions the trajectory never takes: out of the invariant set) and of `J_CC` on the rest C. The
+    /// eigenvalues judged are those of `J_CC`, conservation-reduced by the laws restricted to C (`W_C^T J_CC =
+    /// -W_N^T J_NC = 0`; their rank found by the pivots). Exact, no threshold on the Jacobian; a block where the
+    /// check fails is judged whole.
+    fn block_max_real_eig<const W: usize>(
+        &self,
+        w: &Work<W>,
+        bi: usize,
+        q: usize,
+        start: Option<(&[[f64; W]], f64)>,
+        sets: bool,
+    ) -> Option<f64> {
         let blk = &self.blocks[bi];
         let n = blk.states.len();
         let r = blk.range_rank;
@@ -1525,8 +1541,13 @@ impl Compiled {
         for (e, &(a, b)) in blk.jent.iter().enumerate() {
             j[a as usize * n + b as usize] = w.r[blk.jreg[e] as usize][q];
         }
-        if n == 1 && j[0] == 0.0 && start.is_some_and(|y0| self.neutral_state(w, q, blk.states[0], |i| y0[i][q] == 0.0, &[])) {
+        if n == 1 && j[0] == 0.0 && start.is_some_and(|(y0, _)| self.neutral_state(w, q, blk.states[0], |i| y0[i][q] == 0.0, &[])) {
             return Some(f64::NEG_INFINITY);
+        }
+        if let (true, Some((y0, tol)), true) = (sets, start, n > 1) {
+            if let Some(e) = self.block_eig_without_neutral(w, bi, q, y0, tol, &j) {
+                return e;
+            }
         }
         let mut red = if r == n {
             j
@@ -1552,6 +1573,73 @@ impl Compiled {
 }
 
 impl Compiled {
+    /// `block_max_real_eig` with the block's neutral states set aside (see there): `None` when the block has none
+    /// or the triangular structure does not hold at the current point (then the block is judged whole).
+    fn block_eig_without_neutral<const W: usize>(
+        &self,
+        w: &Work<W>,
+        bi: usize,
+        q: usize,
+        y0: &[[f64; W]],
+        tol: f64,
+        j: &[f64],
+    ) -> Option<Option<f64>> {
+        let blk = &self.blocks[bi];
+        let n = blk.states.len();
+        let set = self.neutral_set(w, q, |i| y0[i][q] == 0.0, &[]);
+        let is_n: Vec<bool> = blk.states.iter().map(|&g| set[g]).collect();
+        if !is_n.iter().any(|&b| b) {
+            return None;
+        }
+        // N kept its start values (to the rest tolerance: the rest search moves in conservation-reduced
+        // coordinates, which leave rounding in eliminated states), and no rate of N depends on a state outside N
+        // (exactly, at this point)
+        for (a, &g) in blk.states.iter().enumerate() {
+            if is_n[a] && (w.r[self.state_regs[g] as usize][q] - y0[g][q]).abs() > tol {
+                return None;
+            }
+        }
+        for a in (0..n).filter(|&a| is_n[a]) {
+            for b in (0..n).filter(|&b| !is_n[b]) {
+                if j[a * n + b] != 0.0 {
+                    return None;
+                }
+            }
+        }
+        let c: Vec<usize> = (0..n).filter(|&a| !is_n[a]).collect();
+        let nc = c.len();
+        if nc == 0 {
+            return Some(Some(f64::NEG_INFINITY));
+        }
+        let m = n - blk.range_rank;
+        // the laws restricted to C (column-major nc x m, as `null_basis`), their rank by the pivots
+        let wc: Vec<f64> = (0..m).flat_map(|k| c.iter().map(move |&a| (k, a))).map(|(k, a)| blk.null_basis[k * n + a]).collect();
+        let (keep, l) = reduction_ranked(nc, m, &wc, 1e-10);
+        let nr = keep.len();
+        let piv: Vec<usize> = (0..nc).filter(|i| !keep.contains(i)).collect();
+        let mut a = vec![0.0f64; nr * nr];
+        for (x, &ix) in keep.iter().enumerate() {
+            for (y, &iy) in keep.iter().enumerate() {
+                let mut v = j[c[ix] * n + c[iy]];
+                for (k, &p) in piv.iter().enumerate() {
+                    v -= j[c[ix] * n + c[p]] * l[k * nr + y];
+                }
+                a[x * nr + y] = v;
+            }
+        }
+        if nr == 0 {
+            return Some(Some(f64::NEG_INFINITY));
+        }
+        Some(max_real_eig(nr, &mut a))
+    }
+
+    /// The neutral set of lane `q` (see [`Compiled::neutral_state`]): per state, whether it is in the largest set of
+    /// states whose rates are identically zero once those of them with `zero_start` are 0.
+    pub(crate) fn neutral_set<const W: usize>(&self, w: &Work<W>, q: usize, zero_start: impl Fn(usize) -> bool, free: &[u32]) -> Vec<bool> {
+        let (set, _) = self.neutral_fixpoint(w, q, &zero_start, free);
+        set
+    }
+
     /// Whether state `s` is neutral in lane `q`: its rate is identically zero, whatever its own value, on the
     /// trajectory from the initial states, so it keeps its initial value and no rest state can be wrong about it
     /// (e.g. the accumulator of a complex whose drug is absent; a zero eigenvalue that is not a conservation law).
@@ -1570,6 +1658,28 @@ impl Compiled {
         zero_start: impl Fn(usize) -> bool,
         free: &[u32],
     ) -> bool {
+        let (set, propagate) = self.neutral_fixpoint(w, q, &zero_start, free);
+        set[s] && propagate(&|i| i != s && set[i] && zero_start(i))[self.rate_reg(s) as usize]
+    }
+
+    fn rate_reg(&self, s: usize) -> u32 {
+        for blk in &self.blocks {
+            if let Some(k) = blk.states.iter().position(|&st| st == s) {
+                return blk.freg[k];
+            }
+        }
+        unreachable!("state {s} in no block")
+    }
+
+    /// The fixpoint of [`Compiled::neutral_state`] and its zero propagation.
+    #[allow(clippy::type_complexity)]
+    fn neutral_fixpoint<'a, const W: usize>(
+        &'a self,
+        w: &Work<W>,
+        q: usize,
+        zero_start: &dyn Fn(usize) -> bool,
+        free: &[u32],
+    ) -> (Vec<bool>, Box<dyn Fn(&dyn Fn(usize) -> bool) -> Vec<bool> + 'a>) {
         let mut base: Vec<bool> = w.r.iter().map(|v| v[q] == 0.0).collect();
         for &r in free {
             base[r as usize] = false;
@@ -1582,7 +1692,7 @@ impl Compiled {
             }
         }
         // which rates are identically zero when the states flagged by `zero` are 0
-        let propagate = |zero: &dyn Fn(usize) -> bool| {
+        let propagate = move |zero: &dyn Fn(usize) -> bool| {
             let mut z = base.clone();
             for (i, &reg) in self.state_regs.iter().enumerate() {
                 z[reg as usize] = zero(i);
@@ -1615,7 +1725,7 @@ impl Compiled {
                 break;
             }
         }
-        set[s] && propagate(&|i| i != s && set[i] && zero_start(i))[rate[s] as usize]
+        (set, Box::new(propagate))
     }
 }
 
@@ -1695,6 +1805,55 @@ impl<const W: usize> Border<W> {
         };
         Border { m, dense, piv, rhs, vals, col, lu: (0..W).map(|_| None).collect() }
     }
+}
+
+/// [`reduction`] of laws `w` that may be dependent: pivots only while the largest remaining entry is above `tol`;
+/// `L` has as many rows as pivots taken.
+fn reduction_ranked(n: usize, m: usize, w: &[f64], tol: f64) -> (Vec<usize>, Vec<f64>) {
+    let mut g: Vec<f64> = (0..m).flat_map(|k| (0..n).map(move |i| (k, i))).map(|(k, i)| w[k * n + i]).collect();
+    let mut used_row = vec![false; m];
+    let mut pivots: Vec<(usize, usize)> = vec![];
+    let mut is_piv = vec![false; n];
+    loop {
+        let (mut best, mut br, mut bc) = (-1.0f64, 0, 0);
+        for k in (0..m).filter(|&k| !used_row[k]) {
+            for i in (0..n).filter(|&i| !is_piv[i]) {
+                if g[k * n + i].abs() > best {
+                    (best, br, bc) = (g[k * n + i].abs(), k, i);
+                }
+            }
+        }
+        if best <= tol {
+            break;
+        }
+        used_row[br] = true;
+        is_piv[bc] = true;
+        pivots.push((br, bc));
+        let p = g[br * n + bc];
+        for i in 0..n {
+            g[br * n + i] /= p;
+        }
+        for k in (0..m).filter(|&k| k != br) {
+            let f = g[k * n + bc];
+            if f != 0.0 {
+                for i in 0..n {
+                    g[k * n + i] -= f * g[br * n + i];
+                }
+            }
+        }
+    }
+    let keep: Vec<usize> = (0..n).filter(|&i| !is_piv[i]).collect();
+    let nr = keep.len();
+    let mut piv_cols: Vec<usize> = pivots.iter().map(|p| p.1).collect();
+    piv_cols.sort_unstable();
+    let mut l = vec![0.0f64; piv_cols.len() * nr];
+    for (k, &pc) in piv_cols.iter().enumerate() {
+        let row = pivots.iter().find(|p| p.1 == pc).unwrap().0;
+        for (y, &iy) in keep.iter().enumerate() {
+            l[k * nr + y] = g[row * n + iy];
+        }
+    }
+    (keep, l)
 }
 
 /// The conservation reduction of a block with `m` laws `G = W^T` (`w`: n x m column-major): the states kept as

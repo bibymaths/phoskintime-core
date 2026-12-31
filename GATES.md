@@ -141,7 +141,9 @@ at rtol = atol = 1e-14:
 - `Froehlich_CellSystems2018` (1228 states, 9169 measurements at t = inf): the core's evaluation does not finish
   within the harness's hour.
 - `Isensee_JCB2018`: no accepted pre-equilibration (largest real eigenvalue 0, probably a neutral direction that the
-  core's rest-state rule does not set aside); the harness did not run the reference for this case.
+  core's rest-state rule does not set aside); the harness did not run the reference for this case. Diagnosis
+  (SOLVER_GAPS G-09): 12 neutral states in one block; with the opt-in `--neutral-sets` the case passes PB's rule
+  (`gates/results/g09_isensee_neutral_sets.json`: one case, option on, not this gate's run).
 
 - Switch times given by constants are stops; a derivative with respect to such a switch time has no jump term.
 - Not gated: the core against the collection's `simulations.tsv` is within G1's bound in 15 of 28 v1 cases that

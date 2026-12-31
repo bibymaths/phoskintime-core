@@ -189,7 +189,26 @@ impl<const W: usize> SweepInputs<'_, W> {
 pub type Seeds<const W: usize> = [Vec<usize>; W];
 
 /// A block's reduced matrix Zᵀ J Z of one lane, LU-factored (factors, pivots).
-type RedLu = (Vec<[f64; 1]>, Vec<[f64; 1]>);
+/// `Z'^T J_bb Z'` of lane `q` (row major, r' x r') for a basis `zb` (n x r', column-major).
+fn reduced_on<const W: usize>(n: usize, rb: usize, zb: &[f64], blk: &crate::solver::Block, jv: &[[f64; W]], q: usize) -> Vec<[f64; 1]> {
+    let mut jz = vec![0.0; n * rb];
+    for (e, &(a, b)) in blk.jent.iter().enumerate() {
+        for c in 0..rb {
+            jz[a as usize * rb + c] += jv[e][q] * zb[c * n + b as usize];
+        }
+    }
+    let mut m = vec![[0.0f64; 1]; rb * rb];
+    for i in 0..rb {
+        for c in 0..rb {
+            m[i * rb + c] = [(0..n).map(|k| zb[i * n + k] * jz[k * rb + c]).sum()];
+        }
+    }
+    m
+}
+
+/// A block's reduced matrix of one lane, factored, and its basis when it is not the block's `range_basis`
+/// (`SimOptions::neutral_sets`: the neutral states held, `(Z', r')` column-major n x r').
+type RedLu = (Vec<[f64; 1]>, Vec<[f64; 1]>, Option<(Vec<f64>, usize)>);
 
 /// A failed sensitivity run whose forward run recorded nothing (a recording dropped, or a method that records none)
 fn failed_record() -> CoreError {
@@ -1081,6 +1100,7 @@ impl Compiled {
         dirs: &[Seeds<W>],
         settle: Option<f64>,
         start: Option<&[[f64; W]]>,
+        sets: bool,
     ) -> Result<(), CoreError> {
         self.eval_at(w, t_hold, y);
         // per block and lane: the reduced matrix Zᵀ J Z, factored
@@ -1107,6 +1127,19 @@ impl Compiled {
                         }
                     }
                 }
+                let mut basis = None;
+                if !good && n > 1 && sets {
+                    if let Some(y0) = start {
+                        let free: Vec<u32> = dirs.iter().flat_map(|d| d[q].iter().map(|&c| self.const_regs[c])).collect();
+                        let zero = |i: usize| y0[i][q] == 0.0 && s.iter().all(|d| d[i][q] == 0.0);
+                        if let Some((zb, rb)) = self.neutral_basis(bi, &jv, q, &self.neutral_set(w, q, zero, &free)) {
+                            m = reduced_on(n, rb, &zb, blk, &jv, q);
+                            piv = vec![[0.0f64; 1]; rb];
+                            good = rb == 0 || pkt_linalg::linalg::lu_factor_lanes::<1>(rb, &mut m, &mut piv)[0];
+                            basis = Some((zb, rb));
+                        }
+                    }
+                }
                 if !good {
                     return Err(CoreError::SolveFailed {
                         lane: Some(q),
@@ -1117,7 +1150,7 @@ impl Compiled {
                         time: t_hold,
                     });
                 }
-                per_lane.push((m, piv));
+                per_lane.push((m, piv, basis));
             }
             red.push(per_lane);
             jac.push(jv);
@@ -1206,6 +1239,75 @@ impl Compiled {
             }
         }
         m
+    }
+
+    /// The basis `Z' = Z B` (orthonormal columns, n x r', column-major) of the block's increments that leave its
+    /// neutral states (`set`, see `Compiled::neutral_set`) unchanged: `B` spans the null space of `Z_N`, so `Z'` spans
+    /// `{v : W^T v = 0, v_N = 0}`, the space the pre-equilibration's stability check judged with
+    /// `SimOptions::neutral_sets`. None: the block has no neutral state, or a rate of N depends on a state outside N
+    /// here (the structure the check needs).
+    pub(crate) fn neutral_basis<const W: usize>(&self, bi: usize, jv: &[[f64; W]], q: usize, set: &[bool]) -> Option<(Vec<f64>, usize)> {
+        let blk = &self.blocks[bi];
+        let (n, r) = (blk.states.len(), blk.range_rank);
+        let is_n: Vec<bool> = blk.states.iter().map(|&g| set[g]).collect();
+        if !is_n.iter().any(|&b| b) {
+            return None;
+        }
+        for (e, &(a, b)) in blk.jent.iter().enumerate() {
+            if is_n[a as usize] && !is_n[b as usize] && jv[e][q] != 0.0 {
+                return None;
+            }
+        }
+        let z = &blk.range_basis;
+        // the columns of Z, projected step by step off each neutral row: Gram-Schmidt on the rows Z_N (orthonormal
+        // u_k spanning them), then Z (I - sum u_k u_k^T) has zero rows N and spans Z null(Z_N)
+        let nn: Vec<usize> = (0..n).filter(|&a| is_n[a]).collect();
+        let mut us: Vec<Vec<f64>> = vec![];
+        for &a in &nn {
+            let mut u: Vec<f64> = (0..r).map(|c| z[c * n + a]).collect();
+            for _ in 0..2 {
+                for v in &us {
+                    let d: f64 = (0..r).map(|c| u[c] * v[c]).sum();
+                    for c in 0..r {
+                        u[c] -= d * v[c];
+                    }
+                }
+            }
+            let norm = u.iter().map(|x| x * x).sum::<f64>().sqrt();
+            if norm > 1e-10 {
+                us.push(u.into_iter().map(|x| x / norm).collect());
+            }
+        }
+        // B: an orthonormal basis of the complement of span(us) in R^r (Gram-Schmidt over the unit vectors)
+        let mut bs: Vec<Vec<f64>> = vec![];
+        for e in 0..r {
+            if bs.len() + us.len() == r {
+                break;
+            }
+            let mut v = vec![0.0; r];
+            v[e] = 1.0;
+            for _ in 0..2 {
+                for x in us.iter().chain(&bs) {
+                    let d: f64 = (0..r).map(|c| v[c] * x[c]).sum();
+                    for c in 0..r {
+                        v[c] -= d * x[c];
+                    }
+                }
+            }
+            let norm = v.iter().map(|x| x * x).sum::<f64>().sqrt();
+            if norm > 1e-8 {
+                bs.push(v.into_iter().map(|x| x / norm).collect());
+            }
+        }
+        let rb = bs.len();
+        let mut zb = vec![0.0; n * rb];
+        for (c, b) in bs.iter().enumerate() {
+            for k in 0..n {
+                // exactly 0 on N (the projection leaves rounding there)
+                zb[c * n + k] = if is_n[k] { 0.0 } else { (0..r).map(|j| z[j * n + k] * b[j]).sum() };
+            }
+        }
+        Some((zb, rb))
     }
 
     /// The names of block `bi`'s states, for a refusal.
@@ -1489,10 +1591,13 @@ impl Compiled {
                     fd[a as usize][q] += jac[bi][e][q] * x[q];
                 }
             }
-            let z = &blk.range_basis;
             for q in 0..W {
+                let (m, piv, basis) = &red[bi][q];
+                let (z, r) = match basis {
+                    Some((zb, rb)) => (zb.as_slice(), *rb),
+                    None => (blk.range_basis.as_slice(), r),
+                };
                 let mut v: Vec<[f64; 1]> = (0..r).map(|c| [-(0..n).map(|k| z[c * n + k] * fd[k][q]).sum::<f64>()]).collect();
-                let (m, piv) = &red[bi][q];
                 pkt_linalg::linalg::lu_solve_lanes::<1>(r, m, piv, &mut v);
                 for (k, &st) in blk.states.iter().enumerate() {
                     let dy: f64 = (0..r).map(|c| z[c * n + k] * v[c][0]).sum();
@@ -2070,7 +2175,7 @@ impl Compiled {
                 }
                 None => None,
             };
-            self.steady_tan(&mut w, t_hold, &y_rest, &mut s, &mut sd, dirs, settle, guess.as_deref())?;
+            self.steady_tan(&mut w, t_hold, &y_rest, &mut s, &mut sd, dirs, settle, guess.as_deref(), o.neutral_sets)?;
             if let Some(pre) = &o.preequilibration {
                 // the run's constants back; the tangents of the constants are the seeds (unchanged)
                 for &(i, _) in &pre.constants {

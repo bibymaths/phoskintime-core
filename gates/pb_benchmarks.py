@@ -1,7 +1,7 @@
 """Gate PB (ACCEPTANCE.md): the PEtab benchmark collection, core against AMICI at the nominal parameters.
 
     <AMICI env>/bin/python -I gates/pb_benchmarks.py --collection <checkout>/problems --core <pktcore-fit>
-        [--work runs/pb] [--out gates/results/pb.json] [--only ID ...]
+        [--work runs/pb] [--out gates/results/pb.json] [--only ID ...] [--core-option=FLAG ...]
 
 Core side: `pktcore-fit import`, the objective priors removed from the problem file (so `nll` is the data's),
 `pktcore-fit eval --rtol 1e-10 --atol 1e-10 --simulations ..`. Reference: AMICI's PEtab objective at the nominal
@@ -193,7 +193,7 @@ def shipped(directory, mdf, sims, groups):
     return fraction(sims, np.asarray(ref, float), groups)
 
 
-def case(pid, version, directory, work, core):
+def case(pid, version, directory, work, core, core_options=()):
     rec = {"id": pid, "version": version, "read": False, "outcome": "not run", "reason": None}
     work.mkdir(parents=True, exist_ok=True)
     ids = identifiers(directory)
@@ -211,7 +211,8 @@ def case(pid, version, directory, work, core):
     bare = work / "problem_without_priors.json"
     bare.write_text(json.dumps(doc))
     simf = work / "simulations.json"
-    r = run([core, "eval", str(bare), "--rtol", str(CORE_TOL), "--atol", str(CORE_TOL), "--simulations", str(simf)])
+    r = run([core, "eval", str(bare), "--rtol", str(CORE_TOL), "--atol", str(CORE_TOL), "--simulations", str(simf),
+             *core_options])
     if r.returncode != 0:
         msg = message(r.stderr)
         if msg.startswith("problem:") or "Unsupported" in msg:
@@ -261,6 +262,8 @@ def main():
     ap.add_argument("--work", type=Path, default=ROOT / "runs" / "pb")
     ap.add_argument("--out", type=Path, default=ROOT / "gates" / "results" / "pb.json")
     ap.add_argument("--only", nargs="*")
+    ap.add_argument("--core-option", action="append", default=[],
+                    help="an opt-in flag passed to `pktcore-fit eval` (e.g. --neutral-sets); recorded in the result")
     a = ap.parse_args()
 
     def git(d, *args):
@@ -274,7 +277,7 @@ def main():
     records = []
     for pid, version, directory in cases:
         try:
-            rec = case(pid, version, directory, (a.work / pid / version).resolve(), str(a.core.resolve()))
+            rec = case(pid, version, directory, (a.work / pid / version).resolve(), str(a.core.resolve()), a.core_option)
         except Exception as e:  # noqa: BLE001 - a harness error is shown, never a pass
             rec = {"id": pid, "version": version, "read": False, "outcome": "not run",
                    "reason": f"harness error: {type(e).__name__}: {clean(e, directory, identifiers(directory))}"}
@@ -290,6 +293,7 @@ def main():
         "tolerances": {"core_rtol_atol": CORE_TOL, "reference_rtol_atol": REF_TOL, "nll_rel": NLL_REL,
                        "simulation_rel": SIM_REL, "simulation_abs": SIM_ABS},
         "reference": "AMICI 1.3.0, petab 0.11.0",
+        **({"core_options": a.core_option} if a.core_option else {}),
         "cases": len(records),
         "read": sum(r["read"] for r in records),
         "refused": sum(not r["read"] and r["outcome"] == "not run" for r in records),

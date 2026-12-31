@@ -55,7 +55,8 @@ done). G-04 partly (b32b073: Step/Dense outputs with per-lane control, lane by l
 tangent model, plus `delay_history_control` (the cubic delay history was never error-controlled: 1.7e-6 off an exact
 solution whatever rtol, measured on an invented DDE). Then (owner "fix the remaining", GPU via wgpu tested on CPU Vulkan, G-09 stays without runs): delay-model
 Jacobians by tangent runs and the interpolated adjoint through delay(). GPU: opt-in `pkt-gpu` (wgpu, f32 explicit DP5, WGSL from the model), tested on llvmpipe only. G-04: Step/Dense in
-the SIMD per-lane loop. Left: G-09 (diagnosis, needs a run; owner: no runs).
+the SIMD per-lane loop. G-09: diagnosed on Isensee (neutral states in a large block); opt-in `neutral_sets`, Isensee passes PB's rule
+with it (one case). Next: G-04, G-01, G-11 leftovers (owner decision 56).
 
 **Paused work with handoffs**: web front end (`web2` 8332f20, phase 1 WIP, untested); #7 BioModels (worktree
 `agent-a0da3a931e85a182a`, d5edfbf WIP; handoff in `.git/worktrees/agent-a0da3a931e85a182a/HANDOFF_BIOMODELS.md`).

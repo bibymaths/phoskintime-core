@@ -427,7 +427,7 @@ impl Compiled {
             // with a pre-equilibration the initial assignments keep their values from the start (PEtab); a model's own
             // steady-state start evaluates them again from the rest state (PhosKinTime's steady_state_all)
             let info = if o.preequilibration.is_some() {
-                self.rest_state(&mut w, t_hold, tol, true, &mut crate::steady::Budget::none())
+                self.rest_state(&mut w, t_hold, tol, true, o.neutral_sets, &mut crate::steady::Budget::none())
             } else {
                 self.rest_state_settled(&mut w, t_hold, tol, t0, o.rest_settle, &mut crate::steady::Budget::none())
             };

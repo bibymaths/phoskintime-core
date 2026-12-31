@@ -82,6 +82,8 @@ fn options(args: &[String]) -> SimOptions {
         method: arg(args, "--method").map(|m| Method::from_name(m).expect("method")).unwrap_or(Method::KenCarp5), // fit default (owner, 2026-12-24)
         // the implicit stages' Newton test on the scaled correction: the fit default (1e-3; --newton-tol 3e-2 an option)
         newton_tol: f("--newton-tol", pktcore::fit::FitOptions::default().sim.newton_tol),
+        // SOLVER_GAPS G-09 (opt-in): the pre-equilibration's stability check sets aside every block's neutral states
+        neutral_sets: args.iter().any(|a| a == "--neutral-sets"),
         ..Default::default()
     }
 }
