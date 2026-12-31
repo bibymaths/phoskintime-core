@@ -57,6 +57,19 @@ use pkt_sim::solver::{Compiled, PreEquilibration, SimOptions};
 use serde::Deserialize;
 
 pub mod hierarchical;
+pub mod second_order;
+
+/// The model the problem compiles: each observable `i` as the assignments `__obs<i>` (its quantity) and
+/// `__noise<i>` (its noise), the observables removed. Every observable has a noise (checked by the caller).
+pub(crate) fn output_model(model: &Model) -> Model {
+    let mut m = model.clone();
+    for (i, o) in model.observables.iter().enumerate() {
+        m.assignments.push(Assign { target: format!("__obs{i}"), math: o.math.clone() });
+        m.assignments.push(Assign { target: format!("__noise{i}"), math: o.noise.clone().unwrap_or(pkt_model::expr::Expr::Num(f64::NAN)) });
+    }
+    m.observables.clear();
+    m
+}
 
 /// The value of `format` in a problem document that this version reads.
 pub const FORMAT: &str = "phoskintime-core-problem/1";
@@ -90,6 +103,22 @@ impl Scale {
         }
     }
     /// d(linear value) / d(scaled value)
+    /// the second derivative of [`Scale::unscale`]
+    pub fn d2unscale(self, x: f64) -> f64 {
+        match self {
+            Scale::Lin => 0.0,
+            Scale::Log => libm::exp(x),
+            Scale::Log10 => libm::pow(10.0, x) * std::f64::consts::LN_10 * std::f64::consts::LN_10,
+        }
+    }
+    /// the second derivative of [`Scale::apply`]
+    pub fn d2apply(self, v: f64) -> f64 {
+        match self {
+            Scale::Lin => 0.0,
+            Scale::Log => -1.0 / (v * v),
+            Scale::Log10 => -1.0 / (v * v * std::f64::consts::LN_10),
+        }
+    }
     pub fn dunscale(self, x: f64) -> f64 {
         match self {
             Scale::Lin => 1.0,
@@ -359,16 +388,16 @@ impl Problem {
         let mut m = p.model.clone();
         let nobs = m.observables.len();
         let mut transform = Vec::with_capacity(nobs);
-        for (i, o) in p.model.observables.iter().enumerate() {
+        for o in &p.model.observables {
             if o.distribution.as_deref().unwrap_or("normal") != "normal" {
                 return Err(CoreError::unsupported("noise distribution", o.distribution.as_deref().unwrap_or("")));
             }
             transform.push(Scale::parse(o.transformation.as_deref().unwrap_or("lin"))?);
-            m.assignments.push(Assign { target: format!("__obs{i}"), math: o.math.clone() });
-            let noise = o.noise.clone().ok_or_else(|| CoreError::Invalid(format!("observable {} without noise", o.id)))?;
-            m.assignments.push(Assign { target: format!("__noise{i}"), math: noise });
+            if o.noise.is_none() {
+                return Err(CoreError::Invalid(format!("observable {} without noise", o.id)));
+            }
         }
-        m.observables.clear();
+        m = output_model(&m);
         let compiled = Compiled::new(&m)?;
         let mut params = Vec::with_capacity(p.parameters.len());
         for q in &p.parameters {
@@ -996,8 +1025,14 @@ impl Problem {
         }
         jac.resize(len, 0.0);
         let first_prior = self.meas.len() + self.scale_rows.len();
-        for (j, pr) in self.prior_rows().iter().enumerate() {
-            let row = first_prior + j;
+        self.add_prior_jacobian(x, &mut jac[first_prior * n..]);
+        Ok((ev, jac, rows))
+    }
+
+    /// Add the prior rows' Jacobian at x to `jac` (row-major, n_x wide, from the first prior row).
+    pub(crate) fn add_prior_jacobian(&self, x: &[f64], jac: &mut [f64]) {
+        let n = self.est.len();
+        for (row, pr) in self.prior_rows().iter().enumerate() {
             if pr.kind == RowKind::Offset {
                 // dr/dθ = (dt/du / r) du/dθ
                 let i = pr.terms[0].0;
@@ -1015,7 +1050,6 @@ impl Problem {
                 }
             }
         }
-        Ok((ev, jac, rows))
     }
 }
 
