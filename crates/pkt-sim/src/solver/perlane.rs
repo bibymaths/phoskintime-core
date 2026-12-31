@@ -9,8 +9,11 @@
 //! restores the lanes it does not refactor). So every lane is the same bits as its set run alone (one lane, the
 //! shared-control code: for one lane the two are the same): `tests/lane_independence.rs`.
 //!
-//! One-step (Runge-Kutta) methods only; the multistep methods and the legacy SDIRK4 path run each lane of such a
-//! batch alone ([`Compiled::simulate_lanes`]). The general block path serves every block (the dense paths of 1 and 2
+//! One-step (Runge-Kutta) methods only; the multistep methods, the Rosenbrock methods, the legacy SDIRK4 path and
+//! outputs that are not stops ([`OutputMode::Step`], [`OutputMode::Dense`]: each lane's own side steps or
+//! interpolant at the output times) run each lane of such a batch alone ([`Compiled::simulate_lanes`]), as do
+//! models with state events or `delay()` (the event path, every lane alone whatever the step control): the same
+//! per-lane contract without the lanes' shared arithmetic (SOLVER_GAPS G-04). The general block path serves every block (the dense paths of 1 and 2
 //! states do the same operations in the same order: the same bits).
 
 use super::*;
@@ -97,9 +100,9 @@ impl Compiled {
         selections: &[u32],
         o: &SimOptions,
     ) -> Result<SimResult<W>, CoreError> {
-        // per-lane control of a Rosenbrock method: each lane run alone (the per-lane contract), as the multistep
-        // methods (`perlane`'s own step is the Runge-Kutta one)
-        let (mut r, raw) = if o.method.tableau().is_none() || o.legacy_sdirk4 || o.method.rosenbrock() {
+        // per-lane control of a Rosenbrock method or with outputs that are not stops: each lane run alone (the
+        // per-lane contract), as the multistep methods (`perlane`'s own step is the Runge-Kutta one, output at stops)
+        let (mut r, raw) = if o.method.tableau().is_none() || o.legacy_sdirk4 || o.method.rosenbrock() || o.outputs != OutputMode::Stop {
             self.simulate_each::<W>(consts, changes, times, selections, o)?
         } else {
             self.simulate_batch_mode::<W>(consts, changes, times, selections, o, true)?

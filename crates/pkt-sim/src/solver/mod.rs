@@ -175,8 +175,8 @@ pub enum OutputMode {
     /// inside a step comes from a separate step of the same method from that step's start, with fresh factors, that
     /// changes nothing of the run. A time shared by two runs over different output times then gets the same bits in
     /// both. Each output inside a step costs one step with a Jacobian and factorisation. Not with state events,
-    /// per-lane step control, delays, the legacy SDIRK4, or recorded steps, states or stages (the sensitivities and
-    /// adjoints read outputs at step ends).
+    /// delays, the legacy SDIRK4, or recorded steps, states or stages (the sensitivities and adjoints read outputs at
+    /// step ends). With per-lane step control every lane of a batch runs alone.
     Step,
     /// As [`OutputMode::Step`], the steps do not depend on the output times, but an output inside a step comes from
     /// the step's continuous extension instead of a side step: the published dense output of the KenCarp pairs

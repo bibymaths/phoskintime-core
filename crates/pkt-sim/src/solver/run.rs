@@ -179,8 +179,8 @@ impl Compiled {
         selections: &[u32],
         o: &SimOptions,
     ) -> Result<SimResult<W>, CoreError> {
-        // the multistep methods, the legacy SDIRK4 path and the Rosenbrock methods: each lane alone
-        if o.method.tableau().is_none() || o.legacy_sdirk4 || o.method.rosenbrock() {
+        // the multistep methods, the legacy SDIRK4 path, the Rosenbrock methods and outputs that are not stops: each lane alone
+        if o.method.tableau().is_none() || o.legacy_sdirk4 || o.method.rosenbrock() || o.outputs != OutputMode::Stop {
             return self.simulate_each_from::<W>(consts, changes, y0, times, selections, o);
         }
         let (mut r, raw) = self.simulate_batch_from::<W>(consts, changes, times, selections, o, true, Some(y0))?;
