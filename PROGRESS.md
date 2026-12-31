@@ -59,7 +59,7 @@ the SIMD per-lane loop. G-09: diagnosed on Isensee (neutral states in a large bl
 with it (one case). G-01: `Problem::evaluate_global` + `eval --global-error`. G-04: Rosenbrock in the SIMD
 per-lane loop. G-11: general delay() forms and delayed outputs in the interpolated adjoint; the discrete adjoint through delay()
 (Checkpoint::All, the history's nodes and the stops' times differentiated), across events too; backsolve refused by
-design (owner). Open (owner decision 56): G-04 multistep / state events / delay() in the SIMD per-lane loop.
+design (owner). G-04 rest (multistep, state events, delay() in the SIMD per-lane loop): recorded and stopped (owner 2026-12-31), sized at 1-2 days in SOLVER_GAPS G-04. Next: release 0.1.0 queue.
 
 **Paused work with handoffs**: web front end (`web2` 8332f20, phase 1 WIP, untested); #7 BioModels (worktree
 `agent-a0da3a931e85a182a`, d5edfbf WIP; handoff in `.git/worktrees/agent-a0da3a931e85a182a/HANDOFF_BIOMODELS.md`).

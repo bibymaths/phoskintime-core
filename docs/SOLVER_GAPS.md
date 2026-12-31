@@ -28,7 +28,7 @@ then the rest. Effort: S = within an existing module, M = a new module on existi
 | G-01 | Global error is neither controlled nor reported; local tolerances are not calibrated to it | W1, W2 (4 fails) | S-M | methods only | partial (2026-12-30): KenCarp5 at k = 0.003 (rtol 3e-11, atol 3e-13) passes G1 on sequential and combinatorial (0/101 each, worst 0.44 / 0.37 of the bound, the rule as written); 3.1x / 3.3x fewer steps and 1.8x / 1.9x less wall time than SDIRK4 at the defaults (one run each, one pinned CPU, loaded host); other 23 mechanisms not run (`runs/g01_calib/sweep/`); options 2 and 3 implemented (opt-in, 28d613a): `Compiled::simulate_global` (estimate by reintegration, control by tolerance rescaling), unit tests only; reported for problems too (opt-in, 2026-12-31): `Problem::evaluate_global` (the outputs `evaluate` scores, every experiment, G1's form of bound; the evaluation at the accepted tolerances bit for bit `evaluate`'s; the estimate within a factor 2 of the true error and the controlled run within the target on an invented closed form, `pkt-problem/tests/global_error.rs`), CLI `pktcore-fit eval --global-error [--ge-rel --ge-abs --ge-refine --ge-passes]`; not a default, no calibration sweep run |
 | G-02 | No Rosenbrock-Wanner integrator (Rodas4P/5P class) for the small stiff blocks | W1, W6 | M-L | coefficients from papers | implemented (opt-in, 02d861f): `Method::Rodas4P` / `Rodas5P`; unit tests only, not measured on G1 or W1/W6 |
 | G-03 | ESDIRK set stops at the 2001 pairs; no dense output, later pairs or predictors from the reviews | W1 | S-M | coefficients from papers | implemented (opt-in, a5bc2c4, a60ea9e): `OutputMode::Dense`, `KenCarp47` / `KenCarp58`; provenance in section 5; unit tests only, not measured |
-| G-04 | Independent step control is an option with exclusions, not the fast default | W3 | M | methods only | partly (opt-in): per-lane control now takes `OutputMode::Step` / `Dense` (each lane alone, like the multistep methods, Rosenbrock, state events and `delay()`); then in the SIMD per-lane loop (lanes step together, each lane's outputs from its own side steps or interpolant on a one-lane work); the Rosenbrock methods in the SIMD loop too (2026-12-31, the shared step's operations per lane, also with time-reading and switching rates); lanes equal their sets alone bit for bit (`tests/perlane_cases.rs`); the multistep methods, state events and `delay()` still run each lane alone; the default is not changed; not measured |
+| G-04 | Independent step control is an option with exclusions, not the fast default | W3 | M | methods only | partly (opt-in): per-lane control now takes `OutputMode::Step` / `Dense` (each lane alone, like the multistep methods, Rosenbrock, state events and `delay()`); then in the SIMD per-lane loop (lanes step together, each lane's outputs from its own side steps or interpolant on a one-lane work); the Rosenbrock methods in the SIMD loop too (2026-12-31, the shared step's operations per lane, also with time-reading and switching rates); lanes equal their sets alone bit for bit (`tests/perlane_cases.rs`); the multistep methods, state events and `delay()` still run each lane alone; open, recorded and stopped (owner 2026-12-31): sized at 1-2 days (design below); the default is not changed; not measured |
 | G-05 | Trust-region least squares has no second-order step correction (geodesic acceleration) | W4 | M | methods only | implemented (opt-in, 862c25e): `pkt_trf::Options::geodesic`, `FitOptions::ptrf_geodesic`; unit tests only, not measured on W4 |
 | G-06 | Globalisation is multistart or differential evolution; no hybrid scatter search | W4 | M | reference code unchecked | implemented (opt-in, 4c6646b): `Optimizer::Ess`; unit tests only, not measured on W4 |
 | G-07 | No hierarchical (inner analytic) solve for scaling, offset and noise parameters | fits, W4 | M | methods only | implemented (opt-in, 508de69): `FitOptions::inner`, exactness conditions derived and checked in `pkt_problem::problem::hierarchical`; invented problem 34→9 evaluations to the same optimum; not measured on fits |
@@ -158,6 +158,22 @@ then the rest. Effort: S = within an existing module, M = a new module on existi
   that lets it be the default. Lane regrouping by step size was not found in the sources read.
 - **Gain.** Step-count and per-step figures above are for neural-ODE batches on GPU; not transferable.
 - **Effort.** M. **Licence.** Methods only ([S19]'s code is MIT).
+- **Open part, sized (2026-12-31; owner: record and stop).** The contract is that every lane gives the bits of its
+  set run alone. For state events and `delay()` "alone" is the one-lane event path (`stevent.rs`,
+  `integrate_state_rk`). A per-lane version has to retrace it lane by lane:
+  - each lane keeps its own time, step size, error history, stops (its own event times and delayed
+    discontinuities `t + j d`), `EventRun`, fired flags, outputs and history;
+  - the lanes that step take one masked SIMD step (`try_step_l`, per-lane `h`);
+  - each lane's root location (`find_state_event`, with its retakes of a partial step), cascade and stop run on
+    a one-lane work from that lane's registers.
+
+  Two parts carry most of the risk. Retakes change factor reuse (`Work::have` and the factor's age), so the
+  lane's `Cache` has to follow the one-lane work exactly, or the next step's bits differ. And `set_delays` needs
+  per-lane histories (segments and `step_t` per lane): every delayed read is a lookup per lane, as today.
+  Multistep (BDF, LSODA, Radau5) per lane is a separate piece of about the same size: variable order and step
+  history per lane, Nordsieck/divided-difference arrays per lane, LSODA's method switch per lane. Estimate: about
+  600 lines for events and `delay()`, the same again for multistep. Tests: `tests/lane_independence.rs` and
+  `tests/perlane_cases.rs`, bit for bit.
 
 ### G-05 Second-order step correction in the trust-region solver
 
