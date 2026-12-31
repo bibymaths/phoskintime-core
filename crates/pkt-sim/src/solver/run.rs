@@ -179,8 +179,8 @@ impl Compiled {
         selections: &[u32],
         o: &SimOptions,
     ) -> Result<SimResult<W>, CoreError> {
-        // the multistep methods, the legacy SDIRK4 path, the Rosenbrock methods and outputs that are not stops: each lane alone
-        if o.method.tableau().is_none() || o.legacy_sdirk4 || o.method.rosenbrock() || o.outputs != OutputMode::Stop {
+        // the multistep methods, the legacy SDIRK4 path and the Rosenbrock methods: each lane alone
+        if o.method.tableau().is_none() || o.legacy_sdirk4 || o.method.rosenbrock() {
             return self.simulate_each_from::<W>(consts, changes, y0, times, selections, o);
         }
         let (mut r, raw) = self.simulate_batch_from::<W>(consts, changes, times, selections, o, true, Some(y0))?;
@@ -370,8 +370,6 @@ impl Compiled {
         if o.outputs != OutputMode::Stop && o.method.tableau().is_some() {
             let what = if state_events {
                 Some("state events")
-            } else if per_lane {
-                Some("per-lane step control")
             } else if !self.delays.is_empty() {
                 Some("delay()")
             } else if o.legacy_sdirk4 {
@@ -825,7 +823,7 @@ impl Compiled {
     /// continuous extension: the tableau's published one, or the cubic Hermite interpolant of the end values and
     /// derivatives. `ends`: whether `ws.ee` already holds the end derivatives of this step (Hermite).
     #[allow(clippy::too_many_arguments)]
-    fn dense_output<const W: usize>(
+    pub(crate) fn dense_output<const W: usize>(
         &self,
         w: &Work<W>,
         ws: &mut Work<W>,
@@ -918,7 +916,7 @@ impl Compiled {
     /// `r_prev`), the start of the step that passed `tout`. One step, or 2, 4, ... equal pieces when one fails Newton
     /// or the error test; fresh factors each time, so the result depends only on that start and `tout`.
     #[allow(clippy::too_many_arguments)]
-    fn side_output<const W: usize>(
+    pub(crate) fn side_output<const W: usize>(
         &self,
         ws: &mut Work<W>,
         y_prev: &[[f64; W]],

@@ -9,9 +9,10 @@
 //! restores the lanes it does not refactor). So every lane is the same bits as its set run alone (one lane, the
 //! shared-control code: for one lane the two are the same): `tests/lane_independence.rs`.
 //!
-//! One-step (Runge-Kutta) methods only; the multistep methods, the Rosenbrock methods, the legacy SDIRK4 path and
-//! outputs that are not stops ([`OutputMode::Step`], [`OutputMode::Dense`]: each lane's own side steps or
-//! interpolant at the output times) run each lane of such a batch alone ([`Compiled::simulate_lanes`]), as do
+//! One-step (Runge-Kutta) methods only. Outputs that are not stops ([`OutputMode::Step`], [`OutputMode::Dense`])
+//! come from each lane's own side steps or interpolant, computed on a one-lane work from that lane's step (its start,
+//! stages and end), while the lanes keep stepping together (SOLVER_GAPS G-04). The multistep methods, the Rosenbrock
+//! methods and the legacy SDIRK4 path run each lane of such a batch alone ([`Compiled::simulate_lanes`]), as do
 //! models with state events or `delay()` (the event path, every lane alone whatever the step control): the same
 //! per-lane contract without the lanes' shared arithmetic (SOLVER_GAPS G-04). The general block path serves every block (the dense paths of 1 and 2
 //! states do the same operations in the same order: the same bits).
@@ -100,9 +101,9 @@ impl Compiled {
         selections: &[u32],
         o: &SimOptions,
     ) -> Result<SimResult<W>, CoreError> {
-        // per-lane control of a Rosenbrock method or with outputs that are not stops: each lane run alone (the
-        // per-lane contract), as the multistep methods (`perlane`'s own step is the Runge-Kutta one, output at stops)
-        let (mut r, raw) = if o.method.tableau().is_none() || o.legacy_sdirk4 || o.method.rosenbrock() || o.outputs != OutputMode::Stop {
+        // per-lane control of a Rosenbrock method: each lane run alone (the per-lane contract), as the multistep
+        // methods (`perlane`'s own step is the Runge-Kutta one)
+        let (mut r, raw) = if o.method.tableau().is_none() || o.legacy_sdirk4 || o.method.rosenbrock() {
             self.simulate_each::<W>(consts, changes, times, selections, o)?
         } else {
             self.simulate_batch_mode::<W>(consts, changes, times, selections, o, true)?
@@ -791,12 +792,17 @@ impl Compiled {
         fired: &mut [[bool; W]],
         res: &mut SimResult<W>,
         raw: &mut [LaneFail],
-        mut next_out: usize,
+        next_out: usize,
     ) {
         let t0 = o.t0;
         let ns = self.n_states();
         let tend = times.last().copied().unwrap_or(t0);
-        let mut common: Vec<f64> = times.iter().copied().filter(|&t| t > t0).collect();
+        // OutputMode::Step / Dense: the outputs are no stops (only the end is), each lane's come from its own side
+        // steps or interpolant, on one-lane works (lane-wise, as its set alone)
+        let side = o.outputs != OutputMode::Stop;
+        let dense = o.outputs == OutputMode::Dense;
+        let mut common: Vec<f64> =
+            if side { vec![tend].into_iter().filter(|&t| t > t0).collect() } else { times.iter().copied().filter(|&t| t > t0).collect() };
         common.extend(self.breakpoints_in(t0, tend));
         common.extend(changes.iter().map(|c| c.0).filter(|&t| t <= tend));
         common.sort_by(|a, b| a.partial_cmp(b).unwrap());
@@ -843,6 +849,15 @@ impl Compiled {
             res.lane_errors[q] = Some(lane_text(why, t));
             raw[q] = Some((why.to_string(), t));
         };
+        // the outputs from `next_out` on, filled lane by lane; per lane the next output and its step's start
+        let base = next_out;
+        let mut vals: Vec<Vec<[f64; W]>> = vec![vec![[f64::NAN; W]; selections.len()]; times.len() - base];
+        let mut op = [next_out; W];
+        let mut t_prev = [t0; W];
+        let (mut y_prev, mut r_prev) = (w.y.clone(), w.r.clone());
+        let mut ws1 = side.then(|| self.take_work::<1>());
+        let mut w1 = dense.then(|| self.take_work::<1>());
+        let lane1 = |v: &[[f64; W]], q: usize| -> Vec<[f64; 1]> { v.iter().map(|x| [x[q]]).collect() };
         for &s in &common {
             loop {
                 let mut live = [false; W];
@@ -906,6 +921,49 @@ impl Compiled {
                         }
                         t[q] = if last[q] { target[q] } else { t[q] + hh[q] };
                         steps[q] += 1;
+                        if let Some(ws) = ws1.as_mut() {
+                            let (yp, rp) = (lane1(&y_prev, q), lane1(&r_prev, q));
+                            let mut ends = false;
+                            if let Some(w1) = w1.as_mut() {
+                                w1.k = lane1(&w.k, q);
+                                w1.y = lane1(&w.y, q);
+                            }
+                            let mut bad = None;
+                            while op[q] < times.len() && times[op[q]] < t[q] {
+                                if let Some(w1) = w1.as_ref() {
+                                    self.dense_output(w1, ws, &yp, &rp, t_prev[q], t[q], times[op[q]], tab, &mut ends);
+                                } else if let Err(e) = self.side_output(ws, &yp, &rp, t_prev[q], times[op[q]], o, tab) {
+                                    bad = Some(match e {
+                                        CoreError::SolveFailed { reason, .. } => reason,
+                                        e => e.to_string(),
+                                    });
+                                    break;
+                                }
+                                for (j, &reg) in selections.iter().enumerate() {
+                                    vals[op[q] - base][j][q] = ws.r[reg as usize][0];
+                                }
+                                op[q] += 1;
+                            }
+                            if let Some(why) = bad {
+                                fail(res, q, t_prev[q], &why);
+                                continue;
+                            }
+                            if !last[q] {
+                                while op[q] < times.len() && times[op[q]] == t[q] {
+                                    for (j, &reg) in selections.iter().enumerate() {
+                                        vals[op[q] - base][j][q] = w.r[reg as usize][q];
+                                    }
+                                    op[q] += 1;
+                                }
+                            }
+                            t_prev[q] = t[q];
+                            for (d, v) in y_prev.iter_mut().zip(&w.y) {
+                                d[q] = v[q];
+                            }
+                            for (d, v) in r_prev.iter_mut().zip(&w.r) {
+                                d[q] = v[q];
+                            }
+                        }
                         if ctl.constant.is_none() {
                             prev_err[q] = [if em > 0.0 && em.is_finite() { em } else { 1.0 }, prev_err[q][0]];
                         }
@@ -968,10 +1026,32 @@ impl Compiled {
                 c.drop_all();
             }
             self.events_l(w, &mut c, s, ev_time, fired, alive, &mut keep);
-            while next_out < times.len() && times[next_out] <= s {
-                res.values.push(selections.iter().map(|&reg| w.r[reg as usize]).collect());
-                next_out += 1;
+            for q in 0..W {
+                if res.lane_errors[q].is_some() {
+                    continue;
+                }
+                while op[q] < times.len() && times[op[q]] <= s {
+                    for (j, &reg) in selections.iter().enumerate() {
+                        vals[op[q] - base][j][q] = w.r[reg as usize][q];
+                    }
+                    op[q] += 1;
+                }
+                if side {
+                    t_prev[q] = s;
+                    for (d, v) in y_prev.iter_mut().zip(&w.y) {
+                        d[q] = v[q];
+                    }
+                    for (d, v) in r_prev.iter_mut().zip(&w.r) {
+                        d[q] = v[q];
+                    }
+                }
             }
+        }
+        res.values.extend(vals);
+        if let Some(ws) = ws1.as_ref() {
+            w.jac_evals += ws.jac_evals;
+            w.newton_iters += ws.newton_iters;
+            w.factor_secs += ws.factor_secs;
         }
         res.steps = steps.iter().copied().max().unwrap_or(0);
         res.rejected = rejected.iter().copied().max().unwrap_or(0);
