@@ -401,6 +401,12 @@ impl Compiled {
                 return Err(CoreError::unsupported(format!("single-precision factors with {what}"), "factor_precision"));
             }
         }
+        if o.delay_history_control && !self.delays.is_empty() && (o.method.tableau().is_none() || o.legacy_sdirk4) {
+            return Err(CoreError::unsupported(
+                format!("delay_history_control with method {} (Runge-Kutta methods only)", o.method.name()),
+                "delay_history_control",
+            ));
+        }
         let mut w = self.take_work::<W>();
         let t0 = o.t0;
         if !(o.rtol > 0.0 && o.rtol.is_finite()) || !(o.atol >= 0.0 && o.atol.is_finite()) {

@@ -22,8 +22,9 @@
 //! gradient: `∂(Σ r r_v)/∂w = ∇_c C` (the tangent model is linear in the direction's constants). With the discrete
 //! adjoint it is the exact derivative of the discretised tangent model.
 //!
-//! Refused where the tangent model is (events, algebraic rules, `delay()`, steady-state starts), and for
-//! experiments with pre-equilibration.
+//! Refused where the tangent model is (events, algebraic rules, steady-state starts), for `delay()` (the tangent
+//! model has it, but the sensitivities and adjoints of a model with `delay()` are refused) and for experiments with
+//! pre-equilibration.
 
 use super::{output_model, Eval, Problem};
 use pkt_model::error::CoreError;

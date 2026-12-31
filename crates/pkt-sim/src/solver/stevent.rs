@@ -725,6 +725,59 @@ impl Compiled {
         Err(CoreError::SolveFailed { lane: Some(0), reason: "Newton failed while locating an event".into(), time: t })
     }
 
+    /// [`SimOptions::delay_history_control`]: the error of the cubic Hermite interpolant of the step just taken from
+    /// `t` (its new state in `w.r`) at its midpoint, against a half step from `t`, scaled by the tolerances (<= 1:
+    /// accurate enough). `w.r` and the stages are the full step's again on return.
+    fn history_error<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        t: f64,
+        hh: f64,
+        o: &SimOptions,
+        tab: &Tableau,
+    ) -> Result<f64, CoreError> {
+        let ns = self.n_states();
+        let r1 = w.r.clone();
+        let k1 = w.k.clone();
+        let y0 = w.y.clone();
+        let y1: Vec<[f64; W]> = self.state_regs.iter().map(|&r| r1[r as usize]).collect();
+        let rates = |w: &mut Work<W>, at: f64, y: &[[f64; W]]| -> Vec<[f64; W]> {
+            self.eval_at(w, at, y);
+            let mut f = vec![[0.0; W]; ns];
+            for blk in &self.blocks {
+                for (k, &s) in blk.states.iter().enumerate() {
+                    f[s] = w.r[blk.freg[k] as usize];
+                }
+            }
+            f
+        };
+        // the end rates from inside the step where the stages hold them (a switch at the step's end then counts
+        // from the side the step took)
+        let (f0, f1) = match step_end_rates(tab, &k1, ns) {
+            (Some(a), Some(b)) => (a, b),
+            (a, b) => {
+                let a = a.unwrap_or_else(|| rates(w, t, &y0));
+                let b = b.unwrap_or_else(|| rates(w, t + hh, &y1));
+                (a, b)
+            }
+        };
+        let mid = self.retake(w, t, 0.5 * hh, o, tab);
+        w.r.copy_from_slice(&r1);
+        w.k.copy_from_slice(&k1);
+        w.y.copy_from_slice(&y0);
+        let mid = mid?;
+        let mut e = 0.0f64;
+        for i in 0..ns {
+            for q in 0..W {
+                // the cubic Hermite at 1/2: (y0 + y1)/2 + h (f0 - f1)/8
+                let c = 0.5 * (y0[i][q] + y1[i][q]) + 0.125 * hh * (f0[i][q] - f1[i][q]);
+                let sc = o.atol + o.rtol * y0[i][q].abs().max(y1[i][q].abs());
+                e = e.max((mid[i][q] - c).abs() / sc);
+            }
+        }
+        Ok(if e.is_finite() { e } else { f64::INFINITY })
+    }
+
     /// The Runge-Kutta step loop of a model with state events (one lane), from the outputs at `t0` on.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn integrate_state_rk<const W: usize>(
@@ -807,7 +860,10 @@ impl Compiled {
                         continue;
                     }
                 };
-                let em = if ctl.constant.is_some() { 0.0 } else { err.iter().copied().fold(0.0f64, f64::max) };
+                let mut em = if ctl.constant.is_some() { 0.0 } else { err.iter().copied().fold(0.0f64, f64::max) };
+                if o.delay_history_control && ctl.constant.is_none() && em <= 1.0 && !self.delays.is_empty() {
+                    em = em.max(self.history_error(w, t, hh, o, tab)?);
+                }
                 let accept = em <= 1.0;
                 let fac = if ctl.constant.is_some() {
                     1.0
@@ -845,6 +901,8 @@ impl Compiled {
                 let y0 = w.y.clone();
                 let y1: Vec<[f64; W]> = self.state_regs.iter().map(|&r| w.r[r as usize]).collect();
                 let mut t_new = if last { stop } else { t + hh };
+                let stages_k: Vec<[f64; W]> =
+                    if o.delay_history_control && w.hist.is_some() { w.k[..tab.s * ns].to_vec() } else { Vec::new() };
                 // the rates at both ends, for the samples
                 let rates = |w: &mut Work<W>, at: f64, y: &[[f64; W]]| -> Vec<[f64; W]> {
                     self.eval_at(w, at, y);
@@ -904,7 +962,14 @@ impl Compiled {
                 }
                 if w.hist.is_some() {
                     let held = self.held_now(w);
-                    let f_new = rates(w, t_new, &y_new);
+                    // under delay_history_control a whole step stores its end rate from inside the step
+                    let inner = (o.delay_history_control && !event && t_new == t + hh)
+                        .then(|| step_end_rates(tab, &stages_k, ns).1)
+                        .flatten();
+                    let f_new = match inner {
+                        Some(f) => f,
+                        None => rates(w, t_new, &y_new),
+                    };
                     if let Some(hi) = w.hist.as_mut() {
                         hi.seg.push(Segment { t, h: t_new - t, y0: y0.clone(), f0: f0.clone(), y1: y_new.clone(), f1: f_new, held });
                     }
@@ -968,4 +1033,17 @@ impl TimeEvent {
     fn state_values_now<const W: usize>(&self, w: &mut Work<W>) -> Option<Vec<[f64; W]>> {
         self.state.use_values_at_trigger.then(|| self.values(w))
     }
+}
+
+/// The rates at a step's start and end where its stages hold them (`k`: the stage derivatives, stage-major, `ns`
+/// states): an explicit first stage at `c = 0`, a stiffly accurate last stage at `c = 1`; None: not held.
+#[allow(clippy::type_complexity)]
+fn step_end_rates<const W: usize>(tab: &Tableau, k: &[[f64; W]], ns: usize) -> (Option<Vec<[f64; W]>>, Option<Vec<[f64; W]>>) {
+    let last = tab.s - 1;
+    if k.len() < tab.s * ns {
+        return (None, None);
+    }
+    let start = (tab.diag[0] == 0.0 && tab.c[0] == 0.0).then(|| k[..ns].to_vec());
+    let end = (tab.stiffly_accurate && tab.c[last] == 1.0).then(|| k[last * ns..(last + 1) * ns].to_vec());
+    (start, end)
 }

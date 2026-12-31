@@ -16,7 +16,14 @@
 //! `ceil`, `factorial` and comparisons have derivative 0. The tangent states are integrated with the model, so their
 //! values carry the run's tolerance (they are the continuous sensitivities, not the discretisation's).
 //!
-//! Refused: events, algebraic rules, `delay()`, a steady-state start, an initial assignment to a constant or a
+//! `delay(x, d)` (SOLVER_GAPS G-11, forward mode): its tangent is `x'(t - d) - ẋ(t - d) d'`, written without a
+//! delay inside a delay's argument (assignments inlined, every symbol that varies in time delayed, inner delays'
+//! times added: [`shift`]); `ẋ` from the states' rates. Before the run's start the history is constant, so the
+//! second term is switched off there: the tangent model of a model with `delay()` has one more constant, `<prefix>t0`
+//! (default 0), which must be the run's t0.
+//! A delay `d` that varies in time is refused.
+//!
+//! Refused: events, algebraic rules, a steady-state start, an initial assignment to a constant or a
 //! discrete variable, and a symbol that is not a constant, discrete variable, state, assignment or `time` (for
 //! example a reaction id).
 
@@ -71,11 +78,43 @@ pub fn tangent_model(model: &Model, prefix: &str) -> Result<Model, CoreError> {
         known.insert(a.target.clone(), Some(Expr::Sym(format!("{prefix}{}", a.target))));
     }
     known.insert("time".into(), None);
-    let d = |e: &Expr| derivative(e, &known);
+    // delay(): the states' rates (assignments inlined), for the time derivative of a delayed expression
+    let assigns: HashMap<&str, &Expr> = model.assignments.iter().map(|a| (a.target.as_str(), &a.math)).collect();
+    let mut state_rate: HashMap<&str, Vec<Expr>> = HashMap::new();
+    for r in &model.reactions {
+        for (sp, c) in &r.stoichiometry {
+            if *c != 0.0 {
+                state_rate.entry(sp.as_str()).or_default().push(Expr::Op(Op::Mul, vec![Expr::Num(*c), r.rate.clone()]));
+            }
+        }
+    }
+    for rr in &model.rate_rules {
+        state_rate.entry(rr.target.as_str()).or_default().push(rr.math.clone());
+    }
+    let mut time_known: HashMap<String, Option<Expr>> = HashMap::new();
+    for c in model.constants.iter().chain(&model.discrete) {
+        time_known.insert(c.id.clone(), None);
+    }
+    for st in &model.states {
+        let r = state_rate.remove(st.id.as_str()).map(|v| Expr::Op(Op::Add, v)).unwrap_or(Expr::Num(0.0));
+        time_known.insert(st.id.clone(), Some(inline(&r, &assigns, 0)?));
+    }
+    time_known.insert("time".into(), Some(Expr::Num(1.0)));
+    let mut constant: std::collections::HashSet<String> =
+        model.constants.iter().chain(&model.discrete).map(|c| c.id.clone()).collect();
+    constant.extend(model.constants.iter().map(|c| vname(&c.id)));
+    let t0name = format!("{prefix}t0");
+    constant.insert(t0name.clone());
+    let cx = Ctx { param: known, time: time_known, assigns, constant, t0: t0name.clone() };
+    let d = |e: &Expr| derivative(e, &cx, false);
     let num = |e: Option<Expr>| e.unwrap_or(Expr::Num(0.0));
 
     let mut out = model.clone();
     out.constants.extend(model.constants.iter().map(|c| Valued { id: vname(&c.id), value: Some(0.0) }));
+    // the run's start time, for the delays' tangents only (a model without delay() keeps its constants)
+    if has_delay(model) {
+        out.constants.push(Valued { id: t0name, value: Some(0.0) });
+    }
     for ia in &model.initial_assignments {
         if !model.states.iter().any(|s| s.id == ia.target) {
             return Err(CoreError::unsupported(
@@ -125,10 +164,66 @@ pub fn tangent_model(model: &Model, prefix: &str) -> Result<Model, CoreError> {
     Ok(out)
 }
 
-/// The derivative of `e` along the tangents `known` (symbol → its tangent, None: zero); None: zero.
-fn derivative(e: &Expr, known: &HashMap<String, Option<Expr>>) -> Result<Option<Expr>, CoreError> {
+/// What [`derivative`] needs: the tangents of the symbols along the direction (`param`) and along time (`time`:
+/// the states' rates, time 1), the assignments (inlined into delayed expressions), the symbols constant in time, and
+/// the name of the run's start time.
+struct Ctx<'a> {
+    param: HashMap<String, Option<Expr>>,
+    time: HashMap<String, Option<Expr>>,
+    assigns: HashMap<&'a str, &'a Expr>,
+    constant: std::collections::HashSet<String>,
+    t0: String,
+}
+
+/// Whether any expression of `model` holds `delay()`.
+fn has_delay(model: &Model) -> bool {
+    fn any(e: &Expr) -> bool {
+        match e {
+            Expr::Op(Op::Delay, _) => true,
+            Expr::Op(_, a) => a.iter().any(any),
+            _ => false,
+        }
+    }
+    model.assignments.iter().map(|a| &a.math).chain(model.reactions.iter().map(|r| &r.rate))
+        .chain(model.rate_rules.iter().map(|r| &r.math)).chain(model.observables.iter().map(|o| &o.math))
+        .chain(model.initial_assignments.iter().map(|a| &a.math)).any(any)
+}
+
+/// `e` with every assignment replaced by its expression.
+fn inline(e: &Expr, assigns: &HashMap<&str, &Expr>, depth: usize) -> Result<Expr, CoreError> {
+    if depth > 10_000 {
+        return Err(CoreError::Invalid("assignments refer to each other in a cycle".into()));
+    }
+    Ok(match e {
+        Expr::Sym(s) => match assigns.get(s.as_str()) {
+            Some(a) => inline(a, assigns, depth + 1)?,
+            None => e.clone(),
+        },
+        Expr::Num(_) => e.clone(),
+        Expr::Op(o, a) => Expr::Op(*o, a.iter().map(|x| inline(x, assigns, depth)).collect::<Result<_, _>>()?),
+    })
+}
+
+/// `e` at `t - d` (assignments inlined before): a symbol that varies in time `delay(s, d)`, `time` `time - d`, an
+/// inner `delay(z, d')` `delay(z, d'(t - d) + d)` (no delay inside a delay's argument, which the core evaluates at
+/// the current registers).
+fn shift(e: &Expr, d: &Expr, cx: &Ctx) -> Expr {
+    match e {
+        Expr::Num(_) => e.clone(),
+        Expr::Sym(s) if s == "time" => Expr::Op(Op::Sub, vec![e.clone(), d.clone()]),
+        Expr::Sym(s) if cx.constant.contains(s) => e.clone(),
+        Expr::Sym(_) => Expr::Op(Op::Delay, vec![e.clone(), d.clone()]),
+        Expr::Op(Op::Delay, a) => Expr::Op(Op::Delay, vec![a[0].clone(), Expr::Op(Op::Add, vec![shift(&a[1], d, cx), d.clone()])]),
+        Expr::Op(o, a) => Expr::Op(*o, a.iter().map(|x| shift(x, d, cx)).collect()),
+    }
+}
+
+/// The derivative of `e` along the direction (`timed` false: the tangents `cx.param`) or along time (`timed`;
+/// `cx.time`), symbol → its tangent (None: zero); None: zero.
+fn derivative(e: &Expr, cx: &Ctx, timed: bool) -> Result<Option<Expr>, CoreError> {
     use Expr::{Num, Sym};
-    let go = |x: &Expr| derivative(x, known);
+    let known = if timed { &cx.time } else { &cx.param };
+    let go = |x: &Expr| derivative(x, cx, timed);
     let op = |o: Op, a: Vec<Expr>| Expr::Op(o, a);
     let mul = |a: Expr, b: Expr| Expr::Op(Op::Mul, vec![a, b]);
     Ok(match e {
@@ -143,7 +238,7 @@ fn derivative(e: &Expr, known: &HashMap<String, Option<Expr>>) -> Result<Option<
                 Op::Floor | Op::Ceil | Op::Factorial | Op::Lt | Op::Leq | Op::Gt | Op::Geq | Op::Eq | Op::Neq | Op::And | Op::Or | Op::Xor | Op::Not => {
                     return Ok(None)
                 }
-                Op::Delay => return Err(CoreError::unsupported("the tangent model with delay()", "tangent")),
+                Op::Delay => return delay_derivative(&a[0], &a[1], cx, timed),
                 Op::Piecewise => vec![],
                 _ => a.iter().map(go).collect::<Result<_, _>>()?,
             };
@@ -258,5 +353,37 @@ fn derivative(e: &Expr, known: &HashMap<String, Option<Expr>>) -> Result<Option<
                 _ => unreachable!("handled above"),
             }
         }
+    })
+}
+
+/// The derivative of `delay(x, d) = x(t - d)`. Along the direction: `x'(t - d) - ẋ(t - d) d'`, the second term only
+/// where `t - d` is after the run's start (`<prefix>t0`; before it the history is the start, constant in time).
+/// Along time (inside another delay's time derivative): `ẋ(t - d)` for a `d` constant in time.
+fn delay_derivative(x: &Expr, d: &Expr, cx: &Ctx, timed: bool) -> Result<Option<Expr>, CoreError> {
+    let xi = inline(x, &cx.assigns, 0)?;
+    let xdot = derivative(&xi, cx, true)?;
+    let dt = derivative(d, cx, true)?;
+    if timed {
+        if dt.is_some() {
+            return Err(CoreError::unsupported("the tangent model with a delay that varies in time inside a delayed rate", "tangent"));
+        }
+        return Ok(xdot.map(|v| shift(&v, d, cx)));
+    }
+    if dt.is_some() {
+        return Err(CoreError::unsupported("the tangent model with a delay that varies in time", "tangent"));
+    }
+    let mut terms = vec![];
+    if let Some(dx) = derivative(&xi, cx, false)? {
+        terms.push(shift(&dx, d, cx));
+    }
+    if let (Some(dd), Some(xdot)) = (derivative(d, cx, false)?, xdot) {
+        let after = Expr::Op(Op::Gt, vec![Expr::Op(Op::Sub, vec![Expr::Sym("time".into()), d.clone()]), Expr::Sym(cx.t0.clone())]);
+        let past = Expr::Op(Op::Piecewise, vec![shift(&xdot, d, cx), after, Expr::Num(0.0)]);
+        terms.push(Expr::Op(Op::Neg, vec![Expr::Op(Op::Mul, vec![past, dd])]));
+    }
+    Ok(match terms.len() {
+        0 => None,
+        1 => terms.pop(),
+        _ => Some(Expr::Op(Op::Add, terms)),
     })
 }

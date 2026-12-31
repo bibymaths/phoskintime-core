@@ -109,6 +109,14 @@ pub struct SimOptions {
     /// monotone and no two switches of it are missed (guaranteed with respect to the interpolant, up to rounding).
     /// Other triggers keep the four samples. More samples change the bits of a run with such triggers.
     pub event_isolation: bool,
+    /// Error control of `delay()`'s history (opt-in; default false). A step's cubic Hermite interpolant, which a
+    /// delay reads later, is checked against a half step taken from the step's start: the step is accepted only
+    /// if, besides its own error test, `|y(t + h/2) - cubic(1/2)| <= atol + rtol max(|y0|, |y1|)` in every state;
+    /// else it is shrunk by the cubic's order. Without it the history error is not measured: with steps capped at
+    /// the delay, a method that integrates the interpolated past exactly sees no error, and a run's error can stay
+    /// far above `rtol` whatever `rtol` is (an invented `dX/dt = -k X(t - tau)` off by 1e-6 at `t = 5.7 tau`). One
+    /// more half step per accepted step; Runge-Kutta methods, models with `delay()`. Changes the bits of such runs.
+    pub delay_history_control: bool,
 }
 
 /// The precision of the block factors `I - g J_bb` of the Newton iterations of the implicit Runge-Kutta methods
@@ -257,6 +265,7 @@ impl Default for SimOptions {
             reuse: FactorReuse::default(),
             factor_precision: FactorPrecision::Double,
             event_isolation: false,
+            delay_history_control: false,
         }
     }
 }
