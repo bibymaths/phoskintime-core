@@ -1,18 +1,26 @@
 # Licences
 
 phoskintime-core is BSD-3-Clause. Its Rust dependencies (normal and build, all features; generated from
-`cargo metadata`, checked by `cargo deny check licenses` with `deny.toml`) are all permissive:
+`cargo metadata`, checked by `cargo deny check licenses` with `deny.toml`) are all permissive (`libloading`, ISC, with a scoped exception in `deny.toml`; it comes with wgpu, used by the
+opt-in `pkt-gpu` crate only):
 
 | crate | version | licence |
 |---|---|---|
 | adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 |
 | allocator-api2 | 0.2.22 | MIT OR Apache-2.0 |
+| android_system_properties | 0.1.7 | MIT OR Apache-2.0 |
 | anyhow | 1.0.105 | MIT OR Apache-2.0 |
+| approx | 0.5.1 | Apache-2.0 |
 | arbitrary | 1.5.0 | MIT OR Apache-2.0 |
+| arrayvec | 0.7.9 | MIT OR Apache-2.0 |
+| ash | 0.38.0+1.3.281 | MIT OR Apache-2.0 |
 | autocfg | 1.5.2 | Apache-2.0 OR MIT |
 | basin | 4.2.0 | MIT OR Apache-2.0 |
+| bit-set | 0.11.1 | Apache-2.0 OR MIT |
+| bit-vec | 0.10.2 | Apache-2.0 OR MIT |
 | bitflags | 1.3.2 | MIT/Apache-2.0 |
 | bitflags | 2.13.2 | MIT OR Apache-2.0 |
+| block2 | 0.6.2 | MIT |
 | bumpalo | 3.20.4 | MIT OR Apache-2.0 |
 | bytemuck | 1.25.2 | Zlib OR Apache-2.0 OR MIT |
 | bytemuck_derive | 1.12.1 | Zlib OR Apache-2.0 OR MIT |
@@ -20,6 +28,9 @@ phoskintime-core is BSD-3-Clause. Its Rust dependencies (normal and build, all f
 | cast | 0.3.0 | MIT OR Apache-2.0 |
 | cc | 1.16.0 | MIT OR Apache-2.0 |
 | cfg-if | 1.0.5 | MIT OR Apache-2.0 |
+| cfg_aliases | 0.2.2 | MIT |
+| codespan-reporting | 0.13.1 | Apache-2.0 |
+| concurrent-queue | 2.5.0 | Apache-2.0 OR MIT |
 | cranelift-assembler-x64 | 0.139.1 | Apache-2.0 WITH LLVM-exception |
 | cranelift-assembler-x64-meta | 0.139.1 | Apache-2.0 WITH LLVM-exception |
 | cranelift-bforest | 0.139.1 | Apache-2.0 WITH LLVM-exception |
@@ -36,8 +47,12 @@ phoskintime-core is BSD-3-Clause. Its Rust dependencies (normal and build, all f
 | cranelift-native | 0.139.1 | Apache-2.0 WITH LLVM-exception |
 | cranelift-srcgen | 0.139.1 | Apache-2.0 WITH LLVM-exception |
 | crc32fast | 1.5.6 | MIT OR Apache-2.0 |
+| crossbeam-utils | 0.8.23 | MIT OR Apache-2.0 |
 | crunchy | 0.2.4 | MIT |
 | defer | 0.2.1 | MIT/Apache-2.0 |
+| dispatch2 | 0.3.1 | Zlib OR Apache-2.0 OR MIT |
+| dlib | 0.5.3 | MIT |
+| document-features | 0.2.12 | MIT OR Apache-2.0 |
 | dyn-stack | 0.13.2 | MIT |
 | dyn-stack-macros | 0.1.3 | MIT |
 | enum-as-inner | 0.6.1 | MIT/Apache-2.0 |
@@ -64,6 +79,29 @@ phoskintime-core is BSD-3-Clause. Its Rust dependencies (normal and build, all f
 | gemm-f64 | 0.19.0 | MIT |
 | generativity | 1.2.1 | MIT OR Apache-2.0 |
 | gimli | 0.33.0 | MIT OR Apache-2.0 |
+| gl_generator | 0.14.0 | Apache-2.0 |
+| glam | 0.14.0 | MIT OR Apache-2.0 |
+| glam | 0.15.2 | MIT OR Apache-2.0 |
+| glam | 0.16.0 | MIT OR Apache-2.0 |
+| glam | 0.17.3 | MIT OR Apache-2.0 |
+| glam | 0.18.0 | MIT OR Apache-2.0 |
+| glam | 0.19.0 | MIT OR Apache-2.0 |
+| glam | 0.20.5 | MIT OR Apache-2.0 |
+| glam | 0.21.3 | MIT OR Apache-2.0 |
+| glam | 0.22.0 | MIT OR Apache-2.0 |
+| glam | 0.23.0 | MIT OR Apache-2.0 |
+| glam | 0.24.2 | MIT OR Apache-2.0 |
+| glam | 0.25.0 | MIT OR Apache-2.0 |
+| glam | 0.27.0 | MIT OR Apache-2.0 |
+| glam | 0.28.0 | MIT OR Apache-2.0 |
+| glam | 0.29.3 | MIT OR Apache-2.0 |
+| glam | 0.30.10 | MIT OR Apache-2.0 |
+| glam | 0.31.1 | MIT OR Apache-2.0 |
+| glam | 0.32.1 | MIT OR Apache-2.0 |
+| glam | 0.33.12 | MIT OR Apache-2.0 |
+| glow | 0.18.0 | MIT OR Apache-2.0 OR Zlib |
+| glutin_wgl_sys | 0.6.1 | Apache-2.0 |
+| gpu-allocator | 0.28.0 | MIT OR Apache-2.0 |
 | half | 2.7.1 | MIT OR Apache-2.0 |
 | hashbrown | 0.16.1 | MIT OR Apache-2.0 |
 | hashbrown | 0.17.2 | MIT OR Apache-2.0 |
@@ -72,16 +110,35 @@ phoskintime-core is BSD-3-Clause. Its Rust dependencies (normal and build, all f
 | indexmap | 2.15.0 | Apache-2.0 OR MIT |
 | interpol | 0.2.1 | MIT |
 | itoa | 1.0.19 | MIT OR Apache-2.0 |
+| jni-sys | 0.3.1 | MIT OR Apache-2.0 |
+| jni-sys | 0.4.1 | MIT OR Apache-2.0 |
+| jni-sys-macros | 0.4.1 | MIT OR Apache-2.0 |
 | js-sys | 0.3.107 | MIT OR Apache-2.0 |
+| khronos-egl | 6.0.0 | MIT/Apache-2.0 |
+| khronos_api | 3.1.0 | Apache-2.0 |
 | libc | 0.2.192 | MIT OR Apache-2.0 |
+| libloading | 0.8.9 | ISC |
 | libm | 0.2.16 | MIT |
+| litrs | 1.1.0 | MIT OR Apache-2.0 |
+| lock_api | 0.4.14 | MIT OR Apache-2.0 |
 | log | 0.4.35 | MIT OR Apache-2.0 |
 | mach2 | 0.4.3 | BSD-2-Clause OR MIT OR Apache-2.0 |
 | mach2 | 0.6.0 | BSD-2-Clause OR MIT OR Apache-2.0 |
+| macro_rules_attribute | 0.2.3 | Apache-2.0 OR MIT OR Zlib |
+| macro_rules_attribute-proc_macro | 0.2.3 | Apache-2.0 OR MIT OR Zlib |
+| matrixmultiply | 0.3.11 | MIT/Apache-2.0 |
 | memchr | 2.8.4 | Unlicense OR MIT |
 | memmap2 | 0.9.12 | MIT OR Apache-2.0 |
 | minicov | 0.3.8 | Apache-2.0/MIT |
 | miniz_oxide | 0.9.1 | MIT OR Zlib OR Apache-2.0 |
+| naga | 31.0.1 | MIT OR Apache-2.0 |
+| naga-types | 31.0.1 | MIT OR Apache-2.0 |
+| nalgebra | 0.32.6 | BSD-3-Clause |
+| nalgebra | 0.33.3 | Apache-2.0 |
+| nalgebra | 0.34.2 | Apache-2.0 |
+| nalgebra | 0.35.0 | Apache-2.0 |
+| nalgebra-macros | 0.2.2 | Apache-2.0 |
+| nalgebra-macros | 0.3.0 | Apache-2.0 |
 | nano-gemm | 0.2.2 | MIT |
 | nano-gemm-c32 | 0.2.1 | MIT |
 | nano-gemm-c64 | 0.2.1 | MIT |
@@ -89,17 +146,42 @@ phoskintime-core is BSD-3-Clause. Its Rust dependencies (normal and build, all f
 | nano-gemm-core | 0.2.1 | MIT |
 | nano-gemm-f32 | 0.2.1 | MIT |
 | nano-gemm-f64 | 0.2.1 | MIT |
+| ndarray | 0.15.6 | MIT OR Apache-2.0 |
+| ndarray | 0.16.1 | MIT OR Apache-2.0 |
+| ndarray | 0.17.2 | MIT OR Apache-2.0 |
+| ndk-sys | 0.6.0+11769913 | MIT OR Apache-2.0 |
 | nu-ansi-term | 0.50.3 | MIT |
+| num-bigint | 0.4.8 | MIT OR Apache-2.0 |
 | num-complex | 0.4.6 | MIT OR Apache-2.0 |
+| num-integer | 0.1.47 | MIT OR Apache-2.0 |
+| num-rational | 0.4.2 | MIT OR Apache-2.0 |
 | num-traits | 0.2.19 | MIT OR Apache-2.0 |
 | num_cpus | 1.17.0 | MIT OR Apache-2.0 |
+| objc2 | 0.6.5 | MIT |
+| objc2-core-foundation | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
+| objc2-core-graphics | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
+| objc2-encode | 4.1.0 | MIT |
+| objc2-foundation | 0.3.2 | MIT |
+| objc2-io-surface | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
+| objc2-metal | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
+| objc2-quartz-core | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | once_cell | 1.21.4 | MIT OR Apache-2.0 |
 | oorandom | 11.1.5 | MIT |
+| ordered-float | 5.5.1 | MIT |
+| parking_lot | 0.12.5 | MIT OR Apache-2.0 |
+| parking_lot_core | 0.9.12 | MIT OR Apache-2.0 |
 | paste | 1.0.15 | MIT OR Apache-2.0 |
+| pastey | 0.2.4 | MIT OR Apache-2.0 |
 | pin-project-lite | 0.2.19 | Apache-2.0 OR MIT |
+| pkg-config | 0.3.34 | MIT OR Apache-2.0 |
+| pollster | 0.4.0 | Apache-2.0/MIT |
+| portable-atomic | 1.15.0 | Apache-2.0 OR MIT |
+| portable-atomic-util | 0.2.8 | Apache-2.0 OR MIT |
 | ppv-lite86 | 0.2.21 | MIT OR Apache-2.0 |
+| presser | 0.3.1 | MIT OR Apache-2.0 |
 | private-gemm-x86 | 0.1.22 | MIT |
 | proc-macro2 | 1.0.107 | MIT OR Apache-2.0 |
+| profiling | 1.0.18 | MIT OR Apache-2.0 |
 | pulp | 0.22.3 | MIT |
 | pulp-wasm-simd-flag | 0.1.1 | MIT |
 | qd | 0.8.0 | MIT |
@@ -108,36 +190,55 @@ phoskintime-core is BSD-3-Clause. Its Rust dependencies (normal and build, all f
 | rand_chacha | 0.10.1 | MIT OR Apache-2.0 |
 | rand_core | 0.10.1 | MIT OR Apache-2.0 |
 | rand_distr | 0.6.0 | MIT OR Apache-2.0 |
+| range-alloc | 0.1.5 | MIT OR Apache-2.0 |
 | raw-cpuid | 11.6.0 | MIT |
+| raw-window-handle | 0.6.2 | MIT OR Apache-2.0 OR Zlib |
+| raw-window-metal | 1.1.0 | MIT OR Apache-2.0 |
+| rawpointer | 0.2.1 | MIT/Apache-2.0 |
 | reborrow | 0.5.5 | MIT |
+| redox_syscall | 0.5.18 | MIT |
 | regalloc2 | 0.15.4 | Apache-2.0 WITH LLVM-exception |
-| roxmltree | 0.21.3 | MIT OR Apache-2.0 |
 | region | 3.0.2 | MIT |
+| renderdoc-sys | 1.1.0 | MIT OR Apache-2.0 |
+| roxmltree | 0.21.3 | MIT OR Apache-2.0 |
+| rustc-hash | 1.1.0 | Apache-2.0/MIT |
 | rustc-hash | 2.1.5 | Apache-2.0 OR MIT |
 | rustversion | 1.0.23 | MIT OR Apache-2.0 |
+| safe_arch | 0.7.4 | Zlib OR Apache-2.0 OR MIT |
 | same-file | 1.0.6 | Unlicense/MIT |
+| scopeguard | 1.2.0 | MIT OR Apache-2.0 |
 | seq-macro | 0.3.6 | MIT OR Apache-2.0 |
 | serde | 1.0.230 | MIT OR Apache-2.0 |
 | serde_core | 1.0.230 | MIT OR Apache-2.0 |
 | serde_derive | 1.0.230 | MIT OR Apache-2.0 |
 | serde_json | 1.0.157 | MIT OR Apache-2.0 |
 | shlex | 2.0.1 | MIT OR Apache-2.0 |
+| simba | 0.8.1 | Apache-2.0 |
+| simba | 0.9.1 | Apache-2.0 |
+| simba | 0.10.2 | Apache-2.0 |
 | simd-adler32 | 0.3.10 | MIT |
 | slab | 0.4.12 | MIT |
+| slotmap | 1.1.1 | Zlib |
 | smallvec | 1.16.7 | MIT OR Apache-2.0 |
+| spirv | 0.4.0+sdk-1.4.341.0 | Apache-2.0 |
 | stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 |
+| static_assertions | 1.1.0 | MIT OR Apache-2.0 |
 | syn | 1.0.109 | MIT OR Apache-2.0 |
 | syn | 2.0.119 | MIT OR Apache-2.0 |
 | syn | 3.0.10 | MIT OR Apache-2.0 |
 | sysctl | 0.6.0 | MIT |
 | target-lexicon | 0.13.6 | Apache-2.0 WITH LLVM-exception |
 | thiserror | 1.0.69 | MIT OR Apache-2.0 |
+| thiserror | 2.0.28 | MIT OR Apache-2.0 |
 | thiserror-impl | 1.0.69 | MIT OR Apache-2.0 |
+| thiserror-impl | 2.0.28 | MIT OR Apache-2.0 |
 | tinyvec | 1.13.3 | Zlib OR Apache-2.0 OR MIT |
 | tokio | 1.55.0 | MIT |
 | typed-path | 0.12.4 | MIT OR Apache-2.0 |
+| typenum | 1.20.1 | MIT OR Apache-2.0 |
 | unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 |
 | unicode-normalization | 0.1.26 | (MIT OR Apache-2.0) AND Unicode-3.0 |
+| unicode-width | 0.2.3 | MIT OR Apache-2.0 |
 | version_check | 0.9.5 | MIT/Apache-2.0 |
 | walkdir | 2.5.1 | Unlicense/MIT |
 | wasm-bindgen | 0.2.130 | MIT OR Apache-2.0 |
@@ -150,12 +251,36 @@ phoskintime-core is BSD-3-Clause. Its Rust dependencies (normal and build, all f
 | wasm-bindgen-test-shared | 0.2.130 | MIT OR Apache-2.0 |
 | wasmtime-internal-core | 52.0.1 | Apache-2.0 WITH LLVM-exception |
 | wasmtime-internal-jit-icache-coherence | 52.0.1 | Apache-2.0 WITH LLVM-exception |
+| wayland-sys | 0.31.11 | MIT |
+| web-sys | 0.3.107 | MIT OR Apache-2.0 |
 | web-time | 1.1.0 | MIT OR Apache-2.0 |
+| wgpu | 31.0.1 | MIT OR Apache-2.0 |
+| wgpu-core | 31.0.1 | MIT OR Apache-2.0 |
+| wgpu-core-deps-apple | 31.0.1 | MIT OR Apache-2.0 |
+| wgpu-core-deps-emscripten | 31.0.1 | MIT OR Apache-2.0 |
+| wgpu-core-deps-linux-android-bsd | 31.0.1 | MIT OR Apache-2.0 |
+| wgpu-core-deps-windows | 31.0.1 | MIT OR Apache-2.0 |
+| wgpu-hal | 31.0.1 | MIT OR Apache-2.0 |
+| wgpu-naga-bridge | 31.0.1 | MIT OR Apache-2.0 |
+| wgpu-sync | 31.0.1 | MIT OR Apache-2.0 |
+| wgpu-types | 31.0.1 | MIT OR Apache-2.0 |
+| wide | 0.7.33 | Zlib OR Apache-2.0 OR MIT |
+| wide | 1.8.0 | Zlib OR Apache-2.0 OR MIT |
 | winapi-util | 0.1.11 | Unlicense OR MIT |
+| windows | 0.62.2 | MIT OR Apache-2.0 |
+| windows-collections | 0.3.2 | MIT OR Apache-2.0 |
+| windows-core | 0.62.2 | MIT OR Apache-2.0 |
+| windows-future | 0.3.2 | MIT OR Apache-2.0 |
+| windows-implement | 0.60.2 | MIT OR Apache-2.0 |
+| windows-interface | 0.59.3 | MIT OR Apache-2.0 |
 | windows-link | 0.2.1 | MIT OR Apache-2.0 |
+| windows-numerics | 0.3.1 | MIT OR Apache-2.0 |
+| windows-result | 0.4.1 | MIT OR Apache-2.0 |
+| windows-strings | 0.5.1 | MIT OR Apache-2.0 |
 | windows-sys | 0.52.0 | MIT OR Apache-2.0 |
 | windows-sys | 0.61.2 | MIT OR Apache-2.0 |
 | windows-targets | 0.52.6 | MIT OR Apache-2.0 |
+| windows-threading | 0.2.1 | MIT OR Apache-2.0 |
 | windows_aarch64_gnullvm | 0.52.6 | MIT OR Apache-2.0 |
 | windows_aarch64_msvc | 0.52.6 | MIT OR Apache-2.0 |
 | windows_i686_gnu | 0.52.6 | MIT OR Apache-2.0 |
@@ -164,6 +289,7 @@ phoskintime-core is BSD-3-Clause. Its Rust dependencies (normal and build, all f
 | windows_x86_64_gnu | 0.52.6 | MIT OR Apache-2.0 |
 | windows_x86_64_gnullvm | 0.52.6 | MIT OR Apache-2.0 |
 | windows_x86_64_msvc | 0.52.6 | MIT OR Apache-2.0 |
+| xml-rs | 0.8.29 | MIT |
 | zerocopy | 0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT |
 | zerocopy-derive | 0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT |
 | zip | 7.4.0 | MIT |

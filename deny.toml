@@ -18,3 +18,6 @@ allow = [
     "Apache-2.0 WITH LLVM-exception",
 ]
 confidence-threshold = 0.93
+# libloading (wgpu's backends load the system's Vulkan/GL/EGL at run time; pkt-gpu only): ISC, permissive, equivalent
+# to MIT for this purpose and compatible with BSD-3-Clause; allowed for that crate alone
+exceptions = [{ name = "libloading", allow = ["ISC"] }]

@@ -17,6 +17,7 @@ members = [
     "crates/pkt-report",
     "crates/pkt-app",
     "crates/pkt-capi",
+    "crates/pkt-gpu",
 ]
 
 [workspace.package]

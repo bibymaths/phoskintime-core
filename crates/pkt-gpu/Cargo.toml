@@ -1,0 +1,18 @@
+[package]
+name = "pkt-gpu"
+description = "phoskintime-core: ensemble simulation on a GPU (wgpu compute, single precision), opt-in"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+pkt-model = { path = "../pkt-model" }
+pkt-sim = { path = "../pkt-sim" }
+wgpu = { version = "31", default-features = false, features = ["std", "wgsl", "vulkan", "gles", "metal", "dx12"] }
+pollster = "0.4"
+bytemuck = "1"
+
+[dev-dependencies]
+naga = { version = "31", features = ["wgsl-in"] }
