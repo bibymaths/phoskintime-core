@@ -41,7 +41,7 @@ then the rest. Effort: S = within an existing module, M = a new module on existi
 | G-14 | Checkpointing is all / every K / bisection; no optimal online or multistage schedule | adjoint memory | S-M | methods only | implemented (opt-in, f035d67): `Checkpoint::Binomial(c)` (revolve's split, optimal against the DP to L 80, C 6); same gradient bits as bisection; not measured |
 | G-15 | No positivity- or conservation-preserving integration | robustness | M | methods only | implemented (opt-in, 79e3a50): `Compiled::simulate_patankar` with `PatankarForm::Positive` / `Conservative` (MPRK22: mass to 7e-15 on Robertson); unit tests only, not measured |
 | G-16 | No within-method parallel extrapolation for a single stiff solve | W6 (single runs) | M | MIT (unchecked) | not measured |
-| G-17 | Steady states: one per start; no all-solutions method for polynomial systems | multistability | L | MIT (unchecked) | not measured |
+| G-17 | Steady states: one per start; no all-solutions method for polynomial systems | multistability | L | MIT (unchecked) | implemented (opt-in): `pkt_bif::homotopy::all_steady_states` (polynomial rates, conservation laws as totals, total-degree homotopy with γ, stability on the conservation class); reaches the Bezout bound on invented models, counts diverged and failed paths; rational (Hill) laws refused; not measured |
 | G-18 | No GPU ensemble path, no mixed precision | scale | L | see entry | not measured |
 
 ## 2. Entries

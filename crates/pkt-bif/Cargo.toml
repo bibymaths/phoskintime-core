@@ -16,6 +16,7 @@ pkt-linalg = { version = "0.1.0", path = "../pkt-linalg" }
 pkt-kernels = { version = "0.1.0", path = "../pkt-kernels" }
 pkt-sim = { version = "0.1.0", path = "../pkt-sim" }
 pkt-sbml = { version = "0.1.0", path = "../pkt-sbml" }
+libm = "0.2"
 faer = { version = "0.24", default-features = false, features = ["std", "linalg"] }
 # Upstream also enables `preserve_order`; dropped here because Cargo unifies features across the workspace and it would
 # change the key order of every other crate's serde_json maps. The bifurcata/1 output therefore has its object keys

@@ -11,7 +11,8 @@
 //!
 //! **pkt-bif's own modules** (BSD-3-Clause): [`core_model`] (models compiled by the core as bifurcata problems:
 //! exact nested-tangent derivatives, conservation reduction with totals as parameters, parameters by SBML id),
-//! [`events`] (equilibria per event regime, trigger crossings located and fired), [`hybrid`] (cycles through events
+//! [`events`] (equilibria per event regime, trigger crossings located and fired), [`homotopy`] (all steady states of a
+//! polynomial model by total-degree homotopy continuation, SOLVER_GAPS G-17), [`hybrid`] (cycles through events
 //! as multi-segment collocation problems, Floquet multipliers with saltation matrices).
 //!
 //! **Changes to the vendored code** (each marked `pkt-bif:`): no process-wide
@@ -66,6 +67,7 @@ pub mod derivatives;
 pub mod diagram;
 pub mod equilibrium;
 pub mod events;
+pub mod homotopy;
 pub mod hybrid;
 pub mod linalg;
 pub mod matrix;
