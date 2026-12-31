@@ -107,3 +107,29 @@ fn discrete_adjoint_across_timed_changes_matches_fd() {
     // refused with the continuous adjoints
     assert!(c.gradient_changes::<2>(Some(&p), &changes(&c), &times(), &sel(&c), &o, Adjoint::Interpolated, &loss::<2>).is_err());
 }
+
+/// The binomial schedule (G-14) gives the gradient of bisection bit for bit (every recomputed step is the same
+/// function of its start: an implicit step recomputed with fresh factors is not the forward run's stored one, so
+/// against every-step storage the bits agree only for an explicit method), holds at most its states and recomputes
+/// fewer steps than bisection when it may hold as many.
+#[test]
+fn binomial_checkpoints_keep_the_bits() {
+    let c = chain();
+    let p: Vec<[f64; 2]> = K.iter().map(|&(_, v)| [v, v * 1.1]).collect();
+    let bits = |g: &pkt_sim::adjoint::Gradient<2>| g.grad.iter().flatten().map(|v| v.to_bits()).collect::<Vec<_>>();
+    for m in [Method::Tsit5, Method::KenCarp5] {
+        let o = SimOptions { method: m, controller: Controller::constant(0.05), newton_tol: 1e-4, newton_max: 50, ..Default::default() };
+        let run = |cp| c.gradient_changes::<2>(Some(&p), &changes(&c), &times(), &sel(&c), &o, Adjoint::Discrete(cp), &loss::<2>).unwrap();
+        let reference = if m.implicit() { run(Checkpoint::Bisection) } else { run(Checkpoint::All) };
+        let bis = run(Checkpoint::Bisection);
+        for k in [0usize, 1, 3, 10, 40] {
+            let g = run(Checkpoint::Binomial(k));
+            eprintln!("{} binomial {k}: stored {} recomputed {} (bisection {} / {})", m.name(), g.stored_states, g.recomputed_steps, bis.stored_states, bis.recomputed_steps);
+            assert_eq!(bits(&g), bits(&reference), "{} binomial {k}", m.name());
+            assert!(g.stored_states <= k + 1, "binomial {k}: {}", g.stored_states);
+            if k + 1 >= bis.stored_states {
+                assert!(g.recomputed_steps <= bis.recomputed_steps, "binomial {k}");
+            }
+        }
+    }
+}

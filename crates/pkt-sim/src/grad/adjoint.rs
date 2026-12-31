@@ -36,6 +36,11 @@ pub enum Checkpoint {
     Every(usize),
     /// only the start: recursive bisection
     Bisection,
+    /// at most this many states held besides the start, placed by the binomial rule of "Algorithm 799: revolve"
+    /// (ACM TOMS 26, 2000, doi:10.1145/347837.347846): the fewest recomputed steps for that memory (SOLVER_GAPS
+    /// G-14, opt-in). The number of steps is known when the backward sweep starts (the forward run is done), so the
+    /// offline schedule is the optimal one; 0 states recomputes every step from the start.
+    Binomial(usize),
 }
 
 /// How [`Compiled::gradient`] computes the gradient; see the module documentation.
@@ -371,7 +376,7 @@ impl Compiled {
         let stride = match method {
             Adjoint::Discrete(Checkpoint::All) | Adjoint::Interpolated => 1,
             Adjoint::Discrete(Checkpoint::Every(k)) => k.max(1),
-            Adjoint::Discrete(Checkpoint::Bisection) => usize::MAX,
+            Adjoint::Discrete(Checkpoint::Bisection) | Adjoint::Discrete(Checkpoint::Binomial(_)) => usize::MAX,
             Adjoint::Backsolve => usize::MAX,
         };
         // a model with state events runs every lane alone, so does its gradient
@@ -479,6 +484,11 @@ impl Compiled {
                             seg_end = start;
                             start -= kk;
                         }
+                    }
+                    Checkpoint::Binomial(c) => {
+                        let mut held = 0usize;
+                        self.revolve(&mut w, &mut tb, &mut ctx, 0, n, y0.clone(), c, &mut ybar, &mut g, 0, &mut held)?;
+                        g.stored_states = held + 1;
                     }
                     Checkpoint::Bisection => {
                         let mut depth = 0usize;
@@ -934,6 +944,54 @@ impl Compiled {
         self.bisect(w, tb, d, a, m, ya, ybar, g, level + 1, depth)
     }
 
+    /// The binomial schedule on steps [a, b) from the state `ya` at a, with `c` more states allowed (`in_use` held
+    /// now, `peak` the most held at once): the state at a + [`revolve_advance`] is stored, the right part reversed
+    /// with c - 1 more states, then the left with c.
+    #[allow(clippy::too_many_arguments)]
+    fn revolve<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        tb: &mut TBlocks<W>,
+        d: &mut Disc<W>,
+        a: usize,
+        b: usize,
+        ya: Vec<[f64; W]>,
+        c: usize,
+        ybar: &mut [[f64; W]],
+        g: &mut Gradient<W>,
+        in_use: usize,
+        peak: &mut usize,
+    ) -> Result<(), CoreError> {
+        *peak = (*peak).max(in_use);
+        if b <= a {
+            return Ok(());
+        }
+        let len = b - a;
+        if len == 1 {
+            return self.back_step(w, tb, d, a, &ya, ybar, g);
+        }
+        if c == 0 {
+            // no state to spare: each step from a again
+            for k in (a..b).rev() {
+                let mut y = ya.clone();
+                for j in a..k {
+                    y = self.advance(w, d, j, &y)?;
+                    g.recomputed_steps += 1;
+                }
+                self.back_step(w, tb, d, k, &y, ybar, g)?;
+            }
+            return Ok(());
+        }
+        let m = a + revolve_advance(len, c + 1);
+        let mut y = ya.clone();
+        for k in a..m {
+            y = self.advance(w, d, k, &y)?;
+            g.recomputed_steps += 1;
+        }
+        self.revolve(w, tb, d, m, b, y, c - 1, ybar, g, in_use + 1, peak)?;
+        self.revolve(w, tb, d, a, m, ya, c, ybar, g, in_use, peak)
+    }
+
     /// Backward through step k (from y_k): ybar (adjoint of y_{k+1}) becomes the adjoint of y_k; the outputs at
     /// y_k (the step's start) are added.
     #[allow(clippy::too_many_arguments)]
@@ -1039,6 +1097,32 @@ impl<const W: usize> Disc<'_, W> {
     fn segment(&self, t: f64) -> usize {
         self.changes.partition_point(|c| c.0 <= t)
     }
+}
+
+/// How far revolve advances from the start of `steps` steps with `snaps` states (the start's included, at least 2)
+/// before storing the next: revolve's own rule (Algorithm 799, `revolve`'s `capo` update). With r the repetitions for
+/// which β(s, r - 1) < steps <= β(s, r) = C(s + r, s), every split in its range reverses with the fewest
+/// recomputed steps, and the rule takes the one that also keeps the later parts cheapest.
+fn revolve_advance(steps: usize, snaps: usize) -> usize {
+    let (steps_u, s) = (steps as u128, snaps as u128);
+    let (mut reps, mut range) = (0u128, 1u128);
+    while range < steps_u {
+        reps += 1;
+        range = range * (reps + s) / reps;
+    }
+    let bino1 = range * reps / (s + reps);
+    let bino2 = if s > 1 { bino1 * s / (s + reps - 1) } else { 1 };
+    let bino3 = if s == 1 { 0 } else if s > 2 { bino2 * (s - 1) / (s + reps - 2) } else { 1 };
+    let bino4 = bino2 * (reps - 1) / s;
+    let bino5 = if s < 3 { 0 } else if s > 3 { bino3 * (s - 2) / reps } else { 1 };
+    let adv = if steps_u <= bino1 + bino3 {
+        bino4
+    } else if steps_u >= range - bino5 {
+        bino1
+    } else {
+        steps_u - bino2 - bino3
+    };
+    (adv as usize).clamp(1, steps - 1)
 }
 
 /// cubic Hermite on [t0, t0 + h]
@@ -1419,5 +1503,32 @@ impl Compiled {
             }
         }
         Ok(lam)
+    }
+}
+
+#[cfg(test)]
+mod revolve_tests {
+    use super::revolve_advance;
+
+    /// Recomputed steps of the schedule against the optimum of every split (dynamic programming), up to 80 steps and
+    /// 6 states besides the start.
+    #[test]
+    fn revolve_split_is_optimal() {
+        const L: usize = 80;
+        const C: usize = 6;
+        let mut opt = vec![vec![0usize; C + 1]; L + 1];
+        let mut ours = vec![vec![0usize; C + 1]; L + 1];
+        for len in 1..=L {
+            opt[len][0] = len * (len - 1) / 2;
+            ours[len][0] = opt[len][0];
+        }
+        for c in 1..=C {
+            for len in 2..=L {
+                opt[len][c] = (1..len).map(|m| m + opt[len - m][c - 1] + opt[m][c]).min().unwrap();
+                let m = revolve_advance(len, c + 1);
+                ours[len][c] = m + ours[len - m][c - 1] + ours[m][c];
+                assert_eq!(ours[len][c], opt[len][c], "{len} steps, {c} states");
+            }
+        }
     }
 }
