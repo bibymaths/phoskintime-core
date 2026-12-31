@@ -541,18 +541,23 @@ impl Compiled {
                     b.store(r, v);
                     Ok((b.finish().into(), r))
                 };
-                let x_state = match x {
-                    Expr::Sym(s) => state_index.get(s.as_str()).copied(),
-                    _ => None,
-                };
-                let d_simple = match d {
-                    Expr::Num(_) => Some(None),
-                    Expr::Sym(s) => const_ids.iter().position(|c| c == s).map(Some),
-                    _ => None,
-                };
                 let (x, x_reg) = tape_of(x)?;
                 let (d, d_reg) = tape_of(d)?;
-                delays.push(super::delay::DelaySpec { sym: delay_syms[k], x, x_reg, d, d_reg, pure, constant_d, x_state, d_simple });
+                delays.push(super::delay::DelaySpec {
+                    sym: delay_syms[k],
+                    x,
+                    x_reg,
+                    d,
+                    d_reg,
+                    pure,
+                    constant_d,
+                    x_adj: Tape::default(),
+                    x_seed: 0,
+                    t_adj: 0,
+                    d_adj: Tape::default(),
+                    d_seed: 0,
+                    x_plain: false,
+                });
             }
             let order = topo(&order).map_err(|c| CoreError::unsupported("delays that depend on each other", c))?;
             delays = order.into_iter().map(|k| delays[k].clone()).collect();
@@ -1019,6 +1024,40 @@ impl Compiled {
         let seeds: Vec<(u32, u32)> = state_regs.iter().chain(&ia_const_regs).map(|&r| (r, adj_of[&r])).collect();
         b.adjoint(0..n, &seeds, &|r| if const_set.contains(&r) { adj_of.get(&r).copied() } else { None });
         let init_adj = b.finish();
+
+        // the delays' reverse tapes (the adjoint through delay(), G-11): x into time, states, constants and discrete
+        // variables; d into the constants
+        for dl in delays.iter_mut() {
+            let inputs: HashSet<u32> =
+                std::iter::once(0u32).chain(state_regs.iter().copied()).chain(const_regs.iter().copied()).chain(discrete_regs.iter().copied()).collect();
+            let mut defined: HashSet<u32> = HashSet::new();
+            let mut plain = true;
+            for i in dl.x.iter() {
+                for r in [i.a, i.b, i.c] {
+                    if !(defined.contains(&r) || inputs.contains(&r) || regs.literal_value(r).is_some()) {
+                        plain = false;
+                    }
+                }
+                defined.insert(i.d);
+            }
+            dl.x_plain = plain;
+            let t_adj = regs.alloc();
+            let mut b = Builder::new(&mut regs);
+            b.ins = dl.x.to_vec();
+            let n = b.ins.len();
+            let seed = b.regs.alloc();
+            b.adjoint(0..n, &[(dl.x_reg, seed)], &|r| if r == 0 { Some(t_adj) } else if inputs.contains(&r) { adj_of.get(&r).copied() } else { None });
+            dl.x_adj = b.finish().into();
+            dl.x_seed = seed;
+            dl.t_adj = t_adj;
+            let mut b = Builder::new(&mut regs);
+            b.ins = dl.d.to_vec();
+            let n = b.ins.len();
+            let seed = b.regs.alloc();
+            b.adjoint(0..n, &[(dl.d_reg, seed)], &|r| if const_set.contains(&r) { adj_of.get(&r).copied() } else { None });
+            dl.d_adj = b.finish().into();
+            dl.d_seed = seed;
+        }
 
         // the events' reverse tapes: each through the whole assignment chain (constant, time and block assignments)
         // to the inputs time, states, constants and discrete variables, in adjoint registers of their own

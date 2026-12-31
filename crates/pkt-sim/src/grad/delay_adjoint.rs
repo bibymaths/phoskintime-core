@@ -1,16 +1,21 @@
 //! The continuous adjoint of a model with `delay()` (SOLVER_GAPS G-11, [`Adjoint::Interpolated`] only).
 //!
-//! For `y' = f(t, y, z)` with delayed values `z_k(t) = y_{s_k}(t - d_k)` (a state delayed by a number or a constant;
-//! before t0 the history is the start), the adjoint `λ` in forward time obeys
+//! For `y' = f(t, y, z)` with delayed values `z_k(t) = X_k(t - d_k, y(t - d_k), p)` (`delay(X_k, d_k)`: any expression
+//! of time, states, constants and discrete variables, delayed by `d_k = D_k(p)`, a number or an expression of
+//! constants; before t0 the history is the start), the adjoint `λ` in forward time obeys
 //!
-//! `λ'(t) = -J(t)ᵀ λ(t) - Σ_k e_{s_k} z̄_k(t + d_k)` for `t + d_k <= T`, with `z̄_k(t) = (∂f/∂z_k)(t)ᵀ λ(t)`,
+//! `λ'(t) = -J(t)ᵀ λ(t) - Σ_k (∂X_k/∂y)(t)ᵀ z̄_k(t + d_k)` for `t + d_k <= T`, with `z̄_k(t) = (∂f/∂z_k)(t)ᵀ λ(t)`,
 //!
 //! the advanced term read from the adjoint already integrated (the backward steps are capped at the shortest delay,
 //! so `t + d_k` always lies in a finished step; `λ` is kept as a cubic Hermite per backward step). The gradient
-//! gets, besides `∫ f_pᵀ λ`, `∫ z̄_k(t) (-y'_{s_k}(t - d_k)) dt` over `t - d_k > t0` for a delay that is a constant,
-//! and the start states `∫_{t0}^{t0 + d_k} z̄_k dt` (the history before t0 is the start). The forward solution and
-//! its delayed values come from the cubic Hermite interpolant of the stored steps, as the forward run's history.
-//! Refused: other forms of `delay()`, events, outputs that read a delayed value, steady-state starts.
+//! gets, besides `∫ f_pᵀ λ`, `∫ z̄_k(t) (∂X_k/∂p)(t - d_k) dt`, the delay's share `-∫ z̄_k(t) Ẋ_k(t - d_k) dt ∂D_k/∂p`
+//! (`Ẋ = ∂X/∂t + (∂X/∂y) y'`, only `∂X/∂t` before t0, where the history does not move), and the start states
+//! `∫_{t0}^{t0 + d_k} (∂X_k/∂y)ᵀ z̄_k dt` (the history before t0 is the start). An output that reads `z_k` at `t_i`
+//! with adjoint seed `a` adds the same terms at the single time `t_i - d_k`: a jump `(∂X_k/∂y)ᵀ a` of `λ` there
+//! (or into the start), `(∂X_k/∂p)ᵀ a` and `-a Ẋ_k ∂D_k/∂p`. `∂X/∂·` and `∂D/∂p` come from each delay's reverse
+//! tapes. The forward solution and its delayed values come from the cubic Hermite interpolant of the stored steps,
+//! as the forward run's history. Refused: a `d` that changes in time, an `X` that reads an assignment, events,
+//! steady-state starts.
 
 use super::{hermite, Gradient};
 use crate::rk::{Method, Tableau};
@@ -18,13 +23,16 @@ use crate::solver::{Compiled, SimOptions, Work};
 use pkt_kernels::lanes;
 use pkt_model::error::CoreError;
 
-/// One delay of the adjoint's form: its register, the delayed state, the delay and the constant it is (if any).
+/// One delay: its index in `Compiled::delays`, its register, its value `d` and `∂d/∂c` per constant (lane 0, as `d`).
 struct Term {
+    k: usize,
     sym: u32,
-    state: usize,
     d: f64,
-    constant: Option<usize>,
+    dgrad: Vec<(usize, f64)>,
 }
+
+/// `(∂X/∂t, ∂X/∂y, ∂X/∂p)` times a seed (`p`: constants, then discrete variables).
+type XGrad<const W: usize> = ([f64; W], Vec<[f64; W]>, Vec<[f64; W]>);
 
 /// The forward solution: the stored states at the steps' ends and the rates there (with their delayed values).
 struct Fwd<'a, const W: usize> {
@@ -68,34 +76,116 @@ fn lam_at<const W: usize>(hist: &LamHist<W>, t: f64) -> Option<Vec<[f64; W]>> {
 impl Compiled {
     fn delay_terms<const W: usize>(&self, w: &Work<W>) -> Result<Vec<Term>, CoreError> {
         let mut out = vec![];
-        for dl in &self.delays {
-            let (Some(state), Some(dc)) = (dl.x_state, dl.d_simple) else {
+        for (k, dl) in self.delays.iter().enumerate() {
+            if !dl.constant_d {
+                return Err(CoreError::unsupported("gradient (adjoint) of a delay() whose delay changes in time", "delay"));
+            }
+            if !dl.x_plain {
                 return Err(CoreError::unsupported(
-                    "gradient (adjoint) of a delay() other than a state delayed by a number or a constant",
+                    "gradient (adjoint) of a delay() whose value reads an assignment (write it in states and constants)",
                     "delay",
                 ));
-            };
+            }
             let mut r = w.r.clone();
             lanes::run::<W>(&dl.d, &mut r);
             let d = r[dl.d_reg as usize][0];
             if !(d > 0.0 && d.is_finite()) {
                 return Err(CoreError::unsupported("gradient (adjoint) of a delay() of zero, negative or NaN time", "delay"));
             }
-            out.push(Term { sym: dl.sym, state, d, constant: dc });
+            for &a in &self.adj_regs {
+                r[a as usize] = [0.0; W];
+            }
+            r[dl.d_seed as usize] = [1.0; W];
+            lanes::run::<W>(&dl.d_adj, &mut r);
+            let dgrad: Vec<(usize, f64)> = self
+                .const_regs
+                .iter()
+                .enumerate()
+                .map(|(c, reg)| (c, r[self.adj_of[reg] as usize][0]))
+                .filter(|&(_, v)| v != 0.0)
+                .collect();
+            out.push(Term { k, sym: dl.sym, d, dgrad });
         }
         Ok(out)
     }
 
+    /// `X_k` at time `ta` and states `y` (the registers left at that point).
+    fn x_value<const W: usize>(&self, w: &mut Work<W>, k: usize, ta: f64, y: &[[f64; W]]) -> [f64; W] {
+        let dl = &self.delays[k];
+        w.r[0] = [ta; W];
+        for (i, &reg) in self.state_regs.iter().enumerate() {
+            w.r[reg as usize] = y[i];
+        }
+        lanes::run::<W>(&dl.x, &mut w.r);
+        w.r[dl.x_reg as usize]
+    }
+
+    /// `seed (∂X_k/∂t, ∂X_k/∂y, ∂X_k/∂p)` at time `ta` and states `y` (the registers left at that point).
+    fn x_vjp<const W: usize>(&self, w: &mut Work<W>, k: usize, ta: f64, y: &[[f64; W]], seed: [f64; W]) -> XGrad<W> {
+        let dl = &self.delays[k];
+        self.x_value(w, k, ta, y);
+        self.zero_adj(w);
+        w.r[dl.t_adj as usize] = [0.0; W];
+        w.r[dl.x_seed as usize] = seed;
+        lanes::run::<W>(&dl.x_adj, &mut w.r);
+        let ay = self.state_regs.iter().map(|r| self.adj(w, *r)).collect();
+        let ap = self.const_regs.iter().chain(&self.discrete_regs).map(|r| self.adj(w, *r)).collect();
+        (w.r[dl.t_adj as usize], ay, ap)
+    }
+
     /// The registers at (t, y) with the delayed values from the forward interpolant (steps before `upto`).
     fn eval_delayed<const W: usize>(&self, w: &mut Work<W>, t: f64, y: &[[f64; W]], terms: &[Term], fwd: &Fwd<'_, W>, upto: usize) {
+        let z: Vec<[f64; W]> = terms.iter().map(|tm| self.x_value(w, tm.k, t - tm.d, &fwd.at(t - tm.d, upto))).collect();
         w.r[0] = [t; W];
         for (i, &reg) in self.state_regs.iter().enumerate() {
             w.r[reg as usize] = y[i];
         }
-        for tm in terms {
-            w.r[tm.sym as usize] = fwd.at(t - tm.d, upto)[tm.state];
+        for (tm, v) in terms.iter().zip(z) {
+            w.r[tm.sym as usize] = v;
         }
         lanes::run::<W>(&self.eval_tape, &mut w.r);
+    }
+
+    /// A delayed value's adjoint `a` (of `z_k` at `ta + d_k`) taken at `ta`: into the constants (`∂X/∂p`, the
+    /// delay's share), and `(∂X/∂y)ᵀ a` returned (for `λ` after t0, for the start before it).
+    #[allow(clippy::too_many_arguments)]
+    fn delayed_share<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        tm: &Term,
+        ta: f64,
+        before: bool,
+        a: [f64; W],
+        fwd: &Fwd<'_, W>,
+        terms: &[Term],
+        pb: &mut [[f64; W]],
+    ) -> Vec<[f64; W]> {
+        let ya = fwd.at(ta, usize::MAX);
+        let (at, ay, ap) = self.x_vjp(w, tm.k, ta, &ya, a);
+        for (p, v) in pb.iter_mut().zip(&ap) {
+            for q in 0..W {
+                p[q] += v[q];
+            }
+        }
+        if !tm.dgrad.is_empty() {
+            let mut xdot = at;
+            if !before {
+                self.eval_delayed(w, ta, &ya, terms, fwd, usize::MAX);
+                let mut f = vec![[0.0; W]; self.n_states()];
+                self.rates_now(w, &mut f);
+                for (i, fi) in f.iter().enumerate() {
+                    for q in 0..W {
+                        xdot[q] += ay[i][q] * fi[q];
+                    }
+                }
+            }
+            for &(c, g) in &tm.dgrad {
+                for q in 0..W {
+                    pb[c][q] -= xdot[q] * g;
+                }
+            }
+        }
+        ay
     }
 
     /// `z̄_k(t)` of every term for the adjoint `lam` at `t` (registers left at t).
@@ -122,8 +212,12 @@ impl Compiled {
             let lam = lam_at(hist, ta.min(t_end))
                 .ok_or_else(|| CoreError::Input(format!("internal: adjoint of delay(): no adjoint at {ta}")))?;
             let zb = self.zbar(w, ta.min(t_end), &lam, terms, fwd);
-            for q in 0..W {
-                s[tm.state][q] += zb[k][q];
+            let yt = fwd.at(t, usize::MAX);
+            let (_, ay, _) = self.x_vjp(w, tm.k, t, &yt, zb[k]);
+            for (si, ai) in s.iter_mut().zip(&ay) {
+                for q in 0..W {
+                    si[q] += ai[q];
+                }
             }
         }
         Ok(s)
@@ -141,7 +235,8 @@ impl Compiled {
         Ok((0..ns).map(|i| std::array::from_fn(|q| -(rb[i][q] + s[i][q]))).collect())
     }
 
-    /// The output seeds at `t` into λ and the constants, with the delayed values; outputs that read one refused.
+    /// The output seeds at `t` into λ and the constants, with the delayed values; the seeds of the delayed values
+    /// an output reads go to `pending` as `(t - d_k, k, seed)` (applied there: `delayed_share`).
     #[allow(clippy::too_many_arguments)]
     fn delay_out_seeds<const W: usize>(
         &self,
@@ -155,15 +250,58 @@ impl Compiled {
         fwd: &Fwd<'_, W>,
         lam: &mut [[f64; W]],
         pbar: &mut [[f64; W]],
+        pending: &mut Vec<(f64, usize, [f64; W])>,
     ) -> Result<(), CoreError> {
         for k in (0..times.len()).filter(|&k| times[k] == t) {
             self.eval_delayed(w, t, y, terms, fwd, usize::MAX);
             self.out_adj(w, sel, &seeds[k], lam, pbar);
-            if terms.iter().any(|tm| self.adj(w, tm.sym).iter().any(|&v| v != 0.0)) {
-                return Err(CoreError::unsupported("gradient (adjoint) of outputs that read a delay()", "delay"));
+            for (j, tm) in terms.iter().enumerate() {
+                let a = self.adj(w, tm.sym);
+                if a.iter().any(|&v| v != 0.0) {
+                    pending.push((t - tm.d, j, a));
+                }
             }
         }
         Ok(())
+    }
+
+    /// Applies the pending delayed seeds at `at` (within rounding; at or before t0 when `start`): `λ` gets the
+    /// jumps after t0, `y0x` those at or before it.
+    #[allow(clippy::too_many_arguments)]
+    fn apply_pending<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        at: f64,
+        start: bool,
+        t0: f64,
+        pending: &mut Vec<(f64, usize, [f64; W])>,
+        terms: &[Term],
+        fwd: &Fwd<'_, W>,
+        lam: &mut [[f64; W]],
+        y0x: &mut [[f64; W]],
+        mu: &mut [[f64; W]],
+    ) -> bool {
+        let tol = 1e-12 * at.abs().max(1.0);
+        let mut any = false;
+        let mut rest = vec![];
+        for (ta, j, a) in std::mem::take(pending) {
+            let here = if start { ta <= t0 + tol } else { (ta - at).abs() <= tol };
+            if !here {
+                rest.push((ta, j, a));
+                continue;
+            }
+            let before = ta <= t0 + tol;
+            let ay = self.delayed_share(w, &terms[j], ta, before, a, fwd, terms, mu);
+            let into = if before { &mut *y0x } else { &mut *lam };
+            for (x, v) in into.iter_mut().zip(&ay) {
+                for q in 0..W {
+                    x[q] += v[q];
+                }
+            }
+            any = true;
+        }
+        *pending = rest;
+        any
     }
 
     /// [`Adjoint::Interpolated`](super::Adjoint::Interpolated) of a model with `delay()` (module docs); returns
@@ -210,8 +348,10 @@ impl Compiled {
         let mut lam = vec![[0.0f64; W]; ns];
         let mut mu = vec![[0.0f64; W]; np];
         let mut y0x = vec![[0.0f64; W]; ns];
+        let mut pending: Vec<(f64, usize, [f64; W])> = vec![];
         let yend = fwd.y[n].clone();
-        self.delay_out_seeds(w, t_end, &yend, times, sel, seeds, &terms, &fwd, &mut lam, &mut mu)?;
+        self.delay_out_seeds(w, t_end, &yend, times, sel, seeds, &terms, &fwd, &mut lam, &mut mu, &mut pending)?;
+        self.apply_pending(w, 0.0, true, o.t0, &mut pending, &terms, &fwd, &mut lam, &mut y0x, &mut mu);
         // the stops: outputs, knots, t0, and where the delays carry a jump or a switch
         let mut stops = self.back_stops(&w.r, times, &[], o.t0, t_end);
         for tm in &terms {
@@ -282,26 +422,20 @@ impl Compiled {
                             kst[s][i][q] = rb[i][q] + src[i][q];
                         }
                     }
-                    // the delays' shares at ts: z̄_k(ts) from the stage's adjoint
+                    // the delays' shares at ts: z̄_k(ts) from the stage's adjoint, taken at ts - d_k
                     let zb = self.zbar(w, ts, &lam_s, &terms, &fwd);
                     for v in ky0[s].iter_mut() {
                         *v = [0.0; W];
                     }
                     for (k, tm) in terms.iter().enumerate() {
-                        let ta = ts - tm.d;
-                        if mid - tm.d <= o.t0 {
-                            for q in 0..W {
-                                ky0[s][tm.state][q] += zb[k][q];
+                        let before = mid - tm.d <= o.t0;
+                        let ay = self.delayed_share(w, tm, ts - tm.d, before, zb[k], &fwd, &terms, &mut pb);
+                        if before {
+                            for (x, v) in ky0[s].iter_mut().zip(&ay) {
+                                for q in 0..W {
+                                    x[q] += v[q];
+                                }
                             }
-                        } else if let Some(c) = tm.constant {
-                            let ya = fwd.at(ta, usize::MAX);
-                            self.eval_delayed(w, ta, &ya, &terms, &fwd, usize::MAX);
-                            let mut f = vec![[0.0; W]; ns];
-                            self.rates_now(w, &mut f);
-                            for q in 0..W {
-                                pb[c][q] -= zb[k][q] * f[tm.state][q];
-                            }
-
                         }
                     }
                     kp[s] = pb;
@@ -360,14 +494,26 @@ impl Compiled {
                     }
                 }
             }
+            let mut jumped = false;
             if stop > o.t0 && times.iter().any(|&tt| tt == stop) {
                 let ys = fwd.at(stop, usize::MAX);
-                self.delay_out_seeds(w, stop, &ys, times, sel, seeds, &terms, &fwd, &mut lam, &mut mu)?;
+                self.delay_out_seeds(w, stop, &ys, times, sel, seeds, &terms, &fwd, &mut lam, &mut mu, &mut pending)?;
+                self.apply_pending(w, 0.0, true, o.t0, &mut pending, &terms, &fwd, &mut lam, &mut y0x, &mut mu);
+                jumped = true;
+            }
+            if stop > o.t0 && self.apply_pending(w, stop, false, o.t0, &mut pending, &terms, &fwd, &mut lam, &mut y0x, &mut mu) {
+                jumped = true;
+            }
+            if jumped {
                 dl_hi = self.lam_rate(w, stop, stop - 1e-9 * dmin, &lam, t_end, &hist, &terms, &fwd)?;
             }
         }
         let y0 = fwd.y[0].clone();
-        self.delay_out_seeds(w, o.t0, &y0, times, sel, seeds, &terms, &fwd, &mut lam, &mut mu)?;
+        self.delay_out_seeds(w, o.t0, &y0, times, sel, seeds, &terms, &fwd, &mut lam, &mut mu, &mut pending)?;
+        self.apply_pending(w, 0.0, true, o.t0, &mut pending, &terms, &fwd, &mut lam, &mut y0x, &mut mu);
+        if !pending.is_empty() {
+            return Err(CoreError::Input("internal: adjoint of delay(): a delayed output seed was not applied".into()));
+        }
         for c in 0..np {
             for q in 0..W {
                 g.grad[c][q] += mu[c][q];

@@ -26,10 +26,16 @@ pub(crate) struct DelaySpec {
     /// `d` reads constants no event assigns only: its value caps the steps (else a delay shorter than the step
     /// reads the last segment's interpolant beyond its end)
     pub(crate) constant_d: bool,
-    /// `x` is a state (its index): the form the adjoint differentiates
-    pub(crate) x_state: Option<usize>,
-    /// `d` is a number (Some(None)) or a constant (Some(Some(index))): the form the adjoint differentiates
-    pub(crate) d_simple: Option<Option<usize>>,
+    /// reverse tapes (the adjoint's, SOLVER_GAPS G-11): `x_adj` from the seed in `x_seed` into the adjoints of the
+    /// states, constants and discrete variables (`adj_of`) and of time (`t_adj`); `d_adj` from `d_seed` into the
+    /// constants' adjoints. Empty until the adjoint tapes are built.
+    pub(crate) x_adj: Tape,
+    pub(crate) x_seed: u32,
+    pub(crate) t_adj: u32,
+    pub(crate) d_adj: Tape,
+    pub(crate) d_seed: u32,
+    /// `x` reads only time, states, constants and discrete variables (no assignment): the form `x_adj` is exact for
+    pub(crate) x_plain: bool,
 }
 
 /// An accepted step `[t, t + h]`.
