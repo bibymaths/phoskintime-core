@@ -5,6 +5,7 @@
 //!   [`fit::fit_starts`] (a multistart on threads; one after another on wasm32), with [`fit::FitOptions`] and
 //!   [`fit::Optimizer`];
 //! - [`de`]: the settings of the differential evolution (opt-in);
+//! - [`ess`]: the enhanced scatter search, a global-local hybrid (opt-in);
 //! - [`optima`]: the converged starts grouped into distinct optima ([`optima::distinct_optima`]);
 //! - [`profile`](mod@profile): profile likelihoods ([`profile::profile`](fn@profile::profile));
 //! - [`laplace`](mod@laplace): Fisher information and the Laplace approximation at a point
@@ -22,6 +23,7 @@
 
 pub mod bands;
 pub mod de;
+pub mod ess;
 pub mod density;
 pub mod fit;
 pub mod gsa;

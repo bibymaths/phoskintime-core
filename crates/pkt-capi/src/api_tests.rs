@@ -72,6 +72,12 @@ fn defaults_are_the_fit_defaults() {
     .options()
     .unwrap();
     assert_eq!((f.optimizer.name(), f.ptrf_structure.name(), f.ptrf_secant, f.ftol), ("trf", "dense", 0, 0.0));
+    // the opt-in options of the solver gaps: geodesic acceleration (G-05), scatter search (G-06)
+    let g = FitArgs { ptrf_geodesic: Some(true), ..Default::default() }.options().unwrap();
+    assert!(g.ptrf_geodesic);
+    let e = FitArgs { optimizer: Some("ess".into()), ess_seed: Some(4), ess_refset: Some(6), ..Default::default() }.options().unwrap();
+    assert_eq!((e.optimizer.name(), e.ess.seed, e.ess.refset), ("ess", 4, 6));
+    assert!(FitArgs { ess_seed: Some(1), ..Default::default() }.options().is_err());
 }
 
 #[test]

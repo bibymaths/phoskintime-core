@@ -77,13 +77,15 @@ pub enum Optimizer {
     Tnc,
     /// differential evolution on ½Σr², then a `ptrf` polish (global, opt-in; [`crate::de`])
     De,
+    /// enhanced scatter search with `ptrf` local searches (global-local hybrid, opt-in; [`crate::ess`])
+    Ess,
 }
 
 impl Optimizer {
     /// Every optimizer.
-    pub const ALL: [Optimizer; 6] =
-        [Optimizer::Trf, Optimizer::Ptrf, Optimizer::Blm, Optimizer::Lbfgsb, Optimizer::Tnc, Optimizer::De];
-    /// Short lower-case name: `trf`, `ptrf`, `blm`, `lbfgsb`, `tnc` or `de`.
+    pub const ALL: [Optimizer; 7] =
+        [Optimizer::Trf, Optimizer::Ptrf, Optimizer::Blm, Optimizer::Lbfgsb, Optimizer::Tnc, Optimizer::De, Optimizer::Ess];
+    /// Short lower-case name: `trf`, `ptrf`, `blm`, `lbfgsb`, `tnc`, `de` or `ess`.
     pub fn name(self) -> &'static str {
         match self {
             Optimizer::Trf => "trf",
@@ -92,6 +94,7 @@ impl Optimizer {
             Optimizer::Lbfgsb => "lbfgsb",
             Optimizer::Tnc => "tnc",
             Optimizer::De => "de",
+            Optimizer::Ess => "ess",
         }
     }
     /// The optimizer with the [`Optimizer::name`] `s`.
@@ -145,6 +148,8 @@ pub struct FitOptions {
     pub ptrf_geodesic: bool,
     /// `de` only: its settings (sbmlsim's defaults)
     pub de: DeOptions,
+    /// `ess` only: its settings ([`crate::ess`])
+    pub ess: crate::ess::EssOptions,
 }
 
 impl FitOptions {
@@ -169,7 +174,7 @@ impl Default for FitOptions {
             sim: SimOptions { method: pkt_sim::rk::Method::KenCarp5, ..SimOptions::default() },
             ftol: 1e-8, xtol: 1e-8, gtol: 1e-8, max_nfev: 0, max_iter: 100_000, ptrf_structure: PtrfStructure::Auto, ptrf_secant: 0,
             ptrf_tr_solver: PtrfTrSolver::Exact, loss: None, f_scale: 1.0, max_seconds: None, ptrf_geodesic: false,
-            de: DeOptions::default() }
+            de: DeOptions::default(), ess: crate::ess::EssOptions::default() }
     }
 }
 
@@ -551,6 +556,9 @@ fn start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions, stop: &(d
     let x0_full = x0;
     let x0: &[f64] = &z0;
     let problem = || Constrained::new(fit(), ConstraintSet::new().with_bounds(BoxBounds::new(Some(lo.clone()), Some(hi.clone()))));
+    if o.optimizer == Optimizer::Ess {
+        return fit_ess(p, x0_full, &lo, &hi, &hold, o, &failed, stop, t);
+    }
     if o.optimizer == Optimizer::De {
         return fit_de(p, x0_full, &lo, &hi, &hold, o, max_nfev, &failed, fit(), t);
     }
@@ -600,7 +608,7 @@ fn start_held(p: &Problem, x0: &[f64], held: &[usize], o: &FitOptions, stop: &(d
                 })
                 .map_err(|e| format!("{e:?}"))
         }
-        Optimizer::Ptrf | Optimizer::De => unreachable!("handled above"),
+        Optimizer::Ptrf | Optimizer::De | Optimizer::Ess => unreachable!("handled above"),
         Optimizer::Blm => {
             let solver = BoundedLevenbergMarquardt::new().with_absolute_scaled_gradient_tolerance(o.gtol);
             Executor::from_start(problem(), solver, x0.to_vec())
@@ -1083,13 +1091,219 @@ fn fit_de(
     }
 }
 
+/// [`Optimizer::Ess`]: the scatter search of [`crate::ess`] on the free parameters, `ptrf` local searches.
+#[allow(clippy::too_many_arguments)]
+fn fit_ess(
+    p: &Problem,
+    x0_full: &[f64],
+    lo: &[f64],
+    hi: &[f64],
+    hold: &Option<(Vec<usize>, Vec<f64>)>,
+    o: &FitOptions,
+    failed: &std::cell::Cell<u64>,
+    stop: &(dyn Fn() -> bool + Sync),
+    t: Instant,
+) -> StartResult {
+    use crate::ess::{child, hypercube, initial_refset, unit_dist};
+    let refused = |why: String, evals: u64| StartResult {
+        x0: x0_full.to_vec(), x: x0_full.to_vec(), cost: f64::NAN, data_cost: f64::NAN, prior_cost: f64::NAN, nll: f64::NAN,
+        termination: format!("error: {why}"), status: "failed", converged: false, iterations: 0, residual_evals: evals,
+        jacobian_evals: 0, failed_simulations: failed.get(), seconds: t.elapsed().as_secs_f64(),
+    };
+    let e = &o.ess;
+    if let Err(why) = e.check(lo, hi) {
+        return refused(why, 0);
+    }
+    let n = lo.len();
+    let budget = if o.max_nfev > 0 { o.max_nfev } else { 1000 * n as u64 };
+    let full = |z: &[f64]| -> Vec<f64> {
+        match hold {
+            None => z.to_vec(),
+            Some((free, base)) => {
+                let mut x = base.clone();
+                for (k, &i) in free.iter().enumerate() {
+                    x[i] = z[k];
+                }
+                x
+            }
+        }
+    };
+    let pick = |x: &[f64]| -> Vec<f64> {
+        match hold {
+            None => x.to_vec(),
+            Some((free, _)) => free.iter().map(|&i| x[i]).collect(),
+        }
+    };
+    let (mut nfev, mut njev) = (0u64, 0u64);
+    let out_of_time = || o.max_seconds.is_some_and(|s| t.elapsed().as_secs_f64() >= s);
+    let cost_of = |z: &[f64], nfev: &mut u64| -> f64 {
+        *nfev += 1;
+        if stop() {
+            return f64::INFINITY;
+        }
+        match p.evaluate(&full(z), &o.sim) {
+            Ok(ev) if ev.cost().is_finite() => ev.cost(),
+            _ => {
+                failed.set(failed.get() + 1);
+                f64::INFINITY
+            }
+        }
+    };
+    let local = |z: &[f64], left: u64| -> StartResult {
+        let lo_ = FitOptions {
+            optimizer: Optimizer::Ptrf,
+            max_seconds: o.max_seconds.map(|s| (s - t.elapsed().as_secs_f64()).max(0.0)),
+            loss: None,
+            ..o.clone()
+        };
+        let cap = left.min(100 * n as u64).max(1);
+        fit_ptrf(p, x0_full, z, lo, hi, hold, &lo_, None, cap, failed, PtrfFit(Fit {
+            stop, p, o: &o.sim, failed, hold: hold.clone(), last: Default::default(),
+        }), Instant::now())
+    };
+    let (dsize, b) = e.sizes(n);
+    let mut rng = e.rng();
+    let mut pts = hypercube(&mut rng, lo, hi, dsize);
+    // the start's point is one of the diverse set (held parameters keep its values)
+    pts[0] = pick(x0_full);
+    // in order, the start first; a run out of time leaves the rest unevaluated (infinite)
+    let costs: Vec<f64> = pts
+        .iter()
+        .enumerate()
+        .map(|(k, z)| if k > 0 && out_of_time() { f64::INFINITY } else { cost_of(z, &mut nfev) })
+        .collect();
+    let idx = initial_refset(&pts, &costs, b, lo, hi);
+    let mut set: Vec<(Vec<f64>, f64, u64)> = idx.iter().map(|&i| (pts[i].clone(), costs[i], 0)).collect();
+    let sort = |set: &mut Vec<(Vec<f64>, f64, u64)>| set.sort_by(|a, b| a.1.total_cmp(&b.1));
+    sort(&mut set);
+    let mut best_local: Option<StartResult> = None;
+    let mut last_local = 0u64;
+    let mut iterations = 0u64;
+    let mut why = "max_iterations";
+    let insert_local = |set: &mut Vec<(Vec<f64>, f64, u64)>, r: &StartResult, best_local: &mut Option<StartResult>| {
+        if !r.cost.is_finite() {
+            return;
+        }
+        let z = pick(&r.x);
+        if !set.iter().any(|m| unit_dist(&m.0, &z, lo, hi) <= e.distinct) {
+            let last = set.len() - 1;
+            if r.cost < set[last].1 {
+                set[last] = (z, r.cost, 0);
+            }
+        }
+        if best_local.as_ref().is_none_or(|b| r.cost < b.cost) {
+            *best_local = Some(r.clone());
+        }
+    };
+    while iterations < e.max_iterations {
+        if nfev >= budget {
+            why = "max_nfev";
+            break;
+        }
+        if out_of_time() {
+            why = "max_time";
+            break;
+        }
+        if stop() {
+            why = "cancelled";
+            break;
+        }
+        iterations += 1;
+        let bs = set.len();
+        let mut best_child: Option<(Vec<f64>, f64)> = None;
+        let mut replace: Vec<Option<(Vec<f64>, f64)>> = vec![None; bs];
+        // every pair (i, j), i ranked better: a child around each of them
+        for i in 0..bs {
+            for j in i + 1..bs {
+                if nfev >= budget {
+                    continue;
+                }
+                for (centre, far) in [(i, j), (j, i)] {
+                    let z = child(&mut rng, &set[centre].0, &set[far].0, centre, far, bs, lo, hi);
+                    let f = cost_of(&z, &mut nfev);
+                    if replace[centre].as_ref().is_none_or(|r| f < r.1) {
+                        replace[centre] = Some((z.clone(), f));
+                    }
+                    if best_child.as_ref().is_none_or(|r| f < r.1) {
+                        best_child = Some((z, f));
+                    }
+                }
+            }
+        }
+        for (k, r) in replace.into_iter().enumerate() {
+            match r {
+                Some((z, f)) if f < set[k].1 => set[k] = (z, f, 0),
+                _ => set[k].2 += 1,
+            }
+        }
+        // stuck members: new random points
+        for k in 1..bs {
+            if set[k].2 >= e.stuck && nfev < budget {
+                let z = hypercube(&mut rng, lo, hi, 1).pop().expect("one point");
+                let f = cost_of(&z, &mut nfev);
+                set[k] = (z, f, 0);
+            }
+        }
+        sort(&mut set);
+        if let Some((z, f)) = best_child {
+            let improves = best_local.as_ref().is_none_or(|b| f < b.cost);
+            if improves && iterations - last_local >= e.local_every && nfev < budget && f.is_finite() {
+                let r = local(&z, budget - nfev);
+                nfev += r.residual_evals;
+                njev += r.jacobian_evals;
+                last_local = iterations;
+                insert_local(&mut set, &r, &mut best_local);
+                sort(&mut set);
+            }
+        }
+    }
+    // a last local search from the best member unless it is a local solution already
+    let from_best = best_local.as_ref().is_none_or(|b| set[0].1 < b.cost);
+    if from_best && set[0].1.is_finite() && why != "max_time" && why != "cancelled" {
+        let r = local(&set[0].0.clone(), budget.saturating_sub(nfev).max(1));
+        nfev += r.residual_evals;
+        njev += r.jacobian_evals;
+        insert_local(&mut set, &r, &mut best_local);
+    }
+    let (x, status, local_term) = match &best_local {
+        Some(b) if b.cost <= set[0].1 || !set[0].1.is_finite() => (b.x.clone(), b.status, b.termination.clone()),
+        _ => (full(&set[0].0), "limit", "no local search reached the best member".into()),
+    };
+    let status = match why {
+        "max_time" => "max_time",
+        "cancelled" => "failed",
+        _ => status,
+    };
+    let termination = format!("ess: {why} after {iterations} iterations; local: {local_term}");
+    let ev = p.evaluate(&x, &o.sim);
+    let (status, termination) = evaluated_status(status, termination, &ev);
+    let ev = ev.ok();
+    StartResult {
+        x0: x0_full.to_vec(),
+        cost: ev.as_ref().map(|e| e.cost()).unwrap_or(f64::NAN),
+        data_cost: ev.as_ref().map(|e| e.data_cost).unwrap_or(f64::NAN),
+        prior_cost: ev.as_ref().map(|e| e.prior_cost).unwrap_or(f64::NAN),
+        nll: ev.as_ref().map(|e| e.nll).unwrap_or(f64::NAN),
+        x,
+        termination,
+        status,
+        converged: status == "converged",
+        iterations,
+        residual_evals: nfev,
+        jacobian_evals: njev,
+        failed_simulations: failed.get(),
+        seconds: t.elapsed().as_secs_f64(),
+    }
+}
+
 /// The options of start `k` of a multistart: its own run of the differential evolution.
 fn run_of(o: &FitOptions, k: usize) -> std::borrow::Cow<'_, FitOptions> {
-    if o.optimizer != Optimizer::De {
+    if o.optimizer != Optimizer::De && o.optimizer != Optimizer::Ess {
         return std::borrow::Cow::Borrowed(o);
     }
     let mut o = o.clone();
     o.de.run = o.de.run.wrapping_add(k as u64);
+    o.ess.run = o.ess.run.wrapping_add(k as u64);
     std::borrow::Cow::Owned(o)
 }
 

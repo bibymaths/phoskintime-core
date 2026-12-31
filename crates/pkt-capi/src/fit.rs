@@ -64,6 +64,23 @@ pub struct FitArgs {
     pub de_lanes: Option<usize>,
     /// `de` only: `DeOptions::threads` (0: the multistart's spare threads)
     pub de_threads: Option<usize>,
+    /// `ess` only: seed, run, diverse-set and reference-set sizes, iterations, local-search spacing, stuck
+    /// iterations and distinct distance (`pkt_fit::ess::EssOptions`; absent: its defaults)
+    pub ess_seed: Option<u64>,
+    /// `ess` only: the run of the first start
+    pub ess_run: Option<u64>,
+    /// `ess` only: diverse-set size (0: 10 n)
+    pub ess_diverse: Option<usize>,
+    /// `ess` only: reference-set size (0: 10)
+    pub ess_refset: Option<usize>,
+    /// `ess` only: cap on the iterations
+    pub ess_max_iterations: Option<u64>,
+    /// `ess` only: iterations at least between two local searches
+    pub ess_local_every: Option<u64>,
+    /// `ess` only: iterations without improvement before a member is replaced
+    pub ess_stuck: Option<u64>,
+    /// `ess` only: unit-cube distance below which a local solution is a member already there
+    pub ess_distinct: Option<f64>,
     /// the simulations of every evaluation
     pub sim: SimArgs,
 }
@@ -146,6 +163,21 @@ impl FitArgs {
         if !(d.tol >= 0.0 && d.atol >= 0.0) || d.popsize == 0 {
             return Err(CoreError::Input("de_tol and de_atol must be >= 0, de_popsize >= 1".into()));
         }
+        let ess_given = self.ess_seed.is_some() || self.ess_run.is_some() || self.ess_diverse.is_some()
+            || self.ess_refset.is_some() || self.ess_max_iterations.is_some() || self.ess_local_every.is_some()
+            || self.ess_stuck.is_some() || self.ess_distinct.is_some();
+        if ess_given && o.optimizer != Optimizer::Ess {
+            return Err(CoreError::Input("the ess_ settings need optimizer ess".into()));
+        }
+        let e = &mut o.ess;
+        e.seed = self.ess_seed.unwrap_or(e.seed);
+        e.run = self.ess_run.unwrap_or(e.run);
+        e.diverse = self.ess_diverse.unwrap_or(e.diverse);
+        e.refset = self.ess_refset.unwrap_or(e.refset);
+        e.max_iterations = self.ess_max_iterations.unwrap_or(e.max_iterations);
+        e.local_every = self.ess_local_every.unwrap_or(e.local_every);
+        e.stuck = self.ess_stuck.unwrap_or(e.stuck);
+        e.distinct = self.ess_distinct.unwrap_or(e.distinct);
         if let Some(name) = self.loss.as_deref().filter(|&n| n != "linear") {
             o.loss = Some(LossKind::from_name(name).ok_or_else(|| {
                 CoreError::Input(format!("unknown loss '{name}' (one of linear, soft_l1, huber, cauchy, arctan)"))
@@ -261,6 +293,14 @@ impl FitArgs {
             de_polish: a.opt_bool("de_polish")?,
             de_lanes: a.opt_usize("de_lanes")?,
             de_threads: a.opt_usize("de_threads")?,
+            ess_seed: a.opt_u64("ess_seed")?,
+            ess_run: a.opt_u64("ess_run")?,
+            ess_diverse: a.opt_usize("ess_diverse")?,
+            ess_refset: a.opt_usize("ess_refset")?,
+            ess_max_iterations: a.opt_u64("ess_max_iterations")?,
+            ess_local_every: a.opt_u64("ess_local_every")?,
+            ess_stuck: a.opt_u64("ess_stuck")?,
+            ess_distinct: a.opt_f64("ess_distinct")?,
             // `profile` has no loss arguments: absent, so None
             loss: a.opt_str("loss")?,
             loss_scale: a.opt_f64("loss_scale")?,
@@ -366,6 +406,16 @@ pub(crate) fn options_dict(o: &FitOptions) -> Value {
         d.set("de_polish", Value::Bool(o.de.polish));
         d.set("de_lanes", Value::uint(o.de.lanes));
         d.set("de_threads", Value::uint(o.de.threads));
+    }
+    if o.optimizer == Optimizer::Ess {
+        d.set("ess_seed", Value::UInt(o.ess.seed));
+        d.set("ess_run", Value::UInt(o.ess.run));
+        d.set("ess_diverse", Value::uint(o.ess.diverse));
+        d.set("ess_refset", Value::uint(o.ess.refset));
+        d.set("ess_max_iterations", Value::UInt(o.ess.max_iterations));
+        d.set("ess_local_every", Value::UInt(o.ess.local_every));
+        d.set("ess_stuck", Value::UInt(o.ess.stuck));
+        d.set("ess_distinct", Value::float(o.ess.distinct));
     }
     d.set("loss", Value::str(o.loss.map_or("linear", LossKind::name)));
     d.set("loss_scale", Value::float(o.f_scale));
