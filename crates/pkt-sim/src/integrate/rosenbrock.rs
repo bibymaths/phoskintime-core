@@ -19,7 +19,8 @@
 //! h/2) (one-sided and within the step: a switch or knot at either end is never crossed); models that do not read time skip it.
 //!
 //! Every lane does the same work per step: no Newton iteration, no per-lane convergence. Opt-in methods; refused
-//! with algebraic rules, `delay()`, forward sensitivities, adjoints, per-lane step control and recorded stages.
+//! with algebraic rules, `delay()`, forward sensitivities, adjoints and recorded stages. Per-lane step control runs
+//! the same step per lane in the SIMD loop (`perlane.rs`).
 
 use crate::integrate::rodas_coeffs::RodasTab;
 use crate::solver::{Compiled, SimOptions, Work};

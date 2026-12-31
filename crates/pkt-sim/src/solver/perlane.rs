@@ -9,10 +9,11 @@
 //! restores the lanes it does not refactor). So every lane is the same bits as its set run alone (one lane, the
 //! shared-control code: for one lane the two are the same): `tests/lane_independence.rs`.
 //!
-//! One-step (Runge-Kutta) methods only. Outputs that are not stops ([`OutputMode::Step`], [`OutputMode::Dense`])
+//! One-step methods only: Runge-Kutta and Rosenbrock (`try_step_ros_l`: the shared step's operations per lane, the
+//! factors kept per lane where exact). Outputs that are not stops ([`OutputMode::Step`], [`OutputMode::Dense`])
 //! come from each lane's own side steps or interpolant, computed on a one-lane work from that lane's step (its start,
-//! stages and end), while the lanes keep stepping together (SOLVER_GAPS G-04). The multistep methods, the Rosenbrock
-//! methods and the legacy SDIRK4 path run each lane of such a batch alone ([`Compiled::simulate_lanes`]), as do
+//! stages and end), while the lanes keep stepping together (SOLVER_GAPS G-04). The multistep methods and the legacy
+//! SDIRK4 path run each lane of such a batch alone ([`Compiled::simulate_lanes`]), as do
 //! models with state events or `delay()` (the event path, every lane alone whatever the step control): the same
 //! per-lane contract without the lanes' shared arithmetic (SOLVER_GAPS G-04). The general block path serves every block (the dense paths of 1 and 2
 //! states do the same operations in the same order: the same bits).
@@ -101,9 +102,8 @@ impl Compiled {
         selections: &[u32],
         o: &SimOptions,
     ) -> Result<SimResult<W>, CoreError> {
-        // per-lane control of a Rosenbrock method: each lane run alone (the per-lane contract), as the multistep
-        // methods (`perlane`'s own step is the Runge-Kutta one)
-        let (mut r, raw) = if o.method.tableau().is_none() || o.legacy_sdirk4 || o.method.rosenbrock() {
+        // the multistep methods and the legacy SDIRK4 path: each lane run alone (the per-lane contract)
+        let (mut r, raw) = if o.method.tableau().is_none() || o.legacy_sdirk4 {
             self.simulate_each::<W>(consts, changes, times, selections, o)?
         } else {
             self.simulate_batch_mode::<W>(consts, changes, times, selections, o, true)?
@@ -737,6 +737,178 @@ impl Compiled {
         (err, failed)
     }
 
+    /// One Rosenbrock step per lane from `t[q]` of size `h[q]` for the lanes of `live0` (the shared code's
+    /// `try_step_ros`, the same operations per lane): the scaled error per lane, and the lanes whose factorisation
+    /// failed or whose values went non-finite (as the shared code's Err lanes).
+    #[allow(clippy::too_many_arguments)]
+    fn try_step_ros_l<const W: usize>(
+        &self,
+        w: &mut Work<W>,
+        c: &mut Cache<W>,
+        t: &[f64; W],
+        h: &[f64; W],
+        live0: [bool; W],
+        o: &SimOptions,
+        rt: &crate::integrate::rodas_coeffs::RodasTab,
+    ) -> ([f64; W], [bool; W]) {
+        let ns = self.n_states();
+        let s = rt.c.len();
+        if w.k.len() < (s + 4) * ns {
+            w.k.resize((s + 4) * ns, [0.0; W]);
+        }
+        if w.rr.len() < ns {
+            w.rr.resize(ns, [0.0; W]);
+        }
+        let (fsl, ftl) = (s, s + 1);
+        let g: [f64; W] = std::array::from_fn(|q| h[q] * rt.gamma);
+        // the switch cap of each lane's step (the shared code's `w.cap`): a stage's time is min(its time, cap)
+        let cap: [f64; W] = if self.switch_regs.is_empty() {
+            [f64::INFINITY; W]
+        } else {
+            std::array::from_fn(|q| self.switch_cap(&w.r, t[q], f64::INFINITY, q))
+        };
+        let at = |x: [f64; W]| -> [f64; W] { std::array::from_fn(|q| x[q].min(cap[q])) };
+        let mut failed = [false; W];
+        if self.time_in_rates {
+            let dt: [f64; W] = std::array::from_fn(|q| (libm::cbrt(f64::EPSILON) * t[q].abs().max(h[q].abs()).max(1.0)).min(0.5 * h[q]));
+            self.rhs_at_l(w, &at(std::array::from_fn(|q| t[q] + dt[q])), false, s + 2);
+            self.rhs_at_l(w, &at(std::array::from_fn(|q| t[q] + 2.0 * dt[q])), false, s + 3);
+            self.rhs_at_l(w, &at(*t), false, fsl);
+            for i in 0..ns {
+                let (f0, f1, f2) = (w.k[fsl * ns + i], w.k[(s + 2) * ns + i], w.k[(s + 3) * ns + i]);
+                w.k[ftl * ns + i] = std::array::from_fn(|q| (-3.0 * f0[q] + 4.0 * f1[q] - f2[q]) * (1.0 / (2.0 * dt[q])));
+            }
+        } else {
+            self.rhs_at_l(w, &at(*t), false, fsl);
+            for i in 0..ns {
+                w.k[ftl * ns + i] = [0.0; W];
+            }
+        }
+        // factors of I - g J_bb at (t, y), kept per lane only where exact
+        for bi in 0..self.blocks.len() {
+            let blk = &self.blocks[bi];
+            let mask: [bool; W] = std::array::from_fn(|q| {
+                live0[q] && !failed[q] && !(c.have[bi][q] && blk.linear && blk.jac_const && c.g[bi][q] == g[q])
+            });
+            if any(&mask) {
+                let bad = self.factor_l(w, c, bi, &g, mask);
+                for q in 0..W {
+                    if bad[q] {
+                        failed[q] = true;
+                        c.have[bi][q] = false;
+                    }
+                }
+            }
+        }
+        let mut snap = std::mem::take(&mut w.rsnap);
+        snap.clear();
+        snap.extend_from_slice(&w.r);
+        let ih: [f64; W] = std::array::from_fn(|q| 1.0 / h[q]);
+        for st in 0..s {
+            if st > 0 {
+                {
+                    let (rr, k) = (&mut w.rr[..ns], &w.k);
+                    rr.copy_from_slice(&w.y[..ns]);
+                    for (j, &a) in rt.a[st].iter().enumerate() {
+                        if a == 0.0 {
+                            continue;
+                        }
+                        for (x, kj) in rr.iter_mut().zip(&k[j * ns..][..ns]) {
+                            for q in 0..W {
+                                x[q] += a * kj[q];
+                            }
+                        }
+                    }
+                }
+                self.rhs_at_l(w, &at(std::array::from_fn(|q| t[q] + rt.c[st] * h[q])), true, fsl);
+            }
+            std::mem::swap(&mut w.r, &mut snap);
+            for &a in &self.tan_regs {
+                w.r[a as usize] = [0.0; W];
+            }
+            lanes::run::<W>(&self.time_jvp, &mut w.r);
+            let hd: [f64; W] = std::array::from_fn(|q| h[q] * rt.d[st]);
+            for (bi, blk) in self.blocks.iter().enumerate() {
+                lanes::run::<W>(&blk.val_jvp, &mut w.r);
+                let n = blk.states.len();
+                for k in 0..n {
+                    let i = blk.states[k];
+                    let jv = w.r[self.tan[blk.freg[k] as usize] as usize];
+                    let (f, ft) = (w.k[fsl * ns + i], w.k[ftl * ns + i]);
+                    let mut v: [f64; W] = std::array::from_fn(|q| f[q] + hd[q] * ft[q] + jv[q]);
+                    for (j, &cij) in rt.c_mat[st].iter().enumerate() {
+                        if cij == 0.0 {
+                            continue;
+                        }
+                        let kj = w.k[j * ns + i];
+                        for q in 0..W {
+                            v[q] += cij * ih[q] * kj[q];
+                        }
+                    }
+                    w.rhs[k] = std::array::from_fn(|q| g[q] * v[q]);
+                }
+                self.solve_block_l(w, bi);
+                for k in 0..n {
+                    let i = blk.states[k];
+                    let x = w.rhs[k];
+                    for q in 0..W {
+                        if live0[q] && !x[q].is_finite() {
+                            failed[q] = true;
+                        }
+                    }
+                    w.k[st * ns + i] = x;
+                    w.r[self.tan[blk.sreg[k] as usize] as usize] = x;
+                }
+                lanes::run::<W>(&blk.post_jvp, &mut w.r);
+            }
+            std::mem::swap(&mut w.r, &mut snap);
+        }
+        w.rsnap = snap;
+        {
+            let (rr, k) = (&mut w.rr[..ns], &w.k);
+            rr.copy_from_slice(&w.y[..ns]);
+            for (j, &a) in rt.a[s].iter().enumerate() {
+                if a == 0.0 {
+                    continue;
+                }
+                for (x, kj) in rr.iter_mut().zip(&k[j * ns..][..ns]) {
+                    for q in 0..W {
+                        x[q] += a * kj[q];
+                    }
+                }
+            }
+        }
+        w.r[0] = std::array::from_fn(|q| t[q] + h[q]);
+        for (i, &reg) in self.state_regs.iter().enumerate() {
+            w.r[reg as usize] = w.rr[i];
+        }
+        self.set_delays(w);
+        lanes::run::<W>(&self.all_tape, &mut w.r);
+        let mut e2 = [0.0f64; W];
+        for i in 0..ns {
+            let yn = w.rr[i];
+            let ks = w.k[(s - 1) * ns + i];
+            for q in 0..W {
+                let sc = o.atol + o.rtol * w.y[i][q].abs().max(yn[q].abs());
+                let x = ks[q] / sc;
+                e2[q] += x * x;
+                if live0[q] && !yn[q].is_finite() {
+                    failed[q] = true;
+                }
+            }
+        }
+        let mut err = [0.0f64; W];
+        if ns > 0 {
+            for q in 0..W {
+                err[q] = (e2[q] / ns as f64).sqrt();
+                if !err[q].is_finite() {
+                    err[q] = f64::INFINITY;
+                }
+            }
+        }
+        (err, failed)
+    }
+
     /// Events at a stop for the lanes of `mask` (the shared code's `at_stop` without changes): fires those due,
     /// drops their factors and takes their states from the registers; a lane of `mask` for which none fires keeps
     /// its registers as they were (the refresh after another lane's event re-evaluated them).
@@ -892,7 +1064,10 @@ impl Compiled {
                 if !any(&live) {
                     break;
                 }
-                let (err, nf) = self.try_step_l(w, &mut c, &t, &hh, live, o, tab);
+                let (err, nf) = match tab.ros {
+                    Some(rt) => self.try_step_ros_l(w, &mut c, &t, &hh, live, o, rt),
+                    None => self.try_step_l(w, &mut c, &t, &hh, live, o, tab),
+                };
                 for q in 0..W {
                     if !live[q] {
                         continue;
