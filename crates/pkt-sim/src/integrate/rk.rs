@@ -68,6 +68,11 @@ pub enum Method {
     // implicit (SciPy solve_ivp)
     /// Radau IIA of order 5 (SciPy's `Radau`).
     Radau5,
+    /// Rosenbrock-Wanner Rodas4P (order 4, 6 stages; OrdinaryDiffEq's coefficients): linear solves with one matrix
+    /// per step, no Newton iteration (`rosenbrock.rs`).
+    Rodas4P,
+    /// Rosenbrock-Wanner Rodas5P (order 5, 8 stages; BIT Numer. Math. 63:27, 2023).
+    Rodas5P,
     /// Variable-order backward differentiation formulas (SciPy's `BDF`).
     Bdf,
     /// LSODA: switches between Adams and BDF according to stiffness.
@@ -76,7 +81,7 @@ pub enum Method {
 
 impl Method {
     /// Every method, once.
-    pub const ALL: [Method; 25] = [
+    pub const ALL: [Method; 27] = [
         Method::Sdirk4,
         Method::Euler,
         Method::Heun,
@@ -100,6 +105,8 @@ impl Method {
         Method::KenCarp58,
         Method::Sil3,
         Method::Radau5,
+        Method::Rodas4P,
+        Method::Rodas5P,
         Method::Bdf,
         Method::Lsoda,
     ];
@@ -130,6 +137,8 @@ impl Method {
             Method::KenCarp58 => "kencarp58",
             Method::Sil3 => "sil3",
             Method::Radau5 => "radau",
+            Method::Rodas4P => "rodas4p",
+            Method::Rodas5P => "rodas5p",
             Method::Bdf => "bdf",
             Method::Lsoda => "lsoda",
         }
@@ -163,21 +172,30 @@ impl Method {
                 | Method::KenCarp58
                 | Method::Sil3
                 | Method::Radau5
+                | Method::Rodas4P
+                | Method::Rodas5P
                 | Method::Bdf
                 | Method::Lsoda
         )
     }
 
+    /// A Rosenbrock-Wanner method (its step is `rosenbrock.rs`'s, not a Runge-Kutta tableau's stages).
+    pub fn rosenbrock(self) -> bool {
+        matches!(self, Method::Rodas4P | Method::Rodas5P)
+    }
+
     /// Whether the forward sensitivities ([`crate::solver::Compiled::jacobian_lanes`] and the others) take the
     /// method: every Runge-Kutta method (a tableau) and BDF.
     pub fn has_forward_sensitivities(self) -> bool {
-        self.tableau().is_some() || matches!(self, Method::Bdf | Method::Lsoda)
+        (self.tableau().is_some() && !self.rosenbrock()) || matches!(self, Method::Bdf | Method::Lsoda)
     }
 
     /// The Runge-Kutta tableau (None: a method with its own step, Radau / BDF / LSODA).
     pub fn tableau(self) -> Option<Tableau> {
         let t = match self {
             Method::Sdirk4 => return Some(Tableau::sdirk4()),
+            Method::Rodas4P => return Some(Tableau::rosenbrock(&crate::integrate::rodas_coeffs::RODAS4P)),
+            Method::Rodas5P => return Some(Tableau::rosenbrock(&crate::integrate::rodas_coeffs::RODAS5P)),
             Method::Euler => return Some(Tableau::euler()),
             Method::ImplicitEuler => return Some(Tableau::implicit_euler()),
             Method::Heun => (&tb::HEUN, 2, 2),
@@ -245,6 +263,9 @@ pub struct Tableau {
     pub err_order: f64,
     /// y_new is the last stage's value (b equals the last row of A)
     pub stiffly_accurate: bool,
+    /// a Rosenbrock-Wanner method: the step is [`Compiled::try_step_ros`] with these coefficients; `a`, `diag`,
+    /// `b` and `err` then only describe the shape (stage count, a nonzero diagonal, an error estimate)
+    pub ros: Option<&'static crate::integrate::rodas_coeffs::RodasTab>,
     /// continuous extension (dense output), one row per stage, highest power of θ first:
     /// y(t + θh) = y + h Σ_j θ polyval(dense[j], θ) k_j; empty: none published (cubic Hermite instead)
     pub dense: Vec<Vec<f64>>,
@@ -282,6 +303,7 @@ impl Tableau {
             order,
             err_order: err_order as f64,
             stiffly_accurate: false,
+            ros: None,
             dense: vec![],
         }
         .finish()
@@ -310,9 +332,32 @@ impl Tableau {
             order: 4,
             err_order: 4.0,
             stiffly_accurate: false,
+            ros: None,
             dense: vec![],
         }
         .finish()
+    }
+
+    /// A Rosenbrock-Wanner method's shape for the Runge-Kutta run loop (stops, control, outputs): `s` stages, its
+    /// order, the error estimate of order `order` (the embedded method's order + 1), the step in `ros`.
+    pub fn rosenbrock(rt: &'static crate::integrate::rodas_coeffs::RodasTab) -> Tableau {
+        let s = rt.c.len();
+        Tableau {
+            name: rt.name,
+            s,
+            a: (0..s).map(|i| vec![0.0; i]).collect(),
+            diag: vec![rt.gamma; s],
+            pred: vec![],
+            b: vec![0.0; s],
+            err: vec![1.0; s],
+            err3: vec![],
+            c: rt.c.to_vec(),
+            order: rt.order,
+            err_order: rt.order as f64,
+            stiffly_accurate: false,
+            ros: Some(rt),
+            dense: vec![],
+        }
     }
 
     /// Explicit Euler: one stage, no error estimate.
@@ -330,6 +375,7 @@ impl Tableau {
             order: 1,
             err_order: 1.0,
             stiffly_accurate: false,
+            ros: None,
             dense: vec![],
         }
         .finish()
@@ -350,6 +396,7 @@ impl Tableau {
             order: 1,
             err_order: 2.0,
             stiffly_accurate: false,
+            ros: None,
             dense: vec![],
         }
         .finish()
@@ -475,6 +522,9 @@ impl Compiled {
         o: &SimOptions,
         tab: &Tableau,
     ) -> Result<[f64; W], [bool; W]> {
+        if let Some(rt) = tab.ros {
+            return self.try_step_ros(w, t, h, o, rt, self.time_in_rates);
+        }
         let ns = self.n_states();
         let n_k = tab.s + usize::from(tab.err.len() > tab.s);
         if w.k.len() < n_k * ns {

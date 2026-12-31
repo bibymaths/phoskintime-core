@@ -6,5 +6,7 @@ pub mod dense_coeffs;
 pub mod lsoda;
 pub mod multistep;
 pub mod rk;
+pub mod rodas_coeffs;
+pub mod rosenbrock;
 pub mod tableaux;
 pub mod tableaux_2019;

@@ -619,6 +619,8 @@ pub struct Compiled {
     /// registers of the switch times that are expressions of constants ([`switches`]): more stops, per run and lane
     pub(crate) switch_regs: Vec<u32>,
     pub(crate) max_block: usize,
+    /// a rate or assignment between stops reads time ([`Compiled::reads_time`]): a Rosenbrock step needs f_t
+    pub(crate) time_in_rates: bool,
     /// per state: the index (into `blocks`) of the block that holds it
     pub block_of_state: Vec<usize>,
     /// per constant: the indices of the blocks whose rates read it, directly or through assignments

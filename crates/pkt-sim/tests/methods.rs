@@ -44,7 +44,8 @@ fn rk_methods() -> Vec<Method> {
 #[test]
 fn forward_sensitivities_for_runge_kutta_and_bdf() {
     for m in Method::ALL {
-        assert_eq!(m.has_forward_sensitivities(), m.tableau().is_some() || matches!(m, Method::Bdf | Method::Lsoda), "{m:?}");
+        let rk = m.tableau().is_some() && !m.rosenbrock();
+        assert_eq!(m.has_forward_sensitivities(), rk || matches!(m, Method::Bdf | Method::Lsoda), "{m:?}");
     }
 }
 
@@ -178,7 +179,8 @@ fn phi(t: &Tree, a: &[Vec<f64>]) -> Vec<f64> {
 fn butcher_order_conditions() {
     let ts = trees(9);
     assert_eq!(ts.iter().map(|v| v.len()).collect::<Vec<_>>(), vec![0, 1, 1, 2, 4, 9, 20, 48, 115, 286]);
-    for m in rk_methods() {
+    // the Rosenbrock methods are not Butcher tableaux (their order is the observed order's test above)
+    for m in rk_methods().into_iter().filter(|m| !m.rosenbrock()) {
         let tab = m.tableau().unwrap();
         let s = tab.s;
         let a: Vec<Vec<f64>> = (0..s)

@@ -176,8 +176,8 @@ impl Compiled {
         selections: &[u32],
         o: &SimOptions,
     ) -> Result<SimResult<W>, CoreError> {
-        // the multistep methods and the legacy SDIRK4 path: each lane alone
-        if o.method.tableau().is_none() || o.legacy_sdirk4 {
+        // the multistep methods, the legacy SDIRK4 path and the Rosenbrock methods: each lane alone
+        if o.method.tableau().is_none() || o.legacy_sdirk4 || o.method.rosenbrock() {
             return self.simulate_each_from::<W>(consts, changes, y0, times, selections, o);
         }
         let (mut r, raw) = self.simulate_batch_from::<W>(consts, changes, times, selections, o, true, Some(y0))?;
@@ -328,6 +328,22 @@ impl Compiled {
                 format!("a timed change of '{}', which the time or trigger of event '{}' reads", self.const_ids[i], ev.id),
                 &ev.id,
             ));
+        }
+        if o.method.rosenbrock() {
+            let what = if self.algebraic.iter().any(|&a| a) {
+                Some("algebraic rules")
+            } else if !self.delays.is_empty() {
+                Some("delay()")
+            } else if o.record_stages {
+                Some("recorded stages (forward sensitivities)")
+            } else if o.legacy_sdirk4 {
+                Some("the legacy SDIRK4")
+            } else {
+                None
+            };
+            if let Some(what) = what {
+                return Err(CoreError::unsupported(format!("method {} with {what}", o.method.name()), "options"));
+            }
         }
         let state_events = self.event_path(o);
         if state_events {

@@ -97,7 +97,9 @@ impl Compiled {
         selections: &[u32],
         o: &SimOptions,
     ) -> Result<SimResult<W>, CoreError> {
-        let (mut r, raw) = if o.method.tableau().is_none() || o.legacy_sdirk4 {
+        // per-lane control of a Rosenbrock method: each lane run alone (the per-lane contract), as the multistep
+        // methods (`perlane`'s own step is the Runge-Kutta one)
+        let (mut r, raw) = if o.method.tableau().is_none() || o.legacy_sdirk4 || o.method.rosenbrock() {
             self.simulate_each::<W>(consts, changes, times, selections, o)?
         } else {
             self.simulate_batch_mode::<W>(consts, changes, times, selections, o, true)?

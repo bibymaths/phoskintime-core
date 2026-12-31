@@ -205,7 +205,7 @@ fn every_method_golden_bits() {
     assert!(bad.is_empty(), "bits changed:\n{}", bad.join("\n"));
 }
 
-const EVERY_METHOD: [(&str, u64); 75] = [
+const EVERY_METHOD: [(&str, u64); 81] = [
     ("Sdirk4 W=1", 0x6a1c6741ed43893e),
     ("Sdirk4 W=4", 0x87a9397b9afc1144),
     ("Sdirk4 W=4 constant", 0x758dd07c3c3abe0b),
@@ -276,6 +276,13 @@ const EVERY_METHOD: [(&str, u64); 75] = [
     ("Radau5 W=1", 0xb498f6c100a88c63),
     ("Radau5 W=4", 0x8538cde75a7daa47),
     ("Radau5 W=4 constant", 0xf47817b681048826),
+    // Rodas4P and Rodas5P pinned when they were added, 2026-12-31
+    ("Rodas4P W=1", 0x523b85d0243539d1),
+    ("Rodas4P W=4", 0xf8efba892ffc40c8),
+    ("Rodas4P W=4 constant", 0xd19ace4e2bc6a534),
+    ("Rodas5P W=1", 0xec7dc9a454ed4b66),
+    ("Rodas5P W=4", 0x27b1148604d8a474),
+    ("Rodas5P W=4 constant", 0xf6c0f9b0e5eaa138),
     ("Bdf W=1", 0x0a12ad757bc7cea4),
     ("Bdf W=4", 0xb6d60cce6d1cbadd),
     ("Bdf W=4 constant", 0x9d820e3adf6974e5),
@@ -327,8 +334,8 @@ fn shared_step_control_keeps_the_earlier_batch_bits() {
         }
     };
     let mut got = vec![];
-    // the methods of 881e08e (KenCarp47 and KenCarp58 came later; their shared 4-lane bits are in EVERY_METHOD)
-    for m in Method::ALL.into_iter().filter(|m| !matches!(m, Method::KenCarp47 | Method::KenCarp58)) {
+    // the methods of 881e08e (KenCarp47, KenCarp58, Rodas4P and Rodas5P came later; their shared 4-lane bits are in EVERY_METHOD)
+    for m in Method::ALL.into_iter().filter(|m| !matches!(m, Method::KenCarp47 | Method::KenCarp58 | Method::Rodas4P | Method::Rodas5P)) {
         got.push((format!("{m:?} W=4"), run(&shared(SimOptions { rtol: 1e-6, atol: 1e-9, ..opts(m) }))));
         got.push((format!("{m:?} W=4 constant"), run(&shared(SimOptions { controller: Controller::constant(1.0 / 64.0), ..opts(m) }))));
     }

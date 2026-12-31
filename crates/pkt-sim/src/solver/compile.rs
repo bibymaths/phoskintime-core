@@ -1326,12 +1326,14 @@ impl Compiled {
             rest_ia_tape: rest_ia_tape.into(),
             rest_ia_jvp,
             max_block,
+            time_in_rates: false,
             block_of_state,
             const_reads_blocks,
             const_reads_init,
             jit: None,
             jit_wide: None,
         };
+        c.time_in_rates = c.reads_time();
         c.tangent_reads = c.tangent_reads();
         (c.tangent_reads_stage, c.stage_tan_not_copied) = c.tangent_reads_stage();
         if pkt_kernels::jit::enabled() {

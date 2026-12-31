@@ -324,6 +324,12 @@ impl Compiled {
             Some(c) => c.to_vec(),
             None => self.const_default.iter().map(|&v| [v; W]).collect(),
         };
+        if o.method.rosenbrock() {
+            return Err(CoreError::Input(format!(
+                "adjoints are not available with the Rosenbrock method {} (use a Runge-Kutta method, BDF or LSODA)",
+                o.method.name()
+            )));
+        }
         let tab = match method {
             Adjoint::Discrete(_) => Some(o.method.tableau().ok_or_else(|| {
                 CoreError::Input(format!(

@@ -50,6 +50,8 @@ pub(crate) struct Work<const W: usize> {
     pub(crate) jrec: Option<Vec<Jump<W>>>,
     /// a failed solve of the algebraic rules (lane, reason), for `Compiled::dae_check`
     pub(crate) dae_error: Option<(usize, String)>,
+    /// a Rosenbrock step's copy of the registers at the step's start (`rosenbrock.rs`); written before it is read
+    pub(crate) rsnap: Vec<[f64; W]>,
 }
 
 #[inline]
@@ -234,6 +236,7 @@ impl Compiled {
             cap: [f64::INFINITY; W],
             jrec: None,
             dae_error: None,
+            rsnap: Vec::new(),
         }
     }
 
