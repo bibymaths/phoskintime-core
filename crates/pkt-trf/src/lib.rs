@@ -124,6 +124,33 @@ pub struct Options {
     /// out of time keeps the point it reached and ends with [`Status::MaxTime`]. A convergence test that holds there
     /// wins.
     pub max_seconds: Option<f64>,
+    /// Geodesic acceleration (not in SciPy; default `None`, off; SOLVER_GAPS G-05): a second-order correction of
+    /// the trust-region step ([`Geodesic`]). With it the iterates are no longer SciPy's.
+    pub geodesic: Option<Geodesic>,
+}
+
+/// Geodesic acceleration of the Levenberg-Marquardt / trust-region step ("Improvements to the Levenberg-Marquardt
+/// algorithm for nonlinear least-squares minimization", arXiv:1201.5885; "Geodesic acceleration and the
+/// small-curvature approximation for nonlinear least squares", arXiv:1207.4999). With `v` the trust-region step
+/// and `α` its damping, the acceleration `a` solves the same damped problem with the residuals' second directional
+/// derivative `r_vv` in place of the residuals: `(J_augᵀ J_aug + α I) a_h = -D Jᵀ r_vv` (scaled variables, by the
+/// factorisation's `s` and `V`); `r_vv ≈ (2/h) ((r(x + h v) - r(x)) / h - J v)`, one more residual evaluation per
+/// trial (counted in `nfev`). The trial is `v + a/2` when `2 ‖a_h‖ / ‖v_h‖ <= ratio_max` and it stays inside the
+/// trust region (and, with bounds, strictly inside them); else `v`. Applied on the dense factorisation and to
+/// trust-region steps only (a structured, sparse or LSMR subproblem, a reflected or a Cauchy step: none); refused
+/// with a robust loss or secant updates.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Geodesic {
+    /// finite-difference step along `v`, as a fraction of it (default 0.1, the papers')
+    pub h: f64,
+    /// largest `2 ‖a‖ / ‖v‖` taken (default 0.75)
+    pub ratio_max: f64,
+}
+
+impl Default for Geodesic {
+    fn default() -> Self {
+        Geodesic { h: 0.1, ratio_max: 0.75 }
+    }
 }
 
 /// SciPy's `tr_solver`: how each outer iteration's trust-region subproblem is solved.
@@ -168,6 +195,7 @@ impl Default for Options {
             tr_solver: TrSolver::Exact,
             loss: None,
             max_seconds: None,
+            geodesic: None,
         }
     }
 }
@@ -304,6 +332,8 @@ pub struct Solution {
     pub sparse_factorizations: usize,
     /// Jacobians that were secant updates ([`Options::secant`]), not evaluations (not in `njev`)
     pub secant_updates: usize,
+    /// trials that took the geodesic acceleration ([`Options::geodesic`])
+    pub geodesic_steps: usize,
     /// LSMR solves, one per outer iteration ([`TrSolver::Lsmr`]; diagnostics)
     pub lsmr_solves: usize,
     /// LSMR iterations over all solves (diagnostics)
@@ -417,6 +447,14 @@ pub fn least_squares_with_callback<P: Problem + ?Sized>(
         }
         if o.secant > 0 {
             return Err(InputError::Loss("secant updates with a robust loss".into()));
+        }
+    }
+    if let Some(gd) = &o.geodesic {
+        if o.loss.is_some() || o.secant > 0 {
+            return Err(InputError::Loss("geodesic acceleration with a robust loss or secant updates".into()));
+        }
+        if !(gd.h > 0.0 && gd.h.is_finite() && gd.ratio_max > 0.0 && gd.ratio_max.is_finite()) {
+            return Err(InputError::Shape(format!("geodesic h {} and ratio_max {} must be > 0", gd.h, gd.ratio_max)));
         }
     }
     let eps = common::EPS;

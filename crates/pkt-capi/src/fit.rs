@@ -23,6 +23,8 @@ pub struct FitArgs {
     pub ptrf_structure: Option<String>,
     /// secant updates in a row between exact Jacobians (`ptrf` only; 0: none)
     pub ptrf_secant: Option<usize>,
+    /// geodesic acceleration of the trust-region steps (`ptrf` only; default off)
+    pub ptrf_geodesic: Option<bool>,
     /// `exact` or `lsmr` ([`PtrfTrSolver::from_name`]; `ptrf` only)
     pub ptrf_tr_solver: Option<String>,
     /// relative cost-change tolerance
@@ -95,6 +97,9 @@ impl FitArgs {
         }
         if let Some(n) = self.ptrf_secant {
             o.ptrf_secant = n;
+        }
+        if let Some(b) = self.ptrf_geodesic {
+            o.ptrf_geodesic = b;
         }
         if let Some(n) = self.max_nfev {
             o.max_nfev = n;
@@ -237,6 +242,7 @@ impl FitArgs {
             optimizer: a.opt_str("optimizer")?,
             ptrf_structure: a.opt_str("ptrf_structure")?,
             ptrf_secant: a.opt_usize("ptrf_secant")?,
+            ptrf_geodesic: a.opt_bool("ptrf_geodesic")?,
             ptrf_tr_solver: a.opt_str("ptrf_tr_solver")?,
             ftol: a.opt_f64("ftol")?,
             xtol: a.opt_f64("xtol")?,
@@ -337,6 +343,7 @@ pub(crate) fn options_dict(o: &FitOptions) -> Value {
     d.set("optimizer", Value::str(o.optimizer.name()));
     d.set("ptrf_structure", Value::str(o.ptrf_structure.name()));
     d.set("ptrf_secant", Value::uint(o.ptrf_secant));
+    d.set("ptrf_geodesic", Value::Bool(o.ptrf_geodesic));
     d.set("ptrf_tr_solver", Value::str(o.ptrf_tr_solver.name()));
     d.set("ftol", Value::float(o.ftol));
     d.set("xtol", Value::float(o.xtol));

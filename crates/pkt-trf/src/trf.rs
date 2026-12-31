@@ -288,6 +288,7 @@ fn finish(
         structured_factorizations: factorizations[1],
         sparse_factorizations: factorizations[2],
         secant_updates: 0,
+        geodesic_steps: 0,
         lsmr_solves: 0,
         lsmr_iterations: 0,
     }
@@ -336,6 +337,93 @@ fn solve_tr(
     kinds[0] += 1;
     let (a, _) = solve_lsq_trust_region(n, m, fac, delta, alpha, &mut w.p_h, &mut w.suf, &mut w.w).expect("dense solve");
     Ok(a)
+}
+
+
+/// Geodesic acceleration of the trust-region step `w.p_h` (scaled; `w.p = d w.p_h`) with damping `alpha`
+/// ([`crate::Geodesic`]): on success `w.p_h` and `w.p` become `v + a/2` and the model's predicted reduction of that
+/// step is returned. `None`: not applicable (not the dense factorisation, a failed or non-finite evaluation, the
+/// acceleration too large, or the step leaving the trust region or the bounds); `w` is then unchanged. `nfev`
+/// counts the evaluation.
+#[allow(clippy::too_many_arguments)]
+fn geodesic<P: Problem + ?Sized>(
+    prob: &mut P,
+    gd: &crate::Geodesic,
+    x: &[f64],
+    f: &[f64],
+    j: &[f64],
+    d: &[f64],
+    fac: &AugFactor,
+    alpha: f64,
+    delta: f64,
+    bounds: Option<(&[f64], &[f64])>,
+    g_h: &[f64],
+    w: &mut Work,
+    nfev: &mut usize,
+) -> Option<f64> {
+    if fac.path_index() != 0 {
+        return None;
+    }
+    let (m, n) = (f.len(), x.len());
+    let vn = norm(&w.p_h);
+    if !(vn > 0.0) {
+        return None;
+    }
+    // r_vv from one more residual at x + h v
+    let xt: Vec<f64> = (0..n).map(|i| x[i] + gd.h * w.p[i]).collect();
+    let mut ft = vec![0.0; m];
+    let ok = prob.residual(&xt, &mut ft);
+    *nfev += 1;
+    if !ok || !all_finite(&ft) {
+        return None;
+    }
+    let mut rvv = vec![0.0; m];
+    for r in 0..m {
+        let jr = &j[r * n..(r + 1) * n];
+        let jv: f64 = jr.iter().zip(&w.p).map(|(a, b)| a * b).sum();
+        rvv[r] = (2.0 / gd.h) * ((ft[r] - f[r]) / gd.h - jv);
+    }
+    // b = D Jᵀ r_vv; a_h = -Σ_i v_i (v_iᵀ b) / (s_i² + α)
+    let mut b = vec![0.0; n];
+    for r in 0..m {
+        let jr = &j[r * n..(r + 1) * n];
+        for c in 0..n {
+            b[c] += jr[c] * rvv[r];
+        }
+    }
+    for c in 0..n {
+        b[c] *= d[c];
+    }
+    let mut a_h = vec![0.0; n];
+    for i in 0..fac.k() {
+        let vi = fac.v_col(i);
+        let si = fac.s()[i];
+        let den = si * si + alpha;
+        if !(den > 0.0) {
+            continue;
+        }
+        let c: f64 = vi.iter().zip(&b).map(|(p, q)| p * q).sum::<f64>() / den;
+        for k in 0..n {
+            a_h[k] -= c * vi[k];
+        }
+    }
+    let an = norm(&a_h);
+    if !an.is_finite() || 2.0 * an / vn > gd.ratio_max {
+        return None;
+    }
+    let p_new: Vec<f64> = (0..n).map(|i| w.p_h[i] + 0.5 * a_h[i]).collect();
+    if norm(&p_new) > delta {
+        return None;
+    }
+    let step: Vec<f64> = (0..n).map(|i| d[i] * p_new[i]).collect();
+    if let Some((lb, ub)) = bounds {
+        if (0..n).any(|i| !(x[i] + step[i] > lb[i] && x[i] + step[i] < ub[i])) {
+            return None;
+        }
+    }
+    w.p_h.copy_from_slice(&p_new);
+    w.p.copy_from_slice(&step);
+    Some(-evaluate_quadratic(fac, g_h, &w.p_h))
 }
 
 /// `trf_bounds`.
@@ -402,6 +490,7 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
     let (mut x_new, mut f_new) = (vec![0.0; n], vec![0.0; m]);
     let mut cost_new = 0.0;
     let mut step_kinds = [0usize; 3];
+    let mut geo_steps = 0usize;
     let mut active = vec![0i8; n];
     // the secant experiment (`Options::secant`): the exact Jacobians' nonzero pattern, the updates in a row since
     // the last exact one, all updates, and whether `j` is an exact one
@@ -518,6 +607,17 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
                     break;
                 }
             };
+            let mut predicted_reduction = predicted_reduction;
+            if let (Some(gd), None, StepKind::TrustRegion) = (&o.geodesic, sub.as_ref(), kind) {
+                if nfev + 1 < max_nfev {
+                    if let Some(pr) =
+                        geodesic(prob, gd, &x, &f, &j, &d, &fac, alpha, delta, Some((lb, ub)), &g_h, &mut w, &mut nfev)
+                    {
+                        predicted_reduction = pr;
+                        geo_steps += 1;
+                    }
+                }
+            }
             step_kinds[kind as usize] += 1;
             let (step, step_h) = step_of(&w, kind);
             for i in 0..n {
@@ -618,6 +718,7 @@ pub(crate) fn trf_bounds<P: Problem + ?Sized>(
     }
     let mut sol = finish(x, cost, f_true, g, g_norm, lb, ub, true, o.xtol, stop, nfev, njev, iteration, step_kinds, kinds);
     sol.secant_updates = secant_total;
+    sol.geodesic_steps = geo_steps;
     if let Some(sub) = sub {
         sol.lsmr_solves = sub.lsmr_solves;
         sol.lsmr_iterations = sub.lsmr_iterations;
@@ -675,6 +776,7 @@ pub(crate) fn trf_no_bounds<P: Problem + ?Sized>(
     let mut cost_new = 0.0;
     let mut g_norm;
     let mut step_kinds = [0usize; 3];
+    let mut geo_steps = 0usize;
 
     loop {
         g_norm = norm_inf(&g);
@@ -726,6 +828,17 @@ pub(crate) fn trf_no_bounds<P: Problem + ?Sized>(
             step_kinds[0] += 1;
             for i in 0..n {
                 w.p[i] = d[i] * w.p_h[i];
+            }
+            let mut predicted_reduction = predicted_reduction;
+            if let (Some(gd), None) = (&o.geodesic, sub.as_ref()) {
+                if nfev + 1 < max_nfev {
+                    if let Some(pr) = geodesic(prob, gd, &x, &f, &j, &d, &fac, alpha, delta, None, &g_h, &mut w, &mut nfev) {
+                        predicted_reduction = pr;
+                        geo_steps += 1;
+                    }
+                }
+            }
+            for i in 0..n {
                 x_new[i] = x[i] + w.p[i];
             }
             let ok = prob.residual(&x_new, &mut f_new);
@@ -777,6 +890,7 @@ pub(crate) fn trf_no_bounds<P: Problem + ?Sized>(
         }
     }
     let mut sol = finish(x, cost, f_true, g, g_norm, &[], &[], false, o.xtol, stop, nfev, njev, iteration, step_kinds, kinds);
+    sol.geodesic_steps = geo_steps;
     if let Some(sub) = sub {
         sol.lsmr_solves = sub.lsmr_solves;
         sol.lsmr_iterations = sub.lsmr_iterations;

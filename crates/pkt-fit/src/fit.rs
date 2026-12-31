@@ -139,6 +139,10 @@ pub struct FitOptions {
     /// `max_time` (sbmlsim's `MaxTime`: not converged). It is checked between iterations (and, with `ptrf`, trial
     /// steps), so one evaluation can run past it; a limit of 0 stops after the start's evaluation.
     pub max_seconds: Option<f64>,
+    /// `ptrf` only: geodesic acceleration of its trust-region steps ([`pkt_trf::Options::geodesic`] with its
+    /// defaults; default false, off; SOLVER_GAPS G-05). Applied on the dense factorisation (set
+    /// `ptrf_structure` dense to have it everywhere); refused with a loss or secant updates.
+    pub ptrf_geodesic: bool,
     /// `de` only: its settings (sbmlsim's defaults)
     pub de: DeOptions,
 }
@@ -164,7 +168,8 @@ impl Default for FitOptions {
             optimizer: Optimizer::Ptrf,
             sim: SimOptions { method: pkt_sim::rk::Method::KenCarp5, ..SimOptions::default() },
             ftol: 1e-8, xtol: 1e-8, gtol: 1e-8, max_nfev: 0, max_iter: 100_000, ptrf_structure: PtrfStructure::Auto, ptrf_secant: 0,
-            ptrf_tr_solver: PtrfTrSolver::Exact, loss: None, f_scale: 1.0, max_seconds: None, de: DeOptions::default() }
+            ptrf_tr_solver: PtrfTrSolver::Exact, loss: None, f_scale: 1.0, max_seconds: None, ptrf_geodesic: false,
+            de: DeOptions::default() }
     }
 }
 
@@ -727,6 +732,7 @@ fn fit_ptrf(
         tr_solver: o.ptrf_tr_solver.clone(),
         loss,
         max_seconds: o.max_seconds,
+        geodesic: o.ptrf_geodesic.then(pkt_trf::Geodesic::default),
     };
     let res = pkt_trf::least_squares(&mut prob, z0, lo, hi, &opts);
     let secs = t.elapsed().as_secs_f64();
