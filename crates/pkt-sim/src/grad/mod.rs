@@ -4,3 +4,4 @@
 pub mod adjoint;
 pub mod sens;
 mod events;
+pub mod global_error;
