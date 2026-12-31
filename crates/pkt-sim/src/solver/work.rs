@@ -57,6 +57,11 @@ pub(crate) struct Work<const W: usize> {
     pub(crate) jkeep: Vec<bool>,
     /// the run reuses Jacobians: factorisations save theirs
     pub(crate) jreuse: bool,
+    /// the dense block factors in single precision ([`super::FactorPrecision::Single`]): `lu32`, `piv32` (and `lu`,
+    /// `piv` hold the same factors widened)
+    pub(crate) single: bool,
+    pub(crate) lu32: Vec<Vec<[f32; W]>>,
+    pub(crate) piv32: Vec<Vec<[f32; W]>>,
     /// a Rosenbrock step's copy of the registers at the step's start (`rosenbrock.rs`); written before it is read
     pub(crate) rsnap: Vec<[f64; W]>,
 }
@@ -198,6 +203,7 @@ impl Compiled {
         w.jage.fill(usize::MAX);
         w.jkeep.fill(false);
         w.jreuse = false;
+        w.single = false;
     }
 
     pub(crate) fn work<const W: usize>(&self) -> Work<W> {
@@ -254,6 +260,9 @@ impl Compiled {
             jage: vec![usize::MAX; self.blocks.len()],
             jkeep: vec![false; self.blocks.len()],
             jreuse: false,
+            single: false,
+            lu32: self.blocks.iter().map(|_| vec![]).collect(),
+            piv32: self.blocks.iter().map(|_| vec![]).collect(),
         }
     }
 
@@ -431,7 +440,24 @@ impl Compiled {
                         x[q] -= c * jv[q];
                     }
                 }
-                let ok = lanes::factor::<W>(n, m, &mut w.piv[bi]);
+                let ok = if w.single {
+                    // f32 factors; the widened copy in `lu`, `piv` for any f64 solve with them
+                    let (l32, p32) = (&mut w.lu32[bi], &mut w.piv32[bi]);
+                    l32.clear();
+                    l32.extend(m.iter().map(|v| v.map(|x| x as f32)));
+                    p32.clear();
+                    p32.resize(n, [0.0; W]);
+                    let ok = pkt_linalg::linalg::lu_factor_lanes_f32::<W>(n, l32, p32);
+                    for (d, s) in m.iter_mut().zip(l32.iter()) {
+                        *d = s.map(f64::from);
+                    }
+                    for (d, s) in w.piv[bi].iter_mut().zip(p32.iter()) {
+                        *d = s.map(f64::from);
+                    }
+                    ok
+                } else {
+                    lanes::factor::<W>(n, m, &mut w.piv[bi])
+                };
                 if ok.iter().all(|&o| o) {
                     Ok(())
                 } else {
@@ -495,6 +521,13 @@ impl Compiled {
         let blk = &self.blocks[bi];
         let n = blk.states.len();
         match &blk.sparse {
+            None if w.single && w.lu32[bi].len() == n * n => {
+                let mut b: Vec<[f32; W]> = w.rhs[..n].iter().map(|v| v.map(|x| x as f32)).collect();
+                pkt_linalg::linalg::lu_solve_lanes_f32::<W>(n, &w.lu32[bi], &w.piv32[bi], &mut b);
+                for (d, s) in w.rhs[..n].iter_mut().zip(&b) {
+                    *d = s.map(f64::from);
+                }
+            }
             None => lanes::lu_solve::<W>(n, &w.lu[bi], &w.piv[bi], &mut w.rhs[..n]),
             Some(sp) => {
                 use faer::linalg::solvers::Solve;

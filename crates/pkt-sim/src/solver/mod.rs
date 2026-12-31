@@ -100,12 +100,35 @@ pub struct SimOptions {
     /// When the implicit Runge-Kutta stages make new block factors and Jacobians (default: the core's rule, which
     /// keeps the bits); see [`FactorReuse`].
     pub reuse: FactorReuse,
+    /// The precision of the dense block factors of the implicit Runge-Kutta methods' Newton iterations (SOLVER_GAPS
+    /// G-18, opt-in; default [`FactorPrecision::Double`]); see [`FactorPrecision`].
+    pub factor_precision: FactorPrecision,
     /// State events with a Runge-Kutta method (SOLVER_GAPS G-12, opt-in; default false): a trigger that is one
     /// comparison whose margin is affine in the states and time is a cubic along each step's cubic Hermite
     /// interpolant; its critical points in the step are added to the samples, so between two samples it is
     /// monotone and no two switches of it are missed (guaranteed with respect to the interpolant, up to rounding).
     /// Other triggers keep the four samples. More samples change the bits of a run with such triggers.
     pub event_isolation: bool,
+}
+
+/// The precision of the block factors `I - g J_bb` of the Newton iterations of the implicit Runge-Kutta methods
+/// (ESDIRK, SDIRK).
+///
+/// `Single` forms and applies the dense factors in `f32` (partial pivoting, the same operations as the `f64` ones;
+/// IEEE single precision without fused operations, so the bits are the same on every target): mixed precision, the
+/// Newton residuals, the iterates and the error control stay in `f64`, so the solution meets the same tolerances
+/// and the factors' rounding only slows Newton's contraction (a simplified Newton iteration with an approximate
+/// matrix). The run's bits differ from `Double`'s. The storage stays `f64` on the CPU path: no speed is claimed (no
+/// measurement); it is the numerical basis of a single-precision SIMD or GPU path. Sparse blocks keep `f64`.
+/// Refused with the Rosenbrock methods (their factors are the step's linear solve), with explicit methods and BDF or
+/// LSODA (no such factors), and with forward sensitivities and adjoints (their tangent solves need the exact factors).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum FactorPrecision {
+    /// `f64` factors (the default)
+    #[default]
+    Double,
+    /// `f32` factors, `f64` Newton (mixed precision)
+    Single,
 }
 
 /// When the implicit Runge-Kutta stages (SDIRK, ESDIRK) make new factors of `I - g J` and new Jacobians
@@ -232,6 +255,7 @@ impl Default for SimOptions {
             y0_mode: Y0Mode::State,
             outputs: OutputMode::Stop,
             reuse: FactorReuse::default(),
+            factor_precision: FactorPrecision::Double,
             event_isolation: false,
         }
     }

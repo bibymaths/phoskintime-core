@@ -182,6 +182,121 @@ pub fn lu_factor_lanes<const W: usize>(n: usize, m: &mut [[f64; W]], piv: &mut [
     ok
 }
 
+/// [`lu_factor_lanes`] in single precision (SOLVER_GAPS G-18, mixed precision): the same operations in the same
+/// order on `f32` (IEEE, no fused operations: the same bits on every target).
+pub fn lu_factor_lanes_f32<const W: usize>(n: usize, m: &mut [[f32; W]], piv: &mut [[f32; W]]) -> [bool; W] {
+    let mut ok = [true; W];
+    for k in 0..n {
+        let mut best = [0.0f32; W];
+        let mut pk = [k as f32; W];
+        for l in 0..W {
+            best[l] = m[k * n + k][l].abs();
+        }
+        for i in (k + 1)..n {
+            let v = m[i * n + k];
+            for l in 0..W {
+                let a = v[l].abs();
+                if a > best[l] {
+                    best[l] = a;
+                    pk[l] = i as f32;
+                }
+            }
+        }
+        piv[k] = pk;
+        for i in (k + 1)..n {
+            let fi = i as f32;
+            if !pk.iter().any(|&p| p == fi) {
+                continue;
+            }
+            for j in 0..n {
+                let (rk, ri) = (m[k * n + j], m[i * n + j]);
+                let (mut nk, mut ni) = (rk, ri);
+                for l in 0..W {
+                    if pk[l] == fi {
+                        nk[l] = ri[l];
+                        ni[l] = rk[l];
+                    }
+                }
+                m[k * n + j] = nk;
+                m[i * n + j] = ni;
+            }
+        }
+        let p = m[k * n + k];
+        let mut inv = [0.0f32; W];
+        for l in 0..W {
+            if !(p[l] != 0.0 && p[l].is_finite()) {
+                ok[l] = false;
+            }
+            inv[l] = 1.0 / p[l];
+        }
+        for i in (k + 1)..n {
+            let mut f = m[i * n + k];
+            for l in 0..W {
+                f[l] *= inv[l];
+            }
+            m[i * n + k] = f;
+            for j in (k + 1)..n {
+                let mk = m[k * n + j];
+                let mut mi = m[i * n + j];
+                for l in 0..W {
+                    mi[l] -= f[l] * mk[l];
+                }
+                m[i * n + j] = mi;
+            }
+        }
+    }
+    ok
+}
+
+/// Solve with the factors of [`lu_factor_lanes_f32`] in single precision.
+pub fn lu_solve_lanes_f32<const W: usize>(n: usize, m: &[[f32; W]], piv: &[[f32; W]], b: &mut [[f32; W]]) {
+    for k in 0..n {
+        let pk = piv[k];
+        for i in (k + 1)..n {
+            let fi = i as f32;
+            if !pk.iter().any(|&p| p == fi) {
+                continue;
+            }
+            let (bk, bi) = (b[k], b[i]);
+            let (mut nk, mut ni) = (bk, bi);
+            for l in 0..W {
+                if pk[l] == fi {
+                    nk[l] = bi[l];
+                    ni[l] = bk[l];
+                }
+            }
+            b[k] = nk;
+            b[i] = ni;
+        }
+    }
+    for i in 1..n {
+        let mut s = b[i];
+        for j in 0..i {
+            let f = m[i * n + j];
+            let x = b[j];
+            for l in 0..W {
+                s[l] -= f[l] * x[l];
+            }
+        }
+        b[i] = s;
+    }
+    for k in (0..n).rev() {
+        let mut s = b[k];
+        for j in (k + 1)..n {
+            let u = m[k * n + j];
+            let x = b[j];
+            for l in 0..W {
+                s[l] -= u[l] * x[l];
+            }
+        }
+        let d = m[k * n + k];
+        for l in 0..W {
+            s[l] /= d[l];
+        }
+        b[k] = s;
+    }
+}
+
 /// [`lu_factor_lanes`] for one lane on plain `f64`: the same operations in the same order (bit-identical), with
 /// the row swap done directly (the lane version scans the rows below for the pivot row) and one length check
 /// instead of one per access.

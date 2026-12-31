@@ -1828,6 +1828,9 @@ impl Compiled {
         bcast: bool,
         fwd1: Option<Forward1>,
     ) -> Result<SensFlat<W>, CoreError> {
+        if o.factor_precision != crate::solver::FactorPrecision::Double {
+            return Err(CoreError::unsupported("forward sensitivities with single-precision factors", "factor_precision"));
+        }
         // the multistep sweep is its own copy of the body (`MS`): the Runge-Kutta one has none of its code
         if matches!(o.method, crate::rk::Method::Bdf | crate::rk::Method::Lsoda) {
             #[cfg(target_arch = "x86_64")]

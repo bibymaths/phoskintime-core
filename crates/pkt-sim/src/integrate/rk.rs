@@ -535,6 +535,7 @@ impl Compiled {
         let gamma = tab.diag.iter().copied().fold(0.0f64, f64::max);
         let ru = o.reuse;
         w.jreuse = ru.jac_max_age > 0;
+        w.single = o.factor_precision == crate::solver::FactorPrecision::Single;
         if gamma > 0.0 {
             let g = h * gamma;
             for bi in 0..self.blocks.len() {

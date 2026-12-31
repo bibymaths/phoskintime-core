@@ -386,6 +386,21 @@ impl Compiled {
                 return Err(CoreError::unsupported(format!("{mode} with {what}"), "options"));
             }
         }
+        if o.factor_precision == FactorPrecision::Single {
+            let implicit_rk = o.method.tableau().is_some_and(|t| t.ros.is_none() && t.diag.iter().any(|&d| d > 0.0));
+            let what = if !implicit_rk {
+                Some(format!("method {}", o.method.name()))
+            } else if o.legacy_sdirk4 {
+                Some("the legacy SDIRK4".into())
+            } else if o.record_steps || o.record_states > 0 || o.record_stages {
+                Some("sensitivities and adjoints (recorded steps, states or stages)".into())
+            } else {
+                None
+            };
+            if let Some(what) = what {
+                return Err(CoreError::unsupported(format!("single-precision factors with {what}"), "factor_precision"));
+            }
+        }
         let mut w = self.take_work::<W>();
         let t0 = o.t0;
         if !(o.rtol > 0.0 && o.rtol.is_finite()) || !(o.atol >= 0.0 && o.atol.is_finite()) {

@@ -332,6 +332,9 @@ impl Compiled {
         method: Adjoint,
         loss: Loss<'_, W>,
     ) -> Result<Gradient<W>, CoreError> {
+        if o.factor_precision != crate::solver::FactorPrecision::Double {
+            return Err(CoreError::unsupported("adjoints with single-precision factors", "factor_precision"));
+        }
         if !changes.is_empty() {
             if !matches!(method, Adjoint::Discrete(_)) {
                 return Err(CoreError::unsupported("gradient (adjoint) with timed changes, other than discrete", "adjoint"));
