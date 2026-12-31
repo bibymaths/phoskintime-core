@@ -65,3 +65,19 @@ fn delay_jacobian_matches_differences() {
     eprintln!("|J - fd| {err:.2e} (max {scale:.2e})");
     assert!(err <= 1e-6 * scale, "{err}");
 }
+
+#[test]
+fn delay_adjoint_gradient_is_jtr() {
+    let p = Problem::from_json(&doc()).unwrap();
+    let o = SimOptions { rtol: 1e-11, atol: 1e-13, method: pkt_sim::rk::Method::KenCarp5, delay_history_control: true, ..SimOptions::default() };
+    let x = [-0.3, -0.15, 0.3, -0.5, -0.1];
+    let (e, j) = p.jacobian_auto(&x, &o).unwrap();
+    let n = x.len();
+    let jtr: Vec<f64> = (0..n).map(|k| e.residuals.iter().enumerate().map(|(i, r)| j[i * n + k] * r).sum()).collect();
+    let (ea, g) = p.gradient_adjoint(&x, &o, pkt_sim::adjoint::Adjoint::Interpolated).unwrap();
+    assert!((ea.cost() - e.cost()).abs() <= 1e-12 * e.cost());
+    let scale = jtr.iter().fold(0.0f64, |a, b| a.max(b.abs()));
+    let err = g.iter().zip(&jtr).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
+    eprintln!("|g - Jtr| {err:.2e} (max {scale:.2e})");
+    assert!(err <= 1e-6 * scale, "{g:?} vs {jtr:?}");
+}

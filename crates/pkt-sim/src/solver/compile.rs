@@ -541,9 +541,18 @@ impl Compiled {
                     b.store(r, v);
                     Ok((b.finish().into(), r))
                 };
+                let x_state = match x {
+                    Expr::Sym(s) => state_index.get(s.as_str()).copied(),
+                    _ => None,
+                };
+                let d_simple = match d {
+                    Expr::Num(_) => Some(None),
+                    Expr::Sym(s) => const_ids.iter().position(|c| c == s).map(Some),
+                    _ => None,
+                };
                 let (x, x_reg) = tape_of(x)?;
                 let (d, d_reg) = tape_of(d)?;
-                delays.push(super::delay::DelaySpec { sym: delay_syms[k], x, x_reg, d, d_reg, pure, constant_d });
+                delays.push(super::delay::DelaySpec { sym: delay_syms[k], x, x_reg, d, d_reg, pure, constant_d, x_state, d_simple });
             }
             let order = topo(&order).map_err(|c| CoreError::unsupported("delays that depend on each other", c))?;
             delays = order.into_iter().map(|k| delays[k].clone()).collect();
@@ -969,7 +978,8 @@ impl Compiled {
         // reverse-mode tapes (vector-Jacobian products over the blocks, for the adjoints)
         let mut adj_of: HashMap<u32, u32> = HashMap::new();
         let mut adj_regs = vec![];
-        for &r in state_regs.iter().chain(&assign_regs).chain(&const_regs).chain(&freg).chain(&discrete_regs) {
+        // (the delays' registers too: the adjoint of a model with delay() reads their adjoints)
+        for &r in state_regs.iter().chain(&assign_regs).chain(&const_regs).chain(&freg).chain(&discrete_regs).chain(&delay_syms) {
             let a = regs.named(&format!("__adj{r}"));
             adj_of.insert(r, a);
             adj_regs.push(a);

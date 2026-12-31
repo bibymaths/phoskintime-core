@@ -14,12 +14,15 @@
 //!
 //! Vector-Jacobian products run on the reverse-mode tapes over the lanes: every parameter set of the batch gets
 //! its gradient in the same sweep. Step sizes are not differentiated (as diffrax). Events (`events.rs`): the jump
-//! conditions, with the trigger time's sensitivity where it depends on the parameters. Not yet: event delays and
-//! `delay()` with adjoints (refused by name); timed changes with the discrete adjoint ([`Compiled::gradient_changes`]). A steady-state or pre-equilibrated start's rest state
+//! conditions, with the trigger time's sensitivity where it depends on the parameters. `delay()`: the interpolated
+//! adjoint of a state delayed by a number or a constant, without events (`delay_adjoint.rs`). Not yet: event delays
+//! and other forms of `delay()` with adjoints (refused by name); timed changes with the discrete adjoint ([`Compiled::gradient_changes`]). A steady-state or pre-equilibrated start's rest state
 //! is differentiated by the implicit function theorem, one transposed solve on the conservation-reduced blocks
 //! (as AMICI's steady-state adjoint).
 
 use super::events::Jumps;
+#[path = "delay_adjoint.rs"]
+mod delay_adjoint;
 use pkt_model::error::CoreError;
 use pkt_kernels::lanes;
 use crate::multistep::ShiftLu;
@@ -382,8 +385,24 @@ impl Compiled {
             Adjoint::Discrete(Checkpoint::Bisection) | Adjoint::Discrete(Checkpoint::Binomial(_)) => usize::MAX,
             Adjoint::Backsolve => usize::MAX,
         };
-        // a model with state events runs every lane alone, so does its gradient
-        if W > 1 && self.has_state_events() {
+        if !self.delays.is_empty() {
+            let why = if method != Adjoint::Interpolated {
+                Some("gradient (adjoint) of a model with delay(), other than the interpolated adjoint")
+            } else if !self.events.is_empty() {
+                Some("gradient (adjoint) of a model with delay() and events")
+            } else if rest.is_some() {
+                Some("gradient (adjoint) of a model with delay() and a steady-state start")
+            } else if !changes.is_empty() {
+                Some("gradient (adjoint) of a model with delay() and timed changes")
+            } else {
+                None
+            };
+            if let Some(why) = why {
+                return Err(CoreError::unsupported(why, "delay"));
+            }
+        }
+        // a model with state events (or delay()) runs every lane alone, so does its gradient
+        if W > 1 && (self.has_state_events() || !self.delays.is_empty()) {
             return self.gradient_each::<W>(&c, times, selections, o, method, loss);
         }
         let fo = SimOptions { record_steps: true, record_states: stride, ..o.clone() };
@@ -508,7 +527,11 @@ impl Compiled {
             }
             Adjoint::Interpolated => {
                 let tab = tab.unwrap_or_else(|| Method::Sdirk4.tableau().unwrap());
-                ybar = self.interpolated(&mut w, &tab, &steps, &stored, &jumps, times, selections, &seeds, o, t_end, &mut g)?;
+                ybar = if self.delays.is_empty() {
+                    self.interpolated(&mut w, &tab, &steps, &stored, &jumps, times, selections, &seeds, o, t_end, &mut g)?
+                } else {
+                    self.interpolated_delay(&mut w, &tab, &steps, &stored, times, selections, &seeds, o, t_end, &mut g)?
+                };
             }
             Adjoint::Backsolve => {
                 let yn = stored.get(&n).cloned().ok_or_else(|| CoreError::Input("internal: final state not recorded".into()))?;

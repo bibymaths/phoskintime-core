@@ -26,6 +26,10 @@ pub(crate) struct DelaySpec {
     /// `d` reads constants no event assigns only: its value caps the steps (else a delay shorter than the step
     /// reads the last segment's interpolant beyond its end)
     pub(crate) constant_d: bool,
+    /// `x` is a state (its index): the form the adjoint differentiates
+    pub(crate) x_state: Option<usize>,
+    /// `d` is a number (Some(None)) or a constant (Some(Some(index))): the form the adjoint differentiates
+    pub(crate) d_simple: Option<Option<usize>>,
 }
 
 /// An accepted step `[t, t + h]`.

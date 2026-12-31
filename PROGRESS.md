@@ -53,7 +53,8 @@ adjoint), G-11 timed changes (e1a383b), G-12 (453497a), G-13 (48c655c), G-14 (f0
 (5f7c9a9), G-17 (ab0ae71 and later: polynomial and rational laws), G-18 mixed precision (single-precision block factors; GPU path not
 done). G-04 partly (b32b073: Step/Dense outputs with per-lane control, lane by lane). G-11 delay(): forward mode via the
 tangent model, plus `delay_history_control` (the cubic delay history was never error-controlled: 1.7e-6 off an exact
-solution whatever rtol, measured on an invented DDE). Left: sensitivities and adjoints of delay models, the GPU part of G-18, G-09 (diagnosis, needs a run), the SIMD
+solution whatever rtol, measured on an invented DDE). Then (owner "fix the remaining", GPU via wgpu tested on CPU Vulkan, G-09 stays without runs): delay-model
+Jacobians by tangent runs and the interpolated adjoint through delay(). Left: the GPU part of G-18, G-09 (diagnosis, needs a run), the SIMD
 per-lane path of G-04, capi/Python exposure of the new options.
 
 **Paused work with handoffs**: web front end (`web2` 8332f20, phase 1 WIP, untested); #7 BioModels (worktree

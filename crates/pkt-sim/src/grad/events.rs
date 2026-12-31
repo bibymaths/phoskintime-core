@@ -67,9 +67,6 @@ impl Compiled {
     /// What the adjoint cannot differentiate, refused by name.
     pub(crate) fn refuse_adjoint_events(&self) -> Result<(), CoreError> {
         const WHAT: &str = "gradient (adjoint)";
-        if !self.delays.is_empty() {
-            return Err(CoreError::unsupported(format!("{WHAT} of a model with delay()"), "delay"));
-        }
         for ev in &self.events {
             let why = if ev.delay.is_some() {
                 "an event with a delay"
