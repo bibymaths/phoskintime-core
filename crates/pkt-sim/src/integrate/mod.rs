@@ -5,6 +5,7 @@
 pub mod dense_coeffs;
 pub mod lsoda;
 pub mod multistep;
+pub mod extrapolation;
 pub mod patankar;
 pub mod rk;
 pub mod rodas_coeffs;

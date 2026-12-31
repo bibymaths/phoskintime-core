@@ -25,4 +25,4 @@ pub mod steady;
 pub mod structure;
 
 pub use grad::{adjoint, sens};
-pub use integrate::{lsoda, multistep, patankar, rk, tableaux};
+pub use integrate::{extrapolation, lsoda, multistep, patankar, rk, tableaux};
