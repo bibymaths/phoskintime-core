@@ -533,16 +533,21 @@ impl Compiled {
         // factors are kept (as CVODE does) while g = h a_ii stays within 30 % of the value they were made at and
         // for at most 20 steps; Newton makes new ones when it converges slowly
         let gamma = tab.diag.iter().copied().fold(0.0f64, f64::max);
+        let ru = o.reuse;
+        w.jreuse = ru.jac_max_age > 0;
         if gamma > 0.0 {
             let g = h * gamma;
             for bi in 0..self.blocks.len() {
                 if w.have[bi] {
                     let blk = &self.blocks[bi];
                     let exact_kept = blk.linear && blk.jac_const && g == w.g_fact[bi];
-                    if !exact_kept && ((g / w.g_fact[bi] - 1.0).abs() > 0.3 || w.age[bi] >= 20) {
+                    if !exact_kept && ((g / w.g_fact[bi] - 1.0).abs() > ru.gamma_tol || w.age[bi] >= ru.max_age) {
                         w.have[bi] = false;
+                        // the matrix rules alone: the Jacobian may be reused (CVODE's msbj)
+                        w.jkeep[bi] = w.jreuse && w.jage[bi] < ru.jac_max_age;
                     }
                     w.age[bi] += 1;
+                    w.jage[bi] = w.jage[bi].saturating_add(1);
                 }
             }
         }
@@ -580,6 +585,8 @@ impl Compiled {
             let stage = self.implicit_stage(w, ts, g, s, tab, o);
             if stage.is_err() {
                 w.cap = [f64::INFINITY; W];
+                // a convergence failure: the retry evaluates fresh Jacobians (CVODE)
+                w.jkeep.fill(false);
             }
             stage?;
             if let Some(sv) = w.stage_save.as_mut() {
@@ -755,8 +762,9 @@ impl Compiled {
         let need = blk.inner_val.regs().max(blk.post.regs());
         assert!(w.r.len() >= need, "register file of {} for a block that uses {need} registers", w.r.len());
         let gl = [g; W];
-        if w.have[bi] && w.g_fact[bi] != g && (g / w.g_fact[bi] - 1.0).abs() > 0.3 {
+        if w.have[bi] && w.g_fact[bi] != g && (g / w.g_fact[bi] - 1.0).abs() > o.reuse.gamma_tol {
             w.have[bi] = false;
+            w.jkeep[bi] = w.jreuse && w.jage[bi] < o.reuse.jac_max_age;
         }
         // start of Newton: Y0 (`w.yp`, [`Self::implicit_stage`])
         {
@@ -877,8 +885,9 @@ impl Compiled {
         let need = blk.inner_val.regs().max(blk.post.regs());
         assert!(w.r.len() >= need, "register file of {} for a block that uses {need} registers", w.r.len());
         let gl = [g; W];
-        if w.have[bi] && w.g_fact[bi] != g && (g / w.g_fact[bi] - 1.0).abs() > 0.3 {
+        if w.have[bi] && w.g_fact[bi] != g && (g / w.g_fact[bi] - 1.0).abs() > o.reuse.gamma_tol {
             w.have[bi] = false;
+            w.jkeep[bi] = w.jreuse && w.jage[bi] < o.reuse.jac_max_age;
         }
         // the stage's start r of the block's states (Newton does not change it), and Newton's start Y0 (`w.yp`,
         // [`Self::implicit_stage`])

@@ -92,6 +92,9 @@ impl Compiled {
         }
         // per-lane step control, when asked for (`SimOptions::step_control`; `perlane`)
         if Self::per_lane::<W>(o) {
+            if o.reuse != FactorReuse::default() && !o.method.rosenbrock() && o.method.tableau().is_some() {
+                return Err(CoreError::unsupported("a non-default SimOptions::reuse with per-lane step control", "options"));
+            }
             return match y0 {
                 None => self.simulate_lanes::<W>(consts, changes, times, selections, o),
                 Some(y0) => self.simulate_lanes_from::<W>(consts, changes, y0, times, selections, o),

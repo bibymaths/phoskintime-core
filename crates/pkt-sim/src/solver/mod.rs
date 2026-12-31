@@ -97,6 +97,42 @@ pub struct SimOptions {
     pub y0_mode: Y0Mode,
     /// How a Runge-Kutta method reaches the output times (default [`OutputMode::Stop`]); see [`OutputMode`].
     pub outputs: OutputMode,
+    /// When the implicit Runge-Kutta stages make new block factors and Jacobians (default: the core's rule, which
+    /// keeps the bits); see [`FactorReuse`].
+    pub reuse: FactorReuse,
+}
+
+/// When the implicit Runge-Kutta stages (SDIRK, ESDIRK) make new factors of `I - g J` and new Jacobians
+/// ([`SimOptions::reuse`]). The default is the core's rule: factors are kept while `g` stays within `gamma_tol`
+/// of the value they were made at and for fewer than `max_age` steps, and every new factorisation evaluates the
+/// Jacobian. [`FactorReuse::cvode`] is CVODE's published rule (CVODE documentation, "Mathematical
+/// Considerations": matrix update after 20 steps or a change of γ by more than 30 %, Jacobian after 50 steps or a
+/// convergence failure): the same matrix rule with Jacobians reused across factorisations for up to
+/// `jac_max_age` steps. A Newton failure and a stop that changes the model (timed changes, events, switches)
+/// always evaluate a fresh Jacobian. Ignored by Radau5, BDF, LSODA and the Rosenbrock methods (their own rules);
+/// refused with per-lane step control unless default. Opt-in (SOLVER_GAPS G-13).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FactorReuse {
+    /// new factors when |g / g_factored - 1| exceeds this (default 0.3)
+    pub gamma_tol: f64,
+    /// new factors after this many steps on one set (default 20)
+    pub max_age: usize,
+    /// a new factorisation reuses the block's last Jacobian while it is younger than this many steps; 0: a fresh
+    /// Jacobian with every factorisation (default)
+    pub jac_max_age: usize,
+}
+
+impl Default for FactorReuse {
+    fn default() -> Self {
+        FactorReuse { gamma_tol: 0.3, max_age: 20, jac_max_age: 0 }
+    }
+}
+
+impl FactorReuse {
+    /// CVODE's rule: factors after 20 steps or |γ/γ̄ - 1| > 0.3, Jacobians after 50 steps.
+    pub fn cvode() -> FactorReuse {
+        FactorReuse { gamma_tol: 0.3, max_age: 20, jac_max_age: 50 }
+    }
 }
 
 /// How a Runge-Kutta method (SDIRK4, KenCarp5, ...) reaches the output times; see [`SimOptions::outputs`]. Radau5,
@@ -189,6 +225,7 @@ impl Default for SimOptions {
             rest_settle: crate::steady::RestSettle::Newton,
             y0_mode: Y0Mode::State,
             outputs: OutputMode::Stop,
+            reuse: FactorReuse::default(),
         }
     }
 }

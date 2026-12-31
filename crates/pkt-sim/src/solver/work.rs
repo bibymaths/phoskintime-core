@@ -50,6 +50,13 @@ pub(crate) struct Work<const W: usize> {
     pub(crate) jrec: Option<Vec<Jump<W>>>,
     /// a failed solve of the algebraic rules (lane, reason), for `Compiled::dae_check`
     pub(crate) dae_error: Option<(usize, String)>,
+    /// per block: its last Jacobian's values (`jreg` order), their age in steps, and whether the next
+    /// factorisation may reuse them ([`super::FactorReuse::jac_max_age`]; set only by the matrix-age and γ rules)
+    pub(crate) jsave: Vec<Vec<[f64; W]>>,
+    pub(crate) jage: Vec<usize>,
+    pub(crate) jkeep: Vec<bool>,
+    /// the run reuses Jacobians: factorisations save theirs
+    pub(crate) jreuse: bool,
     /// a Rosenbrock step's copy of the registers at the step's start (`rosenbrock.rs`); written before it is read
     pub(crate) rsnap: Vec<[f64; W]>,
 }
@@ -185,6 +192,12 @@ impl Compiled {
         w.hist = None;
         w.jrec = None;
         w.dae_error = None;
+        for j in &mut w.jsave {
+            j.clear();
+        }
+        w.jage.fill(usize::MAX);
+        w.jkeep.fill(false);
+        w.jreuse = false;
     }
 
     pub(crate) fn work<const W: usize>(&self) -> Work<W> {
@@ -237,6 +250,10 @@ impl Compiled {
             jrec: None,
             dae_error: None,
             rsnap: Vec::new(),
+            jsave: self.blocks.iter().map(|_| Vec::new()).collect(),
+            jage: vec![usize::MAX; self.blocks.len()],
+            jkeep: vec![false; self.blocks.len()],
+            jreuse: false,
         }
     }
 
@@ -378,8 +395,21 @@ impl Compiled {
     pub(crate) fn factor_inner<const W: usize>(&self, w: &mut Work<W>, bi: usize, g: f64) -> Result<(), [bool; W]> {
         let blk = &self.blocks[bi];
         let n = blk.states.len();
-        lanes::run::<W>(&blk.inner_jac, &mut w.r);
-        w.jac_evals += 1;
+        if std::mem::take(&mut w.jkeep[bi]) && w.jsave[bi].len() == blk.jreg.len() {
+            // the block's last Jacobian, still young enough ([`super::FactorReuse::jac_max_age`])
+            for (e, &reg) in blk.jreg.iter().enumerate() {
+                w.r[reg as usize] = w.jsave[bi][e];
+            }
+        } else {
+            lanes::run::<W>(&blk.inner_jac, &mut w.r);
+            w.jac_evals += 1;
+            if w.jreuse {
+                let js = &mut w.jsave[bi];
+                js.clear();
+                js.extend(blk.jreg.iter().map(|&reg| w.r[reg as usize]));
+                w.jage[bi] = 0;
+            }
+        }
         w.have[bi] = true;
         w.g_fact[bi] = g;
         w.age[bi] = 0;
