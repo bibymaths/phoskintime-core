@@ -375,7 +375,8 @@ fn outputs_arg(a: &Args) -> Result<OutputMode, Failure> {
 }
 
 /// The opt-in solver options of `simulate` and `simulate_batch` (SOLVER_GAPS): `factor_precision` (`double`, the
-/// default, or `single`: [`pktcore::solver::FactorPrecision`]) and `event_isolation` (bool, default false).
+/// default, or `single`: [`pktcore::solver::FactorPrecision`]), `event_isolation` and `delay_history_control`
+/// (bools, default false).
 fn sim_extras(a: &Args, o: &mut SimOptions) -> Result<(), Failure> {
     use pktcore::solver::FactorPrecision;
     o.factor_precision = match a.opt("factor_precision", |v| crate::value::as_str(v))?.unwrap_or("double") {
@@ -385,6 +386,9 @@ fn sim_extras(a: &Args, o: &mut SimOptions) -> Result<(), Failure> {
     };
     if let Some(b) = a.opt_bool("event_isolation")? {
         o.event_isolation = b;
+    }
+    if let Some(b) = a.opt_bool("delay_history_control")? {
+        o.delay_history_control = b;
     }
     Ok(())
 }
@@ -669,10 +673,11 @@ mod extras_tests {
     #[test]
     fn factor_precision_and_event_isolation() {
         let mut o = SimOptions::default();
-        let pairs = [(Value::Str("factor_precision".into()), Value::Str("single".into())), (Value::Str("event_isolation".into()), Value::Bool(true))];
+        let pairs = [(Value::Str("factor_precision".into()), Value::Str("single".into())), (Value::Str("event_isolation".into()), Value::Bool(true)), (Value::Str("delay_history_control".into()), Value::Bool(true))];
         sim_extras(&Args(&pairs), &mut o).unwrap();
         assert_eq!(o.factor_precision, pktcore::solver::FactorPrecision::Single);
         assert!(o.event_isolation);
+        assert!(o.delay_history_control);
         let mut d = SimOptions::default();
         sim_extras(&Args(&[]), &mut d).unwrap();
         assert_eq!(d.factor_precision, pktcore::solver::FactorPrecision::Double);
