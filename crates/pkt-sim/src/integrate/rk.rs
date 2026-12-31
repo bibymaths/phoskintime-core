@@ -58,6 +58,11 @@ pub enum Method {
     KenCarp4,
     /// diffrax `KenCarp5`: its ESDIRK (implicit) tableau.
     KenCarp5,
+    /// ESDIRK of the 2019 Kennedy-Carpenter pair ARK4(3)7L[2]SA1 (OrdinaryDiffEq `KenCarp47`), order 4(3), 7 stages.
+    KenCarp47,
+    /// ESDIRK of the 2019 Kennedy-Carpenter pair ARK5(4)8L[2]SA2 (OrdinaryDiffEq `KenCarp58`), order 5(4), 8 stages;
+    /// the authors' successor to the 2001 fifth-order pair (`KenCarp5`).
+    KenCarp58,
     /// Implicit tableau of the Sil3 IMEX pair, order 2.
     Sil3,
     // implicit (SciPy solve_ivp)
@@ -71,7 +76,7 @@ pub enum Method {
 
 impl Method {
     /// Every method, once.
-    pub const ALL: [Method; 23] = [
+    pub const ALL: [Method; 25] = [
         Method::Sdirk4,
         Method::Euler,
         Method::Heun,
@@ -91,6 +96,8 @@ impl Method {
         Method::KenCarp3,
         Method::KenCarp4,
         Method::KenCarp5,
+        Method::KenCarp47,
+        Method::KenCarp58,
         Method::Sil3,
         Method::Radau5,
         Method::Bdf,
@@ -119,6 +126,8 @@ impl Method {
             Method::KenCarp3 => "kencarp3",
             Method::KenCarp4 => "kencarp4",
             Method::KenCarp5 => "kencarp5",
+            Method::KenCarp47 => "kencarp47",
+            Method::KenCarp58 => "kencarp58",
             Method::Sil3 => "sil3",
             Method::Radau5 => "radau",
             Method::Bdf => "bdf",
@@ -150,6 +159,8 @@ impl Method {
                 | Method::KenCarp3
                 | Method::KenCarp4
                 | Method::KenCarp5
+                | Method::KenCarp47
+                | Method::KenCarp58
                 | Method::Sil3
                 | Method::Radau5
                 | Method::Bdf
@@ -185,6 +196,8 @@ impl Method {
             Method::KenCarp3 => (&tb::KENCARP3, 3, 3),
             Method::KenCarp4 => (&tb::KENCARP4, 4, 4),
             Method::KenCarp5 => (&tb::KENCARP5, 5, 5),
+            Method::KenCarp47 => (&crate::integrate::tableaux_2019::KENCARP47, 4, 4),
+            Method::KenCarp58 => (&crate::integrate::tableaux_2019::KENCARP58, 5, 5),
             Method::Sil3 => (&tb::SIL3, 2, 2),
             Method::Radau5 | Method::Bdf | Method::Lsoda => return None,
         };

@@ -7,3 +7,4 @@ pub mod lsoda;
 pub mod multistep;
 pub mod rk;
 pub mod tableaux;
+pub mod tableaux_2019;
