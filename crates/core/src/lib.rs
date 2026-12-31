@@ -37,6 +37,9 @@
 //!   `pkt-kernels`; x86-64 only.
 
 pub use pkt_sim::adjoint;
+pub use pkt_sim::extrapolation;
+pub use pkt_sim::patankar;
+pub use pkt_model::tangent;
 pub use pkt_fit::bands;
 pub use pkt_fit::density;
 pub use pkt_model::error;

@@ -374,6 +374,21 @@ fn outputs_arg(a: &Args) -> Result<OutputMode, Failure> {
     }
 }
 
+/// The opt-in solver options of `simulate` and `simulate_batch` (SOLVER_GAPS): `factor_precision` (`double`, the
+/// default, or `single`: [`pktcore::solver::FactorPrecision`]) and `event_isolation` (bool, default false).
+fn sim_extras(a: &Args, o: &mut SimOptions) -> Result<(), Failure> {
+    use pktcore::solver::FactorPrecision;
+    o.factor_precision = match a.opt("factor_precision", |v| crate::value::as_str(v))?.unwrap_or("double") {
+        "double" => FactorPrecision::Double,
+        "single" => FactorPrecision::Single,
+        n => return Err(Failure(PktStatus::PKT_VALUE_ERROR, format!("unknown factor_precision '{n}' (one of double, single)"))),
+    };
+    if let Some(b) = a.opt_bool("event_isolation")? {
+        o.event_isolation = b;
+    }
+    Ok(())
+}
+
 /// The `y0_mode` argument (absent: `state`).
 fn y0_mode_arg(a: &Args) -> Result<Y0Mode, Failure> {
     let name = a.opt("y0_mode", |v| crate::value::as_str(v))?.unwrap_or("state");
@@ -487,6 +502,7 @@ fn simulate(m: &PktModel, a: &Args) -> Result<Value, Failure> {
     let (mut o, reg) = m.run_settings(&args, a.f64("t0")?, step_control, &times, &sel)?;
     o.y0_mode = y0_mode_arg(a)?;
     o.outputs = outputs_arg(a)?;
+    sim_extras(a, &mut o)?;
     let c = m.consts(constants.as_deref())?;
     let values = m.run_one(c.as_deref(), &m.changes(&changes)?, y0.as_deref(), &times, &reg, &o)?;
     Value::matrix(times.len(), sel.len(), values)
@@ -511,6 +527,7 @@ fn simulate_batch(m: &PktModel, a: &Args) -> Result<Value, Failure> {
     let (mut o, reg) = m.run_settings(&args, a.f64("t0")?, step_control, &times, &sel)?;
     o.y0_mode = y0_mode_arg(a)?;
     o.outputs = outputs_arg(a)?;
+    sim_extras(a, &mut o)?;
     let constants = m.set_constants(sets)?;
     let n = constants.len();
     let y0 = match &y0s {
@@ -641,5 +658,26 @@ pub unsafe extern "C" fn pkt_model_from_sbml(
 pub unsafe extern "C" fn pkt_model_free(model: *mut PktModel) {
     if !model.is_null() {
         drop(Box::from_raw(model));
+    }
+}
+
+#[cfg(test)]
+mod extras_tests {
+    use super::*;
+    use crate::value::Value;
+
+    #[test]
+    fn factor_precision_and_event_isolation() {
+        let mut o = SimOptions::default();
+        let pairs = [(Value::Str("factor_precision".into()), Value::Str("single".into())), (Value::Str("event_isolation".into()), Value::Bool(true))];
+        sim_extras(&Args(&pairs), &mut o).unwrap();
+        assert_eq!(o.factor_precision, pktcore::solver::FactorPrecision::Single);
+        assert!(o.event_isolation);
+        let mut d = SimOptions::default();
+        sim_extras(&Args(&[]), &mut d).unwrap();
+        assert_eq!(d.factor_precision, pktcore::solver::FactorPrecision::Double);
+        assert!(!d.event_isolation);
+        let bad = [(Value::Str("factor_precision".into()), Value::Str("half".into()))];
+        assert!(sim_extras(&Args(&bad), &mut d).is_err());
     }
 }
