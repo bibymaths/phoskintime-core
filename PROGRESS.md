@@ -50,9 +50,10 @@ tests only).** Done on develop, not pushed, none measured on a gate or workload:
 G-01 options 2-3 (28d613a), G-02 (02d861f), G-03 (a5bc2c4, a60ea9e), G-05 (862c25e), G-06 (4c6646b), G-07
 (508de69), G-08 (7f7f40b), G-10 (a336990, fa17870, ec26fca: tangent model, Hessian-vector products, second-order
 adjoint), G-11 timed changes (e1a383b), G-12 (453497a), G-13 (48c655c), G-14 (f035d67), G-15 (79e3a50), G-16
-(5f7c9a9), G-17 (ab0ae71, polynomial models), G-18 mixed precision (single-precision block factors; GPU path not
-done). Left: G-04 (per-lane control for the cases still refused), G-11 delays, G-09 (diagnosis, needs a run),
-rational (Hill) laws in G-17, capi/Python exposure of the new options.
+(5f7c9a9), G-17 (ab0ae71 and later: polynomial and rational laws), G-18 mixed precision (single-precision block factors; GPU path not
+done). G-04 partly (b32b073: Step/Dense outputs with per-lane control, lane by lane). Left: G-11 with delay() (no derivative
+path through delay() exists, forward or adjoint), the GPU part of G-18, G-09 (diagnosis, needs a run), the SIMD
+per-lane path of G-04, capi/Python exposure of the new options.
 
 **Paused work with handoffs**: web front end (`web2` 8332f20, phase 1 WIP, untested); #7 BioModels (worktree
 `agent-a0da3a931e85a182a`, d5edfbf WIP; handoff in `.git/worktrees/agent-a0da3a931e85a182a/HANDOFF_BIOMODELS.md`).

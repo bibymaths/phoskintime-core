@@ -1,6 +1,7 @@
 //! All steady states by homotopy continuation (`pkt_bif::homotopy`, G-17) on invented polynomial models: the
 //! Schlögl-type cubic with three positive roots (stable, unstable, stable, checked against long simulations), a
-//! conserved pair with one nonnegative root among two, and a product system whose Bezout bound of 8 is reached.
+//! conserved pair with one nonnegative root among two, a product system whose Bezout bound of 8 is reached, a Hill
+//! self-activation with three roots, and a root of a vanishing denominator dropped.
 use pkt_bif::homotopy::{all_steady_states, HomotopyOptions};
 use pkt_model::Model;
 use pkt_sim::rk::Method;
@@ -94,14 +95,51 @@ fn product_system_reaches_its_bezout_bound() {
 }
 
 #[test]
-fn refuses_what_is_not_polynomial() {
+fn refuses_what_is_not_rational() {
     let m = model(
         r#"{"id":"k","value":1.0}"#,
         r#"{"id":"X","initial":1}"#,
-        r#"{"id":"r","rate":["/","k",["+",1,"X"]],"stoichiometry":[["X",1]]}"#,
+        r#"{"id":"r","rate":["*","k",["exp","X"]],"stoichiometry":[["X",-1]]}"#,
         "",
     );
     assert!(all_steady_states(&m, &HomotopyOptions::default()).is_err());
+}
+
+#[test]
+fn hill_self_activation_has_three_steady_states() {
+    // dX/dt = s + v X² / (K² + X²) - X, s = 6/11, v = 60/11, K² = 11: cleared, -(X - 1)(X - 2)(X - 3)
+    let m = model(
+        r#"{"id":"s","value":0.5454545454545454},{"id":"v","value":5.454545454545454},{"id":"K2","value":11.0}"#,
+        r#"{"id":"X","initial":0.1}"#,
+        r#"{"id":"r0","rate":"s","stoichiometry":[["X",1]]},
+           {"id":"r1","rate":["/",["*","v",["pow","X",2]],["+","K2",["pow","X",2]]],"stoichiometry":[["X",1]]},
+           {"id":"r2","rate":"X","stoichiometry":[["X",-1]]}"#,
+        "",
+    );
+    let r = all_steady_states(&m, &HomotopyOptions::default()).unwrap();
+    eprintln!("hill: paths {} finite {} spurious {} diverged {} failed {}", r.paths, r.finite, r.spurious, r.diverged, r.failed);
+    assert_eq!((r.paths, r.finite, r.spurious, r.failed), (3, 3, 0, 0));
+    let ys: Vec<f64> = r.real.iter().map(|s| s.y[0]).collect();
+    for (y, want) in ys.iter().zip([1.0, 2.0, 3.0]) {
+        assert!((y - want).abs() < 1e-10, "{ys:?}");
+    }
+    let stable: Vec<bool> = r.real.iter().map(|s| s.max_real_eigenvalue.unwrap() < 0.0).collect();
+    assert_eq!(stable, [true, false, true]);
+    assert!(r.real.iter().all(|s| s.residual < 1e-12));
+}
+
+#[test]
+fn roots_of_a_vanishing_denominator_are_dropped() {
+    // dX/dt = (X² - 1)/(X - 1) - 3 = X - 2: cleared (X - 1)(X - 2), the root 1 is the clearing's
+    let m = model(
+        "",
+        r#"{"id":"X","initial":0}"#,
+        "",
+        r#"{"target":"X","math":["-",["/",["-",["pow","X",2],1],["-","X",1]],3]}"#,
+    );
+    let r = all_steady_states(&m, &HomotopyOptions::default()).unwrap();
+    assert_eq!((r.paths, r.finite, r.spurious, r.real.len()), (2, 1, 1, 1));
+    assert!((r.real[0].y[0] - 2.0).abs() < 1e-12);
 }
 
 #[test]

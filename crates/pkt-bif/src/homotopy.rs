@@ -3,13 +3,16 @@
 //! Systems with Bertini", SIAM 2013, doi:10.1137/1.9781611972702; for reaction networks "Homotopy continuation for
 //! the steady states of chemical reaction networks", and the review cited as [S44], [S45] in SOLVER_GAPS).
 //!
-//! The rates `f(y) = S v(y)` (and rate rules) are read from the model as polynomials in the states: assignments are
-//! inlined, constants are numbers, and every subexpression without a state is evaluated. A rate that is not a
-//! polynomial in the states (a state in a denominator, a non-integer or negative power of a state, a function of a
-//! state, `time`) is refused. Conservation laws are the left null space of the rates' coefficient matrix
-//! (`l · f ≡ 0`); for each, one rate (a pivot state of the laws in reduced echelon form) is replaced by
-//! `l · y = l · y₀` with `y₀` the model's initial states. The square system `F` then has, by Bezout, at most
-//! `Π deg F_i` isolated roots.
+//! The rates `f(y) = S v(y)` (and rate rules) are read from the model as rational functions in the states:
+//! assignments are inlined, constants are numbers, and every subexpression without a state is evaluated; a kinetic
+//! law is a quotient `N_r / D_r` of polynomials (mass action: `D_r = 1`; Michaelis-Menten and integer Hill laws: a
+//! polynomial denominator). A rate that is not rational in the states (a non-integer power of a state, a function
+//! of a state, `time`) is refused. Conservation laws are the left null space of the rates' coefficient matrix
+//! (columns: the monomials of the polynomial laws and one per rational law; `l · f ≡ 0`); for each, one rate (a
+//! pivot state of the laws in reduced echelon form) is replaced by `l · y = l · y₀` with `y₀` the model's initial
+//! states. Each other rate is cleared of its denominators (multiplied by the product of the distinct `D_r` it
+//! reads). The square system `F` then has, by Bezout, at most `Π deg F_i` isolated roots; a root where a `D_r`
+//! vanishes is no steady state (the clearing's) and is dropped (counted in `spurious`).
 //!
 //! From the start system `G_i = x_i^{d_i} - 1` (its `Π d_i` roots known) each root is followed along
 //! `H(x, t) = (1 - t) γ G(x) + t F(x)` from t = 0 to 1 (γ a random unit complex number, which keeps the paths
@@ -77,6 +80,8 @@ pub struct AllSteadyStates {
     pub diverged: usize,
     /// paths that could not be followed (none: the set is complete for isolated nonsingular roots)
     pub failed: usize,
+    /// finite roots of the cleared system where a law's denominator vanishes (not steady states)
+    pub spurious: usize,
     /// the distinct real roots, by the first state
     pub real: Vec<SteadyState>,
 }
@@ -133,29 +138,41 @@ struct Reader<'a> {
     states: HashMap<&'a str, usize>,
     values: HashMap<&'a str, f64>,
     assignments: HashMap<&'a str, &'a Expr>,
-    memo: HashMap<String, Poly>,
+    memo: HashMap<String, Rat>,
+}
+
+/// A rational function: numerator, denominator.
+type Rat = (Poly, Poly);
+
+fn rnorm(n: usize, r: Rat) -> Rat {
+    match as_const(&r.1) {
+        Some(c) if c != 0.0 && c != 1.0 => (padd(&Poly::new(), &r.0, 1.0 / c), konst(n, 1.0)),
+        _ => r,
+    }
 }
 
 impl Reader<'_> {
-    fn poly(&mut self, e: &Expr, depth: usize) -> Result<Poly, CoreError> {
-        let refuse = |what: String| CoreError::unsupported(format!("all steady states of a rate that is not a polynomial in the states ({what})"), "homotopy");
+    fn rat(&mut self, e: &Expr, depth: usize) -> Result<Rat, CoreError> {
+        let n = self.n;
+        let one = || konst(n, 1.0);
+        let refuse = |what: String| CoreError::unsupported(format!("all steady states of a rate that is not rational in the states ({what})"), "homotopy");
         if depth > 10_000 {
             return Err(CoreError::Invalid("assignments refer to each other in a cycle".into()));
         }
         Ok(match e {
-            Expr::Num(c) => konst(self.n, *c),
+            Expr::Num(c) => (konst(n, *c), one()),
             Expr::Sym(s) => {
                 if let Some(&i) = self.states.get(s.as_str()) {
-                    let mut m = vec![0; self.n];
+                    let mut m = vec![0; n];
                     m[i] = 1;
-                    Poly::from([(m, 1.0)])
+                    (Poly::from([(m, 1.0)]), one())
                 } else if let Some(&v) = self.values.get(s.as_str()) {
-                    konst(self.n, v)
+                    (konst(n, v), one())
                 } else if let Some(&a) = self.assignments.get(s.as_str()) {
                     if let Some(p) = self.memo.get(s) {
                         return Ok(p.clone());
                     }
-                    let p = self.poly(a, depth + 1)?;
+                    let p = self.rat(a, depth + 1)?;
                     self.memo.insert(s.clone(), p.clone());
                     p
                 } else {
@@ -163,27 +180,41 @@ impl Reader<'_> {
                 }
             }
             Expr::Op(op, args) => {
-                let ps: Vec<Poly> = args.iter().map(|a| self.poly(a, depth + 1)).collect::<Result<_, _>>()?;
-                let consts: Option<Vec<f64>> = ps.iter().map(as_const).collect();
-                match op {
-                    Op::Add => ps.iter().fold(Poly::new(), |acc, p| padd(&acc, p, 1.0)),
-                    Op::Sub => padd(&ps[0], &ps[1], -1.0),
-                    Op::Neg => padd(&Poly::new(), &ps[0], -1.0),
-                    Op::Mul => ps.iter().fold(konst(self.n, 1.0), |acc, p| pmul(&acc, p)),
-                    Op::Div => match as_const(&ps[1]) {
-                        Some(c) => padd(&Poly::new(), &ps[0], 1.0 / c),
-                        None => return Err(refuse("a state in a denominator".into())),
-                    },
-                    Op::Pow => match (as_const(&ps[0]), as_const(&ps[1])) {
-                        (Some(a), Some(b)) => konst(self.n, libm::pow(a, b)),
-                        (None, Some(b)) if b >= 0.0 && b.fract() == 0.0 && b <= 64.0 => {
-                            let mut out = konst(self.n, 1.0);
-                            for _ in 0..b as u32 {
-                                out = pmul(&out, &ps[0]);
-                            }
-                            out
+                let ps: Vec<Rat> = args.iter().map(|a| self.rat(a, depth + 1)).collect::<Result<_, _>>()?;
+                let consts: Option<Vec<f64>> = ps.iter().map(|(a, b)| Some(as_const(a)? / as_const(b)?)).collect();
+                let add = |a: &Rat, b: &Rat, sb: f64| -> Rat {
+                    if a.1 == b.1 {
+                        (padd(&a.0, &b.0, sb), a.1.clone())
+                    } else {
+                        (padd(&pmul(&a.0, &b.1), &pmul(&b.0, &a.1), sb), pmul(&a.1, &b.1))
+                    }
+                };
+                let r = match op {
+                    Op::Add => ps.iter().skip(1).fold(ps[0].clone(), |acc, p| add(&acc, p, 1.0)),
+                    Op::Sub => add(&ps[0], &ps[1], -1.0),
+                    Op::Neg => (padd(&Poly::new(), &ps[0].0, -1.0), ps[0].1.clone()),
+                    Op::Mul => ps.iter().skip(1).fold(ps[0].clone(), |acc, p| (pmul(&acc.0, &p.0), pmul(&acc.1, &p.1))),
+                    Op::Div => {
+                        if ps[1].0.is_empty() {
+                            return Err(refuse("a division by zero".into()));
                         }
-                        _ => return Err(refuse("a power of a state that is not a non-negative integer".into())),
+                        (pmul(&ps[0].0, &ps[1].1), pmul(&ps[0].1, &ps[1].0))
+                    }
+                    Op::Pow => match (consts.as_ref().map(|c| (c[0], c[1])), consts_of(&ps[1])) {
+                        (Some((a, b)), _) => (konst(n, libm::pow(a, b)), one()),
+                        (None, Some(b)) if b.fract() == 0.0 && b.abs() <= 64.0 => {
+                            let (mut nu, mut de) = (one(), one());
+                            for _ in 0..b.abs() as u32 {
+                                nu = pmul(&nu, &ps[0].0);
+                                de = pmul(&de, &ps[0].1);
+                            }
+                            if b < 0.0 {
+                                (de, nu)
+                            } else {
+                                (nu, de)
+                            }
+                        }
+                        _ => return Err(refuse("a power of a state that is not an integer".into())),
                     },
                     _ => {
                         let Some(c) = consts else {
@@ -201,12 +232,17 @@ impl Reader<'_> {
                             (Op::Max, a) => a.iter().copied().fold(f64::NEG_INFINITY, f64::max),
                             _ => return Err(refuse(format!("{op:?}"))),
                         };
-                        konst(self.n, v)
+                        (konst(n, v), one())
                     }
-                }
+                };
+                rnorm(n, r)
             }
         })
     }
+}
+
+fn consts_of(r: &Rat) -> Option<f64> {
+    Some(as_const(&r.0)? / as_const(&r.1)?)
 }
 
 /// A polynomial as monomials (coefficient, exponents), for evaluation.
@@ -340,7 +376,7 @@ fn splitmix(s: &mut u64) -> f64 {
 ///
 /// # Errors
 ///
-/// [`CoreError::Unsupported`] for a model that is not polynomial, has events, algebraic rules, initial
+/// [`CoreError::Unsupported`] for a model that is not rational, has events, algebraic rules, initial
 /// assignments or a Bezout number above `o.max_paths`; [`CoreError::Input`] for an unknown constant.
 pub fn all_steady_states(model: &Model, o: &HomotopyOptions) -> Result<AllSteadyStates, CoreError> {
     if !model.events.is_empty() || !model.algebraic_rules.is_empty() || !model.initial_assignments.is_empty() {
@@ -365,19 +401,40 @@ pub fn all_steady_states(model: &Model, o: &HomotopyOptions) -> Result<AllSteady
         assignments: model.assignments.iter().map(|a| (a.target.as_str(), &a.math)).collect(),
         memo: HashMap::new(),
     };
+    // f_i = P_i + Σ_r c_ir N_r / D_r: the polynomial part, the distinct rational laws and their coefficients
     let mut f: Vec<Poly> = vec![Poly::new(); n];
+    let mut rats: Vec<Rat> = vec![];
+    let mut coef: Vec<Vec<(usize, f64)>> = vec![vec![]; n];
+    let mut add_rate = |i: usize, v: &Rat, c: f64, f: &mut Vec<Poly>| {
+        if as_const(&v.1).is_some() {
+            f[i] = padd(&f[i], &v.0, c);
+        } else {
+            let r = rats.iter().position(|x| x == v).unwrap_or_else(|| {
+                rats.push(v.clone());
+                rats.len() - 1
+            });
+            match coef[i].iter_mut().find(|e| e.0 == r) {
+                Some(e) => e.1 += c,
+                None => coef[i].push((r, c)),
+            }
+        }
+    };
     for r in &model.reactions {
-        let v = rd.poly(&r.rate, 0)?;
+        let v = rd.rat(&r.rate, 0)?;
         for (sp, c) in &r.stoichiometry {
             let i = rd.states.get(sp.as_str()).copied().ok_or_else(|| CoreError::Invalid(format!("{sp} is no state")))?;
-            f[i] = padd(&f[i], &v, *c);
+            add_rate(i, &v, *c, &mut f);
         }
     }
     for rr in &model.rate_rules {
         let i = rd.states.get(rr.target.as_str()).copied().ok_or_else(|| CoreError::Invalid(format!("{} is no state", rr.target)))?;
-        let v = rd.poly(&rr.math, 0)?;
-        f[i] = padd(&f[i], &v, 1.0);
+        let v = rd.rat(&rr.math, 0)?;
+        add_rate(i, &v, 1.0, &mut f);
     }
+    for c in &mut coef {
+        c.retain(|e| e.1 != 0.0);
+    }
+    let nr = rats.len();
     let y0: Vec<f64> = model.states.iter().map(|s| s.initial.unwrap_or(f64::NAN)).collect();
     // conservation: the left null space of the coefficient matrix (rows f_i, columns monomials)
     let monos: Vec<Mono> = {
@@ -386,13 +443,17 @@ pub fn all_steady_states(model: &Model, o: &HomotopyOptions) -> Result<AllSteady
         m.dedup();
         m
     };
-    let nm = monos.len();
+    let nm = monos.len() + nr;
     let mut a = vec![0.0; nm * n];
     let mut big = 0.0f64;
     for (i, p) in f.iter().enumerate() {
         for (k, m) in monos.iter().enumerate() {
             let c = p.get(m).copied().unwrap_or(0.0);
             a[k * n + i] = c;
+            big = big.max(c.abs());
+        }
+        for &(r, c) in &coef[i] {
+            a[(monos.len() + r) * n + i] = c;
             big = big.max(c.abs());
         }
     }
@@ -428,11 +489,62 @@ pub fn all_steady_states(model: &Model, o: &HomotopyOptions) -> Result<AllSteady
             p.retain(|_, c| *c != 0.0);
             eqs.push(Eq::of(&p));
         } else {
-            eqs.push(Eq::of(&f[i]));
+            // cleared: P_i Π D + Σ_r c_ir N_r Π_{D ≠ D_r} D over the distinct denominators D of the laws it reads
+            let mut dens: Vec<&Poly> = vec![];
+            for &(r, _) in &coef[i] {
+                if !dens.contains(&&rats[r].1) {
+                    dens.push(&rats[r].1);
+                }
+            }
+            let prod = |skip: Option<&Poly>| {
+                let mut out = konst(n, 1.0);
+                let mut skipped = false;
+                for d in &dens {
+                    if !skipped && Some(*d) == skip {
+                        skipped = true;
+                        continue;
+                    }
+                    out = pmul(&out, d);
+                }
+                out
+            };
+            let mut p = pmul(&f[i], &prod(None));
+            for &(r, c) in &coef[i] {
+                p = padd(&p, &pmul(&rats[r].0, &prod(Some(&rats[r].1))), c);
+            }
+            eqs.push(Eq::of(&p));
         }
     }
     let rates: Vec<Eq> = f.iter().map(Eq::of).collect();
-    let mut out = AllSteadyStates { state_ids, conservation: laws.clone(), totals, paths: 0, finite: 0, diverged: 0, failed: 0, real: vec![] };
+    let rat_eqs: Vec<(Eq, Eq)> = rats.iter().map(|(a, b)| (Eq::of(a), Eq::of(b))).collect();
+    // f and its Jacobian at x (the rational laws by the quotient rule)
+    let rates_at = |x: &[Complex], jac: &mut [Complex]| -> Vec<Complex> {
+        let mut g = vec![ZERO; n];
+        let (mut gn, mut gd) = (vec![ZERO; n], vec![ZERO; n]);
+        let vals: Vec<(Complex, Vec<Complex>)> = rat_eqs
+            .iter()
+            .map(|(nu, de)| {
+                let (a, b) = (nu.eval(x, &mut gn), de.eval(x, &mut gd));
+                let grad: Vec<Complex> = (0..n).map(|k| (gn[k] * b - a * gd[k]) / (b * b)).collect();
+                (a / b, grad)
+            })
+            .collect();
+        (0..n)
+            .map(|i| {
+                let mut v = rates[i].eval(x, &mut g);
+                jac[i * n..(i + 1) * n].copy_from_slice(&g);
+                for &(r, c) in &coef[i] {
+                    v += vals[r].0.scale(c);
+                    for k in 0..n {
+                        jac[i * n + k] += vals[r].1[k].scale(c);
+                    }
+                }
+                v
+            })
+            .collect()
+    };
+    let mut out =
+        AllSteadyStates { state_ids, conservation: laws.clone(), totals, paths: 0, finite: 0, diverged: 0, failed: 0, spurious: 0, real: vec![] };
     if n == 0 {
         return Ok(out);
     }
@@ -484,6 +596,11 @@ pub fn all_steady_states(model: &Model, o: &HomotopyOptions) -> Result<AllSteady
             roots.push(x);
         }
     }
+    // a root where a law's denominator vanishes: the clearing's, not a steady state
+    let mut gd = vec![ZERO; n];
+    let (spurious, roots): (Vec<_>, Vec<_>) =
+        roots.into_iter().partition(|x| rat_eqs.iter().any(|(_, de)| de.eval(x, &mut gd).modulus() <= 1e-8 * de.scale(x).max(1e-300)));
+    out.spurious = spurious.len();
     out.finite = roots.len();
     for x in roots {
         if x.iter().any(|z| z.im.abs() > 1e-7 * (1.0 + z.re.abs())) {
@@ -492,9 +609,11 @@ pub fn all_steady_states(model: &Model, o: &HomotopyOptions) -> Result<AllSteady
         let xr: Vec<Complex> = x.iter().map(|z| cx(z.re, 0.0)).collect();
         let Some(xr) = polish(&eqs, xr) else { continue };
         let y: Vec<f64> = xr.iter().map(|z| z.re).collect();
-        let mut g = vec![ZERO; n];
-        let residual = rates.iter().map(|e| e.eval(&xr, &mut g).modulus()).fold(0.0, f64::max);
-        let max_real_eigenvalue = reduced_max_real(&rates, &laws, &xr);
+        let mut jac = vec![ZERO; n * n];
+        let fv = rates_at(&xr, &mut jac);
+        let residual = fv.iter().map(|v| v.modulus()).fold(0.0, f64::max);
+        let jr: Vec<f64> = jac.iter().map(|z| z.re).collect();
+        let max_real_eigenvalue = reduced_max_real(&jr, &laws, n);
         out.real.push(SteadyState { y, residual, max_real_eigenvalue });
     }
     out.real.sort_by(|a, b| a.y.iter().zip(&b.y).map(|(p, q)| p.total_cmp(q)).find(|c| c.is_ne()).unwrap_or(std::cmp::Ordering::Equal));
@@ -624,17 +743,8 @@ fn polish(eqs: &[Eq], mut x: Vec<Complex>) -> Option<Vec<Complex>> {
     ok.then_some(x)
 }
 
-/// the largest real part of the eigenvalues of `Pᵀ J P` at real x (P: orthonormal basis of the laws' null space)
-fn reduced_max_real(rates: &[Eq], laws: &[Vec<f64>], x: &[Complex]) -> Option<f64> {
-    let n = x.len();
-    let mut j = vec![0.0; n * n];
-    let mut g = vec![ZERO; n];
-    for i in 0..n {
-        rates[i].eval(x, &mut g);
-        for k in 0..n {
-            j[i * n + k] = g[k].re;
-        }
-    }
+/// the largest real part of the eigenvalues of `Pᵀ J P` (J row-major n×n; P: orthonormal basis of the laws' null space)
+fn reduced_max_real(j: &[f64], laws: &[Vec<f64>], n: usize) -> Option<f64> {
     // orthonormal rows: the laws, then the complement
     let mut basis: Vec<Vec<f64>> = vec![];
     let orth = |v: &mut Vec<f64>, basis: &Vec<Vec<f64>>| -> f64 {
